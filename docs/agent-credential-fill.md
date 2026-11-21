@@ -85,6 +85,62 @@ Reused:
   parameters. That logic moves into a shared utility both callers use.
 - **Biometrics** for the approval (open question 6).
 
+## Where the extension fits beyond agent fills
+
+The Chrome extension and its native-messaging link are the piece AuthPass
+is missing on the desktop for its own sake, not only for agents.
+
+**Passwords.** The planned macOS credential provider fills passwords in Safari
+and in native apps that tag their login fields, nowhere else. Chrome, Edge,
+Brave, Arc and Firefox draw their own autofill menu and never ask the system
+provider ([research](autofill/research.md)). A browser extension is the only
+way to get passwords into Chrome, on any OS.
+
+**Passkeys.** A passkey is not filled into a field. The site calls WebAuthn,
+and the browser hands the request to an authenticator. There are two routes:
+
+1. **Through macOS.** Chrome on macOS already uses Apple's system API, which
+   is how it offers iCloud Keychain passkeys. Apple has said third-party
+   provider extensions are served to Chrome and Firefox through that prompt
+   too ([Mondello, 2023](https://hachyderm.io/@rmondello/110509448037547578)).
+   If that holds, one macOS provider extension that declares passkey support
+   covers Safari *and* Chrome.
+   - **Unconfirmed.** Google's docs name only Google Password Manager and
+     iCloud Keychain on macOS
+     ([Google](https://developers.google.com/identity/passkeys/supported-environments)).
+     Reports that third-party managers work in Chrome on macOS do not
+     separate the system route from those vendors' own browser extensions.
+   - **How to settle it:** turn on an existing provider in macOS settings,
+     disable its browser extension, and try webauthn.io in Chrome.
+2. **Through the extension.** It takes over `navigator.credentials.create/get`
+   in the page and answers from the vault through native messaging, the way
+   KeePassXC does. This works on macOS, Windows and Linux; Linux has no system
+   passkey API at all. The cost is that the extension must do the check the
+   browser normally does: it validates the relying-party id against the
+   browser-reported origin itself, a check that is security-critical and
+   easy to get wrong.
+
+**macOS autofill needs this IPC either way.** A FlutterEngine cannot boot in
+a macOS `.appex` ([flutter#124755](https://github.com/flutter/flutter/issues/124755)),
+so the phase 5 extension has to reach the running app over IPC. The app-side
+socket proposed below can serve that extension, the browser extension and the
+MCP bridge alike.
+
+The passkey authenticator core stays in shared Dart, over the `KPEX_PASSKEY_*`
+fields ([plan](autofill/plan.md), "Later — passkeys"), whichever transport
+delivers the request.
+
+Likely split:
+
+- **macOS provider extension:** passwords in Safari and native apps; passkeys
+  in Safari, plus Chrome if route 1 is confirmed.
+- **Browser extension:** passwords in Chrome on every desktop OS, passkeys
+  wherever the system route does not reach, and agent fills.
+
+So the extension's design should not treat agent fills as its only client. In
+v1 it fills only on request, but its native-messaging protocol and pairing are
+the ones a human-facing fill UI and WebAuthn handling will reuse.
+
 ## Architecture
 
 ```
@@ -312,3 +368,6 @@ shared with the app before it can reach the app's socket.
    precondition.
 8. **Usernames**: settled above by dropping the list tool. Do you want it back
    behind its own approval?
+9. **Passkey route**: run the macOS-system-route check (above) before
+   choosing how Chrome passkeys are done? Its answer decides whether the
+   extension needs a WebAuthn path on macOS at all.
