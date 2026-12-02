@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older; see data_extraction_rules.xml for 12+. -->
 <full-backup-content>
-    <!-- Exclude all shared preferences (required to exclude biometric storage prefs) -->
+    <!-- biometric_storage (quick unlock, cloud tokens) is encrypted with
+         Android Keystore keys, which never leave the device. It moved out of
+         shared preferences in biometric_storage 3.0.0. -->
+    <exclude
+        domain="file"
+        path="biometric_storage" />
+    <!-- Nothing in shared preferences is worth restoring. -->
     <exclude
         domain="sharedpref"
         path="." />
