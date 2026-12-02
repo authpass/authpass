@@ -77,6 +77,41 @@ void main() {
     expect(entryNames(), ['db.kdbx']);
   });
 
+  test('removes stale temporary files of the same target only', () async {
+    final file = dir.childFile('db.kdbx');
+    await file.writeAsString('old');
+    const stale = '.db.kdbx.0b9e2f4c-1d6a-4c1e-9a53-3f1b8c2d7e10.tmp';
+    const fresh = '.db.kdbx.5d0c6a7e-8f21-4b3a-b6d4-9e2a1c0f7b35.tmp';
+    const otherTarget = '.other.kdbx.7a1e3c5b-2d4f-4e6a-8b0c-1f3e5a7c9d2b.tmp';
+    const notOurs = '.db.kdbx.backup.tmp';
+    for (final name in [stale, fresh, otherTarget, notOurs]) {
+      await dir.childFile(name).writeAsString('leftover');
+    }
+    final old = DateTime.now().subtract(staleTempAge * 2);
+    for (final name in [stale, otherTarget, notOurs]) {
+      await dir.childFile(name).setLastModified(old);
+    }
+
+    await writeFileSafely(file, utf8.encode('new'));
+
+    expect(await file.readAsString(), 'new');
+    expect(entryNames(), [fresh, notOurs, otherTarget, 'db.kdbx']..sort());
+  });
+
+  test('falls back in place only when the directory refuses a file', () {
+    FileSystemException failure(int code) =>
+        FileSystemException('failed', 'x', io.OSError('', code));
+    final denied = io.Platform.isWindows ? 5 : 13;
+    final diskFull = io.Platform.isWindows ? 112 : 28;
+
+    expect(isPermissionDenied(failure(denied)), isTrue);
+    expect(isPermissionDenied(failure(diskFull)), isFalse);
+    expect(
+      isPermissionDenied(const FileSystemException('no os error')),
+      isFalse,
+    );
+  });
+
   group('posix', () {
     test('writes through a symbolic link and keeps the link', () async {
       final real = dir.childFile('real.kdbx');

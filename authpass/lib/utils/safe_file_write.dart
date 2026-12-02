@@ -1,7 +1,9 @@
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/uuid_util.dart';
+import 'package:clock/clock.dart';
 import 'package:file/file.dart';
 import 'package:logging/logging.dart';
+import 'package:meta/meta.dart';
 
 final _logger = Logger('safe_file_write');
 
@@ -15,19 +17,24 @@ final _logger = Logger('safe_file_write');
 /// `RangeError: Value not in range: 4`, because not even the 4-byte kdbx
 /// signature was left.
 ///
-/// So the bytes go to a hidden temporary file next to [target], are flushed,
-/// and that file is renamed over [target], which swaps the contents in one
-/// step. A symbolic link is followed, so the link itself survives. On Linux
-/// and macOS the existing file is copied to the temporary file first, which
-/// carries its permission bits over: a `0600` database must not come back
-/// `0644`.
+/// So the bytes go to a dot-prefixed temporary file next to [target], are
+/// flushed, and that file is renamed over [target], which swaps the contents
+/// in one step. A symbolic link is followed, so the link itself survives. On
+/// Linux and macOS the existing file is copied to the temporary file first,
+/// which carries its permission bits over: a `0600` database must not come
+/// back `0644`. That costs a second write of the old contents per save.
 ///
-/// If no temporary file can be created next to [target] — a sandboxed macOS
-/// app holds a security-scoped bookmark for the file, not its directory — or
-/// the rename fails, this falls back to writing [target] in place, as before.
-/// A failure while writing the temporary file is not one of those: it most
-/// likely means the disk is full, and writing in place would destroy the
-/// target, so it is rethrown with [target] untouched.
+/// Only two failures fall back to writing [target] in place, as before: the
+/// directory refusing a new file ([isPermissionDenied] — a sandboxed macOS app
+/// holds a security-scoped bookmark for the file, not its directory), and the
+/// rename failing after the new contents were written in full. Anything else —
+/// above all a full disk, whether it shows while copying or while writing —
+/// is rethrown with [target] untouched, because writing in place would
+/// truncate it and then fail the same way.
+///
+/// A process killed mid-save leaves its temporary file behind; after a
+/// successful save, the ones older than [staleTempAge] are removed, so they
+/// cannot pile up in what Android backs up.
 Future<void> writeFileSafely(File target, List<int> bytes) async {
   final destination = await _followLinks(target);
   if (destination == null) {
@@ -38,19 +45,22 @@ Future<void> writeFileSafely(File target, List<int> bytes) async {
     return;
   }
   final temp = destination.parent.childFile(
-    '.${destination.basename}.${UuidUtil.createUuid()}.tmp', // NON-NLS
+    '${_tempPrefix(destination)}${UuidUtil.createUuid()}$_tempSuffix', // NON-NLS
   );
 
   try {
     await _createTemp(destination, temp);
   } on FileSystemException catch (e, stackTrace) {
+    await _deleteQuietly(temp);
+    if (!isPermissionDenied(e)) {
+      rethrow;
+    }
     _logger.warning(
       'Cannot create a temporary file next to ${destination.path}, '
       'writing it in place.',
       e,
       stackTrace,
     );
-    await _deleteQuietly(temp);
     await destination.writeAsBytes(bytes, flush: true);
     return;
   }
@@ -73,8 +83,42 @@ Future<void> writeFileSafely(File target, List<int> bytes) async {
     );
     await _deleteQuietly(temp);
     await destination.writeAsBytes(bytes, flush: true);
+    return;
   }
+
+  await _removeStaleTemps(destination);
 }
+
+/// How old a leftover temporary file must be before a later save removes it;
+/// long enough that it cannot belong to a save still in progress.
+@visibleForTesting
+const staleTempAge = Duration(minutes: 10);
+
+/// Whether [e] says the directory refuses a new file — as opposed to the disk
+/// being full or the write failing, where writing in place would destroy the
+/// target.
+@visibleForTesting
+bool isPermissionDenied(FileSystemException e) {
+  final code = e.osError?.errorCode;
+  if (code == null) {
+    return false;
+  }
+  if (AuthPassPlatform.isWindows) {
+    // ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT
+    return code == 5 || code == 19;
+  }
+  // EPERM (what the macOS sandbox reports), EACCES, EROFS — the same numbers
+  // on Linux, Android, macOS and iOS.
+  return code == 1 || code == 13 || code == 30;
+}
+
+const _tempSuffix = '.tmp'; // NON-NLS
+
+String _tempPrefix(File destination) => '.${destination.basename}.'; // NON-NLS
+
+final _uuidPattern = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', // NON-NLS
+);
 
 bool get _copyPreservesPermissions =>
     AuthPassPlatform.isLinux || AuthPassPlatform.isMacOS;
@@ -83,7 +127,42 @@ Future<void> _createTemp(File destination, File temp) async {
   if (_copyPreservesPermissions && destination.existsSync()) {
     await destination.copy(temp.path);
   } else {
-    await temp.create(exclusive: true);
+    // package:file ignores `exclusive`; the uuid in the name is what keeps it
+    // from colliding with another save.
+    await temp.create();
+  }
+}
+
+Future<void> _removeStaleTemps(File destination) async {
+  final prefix = _tempPrefix(destination);
+  final cutoff = clock.now().subtract(staleTempAge);
+  try {
+    await for (final entity in destination.parent.list(followLinks: false)) {
+      final name = entity.basename;
+      if (entity is! File ||
+          !name.startsWith(prefix) ||
+          !name.endsWith(_tempSuffix)) {
+        continue;
+      }
+      final id = name.substring(
+        prefix.length,
+        name.length - _tempSuffix.length,
+      );
+      if (!_uuidPattern.hasMatch(id)) {
+        continue;
+      }
+      if (entity.statSync().modified.isAfter(cutoff)) {
+        continue;
+      }
+      _logger.fine('Removing stale temporary file ${entity.path}');
+      await _deleteQuietly(entity);
+    }
+  } on FileSystemException catch (e, stackTrace) {
+    _logger.warning(
+      'Unable to look for stale temporary files next to ${destination.path}',
+      e,
+      stackTrace,
+    );
   }
 }
 
