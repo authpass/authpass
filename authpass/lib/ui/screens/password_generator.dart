@@ -4,6 +4,7 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/slide_hide_widget.dart';
+import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/password_generator.dart';
@@ -141,8 +142,9 @@ class _GeneratePasswordState extends State<GeneratePassword> {
               padding: const EdgeInsets.all(16),
               child: InkWell(
                 onTap: () {
-                  Clipboard.setData(
-                    ClipboardData(text: _password ?? CharConstants.empty),
+                  copyToClipboard(
+                    _password ?? CharConstants.empty,
+                    sensitive: true,
                   );
                   ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar(reason: SnackBarClosedReason.remove)

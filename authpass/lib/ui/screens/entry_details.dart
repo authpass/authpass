@@ -28,6 +28,7 @@ import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/base32utils.dart';
+import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -561,8 +562,9 @@ class _EntryDetailsState extends State<EntryDetails>
     if (value == null || value.getText() == null) {
       return false;
     }
-    await Clipboard.setData(
-      ClipboardData(text: value.getText() ?? CharConstants.empty),
+    await copyToClipboard(
+      value.getText() ?? CharConstants.empty,
+      sensitive: commonField.protect || value is ProtectedValue,
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1786,8 +1788,9 @@ class _EntryFieldState extends State<EntryField>
       context,
       listen: false,
     ).events.trackCopyField(key: widget.fieldKey.key);
-    await Clipboard.setData(
-      ClipboardData(text: _valueCurrent ?? CharConstants.empty),
+    await copyToClipboard(
+      _valueCurrent ?? CharConstants.empty,
+      sensitive: _isProtected,
     );
     return true;
   }
@@ -2014,7 +2017,7 @@ class _OtpEntryFieldState extends _EntryFieldState {
       context,
       listen: false,
     ).events.trackCopyField(key: widget.fieldKey.key);
-    await Clipboard.setData(ClipboardData(text: _currentOtp));
+    await copyToClipboard(_currentOtp, sensitive: true);
     return true;
   }
 
@@ -2030,7 +2033,7 @@ class _OtpEntryFieldState extends _EntryFieldState {
   @override
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     if (entryAction == EntryAction.copyRawData) {
-      await Clipboard.setData(ClipboardData(text: _valueCurrent));
+      await copyToClipboard(_valueCurrent, sensitive: true);
       return;
     }
     return super._handleMenuEntrySelected(entryAction);
