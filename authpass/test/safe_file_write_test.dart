@@ -36,7 +36,9 @@ void main() {
   });
 
   tearDown(() async {
-    await io.Process.run('chmod', ['-R', 'u+w', dir.path]);
+    if (!io.Platform.isWindows) {
+      await io.Process.run('chmod', ['-R', 'u+w', dir.path]);
+    }
     await dir.delete(recursive: true);
   });
 
@@ -79,6 +81,18 @@ void main() {
     test('writes through a symbolic link and keeps the link', () async {
       final real = dir.childFile('real.kdbx');
       await real.writeAsString('old');
+      final link = dir.childLink('link.kdbx');
+      await link.create(real.path);
+
+      await writeFileSafely(dir.childFile('link.kdbx'), utf8.encode('new'));
+
+      expect(await _fs.isLink(link.path), isTrue);
+      expect(await real.readAsString(), 'new');
+      expect(entryNames(), ['link.kdbx', 'real.kdbx']);
+    });
+
+    test('creates the file a dangling link points at', () async {
+      final real = dir.childFile('real.kdbx');
       final link = dir.childLink('link.kdbx');
       await link.create(real.path);
 

@@ -30,6 +30,13 @@ final _logger = Logger('safe_file_write');
 /// target, so it is rethrown with [target] untouched.
 Future<void> writeFileSafely(File target, List<int> bytes) async {
   final destination = await _followLinks(target);
+  if (destination == null) {
+    // A dangling link. Renaming over it would replace the link with a regular
+    // file; writing through it creates the file it points at, and there are
+    // no old contents to lose.
+    await target.writeAsBytes(bytes, flush: true);
+    return;
+  }
   final temp = destination.parent.childFile(
     '.${destination.basename}.${UuidUtil.createUuid()}.tmp', // NON-NLS
   );
@@ -80,7 +87,9 @@ Future<void> _createTemp(File destination, File temp) async {
   }
 }
 
-Future<File> _followLinks(File target) async {
+/// The file [target] really is, or `null` if it is a link that points at
+/// nothing.
+Future<File?> _followLinks(File target) async {
   final fs = target.fileSystem;
   if (!await fs.isLink(target.path)) {
     return target;
@@ -88,9 +97,8 @@ Future<File> _followLinks(File target) async {
   try {
     return fs.file(await target.resolveSymbolicLinks());
   } on FileSystemException catch (e, stackTrace) {
-    // A dangling link: writing through it creates the file it points at.
     _logger.fine('Unable to resolve link ${target.path}', e, stackTrace);
-    return target;
+    return null;
   }
 }
 
