@@ -29,11 +29,13 @@ final _logger = Logger('safe_file_write');
 /// Only two failures fall back to writing [target] in place, as before: the
 /// directory refusing the temporary file ([isTempFileRefused] — a sandboxed
 /// macOS app holds a security-scoped bookmark for the file, not its directory),
-/// and the rename failing after the new contents were written in full. Those
-/// in-place writes truncate first and are not protected. Anything else —
-/// above all a full disk, whether it shows while copying or while writing —
-/// is rethrown with [target] untouched, because writing in place would
-/// truncate it and then fail the same way.
+/// and the rename failing for a reason other than space or the device — a
+/// Windows target held open by another process, or a temporary file removed
+/// underneath the save. Those in-place writes truncate first and are not
+/// protected. Anything else — above all a full disk or an I/O error, whether
+/// it shows while copying, while writing or while renaming
+/// ([isOutOfSpaceOrIoError]) — is rethrown with [target] untouched, because
+/// writing in place would truncate it and then fail the same way.
 ///
 /// A process killed mid-save leaves its temporary file behind; after a
 /// successful save, the ones older than [staleTempAge] are removed, so they
@@ -78,6 +80,12 @@ Future<void> writeFileSafely(File target, List<int> bytes) async {
   try {
     await temp.rename(destination.path);
   } on FileSystemException catch (e, stackTrace) {
+    if (isOutOfSpaceOrIoError(e)) {
+      // A copy-on-write file system can run out of space even for a rename.
+      // Writing in place now would truncate the target and fail the same way.
+      await _deleteQuietly(temp);
+      rethrow;
+    }
     _logger.warning(
       'Cannot rename the temporary file over ${destination.path}, '
       'writing it in place.',
@@ -122,6 +130,28 @@ bool isTempFileRefused(FileSystemException e) {
   }
   // ENAMETOOLONG is the one that differs.
   return code == (AuthPassPlatform.isMacOS || AuthPassPlatform.isIOS ? 63 : 36);
+}
+
+/// Whether [e] says the disk is full, the quota is used up or the device
+/// failed: the failures after which writing [writeFileSafely]'s target in
+/// place would truncate it and then most likely fail the same way.
+@visibleForTesting
+bool isOutOfSpaceOrIoError(FileSystemException e) {
+  final code = e.osError?.errorCode;
+  if (code == null) {
+    return false;
+  }
+  if (AuthPassPlatform.isWindows) {
+    // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED
+    return code == 39 || code == 112 || code == 1295;
+  }
+  // ENOSPC and EIO are the same numbers on Linux, Android, macOS and iOS.
+  if (code == 28 || code == 5) {
+    return true;
+  }
+  // EDQUOT differs.
+  return code ==
+      (AuthPassPlatform.isMacOS || AuthPassPlatform.isIOS ? 69 : 122);
 }
 
 const _tempSuffix = '.tmp'; // NON-NLS

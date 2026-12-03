@@ -80,10 +80,16 @@ class _FullDiskFile extends _FullDiskEntity<File, io.File> with ForwardingFile {
       throw FileSystemException('Cannot copy file', path, _diskFull);
 }
 
-/// The local file system, except that no file can be renamed: what a file
-/// that is mounted on its own, or held open on Windows, does to the rename
-/// over it.
+/// The local file system, except that no file can be renamed. By default it
+/// fails the way a file that is mounted on its own, or held open on Windows,
+/// makes the rename over it fail; [error] picks another reason.
 class _NoRenameFileSystem extends _FullDiskFileSystem {
+  _NoRenameFileSystem([
+    this.error = const io.OSError('Device or resource busy', 16),
+  ]);
+
+  final io.OSError error;
+
   @override
   File file(dynamic path) => _NoRenameFile(this, io.File(path as String));
 }
@@ -95,7 +101,7 @@ class _NoRenameFile extends _FullDiskEntity<File, io.File> with ForwardingFile {
   Future<File> rename(String newPath) async => throw FileSystemException(
     'Cannot rename file',
     path,
-    const io.OSError('Device or resource busy', 16),
+    (fileSystem as _NoRenameFileSystem).error,
   );
 }
 
@@ -237,6 +243,49 @@ void main() {
 
     expect(await file.readAsString(), 'new');
     expect(entryNames(), ['db.kdbx']);
+  });
+
+  test('leaves the target untouched when the rename fails for lack of '
+      'space', () async {
+    await dir.childFile('db.kdbx').writeAsString('precious');
+    final file = _NoRenameFileSystem(
+      _diskFull,
+    ).file(dir.childFile('db.kdbx').path);
+
+    await expectLater(
+      writeFileSafely(file, utf8.encode('new')),
+      throwsA(
+        isA<FileSystemException>().having(
+          (e) => e.osError?.errorCode,
+          'errno',
+          _diskFull.errorCode,
+        ),
+      ),
+    );
+
+    expect(await file.readAsString(), 'precious');
+    expect(entryNames(), ['db.kdbx']);
+  });
+
+  test('rethrows a failed rename only for space and device errors', () {
+    FileSystemException failure(int code) =>
+        FileSystemException('failed', 'x', io.OSError('', code));
+    final darwin = io.Platform.isMacOS || io.Platform.isIOS;
+    final rethrown = io.Platform.isWindows
+        ? [39, 112, 1295]
+        : [28, 5, if (darwin) 69 else 122];
+    final fallsBack = io.Platform.isWindows ? [5, 32] : [16, 13, 18];
+
+    for (final code in rethrown) {
+      expect(isOutOfSpaceOrIoError(failure(code)), isTrue, reason: '$code');
+    }
+    for (final code in fallsBack) {
+      expect(isOutOfSpaceOrIoError(failure(code)), isFalse, reason: '$code');
+    }
+    expect(
+      isOutOfSpaceOrIoError(const FileSystemException('no os error')),
+      isFalse,
+    );
   });
 
   test('falls back in place only when the directory refuses a file', () {
