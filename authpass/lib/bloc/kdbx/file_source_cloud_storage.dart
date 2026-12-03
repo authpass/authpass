@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/safe_file_write.dart';
 import 'package:clock/clock.dart';
 import 'package:file/file.dart';
 import 'package:logging/logging.dart';
@@ -149,11 +150,18 @@ class FileSourceCloudStorage extends FileSource {
         cacheSize: freshContent.content.length,
       );
       _logger.finer('Writing cache ${metadataFile.path}');
-      await metadataFile.writeAsString(
-        json.encode(cacheInfo.toJson()),
-        flush: true,
+      // Content first, metadata second. The metadata carries the revision a
+      // save checks for conflicts against; with the old order, a write that
+      // failed after the metadata left new metadata next to old content, and
+      // an offline edit of that content would then overwrite the newer remote
+      // file without merging (the size check only catches it when the lengths
+      // differ). This way round, a failure leaves old metadata next to new
+      // content, which at worst makes the next save merge needlessly.
+      await writeFileSafely(kdbxFile, freshContent.content);
+      await writeFileSafely(
+        metadataFile,
+        utf8.encode(json.encode(cacheInfo.toJson())),
       );
-      await kdbxFile.writeAsBytes(freshContent.content);
       _logger.finer('Done: Written cache ${metadataFile.path}');
     } catch (e, stackTrace) {
       _logger.severe('Error while writing cache for $uuid', e, stackTrace);
