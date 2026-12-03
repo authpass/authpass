@@ -1417,6 +1417,16 @@ class _EntryFieldState extends State<EntryField>
     }
   }
 
+  /// Forgets what was typed into the field, once its stored value is gone.
+  /// A default field like Password comes back under the same key after it was
+  /// renamed or deleted, and keeps this state. Without this its text field
+  /// still holds the old text, shows it and writes it back when saving.
+  void _discardEditing() {
+    _pendingText = null;
+    _controller.clear();
+    _isValueObscured = widget.commonField?.protect == true;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -1556,8 +1566,10 @@ class _EntryFieldState extends State<EntryField>
           // renaming replaces this field state, so the pending edit moves to
           // the new name; it is written when the form is saved.
           final pending = _pendingText;
-          _pendingText = null;
           widget.entry.renameKey(widget.fieldKey, newKey);
+          if (newKey != widget.fieldKey) {
+            _discardEditing();
+          }
           if (pending != null) {
             _pendingEdits[newKey] = pending;
           }
@@ -1600,8 +1612,8 @@ class _EntryFieldState extends State<EntryField>
         }
         break;
       case EntryAction.delete:
-        _pendingText = null;
         widget.entry.removeString(widget.fieldKey);
+        _discardEditing();
         widget.onChangedMetadata();
         break;
       case EntryAction.show:
