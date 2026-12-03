@@ -38,14 +38,14 @@ jobs:
       fail-fast: true
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Checkout submodules
-      shell: bash
-      run: |
+    # Submodules through the action: since checkout v6 the credentials no
+    # longer sit in the repository's local git config, where a hand-written
+    # submodule step used to read them from.
+    - uses: actions/checkout@v7
+      with:
+        submodules: recursive
+    - run: |
         echo "shouldRelease: ${{matrix.shouldRelease}} - isMain: ${{matrix.isMain}} - ref: ${{github.ref}}"
-        auth_header="$(git config --local --get http.https://github.com/.extraheader)"
-        git submodule sync --recursive
-        git -c "http.extraheader=$auth_header" -c protocol.version=2 submodule update --init --force --recursive --depth=1
     - name: debug android directory
       run: echo "${ANDROID_SDK_ROOT} , ${ANDROID_HOME}" , Running in ${{ github.ref }}
     - uses: ruby/setup-ruby@v1
@@ -56,7 +56,9 @@ jobs:
     - run: gem install bundler
       if: ${{ startsWith(matrix.flavor, 'playstore') }}
     - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v4
+      # v5, not v6: v6 moved caching into a proprietary component, and using
+      # it means accepting Gradle's separate terms of use.
+      uses: gradle/actions/setup-gradle@v5
     - name: install ndk
 #      run: 'yes | sdkmanager "ndk;21.0.6113669"'
       run: echo "y" | sudo ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --install "ndk;21.0.6113669" --sdk_root=${ANDROID_SDK_ROOT}
@@ -90,7 +92,7 @@ jobs:
       run: >-
         ./authpass/_tools/ship.sh secrets exec --keystore upload --api-key upload --
         ./authpass/_tools/upload-artifact.sh authpass/${{ steps.buildapk.outputs.outputpath }}
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: ${{ steps.buildapk.outputs.outputfilename != null }}
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}

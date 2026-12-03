@@ -42,13 +42,9 @@ jobs:
       fail-fast: true
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Checkout submodules
-      shell: bash
-      run: |
-        auth_header="$(git config --local --get http.https://github.com/.extraheader)"
-        git submodule sync --recursive
-        git -c "http.extraheader=$auth_header" -c protocol.version=2 submodule update --init --force --recursive --depth=1
+    - uses: actions/checkout@v7
+      with:
+        submodules: recursive
 #    - name: Postdeploy
 #      env:
 #        SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
@@ -78,13 +74,13 @@ jobs:
 #        echo starting ${UDID}
 #        xcrun simctl boot "${UDID:?No Simulator with this name found}"
     - name: 'Start Simulator'
-      uses: futureware-tech/simulator-action@v4
+      uses: futureware-tech/simulator-action@v6
       with:
         model: ${{ matrix.device }}
     - name: run test ${{ matrix.flavor }}
       # --no-enable-impeller: with impeller screenshots don't seem to work.
       run: "cd authpass && ~/deps/flutter/bin/flutter drive --no-enable-impeller --target=test_driver/app.dart"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: driver-screenshots
         path: authpass/build/screenshots
