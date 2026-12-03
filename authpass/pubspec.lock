@@ -570,10 +570,10 @@ packages:
     dependency: "direct main"
     description:
       name: file_picker_writable
-      sha256: "7c7191c3a2a56b4612a3cd8eec41d67502a36a28c0cfd1ba28ed3be830ac613c"
+      sha256: ddae8eb8f80e61c8defd21c63997267d1f1dd0b07a5533e5dc7f89fa975f1819
       url: "https://pub.dev"
     source: hosted
-    version: "2.2.0"
+    version: "2.3.0"
   file_selector:
     dependency: "direct main"
     description:
@@ -1872,10 +1872,10 @@ packages:
     dependency: "direct main"
     description:
       name: simple_json_persistence
-      sha256: "24d604d8debb197c176c8d409b9524c6bb652c8bacda5f4dd274d98f2a662e59"
+      sha256: d07f80dc60d136ce3500f1bcd64463a65cfd96bbb674518923182c46634e58c5
       url: "https://pub.dev"
     source: hosted
-    version: "2.2.0"
+    version: "2.2.1"
   sky_engine:
     dependency: transitive
     description: flutter
