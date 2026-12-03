@@ -25,8 +25,9 @@ final _logger = Logger('safe_file_write');
 /// back `0644`. That costs a second write of the old contents per save.
 ///
 /// Only two failures fall back to writing [target] in place, as before: the
-/// directory refusing a new file ([isPermissionDenied] — a sandboxed macOS app
-/// holds a security-scoped bookmark for the file, not its directory), and the
+/// directory refusing the temporary file ([isTempFileRefused] — a sandboxed
+/// macOS app holds a security-scoped bookmark for the file, not its
+/// directory), and the
 /// rename failing after the new contents were written in full. Anything else —
 /// above all a full disk, whether it shows while copying or while writing —
 /// is rethrown with [target] untouched, because writing in place would
@@ -52,7 +53,7 @@ Future<void> writeFileSafely(File target, List<int> bytes) async {
     await _createTemp(destination, temp);
   } on FileSystemException catch (e, stackTrace) {
     await _deleteQuietly(temp);
-    if (!isPermissionDenied(e)) {
+    if (!isTempFileRefused(e)) {
       rethrow;
     }
     _logger.warning(
@@ -94,22 +95,31 @@ Future<void> writeFileSafely(File target, List<int> bytes) async {
 @visibleForTesting
 const staleTempAge = Duration(minutes: 10);
 
-/// Whether [e] says the directory refuses a new file — as opposed to the disk
-/// being full or the write failing, where writing in place would destroy the
-/// target.
+/// Whether [e] says the directory refuses the temporary file — as opposed to
+/// the disk being full or the write failing, where writing in place would
+/// destroy the target.
+///
+/// That is a denied permission, or the temporary name being too long: it is
+/// 42 bytes longer than the target's, so a target close to the file system's
+/// limit (255 bytes, 143 on eCryptfs) has no room for it and can only be
+/// written in place.
 @visibleForTesting
-bool isPermissionDenied(FileSystemException e) {
+bool isTempFileRefused(FileSystemException e) {
   final code = e.osError?.errorCode;
   if (code == null) {
     return false;
   }
   if (AuthPassPlatform.isWindows) {
-    // ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT
-    return code == 5 || code == 19;
+    // ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT, ERROR_FILENAME_EXCED_RANGE
+    return code == 5 || code == 19 || code == 206;
   }
   // EPERM (what the macOS sandbox reports), EACCES, EROFS — the same numbers
   // on Linux, Android, macOS and iOS.
-  return code == 1 || code == 13 || code == 30;
+  if (code == 1 || code == 13 || code == 30) {
+    return true;
+  }
+  // ENAMETOOLONG is the one that differs.
+  return code == (AuthPassPlatform.isMacOS || AuthPassPlatform.isIOS ? 63 : 36);
 }
 
 const _tempSuffix = '.tmp'; // NON-NLS
@@ -151,7 +161,11 @@ Future<void> _removeStaleTemps(File destination) async {
       if (!_uuidPattern.hasMatch(id)) {
         continue;
       }
-      if (entity.statSync().modified.isAfter(cutoff)) {
+      // Both times: the copy that creates a temporary file on macOS gives it
+      // the modification time of the old database, so a save that has only
+      // just started would look stale by that alone.
+      final stat = entity.statSync();
+      if (stat.modified.isAfter(cutoff) || stat.changed.isAfter(cutoff)) {
         continue;
       }
       _logger.fine('Removing stale temporary file ${entity.path}');
