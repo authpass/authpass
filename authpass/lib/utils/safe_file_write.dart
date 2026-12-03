@@ -19,10 +19,12 @@ final _logger = Logger('safe_file_write');
 ///
 /// So the bytes go to a dot-prefixed temporary file next to [target], are
 /// flushed, and that file is renamed over [target], which swaps the contents
-/// in one step. A symbolic link is followed, so the link itself survives. On
-/// Linux and macOS the existing file is copied to the temporary file first,
-/// which carries its permission bits over: a `0600` database must not come
-/// back `0644`. That costs a second write of the old contents per save.
+/// in one step. A symbolic link is followed, so the link itself survives; one
+/// that cannot be resolved (it points at nothing) is written through, in
+/// place. On Linux and macOS the existing file is copied to the temporary
+/// file first, which carries its permission bits over: a `0600` database must
+/// not come back `0644`. That costs a second write of the old contents per
+/// save.
 ///
 /// Only two failures fall back to writing [target] in place, as before: the
 /// directory refusing the temporary file ([isTempFileRefused] — a sandboxed
@@ -180,8 +182,8 @@ Future<void> _removeStaleTemps(File destination) async {
   }
 }
 
-/// The file [target] really is, or `null` if it is a link that points at
-/// nothing.
+/// The file [target] really is, or `null` if it is a link that cannot be
+/// resolved, which is what one that points at nothing looks like.
 Future<File?> _followLinks(File target) async {
   final fs = target.fileSystem;
   if (!await fs.isLink(target.path)) {

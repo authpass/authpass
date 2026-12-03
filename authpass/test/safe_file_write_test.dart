@@ -80,6 +80,25 @@ class _FullDiskFile extends _FullDiskEntity<File, io.File> with ForwardingFile {
       throw FileSystemException('Cannot copy file', path, _diskFull);
 }
 
+/// The local file system, except that no file can be renamed: what a file
+/// that is mounted on its own, or held open on Windows, does to the rename
+/// over it.
+class _NoRenameFileSystem extends _FullDiskFileSystem {
+  @override
+  File file(dynamic path) => _NoRenameFile(this, io.File(path as String));
+}
+
+class _NoRenameFile extends _FullDiskEntity<File, io.File> with ForwardingFile {
+  _NoRenameFile(super.fileSystem, super.delegate);
+
+  @override
+  Future<File> rename(String newPath) async => throw FileSystemException(
+    'Cannot rename file',
+    path,
+    const io.OSError('Device or resource busy', 16),
+  );
+}
+
 class _FullDiskDirectory extends _FullDiskEntity<Directory, io.Directory>
     with ForwardingDirectory<Directory> {
   _FullDiskDirectory(super.fileSystem, super.delegate);
@@ -206,6 +225,17 @@ void main() {
     );
 
     expect(await file.readAsString(), 'precious');
+    expect(entryNames(), ['db.kdbx']);
+  });
+
+  test('writes in place and removes the temporary file when it cannot be '
+      'renamed over the target', () async {
+    await dir.childFile('db.kdbx').writeAsString('old');
+    final file = _NoRenameFileSystem().file(dir.childFile('db.kdbx').path);
+
+    await writeFileSafely(file, utf8.encode('new'));
+
+    expect(await file.readAsString(), 'new');
     expect(entryNames(), ['db.kdbx']);
   });
 
