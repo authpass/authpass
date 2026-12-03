@@ -697,5 +697,41 @@ void main() {
       expect(renamedField, findsOneWidget);
       expect(entry.getString(KdbxKey('Renamed'))!.getText(), 'original');
     });
+
+    // the default Password field comes back empty after it was renamed or
+    // deleted, and its text field must not hold the text of the old field.
+    String passwordEditorText(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: passwordField,
+            matching: find.byType(EditableText),
+          ),
+        )
+        .controller
+        .text;
+
+    String savedPassword(KdbxEntry entry) =>
+        entry.getString(KdbxKeyCommon.PASSWORD)?.getText() ?? '';
+
+    testWidgets('a renamed field does not copy its edit back under Password', (
+      tester,
+    ) async {
+      final entry = await pumpDetails(tester);
+      await rename(tester);
+      expect(passwordEditorText(tester), isEmpty);
+      formKey.currentState!.save();
+      expect(entry.getString(KdbxKey('Renamed'))!.getText(), 'changed');
+      expect(savedPassword(entry), isEmpty);
+    });
+
+    testWidgets('a deleted field does not bring its edit back', (
+      tester,
+    ) async {
+      final entry = await pumpDetails(tester);
+      await menu(tester, passwordField, AppLocalizationsEn().deleteAction);
+      expect(passwordEditorText(tester), isEmpty);
+      formKey.currentState!.save();
+      expect(savedPassword(entry), isEmpty);
+    });
   });
 }
