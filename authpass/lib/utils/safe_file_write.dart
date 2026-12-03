@@ -26,9 +26,9 @@ final _logger = Logger('safe_file_write');
 ///
 /// Only two failures fall back to writing [target] in place, as before: the
 /// directory refusing the temporary file ([isTempFileRefused] — a sandboxed
-/// macOS app holds a security-scoped bookmark for the file, not its
-/// directory), and the
-/// rename failing after the new contents were written in full. Anything else —
+/// macOS app holds a security-scoped bookmark for the file, not its directory),
+/// and the rename failing after the new contents were written in full. Those
+/// in-place writes truncate first and are not protected. Anything else —
 /// above all a full disk, whether it shows while copying or while writing —
 /// is rethrown with [target] untouched, because writing in place would
 /// truncate it and then fail the same way.
