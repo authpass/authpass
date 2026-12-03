@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12 and later. backup_descriptor.xml covers older versions; on 12+
+    it would still apply to cloud backup but is ignored for device-to-device
+    transfer, which then copies everything.
+
+    No <include>: everything else stays in, notably app_flutter/ with the
+    internal kdbx files and AppData.json. For an internal database that is the
+    only copy off the device.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- biometric_storage (quick unlock, cloud tokens) is encrypted with
+             Android Keystore keys, which never leave the device. -->
+        <exclude domain="file" path="biometric_storage" />
+        <exclude domain="sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="biometric_storage" />
+        <exclude domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>
