@@ -35,7 +35,7 @@ final _logger = Logger('safe_file_write');
 /// protected. Anything else — above all a full disk or an I/O error, whether
 /// it shows while copying, while writing or while renaming
 /// ([isOutOfSpaceOrIoError]) — is rethrown with [target] untouched, because
-/// writing in place would truncate it and then fail the same way.
+/// writing in place would truncate it and could then fail the same way.
 ///
 /// A process killed mid-save leaves its temporary file behind; after a
 /// successful save, the ones older than [staleTempAge] are removed, so they
@@ -82,7 +82,9 @@ Future<void> writeFileSafely(File target, List<int> bytes) async {
   } on FileSystemException catch (e, stackTrace) {
     if (isOutOfSpaceOrIoError(e)) {
       // A copy-on-write file system can run out of space even for a rename.
-      // Writing in place now would truncate the target and fail the same way.
+      // The volume has just said it cannot take a change, so this is no
+      // moment to truncate the target: nothing says the write that follows
+      // would go through.
       await _deleteQuietly(temp);
       rethrow;
     }
@@ -134,7 +136,10 @@ bool isTempFileRefused(FileSystemException e) {
 
 /// Whether [e] says the disk is full, the quota is used up or the device
 /// failed: the failures after which writing [writeFileSafely]'s target in
-/// place would truncate it and then most likely fail the same way.
+/// place would truncate it with no reason to expect the write to succeed.
+///
+/// On Windows only the space and quota codes are listed; a device error there
+/// (`ERROR_IO_DEVICE`) still falls back in place.
 @visibleForTesting
 bool isOutOfSpaceOrIoError(FileSystemException e) {
   final code = e.osError?.errorCode;
