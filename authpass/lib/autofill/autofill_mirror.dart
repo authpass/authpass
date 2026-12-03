@@ -3,14 +3,18 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/safe_file_write.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
+import 'package:file/local.dart' show LocalFileSystem;
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:path_provider_foundation/path_provider_foundation.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('autofill_mirror');
+
+const _localFs = LocalFileSystem();
 
 /// Keeps a copy of the vaults enabled for autofill where the credential
 /// provider extension can reach them.
@@ -141,7 +145,9 @@ class AutofillMirror {
       final vaults = Directory('${dir.path}/$_vaultsDirName');
       await vaults.create(recursive: true);
       final fileName = '$_vaultsDirName/${_sanitize(fileUuid)}.kdbx';
-      await File('${dir.path}/$fileName').writeAsBytes(bytes, flush: true);
+      // The autofill extension reads this file from its own process, possibly
+      // while it is being written, so it must be swapped in whole.
+      await writeFileSafely(_localFs.file('${dir.path}/$fileName'), bytes);
 
       await _storeKey(fileUuid, credentials);
       await _updateManifest(
@@ -249,9 +255,10 @@ class AutofillMirror {
       return;
     }
     final manifest = update(await readManifest());
-    await File(
-      '${dir.path}/${AutofillManifest.fileName}',
-    ).writeAsString(manifest.encode(), flush: true);
+    await writeFileSafely(
+      _localFs.file('${dir.path}/${AutofillManifest.fileName}'),
+      utf8.encode(manifest.encode()),
+    );
   }
 
   // --- the transformed key cache ---------------------------------------------
