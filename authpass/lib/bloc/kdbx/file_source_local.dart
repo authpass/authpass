@@ -7,6 +7,7 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/safe_file_write.dart';
 import 'package:authpass/utils/uuid_util.dart';
 import 'package:file/file.dart';
 import 'package:file/local.dart';
@@ -173,7 +174,15 @@ class FileSourceLocal extends FileSource {
       );
     } else {
       _logger.finer('Writing into file directly.');
-      await _accessFile((f) => f.writeAsBytes(bytes));
+      await _accessFile((f) async {
+        if (AuthPassPlatform.isMacOS && macOsSecureBookmark != null) {
+          // A file-scoped grant need not include the parent directory. Keep
+          // the bookmarked file's identity so the saved bookmark still works.
+          await f.writeAsBytes(bytes, flush: true);
+          return;
+        }
+        await writeFileSafely(f, bytes);
+      });
     }
     return null;
   }

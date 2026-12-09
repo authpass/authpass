@@ -119,8 +119,8 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
     final outputFile = io.File(pathFile.path);
     String? macOsBookmark;
     if (AuthPassPlatform.isMacOS) {
-      // create a dummy file, so we can create a secure bookmark.
-      await outputFile.writeAsString(nonNls('.'));
+      // The bookmark needs a file. File.create keeps any existing contents.
+      await outputFile.create();
       macOsBookmark = await SecureBookmarks().bookmark(outputFile);
     }
     return FileSourceLocal(
