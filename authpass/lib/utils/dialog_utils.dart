@@ -53,6 +53,15 @@ class DialogUtils {
     );
   }
 
+  static Future<void> showAutofillRevocationError(BuildContext context) async {
+    final loc = AppLocalizations.of(context);
+    await showErrorDialog(
+      context,
+      loc.genericErrorDialogTitle,
+      loc.genericErrorDialogBody(loc.databaseAutofill),
+    );
+  }
+
   static Future<dynamic> showErrorDialog(
     BuildContext context,
     String? title,

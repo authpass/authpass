@@ -648,15 +648,24 @@ class PreferencesOverflowMenuAction extends HookWidget {
     return PopupMenuButton<VoidCallback>(
       itemBuilder: (context) {
         return [
-          if (supportsBiometricKeystore.data == true) ...[
+          if (supportsBiometricKeystore.data == true ||
+              AuthPassPlatform.isIOS) ...[
             PopupMenuItem(
               value: () async {
-                await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
-                // ignore: use_build_context_synchronously
+                try {
+                  await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
+                } on AutofillRevocationException {
+                  if (context.mounted) {
+                    await DialogUtils.showAutofillRevocationError(context);
+                  }
+                  return;
+                }
+                if (!context.mounted) {
+                  return;
+                }
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(loc.clearQuickUnlockSuccess)),
                 );
-                // ignore: use_build_context_synchronously
                 await SelectFileScreen.navigate(context);
               },
               child: ListTile(
