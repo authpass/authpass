@@ -4,4 +4,8 @@
     <exclude
         domain="sharedpref"
         path="." />
+    <!-- Keystore-encrypted files from biometric_storage. -->
+    <exclude
+        domain="file"
+        path="biometric_storage" />
 </full-backup-content>
