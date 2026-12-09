@@ -233,6 +233,30 @@ class _GatedKdbxFormat extends KdbxFormat {
   }
 }
 
+class _SaveGatedKdbxFormat extends KdbxFormat {
+  final serialized = Completer<void>();
+  final resumeSave = Completer<void>();
+  final reloadRead = Completer<void>();
+  bool trackReload = false;
+
+  @override
+  Future<KdbxFile> read(Uint8List input, Credentials credentials) async {
+    final file = await super.read(input, credentials);
+    if (trackReload) {
+      reloadRead.complete();
+    }
+    return file;
+  }
+
+  @override
+  Future<T> save<T>(KdbxFile file, FileSaveCallback<T> saveBytes) =>
+      super.save(file, (bytes) async {
+        serialized.complete();
+        await resumeSave.future;
+        return saveBytes(bytes);
+      });
+}
+
 class _FakeAppDataBloc extends Fake implements AppDataBloc {
   /// Enough of it for [KdbxBloc.updateOpenedFile]: it rebuilds the stored
   /// [AppData] and hands the caller back whatever the updater returned.
@@ -490,6 +514,63 @@ void main() {
         expect(source.writtenMetadata.single, {'revision': 'refreshed'});
       },
     );
+
+    test('a reload cannot advance the revision of serialized bytes', () async {
+      bloc.dispose();
+      final format = _SaveGatedKdbxFormat();
+      await newBloc(kdbxFormat: format);
+      final versions = await twoVersions();
+      final source =
+          _GatedFileSource(
+              cached: versions.cached,
+              remote: versions.remote,
+              cachedMetadata: {'revision': 'opened'},
+            )
+            ..remoteMetadata = {'revision': 'remote'}
+            ..savedMetadata = {'revision': 'saved'};
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      source.gate.complete();
+
+      final save = bloc.saveFile(opened.kdbxFile);
+      await format.serialized.future;
+      format.trackReload = true;
+      final reload = bloc.reload(opened).last;
+      await format.reloadRead.future;
+      await Future<void>.delayed(Duration.zero);
+      format.resumeSave.complete();
+      await save;
+
+      expect(source.writtenMetadata.single, {'revision': 'opened'});
+      expect(await reload, ReloadStatus.didNotChange);
+      expect(_titleOf(opened.kdbxFile), 'cached');
+    });
+
+    test('closing during serialization keeps the accepted revision', () async {
+      bloc.dispose();
+      final format = _SaveGatedKdbxFormat();
+      await newBloc(kdbxFormat: format);
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+        cachedMetadata: {'revision': 'opened'},
+      )..remoteMetadata = {'revision': 'speculative'};
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      source.gate.complete();
+      await source.contentPreCache();
+
+      final save = bloc.saveFile(opened.kdbxFile);
+      await format.serialized.future;
+      await bloc.close(opened.kdbxFile);
+      // The vault's dirty stream is closed before KDBX reports save completion.
+      final saveResult = expectLater(save, throwsStateError);
+      format.resumeSave.complete();
+      await saveResult;
+
+      expect(source.writtenMetadata.single, {'revision': 'opened'});
+    });
   });
 
   group('a save racing the background remote load', () {

@@ -1452,6 +1452,11 @@ class KdbxBloc {
     }
 
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
+    final openedAtStart = _openedFileFor(file);
+    final acceptedAtStart =
+        openedAtStart != null && openedAtStart.fileSource == fileSource
+        ? openedAtStart._acceptedOrigin
+        : null;
 
     Future<void> updateQuickUnlock() async {
       if (updateCredentials == null) {
@@ -1473,11 +1478,13 @@ class KdbxBloc {
       FileContent? mergedOrigin,
     }) async {
       final opened = _openedFileFor(file);
+      // Reload commits under the same lock as this serialization. A close
+      // can still remove the file while it is being serialized.
       final previous =
           mergedOrigin ??
           (opened != null && opened.fileSource == fileSource
               ? opened._acceptedOrigin
-              : null);
+              : acceptedAtStart);
       final saved = await fileSource.contentWrite(
         bytes,
         metadata: previous?.metadata,
@@ -1708,44 +1715,44 @@ class KdbxBloc {
     _markSaveAttempted(file.kdbxFile);
     final startingContent =
         _openedFileFor(file.kdbxFile)?._acceptedOrigin ?? file._acceptedOrigin;
-    void accept(FileContent content) {
-      final current = _openedFileFor(file.kdbxFile);
-      if (current != null &&
-          current.fileSource == file.fileSource &&
-          identical(current._acceptedOrigin, startingContent)) {
-        _recordAcceptedContent(current, content, replacesVaultBytes: false);
-      }
-    }
-
     yield ReloadStatus.downloading;
     final reloadedContent = await file.fileSource.content().last;
     assert(reloadedContent.source == FileContentSource.origin);
+    final KdbxFile? remoteFile;
     if (ByteUtils.eq(reloadedContent.content, startingContent.content)) {
-      accept(reloadedContent);
-      yield ReloadStatus.didNotChange;
-      return;
+      remoteFile = null;
+    } else {
+      yield ReloadStatus.decrypting;
+      final readArgs = KdbxReadArgs(
+        reloadedContent.content,
+        file.kdbxFile.credentials,
+      );
+      remoteFile = (await readKdbxFile(kdbxFormat, readArgs)).file!;
     }
 
-    // try loading the new file.
-    yield ReloadStatus.decrypting;
-    final readArgs = KdbxReadArgs(
-      reloadedContent.content,
-      file.kdbxFile.credentials,
-    );
-    final kdbxReadFile = await readKdbxFile(kdbxFormat, readArgs);
-
-    _logger.info('\n\n\n===========\n\n\n');
-    _logger.info('starting merge.');
-    // An unsaved edit which the other copy has a newer version of is kept as
-    // a history revision by the merge itself, and held back from the history
-    // limits until the next save writes it out - see kdbx 2.7.0, which is
-    // where that moved to.
-    file.kdbxFile.merge(kdbxReadFile.file!);
-    accept(reloadedContent);
-
-    _logger.info('\n\nDONE MERGE\n\n\n\n');
-
-    yield ReloadStatus.merged;
+    // Keep the merge and its revision together with respect to saveTo. A
+    // save or another reload may have moved the base while this was reading.
+    final status = await file.kdbxFile.saveLock.synchronized(() {
+      final current = _openedFileFor(file.kdbxFile);
+      if (current == null ||
+          current.fileSource != file.fileSource ||
+          !identical(current._acceptedOrigin, startingContent)) {
+        return ReloadStatus.didNotChange;
+      }
+      if (remoteFile != null) {
+        // KDBX keeps a superseded unsaved edit in history until the next save.
+        file.kdbxFile.merge(remoteFile);
+      }
+      _recordAcceptedContent(
+        current,
+        reloadedContent,
+        replacesVaultBytes: false,
+      );
+      return remoteFile == null
+          ? ReloadStatus.didNotChange
+          : ReloadStatus.merged;
+    });
+    yield status;
   }
 
   Future<AttachmentProvider> attachmentProviderForFileSource(
