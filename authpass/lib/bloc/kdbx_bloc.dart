@@ -340,6 +340,9 @@ class KdbxBloc {
     appGroupIdentifier: env.autofillAppGroupIdentifier,
   );
   late final autofillIdentities = AutofillIdentities();
+  // Keep the derived key with the exact bytes it opens. The in-memory KDBX
+  // header can already describe a later save when the app mirrors these bytes.
+  final _autofillKeys = Expando<TransformedKeyCredentials>();
 
   /// Only set by tests. [FlutterArgon2] throws while looking up its symbols
   /// outside a real app, which would otherwise make the bloc impossible to
@@ -386,36 +389,10 @@ class KdbxBloc {
     // reinstated the content the file was read from and made the rename's save
     // invisible to [_isUnchangedSinceOpened].
     //
-    // Looked up twice: once here, for what the update is built on and what the
-    // mirror is written from, and again after the awaits below, because those
-    // are file, keychain and app-data i/o and a save finishing during them
-    // installs the content it wrote.
+    // Looked up twice because a save can install newer content while the app
+    // data is being written.
     final base = _openedFileFor(file.kdbxFile) ?? file;
     final updatedFile = (base.openedFile.toBuilder()..update(updater)).build();
-    final wasAutofillEnabled = base.openedFile.autofillEnabledOrDefault;
-    final isAutofillEnabled = updatedFile.autofillEnabledOrDefault;
-    if (wasAutofillEnabled && !isAutofillEnabled) {
-      // opted out — take the copy and the cached key away again. What is
-      // advertised is republished below, once the flag has actually landed.
-      await autofillMirror.removeFile(base.openedFile.uuid);
-    } else if (!wasAutofillEnabled && isAutofillEnabled) {
-      // Opted in while the file is already open. The mirror is otherwise only
-      // written on open and after save, so without this the extension would
-      // find nothing until the user next did one of those — having just been
-      // told autofill is on.
-      //
-      // kdbxFileContent is the content the source last saw, which is what the
-      // mirror needs: re-serializing would rotate the kdf salt and stand the
-      // cached key up against a vault it can no longer open. Which is also why
-      // it has to come from [base] — a copy written from the bytes the file
-      // was read from, next to the key of a since-rotated salt, cannot be
-      // opened either.
-      await _mirrorFile(
-        updatedFile,
-        base.kdbxFile,
-        base.kdbxFileContent.content,
-      );
-    }
     await appDataBloc.update((b, data) {
       b.previousFiles.map((f) {
         if (!f.isSameFileAs(base.openedFile)) {
@@ -434,10 +411,13 @@ class KdbxBloc {
     // [_isUnchangedSinceOpened] — from a file nobody has saved.
     final current = _openedFileFor(file.kdbxFile);
     if (current == null) {
-      // Closed or locked, either before this started or while the mirror and
-      // the app data were being written. The preference above is kept — it is
-      // the user's — but putting the file back would reopen a database they
-      // locked.
+      // The vault closed while the setting was being stored. A lock keeps
+      // its mirror, so an opt-out still needs to revoke that copy.
+      if (base.openedFile.autofillEnabledOrDefault &&
+          !updatedFile.autofillEnabledOrDefault) {
+        await autofillMirror.removeFile(base.openedFile.uuid);
+        await _publishAutofillIdentities();
+      }
       _logger.info('$file is not open. Not publishing it.');
       return KdbxOpenedFile(
         fileSource: base.fileSource,
@@ -458,12 +438,16 @@ class KdbxBloc {
         current.fileSource: newFile,
       }),
     );
+    final wasAutofillEnabled = current.openedFile.autofillEnabledOrDefault;
+    final isAutofillEnabled = newFile.openedFile.autofillEnabledOrDefault;
     if (wasAutofillEnabled != isAutofillEnabled) {
-      // Only now, after the stream carries the new flag. What gets advertised
-      // is derived from _openedFiles, so publishing from the branches above
-      // announced precisely the state the user had just left — switching
-      // autofill on published nothing, and switching it off published
-      // everything.
+      // Apply the mirror update after changing the flag. Saves already in the
+      // mirror queue finish before a removal, and later saves see the new flag.
+      if (isAutofillEnabled) {
+        await _mirrorFile(newFile.openedFile, newFile.kdbxFileContent.content);
+      } else {
+        await autofillMirror.removeFile(newFile.openedFile.uuid);
+      }
       await _publishAutofillIdentities();
     }
     _logger.info('new values: ${_openedFiles.value}');
@@ -761,6 +745,9 @@ class KdbxBloc {
       kdbxFile: kdbxFile,
       kdbxFileContent: fileContent,
     );
+    if (AuthPassPlatform.isIOS) {
+      _autofillKeys[fileContent.content] = kdbxFile.transformedKeyCredentials;
+    }
     _openedFiles.add(
       OpenedKdbxFiles({
         ..._openedFiles.value._files,
@@ -904,7 +891,7 @@ class KdbxBloc {
     return repaired;
   }
 
-  /// Refreshes (or removes) this database's copy in the app group container.
+  /// Refreshes this database's copy in the app group container.
   ///
   /// [bytes] must be the content that was actually read from or written to the
   /// file source. Re-serializing here would rotate the kdf salt again and
@@ -916,33 +903,26 @@ class KdbxBloc {
     KdbxOpenedFile file,
     Uint8List bytes,
   ) async {
-    if (!file.openedFile.autofillEnabledOrDefault) {
+    final current = _openedFileFor(file.kdbxFile);
+    if (current == null ||
+        current.fileSource != file.fileSource ||
+        !identical(current.kdbxFileContent.content, bytes) ||
+        !current.openedFile.autofillEnabledOrDefault) {
       return;
     }
-    await _mirrorFile(file.openedFile, file.kdbxFile, bytes);
+    await _mirrorFile(current.openedFile, bytes);
     await _publishAutofillIdentities();
   }
 
   /// Writes the copy and the cached key, without asking whether it should.
   ///
-  /// The opt-in path calls this with a file whose [OpenedFile] has only just
-  /// been flipped on, which [_syncAutofillMirror] would still read as off.
-  /// That path advertises the result itself, once the new flag is visible on
-  /// [_openedFiles] — which is why publishing is not done here.
-  ///
-  /// Never fatal: a failure here costs autofill for this vault until the next
-  /// open or save, and failing the surrounding operation — opening a database,
-  /// or saving one — would be a much worse trade.
-  Future<void> _mirrorFile(
-    OpenedFile openedFile,
-    KdbxFile kdbxFile,
-    Uint8List bytes,
-  ) async {
+  /// Never fatal: a publication failure leaves the prior revision available.
+  Future<void> _mirrorFile(OpenedFile openedFile, Uint8List bytes) async {
     try {
       await autofillMirror.syncFile(
         fileUuid: openedFile.uuid,
         name: openedFile.name,
-        file: kdbxFile,
+        credentials: _autofillKeys[bytes],
         bytes: bytes,
       );
     } catch (e, stackTrace) {
@@ -1011,7 +991,7 @@ class KdbxBloc {
     Uint8List? writtenBytes,
     FileContent? savedContent,
   ) async {
-    var openedFile = _openedFilesByKdbxFile[file];
+    var openedFile = _openedFileFor(file);
     if (openedFile == null) {
       return;
     }
@@ -1415,7 +1395,12 @@ class KdbxBloc {
     final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
     file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
     analytics.events.trackSaveCount(generator: generator, value: newCounter);
-    return await file.saveTo(saveBytes);
+    return await file.saveTo((bytes) {
+      if (AuthPassPlatform.isIOS) {
+        _autofillKeys[bytes] = file.transformedKeyCredentials;
+      }
+      return saveBytes(bytes);
+    });
   }
 
   Future<FileContent> saveFile(

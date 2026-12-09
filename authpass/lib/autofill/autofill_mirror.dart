@@ -7,8 +7,11 @@ import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider_foundation/path_provider_foundation.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+import 'package:synchronized/synchronized.dart';
+import 'package:uuid/uuid.dart';
 
 final _logger = Logger('autofill_mirror');
 
@@ -47,23 +50,20 @@ class AutofillMirror {
   PathProviderFoundation? _pathProvider;
   final BiometricStorage _biometricStorage;
 
-  /// Prefix of the keychain item holding one file's cached transformed key.
-  ///
-  /// One item per file, rather than one item holding a map of them all. The map
-  /// cost two Face ID prompts per file per save: [_storeKey] had to read the
-  /// existing map before it could add to it, and the write then found the item
-  /// already present and fell through to `SecItemUpdate`, which evaluates the
-  /// access control again. Three open databases meant six prompts on every
-  /// save.
-  ///
-  /// With one item per file the app never reads this keychain at all — it
-  /// deletes and adds, and neither of those requires user presence. Only the
-  /// extension reads, which is where a prompt belongs.
+  /// New accounts belong to immutable revisions. Adding and deleting them
+  /// needs no biometric prompt. Only the extension reads the cached keys.
   @NonNls
   static const _keyStorePrefix = 'AutofillTransformedKeys_';
 
   @NonNls
   static const _vaultsDirName = 'vaults';
+
+  @NonNls
+  static const _revisionsDirName = 'vaults/revisions';
+
+  // Only the app writes. Serialize its read-modify-publish sequences so two
+  // vaults cannot replace the same manifest from different starting points.
+  static final _writes = Lock();
 
   Directory? _containerCache;
 
@@ -109,7 +109,7 @@ class AutofillMirror {
 
   Future<bool> get isAvailable async => await container() != null;
 
-  /// Writes [bytes] and the transformed key for [file] so the extension can
+  /// Writes [bytes] and their transformed key so the extension can
   /// open it, and records it in the manifest.
   ///
   /// [bytes] is the exact content written to (or read from) the file source,
@@ -122,118 +122,112 @@ class AutofillMirror {
   Future<bool> syncFile({
     required String fileUuid,
     required String name,
-    required KdbxFile file,
+    required TransformedKeyCredentials? credentials,
     required Uint8List bytes,
-  }) async {
+  }) => _writes.synchronized(() async {
     final dir = await container();
-    if (dir == null) {
+    if (dir == null || credentials == null) {
       return false;
     }
     try {
-      final credentials = file.transformedKeyCredentials;
-      if (credentials == null) {
-        _logger.warning(
-          'No transformed key for $name; kdbx3 files cannot be mirrored.',
-        );
-        return false;
-      }
-
-      final vaults = Directory('${dir.path}/$_vaultsDirName');
-      await vaults.create(recursive: true);
-      final fileName = '$_vaultsDirName/${_sanitize(fileUuid)}.kdbx';
-      await File('${dir.path}/$fileName').writeAsBytes(bytes, flush: true);
-
-      await _storeKey(fileUuid, credentials);
-      await _updateManifest(
-        (manifest) => manifest.withEntry(
-          AutofillManifestEntry(
-            fileUuid: fileUuid,
-            name: name,
-            fileName: fileName,
-            updatedAt: DateTime.now().toUtc(),
-            kdfFingerprint: credentials.kdfFingerprint,
-          ),
+      final previous = await _readManifest(dir);
+      final revision = 'revision-${const Uuid().v4()}'; // NON-NLS
+      final fileName = '$_revisionsDirName/$revision.kdbx'; // NON-NLS
+      final vault = File(p.join(dir.path, fileName));
+      final next = previous.withEntry(
+        AutofillManifestEntry(
+          fileUuid: fileUuid,
+          name: name,
+          fileName: fileName,
+          updatedAt: DateTime.now().toUtc(),
+          kdfFingerprint: credentials.kdfFingerprint,
+          revision: revision,
         ),
       );
+      try {
+        await vault.parent.create(recursive: true);
+        // The extension cannot discover this file until the manifest commit.
+        await vault.writeAsBytes(bytes, flush: true);
+        await _storeKey(revision, credentials);
+        await _publishManifest(dir, next);
+      } catch (e, stackTrace) {
+        _logger.warning('Unable to publish $name for autofill.', e, stackTrace);
+        await _cleanRevisions(dir, previous);
+        return false;
+      }
+      await _cleanRevisions(dir, next);
+      await _removeLegacyEntry(dir, previous.byFileUuid(fileUuid));
       _logger.fine('Mirrored $name (${bytes.length} bytes) for autofill.');
       return true;
     } catch (e, stackTrace) {
       _logger.warning('Unable to mirror $name for autofill.', e, stackTrace);
       return false;
     }
-  }
+  });
 
   /// Drops a vault from the mirror — opted out, or closed for good.
-  Future<void> removeFile(String fileUuid) async {
+  Future<void> removeFile(String fileUuid) => _writes.synchronized(() async {
     final dir = await container();
     if (dir == null) {
       return;
     }
     try {
-      final manifest = await readManifest();
-      final entry = manifest.byFileUuid(fileUuid);
-      if (entry != null) {
-        final file = File('${dir.path}/${entry.fileName}');
-        if (file.existsSync()) {
-          await file.delete();
-        }
+      final manifest = await _readManifest(dir);
+      final old = manifest.byFileUuid(fileUuid);
+      if (old == null) {
+        return;
       }
-      await _updateManifest((m) => m.withoutFileUuid(fileUuid));
-      await _removeKey(fileUuid);
+      final next = manifest.withoutFileUuid(fileUuid);
+      await _publishManifest(dir, next);
+      await _cleanRevisions(dir, next);
+      await _removeLegacyEntry(dir, old);
     } catch (e, stackTrace) {
       _logger.warning('Unable to un-mirror $fileUuid.', e, stackTrace);
     }
-  }
+  });
 
   /// Removes every mirrored vault and every cached key.
-  Future<void> clear() async {
+  Future<void> clear() => _writes.synchronized(() async {
     final dir = await container();
     if (dir == null) {
       return;
     }
     try {
-      // The manifest names every file with a cached key, so it has to be read
-      // before it is deleted — with one keychain item per file there is no
-      // single item to drop, and an orphaned key would outlive its vault.
-      final manifest = await readManifest();
+      final manifest = await _readManifest(dir);
+      final empty = AutofillManifest(entries: []);
+      await _publishManifest(dir, empty);
+      await _cleanRevisions(dir, empty);
       for (final entry in manifest.entries) {
-        await _removeKey(entry.fileUuid);
+        await _removeLegacyEntry(dir, entry);
       }
-      final vaults = Directory('${dir.path}/$_vaultsDirName');
+      final vaults = Directory(p.join(dir.path, _vaultsDirName));
       if (vaults.existsSync()) {
-        await vaults.delete(recursive: true);
-      }
-      final manifestFile = File('${dir.path}/${AutofillManifest.fileName}');
-      if (manifestFile.existsSync()) {
-        await manifestFile.delete();
+        await for (final file in vaults.list(followLinks: false)) {
+          if (file is File && p.extension(file.path) == '.kdbx') {
+            // NON-NLS
+            await file.delete();
+          }
+        }
       }
     } catch (e, stackTrace) {
       _logger.warning('Unable to clear the autofill mirror.', e, stackTrace);
     }
-  }
+  });
 
   /// What the mirror holds, or an empty manifest.
   ///
-  /// Never throws, for either of the two reasons it could. A manifest that
-  /// cannot be parsed is started over from — the next [syncFile] rewrites it.
-  /// And the filesystem can fail before parsing is reached at all:
-  /// `existsSync` throws `FileSystemException` for a container that is present
-  /// but unreadable, which is why the try covers it rather than opening just
-  /// below it.
+  /// An unreadable manifest is shown as empty. Writers propagate I/O and
+  /// format version errors before altering any published revision.
   Future<AutofillManifest> readManifest() async {
     final dir = await container();
     if (dir == null) {
       return AutofillManifest(entries: []);
     }
     try {
-      final file = File('${dir.path}/${AutofillManifest.fileName}');
-      if (!file.existsSync()) {
-        return AutofillManifest(entries: []);
-      }
-      return AutofillManifest.parse(await file.readAsString());
+      return await _readManifest(dir);
     } catch (e, stackTrace) {
       _logger.warning(
-        'Unable to read the autofill manifest, starting over.',
+        'Unable to read the autofill manifest.',
         e,
         stackTrace,
       );
@@ -241,17 +235,94 @@ class AutofillMirror {
     }
   }
 
-  Future<void> _updateManifest(
-    AutofillManifest Function(AutofillManifest manifest) update,
+  File _manifestFile(Directory dir) =>
+      File(p.join(dir.path, AutofillManifest.fileName));
+
+  Future<AutofillManifest> _readManifest(Directory dir) async {
+    final String encoded;
+    try {
+      encoded = await _manifestFile(dir).readAsString();
+    } on FileSystemException catch (error) {
+      if (error.osError?.errorCode != 2) {
+        rethrow;
+      }
+      return AutofillManifest(entries: []);
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(encoded);
+    } on FormatException catch (error, stackTrace) {
+      // Older versions overwrote this file directly. Restore the index when
+      // opening a vault after a legacy write left incomplete JSON.
+      _logger.warning(
+        'The autofill manifest contains invalid JSON.', // NON-NLS
+        error,
+        stackTrace,
+      );
+      return AutofillManifest(entries: []);
+    }
+    return AutofillManifest.fromJson(
+      (decoded as Map<Object?, Object?>).cast<String, Object?>(),
+    );
+  }
+
+  Future<void> _publishManifest(
+    Directory dir,
+    AutofillManifest manifest,
   ) async {
-    final dir = await container();
-    if (dir == null) {
+    final destination = _manifestFile(dir);
+    final staged = File('${destination.path}.next'); // NON-NLS
+    await staged.writeAsString(manifest.encode(), flush: true);
+    await staged.rename(destination.path);
+  }
+
+  Future<void> _cleanRevisions(Directory dir, AutofillManifest manifest) async {
+    final revisions = Directory(p.join(dir.path, _revisionsDirName));
+    try {
+      if (!revisions.existsSync()) {
+        return;
+      }
+      final active = manifest.entries.map((entry) => entry.revision).toSet();
+      await for (final file in revisions.list(followLinks: false)) {
+        final revision = p.basenameWithoutExtension(file.path);
+        if (file is File && !active.contains(revision)) {
+          await _removeRevision(revision, file);
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to scan old autofill revisions.', e, stackTrace);
+    }
+  }
+
+  Future<void> _removeLegacyEntry(
+    Directory dir,
+    AutofillManifestEntry? entry,
+  ) async {
+    if (entry == null || entry.revision != null) {
       return;
     }
-    final manifest = update(await readManifest());
-    await File(
-      '${dir.path}/${AutofillManifest.fileName}',
-    ).writeAsString(manifest.encode(), flush: true);
+    final fileName = '${_sanitize(entry.fileUuid)}.kdbx'; // NON-NLS
+    await _removeRevision(
+      entry.fileUuid,
+      File(p.join(dir.path, _vaultsDirName, fileName)),
+    );
+  }
+
+  Future<void> _removeRevision(String keyId, File file) async {
+    try {
+      // Keep the file as a cleanup record if the keychain is unavailable.
+      final store = await _keyStore(keyId);
+      try {
+        await store.delete();
+      } finally {
+        await store.dispose();
+      }
+      if (file.existsSync()) {
+        await file.delete();
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to remove an autofill revision.', e, stackTrace);
+    }
   }
 
   // --- the transformed key cache ---------------------------------------------
@@ -263,48 +334,32 @@ class AutofillMirror {
   /// never leaves this device, cannot be reached with the passcode, and does
   /// not survive re-enrolling Face ID. It is also only as powerful as the vault
   /// revision it belongs to: the next save rotates the kdf salt and strands it.
-  /// Not [_sanitize]d, deliberately: a `kSecAttrAccount` is an arbitrary
-  /// string with no path to traverse, and the extension recovers the uuid by
-  /// stripping the prefix — so it has to be the same uuid the manifest holds.
-  Future<BiometricStorageFile> _keyStore(String fileUuid) =>
+  @NonNls
+  Future<BiometricStorageFile> _keyStore(String keyId) =>
       _biometricStorage.getStorage(
-        '$_keyStorePrefix$fileUuid',
+        '$_keyStorePrefix$keyId',
         options: StorageFileInitOptions(
           darwinKeychainAccessGroup: appGroupIdentifier,
         ),
       );
 
-  /// Caches one file's transformed key, without ever reading the keychain.
-  ///
-  /// Deleting first is what keeps this prompt-free. `SecItemAdd` on an absent
-  /// item needs no user presence, but on a present one it returns
-  /// `errSecDuplicateItem` and `biometric_storage` retries as `SecItemUpdate`
-  /// — and updating an item guarded by `.userPresence` puts up Face ID. So the
-  /// old item goes before the new one arrives.
+  @NonNls
   Future<void> _storeKey(
-    String fileUuid,
+    String keyId,
     TransformedKeyCredentials credentials,
   ) async {
-    final store = await _keyStore(fileUuid);
-    await _deleteQuietly(store);
-    await store.write(
-      json.encode({
-        'transformedKey': base64.encode(credentials.transformedKey), // NON-NLS
-        'kdfFingerprint': credentials.kdfFingerprint, // NON-NLS
-      }),
-    );
-  }
-
-  Future<void> _removeKey(String fileUuid) async =>
-      _deleteQuietly(await _keyStore(fileUuid));
-
-  /// `delete` throws when the item is not there, which is a normal state here
-  /// — nothing has been cached for this file yet, or it was already removed.
-  Future<void> _deleteQuietly(BiometricStorageFile store) async {
+    final store = await _keyStore(keyId);
     try {
-      await store.delete();
-    } catch (e) {
-      _logger.finest('Nothing to delete from the autofill key store.', e);
+      await store.write(
+        json.encode({
+          'transformedKey': base64.encode(
+            credentials.transformedKey,
+          ), // NON-NLS
+          'kdfFingerprint': credentials.kdfFingerprint, // NON-NLS
+        }),
+      );
+    } finally {
+      await store.dispose();
     }
   }
 
