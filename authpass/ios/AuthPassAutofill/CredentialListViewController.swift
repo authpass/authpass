@@ -55,16 +55,16 @@ final class CredentialListViewController: UITableViewController {
 
   private func load() async {
     do {
-      let vaults = try await AutofillVaultStore.vaults()
-      guard !vaults.isEmpty else {
+      let opened = try await AutofillVaultStore.withVaults { vaults in
+        try engine.start()
+        _ = try await engine.invoke(
+          "openVaults", ["vaults": vaults.map { $0.channelArguments }])
+      }
+      guard opened else {
         // Either nothing is enabled for autofill, or every cached key went
         // stale. Both are fixed in the app, not here.
         return show(message: "Open AuthPass and enable AutoFill for a database.")
       }
-
-      try engine.start()
-      _ = try await engine.invoke(
-        "openVaults", ["vaults": vaults.map { $0.channelArguments }])
 
       let identifiers = serviceIdentifiers.map { $0.identifier }
       let result = try await engine.invoke(
@@ -91,6 +91,8 @@ final class CredentialListViewController: UITableViewController {
     } catch AutofillVaultStore.StoreError.biometryNotEnrolled {
       show(message: "AutoFill needs Face ID or Touch ID, which is not set up "
         + "on this device.")
+    } catch AutofillVaultStore.StoreError.mirrorChanging {
+      show(message: "AuthPass is updating your databases. Try again.")
     } catch {
       logger.error("lookup failed: \(String(describing: error), privacy: .public)")
       show(message: "AuthPass could not read your databases.")

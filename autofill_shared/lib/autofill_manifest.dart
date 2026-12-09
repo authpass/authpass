@@ -76,6 +76,7 @@ class AutofillManifestEntry {
     required this.fileName,
     required this.updatedAt,
     required this.kdfFingerprint,
+    this.revision,
   });
 
   factory AutofillManifestEntry.fromJson(Map<String, Object?> json) =>
@@ -88,10 +89,10 @@ class AutofillManifestEntry {
           isUtc: true,
         ),
         kdfFingerprint: json['kdfFingerprint']! as String,
+        revision: json['revision'] as String?,
       );
 
-  /// Uuid of the [FileSource], which is also the key the transformed key is
-  /// stored under in the shared keychain.
+  /// Uuid of the file source, used to identify the vault across saves.
   final String fileUuid;
 
   /// Database name, for the extension's picker.
@@ -110,12 +111,18 @@ class AutofillManifestEntry {
   /// stale, which is a "open AuthPass to refresh" case rather than an error.
   final String kdfFingerprint;
 
+  /// The revision's keychain account suffix. Legacy entries use [fileUuid].
+  final String? revision;
+
+  String get keyId => revision ?? fileUuid;
+
   Map<String, Object?> toJson() => {
     'fileUuid': fileUuid,
     'name': name,
     'fileName': fileName,
     'updatedAt': updatedAt.toUtc().millisecondsSinceEpoch,
     'kdfFingerprint': kdfFingerprint,
+    if (revision != null) 'revision': revision,
   };
 
   @override
