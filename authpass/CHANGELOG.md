@@ -1,9 +1,44 @@
 # Changelog
 
-Sections are `## <version>`, newest first — the format the release tooling
-reads (`cux_ship`, keep-a-changelog style). An entry starting with a
-`[platform]` tag is published only in that platform's release notes;
-untagged entries go everywhere.
+The Unreleased section collects changes since the last versioned notes.
+The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
+In those sections, entries tagged with a platform go to that platform's
+release notes. Untagged entries go everywhere.
+
+## Unreleased
+
+* Protect local vaults against interrupted saves on destinations that support safe file replacement.
+* Keep cached cloud vaults and their sync revisions together. A delayed cloud refresh can no longer replace the open vault with an older copy after a save attempt.
+* Keep unsaved edits marked when reloading a vault. If a newer remote edit wins a conflict, keep the local edit in the entry's history.
+* Protect settings and the recent-vault list from interrupted writes where safe file replacement is available.
+* Warn about duplicate entries left by older vault merges and offer to repair them.
+* Open vaults protected with an empty password and show an error when the supplied credentials are rejected.
+* Keep Quick Unlock working after saving a vault to a new location.
+* Save new one-time password fields in the standard KeePass format so other clients can read them. Existing one-time password fields still work.
+* Discarding changes now also discards edits to a password, including a newly generated password.
+* Refresh the attachment list immediately when an attachment is added or removed.
+* Remove an untouched new entry when its editor is closed.
+* Fix connections to WebDAV servers that require an XML content type for directory requests.
+* [ios] Keep AutoFill usable while a vault revision is being published. Report failures to remove a vault from AutoFill so the action can be retried.
+* [ios] Hide vault contents in the app switcher when screenshots are disabled.
+* [android] Keep vaults open when switching to split screen or a floating window.
+* [android] Ignore a leading `www.` when searching for entries from a browser AutoFill request.
+* [android] Exclude biometric Quick Unlock files from backups and device transfers.
+* [android] Avoid truncating a picked document before writing when its provider supports the required access.
+* [ios, macos] Open the correct App Store page from the review action. On Mac, support the native review prompt.
+* [linux, windows] Open the platform's store from the review action.
+* [linux] Let Snap users connect the removable-media permission to open vaults on removable drives.
+* [linux] Install the missing system library required to launch AuthPass from the Debian package.
+* Build with Flutter 3.50.0 and update dependencies, including KDBX merge fixes.
+
+### Build, release, and development
+
+* Add build manifests for the notarized macOS download and the Linux Snap.
+* Declare release destinations and add tooling to start and track internal builds and guide manual promotions.
+* Shorten the English Google Play title in the listing source and check store text against length limits.
+* Build the iOS app in Swift 5 language mode and update the Android build tools.
+* Make the vault-opening integration test wait for the UI and fix test-fixture loading and emulator setup.
+* Share project guidance across development tools and update the dependency submodule pins.
 
 ## 1.9.13 - 2026-11-09
 
