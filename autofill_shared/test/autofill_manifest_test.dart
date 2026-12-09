@@ -21,7 +21,24 @@ void main() {
       expect(first.name, 'Vault');
       expect(first.fileName, 'vaults/a.kdbx');
       expect(first.kdfFingerprint, 'fingerprint-a');
+      expect(first.keyId, 'a');
       expect(first.updatedAt, DateTime.utc(2026, 8, 9, 10, 30));
+    });
+
+    test('preserves the keychain revision independently of the vault ID', () {
+      final revision = AutofillManifestEntry(
+        fileUuid: 'a',
+        name: 'Vault',
+        fileName: 'vaults/revisions/revision-1.kdbx',
+        updatedAt: DateTime.utc(2026, 8, 9, 10, 30),
+        kdfFingerprint: 'fingerprint-a',
+        revision: 'revision-1',
+      );
+      final parsed = AutofillManifest.parse(
+        AutofillManifest(entries: [revision]).encode(),
+      ).byFileUuid('a')!;
+      expect(parsed.keyId, 'revision-1');
+      expect(parsed.fileName, revision.fileName);
     });
 
     test('keeps updatedAt in utc across the wire', () {

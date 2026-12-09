@@ -20,7 +20,7 @@ enum AutofillVaultStore {
   /// under. Both have to match the plugin exactly or the lookup silently finds
   /// nothing — see deps/biometric_storage BiometricStorageImpl.baseQuery.
   private static let keychainService = "flutter_biometric_storage"
-  /// One item per file, named `<prefix><file uuid>` — see AutofillMirror.
+  /// One item per revision. Legacy accounts use the file UUID.
   private static let keychainAccountPrefix = "AutofillTransformedKeys_"
 
   private static let logger = Logger(
@@ -52,6 +52,8 @@ enum AutofillVaultStore {
     case noContainer
     /// Nothing has been enabled for autofill yet.
     case noVaults
+    /// The app kept publishing a new revision during the extension's read.
+    case mirrorChanging
     /// The user dismissed Face ID, or it failed. Distinct from every other
     /// error because it is not a fault: the right response is to say nothing
     /// went wrong, rather than "AuthPass could not read your databases".
@@ -86,18 +88,41 @@ enum AutofillVaultStore {
     return url
   }
 
+  /// Opens a manifest snapshot with one biometric prompt. If the app replaces
+  /// the manifest while Dart opens the vault paths, retry on the new snapshot
+  /// with the same authenticated context.
+  @MainActor
+  static func withVaults(_ open: ([Vault]) async throws -> Void) async throws -> Bool {
+    let container = try containerUrl()
+    let decoder = JSONDecoder()
+    let initial = try decoder.decode(Manifest.self, from: manifestData(in: container))
+    guard !initial.entries.isEmpty else { return false }
+    let context = try await authenticate()
+
+    for _ in 0..<3 {
+      let data = try manifestData(in: container)
+      let manifest = try decoder.decode(Manifest.self, from: data)
+      let vaults = vaults(in: container, manifest: manifest, keys: cachedKeys(context))
+      if !vaults.isEmpty {
+        try await open(vaults)
+      }
+      if try data == manifestData(in: container) {
+        return !vaults.isEmpty
+      }
+    }
+    throw StoreError.mirrorChanging
+  }
+
   /// The vaults worth handing to Dart, in manifest order.
   ///
   /// A vault with no cached key is skipped rather than failing the lookup: the
   /// user may have enabled autofill for one database and not another, and the
   /// ones that do work should still be offered.
-  static func vaults() async throws -> [Vault] {
-    let container = try containerUrl()
-    let manifest = try readManifest()
-    let keys = try await cachedKeys()
-
-    return manifest.entries.compactMap { entry in
-      guard let key = keys[entry.fileUuid] else {
+  private static func vaults(
+    in container: URL, manifest: Manifest, keys: [String: CachedKey]
+  ) -> [Vault] {
+    manifest.entries.compactMap { entry in
+      guard let key = keys[entry.keyId] else {
         logger.info("no cached key for \(entry.fileUuid, privacy: .public)")
         return nil
       }
@@ -124,23 +149,24 @@ enum AutofillVaultStore {
   /// What the Settings screen shows: every mirrored vault, and whether a key
   /// for it exists. Never prompts — see [accountsWithKeys].
   static func statuses() throws -> [VaultStatus] {
-    let manifest = try readManifest()
+    let data = try manifestData(in: containerUrl())
+    let manifest = try JSONDecoder().decode(Manifest.self, from: data)
     let withKeys = accountsWithKeys()
     return manifest.entries.map {
       VaultStatus(
         fileUuid: $0.fileUuid,
         name: $0.name,
-        hasKey: withKeys.contains($0.fileUuid)
+        hasKey: withKeys.contains($0.keyId)
       )
     }
   }
 
-  private static func readManifest() throws -> Manifest {
-    let manifestUrl = try containerUrl().appendingPathComponent(manifestFileName)
+  private static func manifestData(in container: URL) throws -> Data {
+    let manifestUrl = container.appendingPathComponent(manifestFileName)
     guard let data = try? Data(contentsOf: manifestUrl) else {
       throw StoreError.noVaults
     }
-    return try JSONDecoder().decode(Manifest.self, from: data)
+    return data
   }
 
   // MARK: - the shared keychain item
@@ -150,7 +176,7 @@ enum AutofillVaultStore {
     let kdfFingerprint: String
   }
 
-  /// Every cached key, by file uuid, behind exactly one Face ID sheet.
+  /// Authenticate once before querying the cached keys.
   ///
   /// **The authentication is done here, explicitly, before the query.** A bulk
   /// `kSecMatchLimitAll` read does not put up authentication UI of its own —
@@ -171,7 +197,7 @@ enum AutofillVaultStore {
   /// passcode cannot open these items, so `.deviceOwnerAuthentication` would
   /// authenticate and still return nothing; and the keys are invalidated by
   /// re-enrolling Face ID, which is intended — the next save re-caches them.
-  private static func cachedKeys() async throws -> [String: CachedKey] {
+  private static func authenticate() async throws -> LAContext {
     let context = LAContext()
     do {
       try await context.evaluatePolicy(
@@ -190,6 +216,10 @@ enum AutofillVaultStore {
       }
     }
 
+    return context
+  }
+
+  private static func cachedKeys(_ context: LAContext) -> [String: CachedKey] {
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
@@ -219,12 +249,12 @@ enum AutofillVaultStore {
         // what quick-unlock uses — so anything without our prefix is not ours.
         continue
       }
-      let fileUuid = String(account.dropFirst(keychainAccountPrefix.count))
+      let keyId = String(account.dropFirst(keychainAccountPrefix.count))
       do {
-        keys[fileUuid] = try JSONDecoder().decode(CachedKey.self, from: data)
+        keys[keyId] = try JSONDecoder().decode(CachedKey.self, from: data)
       } catch {
         logger.error(
-          "cached key for \(fileUuid, privacy: .public) is not readable: \(error, privacy: .public)"
+          "cached key for \(keyId, privacy: .public) is not readable: \(error, privacy: .public)"
         )
       }
     }
@@ -248,7 +278,7 @@ enum AutofillVaultStore {
     }
   }
 
-  /// Which file uuids have a cached key, without reading one.
+  /// Which accounts have a cached key, without reading one.
   ///
   /// Attributes only — no `kSecReturnData` — so the keychain never decrypts
   /// anything and never evaluates the access control. That is what lets the
@@ -293,6 +323,9 @@ enum AutofillVaultStore {
       let name: String
       let fileName: String
       let kdfFingerprint: String
+      let revision: String?
+
+      var keyId: String { revision ?? fileUuid }
     }
   }
 }
