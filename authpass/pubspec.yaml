@@ -231,6 +231,9 @@ dependencies:
 
   mime: ^2.0.0
   ffi: ^2.1.0
+  code_assets: ^2.2.0
+  hooks: ^2.2.0
+  native_toolchain_c: ^0.19.6
   # AuthPass Cloud email deps
   enough_mail: ^3.0.0
   flutter_widget_from_html: ^0.17.0
