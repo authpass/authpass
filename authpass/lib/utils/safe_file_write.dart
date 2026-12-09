@@ -1,5 +1,8 @@
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/vault_file_metadata_web.dart'
+    if (dart.library.ffi) 'package:authpass/utils/vault_file_metadata_native.dart';
 import 'package:file/file.dart';
+import 'package:file/local.dart';
 import 'package:logging/logging.dart';
 
 final _logger = Logger('safe_file_write'); // NON-NLS
@@ -7,9 +10,10 @@ final _logger = Logger('safe_file_write'); // NON-NLS
 /// Stages and flushes [bytes] on the destination volume before replacing [file].
 ///
 /// Follows symbolic links. A dangling link is written through to create its
-/// target. An in-place write also preserves compatibility when permissions or
-/// filesystem restrictions prevent staging or replacement. These writes can
-/// still be interrupted. Staged data write failures propagate to the caller.
+/// target. Hard-linked files and files whose permissions cannot be preserved
+/// keep their identity through an in-place write. An in-place write also
+/// preserves compatibility when filesystem restrictions prevent replacement.
+/// These writes can still be interrupted. Staged data write failures propagate.
 Future<void> writeFileSafely(File file, List<int> bytes) async {
   var destination = file;
   if (await file.fileSystem.isLink(file.path)) {
@@ -26,20 +30,30 @@ Future<void> writeFileSafely(File file, List<int> bytes) async {
     }
   }
 
-  // A local path may be on a network mount. Keep the metadata I/O async.
-  // ignore: avoid_slow_async_io
-  final original = await destination.stat();
-  if (original.type == FileSystemEntityType.file) {
+  final original = await _pathKind(destination);
+  if (original == _PathKind.unsupported) {
+    throw FileSystemException(
+      'Vault destination must be a regular file', // NON-NLS
+      destination.path,
+    );
+  }
+  if (original == _PathKind.regular) {
     // A writable parent alone must not make a read-only vault writable.
     // Opening in append mode checks access without truncating the vault.
     final handle = await destination.open(mode: FileMode.append);
     await handle.close();
   }
 
-  if (await _stageAndReplace(destination, original, bytes)) {
+  if (original != _PathKind.keepIdentity &&
+      await _stageAndReplace(destination, original, bytes)) {
     return;
   }
 
+  final current = await _pathKind(destination);
+  if (current == _PathKind.unsupported ||
+      (original == _PathKind.missing) != (current == _PathKind.missing)) {
+    throw _destinationChanged(destination);
+  }
   _logger.warning(
     'Could not replace the vault atomically. Writing in place.', // NON-NLS
   );
@@ -48,7 +62,7 @@ Future<void> writeFileSafely(File file, List<int> bytes) async {
 
 Future<bool> _stageAndReplace(
   File destination,
-  FileStat original,
+  _PathKind original,
   List<int> bytes,
 ) async {
   Directory? stagingDirectory;
@@ -61,19 +75,9 @@ Future<bool> _stageAndReplace(
         '.authpass-save-', // NON-NLS
       );
       staged = stagingDirectory.childFile('vault.tmp'); // NON-NLS
-      if (original.type == FileSystemEntityType.file) {
+      if (original == _PathKind.regular) {
         await destination.copy(staged.path);
-        // The staging directory is on the same volume as the vault.
-        // ignore: avoid_slow_async_io
-        final copied = await staged.stat();
-        if (copied.type != FileSystemEntityType.file) {
-          throw FileSystemException(
-            'Cannot read staged vault mode', // NON-NLS
-            staged.path,
-          );
-        }
-        // A filesystem or the process umask can change the copied mode.
-        if (copied.mode != original.mode) {
+        if (!await _metadataMatches(destination, staged)) {
           return false;
         }
       }
@@ -86,6 +90,14 @@ Future<bool> _stageAndReplace(
 
     await staged.writeAsBytes(bytes, flush: true);
     try {
+      if (original == _PathKind.regular) {
+        // Writing may clear permission bits or security attributes on the copy.
+        if (!await _metadataMatches(destination, staged)) {
+          return false;
+        }
+      } else if (await _pathKind(destination) != _PathKind.missing) {
+        throw _destinationChanged(destination);
+      }
       await staged.rename(destination.path);
       return true;
     } on FileSystemException catch (error) {
@@ -108,6 +120,49 @@ Future<bool> _stageAndReplace(
     }
   }
 }
+
+enum _PathKind { missing, regular, keepIdentity, unsupported }
+
+Future<_PathKind> _pathKind(File file) async {
+  if (file.fileSystem is LocalFileSystem) {
+    return _PathKind.values[await nativeVaultPathKind(_metadataPath(file))];
+  }
+  // Virtual file systems expose all their modeled metadata through FileStat.
+  // ignore: avoid_slow_async_io
+  final stat = await file.stat();
+  return switch (stat.type) {
+    FileSystemEntityType.file => _PathKind.regular,
+    FileSystemEntityType.notFound => _PathKind.missing,
+    _ => _PathKind.unsupported,
+  };
+}
+
+Future<bool> _metadataMatches(File original, File staged) async {
+  if (original.fileSystem is LocalFileSystem) {
+    return nativeVaultMetadataMatches(
+      _metadataPath(original),
+      _metadataPath(staged),
+    );
+  }
+  // ignore: avoid_slow_async_io
+  final copyStat = await staged.stat();
+  if (copyStat.type != FileSystemEntityType.file) {
+    throw _destinationChanged(staged);
+  }
+  // ignore: avoid_slow_async_io
+  final originalStat = await original.stat();
+  return originalStat.type == FileSystemEntityType.file &&
+      originalStat.mode == copyStat.mode;
+}
+
+String _metadataPath(File file) => AuthPassPlatform.isWindows
+    ? file.fileSystem.path.normalize(file.absolute.path)
+    : file.absolute.path;
+
+FileSystemException _destinationChanged(File file) => FileSystemException(
+  'Vault destination changed during the save', // NON-NLS
+  file.path,
+);
 
 bool _replacementRefused(FileSystemException error) {
   final code = error.osError?.errorCode;

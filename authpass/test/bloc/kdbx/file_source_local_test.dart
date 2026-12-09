@@ -136,6 +136,61 @@ void main() {
       });
     }
 
+    test('updates every name of a hard-linked vault', () async {
+      final vault = directory.childFile('vault.kdbx');
+      final alias = directory.childFile('alias.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      final linked = await io.Process.run('ln', [vault.path, alias.path]);
+      expect(linked.exitCode, 0, reason: linked.stderr.toString());
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      expect(await fs.identical(vault.path, alias.path), isTrue);
+      expect(await alias.readAsBytes(), orderedEquals(newBytes));
+    });
+
+    test('rejects a named pipe without opening or replacing it', () async {
+      final pipe = directory.childFile('pipe.kdbx');
+      final fixture = await io.Process.run('mkfifo', [pipe.path]);
+      expect(fixture.exitCode, 0, reason: fixture.stderr.toString());
+
+      final source = FileSourceLocal(pipe, uuid: 'local');
+      await expectLater(
+        source.contentWrite(newBytes, metadata: null),
+        throwsA(
+          isA<FileSystemException>().having(
+            (error) => error.message,
+            'message',
+            'Vault destination must be a regular file',
+          ),
+        ),
+      );
+
+      final result = await io.Process.run('ls', ['-ld', pipe.path]);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      expect(result.stdout, startsWith('p'));
+    }, timeout: const Timeout(Duration(seconds: 10)));
+
+    test('preserves a macOS access control entry', () async {
+      final vault = directory.childFile('vault.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      final acl = await io.Process.run('chmod', [
+        '+a',
+        'everyone allow read',
+        vault.path,
+      ]);
+      expect(acl.exitCode, 0, reason: acl.stderr.toString());
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      final after = await io.Process.run('ls', ['-le', vault.path]);
+      expect(after.exitCode, 0, reason: after.stderr.toString());
+      expect(after.stdout, contains('everyone allow read'));
+      expect(await vault.readAsBytes(), orderedEquals(newBytes));
+    }, skip: io.Platform.isMacOS ? false : 'requires the macOS ACL tools');
+
     test('still saves a writable vault in an unwritable directory', () async {
       final vault = directory.childFile('vault.kdbx');
       await vault.writeAsBytes(oldBytes);
