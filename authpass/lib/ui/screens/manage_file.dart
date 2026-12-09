@@ -230,10 +230,23 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                             // updateOpenedFile writes or removes the app group
                             // copy and the cached key; nothing else has to
                             // happen here.
-                            _file = await _kdbxBloc.updateOpenedFile(
-                              _file!,
-                              (b) => b.autofillEnabled = enabled,
-                            );
+                            try {
+                              _file = await _kdbxBloc.updateOpenedFile(
+                                _file!,
+                                (b) => b.autofillEnabled = enabled,
+                              );
+                            } on AutofillRevocationException {
+                              if (context.mounted) {
+                                await DialogUtils.showErrorDialog(
+                                  context,
+                                  loc.genericErrorDialogTitle,
+                                  loc.genericErrorDialogBody(
+                                    loc.databaseAutofill,
+                                  ),
+                                );
+                              }
+                              return;
+                            }
                             if (!context.mounted) {
                               return;
                             }

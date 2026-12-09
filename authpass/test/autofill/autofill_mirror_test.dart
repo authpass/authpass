@@ -176,6 +176,48 @@ void main() {
     expect(await readVault('one'), 'Recovered');
     expect(keys.items, hasLength(1));
   });
+
+  test('failed revocation keeps the published pair until retry', () async {
+    final old = (await mirror.readManifest()).entries.single;
+    final blocked = await Directory(
+      p.join(container.path, '${AutofillManifest.fileName}.next'),
+    ).create();
+
+    expect(await mirror.removeFile('one'), isFalse);
+    expect(await readVault('one'), 'Before');
+    expect(keys.items.containsKey('$accountPrefix${old.keyId}'), isTrue);
+    await blocked.delete();
+
+    expect(await mirror.removeFile('one'), isTrue);
+    expect((await mirror.readManifest()).entries, isEmpty);
+    expect(keys.items, isEmpty);
+  });
+
+  test('cleans a legacy pair left after the manifest switch', () async {
+    const uuid = '975a1cde-ff44-491a-a017-d9c40f740399';
+    final revision = await saveRevision('Migrated');
+    expect(
+      await mirror.syncFile(
+        fileUuid: uuid,
+        name: 'Migrated vault',
+        credentials: revision.credentials,
+        bytes: revision.bytes,
+      ),
+      isTrue,
+    );
+    final current = (await mirror.readManifest()).byFileUuid(uuid)!;
+    final legacy = File(p.join(container.path, 'vaults', '$uuid.kdbx'));
+    await legacy.writeAsBytes(revision.bytes);
+    keys.items['$accountPrefix$uuid'] =
+        keys.items['$accountPrefix${current.keyId}']!;
+
+    // The index already points at the new account, as it would after a
+    // process interruption between publishing and cleaning the legacy pair.
+    expect(await mirror.removeFile('another-vault'), isTrue);
+    expect(await readVault(uuid), 'Migrated');
+    expect(legacy.existsSync(), isFalse);
+    expect(keys.items.containsKey('$accountPrefix$uuid'), isFalse);
+  });
 }
 
 class _TestMirror extends AutofillMirror {

@@ -61,6 +61,9 @@ class AutofillMirror {
   @NonNls
   static const _revisionsDirName = 'vaults/revisions';
 
+  @NonNls
+  static const _vaultExtension = '.kdbx';
+
   // Only the app writes. Serialize its read-modify-publish sequences so two
   // vaults cannot replace the same manifest from different starting points.
   static final _writes = Lock();
@@ -132,7 +135,8 @@ class AutofillMirror {
     try {
       final previous = await _readManifest(dir);
       final revision = 'revision-${const Uuid().v4()}'; // NON-NLS
-      final fileName = '$_revisionsDirName/$revision.kdbx'; // NON-NLS
+      final fileName =
+          '$_revisionsDirName/$revision$_vaultExtension'; // NON-NLS
       final vault = File(p.join(dir.path, fileName));
       final next = previous.withEntry(
         AutofillManifestEntry(
@@ -152,11 +156,11 @@ class AutofillMirror {
         await _publishManifest(dir, next);
       } catch (e, stackTrace) {
         _logger.warning('Unable to publish $name for autofill.', e, stackTrace);
-        await _cleanRevisions(dir, previous);
+        await _cleanVaults(dir, previous);
         return false;
       }
-      await _cleanRevisions(dir, next);
       await _removeLegacyEntry(dir, previous.byFileUuid(fileUuid));
+      await _cleanVaults(dir, next);
       _logger.fine('Mirrored $name (${bytes.length} bytes) for autofill.');
       return true;
     } catch (e, stackTrace) {
@@ -165,24 +169,28 @@ class AutofillMirror {
     }
   });
 
-  /// Drops a vault from the mirror — opted out, or closed for good.
-  Future<void> removeFile(String fileUuid) => _writes.synchronized(() async {
+  /// Drops a vault from the manifest. Returns false if revocation could not
+  /// be committed and the previous revision may still be available.
+  Future<bool> removeFile(String fileUuid) => _writes.synchronized(() async {
     final dir = await container();
     if (dir == null) {
-      return;
+      return !AuthPassPlatform.isIOS;
     }
     try {
       final manifest = await _readManifest(dir);
       final old = manifest.byFileUuid(fileUuid);
       if (old == null) {
-        return;
+        await _cleanVaults(dir, manifest);
+        return true;
       }
       final next = manifest.withoutFileUuid(fileUuid);
       await _publishManifest(dir, next);
-      await _cleanRevisions(dir, next);
       await _removeLegacyEntry(dir, old);
+      await _cleanVaults(dir, next);
+      return true;
     } catch (e, stackTrace) {
       _logger.warning('Unable to un-mirror $fileUuid.', e, stackTrace);
+      return false;
     }
   });
 
@@ -196,19 +204,10 @@ class AutofillMirror {
       final manifest = await _readManifest(dir);
       final empty = AutofillManifest(entries: []);
       await _publishManifest(dir, empty);
-      await _cleanRevisions(dir, empty);
       for (final entry in manifest.entries) {
         await _removeLegacyEntry(dir, entry);
       }
-      final vaults = Directory(p.join(dir.path, _vaultsDirName));
-      if (vaults.existsSync()) {
-        await for (final file in vaults.list(followLinks: false)) {
-          if (file is File && p.extension(file.path) == '.kdbx') {
-            // NON-NLS
-            await file.delete();
-          }
-        }
-      }
+      await _cleanVaults(dir, empty);
     } catch (e, stackTrace) {
       _logger.warning('Unable to clear the autofill mirror.', e, stackTrace);
     }
@@ -276,17 +275,37 @@ class AutofillMirror {
     await staged.rename(destination.path);
   }
 
-  Future<void> _cleanRevisions(Directory dir, AutofillManifest manifest) async {
-    final revisions = Directory(p.join(dir.path, _revisionsDirName));
+  Future<void> _cleanVaults(Directory dir, AutofillManifest manifest) async {
+    final active = manifest.entries.map((entry) => entry.keyId).toSet();
+    await _cleanDirectory(
+      Directory(p.join(dir.path, _revisionsDirName)),
+      active,
+    );
+    // A legacy filename preserves its generated UUID. If the app was killed
+    // just after the manifest switch, this is where cleanup finds the old key.
+    await _cleanDirectory(
+      Directory(p.join(dir.path, _vaultsDirName)),
+      active,
+      legacy: true,
+    );
+  }
+
+  Future<void> _cleanDirectory(
+    Directory directory,
+    Set<String> active, {
+    bool legacy = false,
+  }) async {
     try {
-      if (!revisions.existsSync()) {
+      if (!directory.existsSync()) {
         return;
       }
-      final active = manifest.entries.map((entry) => entry.revision).toSet();
-      await for (final file in revisions.list(followLinks: false)) {
-        final revision = p.basenameWithoutExtension(file.path);
-        if (file is File && !active.contains(revision)) {
-          await _removeRevision(revision, file);
+      await for (final file in directory.list(followLinks: false)) {
+        final keyId = p.basenameWithoutExtension(file.path);
+        if (file is File &&
+            p.extension(file.path) == _vaultExtension &&
+            !active.contains(keyId) &&
+            (!legacy || Uuid.isValidUUID(fromString: keyId))) {
+          await _removeRevision(keyId, file);
         }
       }
     } catch (e, stackTrace) {
@@ -301,7 +320,7 @@ class AutofillMirror {
     if (entry == null || entry.revision != null) {
       return;
     }
-    final fileName = '${_sanitize(entry.fileUuid)}.kdbx'; // NON-NLS
+    final fileName = '${_sanitize(entry.fileUuid)}$_vaultExtension'; // NON-NLS
     await _removeRevision(
       entry.fileUuid,
       File(p.join(dir.path, _vaultsDirName, fileName)),

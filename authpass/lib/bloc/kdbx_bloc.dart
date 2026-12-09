@@ -106,6 +106,11 @@ class DuplicateUuidRepairNotSavedException extends KdbxException {
   }
 }
 
+/// The AutoFill mirror could not be revoked, so the preference was kept.
+class AutofillRevocationException implements Exception {
+  const AutofillRevocationException();
+}
+
 class QuickUnlockStorage {
   QuickUnlockStorage({
     required this.cloudStorageBloc,
@@ -306,7 +311,9 @@ class KdbxBloc {
     required this.cloudStorageBloc,
     @visibleForTesting KdbxFormat? kdbxFormat,
     @visibleForTesting QuickUnlockStorage? quickUnlockStorage,
+    @visibleForTesting AutofillMirror? autofillMirror,
   }) : _kdbxFormatOverride = kdbxFormat,
+       _autofillMirrorOverride = autofillMirror,
        quickUnlockStorage =
            quickUnlockStorage ??
            QuickUnlockStorage(
@@ -317,15 +324,6 @@ class KdbxBloc {
     if (AuthPassPlatform.isWeb) {
       KdbxFormat.dartWebWorkaround = true;
     }
-    _openedFiles
-        .map(
-          (value) => Map.fromEntries(
-            value.entries.map(
-              (entry) => MapEntry(entry.value.kdbxFile, entry.value),
-            ),
-          ),
-        )
-        .listen((data) => _openedFilesByKdbxFile = data);
   }
 
   final Env env;
@@ -336,13 +334,17 @@ class KdbxBloc {
 
   /// Keeps the databases opted into autofill readable by the credential
   /// provider extension. Inert on platforms without an app group container.
-  late final autofillMirror = AutofillMirror(
-    appGroupIdentifier: env.autofillAppGroupIdentifier,
-  );
+  late final autofillMirror =
+      _autofillMirrorOverride ??
+      AutofillMirror(appGroupIdentifier: env.autofillAppGroupIdentifier);
+  final AutofillMirror? _autofillMirrorOverride;
   late final autofillIdentities = AutofillIdentities();
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
   // header can already describe a later save when the app mirrors these bytes.
   final _autofillKeys = Expando<TransformedKeyCredentials>();
+  final _autofillRevocations = <String, int>{};
+  bool get _hasAutofillMirror =>
+      AuthPassPlatform.isIOS || _autofillMirrorOverride != null;
 
   /// Only set by tests. [FlutterArgon2] throws while looking up its symbols
   /// outside a real app, which would otherwise make the bloc impossible to
@@ -355,7 +357,9 @@ class KdbxBloc {
   final _openedFiles = BehaviorSubject<OpenedKdbxFiles>.seeded(
     OpenedKdbxFiles({}),
   );
-  late Map<KdbxFile, KdbxOpenedFile> _openedFilesByKdbxFile;
+  Map<KdbxFile, KdbxOpenedFile> get _openedFilesByKdbxFile => {
+    for (final opened in _openedFiles.value.values) opened.kdbxFile: opened,
+  };
   final _openedFilesQuickUnlock = <FileSource>{};
 
   Iterable<MapEntry<FileSource, KdbxFile>> get openedFilesWithSources =>
@@ -393,6 +397,35 @@ class KdbxBloc {
     // data is being written.
     final base = _openedFileFor(file.kdbxFile) ?? file;
     final updatedFile = (base.openedFile.toBuilder()..update(updater)).build();
+    if (!base.openedFile.autofillEnabledOrDefault ||
+        updatedFile.autofillEnabledOrDefault) {
+      return _applyFileUpdate(base, updatedFile, updater);
+    }
+
+    final uuid = base.openedFile.uuid;
+    _autofillRevocations.update(uuid, (count) => count + 1, ifAbsent: () => 1);
+    try {
+      // Revoke first. A failed publication must leave the setting enabled so
+      // the user can retry. Suppress any saves while the preference is stored.
+      if (!await autofillMirror.removeFile(uuid)) {
+        throw const AutofillRevocationException();
+      }
+      return await _applyFileUpdate(base, updatedFile, updater);
+    } finally {
+      final pending = _autofillRevocations[uuid]!;
+      if (pending == 1) {
+        _autofillRevocations.remove(uuid);
+      } else {
+        _autofillRevocations[uuid] = pending - 1;
+      }
+    }
+  }
+
+  Future<KdbxOpenedFile> _applyFileUpdate(
+    KdbxOpenedFile base,
+    OpenedFile updatedFile,
+    OpenedFileUpdater updater,
+  ) async {
     await appDataBloc.update((b, data) {
       b.previousFiles.map((f) {
         if (!f.isSameFileAs(base.openedFile)) {
@@ -409,16 +442,10 @@ class KdbxBloc {
     // this method undid a save twice over: the content object it reinstated
     // was the one the file was read from, which is indistinguishable — to
     // [_isUnchangedSinceOpened] — from a file nobody has saved.
-    final current = _openedFileFor(file.kdbxFile);
+    final current = _openedFileFor(base.kdbxFile);
     if (current == null) {
-      // The vault closed while the setting was being stored. A lock keeps
-      // its mirror, so an opt-out still needs to revoke that copy.
-      if (base.openedFile.autofillEnabledOrDefault &&
-          !updatedFile.autofillEnabledOrDefault) {
-        await autofillMirror.removeFile(base.openedFile.uuid);
-        await _publishAutofillIdentities();
-      }
-      _logger.info('$file is not open. Not publishing it.');
+      // Keep the new setting without reopening a vault that the user closed.
+      _logger.info('$base is not open. Not publishing it.');
       return KdbxOpenedFile(
         fileSource: base.fileSource,
         openedFile: updatedFile,
@@ -441,12 +468,8 @@ class KdbxBloc {
     final wasAutofillEnabled = current.openedFile.autofillEnabledOrDefault;
     final isAutofillEnabled = newFile.openedFile.autofillEnabledOrDefault;
     if (wasAutofillEnabled != isAutofillEnabled) {
-      // Apply the mirror update after changing the flag. Saves already in the
-      // mirror queue finish before a removal, and later saves see the new flag.
       if (isAutofillEnabled) {
         await _mirrorFile(newFile.openedFile, newFile.kdbxFileContent.content);
-      } else {
-        await autofillMirror.removeFile(newFile.openedFile.uuid);
       }
       await _publishAutofillIdentities();
     }
@@ -745,7 +768,7 @@ class KdbxBloc {
       kdbxFile: kdbxFile,
       kdbxFileContent: fileContent,
     );
-    if (AuthPassPlatform.isIOS) {
+    if (_hasAutofillMirror) {
       _autofillKeys[fileContent.content] = kdbxFile.transformedKeyCredentials;
     }
     _openedFiles.add(
@@ -766,7 +789,15 @@ class KdbxBloc {
         _logger.fine('adding file to quick unlock.');
         await _updateQuickUnlockStore();
       }
-      await _syncAutofillMirror(kdbxOpenedFile, fileContent.content);
+      final current = _openedFileFor(kdbxFile);
+      if (_hasAutofillMirror &&
+          current != null &&
+          !current.openedFile.autofillEnabledOrDefault) {
+        // Repair a stale mirror left by an interrupted opt-out on older builds.
+        await autofillMirror.removeFile(current.openedFile.uuid);
+      } else {
+        await _syncAutofillMirror(kdbxOpenedFile, fileContent.content);
+      }
     } finally {
       // Last, with the file registered and nothing left to await. Not earlier:
       // everything above this line can take a while - quick unlock writes to
@@ -918,6 +949,9 @@ class KdbxBloc {
   ///
   /// Never fatal: a publication failure leaves the prior revision available.
   Future<void> _mirrorFile(OpenedFile openedFile, Uint8List bytes) async {
+    if (_autofillRevocations.containsKey(openedFile.uuid)) {
+      return;
+    }
     try {
       await autofillMirror.syncFile(
         fileUuid: openedFile.uuid,
@@ -991,7 +1025,7 @@ class KdbxBloc {
     Uint8List? writtenBytes,
     FileContent? savedContent,
   ) async {
-    var openedFile = _openedFileFor(file);
+    var openedFile = _openedFilesByKdbxFile[file];
     if (openedFile == null) {
       return;
     }
@@ -1166,7 +1200,9 @@ class KdbxBloc {
 
   Future<void> closeAllFiles({required bool clearQuickUnlock}) async {
     _logger.finer('Closing all files, clearing quick unlock.');
-    for (final file in _openedFiles.value.values) {
+    final files = _openedFiles.value;
+    _openedFiles.add(OpenedKdbxFiles({}));
+    for (final file in files.values) {
       file.kdbxFile.dispose();
     }
     // Cleared rather than removed one by one, because a mark can outlive
@@ -1181,19 +1217,18 @@ class KdbxBloc {
     if (clearQuickUnlock) {
       // clear all quick unlock data.
       _openedFilesQuickUnlock.clear();
-      await quickUnlockStorage.updateQuickUnlockFile({});
       // The autofill mirror keeps exactly the same company as quick unlock:
       // both are a cached way in that outlives the app, so "close everything
       // and forget how to get back in" has to mean both or it means neither.
       // Locking, which keeps quick unlock, keeps the mirror for the same
       // reason — autofill working while the app is locked is the point of it.
       await autofillMirror.clear();
+      await quickUnlockStorage.updateQuickUnlockFile({});
       await autofillIdentities.publish({});
-      analytics.events.trackCloseAllFiles(count: _openedFiles.value.length);
+      analytics.events.trackCloseAllFiles(count: files.length);
     } else {
-      analytics.events.trackLockAllFiles(count: _openedFiles.value.length);
+      analytics.events.trackLockAllFiles(count: files.length);
     }
-    _openedFiles.add(OpenedKdbxFiles({}));
   }
 
   static Future<ReadFileResponse> staticReadKdbxFile(
@@ -1396,7 +1431,7 @@ class KdbxBloc {
     file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
     analytics.events.trackSaveCount(generator: generator, value: newCounter);
     return await file.saveTo((bytes) {
-      if (AuthPassPlatform.isIOS) {
+      if (_hasAutofillMirror) {
         _autofillKeys[bytes] = file.transformedKeyCredentials;
       }
       return saveBytes(bytes);
@@ -1533,10 +1568,8 @@ class KdbxBloc {
 
   /// The entry [file] is open under right now, or null if it is not open.
   ///
-  /// By identity and straight out of [_openedFiles], rather than through
-  /// [_openedFilesByKdbxFile], which a stream listener keeps up to date and is
-  /// therefore a microtask behind; and rather than by [FileSource], which a
-  /// [saveAs] to a different source changes.
+  /// Matches the KDBX object by identity, including after [saveAs] changes
+  /// the source it is open under.
   KdbxOpenedFile? _openedFileFor(KdbxFile file) {
     for (final opened in _openedFiles.value.values) {
       if (identical(opened.kdbxFile, file)) {
