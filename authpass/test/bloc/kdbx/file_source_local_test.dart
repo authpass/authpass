@@ -1,0 +1,219 @@
+import 'dart:io' as io;
+import 'dart:typed_data';
+
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:file/file.dart';
+import 'package:file/local.dart';
+import 'package:file/memory.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+
+void main() {
+  test('keeps a readable vault after a failed write and retries', () async {
+    final diskFull = FileSystemException(
+      'Cannot write staged vault',
+      null,
+      io.OSError('Disk full', io.Platform.isWindows ? 112 : 28),
+    );
+    var failWrite = false;
+    final fs = MemoryFileSystem.test(
+      opHandle: (_, operation) {
+        if (failWrite && operation == FileSystemOp.write) {
+          throw diskFull;
+        }
+      },
+    );
+    final vault = fs.currentDirectory.childFile('vault.kdbx');
+    final source = FileSourceLocal(vault, uuid: 'local');
+    final format = KdbxFormat();
+    final credentials = Credentials(ProtectedValue.fromString('test-only'));
+    final opened = format.create(credentials, 'Before');
+    Future<void> save() => opened.saveTo(
+      (bytes) => source.contentWrite(bytes, metadata: null),
+    );
+
+    await save();
+    final original = await vault.readAsBytes();
+    opened.body.meta.databaseName.set('After');
+
+    failWrite = true;
+    await expectLater(save(), throwsA(same(diskFull)));
+    expect(await vault.readAsBytes(), orderedEquals(original));
+    expect(source.lastContent?.content, orderedEquals(original));
+    expect(fs.currentDirectory.listSync().map((entry) => entry.basename), [
+      vault.basename,
+    ]);
+
+    failWrite = false;
+    await save();
+    final reopened = await format.read(await vault.readAsBytes(), credentials);
+    expect(reopened.body.meta.databaseName.get(), 'After');
+  });
+
+  test('keeps the previous contents if the staging file is lost', () async {
+    var removeStagedFile = false;
+    late final MemoryFileSystem fs;
+    fs = MemoryFileSystem.test(
+      opHandle: (path, operation) {
+        if (removeStagedFile && operation == FileSystemOp.write) {
+          removeStagedFile = false;
+          fs.file(path).deleteSync();
+        }
+      },
+    );
+    final vault = fs.currentDirectory.childFile('vault.kdbx');
+    final source = FileSourceLocal(vault, uuid: 'local');
+    final original = Uint8List.fromList([1, 2, 3]);
+    final replacement = Uint8List.fromList([4, 5]);
+    await source.contentWrite(original, metadata: null);
+
+    removeStagedFile = true;
+    await expectLater(
+      source.contentWrite(replacement, metadata: null),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await vault.readAsBytes(), orderedEquals(original));
+    expect(fs.currentDirectory.listSync().map((entry) => entry.basename), [
+      vault.basename,
+    ]);
+
+    await source.contentWrite(replacement, metadata: null);
+    expect(await vault.readAsBytes(), orderedEquals(replacement));
+  });
+
+  group('local filesystem', () {
+    const fs = LocalFileSystem();
+    final oldBytes = Uint8List.fromList([1, 2, 3]);
+    final newBytes = Uint8List.fromList([4, 5]);
+    late Directory directory;
+
+    setUp(() async {
+      final scratch = fs.currentDirectory.childDirectory('.dart_tool');
+      directory = await scratch.createTemp('vault-save-test-');
+      addTearDown(() => directory.delete(recursive: true));
+    });
+
+    Future<void> chmod(String mode, FileSystemEntity entity) async {
+      final result = await io.Process.run('chmod', [mode, entity.path]);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+    }
+
+    test(
+      'replaces a long-named vault and preserves its private mode',
+      () async {
+        final vault = directory.childFile('${'a' * 240}.kdbx');
+        await vault.writeAsBytes(oldBytes);
+        await chmod('600', vault);
+        final reader = await vault.open();
+        addTearDown(reader.close);
+
+        final source = FileSourceLocal(vault, uuid: 'local');
+        await source.contentWrite(newBytes, metadata: null);
+
+        expect(await reader.read(oldBytes.length), orderedEquals(oldBytes));
+        expect(await vault.readAsBytes(), orderedEquals(newBytes));
+        expect(vault.statSync().modeString(), 'rw-------');
+        expect(directory.listSync().map((entry) => entry.basename), [
+          vault.basename,
+        ]);
+      },
+    );
+
+    for (final dangling in [false, true]) {
+      test('keeps a ${dangling ? 'dangling' : 'live'} symbolic link', () async {
+        final vault = directory.childFile('target.kdbx');
+        if (!dangling) {
+          await vault.writeAsBytes(oldBytes);
+        }
+        final link = directory.childLink('link.kdbx');
+        await link.create(vault.basename);
+
+        final source = FileSourceLocal(fs.file(link.path), uuid: 'local');
+        await source.contentWrite(newBytes, metadata: null);
+
+        expect(await link.target(), vault.basename);
+        expect(await vault.readAsBytes(), orderedEquals(newBytes));
+      });
+    }
+
+    test('updates every name of a hard-linked vault', () async {
+      final vault = directory.childFile('vault.kdbx');
+      final alias = directory.childFile('alias.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      final linked = await io.Process.run('ln', [vault.path, alias.path]);
+      expect(linked.exitCode, 0, reason: linked.stderr.toString());
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      expect(await fs.identical(vault.path, alias.path), isTrue);
+      expect(await alias.readAsBytes(), orderedEquals(newBytes));
+    });
+
+    test('rejects a named pipe without opening or replacing it', () async {
+      final pipe = directory.childFile('pipe.kdbx');
+      final fixture = await io.Process.run('mkfifo', [pipe.path]);
+      expect(fixture.exitCode, 0, reason: fixture.stderr.toString());
+
+      final source = FileSourceLocal(pipe, uuid: 'local');
+      await expectLater(
+        source.contentWrite(newBytes, metadata: null),
+        throwsA(
+          isA<FileSystemException>().having(
+            (error) => error.message,
+            'message',
+            'Vault destination must be a regular file',
+          ),
+        ),
+      );
+
+      final result = await io.Process.run('ls', ['-ld', pipe.path]);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      expect(result.stdout, startsWith('p'));
+    }, timeout: const Timeout(Duration(seconds: 10)));
+
+    test('preserves a macOS access control entry', () async {
+      final vault = directory.childFile('vault.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      final acl = await io.Process.run('chmod', [
+        '+a',
+        'everyone allow read',
+        vault.path,
+      ]);
+      expect(acl.exitCode, 0, reason: acl.stderr.toString());
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      final after = await io.Process.run('ls', ['-le', vault.path]);
+      expect(after.exitCode, 0, reason: after.stderr.toString());
+      expect(after.stdout, contains('everyone allow read'));
+      expect(await vault.readAsBytes(), orderedEquals(newBytes));
+    }, skip: io.Platform.isMacOS ? false : 'requires the macOS ACL tools');
+
+    test('still saves a writable vault in an unwritable directory', () async {
+      final vault = directory.childFile('vault.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      await chmod('500', directory);
+      addTearDown(() => chmod('700', directory));
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      expect(await vault.readAsBytes(), orderedEquals(newBytes));
+    });
+
+    test('respects denied write access even in a writable directory', () async {
+      final vault = directory.childFile('vault.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      await chmod('400', vault);
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await expectLater(
+        source.contentWrite(newBytes, metadata: null),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await vault.readAsBytes(), orderedEquals(oldBytes));
+    });
+  }, skip: io.Platform.isWindows ? 'requires POSIX modes and symlinks' : false);
+}
