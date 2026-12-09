@@ -85,24 +85,43 @@ abstract class FileSource {
       yield _cached!;
     }
     await for (final content in load()) {
+      if (!updateCache) {
+        yield content;
+        continue;
+      }
+      final previous = _cached;
+      final next = FileContent(
+        content.content,
+        content.metadata,
+        FileContentSource.memoryCache,
+      );
+      if (previous == null) {
+        // The first result can be edited and saved while the stream is paused
+        // at its yield. Its revision must be available to that save.
+        _cached = next;
+      }
       yield content;
-      if (updateCache) {
-        _cached = FileContent(
-          content.content,
-          content.metadata,
-          FileContentSource.memoryCache,
-        );
+      if (previous != null && identical(_cached, previous)) {
+        _cached = next;
       }
     }
   }
 
+  /// Writes [bytes] with the supplied or last observed provider metadata.
+  ///
+  /// Set [useCachedMetadata] to `false` when [metadata] comes from an accepted
+  /// snapshot and must take precedence even when it is `null`.
   Future<FileContent> contentWrite(
     Uint8List bytes, {
     required Map<String, dynamic>? metadata,
+    bool useCachedMetadata = true,
   }) async {
     _logger.finer('Writing content to $typeDebug ($runtimeType) $this');
     try {
-      final newMetadata = await write(bytes, metadata ?? _cached?.metadata);
+      final previousMetadata = useCachedMetadata
+          ? metadata ?? _cached?.metadata
+          : metadata;
+      final newMetadata = await write(bytes, previousMetadata);
       return _cached = FileContent(
         bytes,
         newMetadata,
