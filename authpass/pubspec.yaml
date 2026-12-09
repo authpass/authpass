@@ -48,7 +48,7 @@ dependencies:
   freezed_annotation: ^3.0.0
   built_value: ^8.0.6
   built_collection: ^5.1.1
-  simple_json_persistence: ^2.0.1
+  simple_json_persistence: ^2.2.1
   provider: ^6.0.0
   flutter_hooks: ^0.21.3
 #  http: '>=0.13.0 <2.0.0'
