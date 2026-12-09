@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
-import 'package:clock/clock.dart';
 import 'package:file/file.dart';
 import 'package:logging/logging.dart';
 import 'package:logging_appenders/logging_appenders.dart';
@@ -13,42 +13,13 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 final _logger = Logger('file_source_cloud_storage');
 
+// Old caches still work for offline reads, but their independently written
+// revision metadata cannot be trusted. The identity of this marker keeps it
+// distinct from any metadata received from a provider.
 @NonNls
-const _jsonMetadata = 'metadata';
-@NonNls
-const _jsonCacheDate = 'cacheDate';
-@NonNls
-const _jsonCacheSize = 'cacheSize';
+const _unverifiedLegacyMetadata = <String, dynamic>{'legacyCache': true};
 
-class FileContentCached {
-  FileContentCached({
-    required this.metadata,
-    required this.cacheDate,
-    required this.cacheSize,
-  }) : assert(cacheDate.isUtc);
-  factory FileContentCached.fromJson(Map<String, dynamic> json) =>
-      FileContentCached(
-        metadata: json[_jsonMetadata] as Map<String, dynamic>?,
-        cacheDate: DateTime.fromMillisecondsSinceEpoch(
-          json[_jsonCacheDate] as int,
-          isUtc: true,
-        ),
-        cacheSize: json[_jsonCacheSize] as int?,
-      );
-
-  final Map<String, dynamic>? metadata;
-  final DateTime cacheDate;
-  final int? cacheSize;
-
-  Map<String, Object?> toJson() => {
-    _jsonMetadata: metadata,
-    _jsonCacheDate: cacheDate.millisecond,
-    _jsonCacheSize: cacheSize,
-  };
-
-  @override
-  String toString() => toJson().toString();
-}
+const _headerSize = 2 * Uint32List.bytesPerElement;
 
 class FileSourceCloudStorage extends FileSource {
   FileSourceCloudStorage({
@@ -58,8 +29,6 @@ class FileSourceCloudStorage extends FileSource {
     required super.uuid,
     super.initialCachedContent,
   });
-
-  static Directory? _cacheDir;
 
   Future<Directory> _getCacheDir() => provider.pathUtil.getTemporaryDirectory(
     subNamespace: 'cloud_storage_cache',
@@ -80,36 +49,61 @@ class FileSourceCloudStorage extends FileSource {
   String get displayPath => provider.displayPath(fileInfo);
 
   @NonNls
-  File _cacheMetadataFile(Directory cacheDir) =>
-      cacheDir.childFile('$uuid.kdbx.json');
+  File _cacheFile(Directory cacheDir) => cacheDir.childFile('$uuid.cache-v2');
+
   @NonNls
-  File _cacheKdbxFile(Directory cacheDir) => cacheDir.childFile('$uuid.kdbx');
+  Future<FileContent?> _readCache() async {
+    final directory = await _getCacheDir();
+    final file = _cacheFile(directory);
+    if (file.existsSync()) {
+      final record = await file.readAsBytes();
+      if (record.length < _headerSize) {
+        throw const FormatException('Incomplete cloud cache header');
+      }
+      final header = ByteData.sublistView(record);
+      final metadataEnd = _headerSize + header.getUint32(0);
+      final contentSize = header.getUint32(Uint32List.bytesPerElement);
+      if (metadataEnd + contentSize != record.length) {
+        throw const FormatException('Incomplete cloud cache record');
+      }
+      final metadataJson = utf8.decode(
+        Uint8List.sublistView(record, _headerSize, metadataEnd),
+      );
+      return FileContent(
+        Uint8List.sublistView(record, metadataEnd),
+        json.decode(metadataJson) as Map<String, dynamic>?,
+        FileContentSource.cache,
+      );
+    }
+
+    final legacyMetadata = directory.childFile('$uuid.kdbx.json');
+    if (!legacyMetadata.existsSync()) {
+      return null;
+    }
+    final legacyInfo =
+        json.decode(await legacyMetadata.readAsString())
+            as Map<String, dynamic>;
+    final bytes = await directory.childFile('$uuid.kdbx').readAsBytes();
+    if (bytes.length != legacyInfo['cacheSize']) {
+      throw const FormatException('Incomplete legacy cloud cache');
+    }
+    return FileContent(
+      bytes,
+      _unverifiedLegacyMetadata,
+      FileContentSource.cache,
+    );
+  }
 
   @override
   Stream<FileContent> load() async* {
-    // first try to load from cache.
-    final cacheDir = _cacheDir ??= await _getCacheDir();
-    final metadataFile = _cacheMetadataFile(cacheDir);
-    final kdbxFile = _cacheKdbxFile(cacheDir);
-    bool yieldedCachedVersion = false;
+    FileContent? cachedVersion;
     try {
-      if (metadataFile.existsSync()) {
-        final cacheInfo = FileContentCached.fromJson(
-          json.decode(await metadataFile.readAsString())
-              as Map<String, dynamic>,
-        );
-        final content = await kdbxFile.readAsBytes();
-        if (content.length != cacheInfo.cacheSize) {
-          throw StateError(
-            'Cached size does not match size in '
-            'cache file. ${content.length} vs $cacheInfo',
-          );
-        }
-        yield FileContent(content, cacheInfo.metadata, FileContentSource.cache);
-        yieldedCachedVersion = true;
-      }
+      cachedVersion = await _readCache();
     } catch (e, stackTrace) {
       _logger.severe('Error while loading cached kdbx file', e, stackTrace);
+    }
+    if (cachedVersion != null) {
+      yield cachedVersion;
     }
 
     // after cache got loaded, download new version.
@@ -125,7 +119,7 @@ class FileSourceCloudStorage extends FileSource {
         stackTrace,
       );
       throw LoadFileException(
-        'Error while loading from cloud storage. ${toStringDisplay()} ${yieldedCachedVersion ? 'Using cached version!' : ''}',
+        'Error while loading from cloud storage. ${toStringDisplay()} ${cachedVersion != null ? 'Using cached version!' : ''}',
       ).causedBy(e, stackTrace);
     } catch (e, stackTrace) {
       _logger.severe(
@@ -139,24 +133,41 @@ class FileSourceCloudStorage extends FileSource {
 
   Future<void> _writeCache(FileContent freshContent) async {
     assert(freshContent.source == FileContentSource.origin);
+    Directory? staging;
     try {
-      final cacheDir = _cacheDir ??= await _getCacheDir();
-      final metadataFile = _cacheMetadataFile(cacheDir);
-      final kdbxFile = _cacheKdbxFile(cacheDir);
-      final cacheInfo = FileContentCached(
-        metadata: freshContent.metadata,
-        cacheDate: clock.now().toUtc(),
-        cacheSize: freshContent.content.length,
-      );
-      _logger.finer('Writing cache ${metadataFile.path}');
-      await metadataFile.writeAsString(
-        json.encode(cacheInfo.toJson()),
-        flush: true,
-      );
-      await kdbxFile.writeAsBytes(freshContent.content);
-      _logger.finer('Done: Written cache ${metadataFile.path}');
+      final directory = await _getCacheDir();
+      final file = _cacheFile(directory);
+      final metadata = utf8.encode(json.encode(freshContent.metadata));
+      final header = ByteData(_headerSize)
+        ..setUint32(0, metadata.length)
+        ..setUint32(Uint32List.bytesPerElement, freshContent.content.length);
+      staging = await directory.createTemp('.cloud-cache-'); // NON-NLS
+      final staged = staging.childFile('record'); // NON-NLS
+      final output = await staged.open(mode: FileMode.writeOnly);
+      try {
+        await output.writeFrom(header.buffer.asUint8List());
+        await output.writeFrom(metadata);
+        await output.writeFrom(freshContent.content);
+        await output.flush();
+      } finally {
+        await output.close();
+      }
+      // The cache must never fall back to writing the live record in place.
+      await staged.rename(file.path);
     } catch (e, stackTrace) {
       _logger.severe('Error while writing cache for $uuid', e, stackTrace);
+    } finally {
+      if (staging != null) {
+        try {
+          await staging.delete(recursive: true);
+        } on FileSystemException catch (error, stackTrace) {
+          _logger.warning(
+            'Error removing cloud cache staging directory',
+            error,
+            stackTrace,
+          ); // NON-NLS
+        }
+      }
     }
   }
 
@@ -168,6 +179,13 @@ class FileSourceCloudStorage extends FileSource {
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
+    if (identical(previousMetadata, _unverifiedLegacyMetadata)) {
+      // Use the ordinary conflict flow to download and merge the origin
+      // before ever saving edits made against an unverified legacy snapshot.
+      throw StorageConflictException(
+        'Legacy cloud cache has no verified revision',
+      ); // NON-NLS
+    }
     final metadata = await provider.saveFile(fileInfo, bytes, previousMetadata);
     await _writeCache(FileContent(bytes, metadata));
     return metadata;
