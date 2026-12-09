@@ -65,3 +65,6 @@ metrics.json
 # Installed by `cux_ship deps install`, pinned by hash. Platform-specific
 # binaries do not belong in a repository.
 /.bin/
+
+# Local Claude Code worktrees.
+/authpass/.claude/worktrees/
