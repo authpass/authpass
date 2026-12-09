@@ -209,8 +209,10 @@ class AutofillVaultService {
 
   Future<KdbxFile> _read(Map<String, Object?> vault) async {
     final path = vault['path']! as String;
-    final file = File(path);
-    if (!file.existsSync()) {
+    final Uint8List bytes;
+    try {
+      bytes = await File(path).readAsBytes();
+    } on FileSystemException {
       throw PlatformException(
         code: AutofillErrors.noVault,
         message: 'no vault at $path',
@@ -218,7 +220,7 @@ class AutofillVaultService {
     }
     try {
       return await _format.read(
-        await file.readAsBytes(),
+        bytes,
         TransformedKeyCredentials(
           transformedKey: vault['transformedKey']! as Uint8List,
           kdfFingerprint: vault['kdfFingerprint']! as String,

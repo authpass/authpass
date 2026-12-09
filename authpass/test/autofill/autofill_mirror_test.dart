@@ -1,0 +1,222 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:authpass/autofill/autofill_mirror.dart';
+import 'package:autofill_shared/autofill_manifest.dart';
+import 'package:biometric_storage/biometric_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:path/path.dart' as p;
+
+void main() {
+  const accountPrefix = 'AutofillTransformedKeys_';
+  final format = KdbxFormat();
+  late Directory container;
+  late _TestKeychain keys;
+  late AutofillMirror mirror;
+  late KdbxFile vault;
+
+  setUp(() async {
+    container = await Directory.systemTemp.createTemp('autofill-mirror-test');
+    keys = _TestKeychain();
+    mirror = _TestMirror(container, keys);
+    vault = format.create(
+      Credentials(ProtectedValue.fromString('synthetic')),
+      'Before',
+    );
+    final initial = await vault.save();
+    expect(
+      await mirror.syncFile(
+        fileUuid: 'one',
+        name: 'Vault',
+        credentials: vault.transformedKeyCredentials,
+        bytes: initial,
+      ),
+      isTrue,
+    );
+  });
+
+  tearDown(() async {
+    await container.delete(recursive: true);
+  });
+
+  Future<String?> readVault(String uuid) async {
+    // Independent reader, matching the extension's manifest and key lookup.
+    final index = File(p.join(container.path, AutofillManifest.fileName));
+    final entry = AutofillManifest.parse(
+      await index.readAsString(),
+    ).byFileUuid(uuid)!;
+    final key =
+        json.decode(keys.items['$accountPrefix${entry.keyId}']!)
+            as Map<String, dynamic>;
+    expect(key['kdfFingerprint'], entry.kdfFingerprint);
+    final opened = await format.read(
+      await File(p.join(container.path, entry.fileName)).readAsBytes(),
+      TransformedKeyCredentials(
+        transformedKey: base64.decode(key['transformedKey'] as String),
+        kdfFingerprint: entry.kdfFingerprint,
+      ),
+    );
+    return opened.body.meta.databaseName.get();
+  }
+
+  Future<({Uint8List bytes, TransformedKeyCredentials credentials})>
+  saveRevision(String name) async {
+    vault.body.meta.databaseName.set(name);
+    final bytes = await vault.save();
+    return (bytes: bytes, credentials: vault.transformedKeyCredentials!);
+  }
+
+  test('a read during publication can open the previous revision', () async {
+    final previous = (await mirror.readManifest()).entries.single;
+    final second = await saveRevision('After');
+    final writeStarted = keys.writeStarted = Completer<void>();
+    final releaseWrite = keys.releaseWrite = Completer<void>();
+    final saving = mirror.syncFile(
+      fileUuid: 'one',
+      name: 'Vault',
+      credentials: second.credentials,
+      bytes: second.bytes,
+    );
+    await writeStarted.future;
+    try {
+      expect(await readVault('one'), 'Before');
+    } finally {
+      releaseWrite.complete();
+    }
+
+    expect(await saving, isTrue);
+    expect(await readVault('one'), 'After');
+    expect(keys.items.containsKey('$accountPrefix${previous.keyId}'), isFalse);
+    expect(
+      File(p.join(container.path, previous.fileName)).existsSync(),
+      isFalse,
+    );
+  });
+
+  test(
+    'failed manifest publication leaves the vault readable and retryable',
+    () async {
+      final stagingPath = p.join(
+        container.path,
+        '${AutofillManifest.fileName}.next',
+      );
+      final blocked = await Directory(stagingPath).create();
+      final second = await saveRevision('After');
+      Future<bool> publish() => mirror.syncFile(
+        fileUuid: 'one',
+        name: 'Vault',
+        credentials: second.credentials,
+        bytes: second.bytes,
+      );
+
+      expect(await publish(), isFalse);
+      expect(await readVault('one'), 'Before');
+      expect(keys.items, hasLength(1));
+      await blocked.delete();
+
+      expect(await publish(), isTrue);
+      expect(await readVault('one'), 'After');
+      expect(keys.items, hasLength(1));
+    },
+  );
+
+  test(
+    'overlapping publications preserve both vaults and their own keys',
+    () async {
+      final second = await saveRevision('Second');
+      final third = await saveRevision('Third');
+      final writeStarted = keys.writeStarted = Completer<void>();
+      final releaseWrite = keys.releaseWrite = Completer<void>();
+      final savingFirst = mirror.syncFile(
+        fileUuid: 'one',
+        name: 'Vault',
+        credentials: second.credentials,
+        bytes: second.bytes,
+      );
+      await writeStarted.future;
+      final savingSecond = mirror.syncFile(
+        fileUuid: 'two',
+        name: 'Other Vault',
+        credentials: third.credentials,
+        bytes: third.bytes,
+      );
+      releaseWrite.complete();
+
+      expect(await savingFirst, isTrue);
+      expect(await savingSecond, isTrue);
+      expect(await readVault('one'), 'Second');
+      expect(await readVault('two'), 'Third');
+
+      await mirror.removeFile('one');
+      expect((await mirror.readManifest()).byFileUuid('one'), isNull);
+      expect(await readVault('two'), 'Third');
+      expect(keys.items, hasLength(1));
+      await mirror.clear();
+      expect((await mirror.readManifest()).entries, isEmpty);
+      expect(keys.items, isEmpty);
+    },
+  );
+
+  test('recovers from incomplete JSON left by an older app', () async {
+    final index = File(p.join(container.path, AutofillManifest.fileName));
+    await index.writeAsString('{"version":1,"entries":[');
+    final second = await saveRevision('Recovered');
+    expect(
+      await mirror.syncFile(
+        fileUuid: 'one',
+        name: 'Vault',
+        credentials: second.credentials,
+        bytes: second.bytes,
+      ),
+      isTrue,
+    );
+    expect(await readVault('one'), 'Recovered');
+    expect(keys.items, hasLength(1));
+  });
+}
+
+class _TestMirror extends AutofillMirror {
+  _TestMirror(this.directory, BiometricStorage storage)
+    : super(appGroupIdentifier: 'group.test', biometricStorage: storage);
+
+  final Directory directory;
+
+  @override
+  Future<Directory?> container() async => directory;
+}
+
+class _TestKeychain extends Fake implements BiometricStorage {
+  final items = <String, String>{};
+  Completer<void>? writeStarted;
+  Completer<void>? releaseWrite;
+
+  @override
+  Future<BiometricStorageFile> getStorage(
+    String name, {
+    StorageFileInitOptions? options,
+    bool forceInit = false,
+    PromptInfo promptInfo = PromptInfo.defaultValues,
+  }) async => BiometricStorageFile(this, name, promptInfo);
+
+  @override
+  Future<void> write(String name, String content, PromptInfo promptInfo) async {
+    final gate = releaseWrite;
+    writeStarted?.complete();
+    writeStarted = null;
+    releaseWrite = null;
+    await gate?.future;
+    items[name] = content;
+  }
+
+  @override
+  Future<bool?> delete(String name, PromptInfo promptInfo) async {
+    items.remove(name);
+    return true;
+  }
+
+  @override
+  Future<bool> dispose(String name, PromptInfo promptInfo) async => true;
+}
