@@ -230,10 +230,19 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                             // updateOpenedFile writes or removes the app group
                             // copy and the cached key; nothing else has to
                             // happen here.
-                            _file = await _kdbxBloc.updateOpenedFile(
-                              _file!,
-                              (b) => b.autofillEnabled = enabled,
-                            );
+                            try {
+                              _file = await _kdbxBloc.updateOpenedFile(
+                                _file!,
+                                (b) => b.autofillEnabled = enabled,
+                              );
+                            } on AutofillRevocationException {
+                              if (context.mounted) {
+                                await DialogUtils.showAutofillRevocationError(
+                                  context,
+                                );
+                              }
+                              return;
+                            }
                             if (!context.mounted) {
                               return;
                             }
@@ -325,9 +334,18 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     ),
                     TextButton(
                       onPressed: () async {
-                        await _kdbxBloc.close(_file!.kdbxFile);
-                        // ignore: use_build_context_synchronously
-                        Navigator.of(context).pop();
+                        try {
+                          await _kdbxBloc.close(_file!.kdbxFile);
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                          }
+                        } on AutofillRevocationException {
+                          if (context.mounted) {
+                            await DialogUtils.showAutofillRevocationError(
+                              context,
+                            );
+                          }
+                        }
                       },
                       child: Text(loc.closeAndLockFile),
                     ),
