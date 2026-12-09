@@ -76,6 +76,7 @@ class AutofillMirror {
   /// Answered without `dart:io`, which throws rather than reporting a platform
   /// on the web. Every other method funnels through here, so this one check
   /// keeps the whole mirror inert off iOS.
+  /// A lookup error propagates so revocation can report that it failed.
   Future<Directory?> container() async {
     if (_containerCache != null) {
       return _containerCache;
@@ -87,19 +88,10 @@ class AutofillMirror {
     if (!AuthPassPlatform.isIOS) {
       return null;
     }
-    final String? path;
-    try {
-      // Constructed inside the try deliberately: this is the line that dlopens
-      // Foundation.framework (see [_pathProvider]), so it can throw before
-      // getContainerPath is ever reached.
-      final provider = _pathProvider ??= PathProviderFoundation();
-      path = await provider.getContainerPath(
-        appGroupIdentifier: appGroupIdentifier,
-      );
-    } catch (e, stackTrace) {
-      _logger.warning('Unable to resolve app group container.', e, stackTrace);
-      return null;
-    }
+    final provider = _pathProvider ??= PathProviderFoundation();
+    final path = await provider.getContainerPath(
+      appGroupIdentifier: appGroupIdentifier,
+    );
     if (path == null) {
       _logger.warning(
         'No container for $appGroupIdentifier — is the app group entitlement '
@@ -110,7 +102,14 @@ class AutofillMirror {
     return _containerCache = Directory(path);
   }
 
-  Future<bool> get isAvailable async => await container() != null;
+  Future<bool> get isAvailable async {
+    try {
+      return await container() != null;
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to resolve app group container.', e, stackTrace);
+      return false;
+    }
+  }
 
   /// Writes [bytes] and their transformed key so the extension can
   /// open it, and records it in the manifest.
@@ -128,11 +127,11 @@ class AutofillMirror {
     required TransformedKeyCredentials? credentials,
     required Uint8List bytes,
   }) => _writes.synchronized(() async {
-    final dir = await container();
-    if (dir == null || credentials == null) {
-      return false;
-    }
     try {
+      final dir = await container();
+      if (dir == null || credentials == null) {
+        return false;
+      }
       final previous = await _readManifest(dir);
       final revision = 'revision-${const Uuid().v4()}'; // NON-NLS
       final fileName =
@@ -172,11 +171,11 @@ class AutofillMirror {
   /// Drops a vault from the manifest. Returns false if revocation could not
   /// be committed and the previous revision may still be available.
   Future<bool> removeFile(String fileUuid) => _writes.synchronized(() async {
-    final dir = await container();
-    if (dir == null) {
-      return true;
-    }
     try {
+      final dir = await container();
+      if (dir == null) {
+        return true;
+      }
       final manifest = await _readManifest(dir);
       final old = manifest.byFileUuid(fileUuid);
       if (old == null) {
@@ -197,11 +196,11 @@ class AutofillMirror {
   /// Revokes every vault. Returns false if the previous manifest may still
   /// be available to the extension.
   Future<bool> clear() => _writes.synchronized(() async {
-    final dir = await container();
-    if (dir == null) {
-      return true;
-    }
     try {
+      final dir = await container();
+      if (dir == null) {
+        return true;
+      }
       final manifest = await _readManifest(dir);
       final empty = AutofillManifest(entries: []);
       await _publishManifest(dir, empty);
@@ -221,11 +220,11 @@ class AutofillMirror {
   /// An unreadable manifest is shown as empty. Writers propagate I/O and
   /// format version errors before altering any published revision.
   Future<AutofillManifest> readManifest() async {
-    final dir = await container();
-    if (dir == null) {
-      return AutofillManifest(entries: []);
-    }
     try {
+      final dir = await container();
+      if (dir == null) {
+        return AutofillManifest(entries: []);
+      }
       return await _readManifest(dir);
     } catch (e, stackTrace) {
       _logger.warning(

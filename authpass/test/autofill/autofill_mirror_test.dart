@@ -235,6 +235,17 @@ void main() {
       expect(keys.items, isEmpty);
     },
   );
+
+  test('a container lookup failure is never reported as revocation', () async {
+    final coldMirror = _TestMirror(container, keys)..failResolution = true;
+    expect(await coldMirror.removeFile('one'), isFalse);
+    expect(await coldMirror.clear(), isFalse);
+    expect(await readVault('one'), 'Before');
+
+    coldMirror.failResolution = false;
+    expect(await coldMirror.clear(), isTrue);
+    expect(keys.items, isEmpty);
+  });
 }
 
 class _TestMirror extends AutofillMirror {
@@ -242,9 +253,15 @@ class _TestMirror extends AutofillMirror {
     : super(appGroupIdentifier: 'group.test', biometricStorage: storage);
 
   final Directory directory;
+  bool failResolution = false;
 
   @override
-  Future<Directory?> container() async => directory;
+  Future<Directory?> container() async {
+    if (failResolution) {
+      throw const FileSystemException('Synthetic app group lookup failure');
+    }
+    return directory;
+  }
 }
 
 class _TestKeychain extends Fake implements BiometricStorage {
