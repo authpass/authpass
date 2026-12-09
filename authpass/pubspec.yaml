@@ -43,7 +43,7 @@ dependencies:
 
   synchronized: ^3.0.0
   base32: ^2.1.1
-  file_picker_writable: ^2.1.0+1
+  file_picker_writable: ^2.3.0
   json_annotation: ^4.9.0
   freezed_annotation: ^3.0.0
   built_value: ^8.0.6
