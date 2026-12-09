@@ -28,19 +28,24 @@ class _WriteFailedAfterOrigin implements Exception {
 /// still carries the content the file had when the request went out. The whole
 /// hazard under test lives in that gap, so the fake has to reproduce it.
 class _GatedFileSource extends FileSource {
-  _GatedFileSource({required Uint8List cached, required this.remote})
-    : super(
-        databaseName: 'test',
-        uuid: 'gated-file-source',
-        initialCachedContent: FileContent(
-          cached,
-          const <String, dynamic>{},
-          FileContentSource.cache,
-        ),
-      );
+  _GatedFileSource({
+    required Uint8List cached,
+    required this.remote,
+    Map<String, dynamic>? cachedMetadata = const <String, dynamic>{},
+  }) : super(
+         databaseName: 'test',
+         uuid: 'gated-file-source',
+         initialCachedContent: FileContent(
+           cached,
+           cachedMetadata,
+           FileContentSource.cache,
+         ),
+       );
 
   /// What the file holds at the origin. Writes land here; [load] reads it.
   Uint8List remote;
+  Map<String, dynamic> remoteMetadata = const <String, dynamic>{};
+  Map<String, dynamic> savedMetadata = const <String, dynamic>{};
 
   /// Completes once [load] has snapshotted [remote] — i.e. the GET is in
   /// flight.
@@ -61,17 +66,19 @@ class _GatedFileSource extends FileSource {
   bool throwAfterWrite = false;
 
   final writtenBytes = <Uint8List>[];
+  final writtenMetadata = <Map<String, dynamic>?>[];
 
   @override
   Stream<FileContent> load() async* {
     final snapshot = remote;
+    final metadata = remoteMetadata;
     if (!loadStarted.isCompleted) {
       loadStarted.complete();
     }
     await gate.future;
     yield FileContent(
       snapshot,
-      const <String, dynamic>{},
+      metadata,
       FileContentSource.origin,
     );
   }
@@ -86,11 +93,12 @@ class _GatedFileSource extends FileSource {
     }
     await writeGate?.future;
     writtenBytes.add(bytes);
+    writtenMetadata.add(previousMetadata);
     remote = bytes;
     if (throwAfterWrite) {
       throw _WriteFailedAfterOrigin();
     }
-    return <String, dynamic>{};
+    return savedMetadata;
   }
 
   @override
@@ -386,6 +394,103 @@ void main() {
     final remote = await file.save();
     return (cached: cached, remote: remote);
   }
+
+  group('accepted save metadata', () {
+    test(
+      'a late precache does not authorize edits to the older vault',
+      () async {
+        final versions = await twoVersions();
+        final source = _GatedFileSource(
+          cached: versions.cached,
+          remote: versions.remote,
+          cachedMetadata: {'revision': 'opened'},
+        )..remoteMetadata = {'revision': 'speculative'};
+        final precache = source.contentPreCache();
+        await source.loadStarted.future;
+
+        final opened =
+            (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+        expect(_titleOf(opened.kdbxFile), 'cached');
+        source.gate.complete();
+        await precache;
+        expect(source.lastContent!.metadata, {'revision': 'speculative'});
+
+        opened.kdbxFile.body.rootGroup.getAllEntries().single.setString(
+          _title,
+          PlainValue('edit on the cached version'),
+        );
+        source.savedMetadata = {'revision': 'saved'};
+        await bloc.saveFile(opened.kdbxFile);
+        await bloc.saveFile(opened.kdbxFile);
+        expect(source.writtenMetadata, [
+          {'revision': 'opened'},
+          {'revision': 'saved'},
+        ]);
+      },
+    );
+
+    test(
+      'failed reload does not replace an accepted null precondition',
+      () async {
+        final versions = await twoVersions();
+        final source = _GatedFileSource(
+          cached: versions.cached,
+          remote: Uint8List.fromList([0]),
+          cachedMetadata: null,
+        )..remoteMetadata = {'revision': 'unreadable'};
+        final opened =
+            (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+        source.gate.complete();
+
+        await expectLater(
+          bloc.reload(opened).drain<void>(),
+          throwsA(isA<Error>()),
+        );
+        expect(source.lastContent!.metadata, {'revision': 'unreadable'});
+        await bloc.saveFile(opened.kdbxFile);
+        expect(source.writtenMetadata.single, isNull);
+      },
+    );
+
+    test('a successful reload accepts the merged origin revision', () async {
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+        cachedMetadata: {'revision': 'opened'},
+      )..remoteMetadata = {'revision': 'merged'};
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      source.gate.complete();
+
+      expect(await bloc.reload(opened).last, ReloadStatus.merged);
+      expect(_titleOf(opened.kdbxFile), 'remote');
+      expect(
+        bloc.openedFiles[source]!.kdbxFileContent.content,
+        versions.cached,
+      );
+      await bloc.saveFile(opened.kdbxFile);
+      expect(source.writtenMetadata.single, {'revision': 'merged'});
+    });
+
+    test(
+      'opening identical origin bytes accepts the refreshed revision',
+      () async {
+        final versions = await twoVersions();
+        final source = _GatedFileSource(
+          cached: versions.cached,
+          remote: versions.cached,
+          cachedMetadata: {'revision': 'opened'},
+        )..remoteMetadata = {'revision': 'refreshed'};
+        source.gate.complete();
+
+        final opened =
+            (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+        await bloc.saveFile(opened.kdbxFile);
+        expect(source.writtenMetadata.single, {'revision': 'refreshed'});
+      },
+    );
+  });
 
   group('a save racing the background remote load', () {
     test('survives the remote content that was already in flight', () async {
