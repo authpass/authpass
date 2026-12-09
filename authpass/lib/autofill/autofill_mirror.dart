@@ -174,7 +174,7 @@ class AutofillMirror {
   Future<bool> removeFile(String fileUuid) => _writes.synchronized(() async {
     final dir = await container();
     if (dir == null) {
-      return !AuthPassPlatform.isIOS;
+      return true;
     }
     try {
       final manifest = await _readManifest(dir);
@@ -194,11 +194,12 @@ class AutofillMirror {
     }
   });
 
-  /// Removes every mirrored vault and every cached key.
-  Future<void> clear() => _writes.synchronized(() async {
+  /// Revokes every vault. Returns false if the previous manifest may still
+  /// be available to the extension.
+  Future<bool> clear() => _writes.synchronized(() async {
     final dir = await container();
     if (dir == null) {
-      return;
+      return true;
     }
     try {
       final manifest = await _readManifest(dir);
@@ -208,8 +209,10 @@ class AutofillMirror {
         await _removeLegacyEntry(dir, entry);
       }
       await _cleanVaults(dir, empty);
+      return true;
     } catch (e, stackTrace) {
       _logger.warning('Unable to clear the autofill mirror.', e, stackTrace);
+      return false;
     }
   });
 

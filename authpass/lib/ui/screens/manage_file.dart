@@ -237,12 +237,8 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                               );
                             } on AutofillRevocationException {
                               if (context.mounted) {
-                                await DialogUtils.showErrorDialog(
+                                await DialogUtils.showAutofillRevocationError(
                                   context,
-                                  loc.genericErrorDialogTitle,
-                                  loc.genericErrorDialogBody(
-                                    loc.databaseAutofill,
-                                  ),
                                 );
                               }
                               return;
@@ -338,9 +334,18 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     ),
                     TextButton(
                       onPressed: () async {
-                        await _kdbxBloc.close(_file!.kdbxFile);
-                        // ignore: use_build_context_synchronously
-                        Navigator.of(context).pop();
+                        try {
+                          await _kdbxBloc.close(_file!.kdbxFile);
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                          }
+                        } on AutofillRevocationException {
+                          if (context.mounted) {
+                            await DialogUtils.showAutofillRevocationError(
+                              context,
+                            );
+                          }
+                        }
                       },
                       child: Text(loc.closeAndLockFile),
                     ),

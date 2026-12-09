@@ -227,59 +227,6 @@ class _GatedKdbxFormat extends KdbxFormat {
   }
 }
 
-class _SaveCompletionGatedFormat extends KdbxFormat {
-  final written = Completer<void>();
-  final resume = Completer<void>();
-
-  @override
-  Future<T> save<T>(KdbxFile file, FileSaveCallback<T> write) async {
-    final saved = await super.save(file, write);
-    written.complete();
-    await resume.future;
-    return saved;
-  }
-}
-
-class _RecordingAutofillMirror extends Fake implements AutofillMirror {
-  final synced = <String>[];
-  final removed = <String>[];
-  bool canRemove = true;
-  Completer<void>? removalStarted;
-  Completer<void>? resumeRemoval;
-  final clearStarted = Completer<void>();
-  final resumeClear = Completer<void>();
-
-  @override
-  Future<bool> syncFile({
-    required String fileUuid,
-    required String name,
-    required TransformedKeyCredentials? credentials,
-    required Uint8List bytes,
-  }) async {
-    final vault = await KdbxFormat().read(bytes, credentials!);
-    synced.add(_titleOf(vault)!);
-    return true;
-  }
-
-  @override
-  Future<AutofillManifest> readManifest() async =>
-      AutofillManifest(entries: []);
-
-  @override
-  Future<bool> removeFile(String fileUuid) async {
-    removed.add(fileUuid);
-    removalStarted?.complete();
-    await resumeRemoval?.future;
-    return canRemove;
-  }
-
-  @override
-  Future<void> clear() async {
-    clearStarted.complete();
-    await resumeClear.future;
-  }
-}
-
 class _FakeAppDataBloc extends Fake implements AppDataBloc {
   _FakeAppDataBloc({this.autofillEnabled = false});
 
@@ -362,6 +309,63 @@ class _GatedAppDataBloc extends _FakeAppDataBloc {
       oldFile: oldFile,
       defaultColor: defaultColor,
     );
+  }
+}
+
+class _SaveCompletionGatedFormat extends KdbxFormat {
+  final written = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Future<T> save<T>(KdbxFile file, FileSaveCallback<T> write) async {
+    final saved = await super.save(file, write);
+    written.complete();
+    await resume.future;
+    return saved;
+  }
+}
+
+class _RecordingAutofillMirror extends Fake implements AutofillMirror {
+  final synced = <String>[];
+  final removed = <String>[];
+  bool canRemove = true;
+  bool canClear = true;
+  Completer<void>? removalStarted;
+  Completer<void>? resumeRemoval;
+  final clearStarted = Completer<void>();
+  final resumeClear = Completer<void>();
+
+  @override
+  Future<bool> syncFile({
+    required String fileUuid,
+    required String name,
+    required TransformedKeyCredentials? credentials,
+    required Uint8List bytes,
+  }) async {
+    final vault = await KdbxFormat().read(bytes, credentials!);
+    synced.add(_titleOf(vault)!);
+    return true;
+  }
+
+  @override
+  Future<AutofillManifest> readManifest() async =>
+      AutofillManifest(entries: []);
+
+  @override
+  Future<bool> removeFile(String fileUuid) async {
+    removed.add(fileUuid);
+    removalStarted?.complete();
+    await resumeRemoval?.future;
+    return canRemove;
+  }
+
+  @override
+  Future<bool> clear() async {
+    if (!clearStarted.isCompleted) {
+      clearStarted.complete();
+    }
+    await resumeClear.future;
+    return canClear;
   }
 }
 
@@ -448,96 +452,6 @@ void main() {
     final remote = await file.save();
     return (cached: cached, remote: remote);
   }
-
-  group('autofill revocation', () {
-    test('a failed opt-out leaves the setting enabled for retry', () async {
-      bloc.dispose();
-      final mirror = _RecordingAutofillMirror()..canRemove = false;
-      final appData = _FakeAppDataBloc(autofillEnabled: true);
-      await newBloc(appDataBloc: appData, autofillMirror: mirror);
-      final versions = await twoVersions();
-      final source = _GatedFileSource(
-        cached: versions.cached,
-        remote: versions.remote,
-      );
-      final opened =
-          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
-      Future<KdbxOpenedFile> optOut() =>
-          bloc.updateOpenedFile(opened, (b) => b.autofillEnabled = false);
-
-      await expectLater(optOut(), throwsA(isA<AutofillRevocationException>()));
-      expect(appData.updates, 0);
-      expect(
-        bloc.openedFiles[source]!.openedFile.autofillEnabledOrDefault,
-        isTrue,
-      );
-      expect(mirror.synced, ['cached']);
-
-      mirror.canRemove = true;
-      final removalStarted = mirror.removalStarted = Completer<void>();
-      final resumeRemoval = mirror.resumeRemoval = Completer<void>();
-      final retry = optOut();
-      await removalStarted.future;
-      try {
-        expect(appData.updates, 0);
-        await bloc.saveFile(opened.kdbxFile);
-        expect(mirror.synced, ['cached']);
-      } finally {
-        resumeRemoval.complete();
-      }
-      expect((await retry).openedFile.autofillEnabledOrDefault, isFalse);
-      expect(appData.updates, 1);
-    });
-
-    test('opening a disabled vault revokes a stale mirror', () async {
-      bloc.dispose();
-      final mirror = _RecordingAutofillMirror();
-      await newBloc(autofillMirror: mirror);
-      final versions = await twoVersions();
-      final source = _GatedFileSource(
-        cached: versions.cached,
-        remote: versions.remote,
-      );
-      await bloc.openFile(source, _credentials).first;
-      expect(mirror.removed, [source.uuid]);
-      expect(mirror.synced, isEmpty);
-    });
-
-    test(
-      'a completed save cannot republish while closing all vaults',
-      () async {
-        bloc.dispose();
-        final mirror = _RecordingAutofillMirror();
-        final format = _SaveCompletionGatedFormat();
-        await newBloc(
-          appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
-          autofillMirror: mirror,
-          kdbxFormat: format,
-          quickUnlockStorage: _RecordingQuickUnlockStorage(),
-        );
-        final versions = await twoVersions();
-        final source = _GatedFileSource(
-          cached: versions.cached,
-          remote: versions.remote,
-        );
-        final opened =
-            (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
-        final save = bloc.saveFile(opened.kdbxFile);
-        await format.written.future;
-        final close = bloc.closeAllFiles(clearQuickUnlock: true);
-        await mirror.clearStarted.future;
-        try {
-          expect(bloc.openedFiles.values, isEmpty);
-          format.resume.complete();
-          await save;
-          expect(mirror.synced, ['cached']);
-        } finally {
-          mirror.resumeClear.complete();
-        }
-        await close;
-      },
-    );
-  });
 
   group('a save racing the background remote load', () {
     test('survives the remote content that was already in flight', () async {
@@ -1160,6 +1074,149 @@ void main() {
         reason: 'the open database was replaced by pre-save origin content',
       );
     });
+  });
+
+  group('autofill revocation', () {
+    test('a failed opt-out leaves the setting enabled for retry', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()..canRemove = false;
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      Future<KdbxOpenedFile> optOut() =>
+          bloc.updateOpenedFile(opened, (b) => b.autofillEnabled = false);
+
+      await expectLater(optOut(), throwsA(isA<AutofillRevocationException>()));
+      expect(appData.updates, 0);
+      expect(
+        bloc.openedFiles[source]!.openedFile.autofillEnabledOrDefault,
+        isTrue,
+      );
+      expect(mirror.synced, ['cached']);
+
+      mirror.canRemove = true;
+      final removalStarted = mirror.removalStarted = Completer<void>();
+      final resumeRemoval = mirror.resumeRemoval = Completer<void>();
+      final retry = optOut();
+      await removalStarted.future;
+      try {
+        expect(appData.updates, 0);
+        await bloc.saveFile(opened.kdbxFile);
+        expect(mirror.synced, ['cached']);
+      } finally {
+        resumeRemoval.complete();
+      }
+      expect((await retry).openedFile.autofillEnabledOrDefault, isFalse);
+      expect(appData.updates, 1);
+    });
+
+    test('opening a disabled vault revokes a stale mirror', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      await newBloc(autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      await bloc.openFile(source, _credentials).first;
+      expect(mirror.removed, [source.uuid]);
+      expect(mirror.synced, isEmpty);
+    });
+
+    test('a failed close reports revocation failure and can retry', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()..canRemove = false;
+      final unlock = _RecordingQuickUnlockStorage();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+        quickUnlockStorage: unlock,
+      );
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      final opened =
+          (await bloc
+                  .openFile(
+                    source,
+                    _credentials,
+                    addToQuickUnlock: true,
+                  )
+                  .first)
+              .kdbxOpenedFile!;
+
+      await expectLater(
+        bloc.close(opened.kdbxFile),
+        throwsA(isA<AutofillRevocationException>()),
+      );
+      expect(bloc.openedFiles.values.single.kdbxFile, same(opened.kdbxFile));
+      expect(unlock.lastWritten, isEmpty);
+
+      mirror.canRemove = true;
+      await bloc.close(opened.kdbxFile);
+      expect(bloc.openedFiles.values, isEmpty);
+    });
+
+    test('a failed clear can be retried after all vaults are closed', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()..canClear = false;
+      mirror.resumeClear.complete();
+      final unlock = _RecordingQuickUnlockStorage();
+      await newBloc(autofillMirror: mirror, quickUnlockStorage: unlock);
+
+      await expectLater(
+        bloc.closeAllFiles(clearQuickUnlock: true),
+        throwsA(isA<AutofillRevocationException>()),
+      );
+      expect(unlock.lastWritten, isEmpty);
+      expect(bloc.openedFiles.values, isEmpty);
+      mirror.canClear = true;
+      await bloc.closeAllFiles(clearQuickUnlock: true);
+    });
+
+    test(
+      'a completed save cannot republish while closing all vaults',
+      () async {
+        bloc.dispose();
+        final mirror = _RecordingAutofillMirror();
+        final format = _SaveCompletionGatedFormat();
+        await newBloc(
+          appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+          autofillMirror: mirror,
+          kdbxFormat: format,
+          quickUnlockStorage: _RecordingQuickUnlockStorage(),
+        );
+        final versions = await twoVersions();
+        final source = _GatedFileSource(
+          cached: versions.cached,
+          remote: versions.remote,
+        );
+        final opened =
+            (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+        final save = bloc.saveFile(opened.kdbxFile);
+        await format.written.future;
+        final close = bloc.closeAllFiles(clearQuickUnlock: true);
+        await mirror.clearStarted.future;
+        try {
+          expect(bloc.openedFiles.values, isEmpty);
+          format.resume.complete();
+          await save;
+          expect(mirror.synced, ['cached']);
+        } finally {
+          mirror.resumeClear.complete();
+        }
+        await close;
+      },
+    );
   });
 
   group('quick unlock follows a save as', () {

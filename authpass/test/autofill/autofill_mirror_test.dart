@@ -218,6 +218,23 @@ void main() {
     expect(legacy.existsSync(), isFalse);
     expect(keys.items.containsKey('$accountPrefix$uuid'), isFalse);
   });
+
+  test(
+    'a failed clear reports failure and a retry revokes the vault',
+    () async {
+      final blocked = await Directory(
+        p.join(container.path, '${AutofillManifest.fileName}.next'),
+      ).create();
+
+      expect(await mirror.clear(), isFalse);
+      expect(await readVault('one'), 'Before');
+      await blocked.delete();
+
+      expect(await mirror.clear(), isTrue);
+      expect((await mirror.readManifest()).entries, isEmpty);
+      expect(keys.items, isEmpty);
+    },
+  );
 }
 
 class _TestMirror extends AutofillMirror {

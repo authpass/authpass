@@ -106,7 +106,7 @@ class DuplicateUuidRepairNotSavedException extends KdbxException {
   }
 }
 
-/// The AutoFill mirror could not be revoked, so the preference was kept.
+/// The AutoFill mirror could not be revoked.
 class AutofillRevocationException implements Exception {
   const AutofillRevocationException();
 }
@@ -402,15 +402,24 @@ class KdbxBloc {
       return _applyFileUpdate(base, updatedFile, updater);
     }
 
-    final uuid = base.openedFile.uuid;
+    return _withAutofillRevoked(
+      base.openedFile.uuid,
+      () => _applyFileUpdate(base, updatedFile, updater),
+    );
+  }
+
+  Future<T> _withAutofillRevoked<T>(
+    String uuid,
+    Future<T> Function() completeChange,
+  ) async {
     _autofillRevocations.update(uuid, (count) => count + 1, ifAbsent: () => 1);
     try {
-      // Revoke first. A failed publication must leave the setting enabled so
-      // the user can retry. Suppress any saves while the preference is stored.
+      // Revoke before changing settings or closing. Saves cannot republish
+      // this mirror until the change completes.
       if (!await autofillMirror.removeFile(uuid)) {
         throw const AutofillRevocationException();
       }
-      return await _applyFileUpdate(base, updatedFile, updater);
+      return await completeChange();
     } finally {
       final pending = _autofillRevocations[uuid]!;
       if (pending == 1) {
@@ -1169,32 +1178,31 @@ class KdbxBloc {
     _logger.fine('Close file.');
     analytics.events.trackCloseFile();
     final openedFile = fileForKdbxFile(file);
-    final fileSource = openedFile.fileSource;
-    _openedFiles.add(
-      OpenedKdbxFiles(Map.from(_openedFiles.value._files)..remove(fileSource)),
-    );
-    file.dispose();
-    // The only thing that takes a save mark off again. A closed database has
-    // no background load left to protect it from, and leaving it in would
-    // keep a disposed [KdbxFile] alive in the set for as long as the app runs.
-    _saveAttempted.remove(file);
-    // Entries created in this file will never be discarded any more, and the
-    // map would keep the whole decrypted file alive.
-    _newEntries.removeWhere((_, created) => identical(created.file, file));
-    // "Not now" only holds for as long as the file is open - reopening a
-    // database which still needs repairing asks about it again.
-    _duplicateUuidsPending.remove(fileSource);
-    _duplicateUuidsAnswered.remove(fileSource);
-    // Closing a database stops it being offered. The mirror outlives the app,
-    // so nothing else would ever take it away, and a database the user closed
-    // going on answering autofill requests is not what closing looks like.
-    await autofillMirror.removeFile(openedFile.openedFile.uuid);
-    await _publishAutofillIdentities();
-    if (_openedFilesQuickUnlock.remove(fileSource)) {
-      _logger.fine('file was in quick unlock. need to persist it.');
-      await _updateQuickUnlockStore();
-    } else {
-      _logger.fine('file was not in quick unlock.');
+    var fileSource = openedFile.fileSource;
+    try {
+      await _withAutofillRevoked(openedFile.openedFile.uuid, () async {
+        final current = _openedFileFor(file);
+        if (current == null) {
+          return;
+        }
+        fileSource = current.fileSource;
+        _openedFiles.add(
+          OpenedKdbxFiles(
+            Map.from(_openedFiles.value._files)..remove(current.fileSource),
+          ),
+        );
+        file.dispose();
+        _saveAttempted.remove(file);
+        _newEntries.removeWhere((_, created) => identical(created.file, file));
+        _duplicateUuidsPending.remove(current.fileSource);
+        _duplicateUuidsAnswered.remove(current.fileSource);
+        await _publishAutofillIdentities();
+      });
+    } finally {
+      final currentSource = _openedFileFor(file)?.fileSource ?? fileSource;
+      if (_openedFilesQuickUnlock.remove(currentSource)) {
+        await _updateQuickUnlockStore();
+      }
     }
   }
 
@@ -1222,9 +1230,12 @@ class KdbxBloc {
       // and forget how to get back in" has to mean both or it means neither.
       // Locking, which keeps quick unlock, keeps the mirror for the same
       // reason — autofill working while the app is locked is the point of it.
-      await autofillMirror.clear();
+      final revoked = await autofillMirror.clear();
       await quickUnlockStorage.updateQuickUnlockFile({});
       await autofillIdentities.publish({});
+      if (!revoked) {
+        throw const AutofillRevocationException();
+      }
       analytics.events.trackCloseAllFiles(count: files.length);
     } else {
       analytics.events.trackLockAllFiles(count: files.length);
