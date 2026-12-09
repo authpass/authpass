@@ -1,0 +1,101 @@
+name: PR 486 Windows filesystem validation
+
+on:
+  push:
+    branches: [codex/pr486-native-validation]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-filesystem:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Exercise local vault replacement on NTFS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path (Get-Location) 'authpass/lib/utils'
+          $scratch = Join-Path $env:RUNNER_TEMP 'authpass-pr486'
+          New-Item -ItemType Directory -Path "$scratch/lib/utils" -Force | Out-Null
+          Copy-Item "$source/safe_file_write.dart", "$source/platform.dart", "$source/platform_noop.dart" "$scratch/lib/utils"
+          Set-Location $scratch
+          @'
+          name: authpass
+          environment:
+            sdk: '>=3.9.0 <4.0.0'
+          dependencies:
+            file: 7.0.1
+            logging: 1.3.0
+            string_literal_finder_annotations: 1.0.0
+          '@ | Set-Content pubspec.yaml
+          @'
+          import 'dart:collection';
+          import 'dart:io';
+
+          import 'package:authpass/utils/safe_file_write.dart';
+          import 'package:file/local.dart';
+
+          class InterruptedBytes extends ListBase<int> {
+            @override
+            int get length => 3;
+            @override
+            set length(int value) => throw UnsupportedError('fixed length');
+            @override
+            int operator [](int index) => throw StateError('interrupted write');
+            @override
+            void operator []=(int index, int value) =>
+                throw UnsupportedError('read only');
+          }
+
+          void check(bool result, String message) {
+            if (!result) {
+              throw StateError(message);
+            }
+          }
+
+          Future<void> main() async {
+            check(Platform.isWindows, 'requires native Windows');
+            const fs = LocalFileSystem();
+            final file = fs.file('ordinary.kdbx');
+            try {
+              await writeFileSafely(file, InterruptedBytes());
+              throw StateError('expected a write interruption');
+            } on StateError catch (error) {
+              check(error.message == 'interrupted write', error.toString());
+            }
+            check(await file.readAsString() == 'old', 'failed write changed vault');
+            check(await fs.identical(file.path, 'ordinary-link.kdbx'), 'failed write replaced vault');
+            await writeFileSafely(file, 'new'.codeUnits);
+            check(await file.readAsString() == 'new', 'retry did not publish new bytes');
+            check(!await fs.identical(file.path, 'ordinary-link.kdbx'), 'retry overwrote in place');
+            check(await fs.file('ordinary-link.kdbx').readAsString() == 'old', 'old inode changed');
+            print('PASS: failed staging write preserved the original, and retry replaced via rename');
+            print('OBSERVED: an existing hard-link alias still contains the prior bytes');
+            await writeFileSafely(fs.file('with-acl.kdbx'), 'new'.codeUnits);
+            check(await fs.file('with-acl.kdbx').readAsString() == 'new', 'ACL fixture did not save');
+          }
+          '@ | Set-Content check.dart
+          [IO.File]::WriteAllText((Join-Path $scratch 'ordinary.kdbx'), 'old')
+          New-Item -ItemType HardLink -Path ordinary-link.kdbx -Target ordinary.kdbx | Out-Null
+          Copy-Item ordinary.kdbx with-acl.kdbx
+          icacls with-acl.kdbx /grant '*S-1-5-32-546:(R)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $aclBefore = (Get-Acl with-acl.kdbx).GetSecurityDescriptorSddlForm('Access')
+          dart --version
+          dart pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dart run check.dart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $aclAfter = (Get-Acl with-acl.kdbx).GetSecurityDescriptorSddlForm('Access')
+          if ($aclBefore -ne $aclAfter) {
+            throw 'REGRESSION: replacement changed the existing Windows file ACL'
+          }
+          Write-Host 'PASS: explicit Windows ACL survived replacement'
