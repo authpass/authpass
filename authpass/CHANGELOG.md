@@ -1,11 +1,26 @@
 # Changelog
 
-The Unreleased section collects changes since the last versioned notes.
 The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
-## Unreleased
+## 1.9.13
+
+* Safer local saves and cloud sync, including recovery from interrupted writes.
+* Repair duplicate entries and keep unsaved edits when reloading.
+* Keep Quick Unlock after Save As and use the standard KeePass format for new one-time passwords.
+* Fix WebDAV connections, password editing, and attachment refresh.
+* [android] Recover Quick Unlock after a restore, keep vaults open in split screen, and improve saves to picked files.
+* [ios] AutoFill follows a vault after Save As, and the app switcher hides vault contents when screenshots are disabled.
+* [ios] Fill passwords from Safari and other apps using the AuthPass credential provider.
+* [ios, macos] Open the correct App Store review page.
+* [linux] Open vaults on removable drives from the Snap and install the missing Debian runtime dependency.
+* [windows, linux] Open the platform's store from the review action.
+* [web] Fix a crash when logging in and a failure opening a vault.
+
+## Detailed changes in 1.9.13
+
+### Vaults and entries
 
 * Protect local vaults against interrupted saves on destinations that support safe file replacement.
 * Keep cached cloud vaults and their sync revisions together. A delayed cloud refresh can no longer replace the open vault with an older copy after a save attempt.
@@ -19,33 +34,38 @@ release notes. Untagged entries go everywhere.
 * Refresh the attachment list immediately when an attachment is added or removed.
 * Remove an untouched new entry when its editor is closed.
 * Fix connections to WebDAV servers that require an XML content type for directory requests.
-* [ios] Keep AutoFill usable while a vault revision is being published. Report failures to remove a vault from AutoFill so the action can be retried.
-* [ios] Hide vault contents in the app switcher when screenshots are disabled.
-* [android] Keep vaults open when switching to split screen or a floating window.
-* [android] Ignore a leading `www.` when searching for entries from a browser AutoFill request.
-* [android] Exclude biometric Quick Unlock files from backups and device transfers.
-* [android] Avoid truncating a picked document before writing when its provider supports the required access.
-* [ios, macos] Open the correct App Store page from the review action. On Mac, support the native review prompt.
-* [linux, windows] Open the platform's store from the review action.
-* [linux] Let Snap users connect the removable-media permission to open vaults on removable drives.
-* [linux] Install the missing system library required to launch AuthPass from the Debian package.
-* Build with Flutter 3.50.0 and update dependencies, including KDBX merge fixes.
+
+### iOS and macOS
+
+* Use the iOS AutoFill credential provider to fill passwords in Safari and apps.
+* Keep iOS AutoFill usable while a vault revision is being published. Report when revoking AutoFill fails so the action can be retried.
+* Move iOS AutoFill to the destination after Save As and retire the original encrypted copy and its cached key. If the destination write fails, restore the original mirror. [#498](https://github.com/authpass/authpass/pull/498)
+* Hide vault contents from the iOS app switcher when screenshots are disabled.
+* Open the correct App Store page from the review action and support native review prompts on macOS.
+
+### Android
+
+* Let Quick Unlock recover when its key is missing after a restore. Exclude biometric Quick Unlock files from backups and device transfers.
+* Keep vaults open when switching to split screen or a floating window.
+* Ignore a leading `www.` when searching for entries from a browser AutoFill request.
+* Avoid truncating a picked document before writing when its provider supports the required access.
+
+### Linux, Windows, and web
+
+* Open the platform's store from the review action on Linux and Windows.
+* Let Snap users connect the removable-media permission to open vaults on removable drives.
+* Install the missing system library required to launch AuthPass from the Debian package.
+* Fix a crash when logging in on the web and a failure opening a vault.
 
 ### Build, release, and development
 
+* Build with Flutter 3.50.0 and update dependencies, including KDBX merge fixes.
 * Add build manifests for the notarized macOS download and the Linux Snap.
 * Declare release destinations and add tooling to start and track internal builds and guide manual promotions.
 * Shorten the English Google Play title in the listing source and check store text against length limits.
 * Build the iOS app in Swift 5 language mode and update the Android build tools.
 * Make the vault-opening integration test wait for the UI and fix test-fixture loading and emulator setup.
 * Share project guidance across development tools and update the dependency submodule pins.
-
-## 1.9.13 - 2026-11-09
-
-* [android] Quick unlock recovers instead of failing for good when its key is gone, after a backup was restored onto another device for instance.
-* [ios] AutoFill can no longer fail opening, saving or closing a database.
-* [web] Fix a crash when logging in, and a database failing to open.
-* Dependency updates.
 
 ## 1.9.12 - 2026-08-25
 
