@@ -35,6 +35,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+import 'package:synchronized/synchronized.dart';
 
 final _logger = Logger('kdbx_bloc');
 
@@ -347,6 +348,9 @@ class KdbxBloc {
   // header can already describe a later save when the app mirrors these bytes.
   final _autofillKeys = Expando<TransformedKeyCredentials>();
   final _autofillRevocations = <String, int>{};
+  // Close and settings changes must resolve the vault's UUID on the same
+  // side of a Save As as the mirror they revoke.
+  final _autofillTransitions = Expando<Lock>();
   bool get _hasAutofillMirror =>
       AuthPassPlatform.isIOS || _autofillMirrorOverride != null;
 
@@ -387,6 +391,14 @@ class KdbxBloc {
   Future<KdbxOpenedFile> updateOpenedFile(
     KdbxOpenedFile file,
     OpenedFileUpdater updater,
+  ) => _withAutofillTransition(
+    file.kdbxFile,
+    () => _updateOpenedFile(file, updater),
+  );
+
+  Future<KdbxOpenedFile> _updateOpenedFile(
+    KdbxOpenedFile file,
+    OpenedFileUpdater updater,
   ) async {
     // [file] is whatever the caller is holding, and callers hold it across
     // other operations: `ManageFile` keeps its `_file` through its own rename,
@@ -410,6 +422,16 @@ class KdbxBloc {
       base.openedFile.uuid,
       () => _applyFileUpdate(base, updatedFile, updater),
     );
+  }
+
+  Future<T> _withAutofillTransition<T>(
+    KdbxFile file,
+    Future<T> Function() action,
+  ) {
+    if (!_hasAutofillMirror) {
+      return action();
+    }
+    return (_autofillTransitions[file] ??= Lock()).synchronized(action);
   }
 
   Future<T> _withAutofillRevoked<T>(
@@ -1184,7 +1206,10 @@ class KdbxBloc {
     }
   })().whenComplete(() => _quickUnlockCheckRunning = null);
 
-  Future<void> close(KdbxFile file) async {
+  Future<void> close(KdbxFile file) =>
+      _withAutofillTransition(file, () => _close(file));
+
+  Future<void> _close(KdbxFile file) async {
     _logger.fine('Close file.');
     analytics.events.trackCloseFile();
     final openedFile = fileForKdbxFile(file);
@@ -1620,20 +1645,63 @@ class KdbxBloc {
   Future<KdbxOpenedFile> saveAs(
     KdbxOpenedFile oldFile,
     FileSource output,
-  ) async {
-    // No mark of its own: the one [saveFile] leaves behind covers the rest of
-    // this as well. That matters because the file stays open under the *old*
-    // source until [_savedAs] re-keys it, and a background load for that old
-    // source is still running until then.
-    final content = await saveFile(oldFile.kdbxFile, toFileSource: output);
-    return await _savedAs(oldFile, output, content);
-  }
+  ) => _saveAs(
+    oldFile.kdbxFile,
+    () async => (
+      output,
+      await _saveFile(oldFile.kdbxFile, toFileSource: output),
+    ),
+    destinationUuid: output.uuid,
+  );
+
+  Future<KdbxOpenedFile> _saveAs(
+    KdbxFile file,
+    Future<(FileSource, FileContent)> Function() writeDestination, {
+    String? destinationUuid,
+  }) => _markedSave(
+    file,
+    () => _withAutofillTransition(file, () async {
+      final oldFile = fileForKdbxFile(file);
+      Future<KdbxOpenedFile> move() async {
+        fileForKdbxFile(file);
+        final (output, content) = await writeDestination();
+        return _savedAs(oldFile, output, content);
+      }
+
+      final oldUuid = oldFile.openedFile.uuid;
+      if (!_hasAutofillMirror || oldUuid == destinationUuid) {
+        return move();
+      }
+
+      // Revoke first so a failure to revoke can be retried before creating a
+      // new vault, especially with providers that allocate a new file.
+      var revoked = false;
+      final KdbxOpenedFile moved;
+      try {
+        moved = await _withAutofillRevoked(oldUuid, () {
+          revoked = true;
+          return move();
+        });
+      } catch (_) {
+        final active = _openedFileFor(file);
+        if (revoked && active != null) {
+          // A failed destination write can leave the original vault open.
+          // Restore its accepted bytes and their matching key.
+          await _syncAutofillMirror(active, active.kdbxFileContent.content);
+        }
+        rethrow;
+      }
+      await _syncAutofillMirror(moved, moved.kdbxFileContent.content);
+      return moved;
+    }),
+  );
 
   Future<KdbxOpenedFile> _savedAs(
     KdbxOpenedFile oldFile,
     FileSource output,
     FileContent fileContent,
   ) async {
+    fileForKdbxFile(oldFile.kdbxFile);
     final oldSource = oldFile.fileSource;
     final databaseName = oldFile.kdbxFile.body.meta.databaseName.get();
     final newOpenedFile = await appDataBloc.openedFile(
@@ -1641,6 +1709,9 @@ class KdbxBloc {
       name: databaseName,
       oldFile: oldFile.openedFile,
     );
+    // Close All detaches vaults without waiting for destination writes or
+    // app data. A late Save As must not reopen one and publish its mirror.
+    fileForKdbxFile(oldFile.kdbxFile);
     final newFile = KdbxOpenedFile(
       fileSource: output,
       openedFile: newOpenedFile,
@@ -1692,16 +1763,15 @@ class KdbxBloc {
     KdbxOpenedFile oldFile,
     CloudStorageSelectorSaveResult createFileInfo,
     CloudStorageProvider cs,
-  ) => _markedSave(oldFile.kdbxFile, () async {
-    // Marked here rather than relying on [saveFile], which this does not go
-    // through — it serializes the file itself.
-    return await _saveFileToBytes(oldFile.kdbxFile, (bytes) async {
+  ) => _saveAs(
+    oldFile.kdbxFile,
+    () => _saveFileToBytes(oldFile.kdbxFile, (bytes) async {
       final entity = await cs.createEntity(createFileInfo, bytes);
       final lastContent = entity.lastContent!;
       assert(bytes == lastContent.content);
-      return await _savedAs(oldFile, entity, lastContent);
-    });
-  });
+      return (entity, lastContent);
+    }),
+  );
 
   Future<FileSource> saveLocally(FileSource? source) async {
     final file = _openedFiles.value[source];

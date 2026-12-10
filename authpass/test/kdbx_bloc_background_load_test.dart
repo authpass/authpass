@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show Color;
 
 import 'package:authpass/autofill/autofill_mirror.dart';
 import 'package:authpass/bloc/analytics.dart';
@@ -8,8 +9,8 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
-import 'package:flutter/material.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -184,6 +185,7 @@ class _PlainFileSource extends FileSource {
     : super(databaseName: 'other');
 
   Uint8List? written;
+  bool rejectWrite = false;
 
   @override
   Stream<FileContent> load() async* {
@@ -195,6 +197,9 @@ class _PlainFileSource extends FileSource {
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
+    if (rejectWrite) {
+      throw StateError('Destination write failed');
+    }
     written = bytes;
     return <String, dynamic>{};
   }
@@ -359,6 +364,7 @@ class _SaveCompletionGatedFormat extends KdbxFormat {
 
 class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   final synced = <String>[];
+  final mirroredUuids = <String>{};
   final removed = <String>[];
   bool canRemove = true;
   bool canClear = true;
@@ -376,6 +382,7 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   }) async {
     final vault = await KdbxFormat().read(bytes, credentials!);
     synced.add(_titleOf(vault)!);
+    mirroredUuids.add(fileUuid);
     return true;
   }
 
@@ -388,6 +395,9 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
     removed.add(fileUuid);
     removalStarted?.complete();
     await resumeRemoval?.future;
+    if (canRemove) {
+      mirroredUuids.remove(fileUuid);
+    }
     return canRemove;
   }
 
@@ -402,6 +412,20 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
 }
 
 class _FakeCloudStorageBloc extends Fake implements CloudStorageBloc {}
+
+class _CreatingCloudStorageProvider extends Fake
+    implements CloudStorageProvider {
+  final output = _PlainFileSource(uuid: 'cloud-destination');
+
+  @override
+  Future<FileSource> createEntity(
+    CloudStorageSelectorSaveResult saveAs,
+    Uint8List bytes,
+  ) async {
+    await output.contentWrite(bytes, metadata: const <String, dynamic>{});
+    return output;
+  }
+}
 
 class _FakeAnalyticsEvents extends Fake implements AnalyticsEvents {
   @override
@@ -1403,6 +1427,135 @@ void main() {
         await close;
       },
     );
+  });
+
+  group('AutoFill follows Save As', () {
+    late _RecordingAutofillMirror mirror;
+    late KdbxOpenedFile opened;
+
+    setUp(() async {
+      bloc.dispose();
+      mirror = _RecordingAutofillMirror();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+      );
+      final versions = await twoVersions();
+      final source = _PlainFileSource(uuid: 'original')
+        ..written = versions.cached;
+      opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      expect(mirror.mirroredUuids, {source.uuid});
+    });
+
+    test('only advertises the destination and closes it normally', () async {
+      final output = _PlainFileSource();
+      final oldUuid = opened.openedFile.uuid;
+      opened.kdbxFile.body.rootGroup.getAllEntries().single.setString(
+        _title,
+        PlainValue('written to the destination'),
+      );
+
+      final moved = await bloc.saveAs(opened, output);
+      expect(mirror.removed, [oldUuid]);
+      expect(mirror.mirroredUuids, {output.uuid});
+      expect(mirror.synced.last, 'written to the destination');
+
+      await bloc.close(moved.kdbxFile);
+      expect(mirror.removed, [oldUuid, output.uuid]);
+      expect(mirror.mirroredUuids, isEmpty);
+    });
+
+    test(
+      'publishes the new vault when a cloud provider allocates it',
+      () async {
+        final provider = _CreatingCloudStorageProvider();
+        await bloc.saveAsNewFile(
+          opened,
+          CloudStorageSelectorSaveResult(null, 'test.kdbx'),
+          provider,
+        );
+        expect(mirror.removed, [opened.openedFile.uuid]);
+        expect(mirror.mirroredUuids, {provider.output.uuid});
+      },
+    );
+
+    test('a rename keeps AutoFill under the same UUID', () async {
+      final output = _PlainFileSource(uuid: opened.openedFile.uuid);
+      await bloc.saveAs(opened, output);
+      expect(mirror.removed, isEmpty);
+      expect(mirror.mirroredUuids, {output.uuid});
+      expect(mirror.synced, ['cached', 'cached']);
+    });
+
+    test(
+      'failed revocation leaves the destination unwritten for retry',
+      () async {
+        mirror.canRemove = false;
+        final output = _PlainFileSource();
+
+        await expectLater(
+          bloc.saveAs(opened, output),
+          throwsA(isA<AutofillRevocationException>()),
+        );
+        expect(output.written, isNull);
+        expect(mirror.mirroredUuids, {opened.openedFile.uuid});
+        expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), opened.fileSource);
+
+        mirror.canRemove = true;
+        await bloc.saveAs(opened, output);
+        expect(mirror.mirroredUuids, {output.uuid});
+      },
+    );
+
+    test('destination write failure restores the original mirror', () async {
+      final output = _PlainFileSource()..rejectWrite = true;
+      opened.kdbxFile.body.rootGroup.getAllEntries().single.setString(
+        _title,
+        PlainValue('unsaved title'),
+      );
+
+      await expectLater(bloc.saveAs(opened, output), throwsStateError);
+      expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), opened.fileSource);
+      expect(mirror.removed, [opened.openedFile.uuid]);
+      expect(mirror.mirroredUuids, {opened.openedFile.uuid});
+      expect(mirror.synced, ['cached', 'cached']);
+    });
+
+    test('close resolves the new UUID when it overlaps a Save As', () async {
+      final output = _PlainFileSource();
+      final removalStarted = mirror.removalStarted = Completer<void>();
+      final resumeRemoval = mirror.resumeRemoval = Completer<void>();
+      final moving = bloc.saveAs(opened, output);
+      await removalStarted.future;
+
+      mirror.removalStarted = null;
+      mirror.resumeRemoval = null;
+      final closing = bloc.close(opened.kdbxFile);
+      resumeRemoval.complete();
+      await moving;
+      await closing;
+      expect(mirror.removed, [opened.openedFile.uuid, output.uuid]);
+      expect(mirror.mirroredUuids, isEmpty);
+      expect(bloc.openedFiles.values, isEmpty);
+    });
+
+    test('Close All can detach a vault while its destination writes', () async {
+      final output = _GatedFileSource(
+        cached: opened.kdbxFileContent.content,
+        remote: opened.kdbxFileContent.content,
+      )..writeGate = Completer<void>();
+      final moving = expectLater(bloc.saveAs(opened, output), throwsStateError);
+      await output.writeStarted.future;
+      try {
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+      } finally {
+        output.writeGate!.complete();
+      }
+      await moving;
+      expect(bloc.openedFiles.values, isEmpty);
+      expect(mirror.mirroredUuids, isEmpty);
+    });
   });
 
   group('quick unlock follows a save as', () {
