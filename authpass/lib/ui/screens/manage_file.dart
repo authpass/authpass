@@ -180,8 +180,16 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     file: _file!,
                     onSave: (fileSave) {
                       asyncRunTask((progress) async {
-                        final f = await fileSave;
-                        widget.onFileSourceChanged(f.fileSource);
+                        try {
+                          final f = await fileSave;
+                          widget.onFileSourceChanged(f.fileSource);
+                        } on AutofillRevocationException {
+                          if (context.mounted) {
+                            await DialogUtils.showAutofillRevocationError(
+                              context,
+                            );
+                          }
+                        }
                       }, label: loc.saving);
                     },
                     includeLocal: true,
