@@ -201,10 +201,22 @@ class AutofillMirror {
       if (dir == null) {
         return true;
       }
-      final manifest = await _readManifest(dir);
+      // Read only to find legacy pairs by name. Revoking everything must not
+      // wait on a manifest this version cannot parse - one written by a newer
+      // build, say - or it could never be revoked from here at all.
+      var entries = <AutofillManifestEntry>[];
+      try {
+        entries = (await _readManifest(dir)).entries;
+      } catch (e, stackTrace) {
+        _logger.warning(
+          'Replacing an unreadable autofill manifest.',
+          e,
+          stackTrace,
+        );
+      }
       final empty = AutofillManifest(entries: []);
       await _publishManifest(dir, empty);
-      for (final entry in manifest.entries) {
+      for (final entry in entries) {
         await _removeLegacyEntry(dir, entry);
       }
       await _cleanVaults(dir, empty);
@@ -348,7 +360,8 @@ class AutofillMirror {
 
   // --- the transformed key cache ---------------------------------------------
 
-  /// The keychain item every cached key lives in.
+  /// The keychain item one cached key lives in: one per revision, or per file
+  /// uuid for a pair an older version wrote.
   ///
   /// `biometryCurrentSet` and `WhenPasscodeSetThisDeviceOnly` — the default
   /// `darwinBiometricOnly` in `biometric_storage`, taken deliberately. So a key
