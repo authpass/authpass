@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
@@ -7,10 +8,15 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/path_util.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
+import 'package:file/file.dart';
+import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -413,6 +419,59 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
 
 class _FakeCloudStorageBloc extends Fake implements CloudStorageBloc {}
 
+class _CachePaths extends Fake implements PathUtil {
+  _CachePaths(this.directory);
+
+  final Directory directory;
+
+  @override
+  Future<Directory> getTemporaryDirectory({String? subNamespace}) async =>
+      directory;
+}
+
+/// A provider that refuses a save made against anything but its current
+/// revision, which is the check every real one makes in its own way.
+class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
+  _RevisionCheckingProvider(this.pathUtil, this.bytes);
+
+  @override
+  final PathUtil pathUtil;
+
+  Uint8List bytes;
+  var revision = 1;
+  final savedAgainst = <Map<String, dynamic>?>[];
+
+  Map<String, dynamic> get _metadata => {'revision': revision};
+
+  @override
+  String get id => 'revision-checking';
+
+  @override
+  String displayPath(Map<String, String?> fileInfo) => 'vault.kdbx';
+
+  @override
+  String displayNameFromPath(Map<String, String?> fileInfo) => 'vault';
+
+  @override
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async =>
+      FileContent(bytes, _metadata);
+
+  @override
+  Future<Map<String, dynamic>> saveFile(
+    Map<String, String?> fileInfo,
+    Uint8List bytes,
+    Map<String, dynamic>? previousMetadata,
+  ) async {
+    savedAgainst.add(previousMetadata);
+    if (previousMetadata?['revision'] != revision) {
+      throw StorageException.conflict('revision $revision');
+    }
+    this.bytes = bytes;
+    revision++;
+    return _metadata;
+  }
+}
+
 class _CreatingCloudStorageProvider extends Fake
     implements CloudStorageProvider {
   final output = _PlainFileSource(uuid: 'cloud-destination');
@@ -583,6 +642,9 @@ void main() {
         bloc.openedFiles[source]!.kdbxFileContent.content,
         versions.cached,
       );
+      // What was merged is the base now, not the bytes the vault was opened
+      // from, so an origin that has not moved is not merged a second time.
+      expect(await bloc.reload(opened).last, ReloadStatus.didNotChange);
       await bloc.saveFile(opened.kdbxFile);
       expect(source.writtenMetadata.single, {'revision': 'merged'});
     });
@@ -629,6 +691,62 @@ void main() {
 
         await bloc.saveFile(opened.kdbxFile);
         expect(source.writtenMetadata.single, {'revision': 'refreshed'});
+      },
+    );
+
+    test(
+      'an edit on a legacy cache is merged with the origin, not saved over it',
+      () async {
+        final versions = await twoVersions();
+        final directory = await MemoryFileSystem.test().currentDirectory
+            .createTemp();
+        final provider = _RevisionCheckingProvider(
+          _CachePaths(directory),
+          versions.remote,
+        );
+        // What an interrupted two-file write left behind: the revision of
+        // the newer origin beside the older bytes.
+        await directory.childFile('legacy.kdbx').writeAsBytes(versions.cached);
+        await directory
+            .childFile('legacy.kdbx.json')
+            .writeAsString(
+              json.encode({
+                'cacheSize': versions.cached.length,
+                'metadata': {'revision': provider.revision},
+              }),
+            );
+        final source = FileSourceCloudStorage(
+          uuid: 'legacy',
+          provider: provider,
+          fileInfo: const {'id': 'remote'},
+        );
+
+        final opened =
+            (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+        expect(_titleOf(opened.kdbxFile), 'cached');
+        final group = opened.kdbxFile.body.rootGroup;
+        final added = KdbxEntry.create(opened.kdbxFile, group);
+        group.addEntry(added);
+        added.setString(_title, PlainValue('edit on the legacy cache'));
+        await bloc.saveFile(opened.kdbxFile);
+
+        // The legacy marker itself never reaches the provider.
+        expect(provider.savedAgainst, [
+          {'revision': 1},
+        ]);
+        final saved = await _format.read(provider.bytes, _credentials);
+        expect(
+          saved.body.rootGroup.getAllEntries().map(
+            (e) => e.getString(_title)?.getText(),
+          ),
+          unorderedEquals(['remote', 'edit on the legacy cache']),
+        );
+
+        // And the next save goes straight through on the revision it got.
+        added.setString(_title, PlainValue('second edit'));
+        await bloc.saveFile(opened.kdbxFile);
+        expect(provider.savedAgainst.last, {'revision': 2});
+        expect(provider.revision, 3);
       },
     );
 

@@ -23,6 +23,9 @@ class _Provider extends Fake implements CloudStorageProvider {
   @override
   String displayPath(Map<String, String?> fileInfo) => 'vault.kdbx';
 
+  @override
+  String displayNameFromPath(Map<String, String?> fileInfo) => 'vault';
+
   FileContent? origin;
   String nextRevision = 'initial';
   final saveRevisions = <Map<String, dynamic>?>[];
@@ -111,6 +114,18 @@ void main() {
     fileInfo: const {'id': 'remote-test'},
   );
 
+  /// Offline, with nothing usable cached: nothing is handed out before the
+  /// load fails. The failure alone proves nothing, as it follows a cache hit
+  /// too.
+  Future<void> expectOfflineMiss() async {
+    final yielded = <FileContent>[];
+    await expectLater(
+      source().content().forEach(yielded.add),
+      throwsA(isA<LoadFileException>()),
+    );
+    expect(yielded, isEmpty);
+  }
+
   void expectSnapshot(FileContent content, int byte, String revision) {
     expect(content.source, FileContentSource.cache);
     expect(content.content, [byte]);
@@ -186,6 +201,86 @@ void main() {
     publish = (file, path) => file.rename(path);
     await source().contentWrite(Uint8List.fromList([2]), metadata: null);
     expectSnapshot(await source().content().first, 2, 'new');
+  });
+
+  group('a damaged record is a cache miss', () {
+    Future<Uint8List> committedRecord() async {
+      await source().contentWrite(
+        Uint8List.fromList([1, 2, 3]),
+        metadata: null,
+      );
+      return directory.childFile('local-test.cache-v2').readAsBytes();
+    }
+
+    Future<void> expectMissThenRecovery(List<int> record) async {
+      await directory.childFile('local-test.cache-v2').writeAsBytes(record);
+      await expectOfflineMiss();
+
+      final published = Completer<void>();
+      publish = (file, path) async {
+        final result = await file.rename(path);
+        published.complete();
+        return result;
+      };
+      provider.origin = FileContent(Uint8List.fromList([9]), {
+        'revision': 'origin',
+      });
+      final online = await source().content().toList();
+      expect(online.single.source, FileContentSource.origin);
+      await published.future;
+      provider.origin = null;
+      expectSnapshot(await source().content().first, 9, 'origin');
+    }
+
+    test('when the vault bytes are cut short', () async {
+      final record = await committedRecord();
+      await expectMissThenRecovery(record.sublist(0, record.length - 1));
+    });
+
+    test('when bytes follow the declared content', () async {
+      await expectMissThenRecovery([...await committedRecord(), 0]);
+    });
+
+    test('when the header is cut short', () async {
+      await expectMissThenRecovery((await committedRecord()).sublist(0, 7));
+    });
+
+    test('when it is empty', () async {
+      await committedRecord();
+      await expectMissThenRecovery([]);
+    });
+
+    test('when a length field points past the end', () async {
+      final record = await committedRecord();
+      ByteData.sublistView(record).setUint32(0, 0xffffffff);
+      await expectMissThenRecovery(record);
+    });
+
+    test('when the metadata is not a JSON object', () async {
+      final record = await committedRecord();
+      // Same length as the committed metadata, so only the decoding fails.
+      final metadataLength = ByteData.sublistView(record).getUint32(0);
+      record.fillRange(8, 8 + metadataLength, 0x20);
+      record.setRange(8, 10, utf8.encode('[]'));
+      await expectMissThenRecovery(record);
+    });
+
+    test('and is not replaced by the legacy files beside it', () async {
+      final record = await committedRecord();
+      await directory.childFile('local-test.kdbx').writeAsBytes([1]);
+      await directory
+          .childFile('local-test.kdbx.json')
+          .writeAsString(json.encode({'cacheSize': 1}));
+      await expectMissThenRecovery(record.sublist(0, record.length - 1));
+    });
+  });
+
+  test('a legacy cache with the wrong size is a cache miss', () async {
+    await directory.childFile('local-test.kdbx').writeAsBytes([1, 2]);
+    await directory
+        .childFile('local-test.kdbx.json')
+        .writeAsString(json.encode({'cacheSize': 1}));
+    await expectOfflineMiss();
   });
 
   test(
