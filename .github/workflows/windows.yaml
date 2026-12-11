@@ -28,7 +28,7 @@ jobs:
     # reads that as a dirty tree. Checked out as-is, the tree stays clean.
     - shell: bash
       run: git config --global core.autocrlf false
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
       with:
         submodules: true
     - shell: bash
@@ -72,7 +72,7 @@ jobs:
 #    - shell: bash
 #      run: |
 #        cat authpass/lib/generated_plugin_registrant.dart
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}
         path: authpass/${{ steps.buildapk.outputs.outputpath }}
