@@ -347,6 +347,21 @@ class KdbxBloc {
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
   // header can already describe a later save when the app mirrors these bytes.
   final _autofillKeys = Expando<TransformedKeyCredentials>();
+
+  /// Drops the derived key kept for [content], for a vault which is not open
+  /// any more.
+  ///
+  /// The key lives exactly as long as the bytes it is attached to, and those
+  /// outlive the open file: [FileSource] keeps the last content it read or
+  /// wrote, and quick unlock keeps the [FileSource] across a lock. Left alone,
+  /// a locked app would go on holding the encrypted vault together with the
+  /// key that opens it.
+  void _forgetAutofillKey(FileContent content) =>
+      _autofillKeys[content.content] = null;
+
+  @visibleForTesting
+  bool holdsAutofillKeyFor(Uint8List bytes) => _autofillKeys[bytes] != null;
+
   final _autofillRevocations = <String, int>{};
   // Close and settings changes must resolve the vault's UUID on the same
   // side of a Save As as the mirror they revoke.
@@ -1244,6 +1259,7 @@ class KdbxBloc {
           ),
         );
         file.dispose();
+        _forgetAutofillKey(current.kdbxFileContent);
         _saveAttempted.remove(file);
         _newEntries.removeWhere((_, created) => identical(created.file, file));
         _duplicateUuidsPending.remove(current.fileSource);
@@ -1264,6 +1280,7 @@ class KdbxBloc {
     _openedFiles.add(OpenedKdbxFiles({}));
     for (final file in files.values) {
       file.kdbxFile.dispose();
+      _forgetAutofillKey(file.kdbxFileContent);
     }
     // Cleared rather than removed one by one, because a mark can outlive
     // [_openedFiles]: a save on a [KdbxFile] which is not open any more marks
@@ -1493,11 +1510,17 @@ class KdbxBloc {
     final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
     file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
     analytics.events.trackSaveCount(generator: generator, value: newCounter);
-    return await file.saveTo((bytes) {
+    return await file.saveTo((bytes) async {
       if (_hasAutofillMirror) {
         _autofillKeys[bytes] = file.transformedKeyCredentials;
       }
-      return saveBytes(bytes);
+      final saved = await saveBytes(bytes);
+      if (_openedFileFor(file) == null) {
+        // Closed or locked while the bytes were being written. Nothing will
+        // mirror them, and the file source goes on caching them.
+        _autofillKeys[bytes] = null;
+      }
+      return saved;
     });
   }
 
@@ -1728,7 +1751,14 @@ class KdbxBloc {
     );
     // Close All detaches vaults without waiting for destination writes or
     // app data. A late Save As must not reopen one and publish its mirror.
-    fileForKdbxFile(oldFile.kdbxFile);
+    final replaced = fileForKdbxFile(oldFile.kdbxFile);
+    if (!identical(
+      replaced.kdbxFileContent.content,
+      fileContent.content,
+    )) {
+      // The source left behind keeps caching what was last written to it.
+      _forgetAutofillKey(replaced.kdbxFileContent);
+    }
     final newFile = KdbxOpenedFile(
       fileSource: output,
       openedFile: newOpenedFile,

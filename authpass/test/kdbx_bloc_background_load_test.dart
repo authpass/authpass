@@ -1552,6 +1552,63 @@ void main() {
       expect(mirror.synced, ['cached', 'remote']);
     });
 
+    // The derived key is kept against the bytes it opens, and the file source
+    // goes on caching those bytes after the vault is gone - across a lock too,
+    // because quick unlock holds on to the source.
+    group('the key kept for the mirror', () {
+      late _GatedFileSource source;
+      late KdbxOpenedFile opened;
+
+      setUp(() async {
+        bloc.dispose();
+        await newBloc(
+          appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+          autofillMirror: _RecordingAutofillMirror()..resumeClear.complete(),
+          quickUnlockStorage: _RecordingQuickUnlockStorage(),
+        );
+        final versions = await twoVersions();
+        source = _GatedFileSource(
+          cached: versions.cached,
+          remote: versions.remote,
+        );
+        opened =
+            (await bloc
+                    .openFile(source, _credentials, addToQuickUnlock: true)
+                    .first)
+                .kdbxOpenedFile!;
+        await bloc.saveFile(opened.kdbxFile);
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isTrue);
+      });
+
+      test('does not outlive a lock', () async {
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        expect(bloc.hasQuickUnlockOpen(), isTrue);
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      });
+
+      test('does not outlive a close', () async {
+        await bloc.close(opened.kdbxFile);
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      });
+
+      test('is dropped by a save which outlasts the lock', () async {
+        source.writeGate = Completer<void>();
+        final saving = bloc.saveFile(opened.kdbxFile);
+        await pumpEventQueue();
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        source.writeGate!.complete();
+        // The bytes are written; the save still reports the disposed file.
+        await expectLater(saving, throwsStateError);
+        expect(source.writtenBytes, hasLength(2));
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      });
+
+      test('does not stay with the source a Save As left', () async {
+        await bloc.saveAs(opened, _PlainFileSource());
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      });
+    });
+
     test('opening a disabled vault revokes a stale mirror', () async {
       bloc.dispose();
       final mirror = _RecordingAutofillMirror();
@@ -1781,6 +1838,30 @@ void main() {
       await moving;
       expect(bloc.openedFiles.values, isEmpty);
       expect(mirror.mirroredUuids, isEmpty);
+    });
+
+    // The same lock arriving one step later, when the destination is written
+    // and only the app data is outstanding. Reopening here would put a locked
+    // vault back among the open ones.
+    test('Close All can detach a vault while its app data is stored', () async {
+      bloc.dispose();
+      final appData = _GatedAppDataBloc();
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _PlainFileSource(uuid: 'original')
+        ..written = versions.cached;
+      final reopened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+
+      final moving = expectLater(
+        bloc.saveAs(reopened, _PlainFileSource()),
+        throwsStateError,
+      );
+      await appData.reopenStarted.future;
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      appData.gate.complete();
+      await moving;
+      expect(bloc.openedFiles.values, isEmpty);
     });
   });
 
