@@ -598,7 +598,13 @@ class KdbxBloc {
               fileContent.source == FileContentSource.origin) {
             // A provider can give identical bytes a new revision. It is safe
             // to accept that revision without replacing the open KDBX object.
-            installed = _recordAcceptedContent(current, fileContent);
+            // The bytes stay the buffer that was opened: the AutoFill key is
+            // cached against that object, not against an equal copy.
+            installed = _recordAcceptedContent(
+              current,
+              fileContent,
+              replacesVaultBytes: false,
+            );
           }
           continue;
         }

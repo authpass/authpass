@@ -605,6 +605,33 @@ void main() {
       },
     );
 
+    test(
+      'identical origin bytes keep the vault mirrorable for AutoFill',
+      () async {
+        bloc.dispose();
+        final mirror = _RecordingAutofillMirror();
+        await newBloc(autofillMirror: mirror);
+        final versions = await twoVersions();
+        // A provider hands back its own buffer, never the cached one.
+        final source = _GatedFileSource(
+          cached: versions.cached,
+          remote: Uint8List.fromList(versions.cached),
+          cachedMetadata: {'revision': 'opened'},
+        )..remoteMetadata = {'revision': 'refreshed'};
+        source.gate.complete();
+
+        final opened =
+            (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+        expect(mirror.mirroredUuids, isEmpty);
+        await bloc.updateOpenedFile(opened, (b) => b.autofillEnabled = true);
+        expect(mirror.mirroredUuids, {source.uuid});
+        expect(mirror.synced, ['cached']);
+
+        await bloc.saveFile(opened.kdbxFile);
+        expect(source.writtenMetadata.single, {'revision': 'refreshed'});
+      },
+    );
+
     test('a reload cannot advance the revision of serialized bytes', () async {
       bloc.dispose();
       final format = _SaveGatedKdbxFormat();
