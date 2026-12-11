@@ -237,36 +237,59 @@ void main() {
       expect(await vault.readAsBytes(), orderedEquals(newBytes));
     }, skip: io.Platform.isMacOS ? false : 'requires the macOS ACL tools');
 
-    test('keeps an attribute that a copy would not carry over', () async {
-      // macOS restamps the quarantine attribute of a copy, so the staged file
-      // never matches and the vault has to be written in place.
-      const quarantine =
-          '0081;65f0a1b2;Chrome;F6C3A1B2-1234-4ABC-9DEF-0123456789AB';
+    test('replaces a quarantined vault and keeps it quarantined', () async {
+      // The macOS sandbox quarantines every file the app creates, and a copy
+      // gets a new stamp. That alone must not force a write in place.
       final vault = directory.childFile('vault.kdbx');
       await vault.writeAsBytes(oldBytes);
       final marked = await io.Process.run('xattr', [
         '-w',
         'com.apple.quarantine',
-        quarantine,
+        '0082;65f0a1b2;AuthPass;',
         vault.path,
       ]);
       expect(marked.exitCode, 0, reason: marked.stderr.toString());
+      final reader = await vault.open();
+      addTearDown(reader.close);
 
       final source = FileSourceLocal(vault, uuid: 'local');
       await source.contentWrite(newBytes, metadata: null);
 
+      expect(await reader.read(oldBytes.length), orderedEquals(oldBytes));
+      expect(await vault.readAsBytes(), orderedEquals(newBytes));
       final after = await io.Process.run('xattr', [
         '-p',
         'com.apple.quarantine',
         vault.path,
       ]);
       expect(after.exitCode, 0, reason: after.stderr.toString());
-      expect(after.stdout.toString().trim(), quarantine);
+      expect(after.stdout.toString(), startsWith('0082;'));
+    }, skip: io.Platform.isMacOS ? false : 'requires macOS quarantine');
+
+    test('writes in place when the metadata does not compare equal', () async {
+      // An attribute above the size the comparison reads counts as different.
+      final vault = directory.childFile('vault.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      final marked = await io.Process.run('xattr', [
+        '-w',
+        'user.authpass.test',
+        'x' * 70000,
+        vault.path,
+      ]);
+      expect(marked.exitCode, 0, reason: marked.stderr.toString());
+      final reader = await vault.open();
+      addTearDown(reader.close);
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      // The handle opened before the save still names the vault.
+      expect(await reader.read(oldBytes.length), orderedEquals(newBytes));
       expect(await vault.readAsBytes(), orderedEquals(newBytes));
       expect(directory.listSync().map((entry) => entry.basename), [
         vault.basename,
       ]);
-    }, skip: io.Platform.isMacOS ? false : 'requires macOS quarantine');
+    }, skip: io.Platform.isMacOS ? false : 'requires the macOS xattr tool');
 
     test('still saves a writable vault in an unwritable directory', () async {
       final vault = directory.childFile('vault.kdbx');

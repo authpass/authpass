@@ -158,6 +158,14 @@ static int32_t same_attribute(const char *a, const char *b, const char *name) {
     return errno == ENODATA ? 0 : -errno;
 #endif
   }
+#ifdef __APPLE__
+  // A sandboxed app's own files are quarantined, and the stamp holds the time
+  // the file was created, so a copy never has the same one. Being quarantined
+  // is what carries over.
+  if (strcmp(name, "com.apple.quarantine") == 0) {
+    return 1;
+  }
+#endif
   if (size != other_size || size == 0) {
     return size == other_size;
   }
