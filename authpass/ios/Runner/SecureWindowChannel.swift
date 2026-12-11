@@ -50,9 +50,9 @@ enum SecureWindowChannel {
     NSLog("[secure-window] %@", message)
   }
 
-  static func register(with controller: FlutterViewController) {
+  static func register(with messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
-      name: channelName, binaryMessenger: controller.binaryMessenger)
+      name: channelName, binaryMessenger: messenger)
 
     channel.setMethodCallHandler { call, result in
       switch call.method {
