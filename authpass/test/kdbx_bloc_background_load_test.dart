@@ -1471,6 +1471,87 @@ void main() {
       expect(appData.updates, 1);
     });
 
+    // The background load swaps in a new [KdbxFile] for the same source. An
+    // opt-out which was looking at the old one used to store the setting,
+    // revoke the mirror and then find nothing to publish to, so the open file
+    // went on saying "enabled" and its next save mirrored the vault again.
+    test('an opt-out overtaken by the background load still holds', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      final openIt = StreamIterator(bloc.openFile(source, _credentials));
+      expect(await openIt.moveNext(), isTrue);
+      final opened = openIt.current.kdbxOpenedFile!;
+      final background = bloc.continueLoadInBackground(
+        openIt,
+        debugName: 'test',
+        fileSource: source,
+      );
+      await source.loadStarted.future;
+
+      final removalStarted = mirror.removalStarted = Completer<void>();
+      final resumeRemoval = mirror.resumeRemoval = Completer<void>();
+      final optOut = bloc.updateOpenedFile(
+        opened,
+        (b) => b.autofillEnabled = false,
+      );
+      await removalStarted.future;
+      mirror.removalStarted = null;
+      mirror.resumeRemoval = null;
+      source.gate.complete();
+      await background;
+      resumeRemoval.complete();
+      await optOut;
+
+      expect(appData.updates, 1);
+      final current = bloc.openedFiles[source]!;
+      expect(_titleOf(current.kdbxFile), 'remote');
+      expect(current.openedFile.autofillEnabledOrDefault, isFalse);
+      await bloc.saveFile(current.kdbxFile);
+      expect(mirror.synced, ['cached']);
+    });
+
+    // What `ManageFile` does when it was opened before the background load
+    // finished: it still holds the [KdbxOpenedFile] that load replaced.
+    test('an opt-out through a replaced file reaches the open one', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      final openIt = StreamIterator(bloc.openFile(source, _credentials));
+      expect(await openIt.moveNext(), isTrue);
+      final stale = openIt.current.kdbxOpenedFile!;
+      final background = bloc.continueLoadInBackground(
+        openIt,
+        debugName: 'test',
+        fileSource: source,
+      );
+      await source.loadStarted.future;
+      source.gate.complete();
+      await background;
+      expect(mirror.synced, ['cached', 'remote']);
+
+      await bloc.updateOpenedFile(stale, (b) => b.autofillEnabled = false);
+      expect(appData.updates, 1);
+      expect(mirror.removed, [source.uuid]);
+      final current = bloc.openedFiles[source]!;
+      expect(_titleOf(current.kdbxFile), 'remote');
+      expect(current.openedFile.autofillEnabledOrDefault, isFalse);
+      await bloc.saveFile(current.kdbxFile);
+      expect(mirror.synced, ['cached', 'remote']);
+    });
+
     test('opening a disabled vault revokes a stale mirror', () async {
       bloc.dispose();
       final mirror = _RecordingAutofillMirror();

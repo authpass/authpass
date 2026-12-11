@@ -392,9 +392,20 @@ class KdbxBloc {
     KdbxOpenedFile file,
     OpenedFileUpdater updater,
   ) => _withAutofillTransition(
-    file.kdbxFile,
+    (_liveFileFor(file) ?? file).kdbxFile,
     () => _updateOpenedFile(file, updater),
   );
+
+  /// What [file] is open as right now, or null if it is not open.
+  ///
+  /// By identity first, which follows a [saveAs] to another source. Then by
+  /// source, because a background load replaces the [KdbxFile] a caller is
+  /// still holding: a setting changed through such a stale handle has to land
+  /// on the database which is open, or an AutoFill opt-out is stored and
+  /// revoked while the open file goes on saying "enabled", and its next save
+  /// publishes the vault again.
+  KdbxOpenedFile? _liveFileFor(KdbxOpenedFile file) =>
+      _openedFileFor(file.kdbxFile) ?? _openedFiles.value[file.fileSource];
 
   Future<KdbxOpenedFile> _updateOpenedFile(
     KdbxOpenedFile file,
@@ -411,7 +422,7 @@ class KdbxBloc {
     //
     // Looked up twice because a save can install newer content while the app
     // data is being written.
-    final base = _openedFileFor(file.kdbxFile) ?? file;
+    final base = _liveFileFor(file) ?? file;
     final updatedFile = (base.openedFile.toBuilder()..update(updater)).build();
     if (!base.openedFile.autofillEnabledOrDefault ||
         updatedFile.autofillEnabledOrDefault) {
@@ -477,7 +488,7 @@ class KdbxBloc {
     // this method undid a save twice over: the content object it reinstated
     // was the one the file was read from, which is indistinguishable — to
     // [_isUnchangedSinceOpened] — from a file nobody has saved.
-    final current = _openedFileFor(base.kdbxFile);
+    final current = _liveFileFor(base);
     if (current == null) {
       // Keep the new setting without reopening a vault that the user closed.
       _logger.info('$base is not open. Not publishing it.');
