@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
@@ -7,10 +8,15 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/path_util.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
+import 'package:file/file.dart';
+import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -413,6 +419,59 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
 
 class _FakeCloudStorageBloc extends Fake implements CloudStorageBloc {}
 
+class _CachePaths extends Fake implements PathUtil {
+  _CachePaths(this.directory);
+
+  final Directory directory;
+
+  @override
+  Future<Directory> getTemporaryDirectory({String? subNamespace}) async =>
+      directory;
+}
+
+/// A provider that refuses a save made against anything but its current
+/// revision, which is the check every real one makes in its own way.
+class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
+  _RevisionCheckingProvider(this.pathUtil, this.bytes);
+
+  @override
+  final PathUtil pathUtil;
+
+  Uint8List bytes;
+  var revision = 1;
+  final savedAgainst = <Map<String, dynamic>?>[];
+
+  Map<String, dynamic> get _metadata => {'revision': revision};
+
+  @override
+  String get id => 'revision-checking';
+
+  @override
+  String displayPath(Map<String, String?> fileInfo) => 'vault.kdbx';
+
+  @override
+  String displayNameFromPath(Map<String, String?> fileInfo) => 'vault';
+
+  @override
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async =>
+      FileContent(bytes, _metadata);
+
+  @override
+  Future<Map<String, dynamic>> saveFile(
+    Map<String, String?> fileInfo,
+    Uint8List bytes,
+    Map<String, dynamic>? previousMetadata,
+  ) async {
+    savedAgainst.add(previousMetadata);
+    if (previousMetadata?['revision'] != revision) {
+      throw StorageException.conflict('revision $revision');
+    }
+    this.bytes = bytes;
+    revision++;
+    return _metadata;
+  }
+}
+
 class _CreatingCloudStorageProvider extends Fake
     implements CloudStorageProvider {
   final output = _PlainFileSource(uuid: 'cloud-destination');
@@ -583,6 +642,9 @@ void main() {
         bloc.openedFiles[source]!.kdbxFileContent.content,
         versions.cached,
       );
+      // What was merged is the base now, not the bytes the vault was opened
+      // from, so an origin that has not moved is not merged a second time.
+      expect(await bloc.reload(opened).last, ReloadStatus.didNotChange);
       await bloc.saveFile(opened.kdbxFile);
       expect(source.writtenMetadata.single, {'revision': 'merged'});
     });
@@ -602,6 +664,89 @@ void main() {
             (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
         await bloc.saveFile(opened.kdbxFile);
         expect(source.writtenMetadata.single, {'revision': 'refreshed'});
+      },
+    );
+
+    test(
+      'identical origin bytes keep the vault mirrorable for AutoFill',
+      () async {
+        bloc.dispose();
+        final mirror = _RecordingAutofillMirror();
+        await newBloc(autofillMirror: mirror);
+        final versions = await twoVersions();
+        // A provider hands back its own buffer, never the cached one.
+        final source = _GatedFileSource(
+          cached: versions.cached,
+          remote: Uint8List.fromList(versions.cached),
+          cachedMetadata: {'revision': 'opened'},
+        )..remoteMetadata = {'revision': 'refreshed'};
+        source.gate.complete();
+
+        final opened =
+            (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+        expect(mirror.mirroredUuids, isEmpty);
+        await bloc.updateOpenedFile(opened, (b) => b.autofillEnabled = true);
+        expect(mirror.mirroredUuids, {source.uuid});
+        expect(mirror.synced, ['cached']);
+
+        await bloc.saveFile(opened.kdbxFile);
+        expect(source.writtenMetadata.single, {'revision': 'refreshed'});
+      },
+    );
+
+    test(
+      'an edit on a legacy cache is merged with the origin, not saved over it',
+      () async {
+        final versions = await twoVersions();
+        final directory = await MemoryFileSystem.test().currentDirectory
+            .createTemp();
+        final provider = _RevisionCheckingProvider(
+          _CachePaths(directory),
+          versions.remote,
+        );
+        // What an interrupted two-file write left behind: the revision of
+        // the newer origin beside the older bytes.
+        await directory.childFile('legacy.kdbx').writeAsBytes(versions.cached);
+        await directory
+            .childFile('legacy.kdbx.json')
+            .writeAsString(
+              json.encode({
+                'cacheSize': versions.cached.length,
+                'metadata': {'revision': provider.revision},
+              }),
+            );
+        final source = FileSourceCloudStorage(
+          uuid: 'legacy',
+          provider: provider,
+          fileInfo: const {'id': 'remote'},
+        );
+
+        final opened =
+            (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+        expect(_titleOf(opened.kdbxFile), 'cached');
+        final group = opened.kdbxFile.body.rootGroup;
+        final added = KdbxEntry.create(opened.kdbxFile, group);
+        group.addEntry(added);
+        added.setString(_title, PlainValue('edit on the legacy cache'));
+        await bloc.saveFile(opened.kdbxFile);
+
+        // The legacy marker itself never reaches the provider.
+        expect(provider.savedAgainst, [
+          {'revision': 1},
+        ]);
+        final saved = await _format.read(provider.bytes, _credentials);
+        expect(
+          saved.body.rootGroup.getAllEntries().map(
+            (e) => e.getString(_title)?.getText(),
+          ),
+          unorderedEquals(['remote', 'edit on the legacy cache']),
+        );
+
+        // And the next save goes straight through on the revision it got.
+        added.setString(_title, PlainValue('second edit'));
+        await bloc.saveFile(opened.kdbxFile);
+        expect(provider.savedAgainst.last, {'revision': 2});
+        expect(provider.revision, 3);
       },
     );
 
@@ -1326,6 +1471,144 @@ void main() {
       expect(appData.updates, 1);
     });
 
+    // The background load swaps in a new [KdbxFile] for the same source. An
+    // opt-out which was looking at the old one used to store the setting,
+    // revoke the mirror and then find nothing to publish to, so the open file
+    // went on saying "enabled" and its next save mirrored the vault again.
+    test('an opt-out overtaken by the background load still holds', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      final openIt = StreamIterator(bloc.openFile(source, _credentials));
+      expect(await openIt.moveNext(), isTrue);
+      final opened = openIt.current.kdbxOpenedFile!;
+      final background = bloc.continueLoadInBackground(
+        openIt,
+        debugName: 'test',
+        fileSource: source,
+      );
+      await source.loadStarted.future;
+
+      final removalStarted = mirror.removalStarted = Completer<void>();
+      final resumeRemoval = mirror.resumeRemoval = Completer<void>();
+      final optOut = bloc.updateOpenedFile(
+        opened,
+        (b) => b.autofillEnabled = false,
+      );
+      await removalStarted.future;
+      mirror.removalStarted = null;
+      mirror.resumeRemoval = null;
+      source.gate.complete();
+      await background;
+      resumeRemoval.complete();
+      await optOut;
+
+      expect(appData.updates, 1);
+      final current = bloc.openedFiles[source]!;
+      expect(_titleOf(current.kdbxFile), 'remote');
+      expect(current.openedFile.autofillEnabledOrDefault, isFalse);
+      await bloc.saveFile(current.kdbxFile);
+      expect(mirror.synced, ['cached']);
+    });
+
+    // What `ManageFile` does when it was opened before the background load
+    // finished: it still holds the [KdbxOpenedFile] that load replaced.
+    test('an opt-out through a replaced file reaches the open one', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      final openIt = StreamIterator(bloc.openFile(source, _credentials));
+      expect(await openIt.moveNext(), isTrue);
+      final stale = openIt.current.kdbxOpenedFile!;
+      final background = bloc.continueLoadInBackground(
+        openIt,
+        debugName: 'test',
+        fileSource: source,
+      );
+      await source.loadStarted.future;
+      source.gate.complete();
+      await background;
+      expect(mirror.synced, ['cached', 'remote']);
+
+      await bloc.updateOpenedFile(stale, (b) => b.autofillEnabled = false);
+      expect(appData.updates, 1);
+      expect(mirror.removed, [source.uuid]);
+      final current = bloc.openedFiles[source]!;
+      expect(_titleOf(current.kdbxFile), 'remote');
+      expect(current.openedFile.autofillEnabledOrDefault, isFalse);
+      await bloc.saveFile(current.kdbxFile);
+      expect(mirror.synced, ['cached', 'remote']);
+    });
+
+    // The derived key is kept against the bytes it opens, and the file source
+    // goes on caching those bytes after the vault is gone - across a lock too,
+    // because quick unlock holds on to the source.
+    group('the key kept for the mirror', () {
+      late _GatedFileSource source;
+      late KdbxOpenedFile opened;
+
+      setUp(() async {
+        bloc.dispose();
+        await newBloc(
+          appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+          autofillMirror: _RecordingAutofillMirror()..resumeClear.complete(),
+          quickUnlockStorage: _RecordingQuickUnlockStorage(),
+        );
+        final versions = await twoVersions();
+        source = _GatedFileSource(
+          cached: versions.cached,
+          remote: versions.remote,
+        );
+        opened =
+            (await bloc
+                    .openFile(source, _credentials, addToQuickUnlock: true)
+                    .first)
+                .kdbxOpenedFile!;
+        await bloc.saveFile(opened.kdbxFile);
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isTrue);
+      });
+
+      test('does not outlive a lock', () async {
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        expect(bloc.hasQuickUnlockOpen(), isTrue);
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      });
+
+      test('does not outlive a close', () async {
+        await bloc.close(opened.kdbxFile);
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      });
+
+      test('is dropped by a save which outlasts the lock', () async {
+        source.writeGate = Completer<void>();
+        final saving = bloc.saveFile(opened.kdbxFile);
+        await pumpEventQueue();
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        source.writeGate!.complete();
+        // The bytes are written; the save still reports the disposed file.
+        await expectLater(saving, throwsStateError);
+        expect(source.writtenBytes, hasLength(2));
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      });
+
+      test('does not stay with the source a Save As left', () async {
+        await bloc.saveAs(opened, _PlainFileSource());
+        expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      });
+    });
+
     test('opening a disabled vault revokes a stale mirror', () async {
       bloc.dispose();
       final mirror = _RecordingAutofillMirror();
@@ -1555,6 +1838,30 @@ void main() {
       await moving;
       expect(bloc.openedFiles.values, isEmpty);
       expect(mirror.mirroredUuids, isEmpty);
+    });
+
+    // The same lock arriving one step later, when the destination is written
+    // and only the app data is outstanding. Reopening here would put a locked
+    // vault back among the open ones.
+    test('Close All can detach a vault while its app data is stored', () async {
+      bloc.dispose();
+      final appData = _GatedAppDataBloc();
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _PlainFileSource(uuid: 'original')
+        ..written = versions.cached;
+      final reopened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+
+      final moving = expectLater(
+        bloc.saveAs(reopened, _PlainFileSource()),
+        throwsStateError,
+      );
+      await appData.reopenStarted.future;
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      appData.gate.complete();
+      await moving;
+      expect(bloc.openedFiles.values, isEmpty);
     });
   });
 
