@@ -56,9 +56,10 @@ jobs:
     - run: gem install bundler
       if: ${{ startsWith(matrix.flavor, 'playstore') }}
     - name: Setup Gradle
-      # v5, not v6: v6 moved caching into a proprietary component, and using
-      # it means accepting Gradle's separate terms of use.
-      uses: gradle/actions/setup-gradle@v5
+      # Since v6 its caching is a proprietary component under Gradle's own
+      # terms of use (https://gradle.com/legal/terms-of-use/), accepted
+      # knowingly. It only runs in CI; nothing of it ships in the app.
+      uses: gradle/actions/setup-gradle@v6
     - name: install ndk
 #      run: 'yes | sdkmanager "ndk;21.0.6113669"'
       run: echo "y" | sudo ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --install "ndk;21.0.6113669" --sdk_root=${ANDROID_SDK_ROOT}
