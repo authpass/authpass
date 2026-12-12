@@ -1,0 +1,46 @@
+name: temporary windows check
+
+# Only here to prove the fix on a real runner, removed before merging. Uses no
+# secrets, allocates no build number and publishes nothing.
+
+on:
+  push:
+    branches:
+      - 'claude/windows-build-unzip'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - shell: bash
+        run: |
+          git config --global core.autocrlf false
+          command -v unzip || echo "no unzip"
+          command -v 7z
+      - uses: actions/checkout@v3
+        with:
+          submodules: true
+      - name: ci-install-deps
+        shell: bash
+        run: |
+          ./authpass/_tools/ci-install-deps.sh windows
+          ~/deps/flutter/bin/flutter config --enable-windows-desktop
+      - name: build, development target
+        shell: bash
+        run: |
+          cd authpass
+          ~/deps/flutter/bin/flutter build windows -t lib/env/development.dart --release
+          find build/windows/x64/runner/Release -name '*.dll' -o -name '*.exe'
+      - name: package
+        shell: bash
+        run: |
+          cd authpass
+          _tools/windows/create_release.sh
+          version=0.0.0 buildnumber=0 _tools/windows/create_portable.sh
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -DMyAppVersion=0.0.0_0 _tools/windows/AuthPassSetup.iss
+          git checkout -- pubspec.lock
+          ~/deps/flutter/bin/flutter pub run msix:create --version "0.0.1.0"
+          ls -l build/_authpass/windows/release/*.zip build/_authpass/windows/setup build/windows/x64/runner/Release/*.msix
