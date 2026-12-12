@@ -21,6 +21,10 @@ Serializers _$serializers =
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(String)]),
             () => ListBuilder<String>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltSet, const [const FullType(String)]),
+            () => SetBuilder<String>(),
           ))
         .build();
 Serializer<OpenedFile> _$openedFileSerializer = _$OpenedFileSerializer();
@@ -358,6 +362,19 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(String)),
         );
     }
+    value = object.autofillCopiesToRemove;
+    if (value != null) {
+      result
+        ..add('autofillCopiesToRemove')
+        ..add(
+          serializers.serialize(
+            value,
+            specifiedType: const FullType(BuiltSet, const [
+              const FullType(String),
+            ]),
+          ),
+        );
+    }
     return result;
   }
 
@@ -521,6 +538,17 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
                     specifiedType: const FullType(String),
                   )
                   as String?;
+          break;
+        case 'autofillCopiesToRemove':
+          result.autofillCopiesToRemove.replace(
+            serializers.deserialize(
+                  value,
+                  specifiedType: const FullType(BuiltSet, const [
+                    const FullType(String),
+                  ]),
+                )!
+                as BuiltSet<Object?>,
+          );
           break;
       }
     }
@@ -776,6 +804,8 @@ class _$AppData extends AppData {
   final bool systemWideShortcuts;
   @override
   final String? searchFields;
+  @override
+  final BuiltSet<String>? autofillCopiesToRemove;
 
   factory _$AppData([void Function(AppDataBuilder)? updates]) =>
       (AppDataBuilder()..update(updates))._build();
@@ -799,6 +829,7 @@ class _$AppData extends AppData {
     this.authPassCloudAttachments,
     required this.systemWideShortcuts,
     this.searchFields,
+    this.autofillCopiesToRemove,
   }) : super._();
   @override
   AppData rebuild(void Function(AppDataBuilder) updates) =>
@@ -829,7 +860,8 @@ class _$AppData extends AppData {
         fetchWebsiteIcons == other.fetchWebsiteIcons &&
         authPassCloudAttachments == other.authPassCloudAttachments &&
         systemWideShortcuts == other.systemWideShortcuts &&
-        searchFields == other.searchFields;
+        searchFields == other.searchFields &&
+        autofillCopiesToRemove == other.autofillCopiesToRemove;
   }
 
   @override
@@ -853,6 +885,7 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, authPassCloudAttachments.hashCode);
     _$hash = $jc(_$hash, systemWideShortcuts.hashCode);
     _$hash = $jc(_$hash, searchFields.hashCode);
+    _$hash = $jc(_$hash, autofillCopiesToRemove.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -880,7 +913,8 @@ class _$AppData extends AppData {
           ..add('fetchWebsiteIcons', fetchWebsiteIcons)
           ..add('authPassCloudAttachments', authPassCloudAttachments)
           ..add('systemWideShortcuts', systemWideShortcuts)
-          ..add('searchFields', searchFields))
+          ..add('searchFields', searchFields)
+          ..add('autofillCopiesToRemove', autofillCopiesToRemove))
         .toString();
   }
 }
@@ -978,6 +1012,12 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   String? get searchFields => _$this._searchFields;
   set searchFields(String? searchFields) => _$this._searchFields = searchFields;
 
+  SetBuilder<String>? _autofillCopiesToRemove;
+  SetBuilder<String> get autofillCopiesToRemove =>
+      _$this._autofillCopiesToRemove ??= SetBuilder<String>();
+  set autofillCopiesToRemove(SetBuilder<String>? autofillCopiesToRemove) =>
+      _$this._autofillCopiesToRemove = autofillCopiesToRemove;
+
   AppDataBuilder() {
     AppData._setDefaults(this);
   }
@@ -1004,6 +1044,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _authPassCloudAttachments = $v.authPassCloudAttachments;
       _systemWideShortcuts = $v.systemWideShortcuts;
       _searchFields = $v.searchFields;
+      _autofillCopiesToRemove = $v.autofillCopiesToRemove?.toBuilder();
       _$v = null;
     }
     return this;
@@ -1051,6 +1092,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
               'systemWideShortcuts',
             ),
             searchFields: searchFields,
+            autofillCopiesToRemove: _autofillCopiesToRemove?.build(),
           );
     } catch (_) {
       late String _$failedField;
@@ -1063,6 +1105,9 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
 
         _$failedField = 'dismissedBackupLocalFiles';
         _dismissedBackupLocalFiles?.build();
+
+        _$failedField = 'autofillCopiesToRemove';
+        _autofillCopiesToRemove?.build();
       } catch (e) {
         throw BuiltValueNestedFieldError(
           r'AppData',

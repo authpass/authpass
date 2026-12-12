@@ -30,6 +30,20 @@ Future<bool> nativeVaultMetadataMatches(String original, String staged) async =>
     ) ==
     1;
 
+/// Gives [staged] the permission bits of [original]. Not available on Windows.
+Future<void> nativeVaultCopyMode(String original, String staged) async =>
+    _checkResult(
+      await Isolate.run(
+        () => using((arena) {
+          return _nativeVaultCopyMode(
+            _nativePath(original, arena),
+            _nativePath(staged, arena),
+          );
+        }),
+      ),
+      original,
+    );
+
 int _checkResult(int result, String path) {
   if (result < 0) {
     throw FileSystemException(
@@ -63,6 +77,14 @@ Pointer<Void> _nativePath(String path, Arena arena) {
   symbol: 'authpass_vault_path_kind', // NON-NLS
 )
 external int _nativeVaultPathKind(Pointer<Void> path);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Void>)>(
+  symbol: 'authpass_vault_copy_mode', // NON-NLS
+)
+external int _nativeVaultCopyMode(
+  Pointer<Void> original,
+  Pointer<Void> staged,
+);
 
 @Native<Int32 Function(Pointer<Void>, Pointer<Void>)>(
   symbol: 'authpass_vault_metadata_matches', // NON-NLS

@@ -170,14 +170,23 @@ class AutofillMirror {
 
   /// Drops a vault from the manifest. Returns false if revocation could not
   /// be committed and the previous revision may still be available.
-  Future<bool> removeFile(String fileUuid) => _writes.synchronized(() async {
+  ///
+  /// With [removeKeyOnFailure] the key of that revision is deleted in this
+  /// case. The keychain does not need the disk space a manifest does, and the
+  /// extension skips a vault without a key. Only for a vault which goes away
+  /// whether or not this succeeds: one which stays enabled needs its key.
+  Future<bool> removeFile(
+    String fileUuid, {
+    bool removeKeyOnFailure = false,
+  }) => _writes.synchronized(() async {
+    AutofillManifestEntry? old;
     try {
       final dir = await container();
       if (dir == null) {
         return true;
       }
       final manifest = await _readManifest(dir);
-      final old = manifest.byFileUuid(fileUuid);
+      old = manifest.byFileUuid(fileUuid);
       if (old == null) {
         await _cleanVaults(dir, manifest);
         return true;
@@ -189,28 +198,45 @@ class AutofillMirror {
       return true;
     } catch (e, stackTrace) {
       _logger.warning('Unable to un-mirror $fileUuid.', e, stackTrace);
+      if (removeKeyOnFailure && old != null) {
+        await _removeKeys([old]);
+      }
       return false;
     }
   });
 
   /// Revokes every vault. Returns false if the previous manifest may still
-  /// be available to the extension.
+  /// be available to the extension. The keys of the vaults it lists are
+  /// deleted even then, as in [removeFile].
   Future<bool> clear() => _writes.synchronized(() async {
+    var entries = <AutofillManifestEntry>[];
     try {
       final dir = await container();
       if (dir == null) {
         return true;
       }
-      final manifest = await _readManifest(dir);
+      // Read only to find legacy pairs by name. Revoking everything must not
+      // wait on a manifest this version cannot parse - one written by a newer
+      // build, say - or it could never be revoked from here at all.
+      try {
+        entries = (await _readManifest(dir)).entries;
+      } catch (e, stackTrace) {
+        _logger.warning(
+          'Replacing an unreadable autofill manifest.',
+          e,
+          stackTrace,
+        );
+      }
       final empty = AutofillManifest(entries: []);
       await _publishManifest(dir, empty);
-      for (final entry in manifest.entries) {
+      for (final entry in entries) {
         await _removeLegacyEntry(dir, entry);
       }
       await _cleanVaults(dir, empty);
       return true;
     } catch (e, stackTrace) {
       _logger.warning('Unable to clear the autofill mirror.', e, stackTrace);
+      await _removeKeys(entries);
       return false;
     }
   });
@@ -332,12 +358,7 @@ class AutofillMirror {
   Future<void> _removeRevision(String keyId, File file) async {
     try {
       // Keep the file as a cleanup record if the keychain is unavailable.
-      final store = await _keyStore(keyId);
-      try {
-        await store.delete();
-      } finally {
-        await store.dispose();
-      }
+      await _deleteKey(keyId);
       if (file.existsSync()) {
         await file.delete();
       }
@@ -348,7 +369,8 @@ class AutofillMirror {
 
   // --- the transformed key cache ---------------------------------------------
 
-  /// The keychain item every cached key lives in.
+  /// The keychain item one cached key lives in: one per revision, or per file
+  /// uuid for a pair an older version wrote.
   ///
   /// `biometryCurrentSet` and `WhenPasscodeSetThisDeviceOnly` — the default
   /// `darwinBiometricOnly` in `biometric_storage`, taken deliberately. So a key
@@ -363,6 +385,27 @@ class AutofillMirror {
           darwinKeychainAccessGroup: appGroupIdentifier,
         ),
       );
+
+  /// Succeeds when there is no such key.
+  Future<void> _deleteKey(String keyId) async {
+    final store = await _keyStore(keyId);
+    try {
+      await store.delete();
+    } finally {
+      await store.dispose();
+    }
+  }
+
+  /// Leaves the copies and the manifest as they are. Never throws.
+  Future<void> _removeKeys(Iterable<AutofillManifestEntry> entries) async {
+    for (final entry in entries) {
+      try {
+        await _deleteKey(entry.keyId);
+      } catch (e, stackTrace) {
+        _logger.warning('Unable to remove an autofill key.', e, stackTrace);
+      }
+    }
+  }
 
   @NonNls
   Future<void> _storeKey(

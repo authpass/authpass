@@ -193,6 +193,35 @@ void main() {
     expect(keys.items, isEmpty);
   });
 
+  test('a vault which goes away loses its key when its copy stays', () async {
+    final second = await saveRevision('Second');
+    expect(
+      await mirror.syncFile(
+        fileUuid: 'two',
+        name: 'Other Vault',
+        credentials: second.credentials,
+        bytes: second.bytes,
+      ),
+      isTrue,
+    );
+    final left = (await mirror.readManifest()).byFileUuid('one')!;
+    final blocked = await Directory(
+      p.join(container.path, '${AutofillManifest.fileName}.next'),
+    ).create();
+
+    expect(await mirror.removeFile('one', removeKeyOnFailure: true), isFalse);
+    expect((await mirror.readManifest()).byFileUuid('one'), isNotNull);
+    expect(keys.items.containsKey('$accountPrefix${left.keyId}'), isFalse);
+    expect(await readVault('two'), 'Second');
+    await blocked.delete();
+
+    // The key being gone already must not keep the copy from going as well.
+    expect(await mirror.removeFile('one', removeKeyOnFailure: true), isTrue);
+    expect((await mirror.readManifest()).byFileUuid('one'), isNull);
+    expect(File(p.join(container.path, left.fileName)).existsSync(), isFalse);
+    expect(await readVault('two'), 'Second');
+  });
+
   test('cleans a legacy pair left after the manifest switch', () async {
     const uuid = '975a1cde-ff44-491a-a017-d9c40f740399';
     final revision = await saveRevision('Migrated');
@@ -227,7 +256,8 @@ void main() {
       ).create();
 
       expect(await mirror.clear(), isFalse);
-      expect(await readVault('one'), 'Before');
+      expect((await mirror.readManifest()).entries, hasLength(1));
+      expect(keys.items, isEmpty);
       await blocked.delete();
 
       expect(await mirror.clear(), isTrue);
@@ -235,6 +265,27 @@ void main() {
       expect(keys.items, isEmpty);
     },
   );
+
+  // A manifest this version refuses to parse must not make "revoke
+  // everything" impossible: that is the one way out the user has left.
+  test('clear revokes a mirror whose manifest cannot be read', () async {
+    final index = File(p.join(container.path, AutofillManifest.fileName));
+    final published = AutofillManifest.parse(await index.readAsString());
+    await index.writeAsString(
+      json.encode({...published.toJson(), 'version': 99}),
+    );
+    expect(await mirror.removeFile('one'), isFalse);
+
+    expect(await mirror.clear(), isTrue);
+    expect((await mirror.readManifest()).entries, isEmpty);
+    expect(keys.items, isEmpty);
+    expect(
+      File(
+        p.join(container.path, published.entries.single.fileName),
+      ).existsSync(),
+      isFalse,
+    );
+  });
 
   test('a container lookup failure is never reported as revocation', () async {
     final coldMirror = _TestMirror(container, keys)..failResolution = true;
