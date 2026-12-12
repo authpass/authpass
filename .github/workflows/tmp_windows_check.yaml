@@ -1,0 +1,93 @@
+name: temporary desktop check
+
+# Only here to prove the fix on real runners, removed before merging. Uses no
+# secrets, allocates no build number and publishes nothing.
+
+on:
+  push:
+    branches:
+      - 'claude/windows-build-unzip'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v3
+        with:
+          submodules: true
+      - name: ci-install-deps
+        run: |
+          ./authpass/_tools/ci-install-deps.sh windows
+          ~/deps/flutter/bin/flutter config --enable-windows-desktop
+      - name: save in a release build, with and without the library
+        run: |
+          cd authpass
+          ~/deps/flutter/bin/flutter build windows -t lib/env/tmp_save_check.dart --release
+          rel=build/windows/x64/runner/Release
+          ls -l $rel
+          for state in with without ; do
+            if test $state = without ; then
+              rm $rel/authpass_vault_metadata.dll
+            fi
+            mkdir -p ../check-$state
+            CHECK_DIR="$(cygpath -m "$PWD/../check-$state")" timeout 120 $rel/authpass.exe || echo "exit code $?"
+            echo "== $state the library:"
+            cat ../check-$state/result.txt
+            echo
+          done
+          grep SAVED ../check-with/result.txt
+          if grep "in place" ../check-with/result.txt ; then exit 1 ; fi
+          rm -rf build
+      - name: build and package, development target
+        run: |
+          cd authpass
+          ~/deps/flutter/bin/flutter build windows -t lib/env/development.dart --release
+          _tools/windows/create_release.sh
+          version=0.0.0 buildnumber=0 _tools/windows/create_portable.sh
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -DMyAppVersion=0.0.0_0 _tools/windows/AuthPassSetup.iss | tee iscc.log | tail -3
+          git checkout -- pubspec.lock
+          ~/deps/flutter/bin/flutter pub run msix:create --version "0.0.1.0"
+          grep authpass_vault_metadata.dll iscc.log
+          7z l build/_authpass/windows/release/AuthPass-portable-0.0.0_0.zip | grep authpass_vault_metadata.dll
+          7z l build/windows/x64/runner/Release/authpass.msix | grep authpass_vault_metadata.dll
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          submodules: true
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build file pkg-config git unzip \
+            libgtk-3-dev libx11-dev libsecret-1-dev keybinder-3.0 xvfb
+      - name: ci-install-deps
+        run: |
+          ./authpass/_tools/ci-install-deps.sh linux
+          ~/deps/flutter/bin/flutter config --enable-linux-desktop
+      - name: save in a release build, with and without the library
+        shell: bash
+        run: |
+          cd authpass
+          ~/deps/flutter/bin/flutter build linux -t lib/env/tmp_save_check.dart --release
+          rel=build/linux/x64/release/bundle
+          ls -l $rel/lib
+          for state in with without ; do
+            if test $state = without ; then
+              rm $rel/lib/libauthpass_vault_metadata.so
+            fi
+            mkdir -p ../check-$state
+            CHECK_DIR="$PWD/../check-$state" timeout 120 xvfb-run -a $rel/authpass || echo "exit code $?"
+            echo "== $state the library:"
+            cat ../check-$state/result.txt
+            echo
+          done
+          grep SAVED ../check-with/result.txt
+          if grep "in place" ../check-with/result.txt ; then exit 1 ; fi
