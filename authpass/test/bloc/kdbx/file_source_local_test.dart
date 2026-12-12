@@ -81,6 +81,52 @@ void main() {
     expect(await vault.readAsBytes(), orderedEquals(replacement));
   });
 
+  for (final step in [FileSystemOp.create, FileSystemOp.copy]) {
+    test('never writes in place when the disk is full at $step', () async {
+      final diskFull = FileSystemException(
+        'Cannot stage vault',
+        null,
+        io.OSError('Disk full', io.Platform.isWindows ? 112 : 28),
+      );
+      var armed = false;
+      final vaultWrites = <FileSystemOp>[];
+      late final File vault;
+      final fs = MemoryFileSystem.test(
+        opHandle: (path, operation) {
+          if (!armed) {
+            return;
+          }
+          if (operation == step) {
+            throw diskFull;
+          }
+          if (path == vault.path && operation == FileSystemOp.write) {
+            vaultWrites.add(operation);
+          }
+        },
+      );
+      vault = fs.currentDirectory.childFile('vault.kdbx');
+      final source = FileSourceLocal(vault, uuid: 'local');
+      final original = Uint8List.fromList([1, 2, 3]);
+      await source.contentWrite(original, metadata: null);
+
+      armed = true;
+      await expectLater(
+        source.contentWrite(Uint8List.fromList([4, 5]), metadata: null),
+        throwsA(same(diskFull)),
+      );
+      armed = false;
+      expect(vaultWrites, isEmpty);
+      expect(await vault.readAsBytes(), orderedEquals(original));
+      // MemoryFileSystem adds the temporary directory before it reports the
+      // create, so only the later step can show that staging was removed.
+      if (step == FileSystemOp.copy) {
+        expect(fs.currentDirectory.listSync().map((entry) => entry.basename), [
+          vault.basename,
+        ]);
+      }
+    });
+  }
+
   group('local filesystem', () {
     const fs = LocalFileSystem();
     final oldBytes = Uint8List.fromList([1, 2, 3]);
@@ -190,6 +236,60 @@ void main() {
       expect(after.stdout, contains('everyone allow read'));
       expect(await vault.readAsBytes(), orderedEquals(newBytes));
     }, skip: io.Platform.isMacOS ? false : 'requires the macOS ACL tools');
+
+    test('replaces a quarantined vault and keeps it quarantined', () async {
+      // The macOS sandbox quarantines every file the app creates, and a copy
+      // gets a new stamp. That alone must not force a write in place.
+      final vault = directory.childFile('vault.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      final marked = await io.Process.run('xattr', [
+        '-w',
+        'com.apple.quarantine',
+        '0082;65f0a1b2;AuthPass;',
+        vault.path,
+      ]);
+      expect(marked.exitCode, 0, reason: marked.stderr.toString());
+      final reader = await vault.open();
+      addTearDown(reader.close);
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      expect(await reader.read(oldBytes.length), orderedEquals(oldBytes));
+      expect(await vault.readAsBytes(), orderedEquals(newBytes));
+      final after = await io.Process.run('xattr', [
+        '-p',
+        'com.apple.quarantine',
+        vault.path,
+      ]);
+      expect(after.exitCode, 0, reason: after.stderr.toString());
+      expect(after.stdout.toString(), startsWith('0082;'));
+    }, skip: io.Platform.isMacOS ? false : 'requires macOS quarantine');
+
+    test('writes in place when the metadata does not compare equal', () async {
+      // An attribute above the size the comparison reads counts as different.
+      final vault = directory.childFile('vault.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      final marked = await io.Process.run('xattr', [
+        '-w',
+        'user.authpass.test',
+        'x' * 70000,
+        vault.path,
+      ]);
+      expect(marked.exitCode, 0, reason: marked.stderr.toString());
+      final reader = await vault.open();
+      addTearDown(reader.close);
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      // The handle opened before the save still names the vault.
+      expect(await reader.read(oldBytes.length), orderedEquals(newBytes));
+      expect(await vault.readAsBytes(), orderedEquals(newBytes));
+      expect(directory.listSync().map((entry) => entry.basename), [
+        vault.basename,
+      ]);
+    }, skip: io.Platform.isMacOS ? false : 'requires the macOS xattr tool');
 
     test('still saves a writable vault in an unwritable directory', () async {
       final vault = directory.childFile('vault.kdbx');

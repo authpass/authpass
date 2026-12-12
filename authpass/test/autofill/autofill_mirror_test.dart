@@ -236,6 +236,27 @@ void main() {
     },
   );
 
+  // A manifest this version refuses to parse must not make "revoke
+  // everything" impossible: that is the one way out the user has left.
+  test('clear revokes a mirror whose manifest cannot be read', () async {
+    final index = File(p.join(container.path, AutofillManifest.fileName));
+    final published = AutofillManifest.parse(await index.readAsString());
+    await index.writeAsString(
+      json.encode({...published.toJson(), 'version': 99}),
+    );
+    expect(await mirror.removeFile('one'), isFalse);
+
+    expect(await mirror.clear(), isTrue);
+    expect((await mirror.readManifest()).entries, isEmpty);
+    expect(keys.items, isEmpty);
+    expect(
+      File(
+        p.join(container.path, published.entries.single.fileName),
+      ).existsSync(),
+      isFalse,
+    );
+  });
+
   test('a container lookup failure is never reported as revocation', () async {
     final coldMirror = _TestMirror(container, keys)..failResolution = true;
     expect(await coldMirror.removeFile('one'), isFalse);
