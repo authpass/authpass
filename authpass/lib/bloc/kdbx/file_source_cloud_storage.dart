@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/safe_file_write.dart';
 import 'package:file/file.dart';
 import 'package:logging/logging.dart';
 import 'package:logging_appenders/logging_appenders.dart';
@@ -20,6 +21,9 @@ final _logger = Logger('file_source_cloud_storage');
 const _unverifiedLegacyMetadata = <String, dynamic>{'legacyCache': true};
 
 const _headerSize = 2 * Uint32List.bytesPerElement;
+
+const _stagingPrefix = '.cloud-cache-'; // NON-NLS
+const _stagedName = 'record'; // NON-NLS
 
 class FileSourceCloudStorage extends FileSource {
   FileSourceCloudStorage({
@@ -141,8 +145,8 @@ class FileSourceCloudStorage extends FileSource {
       final header = ByteData(_headerSize)
         ..setUint32(0, metadata.length)
         ..setUint32(Uint32List.bytesPerElement, freshContent.content.length);
-      staging = await directory.createTemp('.cloud-cache-'); // NON-NLS
-      final staged = staging.childFile('record'); // NON-NLS
+      staging = await directory.createTemp(_stagingPrefix);
+      final staged = staging.childFile(_stagedName);
       final output = await staged.open(mode: FileMode.writeOnly);
       try {
         await output.writeFrom(header.buffer.asUint8List());
@@ -153,7 +157,12 @@ class FileSourceCloudStorage extends FileSource {
         await output.close();
       }
       // The cache must never fall back to writing the live record in place.
-      await staged.rename(file.path);
+      final saved = await staged.rename(file.path);
+      await removeAbandonedStaging(
+        saved,
+        directoryPrefix: _stagingPrefix,
+        stagedName: _stagedName,
+      );
     } catch (e, stackTrace) {
       _logger.severe('Error while writing cache for $uuid', e, stackTrace);
     } finally {

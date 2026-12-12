@@ -1149,14 +1149,8 @@ class _PasswordListContentState extends State<PasswordListContent>
             file: kdbxBloc.fileForFileSource(file.key)!,
             onSave: (saveFuture) {
               asyncRunTask((progress) async {
-                try {
-                  await saveFuture;
-                  analytics.events.trackBackupBanner(BannerAction.saved);
-                } on AutofillRevocationException {
-                  if (mounted) {
-                    await DialogUtils.showAutofillRevocationError(context);
-                  }
-                }
+                await saveFuture;
+                analytics.events.trackBackupBanner(BannerAction.saved);
               }, label: loc.saving);
             },
             child: Text(loc.backupButton),
@@ -1730,15 +1724,7 @@ class UnsupportedWrite extends StatelessWidget {
                               context,
                               listen: false,
                             );
-                            try {
-                              await bloc.saveLocally(source);
-                            } on AutofillRevocationException {
-                              if (context.mounted) {
-                                await DialogUtils.showAutofillRevocationError(
-                                  context,
-                                );
-                              }
-                            }
+                            await bloc.saveLocally(source);
                           },
                           child: Text(loc.changesSaveLocally),
                         ),

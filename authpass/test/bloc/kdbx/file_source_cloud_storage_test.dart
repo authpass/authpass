@@ -203,6 +203,28 @@ void main() {
     expectSnapshot(await source().content().first, 2, 'new');
   });
 
+  test('a cache write removes what a killed one left behind', () async {
+    Future<Directory> leftover(String name) async {
+      final staging = await directory.childDirectory(name).create();
+      await staging.childFile('record').writeAsBytes([1]);
+      return staging;
+    }
+
+    final abandoned = await leftover('.cloud-cache-old');
+    // Every write advances the clock of the test file system by a minute.
+    final other = directory.childFile('other');
+    for (var minute = 0; minute < 15; minute++) {
+      await other.writeAsBytes([minute]);
+    }
+    final recent = await leftover('.cloud-cache-new');
+
+    await source().contentWrite(Uint8List.fromList([1]), metadata: null);
+
+    expect(abandoned.existsSync(), isFalse);
+    expect(recent.existsSync(), isTrue);
+    expectSnapshot(await source().content().first, 1, 'initial');
+  });
+
   group('a damaged record is a cache miss', () {
     Future<Uint8List> committedRecord() async {
       await source().contentWrite(
