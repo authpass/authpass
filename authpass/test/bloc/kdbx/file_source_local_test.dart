@@ -165,6 +165,137 @@ void main() {
       },
     );
 
+    test('replaces a vault whose mode the umask does not allow', () async {
+      // Only Linux applies the umask to a copied file, so only there did the
+      // staged copy lose the write permissions and force a write in place.
+      final vault = directory.childFile('vault.kdbx');
+      await vault.writeAsBytes(oldBytes);
+      await chmod('666', vault);
+      final reader = await vault.open();
+      addTearDown(reader.close);
+
+      final source = FileSourceLocal(vault, uuid: 'local');
+      await source.contentWrite(newBytes, metadata: null);
+
+      expect(await reader.read(oldBytes.length), orderedEquals(oldBytes));
+      expect(await vault.readAsBytes(), orderedEquals(newBytes));
+      expect(vault.statSync().modeString(), 'rw-rw-rw-');
+    });
+
+    group('leftovers of a killed save', () {
+      late File vault;
+
+      setUp(() {
+        vault = directory.childFile('vault.kdbx');
+      });
+
+      Future<void> age(FileSystemEntity entity) async {
+        final result = await io.Process.run('touch', [
+          '-t',
+          '202001010000',
+          entity.path,
+        ]);
+        expect(result.exitCode, 0, reason: result.stderr.toString());
+      }
+
+      Future<Directory> leftover({
+        String name = '.authpass-save-abc123',
+        String stagedName = 'vault.tmp',
+        bool oldFile = true,
+        bool oldDirectory = true,
+      }) async {
+        final result = await directory.childDirectory(name).create();
+        final staged = result.childFile(stagedName);
+        await staged.writeAsBytes(oldBytes);
+        if (oldFile) {
+          await age(staged);
+        }
+        if (oldDirectory) {
+          await age(result);
+        }
+        return result;
+      }
+
+      Future<void> save() => FileSourceLocal(
+        vault,
+        uuid: 'local',
+      ).contentWrite(newBytes, metadata: null);
+
+      test('are removed by the next save', () async {
+        await leftover();
+        final empty = await directory
+            .childDirectory('.authpass-save-empty1')
+            .create();
+        await age(empty);
+        await save();
+        expect(directory.listSync().map((entry) => entry.basename), [
+          vault.basename,
+        ]);
+      });
+
+      test('are removed after a save in place as well', () async {
+        await vault.writeAsBytes(oldBytes);
+        final linked = await io.Process.run('ln', [
+          vault.path,
+          directory.childFile('alias.kdbx').path,
+        ]);
+        expect(linked.exitCode, 0, reason: linked.stderr.toString());
+        final abandoned = await leftover();
+        await save();
+        expect(abandoned.existsSync(), isFalse);
+      });
+
+      test('are kept while another process may be saving', () async {
+        // The copy carries the timestamp of the vault it was made from.
+        final copying = await leftover(oldDirectory: false);
+        final writing = await leftover(
+          name: '.authpass-save-def456',
+          oldFile: false,
+        );
+        await save();
+        expect(copying.childFile('vault.tmp').existsSync(), isTrue);
+        expect(writing.childFile('vault.tmp').existsSync(), isTrue);
+      });
+
+      test('are kept when the save fails', () async {
+        final abandoned = await leftover();
+        await vault.writeAsBytes(oldBytes);
+        await chmod('400', vault);
+        await expectLater(save(), throwsA(isA<FileSystemException>()));
+        expect(abandoned.childFile('vault.tmp').existsSync(), isTrue);
+      });
+
+      test('are told apart from everything else in the directory', () async {
+        final others = [
+          await leftover(name: '.authpass-save'),
+          await leftover(name: 'authpass-save-abc123'),
+          await leftover(stagedName: 'holiday.jpg'),
+        ];
+        // Even a directory of ours is kept whole once it holds other files.
+        final mixed = await leftover(name: '.authpass-save-mixed1');
+        await mixed.childFile('notes.txt').writeAsString('mine');
+        await age(mixed.childFile('notes.txt'));
+        await age(mixed);
+        final file = directory.childFile('.authpass-save-file12');
+        await file.writeAsBytes(oldBytes);
+        await age(file);
+        final elsewhere = await directory.childDirectory('elsewhere').create();
+        await elsewhere.childFile('vault.tmp').writeAsBytes(oldBytes);
+        final link = directory.childLink('.authpass-save-link12');
+        await link.create(elsewhere.path);
+
+        await save();
+
+        for (final other in others) {
+          expect(other.listSync(), hasLength(1), reason: other.basename);
+        }
+        expect(mixed.listSync(), hasLength(2));
+        expect(file.existsSync(), isTrue);
+        expect(link.existsSync(), isTrue);
+        expect(elsewhere.childFile('vault.tmp').existsSync(), isTrue);
+      });
+    });
+
     for (final dangling in [false, true]) {
       test('keeps a ${dangling ? 'dangling' : 'live'} symbolic link', () async {
         final vault = directory.childFile('target.kdbx');

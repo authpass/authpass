@@ -2135,6 +2135,12 @@ abstract class AppLocalizations {
   /// **'An encrypted copy of this database is kept for AutoFill until you switch it off, or close the database.'**
   String get databaseAutofillCopyWarning;
 
+  /// Shown briefly after a database was closed or saved to another place. That worked, but the copy described in databaseAutofillCopyWarning is still there.
+  ///
+  /// In en, this message translates to:
+  /// **'The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.'**
+  String get databaseAutofillCopyNotRemoved;
+
   /// Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension.
   ///
   /// In en, this message translates to:

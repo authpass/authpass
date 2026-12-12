@@ -258,6 +258,23 @@ VAULT_EXPORT int32_t authpass_vault_path_kind(const char *path) {
   return inspect_file(path, &info);
 }
 
+// Gives the staged copy the permission bits of the original. Anything this
+// cannot change is left for the comparison of the two to find.
+VAULT_EXPORT int32_t authpass_vault_copy_mode(const char *original,
+                                              const char *staged) {
+  struct stat first, second;
+  int32_t original_kind = inspect_file(original, &first);
+  int32_t staged_kind = inspect_file(staged, &second);
+  if (original_kind < 0 || staged_kind < 0) {
+    return original_kind < 0 ? original_kind : staged_kind;
+  }
+  if (original_kind != vault_regular || staged_kind != vault_regular) {
+    return 0;
+  }
+  return first.st_mode == second.st_mode ||
+      chmod(staged, first.st_mode & 07777) == 0;
+}
+
 VAULT_EXPORT int32_t authpass_vault_metadata_matches(const char *a, const char *b) {
   struct stat first, second;
   int32_t original = inspect_file(a, &first);

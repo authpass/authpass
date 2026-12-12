@@ -652,14 +652,7 @@ class PreferencesOverflowMenuAction extends HookWidget {
               AuthPassPlatform.isIOS) ...[
             PopupMenuItem(
               value: () async {
-                try {
-                  await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
-                } on AutofillRevocationException {
-                  if (context.mounted) {
-                    await DialogUtils.showAutofillRevocationError(context);
-                  }
-                  return;
-                }
+                await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
                 if (!context.mounted) {
                   return;
                 }

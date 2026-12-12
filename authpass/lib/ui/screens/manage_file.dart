@@ -180,16 +180,8 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     file: _file!,
                     onSave: (fileSave) {
                       asyncRunTask((progress) async {
-                        try {
-                          final f = await fileSave;
-                          widget.onFileSourceChanged(f.fileSource);
-                        } on AutofillRevocationException {
-                          if (context.mounted) {
-                            await DialogUtils.showAutofillRevocationError(
-                              context,
-                            );
-                          }
-                        }
+                        final f = await fileSave;
+                        widget.onFileSourceChanged(f.fileSource);
                       }, label: loc.saving);
                     },
                     includeLocal: true,
@@ -342,17 +334,9 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     ),
                     TextButton(
                       onPressed: () async {
-                        try {
-                          await _kdbxBloc.close(_file!.kdbxFile);
-                          if (context.mounted) {
-                            Navigator.of(context).pop();
-                          }
-                        } on AutofillRevocationException {
-                          if (context.mounted) {
-                            await DialogUtils.showAutofillRevocationError(
-                              context,
-                            );
-                          }
+                        await _kdbxBloc.close(_file!.kdbxFile);
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
                         }
                       },
                       child: Text(loc.closeAndLockFile),

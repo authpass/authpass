@@ -7,6 +7,12 @@ import 'package:logging/logging.dart';
 
 final _logger = Logger('safe_file_write'); // NON-NLS
 
+const _stagingPrefix = '.authpass-save-'; // NON-NLS
+const _stagedName = 'vault.tmp'; // NON-NLS
+
+/// Far longer than a save takes.
+const _abandonedAfter = Duration(minutes: 10);
+
 /// Stages and flushes [bytes] on the destination volume before replacing [file].
 ///
 /// Follows symbolic links. A dangling link is written through to create its
@@ -44,20 +50,85 @@ Future<void> writeFileSafely(File file, List<int> bytes) async {
     await handle.close();
   }
 
-  if (original != _PathKind.keepIdentity &&
-      await _stageAndReplace(destination, original, bytes)) {
-    return;
+  if (original == _PathKind.keepIdentity ||
+      !await _stageAndReplace(destination, original, bytes)) {
+    final current = await _pathKind(destination);
+    if (current == _PathKind.unsupported ||
+        (original == _PathKind.missing) != (current == _PathKind.missing)) {
+      throw _destinationChanged(destination);
+    }
+    _logger.warning(
+      'Could not replace the vault atomically. Writing in place.', // NON-NLS
+    );
+    await destination.writeAsBytes(bytes, flush: true);
   }
-
-  final current = await _pathKind(destination);
-  if (current == _PathKind.unsupported ||
-      (original == _PathKind.missing) != (current == _PathKind.missing)) {
-    throw _destinationChanged(destination);
-  }
-  _logger.warning(
-    'Could not replace the vault atomically. Writing in place.', // NON-NLS
+  await removeAbandonedStaging(
+    destination,
+    directoryPrefix: _stagingPrefix,
+    stagedName: _stagedName,
   );
-  await destination.writeAsBytes(bytes, flush: true);
+}
+
+/// Removes what earlier saves left next to [saved] when the app was killed.
+///
+/// [saved] must have just been written. Its timestamp is the reference for the
+/// age of a leftover, because the clock of a file server can differ from ours.
+/// Anything recent may belong to a save in another process and is kept.
+///
+/// Only removes directories which hold nothing but [stagedName], and never
+/// fails: the save it follows has already succeeded.
+Future<void> removeAbandonedStaging(
+  File saved, {
+  required String directoryPrefix,
+  required String stagedName,
+}) async {
+  try {
+    final cutoff = saved.lastModifiedSync().subtract(_abandonedAfter);
+    await for (final entity in saved.parent.list(followLinks: false)) {
+      if (entity is Directory && entity.basename.startsWith(directoryPrefix)) {
+        await _removeIfAbandoned(entity, stagedName, cutoff);
+      }
+    }
+  } on FileSystemException catch (error, stackTrace) {
+    _logger.fine(
+      'Could not look for abandoned staging directories.', // NON-NLS
+      error,
+      stackTrace,
+    );
+  }
+}
+
+Future<void> _removeIfAbandoned(
+  Directory directory,
+  String stagedName,
+  DateTime cutoff,
+) async {
+  try {
+    final entries = await directory.list(followLinks: false).toList();
+    if (entries.any((e) => e is! File || e.basename != stagedName)) {
+      return;
+    }
+    // Both, because a copy in progress can still carry the timestamp of the
+    // vault it is copied from.
+    if ([
+      directory,
+      ...entries,
+    ].any((e) => !e.statSync().modified.isBefore(cutoff))) {
+      return;
+    }
+    for (final staged in entries) {
+      await staged.delete();
+    }
+    // Not recursive, so that a file which just appeared is not lost.
+    await directory.delete();
+    _logger.info('Removed an abandoned staging directory.'); // NON-NLS
+  } on FileSystemException catch (error, stackTrace) {
+    _logger.warning(
+      'Could not remove an abandoned staging directory.', // NON-NLS
+      error,
+      stackTrace,
+    );
+  }
 }
 
 Future<bool> _stageAndReplace(
@@ -71,12 +142,11 @@ Future<bool> _stageAndReplace(
     try {
       // A unique directory keeps concurrent saves isolated. Its short name
       // also works when the vault's own name is near the component limit.
-      stagingDirectory = await destination.parent.createTemp(
-        '.authpass-save-', // NON-NLS
-      );
-      staged = stagingDirectory.childFile('vault.tmp'); // NON-NLS
+      stagingDirectory = await destination.parent.createTemp(_stagingPrefix);
+      staged = stagingDirectory.childFile(_stagedName);
       if (original == _PathKind.regular) {
         await destination.copy(staged.path);
+        await _copyMode(destination, staged);
         if (!await _metadataMatches(destination, staged)) {
           return false;
         }
@@ -135,6 +205,13 @@ Future<_PathKind> _pathKind(File file) async {
     FileSystemEntityType.notFound => _PathKind.missing,
     _ => _PathKind.unsupported,
   };
+}
+
+/// Copying a file applies the umask, which can drop permissions of [original].
+Future<void> _copyMode(File original, File staged) async {
+  if (original.fileSystem is LocalFileSystem && !AuthPassPlatform.isWindows) {
+    await nativeVaultCopyMode(_metadataPath(original), _metadataPath(staged));
+  }
 }
 
 Future<bool> _metadataMatches(File original, File staged) async {

@@ -1476,6 +1476,10 @@
   "@databaseAutofillCopyWarning": {
     "description": "Shown when AutoFill is on for a database, so it is clear a second copy of the file exists and what removes it."
   },
+  "databaseAutofillCopyNotRemoved": "The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.",
+  "@databaseAutofillCopyNotRemoved": {
+    "description": "Shown briefly after a database was closed or saved to another place. That worked, but the copy described in databaseAutofillCopyWarning is still there."
+  },
   "databaseAutofillNeedsKdbx4": "AutoFill needs KDBX 4. Upgrade this database below to use it.",
   "@databaseAutofillNeedsKdbx4": {
     "description": "Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension."
