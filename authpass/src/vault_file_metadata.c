@@ -158,6 +158,14 @@ static int32_t same_attribute(const char *a, const char *b, const char *name) {
     return errno == ENODATA ? 0 : -errno;
 #endif
   }
+#ifdef __APPLE__
+  // A sandboxed app's own files are quarantined, and the stamp holds the time
+  // the file was created, so a copy never has the same one. Being quarantined
+  // is what carries over.
+  if (strcmp(name, "com.apple.quarantine") == 0) {
+    return 1;
+  }
+#endif
   if (size != other_size || size == 0) {
     return size == other_size;
   }
@@ -248,6 +256,23 @@ static int32_t same_acl(const char *a, const char *b) {
 VAULT_EXPORT int32_t authpass_vault_path_kind(const char *path) {
   struct stat info;
   return inspect_file(path, &info);
+}
+
+// Gives the staged copy the permission bits of the original. Anything this
+// cannot change is left for the comparison of the two to find.
+VAULT_EXPORT int32_t authpass_vault_copy_mode(const char *original,
+                                              const char *staged) {
+  struct stat first, second;
+  int32_t original_kind = inspect_file(original, &first);
+  int32_t staged_kind = inspect_file(staged, &second);
+  if (original_kind < 0 || staged_kind < 0) {
+    return original_kind < 0 ? original_kind : staged_kind;
+  }
+  if (original_kind != vault_regular || staged_kind != vault_regular) {
+    return 0;
+  }
+  return first.st_mode == second.st_mode ||
+      chmod(staged, first.st_mode & 07777) == 0;
 }
 
 VAULT_EXPORT int32_t authpass_vault_metadata_matches(const char *a, const char *b) {

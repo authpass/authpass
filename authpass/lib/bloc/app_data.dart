@@ -266,6 +266,10 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   /// Values must be comma separated or `*` for all fields.
   String? get searchFields;
 
+  /// UUIDs of vaults which were closed or moved while their AutoFill copy could
+  /// not be removed. The app tries again when it starts or comes back.
+  BuiltSet<String>? get autofillCopiesToRemove;
+
   @BuiltValueHook(initializeBuilder: true)
   static void _setDefaults(AppDataBuilder b) => b..systemWideShortcuts = false;
 
@@ -356,6 +360,8 @@ class AppDataBloc {
     b.previousFiles.add(openedFile);
     return openedFile;
   });
+
+  Future<AppData> load() => store.load();
 
   Future<T> update<T>(
     T Function(AppDataBuilder builder, AppData data) updater,
