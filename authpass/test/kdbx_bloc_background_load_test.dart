@@ -280,6 +280,11 @@ class _FakeAppDataBloc extends Fake implements AppDataBloc {
   /// [AppData] and hands the caller back whatever the updater returned.
   var appData = AppData();
 
+  Set<String> get copiesToRemove => {...?appData.autofillCopiesToRemove};
+
+  @override
+  Future<AppData> load() async => appData;
+
   @override
   Future<T> update<T>(
     T Function(AppDataBuilder builder, AppData data) updater,
@@ -304,6 +309,16 @@ class _FakeAppDataBloc extends Fake implements AppDataBloc {
       ..name = name
       ..autofillEnabled = autofillEnabled,
   );
+}
+
+/// The disk is full, which is also why the mirror cannot be removed.
+class _ReadOnlyAppDataBloc extends _FakeAppDataBloc {
+  _ReadOnlyAppDataBloc() : super(autofillEnabled: true);
+
+  @override
+  Future<T> update<T>(
+    T Function(AppDataBuilder builder, AppData data) updater,
+  ) async => throw const FileSystemException('Disk full');
 }
 
 /// Holds `update()` open, which is where `updateOpenedFile` sits while it
@@ -365,6 +380,15 @@ class _SaveCompletionGatedFormat extends KdbxFormat {
     written.complete();
     await resume.future;
     return saved;
+  }
+}
+
+class _CountingDelegate extends Fake implements KdbxBlocDelegate {
+  var copiesNotRemoved = 0;
+
+  @override
+  void autofillCopyNotRemoved() {
+    copiesNotRemoved++;
   }
 }
 
@@ -1623,15 +1647,17 @@ void main() {
       expect(mirror.synced, isEmpty);
     });
 
-    test('a failed close reports revocation failure and can retry', () async {
+    test('a close goes ahead when the mirror cannot be removed', () async {
       bloc.dispose();
       final mirror = _RecordingAutofillMirror()..canRemove = false;
       final unlock = _RecordingQuickUnlockStorage();
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
       await newBloc(
-        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        appDataBloc: appData,
         autofillMirror: mirror,
         quickUnlockStorage: unlock,
       );
+      final delegate = bloc.delegate = _CountingDelegate();
       final versions = await twoVersions();
       final source = _GatedFileSource(
         cached: versions.cached,
@@ -1647,33 +1673,123 @@ void main() {
                   .first)
               .kdbxOpenedFile!;
 
-      await expectLater(
-        bloc.close(opened.kdbxFile),
-        throwsA(isA<AutofillRevocationException>()),
-      );
-      expect(bloc.openedFiles.values.single.kdbxFile, same(opened.kdbxFile));
-      expect(unlock.lastWritten, isEmpty);
-
-      mirror.canRemove = true;
       await bloc.close(opened.kdbxFile);
       expect(bloc.openedFiles.values, isEmpty);
+      expect(unlock.lastWritten, isEmpty);
+      expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
+      expect(delegate.copiesNotRemoved, 1);
+      expect(appData.copiesToRemove, {source.uuid});
+
+      // Still failing: nothing new to tell, and nothing forgotten.
+      await bloc.retryAutofillRemovals();
+      expect(delegate.copiesNotRemoved, 1);
+      expect(appData.copiesToRemove, {source.uuid});
+      expect(mirror.mirroredUuids, {source.uuid});
+
+      // The app was killed, and starts again.
+      bloc.dispose();
+      mirror.canRemove = true;
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, isEmpty);
+      expect(appData.copiesToRemove, isEmpty);
+
+      mirror.removed.clear();
+      await bloc.retryAutofillRemovals();
+      expect(mirror.removed, isEmpty);
     });
 
-    test('a failed clear can be retried after all vaults are closed', () async {
+    test('a removal is still retried when it could not be stored', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()..canRemove = false;
+      final appData = _ReadOnlyAppDataBloc();
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _PlainFileSource()..written = versions.cached;
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+
+      await bloc.close(opened.kdbxFile);
+      expect(appData.copiesToRemove, isEmpty);
+      mirror.canRemove = true;
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, isEmpty);
+    });
+
+    group('a vault opened again after a failed removal', () {
+      late _RecordingAutofillMirror mirror;
+      late _FakeAppDataBloc appData;
+      late _PlainFileSource source;
+
+      setUp(() async {
+        bloc.dispose();
+        mirror = _RecordingAutofillMirror()..canRemove = false;
+        appData = _FakeAppDataBloc(autofillEnabled: true);
+        await newBloc(appDataBloc: appData, autofillMirror: mirror);
+        final versions = await twoVersions();
+        source = _PlainFileSource()..written = versions.cached;
+        final opened =
+            (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+        await bloc.close(opened.kdbxFile);
+        expect(appData.copiesToRemove, {source.uuid});
+        mirror.canRemove = true;
+        mirror.removed.clear();
+      });
+
+      test('keeps its mirror', () async {
+        await bloc.openFile(source, _credentials).first;
+        expect(appData.copiesToRemove, isEmpty);
+        await bloc.retryAutofillRemovals();
+        expect(mirror.removed, isEmpty);
+        expect(mirror.mirroredUuids, {source.uuid});
+      });
+
+      test('gets its mirror back from a retry it overtook', () async {
+        final removalStarted = mirror.removalStarted = Completer<void>();
+        final resumeRemoval = mirror.resumeRemoval = Completer<void>();
+        final retry = bloc.retryAutofillRemovals();
+        await removalStarted.future;
+        mirror.removalStarted = null;
+        await bloc.openFile(source, _credentials).first;
+        resumeRemoval.complete();
+        await retry;
+        expect(mirror.removed, [source.uuid]);
+        expect(mirror.mirroredUuids, {source.uuid});
+      });
+    });
+
+    test('a failed clear is retried for every vault it was for', () async {
       bloc.dispose();
       final mirror = _RecordingAutofillMirror()..canClear = false;
       mirror.resumeClear.complete();
       final unlock = _RecordingQuickUnlockStorage();
-      await newBloc(autofillMirror: mirror, quickUnlockStorage: unlock);
-
-      await expectLater(
-        bloc.closeAllFiles(clearQuickUnlock: true),
-        throwsA(isA<AutofillRevocationException>()),
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(
+        appDataBloc: appData,
+        autofillMirror: mirror,
+        quickUnlockStorage: unlock,
       );
+      final delegate = bloc.delegate = _CountingDelegate();
+      final versions = await twoVersions();
+      // One locked, which keeps its mirror, and one open.
+      final locked = _PlainFileSource(uuid: 'locked')
+        ..written = versions.cached;
+      await bloc.openFile(locked, _credentials, addToQuickUnlock: true).first;
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(appData.copiesToRemove, isEmpty);
+      final open = _PlainFileSource(uuid: 'open')..written = versions.cached;
+      await bloc.openFile(open, _credentials).first;
+      expect(mirror.mirroredUuids, {'locked', 'open'});
+
+      await bloc.closeAllFiles(clearQuickUnlock: true);
       expect(unlock.lastWritten, isEmpty);
       expect(bloc.openedFiles.values, isEmpty);
-      mirror.canClear = true;
-      await bloc.closeAllFiles(clearQuickUnlock: true);
+      expect(delegate.copiesNotRemoved, 1);
+      expect(appData.copiesToRemove, {'locked', 'open'});
+
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, isEmpty);
+      expect(appData.copiesToRemove, isEmpty);
     });
 
     test(
@@ -1772,24 +1888,38 @@ void main() {
     });
 
     test(
-      'failed revocation leaves the destination unwritten for retry',
+      'goes ahead when the original mirror cannot be removed',
       () async {
+        final delegate = bloc.delegate = _CountingDelegate();
+        final oldUuid = opened.openedFile.uuid;
         mirror.canRemove = false;
         final output = _PlainFileSource();
 
-        await expectLater(
-          bloc.saveAs(opened, output),
-          throwsA(isA<AutofillRevocationException>()),
-        );
-        expect(output.written, isNull);
-        expect(mirror.mirroredUuids, {opened.openedFile.uuid});
-        expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), opened.fileSource);
+        await bloc.saveAs(opened, output);
+        expect(output.written, isNotNull);
+        expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), output);
+        expect(mirror.mirroredUuids, {oldUuid, output.uuid});
+        expect(delegate.copiesNotRemoved, 1);
 
         mirror.canRemove = true;
-        await bloc.saveAs(opened, output);
+        await bloc.retryAutofillRemovals();
         expect(mirror.mirroredUuids, {output.uuid});
       },
     );
+
+    test('a failed write after a failed removal leaves AutoFill on', () async {
+      final delegate = bloc.delegate = _CountingDelegate();
+      mirror.canRemove = false;
+      final output = _PlainFileSource()..rejectWrite = true;
+
+      await expectLater(bloc.saveAs(opened, output), throwsStateError);
+      expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), opened.fileSource);
+      expect(delegate.copiesNotRemoved, 0);
+
+      mirror.canRemove = true;
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, {opened.openedFile.uuid});
+    });
 
     test('destination write failure restores the original mirror', () async {
       final output = _PlainFileSource()..rejectWrite = true;

@@ -3,7 +3,6 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
-import 'package:authpass/utils/dialog_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
@@ -64,15 +63,9 @@ class LockedScreen extends StatelessWidget {
             alignment: Alignment.center,
             child: TextButton(
               onPressed: () async {
-                try {
-                  await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
-                  if (context.mounted) {
-                    await SelectFileScreen.navigate(context);
-                  }
-                } on AutofillRevocationException {
-                  if (context.mounted) {
-                    await DialogUtils.showAutofillRevocationError(context);
-                  }
+                await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
+                if (context.mounted) {
+                  await SelectFileScreen.navigate(context);
                 }
               },
               child: Text(loc.closePasswordFiles.toUpperCase()),
