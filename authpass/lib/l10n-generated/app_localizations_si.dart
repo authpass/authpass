@@ -1157,6 +1157,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'An encrypted copy of this database is kept for AutoFill until you switch it off, or close the database.';
 
   @override
+  String get databaseAutofillCopyNotRemoved =>
+      'The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.';
+
+  @override
   String get databaseAutofillNeedsKdbx4 =>
       'AutoFill needs KDBX 4. Upgrade this database below to use it.';
 

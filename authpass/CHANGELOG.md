@@ -7,7 +7,7 @@ release notes. Untagged entries go everywhere.
 
 ## Unreleased
 
-* Protect local vaults against interrupted saves on destinations that support safe file replacement.
+* Protect local vaults against interrupted saves on destinations that support safe file replacement. Remove copies an interrupted save left behind.
 * Keep cached cloud vaults and their sync revisions together. A delayed cloud refresh can no longer replace the open vault with an older copy after a save attempt.
 * Keep unsaved edits marked when reloading a vault. If a newer remote edit wins a conflict, keep the local edit in the entry's history.
 * Protect settings and the recent-vault list from interrupted writes where safe file replacement is available.
@@ -19,7 +19,7 @@ release notes. Untagged entries go everywhere.
 * Refresh the attachment list immediately when an attachment is added or removed.
 * Remove an untouched new entry when its editor is closed.
 * Fix connections to WebDAV servers that require an XML content type for directory requests.
-* [ios] Keep AutoFill usable while a vault revision is being published. Report failures to remove a vault from AutoFill so the action can be retried.
+* [ios] Keep AutoFill usable while a vault revision is being published. If the AutoFill copy of a vault cannot be removed, closing or moving the vault still works and the copy is removed later.
 * [ios] Hide vault contents in the app switcher when screenshots are disabled.
 * [android] Keep vaults open when switching to split screen or a floating window.
 * [android] Ignore a leading `www.` when searching for entries from a browser AutoFill request.
