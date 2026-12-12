@@ -1758,6 +1758,36 @@ void main() {
       });
     });
 
+    test('a vault switched on after a failed removal keeps its mirror when '
+        'locked', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()..canRemove = false;
+      final appData = _FakeAppDataBloc();
+      await newBloc(
+        appDataBloc: appData,
+        autofillMirror: mirror,
+        quickUnlockStorage: _RecordingQuickUnlockStorage(),
+      );
+      final versions = await twoVersions();
+      final source = _PlainFileSource()..written = versions.cached;
+      final opened =
+          (await bloc
+                  .openFile(source, _credentials, addToQuickUnlock: true)
+                  .first)
+              .kdbxOpenedFile!;
+      // Opened with AutoFill off, and a stale copy which would not go away.
+      expect(appData.copiesToRemove, {source.uuid});
+
+      await bloc.updateOpenedFile(opened, (b) => b.autofillEnabled = true);
+      expect(mirror.mirroredUuids, {source.uuid});
+      expect(appData.copiesToRemove, isEmpty);
+
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      mirror.canRemove = true;
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, {source.uuid});
+    });
+
     test('a failed clear is retried for every vault it was for', () async {
       bloc.dispose();
       final mirror = _RecordingAutofillMirror()..canClear = false;
@@ -1906,6 +1936,18 @@ void main() {
         expect(mirror.mirroredUuids, {output.uuid});
       },
     );
+
+    test('a vault moved back keeps its mirror when locked', () async {
+      mirror.canRemove = false;
+      final moved = await bloc.saveAs(opened, _PlainFileSource());
+      await bloc.saveAs(moved, _PlainFileSource(uuid: 'original'));
+      expect(mirror.mirroredUuids, {'original', 'other-source'});
+
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      mirror.canRemove = true;
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, {'original'});
+    });
 
     test('a failed write after a failed removal leaves AutoFill on', () async {
       final delegate = bloc.delegate = _CountingDelegate();

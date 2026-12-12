@@ -552,9 +552,13 @@ class KdbxBloc {
               file.openedFile.autofillEnabledOrDefault,
         );
 
-    for (final uuid in (await _autofillCopiesToRemove).toList()) {
-      // An open vault wants its copy. Closing it removes that again.
-      if (openForAutofill(uuid) != null || !await _removeAutofillCopy(uuid)) {
+    final uuids = await _autofillCopiesToRemove;
+    for (final uuid in uuids.toList()) {
+      // An open vault wants its copy. Closing it removes that again. One
+      // which was opened and locked while this was busy keeps it as well.
+      if (!uuids.contains(uuid) ||
+          openForAutofill(uuid) != null ||
+          !await _removeAutofillCopy(uuid)) {
         continue;
       }
       final opened = openForAutofill(uuid);
@@ -1114,6 +1118,16 @@ class KdbxBloc {
     if (_autofillRevocations.containsKey(openedFile.uuid)) {
       return;
     }
+    // Wanted again, however it came to be: a retry after the vault is locked
+    // must not take for a leftover what AutoFill was switched on for, or what
+    // a Save As brought back under this UUID.
+    //
+    // Awaited only after the write is queued. A close which begins in between
+    // the check above and the write would otherwise queue its removal first,
+    // and the vault would be published after it was closed.
+    final wanted = _changeAutofillCopiesToRemove(
+      (uuids) => uuids.remove(openedFile.uuid),
+    );
     try {
       await autofillMirror.syncFile(
         fileUuid: openedFile.uuid,
@@ -1124,6 +1138,7 @@ class KdbxBloc {
     } catch (e, stackTrace) {
       _logger.warning('Unable to update the autofill mirror.', e, stackTrace);
     }
+    await wanted;
   }
 
   /// Advertises every entry of every enabled vault to iOS.
