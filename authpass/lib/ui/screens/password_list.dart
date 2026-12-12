@@ -25,6 +25,7 @@ import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/cache_manager.dart';
+import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -1632,8 +1633,9 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
       context.showSnackBar(loc.copyPasswordNotExists);
       return;
     }
-    await Clipboard.setData(
-      ClipboardData(text: stringValue.getText() ?? CharConstants.empty),
+    await copyToClipboard(
+      stringValue.getText() ?? CharConstants.empty,
+      sensitive: true,
     );
     // ignore: use_build_context_synchronously
     context.showSnackBar(loc.doneCopiedPassword);
