@@ -180,6 +180,24 @@ class KdbxBlocDelegateHandler extends KdbxBlocDelegate {
       routeAppend: 'merged',
     );
   }
+
+  @override
+  void autofillCopyNotRemoved() {
+    final context = navigatorKey.currentContext;
+    if (context == null) {
+      return;
+    }
+    // Not a dialog: the screen which closed the file is about to navigate, and
+    // would close the dialog instead of itself.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context).databaseAutofillCopyNotRemoved,
+        ),
+        duration: const Duration(seconds: 10),
+      ),
+    );
+  }
 }
 
 /// If the current platform is desktop, override the default platform to
@@ -230,13 +248,24 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   AppData? _appData;
   late final FilePickerState _filePickerState = _initFilePickerState();
   final _secureWindow = SecureWindow();
+  late final AppLifecycleListener _lifecycleListener;
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     PathUtils.runAppFinished.complete(true);
+    unawaited(_deps.kdbxBloc.retryAutofillRemovals());
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () => unawaited(_deps.kdbxBloc.retryAutofillRemovals()),
+    );
     _appData = _deps.appDataBloc.store.cachedValue;
     handleSubscription(
       _deps.appDataBloc.store.onValueChangedAndLoad.listen((appData) {
