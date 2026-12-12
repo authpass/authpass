@@ -471,16 +471,23 @@ class KdbxBloc {
   }
 
   /// Passes whether the mirror is gone to [completeChange], which decides if
-  /// the change goes ahead without that.
+  /// the change goes ahead without that. Set [removeKeyOnFailure] only when it
+  /// always does.
   Future<T> _withAutofillRevoked<T>(
     String uuid,
-    Future<T> Function(bool revoked) completeChange,
-  ) async {
+    Future<T> Function(bool revoked) completeChange, {
+    bool removeKeyOnFailure = false,
+  }) async {
     _autofillRevocations.update(uuid, (count) => count + 1, ifAbsent: () => 1);
     try {
       // Revoke before changing settings or closing. Saves cannot republish
       // this mirror until the change completes.
-      return await completeChange(await _removeAutofillCopy(uuid));
+      return await completeChange(
+        await _removeAutofillCopy(
+          uuid,
+          removeKeyOnFailure: removeKeyOnFailure,
+        ),
+      );
     } finally {
       final pending = _autofillRevocations[uuid]!;
       if (pending == 1) {
@@ -522,8 +529,15 @@ class KdbxBloc {
     }
   }
 
-  Future<bool> _removeAutofillCopy(String uuid) async {
-    final removed = await autofillMirror.removeFile(uuid);
+  /// See [AutofillMirror.removeFile] for [removeKeyOnFailure].
+  Future<bool> _removeAutofillCopy(
+    String uuid, {
+    required bool removeKeyOnFailure,
+  }) async {
+    final removed = await autofillMirror.removeFile(
+      uuid,
+      removeKeyOnFailure: removeKeyOnFailure,
+    );
     if (removed && _hasAutofillMirror) {
       await _changeAutofillCopiesToRemove((uuids) => uuids.remove(uuid));
     }
@@ -558,7 +572,7 @@ class KdbxBloc {
       // which was opened and locked while this was busy keeps it as well.
       if (!uuids.contains(uuid) ||
           openForAutofill(uuid) != null ||
-          !await _removeAutofillCopy(uuid)) {
+          !await _removeAutofillCopy(uuid, removeKeyOnFailure: true)) {
         continue;
       }
       final opened = openForAutofill(uuid);
@@ -959,7 +973,7 @@ class KdbxBloc {
           // The vault is back, so its copy is wanted again.
           await _changeAutofillCopiesToRemove((uuids) => uuids.remove(uuid));
           await _syncAutofillMirror(kdbxOpenedFile, fileContent.content);
-        } else if (!await _removeAutofillCopy(uuid)) {
+        } else if (!await _removeAutofillCopy(uuid, removeKeyOnFailure: true)) {
           // A stale mirror left by an interrupted opt-out on older builds.
           await _changeAutofillCopiesToRemove((uuids) => uuids.add(uuid));
         }
@@ -1370,7 +1384,7 @@ class KdbxBloc {
         if (!revoked) {
           await _reportAutofillCopiesLeft({uuid});
         }
-      });
+      }, removeKeyOnFailure: true);
     } finally {
       final currentSource = _openedFileFor(file)?.fileSource ?? fileSource;
       if (_openedFilesQuickUnlock.remove(currentSource)) {
@@ -1833,9 +1847,18 @@ class KdbxBloc {
       var revoked = false;
       final KdbxOpenedFile moved;
       try {
-        moved = await _withAutofillRevoked(oldUuid, (removed) {
+        moved = await _withAutofillRevoked(oldUuid, (removed) async {
           revoked = removed;
-          return move();
+          final moved = await move();
+          if (!revoked) {
+            // Only now is the original no longer in use. Had the write
+            // failed, it would still be open and need its key.
+            revoked = await _removeAutofillCopy(
+              oldUuid,
+              removeKeyOnFailure: true,
+            );
+          }
+          return moved;
         });
       } catch (_) {
         final active = _openedFileFor(file);

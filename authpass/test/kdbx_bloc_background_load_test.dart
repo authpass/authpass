@@ -395,6 +395,9 @@ class _CountingDelegate extends Fake implements KdbxBlocDelegate {
 class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   final synced = <String>[];
   final mirroredUuids = <String>{};
+
+  /// The vaults AutoFill can still open. A copy without its key is not one.
+  final uuidsWithKey = <String>{};
   final removed = <String>[];
   bool canRemove = true;
   bool canClear = true;
@@ -413,6 +416,7 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
     final vault = await KdbxFormat().read(bytes, credentials!);
     synced.add(_titleOf(vault)!);
     mirroredUuids.add(fileUuid);
+    uuidsWithKey.add(fileUuid);
     return true;
   }
 
@@ -421,12 +425,18 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
       AutofillManifest(entries: []);
 
   @override
-  Future<bool> removeFile(String fileUuid) async {
+  Future<bool> removeFile(
+    String fileUuid, {
+    bool removeKeyOnFailure = false,
+  }) async {
     removed.add(fileUuid);
     removalStarted?.complete();
     await resumeRemoval?.future;
     if (canRemove) {
       mirroredUuids.remove(fileUuid);
+    }
+    if (canRemove || removeKeyOnFailure) {
+      uuidsWithKey.remove(fileUuid);
     }
     return canRemove;
   }
@@ -1478,6 +1488,8 @@ void main() {
         isTrue,
       );
       expect(mirror.synced, ['cached']);
+      // Still on, so AutoFill has to go on working.
+      expect(mirror.uuidsWithKey, {source.uuid});
 
       mirror.canRemove = true;
       final removalStarted = mirror.removalStarted = Completer<void>();
@@ -1679,6 +1691,8 @@ void main() {
       expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
       expect(delegate.copiesNotRemoved, 1);
       expect(appData.copiesToRemove, {source.uuid});
+      expect(mirror.mirroredUuids, {source.uuid});
+      expect(mirror.uuidsWithKey, isEmpty);
 
       // Still failing: nothing new to tell, and nothing forgotten.
       await bloc.retryAutofillRemovals();
@@ -1929,6 +1943,7 @@ void main() {
         expect(output.written, isNotNull);
         expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), output);
         expect(mirror.mirroredUuids, {oldUuid, output.uuid});
+        expect(mirror.uuidsWithKey, {output.uuid});
         expect(delegate.copiesNotRemoved, 1);
 
         mirror.canRemove = true;
@@ -1957,6 +1972,7 @@ void main() {
       await expectLater(bloc.saveAs(opened, output), throwsStateError);
       expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), opened.fileSource);
       expect(delegate.copiesNotRemoved, 0);
+      expect(mirror.uuidsWithKey, {opened.openedFile.uuid});
 
       mirror.canRemove = true;
       await bloc.retryAutofillRemovals();
