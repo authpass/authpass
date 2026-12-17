@@ -66,8 +66,14 @@ if test "${checksum}" != "${FLUTTER_SHA256}" ; then
     exit 1
 fi
 
-if test "${FLUTTER_EXT}" = "zip" ; then
-    unzip flutter.zip | tail
+# Not piped into anything: without pipefail, a failure to unpack would be
+# hidden behind the exit code of the last command in the pipe.
+if test "${FLUTTER_PLATFORM}" = "windows" ; then
+    # The Git Bash on GitHub's windows runners no longer comes with unzip. 7z is
+    # part of the runner image, and create_portable.sh needs it anyway.
+    7z x -y -bso0 -bsp0 flutter.zip
+elif test "${FLUTTER_EXT}" = "zip" ; then
+    unzip -q flutter.zip
 else
     tar xf flutter.${FLUTTER_EXT}
 fi
