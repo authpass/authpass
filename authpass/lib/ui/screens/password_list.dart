@@ -1608,8 +1608,9 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
       context.showSnackBar(loc.copyUsernameNotExists);
       return;
     }
-    await Clipboard.setData(
-      ClipboardData(text: stringValue.getText() ?? CharConstants.empty),
+    await copyToClipboard(
+      stringValue.getText() ?? CharConstants.empty,
+      sensitive: stringValue is ProtectedValue,
     );
     // ignore: use_build_context_synchronously
     context.showSnackBar(loc.doneCopiedUsername);

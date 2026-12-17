@@ -25,6 +25,7 @@ import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/widgets/authpass_progress_indicator.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
+import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -343,8 +344,9 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                       LinkButton(
                         icon: const Icon(Icons.content_copy),
                         onPressed: () async {
-                          await Clipboard.setData(
-                            const ClipboardData(text: _linuxAppArmorCommand),
+                          await copyToClipboard(
+                            _linuxAppArmorCommand,
+                            sensitive: false,
                           );
                           ScaffoldMessenger.of(context)
                             ..hideCurrentSnackBar()

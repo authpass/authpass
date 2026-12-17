@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +56,9 @@ void main() {
     });
 
     test('a copy that is not sensitive stays a plain copy', () async {
-      await ClipboardWriter(isAndroid: () => true).copy('a username');
+      await ClipboardWriter(
+        isAndroid: () => true,
+      ).copy('a username', sensitive: false);
 
       expect(miscCalls, isEmpty);
       expectPlainCopy('a username');
@@ -94,5 +98,19 @@ void main() {
 
       expectPlainCopy('s3cret');
     });
+  });
+
+  // The flag only helps where a copy goes through [copyToClipboard]; a direct
+  // Clipboard.setData would copy a secret without it.
+  test('nothing in lib/ copies to the clipboard directly', () {
+    final offenders = [
+      for (final file in Directory('lib').listSync(recursive: true))
+        if (file is File &&
+            file.path.endsWith('.dart') &&
+            !file.path.endsWith('clipboard_utils.dart') &&
+            file.readAsStringSync().contains('Clipboard.setData('))
+          file.path,
+    ];
+    expect(offenders, isEmpty);
   });
 }

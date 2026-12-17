@@ -4,13 +4,13 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/cloud/cloud_mail_read.dart';
 import 'package:authpass/ui/widgets/async/retry_future_builder.dart';
+import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/predefined_icons.dart';
 import 'package:authpass/utils/theme_utils.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
@@ -182,7 +182,7 @@ class CloudMailboxList extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 onTap: () async {
-                  await Clipboard.setData(ClipboardData(text: mailbox.address));
+                  await copyToClipboard(mailbox.address, sensitive: false);
                   // ignore: use_build_context_synchronously
                   ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar(reason: SnackBarClosedReason.hide)

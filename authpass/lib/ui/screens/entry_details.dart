@@ -271,10 +271,10 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                   : [
                       PopupMenuItem(
                         value: () {
-                          Clipboard.setData(
-                            ClipboardData(
-                              text: entry.toXml().toXmlString(pretty: true),
-                            ),
+                          // holds every value of the entry.
+                          copyToClipboard(
+                            entry.toXml().toXmlString(pretty: true),
+                            sensitive: true,
                           );
                         },
                         child: ListTile(
@@ -461,7 +461,9 @@ class _EntryDetailsState extends State<EntryDetails>
               if (!ctrl.selection.isCollapsed && ctrl.selection.isNormalized) {
                 final data = ctrl.selection.textInside(ctrl.text);
                 if (data.isNotEmpty) {
-                  Clipboard.setData(ClipboardData(text: data));
+                  // The selection may be part of a revealed password, and
+                  // which field it is in is not known here.
+                  copyToClipboard(data, sensitive: true);
                   if (mounted) {
                     final loc = AppLocalizations.of(context);
                     ScaffoldMessenger.of(context).showSnackBar(

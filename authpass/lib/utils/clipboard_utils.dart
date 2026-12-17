@@ -24,7 +24,9 @@ class ClipboardWriter {
   final MethodChannel _channel;
   final bool Function() _isAndroid;
 
-  Future<void> copy(String text, {bool sensitive = false}) async {
+  /// [sensitive] is required, so that every copy decides whether what it
+  /// copies is a secret.
+  Future<void> copy(String text, {required bool sensitive}) async {
     if (sensitive && _isAndroid()) {
       try {
         await _channel.invokeMethod<void>(nonNls('copySensitiveText'), {
@@ -43,6 +45,7 @@ class ClipboardWriter {
 
 final _clipboardWriter = ClipboardWriter();
 
-/// Copies [text] to the system clipboard, see [ClipboardWriter].
-Future<void> copyToClipboard(String text, {bool sensitive = false}) =>
+/// Copies [text] to the system clipboard, see [ClipboardWriter]. Every copy
+/// in the app goes through here, not through [Clipboard.setData].
+Future<void> copyToClipboard(String text, {required bool sensitive}) =>
     _clipboardWriter.copy(text, sensitive: sensitive);
