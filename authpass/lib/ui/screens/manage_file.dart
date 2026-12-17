@@ -6,12 +6,12 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
+import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:kdbx/kdbx.dart';
@@ -344,12 +344,12 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     if (env.isDebug) ...[
                       TextButton(
                         onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(
-                              text: _file!.kdbxFile.body.toXml().toXmlString(
-                                pretty: true,
-                              ),
+                          // holds every value of the file.
+                          await copyToClipboard(
+                            _file!.kdbxFile.body.toXml().toXmlString(
+                              pretty: true,
                             ),
+                            sensitive: true,
                           );
                         },
                         child: Text(

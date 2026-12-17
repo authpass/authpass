@@ -28,6 +28,7 @@ import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/base32utils.dart';
+import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -270,10 +271,10 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                   : [
                       PopupMenuItem(
                         value: () {
-                          Clipboard.setData(
-                            ClipboardData(
-                              text: entry.toXml().toXmlString(pretty: true),
-                            ),
+                          // holds every value of the entry.
+                          copyToClipboard(
+                            entry.toXml().toXmlString(pretty: true),
+                            sensitive: true,
                           );
                         },
                         child: ListTile(
@@ -460,7 +461,9 @@ class _EntryDetailsState extends State<EntryDetails>
               if (!ctrl.selection.isCollapsed && ctrl.selection.isNormalized) {
                 final data = ctrl.selection.textInside(ctrl.text);
                 if (data.isNotEmpty) {
-                  Clipboard.setData(ClipboardData(text: data));
+                  // The selection may be part of a revealed password, and
+                  // which field it is in is not known here.
+                  copyToClipboard(data, sensitive: true);
                   if (mounted) {
                     final loc = AppLocalizations.of(context);
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -561,8 +564,9 @@ class _EntryDetailsState extends State<EntryDetails>
     if (value == null || value.getText() == null) {
       return false;
     }
-    await Clipboard.setData(
-      ClipboardData(text: value.getText() ?? CharConstants.empty),
+    await copyToClipboard(
+      value.getText() ?? CharConstants.empty,
+      sensitive: commonField.protect || value is ProtectedValue,
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1786,8 +1790,11 @@ class _EntryFieldState extends State<EntryField>
       context,
       listen: false,
     ).events.trackCopyField(key: widget.fieldKey.key);
-    await Clipboard.setData(
-      ClipboardData(text: _valueCurrent ?? CharConstants.empty),
+    // A password stored without memory protection is a PlainValue, and is
+    // still a secret.
+    await copyToClipboard(
+      _valueCurrent ?? CharConstants.empty,
+      sensitive: _isProtected || widget.commonField?.protect == true,
     );
     return true;
   }
@@ -2014,7 +2021,7 @@ class _OtpEntryFieldState extends _EntryFieldState {
       context,
       listen: false,
     ).events.trackCopyField(key: widget.fieldKey.key);
-    await Clipboard.setData(ClipboardData(text: _currentOtp));
+    await copyToClipboard(_currentOtp, sensitive: true);
     return true;
   }
 
@@ -2030,7 +2037,7 @@ class _OtpEntryFieldState extends _EntryFieldState {
   @override
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     if (entryAction == EntryAction.copyRawData) {
-      await Clipboard.setData(ClipboardData(text: _valueCurrent));
+      await copyToClipboard(_valueCurrent, sensitive: true);
       return;
     }
     return super._handleMenuEntrySelected(entryAction);

@@ -8,6 +8,7 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/async/retry_future_builder.dart';
 import 'package:authpass/ui/widgets/authpass_progress_indicator.dart';
 import 'package:authpass/utils/authpassicons.dart';
+import 'package:authpass/utils/clipboard_utils.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -16,7 +17,6 @@ import 'package:authpass/utils/platform.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
@@ -349,7 +349,8 @@ class ShareTokenPresent extends StatelessWidget {
 
   Future<void> _copy(BuildContext context) async {
     final loc = AppLocalizations.of(context);
-    await Clipboard.setData(ClipboardData(text: tokenUrl));
+    // The share code gives access to the (encrypted) file.
+    await copyToClipboard(tokenUrl, sensitive: true);
     // ignore: use_build_context_synchronously
     context.showSnackBar(loc.sharePresentCopied);
   }
