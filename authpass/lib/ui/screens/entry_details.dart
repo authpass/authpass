@@ -1788,9 +1788,11 @@ class _EntryFieldState extends State<EntryField>
       context,
       listen: false,
     ).events.trackCopyField(key: widget.fieldKey.key);
+    // A password stored without memory protection is a PlainValue, and is
+    // still a secret.
     await copyToClipboard(
       _valueCurrent ?? CharConstants.empty,
-      sensitive: _isProtected,
+      sensitive: _isProtected || widget.commonField?.protect == true,
     );
     return true;
   }
