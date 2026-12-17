@@ -142,7 +142,7 @@ class _FieldHostState extends State<_FieldHost> {
           fieldKey: key,
           commonField: widget.commonFields[key],
           pendingEdits: widget.pendingEdits,
-          onChangedMetadata: () => setState(() {}),
+          onChangedMetadata: (_) => setState(() {}),
         ),
         const TextField(key: ValueKey('other')),
       ],
@@ -191,7 +191,7 @@ void _testTotp(
                   fieldType: FieldType.otp,
                   entry: entry,
                   fieldKey: KdbxKey(totpFieldName!),
-                  onChangedMetadata: () {},
+                  onChangedMetadata: (_) {},
                 ),
               ),
             ),
@@ -577,7 +577,10 @@ void main() {
     setUp(() => Provider.debugCheckInvalidValueType = null);
     tearDown(() => Provider.debugCheckInvalidValueType = defaultValueCheck);
 
-    Future<KdbxEntry> pumpDetails(WidgetTester tester) async {
+    Future<KdbxEntry> pumpDetails(
+      WidgetTester tester, {
+      String? userName,
+    }) async {
       tester.view.physicalSize = const Size(1000, 3000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -591,6 +594,9 @@ void main() {
         ProtectedValue.fromString('original'),
       );
       entry.setString(KdbxKeyCommon.TITLE, PlainValue('title'));
+      if (userName != null) {
+        entry.setString(KdbxKeyCommon.USER_NAME, PlainValue(userName));
+      }
       file.body.rootGroup.addEntry(entry);
       final kdbxBloc = _FakeKdbxBloc();
       await tester.pumpWidget(
@@ -655,14 +661,22 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> rename(WidgetTester tester) async {
-      await menu(tester, passwordField, AppLocalizationsEn().fieldRename);
+    Future<void> rename(
+      WidgetTester tester, {
+      Finder? field,
+      String name = 'Renamed',
+    }) async {
+      await menu(
+        tester,
+        field ?? passwordField,
+        AppLocalizationsEn().fieldRename,
+      );
       await tester.enterText(
         find.descendant(
           of: find.byType(SimplePromptDialog),
           matching: find.byType(TextField),
         ),
-        'Renamed',
+        name,
       );
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
@@ -732,6 +746,55 @@ void main() {
       expect(passwordEditorText(tester), isEmpty);
       formKey.currentState!.save();
       expect(savedPassword(entry), isEmpty);
+    });
+
+    final userNameField = find.byWidgetPredicate(
+      (w) => w is EntryField && w.fieldKey == KdbxKeyCommon.USER_NAME,
+    );
+    final loginField = find.byWidgetPredicate(
+      (w) => w is EntryField && w.fieldKey == KdbxKey('Login'),
+    );
+
+    testWidgets('renaming a field away and back keeps its edit', (
+      tester,
+    ) async {
+      final entry = await pumpDetails(tester);
+      await rename(tester);
+      await rename(tester, field: renamedField, name: 'Password');
+      formKey.currentState!.save();
+      expect(entry.getString(KdbxKey('Renamed')), isNull);
+      expect(savedPassword(entry), 'changed');
+    });
+
+    testWidgets('renaming a plain default field away and back keeps it', (
+      tester,
+    ) async {
+      final entry = await pumpDetails(tester, userName: 'user');
+      await rename(tester, field: userNameField, name: 'Login');
+      await rename(tester, field: loginField, name: 'UserName');
+      formKey.currentState!.save();
+      expect(entry.getString(KdbxKey('Login')), isNull);
+      expect(entry.getString(KdbxKeyCommon.USER_NAME)!.getText(), 'user');
+    });
+
+    testWidgets('an edit in the text field moves with a rename', (
+      tester,
+    ) async {
+      final entry = await pumpDetails(tester, userName: 'user');
+      await tester.enterText(
+        find.descendant(
+          of: userNameField,
+          matching: find.byType(TextFormField),
+        ),
+        'edited',
+      );
+      await rename(tester, field: userNameField, name: 'Login');
+      formKey.currentState!.save();
+      expect(entry.getString(KdbxKey('Login'))!.getText(), 'edited');
+      expect(
+        entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '',
+        isEmpty,
+      );
     });
   });
 }

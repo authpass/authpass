@@ -572,14 +572,25 @@ class _EntryDetailsState extends State<EntryDetails>
     return true;
   }
 
-  void _initFields(CommonFields commonFields) {
+  /// Lists the fields to show. A field keeps its state across calls, except
+  /// for the fields under [replacedKeys]: a default field like Password comes
+  /// back under the same key after it was renamed or deleted, and its old
+  /// state would still hold, show and save the old text.
+  void _initFields(
+    CommonFields commonFields, {
+    Set<KdbxKey> replacedKeys = const {},
+  }) {
     final entry = widget.entry.entry;
     final nonCommonKeys = entry.stringEntries.where(
       (str) => !commonFields.isCommon(str.key),
     );
     final oldKeys = _fieldKeys == null
         ? <KdbxKey, GlobalKey<_EntryFieldState>>{}
-        : Map.fromEntries(_fieldKeys!.map((e) => MapEntry(e.item2, e.item1)));
+        : Map.fromEntries(
+            _fieldKeys!
+                .where((e) => !replacedKeys.contains(e.item2))
+                .map((e) => MapEntry(e.item2, e.item1)),
+          );
     _fieldKeys = commonFields.fields
         .where((f) => f.showByDefault || entry.getString(f.key) != null)
         .map(
@@ -724,9 +735,10 @@ class _EntryDetailsState extends State<EntryDetails>
                       fieldKey: f.item2,
                       commonField: f.item3,
                       pendingEdits: _pendingEdits,
-                      onChangedMetadata: () => setState(() {
+                      onChangedMetadata: (replacedKeys) => setState(() {
                         _initFields(
                           Provider.of<CommonFields>(context, listen: false),
+                          replacedKeys: replacedKeys,
                         );
                       }),
                     ),
@@ -1316,7 +1328,11 @@ class EntryField extends StatefulWidget {
   final KdbxEntry entry;
   final KdbxKey fieldKey;
   final CommonField? commonField;
-  final VoidCallback onChangedMetadata;
+
+  /// Called after the field renamed or removed a key of the entry. The
+  /// fields under [replacedKeys] no longer hold what their state was built
+  /// from, and must get a new state.
+  final void Function(Set<KdbxKey> replacedKeys) onChangedMetadata;
 
   /// Edits of hidden protected fields which are not saved yet, by field key.
   /// Owned by the parent, so that they survive the field state being replaced
@@ -1417,14 +1433,17 @@ class _EntryFieldState extends State<EntryField>
     }
   }
 
-  /// Forgets what was typed into the field, once its stored value is gone.
-  /// A default field like Password comes back under the same key after it was
-  /// renamed or deleted, and keeps this state. Without this its text field
-  /// still holds the old text, shows it and writes it back when saving.
-  void _discardEditing() {
-    _pendingText = null;
-    _controller.clear();
-    _isValueObscured = widget.commonField?.protect == true;
+  /// The edit which is not written to the entry yet: the pending edit while
+  /// the field is hidden, otherwise the text field if it differs from the
+  /// stored value.
+  String? get _unsavedEdit {
+    if (_isValueObscured) {
+      return _pendingText;
+    }
+    final stored =
+        widget.entry.getString(widget.fieldKey)?.getText() ??
+        CharConstants.empty;
+    return _controller.text == stored ? null : _controller.text;
   }
 
   @override
@@ -1561,19 +1580,18 @@ class _EntryFieldState extends State<EntryField>
           labelText: loc.entryRenameFieldPromptLabel,
           initialValue: widget.fieldKey.key,
         ).show(context);
-        if (key != null) {
-          final newKey = KdbxKey(key);
-          // renaming replaces this field state, so the pending edit moves to
-          // the new name; it is written when the form is saved.
-          final pending = _pendingText;
+        final newKey = key == null ? null : KdbxKey(key);
+        if (newKey != null && newKey != widget.fieldKey) {
+          // The unsaved edit moves to the new name and is written when the
+          // form is saved. Both names get a new field state, built from what
+          // the entry now holds under them.
+          final pending = _unsavedEdit;
+          _pendingText = null;
           widget.entry.renameKey(widget.fieldKey, newKey);
-          if (newKey != widget.fieldKey) {
-            _discardEditing();
-          }
           if (pending != null) {
             _pendingEdits[newKey] = pending;
           }
-          widget.onChangedMetadata();
+          widget.onChangedMetadata({widget.fieldKey, newKey});
         }
         break;
       case EntryAction.passwordGenerator:
@@ -1586,12 +1604,7 @@ class _EntryFieldState extends State<EntryField>
         final storedText =
             widget.entry.getString(widget.fieldKey)?.getText() ??
             CharConstants.empty;
-        final String? pending;
-        if (_isValueObscured) {
-          pending = _pendingText;
-        } else {
-          pending = _controller.text == storedText ? null : _controller.text;
-        }
+        final pending = _unsavedEdit;
         setState(() {
           _fieldValue = _isProtected
               ? PlainValue(storedText)
@@ -1612,9 +1625,9 @@ class _EntryFieldState extends State<EntryField>
         }
         break;
       case EntryAction.delete:
+        _pendingText = null;
         widget.entry.removeString(widget.fieldKey);
-        _discardEditing();
-        widget.onChangedMetadata();
+        widget.onChangedMetadata({widget.fieldKey});
         break;
       case EntryAction.show:
         FullScreenHud.show(context, (context) {
