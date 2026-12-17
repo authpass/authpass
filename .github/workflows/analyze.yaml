@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - name: ci-install-deps
@@ -43,12 +43,12 @@ jobs:
 #          path: './annotations_first_50.json'
 #          #input: './annotations_first_50.json'
 #          title: 'String Literals (total: ${{ steps.analyse.outputs.total_annotations }})'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: annotations_github
           path: ./annotations_github.json
       - name: Upload typing results
-        uses: kibalabs/github-action-create-annotations@main
+        uses: kibalabs/github-action-create-annotations@v1
         if: ${{ github.head_ref == '' }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
