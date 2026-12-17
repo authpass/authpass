@@ -24,7 +24,16 @@ jobs:
           - ${{ contains(github.ref, 'stable') || startsWith(github.ref, 'refs/heads/v') }}
         isMain:
           - ${{ contains(github.ref, 'main') }}
+        isStable:
+          - ${{ contains(github.ref, 'stable') }}
         exclude:
+          # A release's Play build is made and uploaded by the laptop, as
+          # `tool/train.sh internal`'s `play` step, so a `stable` push leaves
+          # it out rather than uploading the same build number a second time.
+          # `playstoredev` stays: it is a different app, and its upload is the
+          # one that writes the release's `uploaded/` tag.
+          - isStable: true
+            flavor: playstore
           - shouldRelease: false
             flavor: amazon
           - shouldRelease: false
