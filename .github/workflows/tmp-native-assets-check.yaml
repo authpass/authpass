@@ -1,0 +1,93 @@
+# TEMPORARY — proves _tools/check_native_assets.sh on real runners. Remove
+# before the pull request is ready. No secrets, no build number claimed
+# (FORCE_BUILDNUMBER), nothing uploaded or published.
+name: tmp native assets check
+
+on:
+  push:
+    branches:
+      - 'claude/native-assets-check'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { flavor: linux, os: ubuntu-22.04, target: linux, cmake: template }
+          - { flavor: linux, os: ubuntu-22.04, target: linux, cmake: pre-503 }
+          - { flavor: windows, os: windows-2022, target: windows, cmake: template }
+          - { flavor: windows, os: windows-2022, target: windows, cmake: pre-503 }
+          - { flavor: msix, os: windows-2022, target: windows, cmake: template }
+
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - run: git config --global core.autocrlf false
+    - uses: actions/checkout@v4
+      with:
+        submodules: true
+        persist-credentials: false
+        fetch-depth: 0
+    - if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang cmake ninja-build file pkg-config git unzip \
+          libgtk-3-dev libx11-dev libsecret-1-dev keybinder-3.0
+    - name: ci-install-deps (no SOPS_AGE_KEY)
+      run: |
+        ./authpass/_tools/ci-install-deps.sh ${{ matrix.target }}
+        ~/deps/flutter/bin/flutter config --enable-${{ matrix.target }}-desktop
+    - name: stand-in for the encrypted production entry point
+      run: echo "export 'development.dart';" > authpass/lib/env/production.dart
+    - name: put back the CMakeLists.txt from before #503
+      if: matrix.cmake == 'pre-503'
+      run: |
+        git checkout dd916efd^ -- authpass/${{ matrix.target }}/CMakeLists.txt
+        git diff --cached --stat
+    - name: release.sh ${{ matrix.flavor }}
+      env:
+        FORCE_BUILDNUMBER: '1'
+      run: |
+        set +e
+        ./authpass/_tools/ci-release.sh ${{ matrix.flavor }} > release.log 2>&1
+        code=$?
+        set -e
+        tail -n 200 release.log
+        echo "release.sh exit ${code}"
+        echo "--- check output"
+        grep -E '^(native asset packaged|ERROR: native library|warning: build/native_assets|The .* release would ship)' release.log || true
+        echo "--- native_assets folder"
+        ls -la authpass/build/native_assets/${{ matrix.target }}/ || true
+        if test "${{ matrix.cmake }}" = template ; then
+          test "${code}" = 0 || { echo "expected the release to pass"; exit 1; }
+          grep -q '^native asset packaged: .*authpass_vault_metadata' release.log \
+            || { echo "check did not run"; exit 1; }
+        else
+          test "${code}" != 0 || { echo "expected the release to fail"; exit 1; }
+          grep -q '^ERROR: native library .*authpass_vault_metadata.* is missing' release.log \
+            || { echo "release failed, but not in the check"; exit 1; }
+        fi
+    - name: empty native_assets folder cannot pass
+      if: matrix.cmake == 'template'
+      working-directory: authpass
+      run: |
+        if test "${{ matrix.target }}" = linux ; then
+          rm build/linux/x64/release/bundle/lib/libauthpass_vault_metadata.so
+        else
+          rm build/windows/x64/runner/Release/authpass_vault_metadata.dll
+        fi
+        rm -rf build/native_assets/${{ matrix.target }}
+        mkdir build/native_assets/${{ matrix.target }}
+        set +e
+        _tools/check_native_assets.sh ${{ matrix.target }}
+        code=$?
+        set -e
+        echo "check exit ${code}"
+        test "${code}" = 1
