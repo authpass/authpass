@@ -297,9 +297,8 @@ case "${flavor}" in
             --dart-define=AUTHPASS_WIN_AUTOUPDATE=false
         git checkout -- pubspec.lock
         $FLT pub run msix:create --version "${version}.0"
-        # Here and not in create_release.sh, which this flavour never calls;
-        # and after msix:create, which packs this same folder and may rebuild
-        # it first.
+        # Here and not in create_release.sh, which this flavour never calls.
+        # msix:create packs this same folder without rebuilding it.
         _tools/check_native_assets.sh windows
 
         outputdir="build/windows/x64/runner/Release"
