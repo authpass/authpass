@@ -284,7 +284,9 @@ cannot choose:
 
 **Deny** is the default button. **Approve** asks for a fresh Touch ID (or
 paired Apple Watch) check, with no password fallback, because an agent with
-screen control can click a button but cannot produce a fingerprint.
+screen control can click a button but cannot produce a fingerprint. When
+Touch ID is unavailable, the request goes to your paired phone instead
+(design.md, P22).
 **Deny and block for 15 minutes** ends a prompt storm. Only one request per
 agent is pending at a time; any other gets `busy`.
 

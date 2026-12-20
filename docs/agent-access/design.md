@@ -296,9 +296,9 @@ dialog, even when it is labelled as untrusted.
 - **Approve** requires a fresh biometric check, with no password fallback
   (Apple's biometrics-only policy, or the paired Apple Watch). An agent with
   screen control can click a button, but it cannot produce a fingerprint. On
-  lockout, after an injury, or on a device without biometrics, agent access
-  is `unavailable`. That is intended; whether per-request fills should get a
-  delayed passcode fallback is P22.
+  lockout, after an injury, or on a Mac without biometrics, the request goes
+  to your paired phone instead; without one, agent access is `unavailable`
+  (P22).
 - **Deny and block for 15 minutes** ends a prompt storm.
 - One pending request per agent; others get `busy`.
 - **An approval is used once, and checked again right before release**:
@@ -537,8 +537,9 @@ release, approved each time.
   TOTP) and fill each as its page appears: same tab, origin and entry, within
   two minutes. That fills nothing you did not approve, but it does fill a
   password without a second look at the later page.
-- **P4. Approver.** Should Mode A also accept approval from the phone, or only
-  Touch ID on the Mac?
+- **P4. Approver.** Should Mode A also accept approval from the phone when
+  Touch ID works, or only Touch ID on the Mac? (When Touch ID is unavailable,
+  the phone is the fallback; see P22.)
 - **P5. Audit log.** Persisted (proposed), or in memory per app run?
 - **P6. Policy storage.** App data per device (proposed), or synced in the
   KDBX file?
@@ -606,13 +607,19 @@ release, approved each time.
     entry marked "handed to the agent".
   - This reverses one of the changes made to the agent-access proposal: the
     design no longer promises that no TOTP code ever reaches a model.
-- **P22. Approval without biometrics.** Fresh biometrics with no fallback
-  makes agent access unavailable on lockout, after an injury, on a Mac
-  without Touch ID, and wherever Android's biometrics are weak. Proposed: keep
-  it that way for direct release and for creating any setting or grant. For
-  per-request fills only, allow the device passcode after a delay (say 30 s,
-  shown as a countdown), long enough that the prompt cannot be rushed. Agree,
-  or biometrics only everywhere?
+- **P22. Approval without biometrics on the Mac. Decided 2026-12-20: the
+  paired phone is the fallback, never the Mac's password.** A fingerprint
+  proves you are present; a password only proves someone knows it, and an
+  agent may (a file or script it can read, a setup given it for admin tasks).
+  A delay before a password fallback was considered and dropped: an agent
+  that knows the password simply waits it out.
+  - When Touch ID is locked out, missing or unusable, a Mode A request goes to
+    your paired phone instead, where you approve with the phone's own
+    biometrics or passcode. The agent does not control the phone, so this
+    still proves you are there.
+  - Without biometrics on the Mac and without a paired phone, agent access is
+    `unavailable`.
+  - Creating a setting or grant in AuthPass's UI follows the same rule.
 - **P18. Session approval.** The agent-access proposal had "approve for 10
   minutes". It could come back as a short-lived standing grant created from
   the approval prompt, rather than in settings. It would be TOTP only, for a
