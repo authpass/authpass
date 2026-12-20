@@ -74,6 +74,23 @@ degraded.** That includes claimed-origin requests, which also need a certified
 channel to receive the code. A platform without one gets nothing from Mode B
 until it builds one (S3, P11).
 
+### Which agents could use it
+
+Once built, as of 2026-12:
+
+- **Claude: yes, through Mode A**, when Claude in Chrome drives your own Chrome
+  on the Mac where AuthPass and its extension run. The agent session has to be
+  able to call the local MCP bridge: Claude Code with Claude in Chrome
+  attached can. Whether the chat panel inside Chrome can is unverified.
+  - The Claude desktop app's built-in browser cannot take an extension, so it
+    is out.
+  - Claude in Chrome can always script the page, so the page-script residual
+    applies in full (P12).
+- **Muse: no.** Muse drives its own cloud or in-app browser, not a Chrome
+  beside AuthPass, so Mode A cannot reach it. By Muse's own review it has no
+  certified fill channel yet, so Mode B is unavailable there too (S3). Its
+  built-in saved-login filling uses its own credential store, not AuthPass.
+
 ## Non-goals
 
 - Exporting the vault or decrypted entries to an agent.
