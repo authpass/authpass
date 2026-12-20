@@ -1,0 +1,415 @@
+# Agent access, Mode A — trusted fill
+
+Status: proposal, 2026-11-21, revised 2026-12-20. **Awaiting owner review; no
+code yet.**
+
+This is the preferred mode. Agent identities, policies, standing grants, the
+response contract, the shared threat model and every open question live in
+[design.md](design.md). This doc covers what is specific to filling through
+AuthPass's own browser extension.
+
+## Goal
+
+Let an AI agent driving a browser ask AuthPass to log it into a site, without
+the agent ever handling a secret. The agent asks; the owner approves each fill
+in AuthPass (or, for TOTP only, has created a standing grant); AuthPass
+writes the values into the page; the agent is told only whether the fill
+happened and which fields were filled.
+
+## What it guarantees, and what it does not
+
+1. **No secret value in any AuthPass message or tool result.** This one is
+   unconditional: nothing AuthPass, the bridge or the extension sends towards
+   the agent carries a password or TOTP value, whether masked, partial, hashed
+   or as a length. Whether the value later reaches the transcript through the
+   page is guarantee 3.
+2. **No fill into a site other than the entry's.** This holds against an agent
+   confined to browser tools and MCP. Against an agent that also has an
+   unsandboxed shell running as the owner, it does not hold, and only the Touch
+   ID prompt stands in the way (see *Same-user shell*). The precondition is a
+   sandboxed agent shell.
+3. **Not guaranteed: the agent never sees the value.** Once a password is in
+   the right page, an agent that can run script in that page can read
+   `input.value`, and Claude in Chrome always can (`javascript_tool`). This
+   design prevents accidental exposure and wrong-site fills. It does not
+   contain a prompt-injected agent that wants the password of the site it is
+   on. A TOTP field is plain text, so even a screenshot shows the code; that
+   is why a TOTP fill submits before the tool returns. Requirement 1 is
+   therefore met only for agents without page-script tools, and only mostly
+   for screenshot-capable ones (design.md, P12).
+
+## Tool
+
+One MCP tool in v1:
+
+`request_credential_fill(origin, fields)`
+
+- `origin`: what the agent believes the page is, e.g. `https://github.com`.
+  It **selects a tab and nothing else**.
+- `fields`: a non-empty subset of `username`, `password`, `totp`.
+
+Result: `status` is one of `filled`, `not_filled`, `origin_mismatch`,
+`no_fields_found`, `unavailable` (app locked, browser not paired, feature off)
+or `busy`. `filled` lists the field kinds actually written, and `valid_until`
+accompanies a filled TOTP code. The result never names the entry. The MCP
+bridge connects as a paired agent (design.md, *Agent identities*).
+
+Denied, timed out and no matching entry all return the same `not_filled`. A
+no-match request is held back by a randomised delay and holds the pending slot
+meanwhile, so the result itself does not reveal whether an account exists
+(design.md, *What the agent is told*). In Mode A the page and the screen can,
+as the threat model says. It is recorded in the audit log rather than
+announced on screen, where an agent with screen access could see it.
+
+**No `list_entries_for_origin`.** The agent drives the browser, so "the
+origin of an open tab" is any origin it likes. A list bound to the tab's
+origin would still let it loop over domains and collect the owner's accounts
+and usernames without one prompt. Usernames are personal data rather than
+secrets, and the agent sees a filled username field on screen anyway, so the
+harm is enumeration across sites, not any single username. When several entries
+match, the owner picks in the approval prompt instead.
+
+## What AuthPass already has
+
+| Path | Where | Reaches a desktop browser the agent drives? |
+|---|---|---|
+| Android `AutofillService` (`deps/autofill_service`) | Android | no |
+| iOS credential provider (`ios/AuthPassAutofill`, `autofill_module`) | iOS Safari / apps | no |
+| macOS credential provider | planned, [autofill plan](../autofill/plan.md) phase 5 | Safari and AppKit apps only, not Chrome; not built |
+| Browser extension | none | — |
+
+There is **no browser extension and no IPC** today. The autofill plan already
+names the missing piece: "Chrome/Firefox on macOS (needs a WebExtension +
+native messaging — separate project)". This design is the first slice of that
+project, an extension that fills on request and has no popup UI of its own yet.
+
+Reused:
+
+- **`CredentialMatcher`** (`autofill_shared/`), the eTLD+1 matcher with the
+  vendored public suffix list and `KP2A_URL*` urls, already shared by Android
+  and iOS. It ignores scheme and port, so the agent path adds its own checks:
+  https only, the port must match (an entry without a port matches only 443),
+  and no `localhost` or IP-literal origins. It also strips `www.`, so the
+  agent path compares raw hosts for its exact-host default.
+  Agent fills match the exact host by default (design.md, *What an agent may
+  ask for*).
+- **`KdbxBloc.openedFilesChanged`**: only open databases are searched, and a
+  locked app answers `unavailable`. A database's existing `autofillEnabled`
+  switch defaults to **on**, so agent access has its own per-database opt-in,
+  defaulting off (design.md).
+- **TOTP**: the code is generated today inside widget state in
+  `ui/screens/entry_details.dart` (`OTP.generateTOTPCodeString`, plus parsing of
+  the legacy `TOTP Seed`/`TOTP Settings` fields). `OtpAuth` only holds the
+  parameters. That logic moves into a shared utility both callers use.
+- **Biometrics** for the approval, through `biometric_storage` or a new
+  `local_auth` dependency (an implementation choice).
+
+## Where the extension fits beyond agent fills
+
+The Chrome extension and its native-messaging link are the piece AuthPass
+is missing on the desktop for its own sake, not only for agents.
+
+**Passwords.** The planned macOS credential provider fills passwords in Safari
+and in native apps that tag their login fields, nowhere else. Chrome, Edge,
+Brave, Arc and Firefox draw their own autofill menu and never ask the system
+provider ([research](../autofill/research.md)). A browser extension is the only
+way to get passwords into Chrome, on any OS.
+
+**Passkeys.** A passkey is not filled into a field. The site calls WebAuthn,
+and the browser hands the request to an authenticator. There are two routes:
+
+1. **Through macOS.** Chrome on macOS already uses Apple's system API, which
+   is how it offers iCloud Keychain passkeys. Apple has said third-party
+   provider extensions are served to Chrome and Firefox through that prompt
+   too ([Mondello, 2023](https://hachyderm.io/@rmondello/110509448037547578)).
+   If that holds, one macOS provider extension that declares passkey support
+   covers Safari *and* Chrome.
+   - **Unconfirmed.** Google's docs name only Google Password Manager and
+     iCloud Keychain on macOS
+     ([Google](https://developers.google.com/identity/passkeys/supported-environments)).
+     Reports that third-party managers work in Chrome on macOS do not
+     separate the system route from those vendors' own browser extensions.
+   - **How to settle it:** turn on an existing provider in macOS settings,
+     disable its browser extension, and try webauthn.io in Chrome.
+2. **Through the extension.** It takes over `navigator.credentials.create/get`
+   in the page and answers from the vault through native messaging, the way
+   KeePassXC does. This works on macOS, Windows and Linux; Linux has no system
+   passkey API at all. The cost is that the extension must do the check the
+   browser normally does: it validates the relying-party id against the
+   browser-reported origin itself, a check that is security-critical and
+   easy to get wrong.
+
+**The same socket can serve macOS autofill.** The autofill plan names IPC to
+the running app as an optional fast path for its phase 5 macOS extension. The
+research behind it also notes that a FlutterEngine cannot boot in a macOS
+`.appex` ([flutter#124755](https://github.com/flutter/flutter/issues/124755)),
+which may turn that option into a necessity. Either way, the app-side socket
+proposed below can serve that extension, the browser extension and the MCP
+bridge alike.
+
+The passkey authenticator core stays in shared Dart, over the `KPEX_PASSKEY_*`
+fields ([plan](../autofill/plan.md), "Later — passkeys"), whichever transport
+delivers the request.
+
+Likely split:
+
+- **macOS provider extension:** passwords in Safari and native apps; passkeys
+  in Safari, plus Chrome if route 1 is confirmed.
+- **Browser extension:** passwords in Chrome on every desktop OS, passkeys
+  wherever the system route does not reach, and agent fills.
+
+So the extension's design should not treat agent fills as its only client. In
+v1 it fills only on request, but its native-messaging protocol and pairing are
+the ones a human-facing fill UI and WebAuthn handling will reuse.
+[autofill-and-save.md](autofill-and-save.md) covers that reuse:
+
+- human autofill in Chrome;
+- saving logins back from Chrome and macOS;
+- an agent creating a login without seeing its password;
+- the new risks that writing to the vault brings.
+
+## Architecture
+
+```
+Claude Code ──stdio MCP──▶ authpass-bridge --mcp ──────────┐
+                                                           │ Unix socket
+Chrome ext ──native messaging──▶ authpass-bridge --native-host ─┤ (app group)
+                                                           ▼
+                                        AuthPass (running, unlocked)
+                                        matcher · approval prompt · vault
+```
+
+- **`authpass-bridge`** is one small Dart AOT binary inside the app bundle,
+  with two modes. `--mcp` is the stdio MCP server that Claude Code launches
+  (`package:dart_mcp`). `--native-host` is what Chrome launches. Both only
+  relay; neither opens a vault.
+- **The running app** holds the only decrypted vault, listens on a Unix
+  socket in its app-group container, shows the prompt, and decides everything.
+- **The extension** (MV3, Chrome first) reports origins from the browser's
+  own APIs, finds fields, and writes values into the page.
+
+Values go app → native host → extension → page. They never pass through the
+process the agent launched.
+
+### Transport: why a stdio shim plus the running app
+
+- **Not a self-contained stdio server that opens the vault.** That would put
+  master-password entry and decrypted secrets into a process the agent spawned,
+  and duplicate unlock and quick unlock.
+- **Not an HTTP MCP endpoint in the app.** A localhost listener is reachable by
+  every web page (DNS rebinding, CSRF). It needs a bearer token stored in a
+  config file the agent can read. The release macOS build also has no
+  `network.server` entitlement.
+- **A Unix socket behind a shim** has no network exposure and fits how MCP
+  clients are configured (`command` + `args`). It is also the "IPC to the
+  running app" that the macOS autofill plan wants later.
+
+### One fill, end to end
+
+1. Agent calls `request_credential_fill(origin, fields)`.
+2. App asks the paired extension for a tab whose **browser-reported**
+   top-level origin (`chrome.tabs`) equals `origin`. It takes the active one, or
+   else the most recently used. If no tab matches, the result is
+   `origin_mismatch`.
+3. Extension enumerates frames (`chrome.webNavigation.getAllFrames`, giving
+   each frame's url and `documentId`) and finds fillable fields by
+   `autocomplete` (`username`, `email`, `current-password`, `one-time-code`)
+   and by `type=password`. It skips frames with an opaque origin (`about:blank`,
+   `data:`, `blob:`, sandboxed), hidden fields, and non-https pages. The report
+   is signed and carries the app's nonce for this request.
+4. App matches **each candidate frame's own origin** against the open,
+   opted-in databases. A frame that matches no entry is not filled. If nothing
+   matches, the result is `not_filled` (delayed, as above) and **no prompt is
+   shown**, so lookalike domains stop here. The extension also refuses a
+   field whose form posts to a different origin than its frame, because the
+   agent can steer the browser to user-hosted pages on the entry's own host,
+   and no human is judging the page.
+5. App shows the approval prompt. The extension outlines the target fields so
+   the owner can see where the fill will land. The page, and an agent that
+   takes screenshots, can see the outline too, so in Mode A a prompt is not
+   hidden from the agent (see the enumeration row below).
+6. Deny, Esc or 60 s returns `not_filled`. Approve requires Touch ID.
+7. Only now does the app read the values. It encrypts them to the paired
+   extension and sends them.
+8. Extension fills via `chrome.scripting.executeScript` with
+   `target: {tabId, documentIds: [...]}` (documentIds only; the API forbids
+   combining them with `frameIds`). A navigation since step 3 invalidates the
+   documentId, so the fill fails closed. The injected function re-checks
+   `location.origin`, sets values with the native setter plus `input`/`change`
+   events, and drops its references. A TOTP code is submitted in the same
+   step, before the tool returns. The field is plain text, so it must be gone
+   before the agent's next screenshot.
+9. The agent gets `{status: filled, filled: [...]}`, plus `valid_until` for a
+   TOTP code.
+
+Two-step logins (a username page, then a password page) are two requests and
+two approvals (design.md, P3).
+
+### The approval prompt
+
+A modal AuthPass window, brought to the front, shows only things the agent
+cannot choose:
+
+- the frame's origin as the browser reports it, with the scheme, the host in
+  **punycode** for IDNs, and the top-level origin too when it differs;
+- the matched entry's title, username and database, with a picker when several
+  match;
+- the fields to be filled;
+- "Requested by *agent*", using the name you gave it at pairing, and no free
+  text from the agent, since an agent-supplied "reason" would be attacker copy
+  inside a trusted dialog.
+
+**Deny** is the default button. **Approve** asks for Touch ID, with the
+device passcode as fallback (on a Mac, the account password), because an agent
+with screen control can click a button but cannot produce a fingerprint.
+**Deny and block for 15 minutes** ends a prompt storm. Only one request per
+agent is pending at a time; any other gets `busy`.
+
+### Pairing the extension
+
+- Pairing is **started from the AuthPass UI only**, never by a connecting
+  client.
+- The extension generates a keypair. Both sides display a short code
+  **derived from both public keys** (a SAS), so an intercepted exchange shows
+  a different code. The owner confirms with Touch ID.
+- After that, origin reports are signed and bound to the request's nonce, and
+  fill payloads are encrypted to the extension's key. The native host only
+  relays ciphertext. This follows the KeePassXC-Browser association model.
+
+The pairing key sits in the Chrome profile. WebCrypto's "non-extractable" flag
+limits the API, not the disk, so the key is only as safe as the profile
+directory. That is one reason for the sandbox precondition below.
+
+### Enabling it
+
+Off by default: a Preferences switch, "Allow AI agents to request fills",
+plus the per-database opt-in. Requests, including no-match probes, go to the
+audit log in design.md.
+
+Standing grants follow design.md: TOTP only, created only in AuthPass's UI.
+The extension's signed origin report makes every Mode A origin verified, so a
+grant is possible here. It also removes the Touch ID prompt, the last defence
+against an unsandboxed shell. Mode A standing grants therefore wait for spike
+S2, and are offered only once you confirm the agent sandbox is in place (P10).
+
+## Threat model
+
+Assets: the secret values (password, TOTP seed and codes), and the list of
+sites the owner has accounts at.
+
+### Prompt-injected agent, browser tools and MCP only
+
+| Attack | Defence |
+|---|---|
+| Fill the github.com password into `evil.example` | The frame's browser-reported origin is matched, and `evil.example` matches nothing, so no prompt appears |
+| `origin: https://github.com` while the tab is on evil | The string only selects a tab, and the tab must really be at that origin |
+| Navigate away between approval and fill | The fill targets the approved documentId, and the injected code re-checks the origin |
+| Serve its own login page on `localhost` | localhost and IP origins are refused |
+| Fill into a same-site frame the entry was not matched for | Each frame is matched on its own origin |
+| Click Approve via screen control | Approve needs Touch ID |
+| Probe which accounts exist | **Weak in Mode A.** No list tool, and one status for denial and no match. But the field outline, the prompt taking focus, and a 60 s timeout against a short delay all tell an agent that sees the page or screen whether an entry matched. What remains is rate limits, deny-and-block, and the audit log showing the probes |
+| Prompt storm | One pending request, Deny by default, deny-and-block, feature off by default |
+| Social-engineer the prompt | No agent text in the prompt; punycode origins |
+| Create or extend a standing grant | Not possible through MCP |
+| **Read the value from the page after the fill** | **Not defended**, see guarantee 3. A listener planted before the fill reads `.value` synchronously, so neither auto-submit nor clearing on `type` change helps |
+
+### Same-user shell
+
+An agent with an unsandboxed shell running as the owner can do all of the
+following:
+
+- read the pairing key from the Chrome profile's IndexedDB (no TCC prompt),
+  run the bundled `authpass-bridge --native-host` itself, and send a signed
+  report claiming github.com;
+- relaunch Chrome with `--host-resolver-rules` and
+  `--ignore-certificate-errors`, so that `chrome.tabs` truthfully reports
+  `https://github.com` for a page the agent serves;
+- rewrite the native-messaging host manifest and sit in the middle;
+- edit an unpacked extension's files.
+
+The prompt would then look genuine, and the owner's Touch ID would release the
+secret to the agent. No local userspace scheme fixes this. The design therefore
+**requires the agent's shell to be sandboxed**:
+
+- no reads of the Chrome profile;
+- no writes to `NativeMessagingHosts/`;
+- no connecting to the AuthPass socket;
+- no running `authpass-bridge` from the shell (Claude Code itself launches
+  `--mcp` as an MCP server, outside the shell), and no relaunching Chrome.
+
+Claude Code's sandbox looks like the natural tool for this (design.md, spike
+S2).
+
+### Malicious page
+
+A malicious page at an origin other than the entry's gets nothing: no match
+and no prompt. A page *at* the entry's origin is trusted with that credential,
+as with any password manager. User content under a shared parent is kept apart
+by the private section of the public suffix list (`github.io`).
+
+User content on the entry's *own* host is different: a site that serves
+user-uploaded HTML from its login host. A human would not log in there, but
+the agent can steer the browser to it. The extension therefore refuses a field
+whose form action posts to another origin. A per-entry path prefix (fill only
+under `/login`) is an optional further check.
+
+### Spoofed origin
+
+- **Agent string**: selects a tab, never matched.
+- **`history.pushState`**: cannot change the origin.
+- **Content script lying about `location`**: origins come from
+  `chrome.tabs`/`webNavigation`, not the page.
+- **IDN homographs**: shown in punycode, and they match no stored url.
+- **Downgrade**: non-https pages are refused.
+- **eTLD+1 breadth**: an entry for `login.example.com` would match any
+  `*.example.com`. Exact host is therefore the default, and eTLD+1 is a
+  per-policy opt-in.
+- **DNS or TLS spoofing through Chrome flags**: needs the shell, see above.
+
+**Out of scope**: malware that is not the agent but runs as the owner, a
+compromised browser, and a compromised extension-store account.
+
+## Packaging and code layout (when approved)
+
+- `authpass_bridge/`: a new top-level Dart package like `autofill_shared/`,
+  built into `AuthPass.app/Contents/MacOS/authpass-bridge`.
+- `browser_extension/`: the MV3 extension.
+- `authpass/lib/agent_access/`: the shared core from design.md (policies,
+  approval screen as a named route, as `AnalyticsNavigatorObserver` requires,
+  and the audit log) plus Mode A's socket server. Strings go in `app_en.arb`,
+  and a feature-flag getter on `Env` lets F-Droid and web leave the feature
+  out.
+- v1 is macOS + Chrome. Windows, Linux, Firefox and the other Chromium
+  browsers come later.
+
+**The riskiest part is the sandbox, so spike it first.** Both macOS builds
+are sandboxed: the notarized direct download comes out of the same
+`build-macos.sh` run as the App Store build. Writing the host manifest into
+Chrome's directory needs a user-granted folder (a security-scoped bookmark).
+The Chrome-launched helper needs its own sandbox entitlements and an app group
+shared with the app before it can reach the app's socket.
+
+## Open questions
+
+All open questions are in [design.md](design.md#open-questions). Those that
+concern Mode A:
+
+- **P1** the two residuals: page-script reads, and the unsandboxed shell.
+- **P10** whether pairing itself, or only standing grants, waits for your
+  confirmation that the agent sandbox is configured.
+- **P12** whether agents that can script the page or take screenshots may have
+  standing grants at all. Claude in Chrome can always do both.
+- **P3** two-step logins.
+- **P4** approval from the phone as well as the Mac.
+- **P8** Chrome-only v1 and extension distribution. The Claude desktop app's
+  built-in browser pane cannot take an extension, and an unpacked install is
+  editable by a same-user shell.
+- **S1** the macOS sandbox, **S2** the agent sandbox, and **S6** Chrome
+  passkeys via macOS.
+
+Settled since the first draft, as defaults proposed in design.md:
+
+- exact-host matching;
+- a per-database opt-in, off by default;
+- biometrics on every approval;
+- no list tool, and no entry named in any result.
