@@ -1,0 +1,335 @@
+# Agent access, Mode B — remote TOTP release to a fill channel
+
+Status: proposal, 2026-12-20. **Awaiting owner review; no code yet.**
+Shared policy, approval, standing grants and the main threat model are in
+[design.md](design.md). This doc covers only what is specific to Mode B.
+
+Derived from the agent-access protocol proposal of 2026-12-19. Two things
+changed:
+
+- the value goes to a fill channel, not to the agent;
+- standing grants require a verified origin.
+
+## When Mode B applies
+
+The agent does not run beside a desktop AuthPass with the Chrome extension.
+Examples: a cloud agent, or an agent platform's own in-app browser. Mode A
+cannot reach those, so the only alternative is no help at all.
+
+Mode B exists on a platform only if that platform provides a **remote fill
+channel**: a browser-runtime component, outside the model, that can do all of
+the following:
+
+1. hold a key pair paired with AuthPass, **vouched for by a certificate from
+   an issuer pinned in AuthPass** (design.md, P11). Without that, AuthPass
+   cannot tell the platform's component from a key the agent generated in its
+   own shell;
+2. bind a fill to the document it was prepared on, and refuse if that document
+   is gone;
+3. decrypt a released code and type it into that document without passing it
+   to the model, its logs or its transcript;
+4. submit the form, then tell the agent only whether it filled.
+
+Optionally, it can also:
+
+5. sign what page it is on (origin, frame and document), which makes the
+   origin **verified**.
+
+Without (1)–(4), **Mode B does not exist on that platform**: every request is
+`unavailable`, including claimed-origin ones. There is no interim path that
+hands the code to anything else. Without (5), every request is a
+claimed-origin request: approved each time and never standing. Whether any
+agent platform offers this today is spike S3; as of this writing, the first
+platform asked does not expose such a component.
+
+**Minimum fill-channel contract.** A channel finds the target the way Mode A's
+extension does (mode-a-trusted-fill.md, *One fill, end to end*, steps 3 and 8),
+so that no platform invents a weaker version:
+
+- the active tab, and the frame holding the field, by the browser's own
+  origin, never the page's say-so;
+- fields by `autocomplete="one-time-code"`, with a row of single-digit inputs
+  treated as one logical field;
+- no fill into a form posting to another origin, and https only;
+- one request per page, so a two-step login is two requests.
+
+## Actors
+
+- **Owner**: approves on their phone (or the desktop app).
+- **AuthPass device**: holds the unlocked vault (or a device-key seed copy,
+  level 2), evaluates policy, computes the TOTP code and encrypts it.
+- **Agent**: asks for a fill and gets a status back.
+- **Remote fill channel**: the platform component described above.
+- **Relay**: AuthPass Cloud, optional. It routes ciphertext and sends a
+  content-free push, and is trusted with no value and no entry, origin or field
+  metadata.
+
+## Pairing
+
+Agent and fill channel are paired separately, each from its own QR code. A
+single code carrying both would let an agent present a "channel" it made
+itself.
+
+1. The client (agent or channel) generates an Ed25519 key pair, its private key
+   kept in the platform's secure store, and a one-time 32-byte pairing secret.
+2. It shows a QR code carrying:
+   - the protocol version;
+   - the proposed name;
+   - the public key;
+   - the role (`agent` or `fill-channel`);
+   - the pairing secret;
+   - an expiry.
+
+   A fill channel adds its certificate chain and whether it attests origins.
+
+   The QR code travels through the phone's camera, never through the relay. A
+   deep link with the same content is honoured only while AuthPass's pairing
+   screen is open.
+3. You scan it in AuthPass's pairing screen, confirm or replace the name, and
+   confirm with biometrics. A fill channel whose certificate does not chain to
+   a pinned issuer is refused here.
+4. AuthPass replies through the relay with its device keys: an Ed25519
+   signing key and an X25519 key that requests are encrypted to. The reply is
+   **MACed with the pairing secret over the whole transcript**: both sides'
+   public keys, role, version and mailbox id. The client accepts only a reply
+   whose MAC checks, so a relay that swaps keys is caught.
+5. The secret is discarded once used or expired. AuthPass records, for a
+   channel, whether it attests.
+
+**The pairing secret is only secret while the QR code is.** If an agent or
+channel shows its code in a browser tab or chat the model can screenshot, the
+model sees the secret too. It could then forge AuthPass's pairing reply to
+the channel, and later its "release" responses. Two rules:
+
+- **The surface**: pairing codes are shown only on surfaces outside the
+  model's view: the platform's settings UI, not the agent's browser or chat.
+  This is part of the S3 contract.
+- **A second check**: both sides also show a short code derived from the whole
+  transcript, which you compare before confirming. The pairing holds even if
+  the QR code leaked.
+
+**Channel keys and certificates:**
+
+- Each channel key belongs to **one runtime instance or one user**, never one
+  key for a whole platform. One compromise must not reach every AuthPass user
+  who paired that platform.
+- Certificates are short-lived (proposed: at most 30 days), renewed on the
+  same key, and checked against the issuer's revocation list on each pairing
+  and renewal.
+- A platform that rotates the instance key re-pairs; a renewed certificate on
+  the same key does not.
+- A certificate may carry the runtime component's code version. AuthPass logs
+  it and may refuse versions the issuer has withdrawn.
+
+## Request flow
+
+1. **The agent asks its fill channel to prepare a TOTP fill.** The channel
+   picks the target document itself, generates the `requestId` and the
+   `nonce` (never the agent), and signs:
+
+   ```json
+   {
+     "requestId": "uuid",
+     "nonce": "base64url-32-bytes",
+     "agentId": "paired-agent-id",
+     "field": "totp",
+     "attested": true,
+     "origin": "https://accounts.google.com",
+     "frameOrigin": "https://accounts.google.com",
+     "documentRef": "runtime-specific opaque id",
+     "fillKey": "base64url-x25519-ephemeral-public-key",
+     "issuedAt": "...",
+     "expiresAt": "... (at most 3 min after issuedAt)"
+   }
+   ```
+
+   Three minutes have to cover the push, unlocking the phone, biometrics and
+   waiting for the next TOTP step. The binding that matters at fill time is
+   `documentRef`, not the clock.
+
+   A channel that cannot attest pages sends `attested: false` and no `origin`.
+   It still names `documentRef`; without one, the platform has no Mode B.
+
+2. **The agent sends the request**, signed with its own key:
+   - `version`;
+   - `requestId`, which must equal the attestation's;
+   - `agentId`;
+   - `field: "totp"`;
+   - the claimed `origin`, only when the attestation is unattested;
+   - the channel's signed attestation, unchanged.
+
+   It contains no key of the agent's: the agent never receives anything it
+   could decrypt. It contains no `purpose` either (see design.md).
+
+   The signed request is encrypted to the AuthPass device and wrapped in an
+   outer envelope `{mailboxId, expiresAt, ciphertext}`, padded to a fixed
+   size.
+
+3. **The relay routes it.** It reads only the outer envelope, checks expiry
+   and size, rate-limits, and sends a push reading only "AuthPass approval
+   requested".
+
+4. **AuthPass evaluates.** It checks:
+   - the agent's and the channel's signatures;
+   - that `attestation.requestId` and `attestation.agentId` equal the
+     request's, and that `field` matches;
+   - that the attestation is unexpired, at most 3 min long, and its nonce is
+     not in the replay cache;
+   - that neither the agent nor the channel is revoked, and that the policy
+     allows this channel;
+   - that a channel recorded as attesting did attest. An unattested request
+     from it is `not_filled`, so it cannot be downgraded into the
+     claimed-origin path.
+
+   It then matches against the attested **`frameOrigin`**, the frame the code
+   will go into, as Mode A does. Without an attestation it matches the claimed
+   origin, marked as claimed (kept by decision, design.md P20).
+   Then comes the prompt (design.md), with a picker when several entries
+   match, or a standing grant, for a verified frame origin only.
+
+5. **AuthPass answers every request**, approved or not, with a fixed-size
+   response encrypted to `fillKey` (HPKE, RFC 9180). The HPKE `info` binds
+   `requestId`, `nonce`, the channel id and the agent id. This hides the
+   outcome from the relay by size and by whether an answer came. Timing, such
+   as a quick denial against a slow approval, still leaks it.
+   - Plaintext:
+     - approved: `{requestId, documentRef, outcome: "release", value,
+       validUntil}`;
+     - otherwise: `{requestId, outcome: "not_filled"}`.
+   - Authenticity: either HPKE's authenticated mode with the device key, or the
+     device signs the **ciphertext** together with `requestId` and
+     `documentRef`. **Never a signature over the plaintext** outside the
+     encryption: a six-digit code would fall to a brute force of a million
+     guesses against it.
+   - If the current time step has under ~5 s left, AuthPass waits for the next
+     one.
+   - The relay deletes the ciphertext on delivery or expiry.
+
+6. **The fill channel**:
+   - verifies the response;
+   - checks that `requestId` is one it issued and has not used;
+   - checks that `documentRef` is still the loaded document, and fails closed
+     otherwise;
+   - fills the field and submits the form;
+   - checks the request's deadline, the code's `validUntil` and whether the
+     request was cancelled, and fills nothing if any of them fails;
+   - discards the code and its ephemeral key;
+   - only then reports to the agent.
+
+   **When revocation stops working.** AuthPass checks revocation right before
+   it sends a response. Once a response has left, revoking the agent, channel
+   or grant cannot recall it; only the deadline, the code's validity and
+   single use limit it. A compromised relay can delay or drop a lost-device
+   mailbox disable, so that remedy relies on the relay being honest.
+
+7. **The agent gets** `{status: "filled", filled: ["totp"], valid_until}`, or
+   `not_filled`, `unavailable` or `busy`, as in design.md.
+
+The model-facing tool:
+
+```text
+request_totp_fill(origin) -> { status, filled, valid_until }
+```
+
+There is no value, no entry reference and no listing.
+
+## Relay endpoints
+
+```text
+POST /agent-access/v1/mailboxes/{mailboxId}/requests
+GET  /agent-access/v1/requests/{requestId}          (fill channel polls for its response)
+POST /agent-access/v1/requests/{requestId}/response
+POST /agent-access/v1/requests/{requestId}/cancel   (signed by the requesting agent)
+POST /agent-access/v1/mailboxes/{mailboxId}/disable (authenticated by the owner's AuthPass Cloud account)
+```
+
+Disabling a mailbox is how another client cuts off a lost device (design.md,
+*Device loss*). It relies on the relay for availability only.
+
+Still to specify, before any implementation:
+
+- how a response is correlated with its request: the outer envelope carries
+  no `requestId`, so the relay needs a routing id that reveals nothing, and
+  the pairing reply needs a defined return route;
+- authenticated polling, cancellation, duplicate delivery, and the terminal
+  states of a request;
+- the fixed-size answer is promised only for well-formed requests that reach
+  an available device. Padding hides size, not timing.
+
+The security protocol does not depend on the transport. The relay could be
+HTTPS polling, a WebSocket or a self-hosted relay (P7).
+
+## Mode B threats
+
+The shared table in design.md applies. In addition:
+
+- **Real-time phishing on a claimed origin.** The agent sits on a fake login
+  page and claims `accounts.google.com`. The prompt says "not verified", but if
+  you approve anyway, the channel fills the fake page, which forwards the code
+  to Google within its 30 seconds. The design limits this to approved requests
+  for TOTP only, which is why a claimed origin never gets a standing grant.
+- **The platform is in the trusted base.** Its runtime attests the page and
+  receives the code. A compromised or dishonest platform can lie about the
+  origin, or hand the code to the model, and AuthPass cannot detect either.
+  The limits are TOTP only, per-channel revocation, rate limits and the audit
+  log.
+- **A self-made channel.** An agent that generates a "channel" key in its own
+  shell could attest any origin and decrypt every code itself. Channels must
+  present a certificate from a pinned issuer and are never paired from an
+  agent's QR code. Mode B is only as strong as that pin list.
+- **Attestation downgrade.** Whether a channel attests is recorded at pairing,
+  and its unattested requests are rejected.
+- **Attestation reuse.** An attestation names its request, agent and field,
+  expires within 3 minutes, and its nonce is single-use. Another agent cannot
+  use it, and neither can a later request.
+- **Relay attacks.**
+  - Key swapping at pairing fails the MAC.
+  - Replay is rejected by the request id, the nonce and the replay cache.
+  - Dropping or delaying ends as `unavailable`.
+  - Fixed-size responses to every request hide the outcome by size; timing
+    still shows it.
+- **Wake-up failure.** A phone that is offline, killed or throttled answers
+  nothing, and the request expires as `unavailable`. There is no fallback to a
+  weaker check, and the agent must not retry in a tight loop.
+- **Several devices.** Each grant names one responder device, so two phones
+  never both release a code or split the audit log.
+
+## Mode B phases
+
+Phase 4 in design.md:
+
+- relay mailboxes, push and mailbox disabling;
+- authenticated pairing of agents, and of certified fill channels;
+- signed requests, attestation checks, and fixed-size HPKE responses to
+  `fillKey`;
+- per-request approval for claimed and verified origins;
+- level-1 standing grants for verified origins.
+
+Level 2 (device-key) is phase 5, after spike S4.
+
+Each of these needs test vectors: canonical encoding, the pairing MAC, the
+signed request, the attestation, and the encrypted response.
+
+**The wire details here are provisional** until one platform has a prototype
+channel (S3): field names, the MAC and padding, and the HPKE parameters. The
+invariants are not provisional:
+
+- nothing decryptable reaches the agent;
+- channels are certified and paired apart from agents;
+- attestations are bound to the request, agent, field and frame;
+- pairing is authenticated;
+- every request gets an answer the relay cannot read the outcome from.
+
+## Changes from the 2026-12-19 proposal
+
+| Then | Now |
+|---|---|
+| `authpass_request_field(...) -> { value }` | `request_totp_fill(origin) -> { status, filled, valid_until }` |
+| Response encrypted to the agent's ephemeral key; the agent "consumes and discards" | Encrypted to the fill channel's key; the agent never holds a decryptable copy |
+| Pairing reply unauthenticated | MACed over the whole transcript with a secret that only travelled through the QR code |
+| Any key could be the response target | Released only to a fill channel certified by a pinned issuer, paired separately from any agent |
+| Standing grant on a matching claimed origin | Standing grants for verified origins only |
+| Agent-supplied `purpose` shown, marked untrusted | No agent text in the prompt; names are owner-assigned |
+| `entryRef` named by the agent | Entries found by matching the origin within policy; no references handed to the agent |
+| Level 3: export the seed to the agent | Dropped; a non-goal |
+| Approve for 10 minutes | Folded into standing grants, which are created only in AuthPass's UI |
