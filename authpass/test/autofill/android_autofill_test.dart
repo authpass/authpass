@@ -50,6 +50,7 @@ void main() {
   void request({
     String? package = 'com.android.chrome',
     bool trusted = true,
+    bool covered = true,
     List<Map<String, String?>> claims = const [site],
   }) {
     messenger.setMockMethodCallHandler(identity, (call) async {
@@ -57,6 +58,7 @@ void main() {
       return {
         'requester': package,
         'trustedBrowser': trusted,
+        'webTargetsCovered': covered,
         'webDomains': claims,
       };
     });
@@ -236,6 +238,31 @@ void main() {
       expect(sent, isEmpty);
     },
   );
+
+  testWidgets('a browser claim cannot cover fields outside its document', (
+    tester,
+  ) async {
+    request(covered: false);
+    add('Account', 'https://login.example.com');
+    add('Other');
+    await picker(tester);
+    expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share once'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('a saved non-default port requires confirmation', (tester) async {
+    request();
+    add('Account', 'https://login.example.com:8443/path');
+    await picker(tester);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(find.text('https://login.example.com:8443'), findsOneWidget);
+    expect(find.text('Share once'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
 
   testWidgets('related host can rank but does not authorize a fill', (
     tester,

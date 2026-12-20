@@ -4,9 +4,11 @@ import android.app.assist.AssistStructure
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.View
 import android.view.autofill.AutofillManager
 import androidx.annotation.RequiresApi
-import design.codeux.autofill_service.AutofillMetadata
+import design.codeux.autofill_service.AutofillInputType
+import design.codeux.autofill_service.WebDomain
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
@@ -36,15 +38,40 @@ class AutofillActivity : MainActivity() {
         val structure = intent.getParcelableExtra<AssistStructure>(
             AutofillManager.EXTRA_ASSIST_STRUCTURE
         ) ?: return null
-        val json = intent.getStringExtra(AutofillMetadata.EXTRA_NAME) ?: return null
-        val metadata = AutofillMetadata.fromJsonString(json)
+        // Inspect the same tree the plugin will fill. Its flattened metadata
+        // loses the relationship between web documents and their fields.
+        val scope = inspectWebScope(
+            roots = (0 until structure.windowNodeCount).asSequence().mapNotNull {
+                structure.getWindowNodeAt(it).rootViewNode
+            },
+            children = { node -> (0 until node.childCount).asSequence().map(node::getChildAt) },
+            website = { node ->
+                node.webDomain?.let { host ->
+                    val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) node.webScheme else null
+                    WebDomain(scheme, host)
+                }
+            },
+            isTarget = ::isFillTarget
+        )
         // idPackage identifies a view resource, not the requesting activity.
         val requester = structure.activityComponent?.packageName
         return mapOf(
             "requester" to requester,
             "trustedBrowser" to (requester != null && isTrustedBrowser(requester)),
-            "webDomains" to metadata.webDomains.map { it.toMap() }
+            "webDomains" to scope.claims.map { it.toMap() },
+            "webTargetsCovered" to scope.coversAllTargets
         )
+    }
+
+    // AutofillServicePlugin fills focused nodes as well as every field
+    // matched by AssistStructureParser's input heuristics.
+    private fun isFillTarget(node: AssistStructure.ViewNode): Boolean {
+        if (node.autofillId == null) return false
+        if (node.isFocused) return true
+        if (node.autofillType == View.AUTOFILL_TYPE_NONE) return false
+        return AutofillInputType.entries.any { type ->
+            type.heuristics.any { it.predicate(node, node) }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -66,6 +93,33 @@ class AutofillActivity : MainActivity() {
             .joinToString(":") { "%02X".format(it) }
         return BrowserSignatures.matches(requester, fingerprint)
     }
+}
+
+internal data class WebScope(val claims: Set<WebDomain>, val coversAllTargets: Boolean)
+
+// Each window starts outside any document. A website applies only to its
+// own subtree. Keep all claims for the warning, even after finding a mismatch.
+internal fun <T> inspectWebScope(
+    roots: Sequence<T>,
+    children: (T) -> Sequence<T>,
+    website: (T) -> WebDomain?,
+    isTarget: (T) -> Boolean
+): WebScope {
+    val claims = linkedSetOf<WebDomain>()
+    var foundTarget = false
+    var unscoped = false
+    fun visit(node: T, inDocument: Boolean) {
+        val claim = website(node)
+        if (claim != null) claims.add(claim)
+        val covered = inDocument || claim != null
+        if (isTarget(node)) {
+            foundTarget = true
+            if (!covered) unscoped = true
+        }
+        children(node).forEach { visit(it, covered) }
+    }
+    roots.forEach { visit(it, false) }
+    return WebScope(claims, claims.size == 1 && foundTarget && !unscoped)
 }
 
 internal object BrowserSignatures {

@@ -12,7 +12,12 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// One private AutofillActivity owns both this request and the result channel.
 /// A route name or a resource package from a view cannot establish identity.
 class AndroidAutofillRequest {
-  AndroidAutofillRequest._(this.requester, this._browser, this._claims);
+  AndroidAutofillRequest._(
+    this.requester,
+    this._browser,
+    this._webTargetsCovered,
+    this._claims,
+  );
 
   @NonNls
   static const _channel = OptionalMethodChannel('app.authpass/autofill');
@@ -29,6 +34,7 @@ class AndroidAutofillRequest {
     return AndroidAutofillRequest._(
       package != null && _package.hasMatch(package) ? package : null,
       data['trustedBrowser'] == true, // NON-NLS
+      data['webTargetsCovered'] == true, // NON-NLS
       domains.map((dynamic value) {
         final domain = AutofillWebDomain.fromJson(
           value as Map<dynamic, dynamic>,
@@ -40,6 +46,7 @@ class AndroidAutofillRequest {
 
   final String? requester;
   final bool _browser;
+  final bool _webTargetsCovered;
   final List<String?> _claims;
   bool _busyOrSent = false;
 
@@ -71,7 +78,7 @@ class AndroidAutofillRequest {
   }
 
   @NonNls
-  String? get _webOrigin {
+  String? get _httpsSite {
     final claim = matchTarget;
     return claim != null && claim.startsWith('https://') ? claim : null;
   }
@@ -85,6 +92,9 @@ class AndroidAutofillRequest {
     }
     if (!_browser) {
       return _claims.isEmpty ? requester : null;
+    }
+    if (!_webTargetsCovered) {
+      return null;
     }
     final claim = _claims.singleOrNull;
     return claim != null && !claim.startsWith('http://') ? claim : null;
@@ -129,8 +139,10 @@ class AndroidAutofillRequest {
     return bare ? uri.host + (uri.hasPort ? ':${uri.port}' : '') : uri.origin;
   }
 
-  /// Ranking by registrable domain is useful for discovery. Only an exact
-  /// HTTPS origin in a signed browser is sufficient for one-tap release.
+  /// One-tap release requires a signed browser and an exact HTTPS host
+  /// covering every fill target. Android reports scheme and host only.
+  /// A saved non-default port requires confirmation, but we cannot detect
+  /// a non-default port on the requesting page.
   Future<bool> fill(
     BuildContext context,
     KdbxEntry entry,
@@ -144,8 +156,8 @@ class AndroidAutofillRequest {
     try {
       final urls = entry.autofillUrls.toList();
       final destinations = urls.map(_destination).whereType<String>().toSet();
-      final origin = _webOrigin;
-      if (origin == null || !destinations.contains(origin)) {
+      final site = _httpsSite;
+      if (site == null || !destinations.contains(site)) {
         final approved = await _confirm(context, destinations);
         if (!approved ||
             !context.mounted ||
