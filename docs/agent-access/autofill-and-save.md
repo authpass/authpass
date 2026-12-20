@@ -58,7 +58,7 @@ August 2025;
 | Socket to the running app | yes | yes | yes, as the plan's IPC path, with peer code-signature checks | **no** (no IPC to the app) | yes |
 | Browser-reported frame origin, documentId, form-action check | yes | yes; the frame origin is the url stored | the system supplies the origin | the system supplies the origin | yes |
 | Approval prompt with Touch ID | for saves, and for agent fills | yes | for saves | same design, native UI | yes |
-| `CredentialMatcher`, the shared TOTP utility | yes | yes, to find the entry to update (exact host only) | yes | yes (already) | yes, to refuse over existing entries |
+| `CredentialMatcher`, the shared TOTP utility | yes | no: updates compare the full origin against one stored url | yes | yes (already) | yes, to show existing entries in the prompt |
 | Password generator | — | — | for generate-password requests | for generate-password requests | yes, once moved and extended (below) |
 
 iOS gets the shared logic but none of the transport: its extension cannot talk
@@ -135,13 +135,16 @@ an account there.
 4. When you open the offer, AuthPass shows the save prompt:
    - **New login**: an entry for this exact origin, in a database and group you
      pick.
-   - **Changed password**: only for an entry with the **exact host and the same
-     username**, shown as a diff. The old password goes to the entry's history.
-     That AuthPass's saves keep history is to be confirmed in `kdbx.dart`.
-   - **A save never adds a url to an existing entry.** Matching for updates is
-     exact host only, never the matcher's registrable-domain rule, so
-     `user.example.com` cannot propose a change to the `login.example.com`
-     entry.
+   - **Changed password**: only for an entry with the **exact origin** (scheme,
+     host and port) and the same username, shown as a diff. The old password
+     goes to the entry's history. That AuthPass's saves keep history is to be
+     confirmed in `kdbx.dart`.
+   - **A save never adds a url to an existing entry.** Matching for updates
+     compares the full origin against one stored url. It never uses the
+     matcher, which ignores scheme and port, strips `www.` and can match the
+     registrable domain. So `user.example.com`, or a second service on another
+     port of the same host, cannot propose a change to the `login.example.com`
+     entry. Several candidates are resolved by you in the prompt.
 5. **Touch ID for every save**, new or changed. "A click is enough" would let
    an agent that slipped past the agent-tab rule plant an entry with a password
    it knows.
@@ -203,18 +206,23 @@ Mode B is TOTP only.
    username or email it is registering with.
 2. It calls `request_credential_create`. The extension finds the
    `new-password` field, and a confirmation field if there is one, in a frame
-   whose form posts to its own origin. It refuses (`not_created`) when:
-   - the form also has a `current-password` field, because that is a password
-     change, not a sign-up;
-   - an entry already exists for this exact host with the username read from
-     the form.
-3. AuthPass shows the prompt:
+   whose form posts to its own origin. It refuses (`not_created`) when the
+   form also has a `current-password` field, because that is a password
+   change, not a sign-up. That check reads only the page.
+3. AuthPass shows the prompt **whether or not an entry exists**. Refusing
+   early when one did would tell the agent, which chose the username, that you
+   have that account. The prompt shows:
    - "Set a new password on *verified origin*";
    - the username from the form, as page-chosen text (above);
    - the database and group (an opted-in database, default group
      configurable);
-   - and, whenever an entry exists for this host at all: "If you already have
-     an account here, this replaces its password."
+   - if an entry already exists for this origin and username: that entry, and
+     only a Deny button;
+   - if an entry exists for this origin at all: "If you already have an
+     account here, this replaces its password."
+
+   Every outcome other than `created` is the same `not_created`, on the same
+   schedule.
 
    A `new-password` field without `current-password` can also be a password
    reset in a logged-in session, so the prompt does not promise a sign-up.
@@ -223,7 +231,10 @@ Mode B is TOTP only.
 4. AuthPass generates the password and **saves the entry before filling**, so
    a crash cannot lose a password the site may have accepted. The entry is
    tagged "unconfirmed". The agent's name goes into the local audit log, not
-   into the KDBX file, which may sync to other devices (P6, P13).
+   into the KDBX file, which may sync to other devices (P6, P13). Until you
+   confirm it, an unconfirmed entry is left out of ordinary matching, standing
+   grants and save offers, so a registration the site rejected does not
+   steer later fills.
 5. The extension fills the password fields, with the same documentId and
    form-action checks as a login fill. The agent gets `{status: created,
    filled: ["new_password"]}` and submits the form itself.
@@ -266,10 +277,11 @@ kind of write undermines the origin binding itself.
 
 | Threat | Defence |
 |---|---|
-| **Widening an entry's urls.** Add `evil.example` to your bank entry, then request a fill there, which now matches | Saves and creates never add a url to an existing entry; updates match on exact host and username only |
+| **Widening an entry's urls.** Add `evil.example` to your bank entry, then request a fill there, which now matches | Saves and creates never add a url to an existing entry; updates match on exact origin and username only |
 | An agent saving an entry with a password it knows | No save offers in agent tabs; Touch ID for every save |
-| **Create on a reset or change-password form** replaces an existing account's password | Refused when `current-password` is present or an entry for this host and username exists; the prompt says it may replace a password |
-| Overwriting a password | Touch ID; exact host and username; old value to history |
+| **Create on a reset or change-password form** replaces an existing account's password | Refused when `current-password` is present; when an entry for this origin and username exists, the prompt offers only Deny; the prompt says it may replace a password |
+| **Probing for accounts through create** (the agent picks the username) | The prompt appears whether or not an entry exists, and every refusal is the same `not_created` on the same schedule |
+| Overwriting a password | Touch ID; exact origin and username; old value to history |
 | Page-chosen text in a trusted dialog | Single line, capped, control and bidi characters stripped, labelled as page-supplied |
 | A local process injecting saves | Saves come only over the paired, encrypted extension channel or from the code-signed macOS extension, and are prompted |
 | A page faking submissions to spam prompts | Offers live in the extension, per tab and rate-limited; no AuthPass window is raised |
@@ -300,10 +312,18 @@ not yet design:
 
 - **P13. Unconfirmed entries.** Saved before the fill and tagged unconfirmed
   (proposed): should the tag clear itself when the next agent fill for that
-  entry logs in successfully, or only by hand?
-- **P14. Human fills while an agent is connected.** Until automation can be
-  detected (S7), should every password fill need a prompt while an agent is
-  paired and connected, or only fills in agent tabs?
+  entry logs in successfully, or only by hand? A submitted fill does not show
+  that the login worked, so the latest review recommends by hand.
+- **P14. Human fills while an agent is connected.** Detection can never be
+  complete: a tab a person used can be automated before the agent's first
+  request, with no debugger attached, and a disconnected MCP server does not
+  mean automation stopped. Options:
+  - a **separate Chrome profile for the agent** (recommended by the latest
+    review): agent fills work only in the profile paired for agents, which has
+    no human fill UI, and human fills only in the others;
+  - or, where one profile serves both, every password fill needs a prompt with
+    biometrics while an agent is paired, and the popup lists nothing until you
+    approve.
 - **P15. Save prompts.** Touch ID for every save (now proposed, after review),
   or a click for new entries?
 - **P16. Order.** Human autofill and saving in Chrome are useful on their own,
@@ -318,9 +338,15 @@ not yet design:
 
 - **S7. Automation detection in Chrome**: does `chrome.debugger.getTargets()`
   (its `attached` flag), or anything else, reliably show that a tab is driven
-  by CDP or an agent extension? It cannot see OS-level control. And is the
-  `debugger` permission's install warning acceptable?
+  by CDP or an agent extension? It cannot see OS-level control, and the flag
+  reports a debugger, not an agent or the absence of a person, so it is a hint
+  and never a security decision. And is the `debugger` permission's install
+  warning acceptable?
 - **S8. macOS save flows**: which of the system save and generate-password
   requests in plan decision 8 exist on macOS, and from which version?
 - **S9. Popup reachability**: can a CDP client open the extension's popup page
   as a tab, and can the popup tell when it was not opened as the action popup?
+  `runtime.getContexts` (Chrome 116) reports a `POPUP` context with its
+  document, so the service worker can check who is asking. A real popup can
+  still be clicked through desktop control, so this does not replace
+  authorization.

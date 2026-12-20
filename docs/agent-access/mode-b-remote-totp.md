@@ -183,9 +183,9 @@ the channel, and later its "release" responses. Two rules:
 
    It then matches against the attested **`frameOrigin`**, the frame the code
    will go into, as Mode A does. Without an attestation it matches the claimed
-   origin, marked as claimed. Then comes the prompt (design.md), with a picker
-   when several entries match, or a standing grant, for a verified frame origin
-   only.
+   origin, marked as claimed (whether that path stays is design.md, P20).
+   Then comes the prompt (design.md), with a picker when several entries
+   match, or a standing grant, for a verified frame origin only.
 
 5. **AuthPass answers every request**, approved or not, with a fixed-size
    response encrypted to `fillKey` (HPKE, RFC 9180). The HPKE `info` binds
@@ -211,8 +211,16 @@ the channel, and later its "release" responses. Two rules:
    - checks that `documentRef` is still the loaded document, and fails closed
      otherwise;
    - fills the field and submits the form;
+   - checks the request's deadline, the code's `validUntil` and whether the
+     request was cancelled, and fills nothing if any of them fails;
    - discards the code and its ephemeral key;
    - only then reports to the agent.
+
+   **When revocation stops working.** AuthPass checks revocation right before
+   it sends a response. Once a response has left, revoking the agent, channel
+   or grant cannot recall it; only the deadline, the code's validity and
+   single use limit it. A compromised relay can delay or drop a lost-device
+   mailbox disable, so that remedy relies on the relay being honest.
 
 7. **The agent gets** `{status: "filled", filled: ["totp"], valid_until}`, or
    `not_filled`, `unavailable` or `busy`, as in design.md.
@@ -237,6 +245,16 @@ POST /agent-access/v1/mailboxes/{mailboxId}/disable (authenticated by the owner'
 
 Disabling a mailbox is how another client cuts off a lost device (design.md,
 *Device loss*). It relies on the relay for availability only.
+
+Still to specify, before any implementation:
+
+- how a response is correlated with its request: the outer envelope carries
+  no `requestId`, so the relay needs a routing id that reveals nothing, and
+  the pairing reply needs a defined return route;
+- authenticated polling, cancellation, duplicate delivery, and the terminal
+  states of a request;
+- the fixed-size answer is promised only for well-formed requests that reach
+  an available device. Padding hides size, not timing.
 
 The security protocol does not depend on the transport. The relay could be
 HTTPS polling, a WebSocket or a self-hosted relay (P7).

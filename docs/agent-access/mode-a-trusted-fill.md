@@ -30,13 +30,14 @@ happened and which fields were filled.
    sandboxed agent shell.
 3. **Not guaranteed: the agent never sees the value.** Once a password is in
    the right page, an agent that can run script in that page can read
-   `input.value`, and Claude in Chrome always can (`javascript_tool`). This
-   design prevents accidental exposure and wrong-site fills. It does not
-   contain a prompt-injected agent that wants the password of the site it is
-   on. A TOTP field is plain text, so even a screenshot shows the code; that
-   is why a TOTP fill submits before the tool returns. Requirement 1 is
-   therefore met only for agents without page-script tools, and only mostly
-   for screenshot-capable ones (design.md, P12).
+   `input.value`, and Claude in Chrome always can (`javascript_tool`). An agent
+   without script tools can still press the site's own "show password" button
+   and take a screenshot. A TOTP field is plain text, so a screenshot shows the
+   code; that is why a TOTP fill submits before the tool returns, and a failed
+   submit still leaves it on screen. So this design prevents accidental
+   exposure and wrong-site fills. It does not contain a prompt-injected agent
+   that wants the password of the site it is on, unless the agent's runtime
+   provides the *exclusive handoff* below (design.md, P19).
 
 ## Tool
 
@@ -180,9 +181,15 @@ Chrome ext ──native messaging──▶ authpass-bridge --native-host ─┤ 
 ```
 
 - **`authpass-bridge`** is one small Dart AOT binary inside the app bundle,
-  with two modes. `--mcp` is the stdio MCP server that Claude Code launches
-  (`package:dart_mcp`). `--native-host` is what Chrome launches. Both only
-  relay; neither opens a vault.
+  with two roles. `--mcp` is the stdio MCP server that Claude Code launches
+  (`package:dart_mcp`). The native host is what Chrome launches. Chrome runs
+  the manifest's absolute path and passes the calling extension's origin as
+  the first argument; the manifest cannot add arguments of its own. So the
+  binary recognises that calling convention (or ships as a second executable)
+  and accepts only AuthPass's extension id, which the manifest's
+  `allowed_origins` also pins. The extension opens the port with
+  `connectNative()`; a lost port cancels the fill and is never retried.
+  Neither role opens a vault.
 - **The running app** holds the only decrypted vault, listens on a Unix
   socket in its app-group container, shows the prompt, and decides everything.
 - **The extension** (MV3, Chrome first) reports origins from the browser's
@@ -207,38 +214,53 @@ process the agent launched.
 ### One fill, end to end
 
 1. Agent calls `request_credential_fill(origin, fields)`.
-2. App asks the paired extension for a tab whose **browser-reported**
-   top-level origin (`chrome.tabs`) equals `origin`. It takes the active one, or
-   else the most recently used. If no tab matches, the result is
-   `origin_mismatch`.
-3. Extension enumerates frames (`chrome.webNavigation.getAllFrames`, giving
-   each frame's url and `documentId`) and finds fillable fields by
-   `autocomplete` (`username`, `email`, `current-password`, `one-time-code`)
-   and by `type=password`. It skips frames with an opaque origin (`about:blank`,
-   `data:`, `blob:`, sandboxed), hidden fields, and non-https pages. The report
-   is signed and carries the app's nonce for this request.
-4. App matches **each candidate frame's own origin** against the open,
-   opted-in databases. A frame that matches no entry is not filled. If nothing
-   matches, the result is `not_filled` (delayed, as above) and **no prompt is
-   shown**, so lookalike domains stop here. The extension also refuses a
-   field whose form posts to a different origin than its frame, because the
-   agent can steer the browser to user-hosted pages on the entry's own host,
-   and no human is judging the page.
-5. App shows the approval prompt. The extension outlines the target fields so
-   the owner can see where the fill will land. The page, and an agent that
-   takes screenshots, can see the outline too, so in Mode A a prompt is not
-   hidden from the agent (see the enumeration row below).
-6. Deny, Esc or 60 s returns `not_filled`. Approve requires Touch ID.
-7. Only now does the app read the values. It encrypts them to the paired
-   extension and sends them.
+2. App asks the paired extension for the **active tab** of the focused window,
+   and checks that its **browser-reported** top-level origin (`chrome.tabs`,
+   committed state, no pending navigation) equals `origin`. Never "the most
+   recently used matching tab". A missing or ambiguous target is
+   `origin_mismatch`, decided before the vault is consulted.
+3. Extension finds fillable fields by `autocomplete` (`username`, `email`,
+   `current-password`, `one-time-code`) and by `type=password`, skipping hidden
+   fields. **v1 fills top-level documents only**; frames come later, under the
+   frame rules in design.md. The document's origin is the security origin
+   Chrome reports for the content script's connection (`MessageSender.origin`),
+   checked against the tab, the `documentId` and a `documentLifecycle` of
+   `active`. A URL alone is not enough: an https page can have an opaque
+   origin (CSP `sandbox`). An absent, opaque or inconsistent origin, or a
+   non-https page, is refused. The report is signed and carries the app's
+   nonce for this request.
+4. App matches the document's origin against the open, opted-in databases. If
+   nothing matches, the result is `not_filled` (delayed, as above) and **no
+   prompt is shown**, so lookalike domains stop here. The extension also
+   checks the form's **effective submission**, taking the submit button's
+   `formaction` and `formmethod` into account. It must be an https `POST` to
+   the document's own origin. A form with no method defaults to `GET`, which
+   would put the credentials into the URL, history and the agent's view, so it
+   is refused (spike S11 measures what that costs). The agent can steer the
+   browser to user-hosted pages on the entry's own host, and no human is
+   judging the page.
+5. App shows the approval prompt. **Nothing on the page changes before you
+   approve**: no outline and no focus change, since the page and an agent that
+   takes screenshots would see a match. The prompt describes the fields
+   instead.
+6. Deny, Esc or 60 s returns `not_filled`. Approve requires a fresh biometric
+   check.
+7. Right before release, the app rechecks the approval (design.md, *Approval
+   prompt*). Only then does it read the values, encrypt them to the paired
+   extension and send them.
 8. Extension fills via `chrome.scripting.executeScript` with
    `target: {tabId, documentIds: [...]}` (documentIds only; the API forbids
-   combining them with `frameIds`). A navigation since step 3 invalidates the
-   documentId, so the fill fails closed. The injected function re-checks
-   `location.origin`, sets values with the native setter plus `input`/`change`
-   events, and drops its references. A TOTP code is submitted in the same
-   step, before the tool returns. The field is plain text, so it must be gone
-   before the agent's next screenshot.
+   combining them with `frameIds`). A documentId alone does not bind the
+   transaction: Chrome keeps it across prerender activation and back/forward
+   cache restores, and a single-page app can swap the login form for a reset
+   form in the same document. So the content script keeps references to the
+   exact elements found in step 3, and the fill is cancelled if any of them,
+   their form, the submit button or the effective submission changed, or the
+   document's lifecycle did. Fields are never rediscovered under an old
+   approval. The injected function sets values with the native setter plus
+   `input`/`change` events, and drops its references. A TOTP code is submitted
+   in the same step, before the tool returns. The field is plain text, so it
+   must be gone before the agent's next screenshot.
 9. The agent gets `{status: filled, filled: [...]}`, plus `valid_until` for a
    TOTP code.
 
@@ -259,9 +281,9 @@ cannot choose:
   text from the agent, since an agent-supplied "reason" would be attacker copy
   inside a trusted dialog.
 
-**Deny** is the default button. **Approve** asks for Touch ID, with the
-device passcode as fallback (on a Mac, the account password), because an agent
-with screen control can click a button but cannot produce a fingerprint.
+**Deny** is the default button. **Approve** asks for a fresh Touch ID (or
+paired Apple Watch) check, with no password fallback, because an agent with
+screen control can click a button but cannot produce a fingerprint.
 **Deny and block for 15 minutes** ends a prompt storm. Only one request per
 agent is pending at a time; any other gets `busy`.
 
@@ -292,6 +314,45 @@ grant is possible here. It also removes the Touch ID prompt, the last defence
 against an unsandboxed shell. Mode A standing grants therefore wait for spike
 S2, and are offered only once you confirm the agent sandbox is in place (P10).
 
+## The exclusive handoff
+
+Everything above keeps secrets out of AuthPass's own messages. Whether the
+agent can see the page during and after the fill is decided elsewhere: by the
+runtime that controls the agent's other tools. A pending MCP call gives
+AuthPass no authority over those. Telling the model to wait, a hidden tab, a
+foreground AuthPass window or a detached debugger are all insufficient.
+
+A full guarantee needs a cooperating runtime that:
+
+1. ties the request to one browser instance and one active top-level tab;
+2. **takes exclusive control** before the vault is consulted: it stops new
+   observations and actions, drains outstanding ones, and drops buffered
+   events, covering parallel tasks, recordings and every other path it
+   exposes;
+3. uses a **clean target**: a fresh browser context the agent has never
+   instrumented, opened at an approved https login page. Pausing cannot undo a
+   script or service worker the agent planted earlier;
+4. sends AuthPass a direct, authenticated `protected` acknowledgement for this
+   request and target, which the extension's own report must agree with. A
+   token passed through the model has no authority;
+5. keeps protection while AuthPass's normal flow runs (match, prompt,
+   biometrics, a fill and submit for passwords as well as TOTP);
+6. hands back only a **clean successor page**, never the login page, its
+   history or its recordings. A failed submit, an unexpected page or a second
+   challenge stay protected. Expiry of protection cancels the fill; it never
+   unblocks the old tab.
+
+AuthPass can build its side alone: the `protected` check, refusing to release
+without it, and a test controller that exercises the protocol with dummy
+credentials (spike S10). A passing test controller shows how AuthPass behaves,
+not that any platform isolates its agent. The other side must come from each
+agent platform; none documents one for third-party password managers today.
+
+Without a cooperating runtime, two safer workflows remain: you log in yourself
+before handing the browser to the agent, or the agent works in a separate
+browser it can reach only through a controller you trust. Whether agent fills
+ship without the handoff at all is P19.
+
 ## Threat model
 
 Assets: the secret values (password, TOTP seed and codes), and the list of
@@ -303,15 +364,18 @@ sites the owner has accounts at.
 |---|---|
 | Fill the github.com password into `evil.example` | The frame's browser-reported origin is matched, and `evil.example` matches nothing, so no prompt appears |
 | `origin: https://github.com` while the tab is on evil | The string only selects a tab, and the tab must really be at that origin |
-| Navigate away between approval and fill | The fill targets the approved documentId, and the injected code re-checks the origin |
+| Navigate away, or swap the form, between approval and fill | The fill targets the approved documentId and the exact elements found before approval; any change to them, their form or the document's lifecycle cancels it |
+| Steer the form to `GET`, or to another origin via the submit button | The effective submission must be an https `POST` to the document's own origin |
 | Serve its own login page on `localhost` | localhost and IP origins are refused |
 | Fill into a same-site frame the entry was not matched for | Each frame is matched on its own origin |
 | Click Approve via screen control | Approve needs Touch ID |
-| Probe which accounts exist | **Weak in Mode A.** No list tool, and one status for denial and no match. But the field outline, the prompt taking focus, and a 60 s timeout against a short delay all tell an agent that sees the page or screen whether an entry matched. What remains is rate limits, deny-and-block, and the audit log showing the probes |
+| Probe which accounts exist | **Weak in Mode A.** No list tool, one status for denial and no match, nothing on the page before approval, and tested timing. But the prompt taking focus tells an agent that sees the screen whether an entry matched. What remains is rate limits, deny-and-block, and the audit log showing the probes |
 | Prompt storm | One pending request, Deny by default, deny-and-block, feature off by default |
 | Social-engineer the prompt | No agent text in the prompt; punycode origins |
 | Create or extend a standing grant | Not possible through MCP |
-| **Read the value from the page after the fill** | **Not defended**, see guarantee 3. A listener planted before the fill reads `.value` synchronously, so neither auto-submit nor clearing on `type` change helps |
+| **Read the value from the page after the fill** | **Not defended**, see guarantee 3. A listener planted before the fill reads `.value` synchronously, so neither auto-submit nor clearing on `type` change helps. Only the exclusive handoff, with a clean target, would |
+| **Press the site's "show password" button and take a screenshot** | **Not defended** without the exclusive handoff |
+| Drive the unlocked AuthPass app with desktop control, and reveal or copy a password there | Not through this API; an agent with desktop control must not be granted AuthPass (S2) |
 
 ### Same-user shell
 
@@ -395,6 +459,7 @@ All open questions are in [design.md](design.md#open-questions). Those that
 concern Mode A:
 
 - **P1** the two residuals: page-script reads, and the unsandboxed shell.
+- **P19** whether agent fills ship without an exclusive handoff.
 - **P10** whether pairing itself, or only standing grants, waits for your
   confirmation that the agent sandbox is configured.
 - **P12** whether agents that can script the page or take screenshots may have
@@ -404,8 +469,9 @@ concern Mode A:
 - **P8** Chrome-only v1 and extension distribution. The Claude desktop app's
   built-in browser pane cannot take an extension, and an unpacked install is
   editable by a same-user shell.
-- **S1** the macOS sandbox, **S2** the agent sandbox, and **S6** Chrome
-  passkeys via macOS.
+- **S1** the macOS sandbox (the release entitlements have no app group yet),
+  **S2** the agent sandbox, **S6** Chrome passkeys via macOS, **S10** the
+  exclusive handoff, and **S11** form methods in the wild.
 
 Settled since the first draft, as defaults proposed in design.md:
 

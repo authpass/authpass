@@ -31,12 +31,33 @@ help.
 
 What this guarantees: **no secret value in any AuthPass message or tool
 result**, and no fill into a site other than the entry's (given the
-preconditions in the threat model). What it does not guarantee: once a value
-is in the right page, an agent that can run script in that page can read it,
-and one that takes a screenshot can see a TOTP code, which sits in a plain
-text field. Fills of TOTP codes therefore submit before the tool returns. Even
-so, the owner's first requirement holds fully only for agents without
-page-script tools (P12). See the threat model.
+preconditions in the threat model).
+
+What it does not guarantee, as long as the agent can see or drive the page
+after the fill:
+
+- an agent that can run script in the page can read the value;
+- an agent that only clicks and takes screenshots can press the site's own
+  "show password" button;
+- a TOTP code sits in a plain text field, and stays visible if the submit
+  fails.
+
+Fills of TOTP codes therefore submit before the tool returns, but that only
+narrows the exposure. Against a prompt-injected agent, the owner's first
+requirement holds only if something outside the model stops the agent
+observing the page from before the fill until a clean page is handed back.
+Only the agent's own browser runtime can do that. That is the **exclusive
+handoff** in [mode-a-trusted-fill.md](mode-a-trusted-fill.md), and whether
+agent fills may ship without it is P19.
+
+Two assumptions hold whatever the mode:
+
+- **The destination is trusted.** A site that has your password can show it
+  again, and a signed-in site can show a fresh TOTP enrolment QR code. Account
+  and security settings pages are out of scope for agent access.
+- **An approved login is disclosed.** A successful login shows the agent that
+  the account exists. What the design protects is every account you did not
+  approve, including against unsuccessful requests.
 
 Two terms used throughout:
 
@@ -78,6 +99,10 @@ until it builds one (S3, P11).
 
 Once built, as of 2026-12:
 
+"Can use" means the transport works. Whether it is safe enough is P19: no
+agent platform documents an exclusive handoff that a third-party password
+manager can request.
+
 - **Claude: yes, through Mode A**, when Claude in Chrome drives your own Chrome
   on the Mac where AuthPass and its extension run. The agent session has to be
   able to call the local MCP bridge: Claude Code with Claude in Chrome
@@ -86,6 +111,10 @@ Once built, as of 2026-12:
     is out.
   - Claude in Chrome can always script the page, so the page-script residual
     applies in full (P12).
+- **ChatGPT and Codex: yes, through Mode A**, by their own review, when the
+  local desktop host drives your Chrome through its extension and calls a
+  local stdio MCP server. The same residuals apply. Their built-in and cloud
+  browsers are not your Chrome, and have no Mode B fill channel.
 - **Muse: no.** Muse drives its own cloud or in-app browser, not a Chrome
   beside AuthPass, so Mode A cannot reach it. By Muse's own review it has no
   certified fill channel yet, so Mode B is unavailable there too (S3). Its
@@ -123,7 +152,11 @@ Nothing that connects can start it.
   deep link is honoured only while that screen is open, so no page or app can
   start pairing by firing a link.
 - **Mode A**: you choose "Pair an agent" in AuthPass, and the next MCP bridge
-  connection within two minutes is offered for pairing.
+  connection within two minutes is offered for pairing. Arrival order is not
+  authentication, so the dialog also shows what AuthPass learns from the
+  socket itself: the connecting process's code signature and its parent
+  process (for example, Claude Code). A second connection inside the window
+  cancels the pairing instead of queueing.
 
 The name the client proposes is shown only in the pairing dialog, labelled as
 the client's claim. You confirm or replace it (up to 40 characters, plain
@@ -186,6 +219,7 @@ A policy record:
 ```json
 {
   "agentId": "local-uuid",
+  "databaseId": "local-enrolment-uuid",
   "entryUuid": "kdbx-entry-uuid",
   "fields": ["totp"],
   "origins": ["https://accounts.google.com"],
@@ -202,6 +236,13 @@ A policy record:
 A standing grant is this record with `approval: "standing"`, and with exactly
 one origin, `match: "exact-host"` and `fields: ["totp"]`. AuthPass refuses to
 save anything wider.
+
+An entry uuid alone does not name an entry: two copies of a KDBX can share
+uuids and drift apart, and AuthPass repairs duplicate uuids inside a vault.
+So a grant binds to `databaseId`, an id AuthPass assigns locally when you opt
+a database in, plus the entry uuid. It stops working, and needs to be made
+again, when the uuid is ambiguous across open databases, after a uuid repair,
+when the database file is replaced, or when the entry's TOTP settings change.
 
 Policies, agent and channel identities, and revocation state live in app data
 on the device that enforces them, never in the KDBX file (P6), and are
@@ -221,11 +262,19 @@ No free text from the agent. A "purpose" is attacker copy inside a trusted
 dialog, even when it is labelled as untrusted.
 
 - **Deny** is the default button.
-- **Approve** requires biometrics, with the device passcode as fallback. An
-  agent with screen control can click a button, but it can neither produce a
-  fingerprint nor know the passcode.
+- **Approve** requires a fresh biometric check, with no password fallback
+  (Apple's biometrics-only policy, or the paired Apple Watch). An agent with
+  screen control can click a button, but it cannot produce a fingerprint. On
+  lockout or without biometrics, agent fills are `unavailable`.
 - **Deny and block for 15 minutes** ends a prompt storm.
 - One pending request per agent; others get `busy`.
+- **An approval is used once, and checked again right before release**:
+  - against the same request, database, entry, fields, target and fill
+    channel;
+  - against its deadline, and against revocations made meanwhile.
+
+  Locking the app, a sync or merge that touches the entry, or a revocation
+  cancels every pending request.
 
 ### Standing authorization
 
@@ -240,6 +289,10 @@ Adopted from the agent-access proposal, with one hard constraint added:
   put a fresh code in front of the model.
 - **Not for passwords, ever**: never a silent password release, and never
   silent password plus TOTP.
+- **A verified origin says where, not why.** A site may ask for a TOTP code to
+  confirm a payment or a security change, on the same origin and with the same
+  field markup as a login. A standing grant would answer those too. The first
+  release therefore ships without standing grants (see *Phases*).
 - Created, changed and deleted only in AuthPass's UI, behind vault unlock and
   biometrics; never through MCP.
 - Notifies on every use by default, is rate-limited with a cool-down after
@@ -295,7 +348,9 @@ Past either limit, the answer is `not_filled`, like any other refusal.
   request does not reveal that the first one matched. This hides a match from
   the tool result, and from a Mode B agent, which cannot see your phone. A
   Mode A agent sees the page and often the screen, and can tell; there the
-  defence is rate limits and the audit log.
+  defence is rate limits and the audit log. Nothing on the page depends on a
+  match before you approve, and the timing of denials, timeouts and no-match
+  answers is tested to look the same.
 - **`unavailable`** means locked, no paired fill channel, feature off or device
   unreachable.
 - **Mode A only**: `origin_mismatch` (no tab at that origin) and
@@ -337,8 +392,11 @@ accounts at.
 | Agent screenshots a filled TOTP code | A, B | TOTP fills submit before the tool returns | A screenshot taken during the fill, or a page that does not navigate on submit, still shows the code (P12) |
 | Agent makes its own "fill channel" | A, B | Mode A: only AuthPass's extension, paired through the browser. Mode B: a certificate from a pinned issuer; never in the same QR code as an agent | Mode B trusts the issuers on the pin list (P11) |
 | Agent downgrades an attesting channel to "unattested" | B | Attestation capability recorded at pairing; unattested requests from an attesting channel are rejected | — |
-| Agent clicks Approve via screen control | A, B | Biometrics, passcode fallback | — |
-| Enumerating accounts | A, B | No list tool, no entry in results, uniform `not_filled`, delayed no-match that holds the pending slot, probes logged | Mode A: weak, since the field outline, the prompt and the timeout are visible to an agent that sees the page or screen, so rate limits and the audit log carry it. Mode B: timing is reduced, not removed |
+| Agent presses the site's "show password" button after a fill | A, B | None without an exclusive handoff | **Open** unless the agent's runtime blocks observation until a clean page is handed back (P19) |
+| Agent drives the unlocked AuthPass app itself (computer use) to reveal or copy a password | A | Agents with desktop control must not be granted AuthPass; part of the S2 precondition | An agent with full desktop control bypasses the fill API entirely |
+| A login-looking TOTP field that confirms a payment or security change | A, B | No standing grants in the first release; the prompt shows the page | A standing grant cannot tell login from confirmation |
+| Agent clicks Approve via screen control | A, B | Fresh biometrics, no password fallback | — |
+| Enumerating accounts | A, B | No list tool, no entry in results, uniform `not_filled`, delayed no-match that holds the pending slot, no match-dependent page decoration, probes logged | Mode A: weak, since the prompt taking focus is visible to an agent that sees the screen, so rate limits and the audit log carry it. Mode B: timing is reduced, not removed |
 | Prompt storm or approval fatigue | A, B | One pending request, Deny by default, deny-and-block, opt-in default off | — |
 | Agent creates or extends a grant | A, B | No such API | — |
 | Agent text in a trusted dialog | A, B | No purpose field; names are owner-assigned | — |
@@ -353,8 +411,8 @@ Mode-specific detail is in each mode's doc.
 ## Phases
 
 0. **Spikes** (below). Mode A cannot start before its sandbox spikes (S1,
-   S2), nor Mode B before a fill channel exists on at least one agent
-   platform (S3).
+   S2) and, depending on P19, the handoff spike (S10). Mode B cannot start
+   before a fill channel exists on at least one agent platform (S3).
 1. **Shared core**:
    - agent identities and pairing;
    - per-database opt-in;
@@ -444,6 +502,22 @@ value to the model.
   narrows what they see, but does not remove it. Proposed default: such agents
   get per-request fills only. A standing grant for one needs an explicit
   override in the grant dialog, which names this residual. Agree?
+- **P19. Ship agent fills without an exclusive handoff?** No agent platform
+  documents a way for a third-party password manager to stop the agent
+  observing the page during and after a fill. Without one, a prompt-injected
+  agent can see a password it had filled (page script, the site's "show
+  password" button). Choices:
+  - ship Mode A per-request fills with that residual stated, for agents you
+    pair deliberately;
+  - ship agent fills only with a runtime that provides the handoff (S10), and
+    until then only the human extension;
+  - recommended by the latest review: the second.
+- **P20. Claimed origins in Mode B.** A claimed origin is the agent's word for
+  which site the browser shows. Your approval cannot check it, and the owner
+  requirement says origins come from the browser, not the agent. Drop the
+  claimed-origin path, so that every Mode B release needs an attested origin?
+  Recommended by the latest review. It leaves Mode B unavailable on platforms
+  whose channel cannot attest.
 - **P18. Session approval.** The agent-access proposal had "approve for 10
   minutes". It could come back as a short-lived standing grant created from
   the approval prompt, rather than in settings. It would be TOTP only, for a
@@ -456,7 +530,9 @@ value to the model.
   Chrome-launched helper reaching the app's socket through an app group.
 - **S2. Agent sandbox** (A): can Claude Code's sandbox deny Chrome profile
   reads, connects to the AuthPass socket, running `authpass-bridge` from the
-  shell, and relaunching Chrome?
+  shell, and relaunching Chrome? Not only for the shell: Claude Code's built-in
+  file tools, hooks and other MCP servers run outside its Bash sandbox, and
+  desktop control (computer use) must not reach AuthPass itself.
 - **S3. Remote origin attestation** (B): what can a cloud or in-app browser
   runtime sign about its page and document? Can its fill path keep the code
   away from the model and submit before reporting? And will the platform
@@ -464,6 +540,18 @@ value to the model.
   Mode B exists on a given platform at all.
 - **S4. Locked-device wake-up** (B, level 2): Android push under battery
   optimisation, and iOS background limits.
-- **S5. HPKE in Dart** (B): a library that works on every AuthPass platform.
+- **S5. HPKE in Dart** (B): a library that works on every AuthPass platform,
+  under one independently reviewed profile (key roles, canonical encoding,
+  deadlines, replay handling, restarts) with test vectors that pass on every
+  participating device. HPKE leaves replay, length hiding and framing to the
+  application.
 - **S6. Chrome passkeys via macOS** (A, related): whether Chrome on macOS
   reaches a third-party credential provider without its browser extension.
+- **S10. Exclusive handoff** (A, P19): AuthPass's side of the handoff in
+  mode-a-trusted-fill.md, exercised with a test controller and dummy
+  credentials, and a check with each agent platform whether its runtime can
+  provide the other side. A passing test controller shows AuthPass behaves; it
+  does not certify any platform.
+- **S11. Form methods in the wild** (A): how many real login forms are
+  `GET`-by-default forms that script intercepts, which the effective-POST
+  rule in Mode A would refuse.
