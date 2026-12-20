@@ -33,7 +33,10 @@ happened and which fields were filled.
    `input.value`, and Claude in Chrome always can (`javascript_tool`). This
    design prevents accidental exposure and wrong-site fills. It does not
    contain a prompt-injected agent that wants the password of the site it is
-   on.
+   on. A TOTP field is plain text, so even a screenshot shows the code; that
+   is why a TOTP fill submits before the tool returns. Requirement 1 is
+   therefore met only for agents without page-script tools, and only mostly
+   for screenshot-capable ones (design.md, P12).
 
 ## Tool
 
@@ -53,8 +56,9 @@ bridge connects as a paired agent (design.md, *Agent identities*).
 
 Denied, timed out and no matching entry all return the same `not_filled`. A
 no-match request is held back by a randomised delay and holds the pending slot
-meanwhile, so the result does not reveal whether an account exists (design.md,
-*What the agent is told*). It is recorded in the audit log rather than
+meanwhile, so the result itself does not reveal whether an account exists
+(design.md, *What the agent is told*). In Mode A the page and the screen can,
+as the threat model says. It is recorded in the audit log rather than
 announced on screen, where an agent with screen access could see it.
 
 **No `list_entries_for_origin`.** The agent drives the browser, so "the
@@ -84,8 +88,11 @@ Reused:
 - **`CredentialMatcher`** (`autofill_shared/`), the eTLD+1 matcher with the
   vendored public suffix list and `KP2A_URL*` urls, already shared by Android
   and iOS. It ignores scheme and port, so the agent path adds its own checks:
-  https only, the port must match, and no `localhost` or IP-literal origins.
-  Agent fills match the exact host by default (design.md, *Matching*).
+  https only, the port must match (an entry without a port matches only 443),
+  and no `localhost` or IP-literal origins. It also strips `www.`, so the
+  agent path compares raw hosts for its exact-host default.
+  Agent fills match the exact host by default (design.md, *What an agent may
+  ask for*).
 - **`KdbxBloc.openedFilesChanged`**: only open databases are searched, and a
   locked app answers `unavailable`. A database's existing `autofillEnabled`
   switch defaults to **on**, so agent access has its own per-database opt-in,
@@ -132,11 +139,13 @@ and the browser hands the request to an authenticator. There are two routes:
    browser-reported origin itself, a check that is security-critical and
    easy to get wrong.
 
-**macOS autofill needs this IPC either way.** A FlutterEngine cannot boot in
-a macOS `.appex` ([flutter#124755](https://github.com/flutter/flutter/issues/124755)),
-so the autofill plan's phase 5 extension has to reach the running app over
-IPC. The app-side socket proposed below can serve that extension, the browser
-extension and the MCP bridge alike.
+**The same socket can serve macOS autofill.** The autofill plan names IPC to
+the running app as an optional fast path for its phase 5 macOS extension. The
+research behind it also notes that a FlutterEngine cannot boot in a macOS
+`.appex` ([flutter#124755](https://github.com/flutter/flutter/issues/124755)),
+which may turn that option into a necessity. Either way, the app-side socket
+proposed below can serve that extension, the browser extension and the MCP
+bridge alike.
 
 The passkey authenticator core stays in shared Dart, over the `KPEX_PASSKEY_*`
 fields ([plan](../autofill/plan.md), "Later — passkeys"), whichever transport
@@ -205,9 +214,14 @@ process the agent launched.
 4. App matches **each candidate frame's own origin** against the open,
    opted-in databases. A frame that matches no entry is not filled. If nothing
    matches, the result is `not_filled` (delayed, as above) and **no prompt is
-   shown**, so lookalike domains stop here.
+   shown**, so lookalike domains stop here. The extension also refuses a
+   field whose form posts to a different origin than its frame, because the
+   agent can steer the browser to user-hosted pages on the entry's own host,
+   and no human is judging the page.
 5. App shows the approval prompt. The extension outlines the target fields so
-   the owner can see where the fill will land.
+   the owner can see where the fill will land. The page, and an agent that
+   takes screenshots, can see the outline too, so in Mode A a prompt is not
+   hidden from the agent (see the enumeration row below).
 6. Deny, Esc or 60 s returns `not_filled`. Approve requires Touch ID.
 7. Only now does the app read the values. It encrypts them to the paired
    extension and sends them.
@@ -216,7 +230,9 @@ process the agent launched.
    combining them with `frameIds`). A navigation since step 3 invalidates the
    documentId, so the fill fails closed. The injected function re-checks
    `location.origin`, sets values with the native setter plus `input`/`change`
-   events, and drops its references.
+   events, and drops its references. A TOTP code is submitted in the same
+   step, before the tool returns. The field is plain text, so it must be gone
+   before the agent's next screenshot.
 9. The agent gets `{status: filled, filled: [...]}`, plus `valid_until` for a
    TOTP code.
 
@@ -237,10 +253,11 @@ cannot choose:
   text from the agent, since an agent-supplied "reason" would be attacker copy
   inside a trusted dialog.
 
-**Deny** is the default button. **Approve** asks for Touch ID (fallback: the
-account password), because an agent with screen control can click a button but
-cannot produce a fingerprint. **Deny and block for 15 minutes** ends a prompt
-storm. Only one request is pending at a time; any other gets `busy`.
+**Deny** is the default button. **Approve** asks for Touch ID, with the
+device passcode as fallback (on a Mac, the account password), because an agent
+with screen control can click a button but cannot produce a fingerprint.
+**Deny and block for 15 minutes** ends a prompt storm. Only one request per
+agent is pending at a time; any other gets `busy`.
 
 ### Pairing the extension
 
@@ -284,7 +301,7 @@ sites the owner has accounts at.
 | Serve its own login page on `localhost` | localhost and IP origins are refused |
 | Fill into a same-site frame the entry was not matched for | Each frame is matched on its own origin |
 | Click Approve via screen control | Approve needs Touch ID |
-| Probe which accounts exist | No list tool; one status for denial and no match, plus a delay that holds the pending slot; probes go to the audit log. An agent that sees the screen can still tell whether a prompt appeared |
+| Probe which accounts exist | **Weak in Mode A.** No list tool, and one status for denial and no match. But the field outline, the prompt taking focus, and a 60 s timeout against a short delay all tell an agent that sees the page or screen whether an entry matched. What remains is rate limits, deny-and-block, and the audit log showing the probes |
 | Prompt storm | One pending request, Deny by default, deny-and-block, feature off by default |
 | Social-engineer the prompt | No agent text in the prompt; punycode origins |
 | Create or extend a standing grant | Not possible through MCP |
@@ -323,6 +340,12 @@ A malicious page at an origin other than the entry's gets nothing: no match
 and no prompt. A page *at* the entry's origin is trusted with that credential,
 as with any password manager. User content under a shared parent is kept apart
 by the private section of the public suffix list (`github.io`).
+
+User content on the entry's *own* host is different: a site that serves
+user-uploaded HTML from its login host. A human would not log in there, but
+the agent can steer the browser to it. The extension therefore refuses a field
+whose form action posts to another origin. A per-entry path prefix (fill only
+under `/login`) is an optional further check.
 
 ### Spoofed origin
 
@@ -368,6 +391,8 @@ concern Mode A:
 - **P1** the two residuals: page-script reads, and the unsandboxed shell.
 - **P10** whether pairing itself, or only standing grants, waits for your
   confirmation that the agent sandbox is configured.
+- **P12** whether agents that can script the page or take screenshots may have
+  standing grants at all. Claude in Chrome can always do both.
 - **P3** two-step logins.
 - **P4** approval from the phone as well as the Mac.
 - **P8** Chrome-only v1 and extension distribution. The Claude desktop app's

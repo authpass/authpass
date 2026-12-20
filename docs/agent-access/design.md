@@ -29,15 +29,22 @@ help.
 What this guarantees: **no secret value in any AuthPass message or tool
 result**, and no fill into a site other than the entry's (given the
 preconditions in the threat model). What it does not guarantee: once a value
-is in the right page, an agent that can run script in that page can read it.
-See the threat model.
+is in the right page, an agent that can run script in that page can read it,
+and one that takes a screenshot can see a TOTP code, which sits in a plain
+text field. Fills of TOTP codes therefore submit before the tool returns. Even
+so, the owner's first requirement holds fully only for agents without
+page-script tools (P12). See the threat model.
 
 Two terms used throughout:
 
 - **Fill channel**: a component outside the model that receives a value and
-  writes it into the page, and that never passes the value to the model itself.
-  Examples: AuthPass's Chrome extension (Mode A), a browser-runtime component
-  of an agent platform (Mode B), and later an OS credential provider.
+  writes it into the page, never passes the value to the model itself, and
+  **that AuthPass can tell apart from the agent**. That last part is where a
+  key the agent made itself would get in.
+  - Mode A: AuthPass's own Chrome extension, paired from AuthPass's UI.
+  - Mode B: a browser-runtime component of an agent platform, carrying a
+    certificate from an issuer pinned in AuthPass (P11).
+  - Later: an OS credential provider.
 - **Verified origin**: an origin signed by a paired fill channel, bound to the
   actual page, frame and document, and to this request. Any other origin is a
   **claimed origin**: the agent's word, and no more.
@@ -52,7 +59,7 @@ Two terms used throughout:
 | You approve on | the Mac, with Touch ID | your phone (or the Mac), with biometrics |
 | Fields | username, password, TOTP | TOTP only |
 | Origin | always verified | verified if the fill channel can attest it, otherwise claimed |
-| Standing grants | TOTP only, verified origin, after spike S2 | TOTP only, verified origin only |
+| Standing grants | TOTP only, verified origin, after spike S2 | TOTP only, verified origin from a certified channel |
 
 In both modes the model-facing tool returns only a status. Mode B with a
 claimed origin is the weakest case the design allows: every request needs your
@@ -85,7 +92,9 @@ An agent is a paired client with:
 Pairing is always started from AuthPass's UI and confirmed with biometrics.
 Nothing that connects can start it.
 
-- **Mode B** pairs by QR code or deep link.
+- **Mode B** pairs by scanning a QR code from AuthPass's pairing screen. A
+  deep link is honoured only while that screen is open, so no page or app can
+  start pairing by firing a link.
 - **Mode A**: you choose "Pair an agent" in AuthPass, and the next MCP bridge
   connection within two minutes is offered for pairing.
 
@@ -101,10 +110,23 @@ identity is therefore a handle for scoping, audit and revocation, not proof of
 who is asking, unless the agent sandbox keeps other processes away from the
 key (see the threat model).
 
-**Fill channels are paired separately**, the same way, with their own keys and
-owner-assigned names. Their signatures are what make an origin verified, and
-their keys are what a released value is encrypted to. A policy names the fill
-channels it may use.
+**Fill channels are paired separately**, with their own keys and
+owner-assigned names, and never from the same QR code as an agent. Their
+signatures are what make an origin verified, and their keys are what a
+released value is encrypted to. A policy names the fill channels it may use.
+
+An agent asked to "pair with AuthPass" could generate a channel key in its own
+shell. Its "channel" would then sign any origin it liked and decrypt every
+code itself. So a fill channel is accepted only if AuthPass can tell it is not
+the agent:
+
+- **Mode A**: it is AuthPass's own extension, paired through the browser.
+- **Mode B**: it presents a certificate from an issuer pinned in AuthPass: the
+  agent platform vouching for its runtime component (P11).
+
+Pairing also records whether the channel attests origins. After that, AuthPass
+rejects an unattested request from a channel that does attest, so an agent
+cannot downgrade it into the claimed-origin path.
 
 ### What an agent may ask for
 
@@ -118,8 +140,13 @@ channels it may use.
     approval is product question P2.
 - **Matching**: **exact host by default**. Registrable domain (eTLD+1) is an
   explicit opt-in on an every-request policy, never on a standing grant. On
-  top of `CredentialMatcher` from `autofill_shared/`: https only, no
-  `localhost` or IP literals, and the port must match when the entry names one.
+  top of `CredentialMatcher` from `autofill_shared/`:
+  - https only, and no `localhost` or IP literals;
+  - the port must match, and an entry without a port matches only 443;
+  - hosts are compared raw for exact-host matching, because the matcher
+    strips `www.`;
+  - the origin matched is always the **frame's** origin, never only the top
+    level's.
 
 A policy record:
 
@@ -172,8 +199,12 @@ dialog, even when it is labelled as untrusted.
 Adopted from the agent-access proposal, with one hard constraint added:
 **verified origin only.**
 
-- Exactly one agent, one entry, the TOTP field, one exact-host verified origin
-  and the named fill channels.
+- Exactly one agent, one entry, the TOTP field, one exact-host verified frame
+  origin, and the named fill channels. The channels must attest, and must
+  submit a TOTP code before telling the agent it filled.
+- Whether an agent that can script pages or take screenshots may have a
+  standing grant at all is P12. For such an agent, every silent release can
+  put a fresh code in front of the model.
 - **Not for passwords, ever**: never a silent password release, and never
   silent password plus TOTP.
 - Created, changed and deleted only in AuthPass's UI, behind vault unlock and
@@ -216,7 +247,10 @@ The result names no entry, title or username.
 - **`not_filled`** covers denied, timed out, no matching entry and not
   authorized alike. A no-match request is held back by a randomised delay, and
   **holds the agent's pending slot** for that delay, so `busy` on a second
-  request does not reveal that the first one matched.
+  request does not reveal that the first one matched. This hides a match from
+  the tool result, and from a Mode B agent, which cannot see your phone. A
+  Mode A agent sees the page and often the screen, and can tell; there the
+  defence is rate limits and the audit log.
 - **`unavailable`** means locked, no paired fill channel, feature off or device
   unreachable.
 - **Mode A only**: `origin_mismatch` (no tab at that origin) and
@@ -245,8 +279,11 @@ accounts at.
 | Prompt-injected agent asks for a fill on the wrong site | A, B verified | Match on the verified origin; a lookalike matches nothing, so there is no prompt | — |
 | Same, with a claimed origin | B claimed | Approval every time, prompt says "not verified", no standing grants | You approve while the agent is on a phishing page, which relays the code to the real site in real time. This is why claimed origins never get standing grants |
 | Agent reads the filled value from the page with script tools | A, B | None in AuthPass | **Open.** Anything the page can read, page script can read, and from there into the transcript. The design keeps values out of AuthPass's own messages and out of wrong sites, not out of a page the agent can script |
+| Agent screenshots a filled TOTP code | A, B | TOTP fills submit before the tool returns | A screenshot taken during the fill, or a page that does not navigate on submit, still shows the code (P12) |
+| Agent makes its own "fill channel" | A, B | Mode A: only AuthPass's extension, paired through the browser. Mode B: a certificate from a pinned issuer; never in the same QR code as an agent | Mode B trusts the issuers on the pin list (P11) |
+| Agent downgrades an attesting channel to "unattested" | B | Attestation capability recorded at pairing; unattested requests from an attesting channel are rejected | — |
 | Agent clicks Approve via screen control | A, B | Biometrics, passcode fallback | — |
-| Enumerating accounts | A, B | No list tool, no entry in results, uniform `not_filled`, delayed no-match that holds the pending slot, probes logged | An agent that can see your screen can tell whether a prompt appeared. Response timing is reduced as a signal, but not removed |
+| Enumerating accounts | A, B | No list tool, no entry in results, uniform `not_filled`, delayed no-match that holds the pending slot, probes logged | Mode A: weak, since the field outline, the prompt and the timeout are visible to an agent that sees the page or screen, so rate limits and the audit log carry it. Mode B: timing is reduced, not removed |
 | Prompt storm or approval fatigue | A, B | One pending request, Deny by default, deny-and-block, opt-in default off | — |
 | Agent creates or extends a grant | A, B | No such API | — |
 | Agent text in a trusted dialog | A, B | No purpose field; names are owner-assigned | — |
@@ -254,7 +291,7 @@ accounts at.
 | Fill-channel or platform compromise | B | TOTP only, per-channel revocation, audit, rate limits | The platform's runtime is trusted to attest and receives the code. That trust is the price of Mode B |
 | Relay compromise | B | End-to-end encryption, authenticated pairing, signed messages, request-bound attestation, replay cache, padded responses | Timing and mailbox metadata |
 | Backup restore revives a revoked agent or grant | A, B | Identities, policies and seed copies excluded from backups; a restore starts empty | — |
-| Device loss | B | Another AuthPass client revokes the agent and channel at the relay, so nothing reaches or leaves the lost device's mailbox; a signed revocation waits for the lost device in case it comes back online | A level-2 seed copy stays on the lost phone, behind its secure storage and passcode. Rotating the site's TOTP seed is the full remedy |
+| Device loss | B | Your AuthPass Cloud account can disable the lost device's relay mailbox from any other client, so no request reaches it and no response leaves it. This relies on the relay for availability only | Agents and grants are per device and not synced, so no other client can revoke them as such. A level-2 seed copy stays on the lost phone behind its secure storage and passcode. Rotating the site's TOTP seed is the real remedy |
 
 Mode-specific detail is in each mode's doc.
 
@@ -269,15 +306,18 @@ Mode-specific detail is in each mode's doc.
    - policy store and stricter matching;
    - approval prompt;
    - audit log;
-   - backup exclusion;
+   - backup exclusion, which is new work: Android's `backup_descriptor.xml`
+     excludes only shared preferences today, and iOS and macOS need their own
+     exclusions;
    - moving TOTP generation out of `ui/screens/entry_details.dart` into a
      shared utility.
 2. **Mode A**: bridge, extension, per-request fills.
-3. **Standing grants, level 1**, for verified origins: Mode B as soon as it
-   has attestation, and Mode A only once S2 has shown the agent sandbox holds.
-4. **Mode B**: relay mailboxes, remote fill-channel pairing, attestation and
-   encrypted release. Per-request approval with claimed origins is allowed
-   from the start; standing grants come only with attestation.
+3. **Mode A standing grants, level 1**, only once S2 has shown the agent
+   sandbox holds, and subject to P12.
+4. **Mode B**: relay mailboxes, certified fill-channel pairing, attestation
+   and encrypted release. Per-request approval with claimed origins is allowed
+   from the start. Level-1 standing grants come within this phase, and only
+   for attesting, certified channels.
 5. **Standing grants, level 2** (device-key), only after S4.
 
 No phase introduces silent release on a claimed origin, and none returns a
@@ -296,6 +336,9 @@ value to the model.
 - Denial, no match and not authorized look the same to the agent, including
   through `busy`.
 - With no paired fill channel, a release request returns `unavailable`.
+- A Mode B channel without a certificate from a pinned issuer cannot be
+  paired, and an attesting channel's unattested request is rejected.
+- A filled TOTP code has been submitted before the tool result arrives.
 - No MCP call creates, changes or extends a grant.
 - A fresh install, and a newly opened database, have agent access off.
 - Revoking an agent, a fill channel or a grant stops future fills
@@ -335,6 +378,16 @@ value to the model.
 - **P10. Sandbox gate.** Should AuthPass refuse to pair a Mode A agent at all
   until you confirm the agent sandbox is configured, or only gate standing
   grants on it (proposed)?
+- **P11. Who vouches for a Mode B fill channel?** AuthPass must tell a
+  platform's runtime component apart from a key the agent made. Proposed: a
+  certificate from issuers pinned in AuthPass, with each agent platform
+  admitted one by one. That makes AuthPass the gatekeeper of a trust list.
+  Without some such root, Mode B cannot be told apart from handing the code to
+  the agent, and should not ship.
+- **P12. Script- or screenshot-capable agents.** Claude in Chrome can always
+  read the page, and most browser agents take screenshots. Submit-before-return
+  narrows what they see, but does not remove it. Should such agents get
+  per-request fills only (proposed), or standing TOTP grants too?
 
 ### Platform spikes
 
@@ -344,9 +397,10 @@ value to the model.
   reads, connects to the AuthPass socket, running `authpass-bridge` from the
   shell, and relaunching Chrome?
 - **S3. Remote origin attestation** (B): what can a cloud or in-app browser
-  runtime sign about its page and document? And can its fill path keep the code
-  away from the model? This decides whether Mode B exists on a given platform
-  at all.
+  runtime sign about its page and document? Can its fill path keep the code
+  away from the model and submit before reporting? And will the platform
+  vouch for its component with a certificate (P11)? This decides whether
+  Mode B exists on a given platform at all.
 - **S4. Locked-device wake-up** (B, level 2): Android push under battery
   optimisation, and iOS background limits.
 - **S5. HPKE in Dart** (B): a library that works on every AuthPass platform.
