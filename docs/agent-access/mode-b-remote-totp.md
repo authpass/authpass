@@ -35,10 +35,10 @@ Optionally, it can also:
 5. sign what page it is on (origin, frame and document), which makes the
    origin **verified**.
 
-Without (1)–(4), **Mode B does not exist on that platform**: every request is
-`unavailable`, including claimed-origin ones. There is no interim path that
-hands the code to anything else. Without (5), every request is a
-claimed-origin request: approved each time and never standing. Whether any
+Without (1)–(4), **Mode B cannot fill on that platform**: every fill request
+is `unavailable`, including claimed-origin ones. The one way left is *direct
+release* (below), for entries where you allow it. Without (5), every request
+is a claimed-origin request: approved each time and never standing. Whether any
 agent platform offers this today is spike S3; as of this writing, the first
 platform asked does not expose such a component.
 
@@ -233,6 +233,30 @@ request_totp_fill(origin) -> { status, filled, valid_until }
 
 There is no value, no entry reference and no listing.
 
+## Direct release
+
+For an entry where you have allowed it (design.md, P21), and only when the
+agent's platform has no fill channel, the agent itself receives the code:
+
+```text
+request_totp_fill(origin) -> { status: "released", code, valid_until }
+```
+
+- The agent needs only its paired agent identity. At pairing it also sends an
+  X25519 key, and the response is encrypted to that key instead of a
+  channel's `fillKey`, with the same HPKE `info` binding, fixed size and relay
+  handling.
+- The origin is always a claimed one: nothing outside the agent vouches for
+  the page.
+- Approval every time, on your phone or the Mac, with the prompt saying "The
+  code will be shown to the agent *name*". Never a standing grant.
+- The code is the current one; if fewer than ~5 s remain, AuthPass waits for
+  the next time step. The same time step is never released twice.
+- The agent enters the code itself. AuthPass fills and submits nothing, so
+  `released` says nothing about the site.
+- The audit log marks the request "handed to the agent", and the notification
+  says so (design.md, *Audit log*).
+
 ## Relay endpoints
 
 ```text
@@ -303,6 +327,7 @@ Phase 4 in design.md:
 - signed requests, attestation checks, and fixed-size HPKE responses to
   `fillKey`;
 - per-request approval for claimed and verified origins;
+- direct release, which needs no fill channel and so can come first;
 - level-1 standing grants for verified origins.
 
 Level 2 (device-key) is phase 5, after spike S4.
@@ -314,7 +339,8 @@ signed request, the attestation, and the encrypted response.
 channel (S3): field names, the MAC and padding, and the HPKE parameters. The
 invariants are not provisional:
 
-- nothing decryptable reaches the agent;
+- nothing decryptable reaches the agent, except a code under direct release
+  for an entry that allows it;
 - channels are certified and paired apart from agents;
 - attestations are bound to the request, agent, field and frame;
 - pairing is authenticated;
