@@ -364,6 +364,28 @@ class AppLocalizationsFr extends AppLocalizations {
       'Sélectionnez le mot de passe pour le remplissage automatique.';
 
   @override
+  String get autofillConfirmTitle => 'Share this password?';
+
+  @override
+  String get autofillWarning =>
+      'AuthPass can’t verify that this login belongs here. The requesting app will receive your username and password. Only continue if you trust it.';
+
+  @override
+  String get autofillRequester => 'Requesting app';
+
+  @override
+  String get autofillClaim => 'Website reported by the app';
+
+  @override
+  String get autofillDestination => 'Selected login saved for';
+
+  @override
+  String get autofillUnknown => 'Unknown or unavailable';
+
+  @override
+  String get autofillConfirmOnce => 'Share once';
+
+  @override
   String get copiedToClipboard => 'Copié dans le presse-papier.';
 
   @override
