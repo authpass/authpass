@@ -86,10 +86,10 @@ Two terms used throughout:
 | Agent runs | on the Mac, driving Chrome | anywhere, including a cloud or in-app browser |
 | Fill channel | AuthPass's Chrome extension | the agent platform's browser runtime, paired with AuthPass |
 | Transport | Unix socket + Chrome native messaging | relay (AuthPass Cloud), end-to-end encrypted |
-| You approve on | the Mac, with Touch ID | your phone (or the Mac), with biometrics |
+| You approve on | the Mac, with Touch ID; your paired phone when Touch ID is unavailable (P22) | your phone (or the Mac), with biometrics |
 | Fields | username, password, TOTP | TOTP only |
 | Origin | always verified | verified if the fill channel can attest it, otherwise claimed |
-| Standing grants | TOTP only, verified origin, after spike S2 | TOTP only, verified origin from a certified channel |
+| Standing grants | none in the first release; later TOTP only, verified origin, after spike S2 | none in the first release; later TOTP only, verified origin from a certified channel |
 | Direct release (P21) | no: the extension always fills | TOTP only, for entries that allow it, approved every time |
 
 In both modes the model-facing tool returns only a status, except under
@@ -418,8 +418,9 @@ Past either limit, the answer is `not_filled`, like any other refusal.
   defence is rate limits and the audit log. Nothing on the page depends on a
   match before you approve, and the timing of denials, timeouts and no-match
   answers is tested to look the same.
-- **`unavailable`** means locked, no paired fill channel, feature off or device
-  unreachable.
+- **`unavailable`** means locked, no paired fill channel, feature off, device
+  unreachable, or no way to approve (no biometrics on the Mac and no paired
+  phone, P22).
 - **Mode A only**: `origin_mismatch` (no tab at that origin) and
   `no_fields_found` concern the agent's own browser, not the vault.
 - **Creating a login** (Mode A) answers `created` or `not_created` in the same
@@ -551,11 +552,14 @@ release, approved each time.
 
 ## Open questions
 
+P13–P17 and S7–S9 are in [autofill-and-save.md](autofill-and-save.md); they
+are not part of this decision.
+
 ### Product decisions for the owner
 
 - **P1. Residuals.** Is a design acceptable on these terms?
-  - It guarantees no value in any AuthPass message or tool result, and no fill
-    into the wrong site.
+  - It guarantees no value in any AuthPass message or tool result (except a
+    TOTP code under direct release, P21), and no fill into the wrong site.
   - That holds given a sandboxed agent shell (Mode A) or a trusted platform
     runtime (Mode B).
   - It does not stop an agent with page-script tools reading a value it had
@@ -673,7 +677,7 @@ release, approved each time.
   runtime sign about its page and document? Can its fill path keep the code
   away from the model and submit before reporting? And will the platform
   vouch for its component with a certificate (P11)? This decides whether
-  Mode B exists on a given platform at all.
+  Mode B can fill on a given platform at all.
 - **S4. Locked-device wake-up** (B, level 2): Android push under battery
   optimisation, and iOS background limits.
 - **S5. HPKE in Dart** (B): a library that works on every AuthPass platform,

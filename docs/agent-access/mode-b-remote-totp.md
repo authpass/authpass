@@ -20,7 +20,7 @@ The agent does not run beside a desktop AuthPass with the Chrome extension.
 Examples: a cloud agent, or an agent platform's own in-app browser. Mode A
 cannot reach those, so the only alternative is no help at all.
 
-Mode B exists on a platform only if that platform provides a **remote fill
+Mode B can fill on a platform only if that platform provides a **remote fill
 channel**: a browser-runtime component, outside the model, that can do all of
 the following:
 
@@ -62,7 +62,8 @@ so that no platform invents a weaker version:
 - **Owner**: approves on their phone (or the desktop app).
 - **AuthPass device**: holds the unlocked vault (or a device-key seed copy,
   level 2), evaluates policy, computes the TOTP code and encrypts it.
-- **Agent**: asks for a fill and gets a status back.
+- **Agent**: asks for a fill and gets a status back, or, under direct
+  release, the code.
 - **Remote fill channel**: the platform component described above.
 - **Relay**: AuthPass Cloud, optional. It routes ciphertext and sends a
   content-free push, and is trusted with no value and no entry, origin or field
@@ -152,7 +153,8 @@ the channel, and later its "release" responses. Two rules:
    `documentRef`, not the clock.
 
    A channel that cannot attest pages sends `attested: false` and no `origin`.
-   It still names `documentRef`; without one, the platform has no Mode B.
+   It still names `documentRef`; without one, Mode B cannot fill on that
+   platform.
 
 2. **The agent sends the request**, signed with its own key:
    - `version`;
@@ -235,7 +237,8 @@ The model-facing tool:
 request_totp_fill(origin) -> { status, filled, valid_until }
 ```
 
-There is no value, no entry reference and no listing.
+There is no value, no entry reference and no listing. The one exception is
+direct release, next.
 
 ## Direct release
 
@@ -282,8 +285,9 @@ channel's place:
 6. **The agent polls** `GET /requests/{requestId}`, authenticated with its
    identity key. It may cancel with a signed `POST .../cancel`. The relay
    deletes the response on delivery or expiry, and delivers it at most once.
-7. The agent decrypts, checks `requestId` and `nonce`, and discards the
-   ephemeral key.
+7. The agent verifies the response as a fill channel does (*Authenticity*,
+   in step 5 of the fill-channel flow), decrypts, checks `requestId` and
+   `nonce`, and discards the ephemeral key.
 
 Rules:
 
@@ -300,7 +304,7 @@ Rules:
 
 ```text
 POST /agent-access/v1/mailboxes/{mailboxId}/requests
-GET  /agent-access/v1/requests/{requestId}          (fill channel polls for its response)
+GET  /agent-access/v1/requests/{requestId}          (fill channel, or the agent under direct release, polls for its response)
 POST /agent-access/v1/requests/{requestId}/response
 POST /agent-access/v1/requests/{requestId}/cancel   (signed by the requesting agent)
 POST /agent-access/v1/mailboxes/{mailboxId}/disable (authenticated by the owner's AuthPass Cloud account)

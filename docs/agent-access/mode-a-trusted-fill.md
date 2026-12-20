@@ -11,8 +11,9 @@ AuthPass's own browser extension.
 ## Goal
 
 Let an AI agent driving a browser ask AuthPass to log it into a site, without
-the agent ever handling a secret. The agent asks; the owner approves each fill
-in AuthPass (or, for TOTP only, has created a standing grant); AuthPass
+the agent ever handling a secret. The agent asks; the owner approves each
+login in AuthPass (or, after the first release and for TOTP only, has created
+a standing grant); AuthPass
 writes the values into the page; the agent is told only whether the fill
 happened and which fields were filled.
 
@@ -318,7 +319,8 @@ cannot see a filled password; "trusted fill" is the design's name for who
 writes the value, not a promise about who reads it. Requests, including
 no-match probes, go to the audit log in design.md.
 
-Standing grants follow design.md: TOTP only, created only in AuthPass's UI.
+Standing grants are not in the first release. When they come, they follow
+design.md: TOTP only, created only in AuthPass's UI.
 The extension's signed origin report makes every Mode A origin verified, so a
 grant is possible here. It also removes the Touch ID prompt, the last defence
 against an unsandboxed shell. Mode A standing grants therefore wait for spike
@@ -475,8 +477,9 @@ shared with the app before it can reach the app's socket.
 
 ## Open questions
 
-All open questions are in [design.md](design.md#open-questions). Those that
-concern Mode A:
+All open questions are in [design.md](design.md#open-questions), except
+P13–P17 and S7–S9, which are in [autofill-and-save.md](autofill-and-save.md).
+Those that concern Mode A:
 
 - **P1** the two residuals: page-script reads, and the unsandboxed shell.
 - **P19**, decided: agent fills ship without an exclusive handoff, as an
@@ -487,6 +490,8 @@ concern Mode A:
   standing grants at all. Claude in Chrome can always do both.
 - **P3**, decided: one approval covers the whole login flow.
 - **P4** approval from the phone as well as the Mac.
+- **P22**, decided: when Touch ID is unavailable, the paired phone approves,
+  never the Mac's password.
 - **P8** Chrome-only v1 and extension distribution. The Claude desktop app's
   built-in browser pane cannot take an extension, and an unpacked install is
   editable by a same-user shell.
