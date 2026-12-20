@@ -265,8 +265,10 @@ process the agent launched.
 9. The agent gets `{status: filled, filled: [...]}`, plus `valid_until` for a
    TOTP code.
 
-Two-step logins (a username page, then a password page) are two requests and
-two approvals (design.md, P3).
+Logins split across pages (a username page, then a password page, then a TOTP
+page) are one request per page, but one approval: **Approve login** covers the
+later pages of the same login flow, reached by submitting the previous page's
+form (design.md, *Approval prompt*, P3).
 
 ### The approval prompt
 
@@ -277,12 +279,13 @@ cannot choose:
   **punycode** for IDNs, and the top-level origin too when it differs;
 - the matched entry's title, username and database, with a picker when several
   match;
-- the fields to be filled;
+- the fields it covers: those on this page, and the entry's others for the
+  later pages of this login;
 - "Requested by *agent*", using the name you gave it at pairing, and no free
   text from the agent, since an agent-supplied "reason" would be attacker copy
   inside a trusted dialog.
 
-**Deny** is the default button. **Approve** asks for a fresh Touch ID (or
+**Deny** is the default button. **Approve login** asks for a fresh Touch ID (or
 paired Apple Watch) check, with no password fallback, because an agent with
 screen control can click a button but cannot produce a fingerprint. When
 Touch ID is unavailable, the request goes to your paired phone instead
@@ -482,7 +485,7 @@ concern Mode A:
   confirmation that the agent sandbox is configured.
 - **P12** whether agents that can script the page or take screenshots may have
   standing grants at all. Claude in Chrome can always do both.
-- **P3** two-step logins.
+- **P3**, decided: one approval covers the whole login flow.
 - **P4** approval from the phone as well as the Mac.
 - **P8** Chrome-only v1 and extension distribution. The Claude desktop app's
   built-in browser pane cannot take an extension, and an unpacked install is

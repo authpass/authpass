@@ -301,13 +301,45 @@ dialog, even when it is labelled as untrusted.
   (P22).
 - **Deny and block for 15 minutes** ends a prompt storm.
 - One pending request per agent; others get `busy`.
-- **An approval is used once, and checked again right before release**:
+- **An approval is used once (a whole-login approval, below, once per
+  field), and checked again right before each release**:
   - against the same request, database, entry, fields, target and fill
     channel;
   - against its deadline, and against revocations made meanwhile.
 
   Locking the app, a sync or merge that touches the entry, or a revocation
   cancels every pending request.
+
+**One approval for the whole login (Mode A, P3).** Many sites ask for the
+username, the password and the TOTP code on separate pages. The Mode A prompt
+has one approve button, **Approve login**, whose text names what it covers:
+"username, password and TOTP code for this login on *origin*". The agent still
+calls the tool on each page; the later calls are answered without a prompt,
+within these limits:
+
+- the same agent, entry and tab, and the same exact origin as the page you
+  approved on;
+- **each later page is reached by submitting the previous page's login form**
+  (Chrome reports a navigation's cause). Any other navigation ends the
+  approval: the agent following a link, entering an address, or opening a
+  tab. This keeps it to the login flow, so a TOTP code asked for by a payment
+  right after login gets its own prompt;
+- in a single-page app, where login steps swap forms without navigating, the
+  next step must follow a submit of the previous step in the same document.
+  Where AuthPass cannot tell that apart from an agent's click, the TOTP step
+  gets its own prompt;
+- each field is filled at most once;
+- every page passes every check of a normal fill: browser-reported origin,
+  effective `POST` to its own origin, and the elements bound before the fill;
+- a page with a `new-password` field is a password change or reset, and ends
+  the approval;
+- it ends once the TOTP code is filled, after two minutes, or on any of the
+  cancellations above;
+- each page's fill gets its own audit-log line, linked to the one approval.
+
+It is not a standing grant: it comes from a fingerprint for one login and is
+gone within two minutes. Mode B releases only TOTP codes, so it has no
+whole-login approval.
 
 ### Standing authorization
 
@@ -532,11 +564,13 @@ release, approved each time.
   an opted-in database (proposed for Mode A), or need an explicit per-entry
   allowlist like the agent-access proposal (proposed for Mode B, where you
   approve on a phone, away from the page)?
-- **P3. Two-step logins.** Should one approval cover the later pages of the
-  same login? It would name every field up front (say username, password,
-  TOTP) and fill each as its page appears: same tab, origin and entry, within
-  two minutes. That fills nothing you did not approve, but it does fill a
-  password without a second look at the later page.
+- **P3. Multi-page logins. Decided 2026-12-20: one approval covers the whole
+  login**, with a single **Approve login** button (see *Approval prompt*).
+  Two buttons ("these fields" and "whole login") were considered and dropped:
+  people learn to press the broader one, the owner cannot see the later pages
+  when choosing, and after P19 the narrower one protects little. The approval
+  is tied to the login flow, not only to a time window, so a TOTP page that
+  confirms a payment right after login is not filled without a prompt.
 - **P4. Approver.** Should Mode A also accept approval from the phone when
   Touch ID works, or only Touch ID on the Mac? (When Touch ID is unavailable,
   the phone is the fallback; see P22.)
