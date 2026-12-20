@@ -29,8 +29,8 @@ The transport is the common one:
   messaging. Its extension and the app exchange keys, the app names the
   "association", and messages are encrypted
   ([protocol](https://github.com/keepassxreboot/keepassxc-browser/blob/develop/keepassxc-protocol.md)).
-- **Bitwarden's** macOS provider reaches its app over a Unix socket
-  ([research](../autofill/research.md)).
+- Desktop credential-provider extensions commonly reach their app over a Unix
+  socket ([research](../autofill/research.md)).
 
 Building the human extension on the same core as agent fills is therefore not
 exotic.
@@ -39,8 +39,8 @@ Where this design differs is the UI and policy layer:
 
 | | Common practice | Here |
 |---|---|---|
-| Fill UI | An inline menu injected into the page, plus the toolbar popup and a shortcut ([Bitwarden](https://bitwarden.com/help/auto-fill-browser/)); never filling without a user action ([1Password](https://support.1password.com/browser-autofill-security/)) | Toolbar popup and shortcut only; no injected menu |
-| Agent-driven tabs | 1Password's Claude integration removes inline suggestions, save prompts and notifications from the agent's tab, approves agent fills in the desktop app, and allows no standing approvals ([1Password](https://support.1password.com/1password-claude-security/)) | Same goal: "agent tabs" get no human UI and no save offers (below) |
+| Fill UI | An inline menu injected into the page, plus the toolbar popup and a shortcut; no fill without a user action | Toolbar popup and shortcut only; no injected menu |
+| Agent-driven tabs | Agent integrations announced in 2026 hide the human fill UI and save prompts in a tab the agent drives, and approve agent fills in the desktop app | Same goal: "agent tabs" get no human UI and no save offers (below) |
 | Matching | Base domain by default; warnings on untrusted iframes and http | Exact host, https only, frame origin, and no fill into a form posting elsewhere |
 | Pairing | Key exchange, association named in the app | Key exchange plus a code derived from both keys, confirmed with Touch ID |
 
@@ -49,10 +49,6 @@ agents. DOM-based clickjacking of extension UI injected into the page worked
 against the inline menus of eleven password managers (Marek Tóth, DEF CON 33,
 August 2025;
 [report](https://thehackernews.com/2025/08/dom-based-extension-clickjacking.html)).
-
-How 1Password tells which tab belongs to the agent is not documented; its
-partner app is code-signed and allowlisted, so it is probably told rather than
-detecting.
 
 ## What carries over
 
@@ -78,7 +74,7 @@ these holds:
 
 - an agent's fill or create request has targeted it, for the rest of the tab's
   life;
-- a known agent integration declares it, the way 1Password's partner app does;
+- a known agent integration declares it;
 - the extension detects automation in it (spike S7; a supplement, never the
   only signal).
 
