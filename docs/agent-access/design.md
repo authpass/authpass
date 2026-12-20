@@ -69,6 +69,11 @@ claimed origin is the weakest case the design allows: every request needs your
 approval, the prompt says the site is unverified, and a standing grant is never
 possible.
 
+**On a platform without a certified fill channel, Mode B is unavailable, not
+degraded.** That includes claimed-origin requests, which also need a certified
+channel to receive the code. A platform without one gets nothing from Mode B
+until it builds one (S3, P11).
+
 ## Non-goals
 
 - Exporting the vault or decrypted entries to an agent.
@@ -143,6 +148,12 @@ cannot downgrade it into the claimed-origin path.
   - *Standing grants*: an explicit per-entry policy, described below.
   - Whether Mode B also needs an explicit per-entry allowlist for per-request
     approval is product question P2.
+  - **Several matching entries** (common on sites where you have more than one
+    account): the prompt shows a picker, in both modes and on the phone. The
+    agent has no way to name an account; v1 has no account hint, because a
+    hint would be agent-chosen text steering a trusted choice.
+  - **At most one standing grant per agent, origin and fill channel.** AuthPass
+    refuses to save a second one, so a standing release never has to choose.
 - **Matching**: **exact host by default**. Registrable domain (eTLD+1) is an
   explicit opt-in on an every-request policy, never on a standing grant. On
   top of `CredentialMatcher` from `autofill_shared/`:
@@ -249,6 +260,18 @@ valid_until:  for a filled TOTP code
 
 The result names no entry, title or username.
 
+**`filled` means filled and, for a TOTP code, submitted.** Neither AuthPass nor
+the fill channel knows whether the site accepted it. The agent has to read the
+page to find out (a wrong or expired code, a page that did not move on, a
+second challenge).
+
+To keep an agent from retrying a site into lockout:
+
+- the same TOTP time step is never released twice for one entry;
+- at most three TOTP releases per entry in ten minutes, then a cool-down.
+
+Past either limit, the answer is `not_filled`, like any other refusal.
+
 - **`not_filled`** covers denied, timed out, no matching entry and not
   authorized alike. A no-match request is held back by a randomised delay, and
   **holds the agent's pending slot** for that delay, so `busy` on a second
@@ -275,6 +298,14 @@ Each request records:
 
 Never a value. Persisted in app data, because standing grants are reviewed
 against it (P5).
+
+The log is itself sensitive: it is a list of the sites and accounts you use.
+
+- It stores the entry's uuid, not its title. Titles are resolved when you view
+  the log with the database open.
+- It is encrypted at rest, with a key in the platform keychain.
+- It is excluded from backups, like the rest of the agent-access state.
+- Retention: 90 days by default.
 
 ## Shared threat model
 
@@ -393,8 +424,14 @@ value to the model.
   the agent, and should not ship.
 - **P12. Script- or screenshot-capable agents.** Claude in Chrome can always
   read the page, and most browser agents take screenshots. Submit-before-return
-  narrows what they see, but does not remove it. Should such agents get
-  per-request fills only (proposed), or standing TOTP grants too?
+  narrows what they see, but does not remove it. Proposed default: such agents
+  get per-request fills only. A standing grant for one needs an explicit
+  override in the grant dialog, which names this residual. Agree?
+- **P18. Session approval.** The agent-access proposal had "approve for 10
+  minutes". It could come back as a short-lived standing grant created from
+  the approval prompt, rather than in settings. It would be TOTP only, for a
+  verified origin, the same agent, entry and channel, and expire after at most
+  ten minutes. Worth having, or does it blur "grants are made deliberately"?
 
 ### Platform spikes
 

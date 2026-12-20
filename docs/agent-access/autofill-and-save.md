@@ -1,6 +1,9 @@
 # Agent access — reuse for autofill, saving and creating logins
 
 Status: proposal, 2026-12-20. **Awaiting owner review; no code yet.**
+**Not part of the agent-access decision.** Approving design.md and Modes A
+and B does not approve anything here. This doc shows where the same pieces
+lead, and carries its own decisions (P13–P17) and spikes (S7–S9).
 
 The pieces built for agent access serve more than agents:
 

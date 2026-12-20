@@ -35,9 +35,23 @@ Optionally, it can also:
 5. sign what page it is on (origin, frame and document), which makes the
    origin **verified**.
 
-Without (1)–(4), release is `unavailable` on that platform. Without (5), every
-request is a claimed-origin request: approved each time and never standing.
-Whether any agent platform offers this today is spike S3.
+Without (1)–(4), **Mode B does not exist on that platform**: every request is
+`unavailable`, including claimed-origin ones. There is no interim path that
+hands the code to anything else. Without (5), every request is a
+claimed-origin request: approved each time and never standing. Whether any
+agent platform offers this today is spike S3; as of this writing, the first
+platform asked does not expose such a component.
+
+**Minimum fill-channel contract.** A channel finds the target the way Mode A's
+extension does (mode-a-trusted-fill.md, *One fill, end to end*, steps 3 and 8),
+so that no platform invents a weaker version:
+
+- the active tab, and the frame holding the field, by the browser's own
+  origin, never the page's say-so;
+- fields by `autocomplete="one-time-code"`, with a row of single-digit inputs
+  treated as one logical field;
+- no fill into a form posting to another origin, and https only;
+- one request per page, so a two-step login is two requests.
 
 ## Actors
 
@@ -81,6 +95,31 @@ itself.
    whose MAC checks, so a relay that swaps keys is caught.
 5. The secret is discarded once used or expired. AuthPass records, for a
    channel, whether it attests.
+
+**The pairing secret is only secret while the QR code is.** If an agent or
+channel shows its code in a browser tab or chat the model can screenshot, the
+model sees the secret too. It could then forge AuthPass's pairing reply to
+the channel, and later its "release" responses. Two rules:
+
+- **The surface**: pairing codes are shown only on surfaces outside the
+  model's view: the platform's settings UI, not the agent's browser or chat.
+  This is part of the S3 contract.
+- **A second check**: both sides also show a short code derived from the whole
+  transcript, which you compare before confirming. The pairing holds even if
+  the QR code leaked.
+
+**Channel keys and certificates:**
+
+- Each channel key belongs to **one runtime instance or one user**, never one
+  key for a whole platform. One compromise must not reach every AuthPass user
+  who paired that platform.
+- Certificates are short-lived (proposed: at most 30 days), renewed on the
+  same key, and checked against the issuer's revocation list on each pairing
+  and renewal.
+- A platform that rotates the instance key re-pairs; a renewed certificate on
+  the same key does not.
+- A certificate may carry the runtime component's code version. AuthPass logs
+  it and may refuse versions the issuer has withdrawn.
 
 ## Request flow
 
@@ -144,8 +183,9 @@ itself.
 
    It then matches against the attested **`frameOrigin`**, the frame the code
    will go into, as Mode A does. Without an attestation it matches the claimed
-   origin, marked as claimed. Then comes the prompt (design.md), or a standing
-   grant, for a verified frame origin only.
+   origin, marked as claimed. Then comes the prompt (design.md), with a picker
+   when several entries match, or a standing grant, for a verified frame origin
+   only.
 
 5. **AuthPass answers every request**, approved or not, with a fixed-size
    response encrypted to `fillKey` (HPKE, RFC 9180). The HPKE `info` binds
@@ -251,6 +291,16 @@ Level 2 (device-key) is phase 5, after spike S4.
 
 Each of these needs test vectors: canonical encoding, the pairing MAC, the
 signed request, the attestation, and the encrypted response.
+
+**The wire details here are provisional** until one platform has a prototype
+channel (S3): field names, the MAC and padding, and the HPKE parameters. The
+invariants are not provisional:
+
+- nothing decryptable reaches the agent;
+- channels are certified and paired apart from agents;
+- attestations are bound to the request, agent, field and frame;
+- pairing is authenticated;
+- every request gets an answer the relay cannot read the outcome from.
 
 ## Changes from the 2026-12-19 proposal
 
