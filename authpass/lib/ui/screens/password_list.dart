@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -33,7 +34,6 @@ import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/predefined_icons.dart';
 import 'package:authpass/utils/theme_utils.dart';
 import 'package:autofill_service/autofill_service.dart';
-import 'package:autofill_shared/credential_matcher.dart';
 import 'package:badges/badges.dart' as badges;
 import 'package:built_collection/built_collection.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -218,33 +218,6 @@ class PasswordListContent extends StatefulWidget {
   _onEntrySelected;
   final KdbxEntry? selectedEntry;
 
-  void onEntrySelected(
-    BuildContext context,
-    KdbxEntry entry,
-    EntrySelectionType type,
-  ) {
-    if (isAutofillSelector) {
-      if (type == EntrySelectionType.activeOpen) {
-        final cf = Provider.of<CommonFields>(context, listen: false);
-        final username = entry.getString(cf.userName.key)?.getText();
-        final password = entry.getString(cf.password.key)?.getText();
-        AutofillService().resultWithDataset(
-          label: entry.label,
-          username: username,
-          password: password,
-        );
-        // not sure if this actually works.
-        context.read<Analytics>().events.trackAutofillSelect();
-        return;
-      }
-    }
-    _onEntrySelected(entry, type);
-    Provider.of<Analytics>(
-      context,
-      listen: false,
-    ).events.trackSelectEntry(type: type);
-  }
-
   @override
   _PasswordListContentState createState() => _PasswordListContentState();
 }
@@ -256,7 +229,6 @@ class PasswordListFilterIsolateRunner {
     String query, {
     int maxResults = 30,
   }) {
-    _logger.info('We have to filter for $query');
     final searchKeys = appData.searchFields == CharConstants.star
         ? null
         : (appData.searchFields
@@ -471,8 +443,21 @@ class _PasswordListContentState extends State<PasswordListContent>
   //          .toList();
   List<EntryViewModel>? _allEntries;
 
-  /// on android while requesting autofill.
-  AutofillMetadata? _autofillMetadata;
+  AndroidAutofillRequest? _autofillRequest;
+
+  Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
+    final events = context.read<Analytics>().events;
+    if (widget.isAutofillSelector && type == EntrySelectionType.activeOpen) {
+      final request = _autofillRequest;
+      if (request != null &&
+          await request.fill(context, entry, context.read<CommonFields>())) {
+        events.trackAutofillSelect();
+      }
+      return;
+    }
+    widget._onEntrySelected(entry, type);
+    events.trackSelectEntry(type: type);
+  }
 
   //  final _isolateRunner = IsolateRunner.spawn();
 
@@ -531,52 +516,29 @@ class _PasswordListContentState extends State<PasswordListContent>
     setState(() {});
   }
 
-  void _updateAutofillMetadata() {
-    if (widget.isAutofillSelector) {
-      AutofillService().getAutofillMetadata().then((value) {
-        if (_autofillMetadata == value || !mounted) {
-          return;
-        }
-        setState(() {
-          _autofillMetadata = value;
-        });
-        final val = value?.let(_applyAutofillFilter) ?? 0;
-        context.read<Analytics>().events.trackAutofillFilter(
-          filter: '${value?.searchTerm?.isNotEmpty}',
-          value: val,
-        );
-      });
+  Future<void> _updateAutofillMetadata() async {
+    if (!widget.isAutofillSelector) {
+      return;
     }
-  }
-
-  /// Narrows the list to the credentials which belong to the requesting site
-  /// or app, matched by registrable domain rather than by substring.
-  ///
-  /// Falls back to the old behaviour — the domain typed into the search box,
-  /// which searches every field — when nothing matches by url. Plenty of
-  /// entries carry the site only in their title, and offering nothing at all
-  /// would be worse than offering too much.
-  int _applyAutofillFilter(AutofillMetadata metadata) {
-    final matches = CredentialMatcher.instance.rank(
-      metadata.credentialRequests,
-      _allEntries!,
-      (entry) => entry.entry.autofillUrls,
-    );
+    final request = await AndroidAutofillRequest.load();
+    if (!mounted || request == null) {
+      return;
+    }
+    _autofillRequest = request;
+    // Never seed a text search from a request, or replace a manual search
+    // that started while Android was resolving the caller.
+    if (_filteredEntries != null) {
+      return;
+    }
+    final matches = request.rank(_allEntries!, (item) => item.entry);
     if (matches.isNotEmpty) {
       _autofillMatchedByUrl = true;
-      return _showFilteredEntries(CharConstants.empty, matches);
+      _showFilteredEntries(CharConstants.empty, matches);
     }
-
-    _autofillMatchedByUrl = false;
-    return metadata.searchTerm?.let((term) {
-          _filterTextEditingController.text = term;
-          _filterTextEditingController.selection = TextSelection(
-            baseOffset: 0,
-            extentOffset: term.length,
-          );
-          return _updateFilterQuery(term);
-        }) ??
-        0;
+    context.read<Analytics>().events.trackAutofillFilter(
+      filter: '${request.matchTarget != null}',
+      value: matches.length,
+    );
   }
 
   /// Whether the list currently shows url matches rather than a text search.
@@ -692,16 +654,11 @@ class _PasswordListContentState extends State<PasswordListContent>
     // right now we ignore the fact that the user might select a list item which is not in view.
     // https://github.com/flutter/flutter/issues/12319
     if (idx < 0) {
-      widget.onEntrySelected(
-        context,
-        entries.first.entry,
-        EntrySelectionType.passiveHighlight,
-      );
+      _selectEntry(entries.first.entry, EntrySelectionType.passiveHighlight);
     } else {
       // new Index, modulo entry length to make sure we wrap around the end..
       final newIndex = (idx + next) % entries.length;
-      widget.onEntrySelected(
-        context,
+      _selectEntry(
         entries[newIndex].entry,
         EntrySelectionType.passiveHighlight,
       );
@@ -938,6 +895,7 @@ class _PasswordListContentState extends State<PasswordListContent>
 
   void _cancelFilter() {
     setState(() {
+      _autofillMatchedByUrl = false;
       _filterQuery = null;
       _filteredEntries = null;
     });
@@ -972,7 +930,6 @@ class _PasswordListContentState extends State<PasswordListContent>
           focusNode: _filterFocusNode,
           controller: _filterTextEditingController,
           onChanged: (newQuery) async {
-            _logger.info('query changed to $newQuery');
             _updateFilterQuery(newQuery);
           },
           autofocus: true,
@@ -1014,8 +971,7 @@ class _PasswordListContentState extends State<PasswordListContent>
               !_filteredEntries!
                   .map((e) => e.entry)
                   .contains(widget.selectedEntry))) {
-        widget.onEntrySelected(
-          context,
+        _selectEntry(
           _filteredEntries!.first.entry,
           EntrySelectionType.passiveHighlight,
         );
@@ -1059,42 +1015,25 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
     final loc = AppLocalizations.of(context);
 
-    final info = _autofillMetadata?.let((metadata) {
-      final searchTerm = metadata.searchTerm;
-      if (searchTerm == null) {
-        return null;
-      }
-      if (_autofillMatchedByUrl) {
-        return [
-          TextSpan(text: Nls.NL + loc.autofillMatchPrefix + Nls.SP),
-          TextSpan(
-            text: searchTerm,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ];
-      }
-      if (searchTerm == _filterQuery) {
-        return [
-          TextSpan(text: Nls.NL + loc.autofillFilterPrefix + Nls.SP),
-          TextSpan(
-            text: searchTerm,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ];
-      }
-      return null;
-    });
+    final target = _autofillRequest?.matchTarget;
     return [
       Padding(
         padding: const EdgeInsets.all(8.0),
         child: Card(
-          color: Colors.lightGreen,
           child: Padding(
             padding: const EdgeInsets.all(8.0),
             child: Text.rich(
               TextSpan(
                 text: loc.autofillPrompt,
-                children: info,
+                children: [
+                  if (_autofillMatchedByUrl && target != null) ...[
+                    TextSpan(text: Nls.NL + loc.autofillMatchPrefix + Nls.SP),
+                    TextSpan(
+                      text: target,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ],
               ),
               textAlign: TextAlign.center,
             ),
@@ -1274,11 +1213,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                     );
                     final entry = kdbxBloc.createEntry();
                     //                Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
-                    widget.onEntrySelected(
-                      context,
-                      entry,
-                      EntrySelectionType.activeOpen,
-                    );
+                    _selectEntry(entry, EntrySelectionType.activeOpen);
                   },
                 )
               : Scrollbar(
@@ -1309,10 +1244,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                         fileColor: fileColor,
                         filterQuery: _filterQuery,
                         selectedEntry: widget.selectedEntry,
-                        onEntrySelected:
-                            (KdbxEntry entry, EntrySelectionType type) {
-                              widget.onEntrySelected(context, entry, type);
-                            },
+                        onEntrySelected: _selectEntry,
                       );
                     },
                   ),
@@ -1321,7 +1253,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         floatingActionButton:
             _allEntries!.isEmpty ||
                 _filterQuery != null ||
-                _autofillMetadata != null
+                widget.isAutofillSelector
             ? null
             : kdbxBloc.openedFiles.length == 1 ||
                   _groupFilter.groups.length == 1
@@ -1335,11 +1267,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                     file: group?.file,
                     group: group,
                   );
-                  widget.onEntrySelected(
-                    context,
-                    entry,
-                    EntrySelectionType.activeOpen,
-                  );
+                  _selectEntry(entry, EntrySelectionType.activeOpen);
                 },
                 child: const Icon(Icons.add),
               )
@@ -1365,11 +1293,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                           final entry = kdbxBloc.createEntry(
                             file: file.kdbxFile,
                           );
-                          widget.onEntrySelected(
-                            context,
-                            entry,
-                            EntrySelectionType.activeOpen,
-                          );
+                          _selectEntry(entry, EntrySelectionType.activeOpen);
                         },
                       ),
                     )
@@ -1399,6 +1323,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       name: name,
     );
     _filteredEntries = null;
+    _autofillMatchedByUrl = false;
     _filterTextEditingController.text = CharConstants.empty;
   }
 
@@ -1971,27 +1896,4 @@ class EntryIcon extends StatelessWidget {
           size: size,
         );
   }
-}
-
-extension on AutofillMetadata {
-  /// Everything the platform said about who is asking, as match requests.
-  ///
-  /// A browser reports the page's domain (occasionally more than one, for
-  /// framed logins) plus its own package name; a native app reports only its
-  /// package. `android` is the framework itself, never a credential.
-  Iterable<CredentialRequest> get credentialRequests => [
-    ...webDomains
-        .where((domain) => domain.domain.isNotEmpty)
-        .map((domain) => CredentialRequest.web(domain.domain)),
-    ...packageNames
-        .where(
-          (packageName) => packageName != 'android', // NON-NLS
-        )
-        .map(CredentialRequest.application),
-  ];
-
-  String? get searchTerm => CredentialMatcher.searchTermFor(
-    webDomains: webDomains.map((d) => d.domain),
-    packageNames: packageNames,
-  );
 }

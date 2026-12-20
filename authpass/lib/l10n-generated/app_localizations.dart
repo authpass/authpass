@@ -98,8 +98,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -107,9 +106,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -759,6 +756,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select password entry for autofill.'**
   String get autofillPrompt;
+
+  /// Android autofill confirmation after selecting a credential whose destination could not be verified.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this password?'**
+  String get autofillConfirmTitle;
+
+  /// Security warning for an unverified app, ambiguous web origin or mismatch with the saved login.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t verify that this login belongs here. The requesting app will receive your username and password. Only continue if you trust it.'**
+  String get autofillWarning;
+
+  /// Heading above the Android package that will receive the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting app'**
+  String get autofillRequester;
+
+  /// Heading above one or more claimed web origins. The app’s claim may be false.
+  ///
+  /// In en, this message translates to:
+  /// **'Website reported by the app'**
+  String get autofillClaim;
+
+  /// Heading above the websites or Android packages saved in the selected entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected login saved for'**
+  String get autofillDestination;
+
+  /// Replaces missing or invalid app, website or saved destination details in the Android autofill warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown or unavailable'**
+  String get autofillUnknown;
+
+  /// Confirm sending the selected login to the requesting Android app for this request only.
+  ///
+  /// In en, this message translates to:
+  /// **'Share once'**
+  String get autofillConfirmOnce;
 
   /// Snackbar text when copying text to clipboard.
   ///
