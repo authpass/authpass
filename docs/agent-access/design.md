@@ -206,7 +206,8 @@ cannot downgrade it into the claimed-origin path.
   separate from the human AutoFill switch, which defaults on.
 - **Entries**:
   - *Per-request approval* (both modes): any entry in an opted-in database
-    whose url matches the origin. The prompt is the gate.
+    whose url matches the origin. The prompt is the gate, and no policy record
+    is needed; records exist for standing grants and direct release.
   - *Standing grants*: an explicit per-entry policy, described below.
   - Whether Mode B also needs an explicit per-entry allowlist for per-request
     approval is product question P2.
@@ -304,7 +305,8 @@ dialog, even when it is labelled as untrusted.
 - **An approval is used once (a whole-login approval, below, once per
   field), and checked again right before each release**:
   - against the same request, database, entry, fields, target and fill
-    channel;
+    channel; for the later pages of a whole-login approval, against the same
+    agent, database, entry, tab and origin;
   - against its deadline, and against revocations made meanwhile.
 
   Locking the app, a sync or merge that touches the entry, or a revocation
@@ -312,29 +314,43 @@ dialog, even when it is labelled as untrusted.
 
 **One approval for the whole login (Mode A, P3).** Many sites ask for the
 username, the password and the TOTP code on separate pages. The Mode A prompt
-has one approve button, **Approve login**, whose text names what it covers:
-"username, password and TOTP code for this login on *origin*". The agent still
-calls the tool on each page; the later calls are answered without a prompt,
-within these limits:
+has one approve button, **Approve login**, whose text names the fields the
+entry has, for example "username, password and TOTP code for this login on
+*origin*" (no TOTP code for an entry without one). The agent still calls the
+tool on each page; the later calls are answered without a prompt, within
+these limits:
 
 - the same agent, entry and tab, and the same exact origin as the page you
   approved on;
-- **each later page is reached by submitting the previous page's login form**
-  (Chrome reports a navigation's cause). Any other navigation ends the
-  approval: the agent following a link, entering an address, or opening a
-  tab. This keeps it to the login flow, so a TOTP code asked for by a payment
-  right after login gets its own prompt;
-- in a single-page app, where login steps swap forms without navigating, the
-  next step must follow a submit of the previous step in the same document.
-  Where AuthPass cannot tell that apart from an agent's click, the TOTP step
-  gets its own prompt;
+- **the chain is bound to the form AuthPass filled, not to any form.** Chrome
+  reports that a navigation came from *a* form submit, but not which form, so
+  a form the agent builds with script would also count. Instead:
+  - the content script keeps its references to the form it filled, watches
+    that form's own `submit`, and checks that its action is still the one
+    recorded at fill time;
+  - the next document committed in that tab must be the result of that
+    submission. Server redirects are allowed, including through a sign-in
+    service on another origin and back; only the origin of the page to be
+    filled counts, and it must be the approved one;
+  - anything else ends the approval: a link, an address typed or set by
+    script, back or forward, a reload, a new tab, or a `pushState` or
+    fragment change (Chrome reports those separately);
+- **a TOTP code is filled without a prompt only if its field is already there
+  when the page that resulted from the submission first loads**, or, in a
+  single-page app, appears in the same document right after that form's
+  submit with no route change in between. A TOTP field that turns up later,
+  after the agent has moved through the site, gets its own prompt. This is
+  what keeps a payment's TOTP request after login from being answered;
+- if spike S12 shows the chain cannot be proven in Chrome, the TOTP step always
+  gets its own prompt, and the whole-login approval covers username and
+  password only;
 - each field is filled at most once;
 - every page passes every check of a normal fill: browser-reported origin,
   effective `POST` to its own origin, and the elements bound before the fill;
 - a page with a `new-password` field is a password change or reset, and ends
   the approval;
-- it ends once the TOTP code is filled, after two minutes, or on any of the
-  cancellations above;
+- it ends once the TOTP code is filled, two minutes after you approved, or on
+  any of the cancellations above;
 - each page's fill gets its own audit-log line, linked to the one approval.
 
 It is not a standing grant: it comes from a fingerprint for one login and is
@@ -464,7 +480,8 @@ accounts at.
 | Threat | Mode | Defence | Residual |
 |---|---|---|---|
 | Prompt-injected agent asks for a fill on the wrong site | A, B verified | Match on the verified origin; a lookalike matches nothing, so there is no prompt | — |
-| A code handed to the agent leaks from its transcript, or a prompt-injected agent passes it to a phishing page | B direct | Per entry, off by default, approved every time, TOTP only, one code per time step, rate limits, marked in the audit log | The code is usable by whoever holds it until it expires (30 to 90 s); the attacker also needs the password. You decide per entry whether that is acceptable (P21) |
+| A code handed to the agent leaks from its transcript, or a prompt-injected agent passes it to a phishing page | B direct | Per agent, entry and exact origin, off by default, approved every time, TOTP only, one code per time step, rate limits, marked in the audit log | The code is usable by whoever holds it until it expires (30 to 90 s); the attacker also needs the password. You decide per entry whether that is acceptable (P21) |
+| The agent's identity key is stolen from a platform that let the model hold it | B direct | None AuthPass can check: agents carry no certificate | Requests under your trusted agent name, at a time you expect one. The platform requirements are its promise (mode-b-remote-totp.md, *Direct release*) |
 | Same, with a claimed origin | B claimed | Approval every time, prompt says "not verified", no standing grants | You approve while the agent is on a phishing page, which relays the code to the real site in real time. This is why claimed origins never get standing grants |
 | Agent reads the filled value from the page with script tools | A, B | None in AuthPass | **Open.** Anything the page can read, page script can read, and from there into the transcript. The design keeps values out of AuthPass's own messages and out of wrong sites, not out of a page the agent can script |
 | Agent screenshots a filled TOTP code | A, B | TOTP fills submit before the tool returns | A screenshot taken during the fill, or a page that does not navigate on submit, still shows the code (P12) |
@@ -541,6 +558,11 @@ release, approved each time.
   prompts, saying the code will enter the agent's transcript. The setting for
   one agent does nothing for any other.
 - A password is never released to an agent, under any setting.
+- Under a whole-login approval, a TOTP field that did not result from
+  submitting the form AuthPass filled gets its own prompt, as does any page
+  reached by a link, an address, back or forward, or a route change.
+- Without biometrics on the Mac and without a paired approver phone, every
+  agent request is `unavailable`; the Mac's password approves nothing.
 - A Mode B channel without a certificate from a pinned issuer cannot be
   paired, and an attesting channel's unattested request is rejected.
 - A filled TOTP code has been submitted before the tool result arrives.
@@ -657,7 +679,22 @@ are not part of this decision.
     still proves you are there.
   - Without biometrics on the Mac and without a paired phone, agent access is
     `unavailable`.
-  - Creating a setting or grant in AuthPass's UI follows the same rule.
+  - Creating a setting or grant in AuthPass's UI follows the same rule, and so
+    do saves and agent-created logins (autofill-and-save.md).
+  - **Pairing the approver phone** is its own step, started on the Mac: a QR
+    code plus a short code derived from both keys, compared on both screens,
+    confirmed on the phone with its biometrics and on the Mac with Touch ID
+    or, on a Mac without it, the vault's master password. A click or the
+    Mac's login password is not enough: an agent with screen control could
+    otherwise pair a phone it controls, such as an emulator, as your approver.
+  - **What the phone sends back** is a signature, with the key from that
+    pairing, over the request id and the fields and origin it showed you.
+  - **Timing**: a request routed to the phone waits up to three minutes, as in
+    Mode B, instead of the Mac prompt's 60 seconds. A whole-login window
+    starts when you approve.
+  - **When it arrives**: the phone is reached through the relay, which comes
+    with Mode B (phase 3). Until then, a Mac without usable Touch ID has no
+    agent access. Spike S13.
 - **P18. Session approval.** The agent-access proposal had "approve for 10
   minutes". It could come back as a short-lived standing grant created from
   the approval prompt, rather than in settings. It would be TOTP only, for a
@@ -700,3 +737,12 @@ are not part of this decision.
   and, while you are at the Mac, in a notification ("not filled: this form
   sends the password to another site"), so a refusal is not a puzzling
   `not_filled`.
+- **S12. Whole-login chaining** (A, P3): can the extension prove that a page
+  resulted from submitting the exact form it filled, through server
+  redirects, and tell a single-page app's next login step from a route the
+  agent clicked to? Which of Chrome's navigation reports (`webNavigation`
+  transition types and qualifiers, `onHistoryStateUpdated`) are reliable for
+  forms submitted by script? Until this passes, the TOTP step of a
+  whole-login approval gets its own prompt.
+- **S13. Approver phone** (A, P22): pairing a phone as the Mac's approver and
+  routing Mode A requests to it, on the relay that Mode B also uses.

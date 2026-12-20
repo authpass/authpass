@@ -147,7 +147,8 @@ an account there.
      entry. Several candidates are resolved by you in the prompt.
 5. **Touch ID for every save**, new or changed. "A click is enough" would let
    an agent that slipped past the agent-tab rule plant an entry with a password
-   it knows.
+   it knows. Without usable Touch ID, the save goes to your paired phone, never
+   to the Mac's password (design.md, P22).
 6. The app writes through `KdbxBloc` as a normal save. The extension never
    writes the database, which keeps the autofill plan's rule that only the main
    app writes the main kdbx.

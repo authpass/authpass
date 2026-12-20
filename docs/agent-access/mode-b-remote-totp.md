@@ -299,6 +299,26 @@ Rules:
   `released` says nothing about the site.
 - The audit log marks the request "handed to the agent", and the notification
   says so (design.md, *Audit log*).
+- "No fill channel" means the direct-release setting names none
+  (`fillChannels` is empty). Agents and channels are paired separately, so
+  AuthPass cannot know which platform a channel belongs to. When you later
+  pair a fill channel, AuthPass lists your direct-release settings and offers
+  to turn them off.
+- At most one direct-release setting per agent and origin; AuthPass refuses
+  to save a second one for another entry.
+- The response plaintext is `{requestId, outcome: "release", value,
+  validUntil}`, or `{requestId, outcome: "not_filled"}`. There is no
+  `documentRef`: nothing is bound to a document.
+- An agent with no direct-release setting at all, and no fill channel, gets
+  `unavailable`. An agent with a setting for another origin gets `not_filled`
+  on the usual schedule, so the answer does not reveal which origins it may
+  use.
+- **What AuthPass cannot check.** Agents carry no certificate. Whether the
+  platform really keeps the identity key outside the model, and pairs on a
+  screen the model cannot see, is the platform's promise, not something
+  AuthPass can verify. A model holding the key could have it stolen by prompt
+  injection, and its thief could send requests under the name you trust. The
+  direct-release setting dialog says so.
 
 ## Relay endpoints
 

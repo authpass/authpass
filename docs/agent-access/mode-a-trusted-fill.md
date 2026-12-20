@@ -245,8 +245,8 @@ process the agent launched.
    approve**: no outline and no focus change, since the page and an agent that
    takes screenshots would see a match. The prompt describes the fields
    instead.
-6. Deny, Esc or 60 s returns `not_filled`. Approve requires a fresh biometric
-   check.
+6. Deny, Esc or 60 s returns `not_filled` (three minutes when the request went
+   to your phone, P22). Approve requires a fresh biometric check.
 7. Right before release, the app rechecks the approval (design.md, *Approval
    prompt*). Only then does it read the values, encrypt them to the paired
    extension and send them.
@@ -280,8 +280,9 @@ cannot choose:
   **punycode** for IDNs, and the top-level origin too when it differs;
 - the matched entry's title, username and database, with a picker when several
   match;
-- the fields it covers: those on this page, and the entry's others for the
-  later pages of this login;
+- the fields it covers: the entry's username, password and TOTP code (those
+  it has) for this login, on this page and the pages that follow from
+  submitting it (design.md, *Approval prompt*);
 - "Requested by *agent*", using the name you gave it at pairing, and no free
   text from the agent, since an agent-supplied "reason" would be attacker copy
   inside a trusted dialog.
