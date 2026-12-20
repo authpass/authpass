@@ -37,7 +37,8 @@ happened and which fields were filled.
    submit still leaves it on screen. So this design prevents accidental
    exposure and wrong-site fills. It does not contain a prompt-injected agent
    that wants the password of the site it is on, unless the agent's runtime
-   provides the *exclusive handoff* below (design.md, P19).
+   provides the *exclusive handoff* below. Fills ship without it, as an
+   opt-in that states this (design.md, P19).
 
 ## Tool
 
@@ -305,7 +306,9 @@ directory. That is one reason for the sandbox precondition below.
 ### Enabling it
 
 Off by default: a Preferences switch, "Allow AI agents to request fills",
-plus the per-database opt-in. Requests, including no-match probes, go to the
+plus the per-database opt-in. Turning the switch on, and pairing each agent,
+shows the residual in plain words: an agent you pair may be able to see the
+passwords it has AuthPass fill. Requests, including no-match probes, go to the
 audit log in design.md.
 
 Standing grants follow design.md: TOTP only, created only in AuthPass's UI.
@@ -350,8 +353,12 @@ agent platform; none documents one for third-party password managers today.
 
 Without a cooperating runtime, two safer workflows remain: you log in yourself
 before handing the browser to the agent, or the agent works in a separate
-browser it can reach only through a controller you trust. Whether agent fills
-ship without the handoff at all is P19.
+browser it can reach only through a controller you trust.
+
+Agent fills ship without the handoff anyway, as an opt-in (design.md, P19):
+the feature is off by default, and the switch and the pairing dialog say that
+a paired agent may be able to see the passwords it has filled. When a runtime
+provides the handoff, AuthPass uses it.
 
 ## Threat model
 
@@ -459,7 +466,8 @@ All open questions are in [design.md](design.md#open-questions). Those that
 concern Mode A:
 
 - **P1** the two residuals: page-script reads, and the unsandboxed shell.
-- **P19** whether agent fills ship without an exclusive handoff.
+- **P19**, decided: agent fills ship without an exclusive handoff, as an
+  opt-in with the residual stated.
 - **P10** whether pairing itself, or only standing grants, waits for your
   confirmation that the agent sandbox is configured.
 - **P12** whether agents that can script the page or take screenshots may have

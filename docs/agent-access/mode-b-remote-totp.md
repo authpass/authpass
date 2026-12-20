@@ -183,7 +183,7 @@ the channel, and later its "release" responses. Two rules:
 
    It then matches against the attested **`frameOrigin`**, the frame the code
    will go into, as Mode A does. Without an attestation it matches the claimed
-   origin, marked as claimed (whether that path stays is design.md, P20).
+   origin, marked as claimed (kept by decision, design.md P20).
    Then comes the prompt (design.md), with a picker when several entries
    match, or a standing grant, for a verified frame origin only.
 

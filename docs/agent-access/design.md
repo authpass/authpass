@@ -47,8 +47,9 @@ narrows the exposure. Against a prompt-injected agent, the owner's first
 requirement holds only if something outside the model stops the agent
 observing the page from before the fill until a clean page is handed back.
 Only the agent's own browser runtime can do that. That is the **exclusive
-handoff** in [mode-a-trusted-fill.md](mode-a-trusted-fill.md), and whether
-agent fills may ship without it is P19.
+handoff** in [mode-a-trusted-fill.md](mode-a-trusted-fill.md). No platform
+offers one yet, and agent fills ship without it, as an opt-in with this
+residual stated (P19).
 
 Two assumptions hold whatever the mode:
 
@@ -99,9 +100,9 @@ until it builds one (S3, P11).
 
 Once built, as of 2026-12:
 
-"Can use" means the transport works. Whether it is safe enough is P19: no
-agent platform documents an exclusive handoff that a third-party password
-manager can request.
+"Can use" means the transport works. No agent platform documents an exclusive
+handoff that a third-party password manager can request, so the residual in
+*The rule* applies to all of them (P19).
 
 - **Claude: yes, through Mode A**, when Claude in Chrome drives your own Chrome
   on the Mac where AuthPass and its extension run. The agent session has to be
@@ -411,7 +412,7 @@ Mode-specific detail is in each mode's doc.
 ## Phases
 
 0. **Spikes** (below). Mode A cannot start before its sandbox spikes (S1,
-   S2) and, depending on P19, the handoff spike (S10). Mode B cannot start
+   S2). The handoff spike (S10) does not block it (P19). Mode B cannot start
    before a fill channel exists on at least one agent platform (S3).
 1. **Shared core**:
    - agent identities and pairing;
@@ -502,22 +503,28 @@ value to the model.
   narrows what they see, but does not remove it. Proposed default: such agents
   get per-request fills only. A standing grant for one needs an explicit
   override in the grant dialog, which names this residual. Agree?
-- **P19. Ship agent fills without an exclusive handoff?** No agent platform
-  documents a way for a third-party password manager to stop the agent
-  observing the page during and after a fill. Without one, a prompt-injected
-  agent can see a password it had filled (page script, the site's "show
-  password" button). Choices:
-  - ship Mode A per-request fills with that residual stated, for agents you
-    pair deliberately;
-  - ship agent fills only with a runtime that provides the handoff (S10), and
-    until then only the human extension;
-  - recommended by the latest review: the second.
-- **P20. Claimed origins in Mode B.** A claimed origin is the agent's word for
-  which site the browser shows. Your approval cannot check it, and the owner
-  requirement says origins come from the browser, not the agent. Drop the
-  claimed-origin path, so that every Mode B release needs an attested origin?
-  Recommended by the latest review. It leaves Mode B unavailable on platforms
-  whose channel cannot attest.
+- **P19. Ship agent fills without an exclusive handoff? Decided 2026-12-20:
+  yes, with the residual stated.** No agent platform documents a way for a
+  third-party password manager to stop the agent observing the page during and
+  after a fill, so a prompt-injected agent can see a password it had filled
+  (page script, the site's "show password" button).
+  - Mode A per-request fills ship anyway. Nobody has to use them: the feature
+    is off by default, each database is opted in separately, and each agent is
+    paired deliberately.
+  - The switch and the pairing dialog say in plain words that a paired agent
+    may be able to see the passwords it has filled.
+  - Where a runtime offers the handoff (S10), AuthPass uses it.
+  - The latest review recommended waiting for the handoff. The owner accepts
+    the risk for agents a user chooses to trust.
+- **P20. Claimed origins in Mode B. Decided 2026-12-20: kept.** A claimed
+  origin is the agent's word for which site the browser shows, and your
+  approval cannot check it. If you trust an agent with a service, the risk
+  that it is on the wrong page is yours to take.
+  - Claimed origins still get per-request approval only, and the prompt says
+    "not verified".
+  - Never a standing grant on one.
+  - The code still goes only to a certified fill channel, never to the model.
+  - The latest review recommended dropping the path.
 - **P18. Session approval.** The agent-access proposal had "approve for 10
   minutes". It could come back as a short-lived standing grant created from
   the approval prompt, rather than in settings. It would be TOTP only, for a
@@ -547,8 +554,8 @@ value to the model.
   application.
 - **S6. Chrome passkeys via macOS** (A, related): whether Chrome on macOS
   reaches a third-party credential provider without its browser extension.
-- **S10. Exclusive handoff** (A, P19): AuthPass's side of the handoff in
-  mode-a-trusted-fill.md, exercised with a test controller and dummy
+- **S10. Exclusive handoff** (A, P19; not blocking): AuthPass's side of the
+  handoff in mode-a-trusted-fill.md, exercised with a test controller and dummy
   credentials, and a check with each agent platform whether its runtime can
   provide the other side. A passing test controller shows AuthPass behaves; it
   does not certify any platform.
