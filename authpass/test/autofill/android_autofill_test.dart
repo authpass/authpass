@@ -318,6 +318,27 @@ void main() {
     expect(sent, isEmpty);
   });
 
+  testWidgets(
+    'a claim without a scheme asks even when the saved host is bare',
+    (
+      tester,
+    ) async {
+      request(
+        claims: [
+          {...site, 'scheme': null},
+        ],
+      );
+      add('Account', 'login.example.com');
+      await picker(tester);
+      expect(find.byType(PasswordEntryTile), findsOneWidget);
+      await tester.tap(find.byType(PasswordEntryTile));
+      await tester.pumpAndSettle();
+      expect(find.text('Share once'), findsOneWidget);
+      expect(find.text('login.example.com'), findsNWidgets(2));
+      expect(sent, isEmpty);
+    },
+  );
+
   testWidgets('missing private activity cannot return credentials', (
     tester,
   ) async {
