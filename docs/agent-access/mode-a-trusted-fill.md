@@ -308,8 +308,10 @@ directory. That is one reason for the sandbox precondition below.
 Off by default: a Preferences switch, "Allow AI agents to request fills",
 plus the per-database opt-in. Turning the switch on, and pairing each agent,
 shows the residual in plain words: an agent you pair may be able to see the
-passwords it has AuthPass fill. Requests, including no-match probes, go to the
-audit log in design.md.
+passwords it has AuthPass fill. The UI never says or implies that the agent
+cannot see a filled password; "trusted fill" is the design's name for who
+writes the value, not a promise about who reads it. Requests, including
+no-match probes, go to the audit log in design.md.
 
 Standing grants follow design.md: TOTP only, created only in AuthPass's UI.
 The extension's signed origin report makes every Mode A origin verified, so a
@@ -344,6 +346,12 @@ A full guarantee needs a cooperating runtime that:
    history or its recordings. A failed submit, an unexpected page or a second
    challenge stay protected. Expiry of protection cancels the fill; it never
    unblocks the old tab.
+
+This is a direction and a spike, not a roadmap commitment. A clean target has
+real costs: a fresh browser context lacks the cookies, device trust and session
+state of the agent's tab, so the site may ask for a CAPTCHA or a new device
+check, and the agent may not get back the logged-in context it was working
+in.
 
 AuthPass can build its side alone: the `protected` check, refusing to release
 without it, and a test controller that exercises the protocol with dummy

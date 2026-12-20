@@ -1,13 +1,17 @@
-# Agent access, Mode B — remote TOTP release to a fill channel
+# Agent access, Mode B — remote TOTP release
 
 Status: proposal, 2026-12-20. **Awaiting owner review; no code yet.**
 Shared policy, approval, standing grants and the main threat model are in
 [design.md](design.md). This doc covers only what is specific to Mode B.
 
-Derived from the agent-access protocol proposal of 2026-12-19. Two things
+Derived from the agent-access protocol proposal of 2026-12-19. Three things
 changed:
 
-- the value goes to a fill channel, not to the agent;
+- the code goes to a fill channel, not to the agent, wherever the platform has
+  one;
+- where it has none, the agent receives the code only under *direct release*:
+  for one agent, one entry and one exact origin you allowed, approved every
+  time;
 - standing grants require a verified origin.
 
 ## When Mode B applies
@@ -235,21 +239,56 @@ There is no value, no entry reference and no listing.
 
 ## Direct release
 
-For an entry where you have allowed it (design.md, P21), and only when the
-agent's platform has no fill channel, the agent itself receives the code:
+For one named agent, one entry and one exact origin where you have allowed it
+(design.md, P21), and only when the agent's platform has no fill channel, the
+agent itself receives the code:
 
 ```text
 request_totp_fill(origin) -> { status: "released", code, valid_until }
 ```
 
-- The agent needs only its paired agent identity. At pairing it also sends an
-  X25519 key, and the response is encrypted to that key instead of a
-  channel's `fillKey`, with the same HPKE `info` binding, fixed size and relay
-  handling.
+**What the agent's platform must provide.** Direct release needs no fill
+channel, but it is not "just a tool call":
+
+- the agent identity's Ed25519 private key held outside the model and its
+  shell, exposed only as a signing operation for this protocol;
+- the same protection for each request's decryption key (below);
+- pairing on a surface the model cannot see or screenshot, such as the
+  platform's settings, never in chat or in the agent's browser. The agent
+  identity is what receives codes, so the *Pairing* rules for keeping the QR
+  secret out of the model's view, and the short comparison code, apply to it
+  exactly as to a channel;
+- a relay client, the model-facing tool, and handling for expiry, denial and
+  cool-downs.
+
+**Request flow.** The same as for a fill channel, with the agent in the
+channel's place:
+
+1. The agent creates `requestId` and a random `nonce`, and a fresh X25519 key
+   pair for this request only. It signs `{requestId, nonce, agentId,
+   ephemeralKey, field: "totp", claimedOrigin, expiresAt}` with its Ed25519
+   identity. `expiresAt` is at most 3 minutes ahead. One request per agent may
+   be pending; a second gets `busy`.
+2. The signed request goes to the relay in the same padded outer envelope.
+3. AuthPass checks the signature, that the agent is not revoked, the expiry,
+   and its replay cache (`requestId` and `nonce`). It then checks the direct
+   release setting: this agent, this entry, and a claimed origin equal to the
+   setting's origin in scheme, host and port.
+4. The prompt (design.md, *Approval prompt*), every time.
+5. AuthPass answers every request, approved or not, with the fixed-size HPKE
+   response, encrypted to the **request's ephemeral key**, with `info`
+   binding `requestId`, `nonce` and `agentId`. No static decryption key is
+   kept, so one leaked key exposes at most one request.
+6. **The agent polls** `GET /requests/{requestId}`, authenticated with its
+   identity key. It may cancel with a signed `POST .../cancel`. The relay
+   deletes the response on delivery or expiry, and delivers it at most once.
+7. The agent decrypts, checks `requestId` and `nonce`, and discards the
+   ephemeral key.
+
+Rules:
+
 - The origin is always a claimed one: nothing outside the agent vouches for
   the page.
-- Approval every time, on your phone or the Mac, with the prompt saying "The
-  code will be shown to the agent *name*". Never a standing grant.
 - The code is the current one; if fewer than ~5 s remain, AuthPass waits for
   the next time step. The same time step is never released twice.
 - The agent enters the code itself. AuthPass fills and submits nothing, so
@@ -320,17 +359,17 @@ The shared table in design.md applies. In addition:
 
 ## Mode B phases
 
-Phase 4 in design.md:
+Phase 3 in design.md, in the first release:
 
 - relay mailboxes, push and mailbox disabling;
-- authenticated pairing of agents, and of certified fill channels;
-- signed requests, attestation checks, and fixed-size HPKE responses to
-  `fillKey`;
-- per-request approval for claimed and verified origins;
+- authenticated pairing of agents;
 - direct release, which needs no fill channel and so can come first;
-- level-1 standing grants for verified origins.
+- then pairing of certified fill channels, signed requests, attestation
+  checks, and fixed-size HPKE responses to `fillKey`;
+- per-request approval for claimed and verified origins.
 
-Level 2 (device-key) is phase 5, after spike S4.
+After the first release: level-1 standing grants for verified origins
+(phase 4), and level 2 (device-key, phase 5) after spike S4.
 
 Each of these needs test vectors: canonical encoding, the pairing MAC, the
 signed request, the attestation, and the encrypted response.
@@ -351,7 +390,7 @@ invariants are not provisional:
 | Then | Now |
 |---|---|
 | `authpass_request_field(...) -> { value }` | `request_totp_fill(origin) -> { status, filled, valid_until }` |
-| Response encrypted to the agent's ephemeral key; the agent "consumes and discards" | Encrypted to the fill channel's key; the agent never holds a decryptable copy |
+| Response encrypted to the agent's ephemeral key; the agent "consumes and discards" | Encrypted to the fill channel's key, so the agent never holds a decryptable copy. The original shape survives only as direct release: one agent, one entry, one exact origin, approved every time |
 | Pairing reply unauthenticated | MACed over the whole transcript with a secret that only travelled through the QR code |
 | Any key could be the response target | Released only to a fill channel certified by a pinned issuer, paired separately from any agent |
 | Standing grant on a matching claimed origin | Standing grants for verified origins only |

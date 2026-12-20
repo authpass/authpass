@@ -8,7 +8,7 @@ shared core. Each delivery mode has its own companion doc:
 
 - [Mode A — trusted fill](mode-a-trusted-fill.md): local, through AuthPass's
   own browser extension. Preferred.
-- [Mode B — remote TOTP release to a fill channel](mode-b-remote-totp.md):
+- [Mode B — remote TOTP release](mode-b-remote-totp.md):
   for agents that do not run beside AuthPass. A fallback.
 - [Autofill, saving and creating logins](autofill-and-save.md): the same
   pieces used for human autofill and saving in Chrome and on macOS, plus an
@@ -33,8 +33,10 @@ code expires within a minute and is only half a login, a password does not
 expire.
 
 What this guarantees: **no secret value in any AuthPass message or tool
-result**, except a TOTP code under direct release, and no fill into a site other than the entry's (given the
-preconditions in the threat model).
+result**, except a TOTP code under direct release; and no **fill** into a site
+other than the entry's (given the preconditions in the threat model). Direct
+release fills nothing, and with a claimed origin it can hand a code to an
+agent that is on a phishing page (P20, P21).
 
 What it does not guarantee, as long as the agent can see or drive the page
 after the fill:
@@ -249,9 +251,18 @@ one origin, `match: "exact-host"` and `fields: ["totp"]`. AuthPass refuses to
 save anything wider.
 
 **Direct release** (P21) is `directRelease: true`. AuthPass saves it only
-with `fields: ["totp"]` and `approval: "every-request"`, so a code never goes
-to an agent without a prompt. It is set per entry in AuthPass's UI, off by
-default, and a fill channel is still used whenever the platform has one.
+with:
+
+- one named agent: enabling it for one agent never enables it for another,
+  or for an agent paired later;
+- one entry, and exactly one origin with `match: "exact-host"`. The claimed
+  origin must equal it in scheme, host and port, with no registrable-domain
+  matching and no `www.` stripping;
+- `fields: ["totp"]` and `approval: "every-request"`, so a code never goes to
+  an agent without a prompt.
+
+It is created in AuthPass's UI, off by default, and a fill channel is still
+used whenever the platform has one.
 
 An entry uuid alone does not name an entry: two copies of a KDBX can share
 uuids and drift apart, and AuthPass repairs duplicate uuids inside a vault.
@@ -273,8 +284,10 @@ Shows only what the agent cannot choose:
   agent — not verified"**; scheme shown, IDN hosts in punycode;
 - the entry's title, username and database;
 - the fields, and the owner-assigned names of the agent and the fill channel;
-- under direct release, instead of a fill channel: **"The code will be shown
-  to the agent *name*."**
+- under direct release, instead of a fill channel, the question itself:
+  **"Send this one-time code to *agent*? It will appear in the agent's
+  transcript, and anyone who has it can use it until *time*. The site is not
+  verified."**, with the code's expiry time filled in.
 
 No free text from the agent. A "purpose" is attacker copy inside a trusted
 dialog, even when it is labelled as untrusted.
@@ -283,7 +296,9 @@ dialog, even when it is labelled as untrusted.
 - **Approve** requires a fresh biometric check, with no password fallback
   (Apple's biometrics-only policy, or the paired Apple Watch). An agent with
   screen control can click a button, but it cannot produce a fingerprint. On
-  lockout or without biometrics, agent fills are `unavailable`.
+  lockout, after an injury, or on a device without biometrics, agent access
+  is `unavailable`. That is intended; whether per-request fills should get a
+  delayed passcode fallback is P22.
 - **Deny and block for 15 minutes** ends a prompt storm.
 - One pending request per agent; others get `busy`.
 - **An approval is used once, and checked again right before release**:
@@ -456,13 +471,19 @@ Mode-specific detail is in each mode's doc.
    - moving TOTP generation out of `ui/screens/entry_details.dart` into a
      shared utility.
 2. **Mode A**: bridge, extension, per-request fills.
-3. **Mode A standing grants, level 1**, only once S2 has shown the agent
-   sandbox holds, and subject to P12.
-4. **Mode B**: relay mailboxes, agent pairing and direct release first (P21);
+3. **Mode B**: relay mailboxes, agent pairing and direct release first (P21);
    then certified fill-channel pairing, attestation and encrypted release to
    channels. Per-request approval with claimed origins is allowed from the
-   start. Level-1 standing grants come within this phase, and only
-   for attesting, certified channels.
+   start.
+
+**The first release ends here, with no standing grants** (see *Standing
+authorization*: a login-shaped TOTP field can confirm a payment). The phases
+below come after it, each only if a way is found to keep standing grants to
+login challenges, or you decide to accept that broader authority.
+
+4. **Standing grants, level 1**: in Mode A only once S2 has shown the agent
+   sandbox holds, and subject to P12; in Mode B only for attesting, certified
+   channels.
 5. **Standing grants, level 2** (device-key), only after S4.
 
 No phase introduces silent release on a claimed origin. No phase returns a
@@ -476,14 +497,16 @@ release, approved each time.
 - A request whose origin does not match the entry fills nothing and shows no
   prompt.
 - A claimed-origin request always prompts, and the prompt says "not verified".
-- A standing grant answers only for its exact agent, entry, TOTP field,
-  verified origin and fill channel. Anything else is not served silently, and
-  a grant wider than that cannot be saved.
+- In the first release, no standing grant can be created. Once they ship
+  (phase 4), a standing grant answers only for its exact agent, entry, TOTP
+  field, verified origin and fill channel. Anything else is not served
+  silently, and a grant wider than that cannot be saved.
 - Denial, no match and not authorized look the same to the agent, including
   through `busy`.
 - With no paired fill channel, a release request returns `unavailable`,
-  unless the entry allows direct release; then it prompts, saying the code
-  will be shown to the agent.
+  unless direct release is set for this agent, entry and exact origin; then it
+  prompts, saying the code will enter the agent's transcript. The setting for
+  one agent does nothing for any other.
 - A password is never released to an agent, under any setting.
 - A Mode B channel without a certificate from a pinned issuer cannot be
   paired, and an attesting channel's unattested request is rejected.
@@ -531,8 +554,9 @@ release, approved each time.
   platform's runtime component apart from a key the agent made. Proposed: a
   certificate from issuers pinned in AuthPass, with each agent platform
   admitted one by one. That makes AuthPass the gatekeeper of a trust list.
-  Without some such root, Mode B cannot be told apart from handing the code to
-  the agent, and should not ship.
+  Without some such root, a Mode B fill cannot be told apart from handing the
+  code to the agent, so **Mode B fills** should not ship without it. Direct
+  release (P21) does not need it: it hands the code to the agent openly.
 - **P12. Script- or screenshot-capable agents.** Claude in Chrome can always
   read the page, and most browser agents take screenshots. Submit-before-return
   narrows what they see, but does not remove it. Proposed default: such agents
@@ -562,19 +586,33 @@ release, approved each time.
     allows it, to the agent under direct release (P21).
   - The latest review recommended dropping the path.
 - **P21. Direct release of TOTP codes. Decided 2026-12-20: allowed, per
-  entry.** Most agent platforms have no certified fill channel, and won't
-  soon, so without this Mode B helps none of them. A TOTP code expires within
-  a minute and is only half a login; with P19, a trusted agent can already see
-  a password it had filled. Passwords stay out: they do not expire.
-  - A per-entry setting, "Let paired agents receive this entry's TOTP codes
-    directly", off by default, created only in AuthPass's UI.
+  agent and entry.** Most agent platforms have no certified fill channel, and
+  won't soon, so without this Mode B helps none of them. A TOTP code expires
+  within a minute and is only half a login; with P19, a trusted agent can
+  already see a password it had filled. Passwords stay out: they do not expire.
+  - A setting for one named agent, one entry and one exact origin: "Let
+    *agent* receive this entry's TOTP codes directly". Off by default, created
+    only in AuthPass's UI. It never extends to other or later agents.
+  - The claimed origin must match exactly: scheme, host and port, no
+    registrable-domain matching.
   - Approval every time; never a standing grant, never with a password.
-  - The prompt says "The code will be shown to the agent *name*".
+  - The prompt asks "Send this one-time code to *agent*?" and says the code
+    will appear in the agent's transcript, can be used by whoever has it until
+    it expires, and that the site is not verified.
+  - Meant for narrow cases, such as a dedicated account an agent works in,
+    not as the default for ordinary entries.
   - A fill channel is used instead whenever the platform has one.
   - Rate limits, one code per time step, a notification, and an audit-log
     entry marked "handed to the agent".
   - This reverses one of the changes made to the agent-access proposal: the
     design no longer promises that no TOTP code ever reaches a model.
+- **P22. Approval without biometrics.** Fresh biometrics with no fallback
+  makes agent access unavailable on lockout, after an injury, on a Mac
+  without Touch ID, and wherever Android's biometrics are weak. Proposed: keep
+  it that way for direct release and for creating any setting or grant. For
+  per-request fills only, allow the device passcode after a delay (say 30 s,
+  shown as a countdown), long enough that the prompt cannot be rushed. Agree,
+  or biometrics only everywhere?
 - **P18. Session approval.** The agent-access proposal had "approve for 10
   minutes". It could come back as a short-lived standing grant created from
   the approval prompt, rather than in settings. It would be TOTP only, for a
@@ -609,6 +647,11 @@ release, approved each time.
   credentials, and a check with each agent platform whether its runtime can
   provide the other side. A passing test controller shows AuthPass behaves; it
   does not certify any platform.
-- **S11. Form methods in the wild** (A): how many real login forms are
-  `GET`-by-default forms that script intercepts, which the effective-POST
-  rule in Mode A would refuse.
+- **S11. Login forms in the wild** (A): how many real logins the first
+  release's rules would refuse: `GET`-by-default forms that script
+  intercepts, logins submitted by script with `fetch`, identity providers that
+  post to another origin, and login forms inside frames. Measured before the
+  rules harden. Whatever is refused, AuthPass tells you why, in the audit log
+  and, while you are at the Mac, in a notification ("not filled: this form
+  sends the password to another site"), so a refusal is not a puzzling
+  `not_filled`.
