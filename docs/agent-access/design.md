@@ -10,6 +10,9 @@ shared core. Each delivery mode has its own companion doc:
   own browser extension. Preferred.
 - [Mode B — remote TOTP release to a fill channel](mode-b-remote-totp.md):
   for agents that do not run beside AuthPass. A fallback.
+- [Autofill, saving and creating logins](autofill-and-save.md): the same
+  pieces used for human autofill and saving in Chrome and on macOS, plus an
+  agent tool that creates a login without seeing its password.
 
 ## The rule
 
@@ -74,6 +77,8 @@ possible.
 - Letting an agent list or search entries, or telling it which entry was used.
 - **Silent release on an unverified site.**
 - Creating, changing or extending a grant through MCP or any agent-facing API.
+- Letting an agent change an existing entry. It may only create new ones,
+  each approved ([autofill-and-save.md](autofill-and-save.md)).
 - Passkeys. They stay in OS credential-provider flows and the browser
   extension's WebAuthn path (see Mode A), not this API.
 - A protocol specific to one agent product.
@@ -255,6 +260,8 @@ The result names no entry, title or username.
   unreachable.
 - **Mode A only**: `origin_mismatch` (no tab at that origin) and
   `no_fields_found` concern the agent's own browser, not the vault.
+- **Creating a login** (Mode A) answers `created` or `not_created` in the same
+  way; see [autofill-and-save.md](autofill-and-save.md).
 
 ### Audit log
 

@@ -161,6 +161,12 @@ Likely split:
 So the extension's design should not treat agent fills as its only client. In
 v1 it fills only on request, but its native-messaging protocol and pairing are
 the ones a human-facing fill UI and WebAuthn handling will reuse.
+[autofill-and-save.md](autofill-and-save.md) covers that reuse:
+
+- human autofill in Chrome;
+- saving logins back from Chrome and macOS;
+- an agent creating a login without seeing its password;
+- the new risks that writing to the vault brings.
 
 ## Architecture
 
