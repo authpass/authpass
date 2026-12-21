@@ -1197,6 +1197,180 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<String?> copyField(WidgetTester tester, Finder field) async {
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+        }
+        return null;
+      });
+      try {
+        await menu(tester, field, AppLocalizationsEn().swipeCopyField);
+        return copied;
+      } finally {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      }
+    }
+
+    Future<KdbxFile> secondCopy(WidgetTester tester, KdbxEntry entry) async {
+      final copy = await tester.runAsync(() async {
+        return KdbxFormat().read(
+          await entry.file.save(),
+          Credentials(ProtectedValue.fromString('asdf')),
+        );
+      });
+      await tester.pumpAndSettle();
+      return copy!;
+    }
+
+    testWidgets('reload of a permanent deletion keeps the draft copyable', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(tester, bloc: bloc);
+      final other = await secondCopy(tester, entry);
+      await editPassword(tester);
+      other.deletePermanently(other.body.rootGroup.getAllEntries().single);
+      entry.file.merge(other);
+      await tester.pumpAndSettle();
+      expect(entry.parent, isNull);
+      expect(tester.takeException(), isNull);
+      await save(tester);
+      expect(bloc.saves, 0);
+      expect(textOf(entry, 'Password'), 'original');
+      expect(
+        find.text(AppLocalizationsEn().entryDeletedElsewhere),
+        findsWidgets,
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(await copyField(tester, passwordField), 'changed');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(AppLocalizationsEn().unsavedChangesDiscardActionLabel),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryDetailsScreen), findsNothing);
+      expect(entry.file.body.rootGroup.getAllEntries(), isEmpty);
+    });
+
+    testWidgets('reload of a deleted ancestor blocks saving its child', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(tester, bloc: bloc);
+      final file = entry.file;
+      final sub = KdbxGroup.create(
+        ctx: file.ctx,
+        parent: file.body.rootGroup,
+        name: 'Sub',
+      );
+      file.body.rootGroup.addGroup(sub);
+      file.move(entry, sub);
+      await tester.pumpAndSettle();
+      await type(tester, fieldNamed('Title'), 'draft title');
+      file.deletePermanently(sub);
+      await tester.pumpAndSettle();
+      expect(entry.parent, same(sub));
+      await save(tester);
+      expect(bloc.saves, 0);
+      expect(textOf(entry, 'Title'), 'title');
+      expect(find.text('draft title'), findsOneWidget);
+    });
+
+    testWidgets('reload refreshes password copy without losing a typed title', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(tester);
+      final other = await secondCopy(tester, entry);
+      await type(tester, fieldNamed('Title'), 'draft title');
+      final remote = other.body.rootGroup.getAllEntries().single;
+      remote.setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('rotated'),
+      );
+      remote.times.lastModificationTime.set(
+        entry.times.lastModificationTime.get()!.add(const Duration(minutes: 1)),
+      );
+      entry.file.merge(other);
+      await tester.pumpAndSettle();
+      expect(textOf(entry, 'Password'), 'rotated');
+      expect(await copyField(tester, passwordField), 'rotated');
+      expect(find.text('draft title'), findsOneWidget);
+      await save(tester);
+      expect(textOf(entry, 'Title'), 'draft title');
+      expect(textOf(entry, 'Password'), 'rotated');
+    });
+
+    testWidgets('reload preserves a hidden local edit and blocks a conflict', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(tester, bloc: bloc);
+      await editPassword(tester);
+      entry.setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('rotated'),
+      );
+      await tester.pumpAndSettle();
+      expect(await copyField(tester, passwordField), 'changed');
+      await save(tester);
+      expect(
+        find.text(AppLocalizationsEn().entryFieldConflict),
+        findsOneWidget,
+      );
+      expect(bloc.saves, 0);
+      expect(textOf(entry, 'Password'), 'rotated');
+    });
+
+    testWidgets('reload refreshes clean fields and resets their protection', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {KdbxKey('Custom'): PlainValue('visible')},
+      );
+      entry.setString(KdbxKey('Custom'), ProtectedValue.fromString('hidden'));
+      entry.setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('new password'),
+      );
+      await tester.pumpAndSettle();
+      expectShowsNoText(fieldNamed('Custom'), 'visible');
+      expectShowsNoText(fieldNamed('Custom'), 'hidden');
+      expect(find.byType(ObscuredEntryFieldEditor), findsNWidgets(2));
+      expect(await copyField(tester, passwordField), 'new password');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryDetailsScreen), findsNothing);
+    });
+
+    testWidgets('reload replaces the visible and copied TOTP immediately', (
+      tester,
+    ) async {
+      await withClock(Clock.fixed(DateTime.utc(2019, 12, 31, 23)), () async {
+        final seed = KdbxKey('TOTP Seed');
+        final entry = await pumpEntry(
+          tester,
+          extra: {
+            seed: ProtectedValue.fromString('3TBQAZ2XLJ54LTUMVVLJTPAST5TZANMF'),
+          },
+        );
+        expect(find.text('059989'), findsOneWidget);
+        entry.setString(
+          seed,
+          ProtectedValue.fromString('g33al2j6hqzvdjriwtwp4yhviu744ue4'),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('872187'), findsOneWidget);
+        expect(await copyField(tester, fieldNamed('TOTP Seed')), '872187');
+      });
+    });
+
     testWidgets('guard read-only Save keeps the draft discardable', (
       tester,
     ) async {
