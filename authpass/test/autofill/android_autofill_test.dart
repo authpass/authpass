@@ -1,4 +1,5 @@
 import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -87,9 +88,8 @@ void main() {
     return entry;
   }
 
-  Future<void> picker(WidgetTester tester) async {
-    final bloc = MockKdbxBloc();
-    final opened = KdbxOpenedFile(
+  KdbxOpenedFile vault({bool enabled = true}) {
+    return KdbxOpenedFile(
       fileSource: FileSourceUrl(
         Uri.parse('https://vault.example/'),
         uuid: AppDataBloc.createUuid(),
@@ -97,6 +97,7 @@ void main() {
       openedFile: OpenedFile(
         (b) => b
           ..lastOpenedAt = DateTime.utc(2025)
+          ..autofillEnabled = enabled
           ..uuid = AppDataBloc.createUuid()
           ..sourceType = OpenedFilesSourceType.Url
           ..sourcePath = 'fixture'
@@ -105,6 +106,128 @@ void main() {
       kdbxFile: file,
       kdbxFileContent: FileContent(Uint8List(0)),
     );
+  }
+
+  group('live Android popup', () {
+    const channel = MethodChannel('app.authpass/popup/v1');
+    const link = 'androidapp://app.fixture.login';
+    late BehaviorSubject<OpenedKdbxFiles> files;
+    late AndroidPopupSession session;
+
+    setUp(() {
+      final opened = vault();
+      files = BehaviorSubject.seeded(
+        OpenedKdbxFiles({opened.fileSource: opened}),
+      );
+      final bloc = MockKdbxBloc();
+      when(bloc.openedFilesChanged).thenAnswer((_) => files);
+      when(bloc.openedFiles).thenAnswer((_) => files.value);
+      session = AndroidPopupSession(bloc)..localizations = AppLocalizationsEn();
+    });
+
+    tearDown(() async {
+      session.dispose();
+      await files.close();
+    });
+
+    Future<Object?> invoke(String method, Map<String, Object> args) async {
+      final response = await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(MethodCall(method, args)),
+        null,
+      );
+      return response == null ? null : channel.codec.decodeEnvelope(response);
+    }
+
+    Future<Object?> menu(int id, {bool username = true}) => invoke('matches', {
+      'id': id,
+      'username': username,
+      'requester': 'app.fixture.login',
+      'webDomains': <Object>[],
+    });
+
+    Future<Object?> choose(int id, int index) =>
+        invoke('resolve', {'id': id, 'index': index});
+
+    testWidgets('only masked matches, one redemption of the chosen row', (
+      tester,
+    ) async {
+      add('Alpha', link);
+      add('Elsewhere', 'androidapp://app.fixture.other');
+      add('Incomplete', link).setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString(''),
+      );
+      add('Beta', link).setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('second-secret'),
+      );
+      await tester.pump();
+      final preview = await menu(1) as Map<Object?, Object?>;
+      expect(preview['labels'], ['Alpha · s•••', 'Beta · s•••']);
+      expect(preview.toString(), isNot(contains('synthetic')));
+      expect(preview.toString(), isNot(contains('dummy')));
+      expect(preview.toString(), isNot(contains('second-secret')));
+      await menu(2);
+      expect(await choose(1, 0), isNull);
+      expect(await choose(2, 1), {
+        'username': 'synthetic',
+        'password': 'second-secret',
+      });
+      expect(await choose(2, 1), isNull);
+      await menu(3, username: false);
+      expect(await choose(3, 0), {'password': 'dummy'});
+    });
+
+    testWidgets('edit, close, exclusion and indistinguishable labels', (
+      tester,
+    ) async {
+      final entry = add('Solo', link);
+      await tester.pump();
+      expect(await menu(1), isNotNull);
+      entry.setString(KdbxKeyCommon.URL, PlainValue('https://example.org'));
+      expect(await choose(1, 0), isNull);
+      expect(await menu(2), isNull);
+      entry.setString(KdbxKeyCommon.URL, PlainValue(link));
+      expect(await menu(3), isNotNull);
+      final open = files.value;
+      files.add(OpenedKdbxFiles({}));
+      expect(await choose(3, 0), isNull);
+      expect(await menu(4), isNull);
+      final excluded = vault(enabled: false);
+      files.add(OpenedKdbxFiles({excluded.fileSource: excluded}));
+      expect(await menu(5), isNull);
+      files.add(open);
+      add('Solo', link);
+      await tester.pump();
+      expect(await menu(6), isNull);
+    });
+
+    testWidgets('requires exact covered HTTPS and a trusted browser', (
+      tester,
+    ) async {
+      add('Related', 'https://other.example.com');
+      add('Wrong port', 'https://login.example.com:8443');
+      add('Exact', 'https://login.example.com/path');
+      await tester.pump();
+      final args = <String, Object>{
+        'id': 1,
+        'requester': 'com.android.chrome',
+        'webDomains': [site],
+        'trustedBrowser': true,
+        'webTargetsCovered': true,
+      };
+      final preview = await invoke('matches', args) as Map<Object?, Object?>;
+      expect(preview['labels'], ['Exact · s•••']);
+      for (final flag in ['trustedBrowser', 'webTargetsCovered']) {
+        expect(await invoke('matches', {...args, flag: false}), isNull);
+      }
+    });
+  });
+
+  Future<void> picker(WidgetTester tester) async {
+    final bloc = MockKdbxBloc();
+    final opened = vault();
     when(bloc.fileForKdbxFile(any)).thenReturn(opened);
     when(bloc.openedFilesWithSources).thenReturn([]);
     when(

@@ -47,7 +47,62 @@ The phone remained locked, so the first request after unlocking the
 device was not tested. Restoring the original provider settings and
 removing the test packages required no device unlock.
 
-## What the user sees
+## Live popup trial on the Galaxy A54
+
+**A user can select a matching account directly in Android's dropdown
+and fill from the open vault. The first username popup was unreliable.**
+This test used Android API 37, a four-entry synthetic vault and three
+isolated native clients. From `authpass/` build the API 31+ trial with
+
+```sh
+flutter build apk --debug --flavor playstoredev -t lib/env/development.dart --dart-define=AUTOFILL_POPUP=true
+```
+
+The [development service](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupService.kt)
+replaces the plugin service only in this build. Select **AuthPass Popup Dev**
+on a test device. Open a synthetic vault in the launcher with one or two
+entries linked to the client by `androidapp://<package>`. Within 60 seconds
+of leaving AuthPass, focus a login form with explicit username and password
+hints. The [Dart session](../../authpass/lib/autofill/android_popup.dart)
+queries the live bloc and returns up to three labels. Selecting a native
+row opens a protected Android dialog. Only **Share once** requests values.
+No picker engine attached and no file selection or second unlock occurred
+on the successful paths.
+
+| A54 check | Observed result |
+| --- | --- |
+| Before unlock or no linked entry | No rows or filled values |
+| Two linked entries | Two labels with masked usernames. The second row filled Beta's username and password |
+| Contact, login, password and OTP | Starting on password and switching to login let Alpha fill only login and password. Contact and OTP stayed empty. Starting on contact did not reliably surface rows on later focus |
+| One match | Cancel left both fields empty. Retrying the row and approving filled both. A password-only form received just the password |
+| Reuse expired during confirmation | The dialog closed without a fill. Android still showed the row. Tapping it released nothing |
+
+Two runs each started with a fresh launcher process and one unlock.
+Recreate the same two-account form six times and alternate first focus
+between username and password, starting with username. Check for the
+system autofill window one second after each tap. The first run stayed
+in the fixture task. The second returned Home before each launch.
+
+| Run | Service offered rows | Window present | Service times in request order (ms) |
+| --- | --- | --- | --- |
+| Same task | 6/6 | 5/6 | 37, 14, 30, 31, 20, 22 |
+| Via Home | 6/6 | 5/6 | 31, 7, 6, 6, 5, 5 |
+
+Both misses were the first username focus, despite a response within
+budget. Switching fields recovered the menu in an earlier trial. The
+timings stop before rendering. A separate earlier request timed
+out at 401 ms. Next, vary which field comes first and trace focus, keyboard
+and dropdown timing without recording field contents. Test a controlled
+HTTPS site separately. Exact browser matching has Dart tests only here.
+
+This trial exercises live rows and selected fills ahead of plugin integration.
+It does not offer a fallback for locked, expired, ambiguous, unmatched or
+timed-out requests. Search, remembering a manually chosen account, the
+legacy Flutter consent issue and a user-facing preview switch remain open.
+Samsung Pass was restored, Chrome's provider mode was unchanged and all
+four temporary packages were removed.
+
+## What the user sees in the proposed rollout
 
 | State when the login field gets focus | Android popup | After a tap |
 | --- | --- | --- |

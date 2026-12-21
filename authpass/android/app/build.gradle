@@ -135,12 +135,14 @@ android {
             applicationIdSuffix = '.debug'
         }
     }
-    // Include the no-fill test service only in an explicitly opted-in dev APK.
+    // Both experiments replace the provider only in the isolated dev APK.
     def defines = (project.findProperty('dart-defines') ?: '').tokenize(',')
-    if (defines.contains('AUTOFILL_ENGINE_PROBE=true'.bytes.encodeBase64().toString())) {
+    def popup = defines.contains('AUTOFILL_POPUP=true'.bytes.encodeBase64().toString())
+    if (popup || defines.contains('AUTOFILL_ENGINE_PROBE=true'.bytes.encodeBase64().toString())) {
+        def experiment = popup ? 'autofillPopup' : 'autofillProbe'
         def probe = sourceSets.maybeCreate('playstoredevDebug')
-        probe.manifest.srcFile 'src/autofillProbe/AndroidManifest.xml'
-        probe.java.srcDir 'src/autofillProbe/java'
+        probe.manifest.srcFile "src/$experiment/AndroidManifest.xml"
+        probe.java.srcDir "src/$experiment/java"
     }
     lint {
         checkReleaseBuilds false

@@ -14,6 +14,23 @@ public class MainActivity extends FlutterFragmentActivity {
     public interface EngineObserver {
         void attach(FlutterEngine engine, boolean launcher);
         void detach(FlutterEngine engine);
+        default void foreground(FlutterEngine engine, boolean visible) {}
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (getApplication() instanceof EngineObserver) {
+            ((EngineObserver) getApplication()).foreground(getFlutterEngine(), true);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (getApplication() instanceof EngineObserver) {
+            ((EngineObserver) getApplication()).foreground(getFlutterEngine(), false);
+        }
+        super.onStop();
     }
 
     @Override

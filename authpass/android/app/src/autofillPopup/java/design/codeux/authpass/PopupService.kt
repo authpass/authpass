@@ -1,0 +1,95 @@
+@file:Suppress("DEPRECATION")
+
+package design.codeux.authpass
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.CancellationSignal
+import android.os.SystemClock
+import android.service.autofill.AutofillService
+import android.service.autofill.Dataset
+import android.service.autofill.FillCallback
+import android.service.autofill.FillRequest
+import android.service.autofill.FillResponse
+import android.service.autofill.SaveCallback
+import android.service.autofill.SaveRequest
+import android.util.Log
+import android.widget.RemoteViews
+
+private const val BUDGET_MS = 300L
+
+internal fun Context.row(label: String) =
+    RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
+        setTextViewText(android.R.id.text1, "AuthPass · $label")
+    }
+
+class PopupService : AutofillService() {
+    override fun onFillRequest(request: FillRequest, signal: CancellationSignal, callback: FillCallback) {
+        if (signal.isCanceled) return
+        val start = SystemClock.elapsedRealtime()
+        val app = application as PopupApplication
+        if (Build.VERSION.SDK_INT < 31) return callback.onSuccess(null)
+        val id = app.begin()
+        if (id == null) {
+            Log.i(TAG, "unavailable")
+            return callback.onSuccess(null)
+        }
+        val plan = runCatching { popupPlan(request.fillContexts.last().structure) }.getOrNull()
+        if (plan == null) {
+            Log.i(TAG, "unsupported")
+            return callback.onSuccess(null)
+        }
+
+        var done = false
+        fun elapsed() = SystemClock.elapsedRealtime() - start
+        fun complete(data: Map<*, *>?) {
+            if (done) return
+            done = true
+            signal.setOnCancelListener(null)
+            if (signal.isCanceled) return
+            val response = if (data != null && data["id"] == id && app.valid(id) && elapsed() < BUDGET_MS) {
+                runCatching {
+                    val labels = (data["labels"] as List<*>).map { it as String }
+                    require(labels.size in 1..3)
+                    val menu = Menu(id, plan, data, labels)
+                    val result = offer(menu)
+                    if (elapsed() < BUDGET_MS && !signal.isCanceled) {
+                        app.publish(menu)
+                        result
+                    } else null
+                }.getOrNull()
+            } else null
+            val outcome = when {
+                response != null -> "offered"
+                elapsed() >= BUDGET_MS -> "timeout"
+                else -> "empty"
+            }
+            Log.i(TAG, "$outcome ${elapsed()}ms")
+            if (!signal.isCanceled) callback.onSuccess(response)
+        }
+
+        signal.setOnCancelListener { app.handler.post { complete(null) } }
+        if (elapsed() >= BUDGET_MS) return complete(null)
+        app.handler.postDelayed({ complete(null) }, BUDGET_MS - elapsed())
+        app.call(id, "matches", plan.arguments(id), ::complete)
+    }
+
+    private fun offer(menu: Menu): FillResponse {
+        val response = FillResponse.Builder()
+        menu.labels.forEachIndexed { index, label ->
+            val intent = Intent(this, PopupSelectionActivity::class.java)
+                .setAction(Intent.ACTION_VIEW).setData(Uri.parse(menu.tokens[index]))
+            val auth = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE)
+            val dataset = Dataset.Builder(row(label)).setAuthentication(auth.intentSender)
+            menu.plan.username?.let { dataset.setValue(it, null) }
+            dataset.setValue(menu.plan.password, null)
+            response.addDataset(dataset.build())
+        }
+        return response.build()
+    }
+
+    override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) = callback.onSuccess()
+}
