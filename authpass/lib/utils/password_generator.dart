@@ -62,6 +62,13 @@ abstract class CharacterSet {
 
   static Set<CharacterSet?> characterSetFromIds(Iterable<String> ids) =>
       ids.map((setId) => CharacterSet.selectableCharacterSets[setId]).toSet();
+
+  static CharacterSet forQuickGeneration(Iterable<String> ids) {
+    if (ids.isEmpty) {
+      return alphaNumeric;
+    }
+    return CharacterSetCollection(characterSetFromIds(ids).toList());
+  }
 }
 
 class CharacterSetCollection extends CharacterSet {
