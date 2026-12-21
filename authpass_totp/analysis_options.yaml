@@ -1,0 +1,33 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+
+formatter:
+  trailing_commas: preserve
+
+linter:
+  rules:
+    always_declare_return_types: true
+    always_put_control_body_on_new_line: true
+    avoid_catches_without_on_clauses: true
+    avoid_dynamic_calls: true
+    avoid_print: true
+    avoid_unused_constructor_parameters: true
+    cancel_subscriptions: true
+    close_sinks: true
+    curly_braces_in_flow_control_structures: true
+    directives_ordering: true
+    discarded_futures: true
+    no_adjacent_strings_in_list: true
+    prefer_final_in_for_each: true
+    prefer_final_locals: true
+    prefer_single_quotes: true
+    sort_constructors_first: true
+    sort_unnamed_constructors_first: true
+    throw_in_finally: true
+    unawaited_futures: true
+    unnecessary_statements: true

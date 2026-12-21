@@ -28,16 +28,17 @@ import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
-import 'package:authpass/utils/base32utils.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
-import 'package:authpass/utils/otpauth.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/theme_utils.dart';
+import 'package:authpass_totp/kdbx_totp.dart';
+import 'package:authpass_totp/otpauth.dart';
+import 'package:authpass_totp/totp.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file_picker_writable/file_picker_writable.dart';
@@ -50,7 +51,6 @@ import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:mime/mime.dart';
 import 'package:open_file/open_file.dart';
-import 'package:otp/otp.dart';
 import 'package:otpauth_migration/otpauth_migration.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
@@ -535,24 +535,19 @@ class _EntryDetailsState extends State<EntryDetails> {
             }
           }
 
-          _copyField([commonFields.password]);
+          _copyField(commonFields.password);
           return null;
         },
       ),
       CopyUsernameIntent: CallbackAction(
         onInvoke: (_) {
-          _copyField([commonFields.userName]);
+          _copyField(commonFields.userName);
           return null;
         },
       ),
       CopyTotpIntent: CallbackAction(
         onInvoke: (_) {
-          _logger.fine('Copying ${commonFields.otp}');
-          _copyField([
-            commonFields.otp,
-            commonFields.otpAuthLegacy,
-            commonFields.otpAuthCompat1,
-          ]);
+          _copyField(commonFields.preferredTotp(widget.fields));
           return null;
         },
       ),
@@ -584,27 +579,27 @@ class _EntryDetailsState extends State<EntryDetails> {
       ?.item1
       .currentState;
 
-  Future<bool> _copyField(List<CommonField> commonFields) async {
-    for (final commonField in commonFields) {
-      if (await _copyFieldValue(commonField)) {
-        return true;
-      }
+  Future<void> _copyField(CommonField commonField) async {
+    if (await _copyFieldValue(commonField) || !mounted) {
+      return;
+    }
+    // A malformed token already displays an inline error.
+    if (KdbxTotp.fields.contains(commonField.key) &&
+        widget.fields.getString(commonField.key) != null) {
+      return;
     }
     final loc = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(loc.copiedFieldEmpty(commonFields.first.displayName)),
-      ),
-    );
-    return false;
+    context.showSnackBar(loc.copiedFieldEmpty(commonField.displayName));
   }
 
   Future<bool> _copyFieldValue(CommonField commonField) async {
     final field = _fieldStateFor(commonField);
     if (field != null) {
-      if (await field.copyValue()) {
-        return true;
-      }
+      return field.copyValue();
+    }
+    // The raw field fallback below would copy the seed instead of a code.
+    if (KdbxTotp.fields.contains(commonField.key)) {
+      return false;
     }
     final loc = AppLocalizations.of(context);
     final value = widget.fields.getString(commonField.key);
@@ -997,12 +992,10 @@ class _EntryDetailsState extends State<EntryDetails> {
   }
 
   Future<OtpAuth?> _askForTotpSecret(BuildContext context) async {
-    Future<OtpAuth?> cleanOtpCodeCode(String totpCode) async {
+    Future<OtpAuth?> parseInput(String totpCode) async {
       try {
-        if (totpCode.startsWith(OtpAuth.URI_PREFIX)) {
-          return OtpAuth.fromUri(Uri.parse(totpCode));
-        }
-        if (totpCode.startsWith(OtpAuth.MIGRATION_URI_PREFIX)) {
+        const migrationPrefix = '${OtpAuthMigration.uriScheme}:'; // NON-NLS
+        if (totpCode.startsWith(migrationPrefix)) {
           final migration = OtpAuthMigration();
           final uris = migration.decode(totpCode);
           if (uris.length != 1) {
@@ -1015,13 +1008,10 @@ class _EntryDetailsState extends State<EntryDetails> {
             );
             return null;
           }
-          return OtpAuth.fromUri(Uri.parse(uris.first));
+          return OtpAuth.parse(uris.first);
         }
-        final value = base32Decode(totpCode);
-        _logger.fine('Got totp secret with ${value.lengthInBytes} bytes.');
-        return OtpAuth(secret: value);
-      } catch (e, stackTrace) {
-        _logger.warning('Invalid base32 code?', e, stackTrace);
+        return OtpAuth.fromInput(totpCode);
+      } catch (_) {
         final loc = AppLocalizations.of(context);
         await DialogUtils.showSimpleAlertDialog(
           context,
@@ -1036,9 +1026,6 @@ class _EntryDetailsState extends State<EntryDetails> {
     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
       try {
         _logger.finer('Opening barcode scanner.');
-        //        final barcode = await FlutterBarcodeScanner.scanBarcode(
-        //            '#ff6666', 'Cancel', true, ScanMode.QR);
-
         final loc = AppLocalizations.of(context);
         final barcodeResult = await BarcodeScanHelper.scanBarcode(
           context,
@@ -1052,18 +1039,10 @@ class _EntryDetailsState extends State<EntryDetails> {
         if (barcodeResult case ScanResultValid(barcode: final barcode)) {
           // awaited, so that a failure parsing the scanned code reaches the
           // catch below instead of escaping it.
-          return await cleanOtpCodeCode(barcode.text);
+          return await parseInput(barcode.text);
         }
-
-        //        final scanResult = await barcode.BarcodeScanner.scan();
-        //        _logger.fine('Got scan result of type ${scanResult.type} -'
-        //            ' ${scanResult.format} (${scanResult.formatNote})');
-        //        if (scanResult != null &&
-        //            scanResult.type == barcode.ResultType.Barcode) {
-        //          return _cleanOtpCodeCode(scanResult.rawContent);
-        //        }
-      } catch (e, stackTrace) {
-        _logger.warning('Error during barcode scanning.', e, stackTrace);
+      } catch (_) {
+        _logger.warning('Error during barcode scanning.');
       }
     }
     final loc = AppLocalizations.of(context);
@@ -1074,7 +1053,7 @@ class _EntryDetailsState extends State<EntryDetails> {
     if (totpCode == null) {
       return null;
     }
-    return cleanOtpCodeCode(totpCode);
+    return parseInput(totpCode);
   }
 }
 
@@ -1536,6 +1515,21 @@ class _EntryFieldState extends State<EntryField>
     _logger.finer('building ${widget.fieldKey} ($_isValueObscured)');
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final Widget editor;
+    try {
+      editor = _buildEntryFieldEditor();
+    } on FormatException {
+      if (widget.fieldKey != KdbxTotp.settings) {
+        rethrow;
+      }
+      // Protected Tray settings can contain invalid UTF-8. Keep the bytes
+      // out of Flutter diagnostics and leave the field untouched on Save.
+      return ListTile(
+        leading: const Icon(Icons.error_outline),
+        title: Text(widget.fieldKey.key),
+        subtitle: Text(loc.otpInvalidKeyTitle),
+      );
+    }
     return Dismissible(
       key: ValueKey(widget.fieldKey),
       background: Container(
@@ -1581,7 +1575,7 @@ class _EntryFieldState extends State<EntryField>
           child: Row(
             children: <Widget>[
               Expanded(
-                child: _buildEntryFieldEditor(),
+                child: editor,
               ),
               Container(
                 width: 48,
@@ -2002,93 +1996,23 @@ class _EntryFieldState extends State<EntryField>
 class _OtpEntryFieldState extends _EntryFieldState {
   Timer? _timer;
 
-  String _currentOtp = CharConstants.empty;
-
-  String? _errorMessage;
-
-  /// elapsed seconds since the last period change.
-  int _elapsed = 0;
-
-  /// period in seconds how often the otp changes.
-  int _period = 30;
+  Totp? _currentOtp;
 
   @override
   String get _valueCurrent =>
       widget.entry.getString(widget.fieldKey)?.getText() ?? CharConstants.empty;
 
-  OtpAuth _getOtpAuth() {
-    final value = widget.entry.getString(widget.fieldKey)?.getText();
-    if (value == null || value.isEmpty) {
-      return throw FormatException('OTP Field contains no data.', value);
-    }
-    if (value.startsWith(OtpAuth.URI_PREFIX)) {
-      // Our own format :-) (And also used by KeeWeb)
-      return OtpAuth.fromUri(Uri.parse(value));
-    }
-    final otpAuth = OtpAuth.fromQueryString(value);
-    if (otpAuth != null) {
-      return otpAuth;
-    }
-    // assume base32 encoded secret, with more settings stored in a second field.
+  Totp? _updateOtp() {
+    Totp? otp;
     try {
-      final binarySecret = base32Decode(value);
-      final settings =
-          widget.entry
-              .getString(_commonFields.otpAuthCompat1Settings.key)
-              ?.getText() ??
-          CharConstants.empty;
-      final settingsOptions = settings.isEmpty
-          ? <String>[]
-          : settings.split(CharConstants.semiColon);
-      _logger.finest('settings: $settings');
-      return OtpAuth(
-        secret: binarySecret,
-        period: settingsOptions.optGet(0)?.toInt() ?? OtpAuth.DEFAULT_PERIOD,
-        digits: settingsOptions.optGet(1)?.toInt() ?? OtpAuth.DEFAULT_DIGITS,
-      );
-    } on FormatException catch (e, stackTrace) {
-      // ignore format exception from base32 decoding.
-      _logger.fine('Error decoding base32 secret', e, stackTrace);
-    } catch (e, stackTrace) {
-      _logger.fine('Error while parsing OTP format', e, stackTrace);
-      throw FormatException('Error parsing Tray OTP Format $e', value);
+      final auth = KdbxTotp.readField(widget.entry.getString, widget.fieldKey);
+      otp = Totp.at(auth, clock.now());
+    } on FormatException {
+      // Clear any previously displayed code and show the localized error.
+      otp = null;
     }
-    throw FormatException('Unknown format for OTP', value);
-  }
-
-  void _updateOtp() {
-    try {
-      final otpAuth = _getOtpAuth();
-      final secretBase32 = base32Encode(otpAuth.secret);
-      _logger.fine('uri: $otpAuth');
-      final now = clock.now().millisecondsSinceEpoch;
-      final totpCode = OTP.generateTOTPCodeString(
-        secretBase32,
-        now,
-        algorithm: otpAuth.algorithm,
-        length: otpAuth.digits,
-        interval: otpAuth.period,
-        // do not pad OTP secret if it is not of correct length.
-        isGoogle: true,
-      );
-      setState(() {
-        _elapsed = (now ~/ 1000) % otpAuth.period;
-        _period = otpAuth.period;
-        _currentOtp = totpCode;
-        _errorMessage = null;
-      });
-    } on FormatException catch (e, stackTrace) {
-      _logger.severe(
-        'Error while decoding otpauth url for ${widget.fieldKey}.',
-        e,
-        stackTrace,
-      );
-      final loc = AppLocalizations.of(context);
-      setState(() {
-        _currentOtp = CharConstants.empty;
-        _errorMessage = loc.otpErrorMessageGeneration(e);
-      });
-    }
+    setState(() => _currentOtp = otp);
+    return otp;
   }
 
   @override
@@ -2111,29 +2035,44 @@ class _OtpEntryFieldState extends _EntryFieldState {
 
   @override
   Future<bool> copyValue() async {
-    _logger.finer('Copying OTP value.');
+    // Both the stored token and the time step can change between ticks.
+    final otp = _updateOtp();
+    if (otp == null) {
+      return false;
+    }
     _highlightWidgetKey.currentState!.triggerHighlight();
     Provider.of<Analytics>(
       context,
       listen: false,
     ).events.trackCopyField(key: widget.fieldKey.key);
-    await Clipboard.setData(ClipboardData(text: _currentOtp));
+    await Clipboard.setData(ClipboardData(text: otp.code));
     return true;
   }
 
   @override
-  Widget _buildEntryFieldEditor() =>
-      _errorMessage?.let((it) => Text(it)) ??
-      OtpFieldEntryEditor(
-        period: _period,
-        elapsed: _elapsed,
-        otpCode: _currentOtp,
-      );
+  Widget _buildEntryFieldEditor() {
+    final otp = _currentOtp;
+    if (otp == null) {
+      final loc = AppLocalizations.of(context);
+      return Text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody));
+    }
+    return OtpFieldEntryEditor(
+      period: otp.period,
+      elapsed: otp.elapsed,
+      otpCode: otp.code,
+    );
+  }
 
   @override
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     if (entryAction == EntryAction.copyRawData) {
-      await Clipboard.setData(ClipboardData(text: _valueCurrent));
+      try {
+        await Clipboard.setData(ClipboardData(text: _valueCurrent));
+      } on FormatException {
+        if (mounted) {
+          context.showSnackBar(AppLocalizations.of(context).otpInvalidKeyBody);
+        }
+      }
       return;
     }
     return super._handleMenuEntrySelected(entryAction);
