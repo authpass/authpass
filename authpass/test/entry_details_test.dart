@@ -11,6 +11,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
+import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -96,6 +97,17 @@ class _FakeKdbxOpenedFile extends Fake implements KdbxOpenedFile {
 class _FakeKdbxBloc extends Fake implements KdbxBloc {
   bool writable = true;
   int saves = 0;
+  Object? revision;
+  bool holding = false;
+
+  @override
+  Object? backgroundRevision(KdbxFile file) => revision;
+
+  @override
+  VoidCallback holdBackgroundRefresh(KdbxFile file) {
+    holding = true;
+    return () => holding = false;
+  }
 
   @override
   KdbxOpenedFile fileForKdbxFile(KdbxFile file) =>
@@ -681,6 +693,7 @@ void main() {
       Map<KdbxKey, StringValue> extra = const {},
       bool withPassword = true,
       bool withShortcuts = false,
+      bool groupEditor = false,
       bool splitView = false,
       _FakeKdbxBloc? bloc,
     }) async {
@@ -735,7 +748,14 @@ void main() {
               : Builder(
                   builder: (context) => TextButton(
                     onPressed: () => Navigator.of(context).push(
-                      EntryDetailsScreen.route(entry: entry),
+                      groupEditor
+                          ? GroupEditScreen.route(
+                              file.createGroup(
+                                parent: file.body.rootGroup,
+                                name: 'folder',
+                              ),
+                            )
+                          : EntryDetailsScreen.route(entry: entry),
                     ),
                     child: const Text('open'),
                   ),
@@ -912,6 +932,81 @@ void main() {
       await save(tester);
       expect(entry.getString(KdbxKeyCommon.TITLE)?.getText(), 'updated title');
       expect(entry.getString(settings), same(invalid));
+    });
+
+    Future<void> refresh(
+      WidgetTester tester,
+      _FakeKdbxBloc bloc,
+      KdbxFile remote,
+    ) async {
+      final file = bloc.openedFilesKdbx.single;
+      final plan = (await tester.runAsync(() async {
+        return file.prepareRefresh(await remote.save());
+      }))!;
+      bloc.revision = Object();
+      expect(plan.apply(), isNotNull);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a refresh rebuilds the open group and retires a deletion', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(tester, bloc: bloc, groupEditor: true);
+      final file = entry.file;
+      expect(find.widgetWithText(TextFormField, 'folder'), findsOneWidget);
+      final remote = (await tester.runAsync(() async {
+        return file.kdbxFormat.read(await file.save(), file.credentials);
+      }))!;
+      final incoming = remote.body.rootGroup.groups.single;
+      incoming.name.set('renamed');
+      await refresh(tester, bloc, remote);
+      expect(find.widgetWithText(TextFormField, 'renamed'), findsOneWidget);
+      expect(bloc.holding, isFalse);
+      remote.deletePermanently(incoming);
+      await refresh(tester, bloc, remote);
+      expect(find.byType(GroupEdit), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a refresh rebuilds the open entry and retires a deletion', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(tester, bloc: bloc);
+      expect(find.widgetWithText(TextFormField, 'title'), findsOneWidget);
+      final file = entry.file;
+      final remote = (await tester.runAsync(() async {
+        return file.kdbxFormat.read(await file.save(), file.credentials);
+      }))!;
+      final incoming = remote.body.rootGroup.entries.single;
+      incoming.label = 'from origin';
+
+      await refresh(tester, bloc, remote);
+      expect(find.widgetWithText(TextFormField, 'from origin'), findsOneWidget);
+      expect(bloc.holding, isFalse);
+      remote.deletePermanently(incoming);
+      await refresh(tester, bloc, remote);
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('uncommitted text holds the refresh until the editor closes', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(tester, bloc: bloc);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'title'),
+        'pending',
+      );
+      await tester.pump();
+      expect(entry.label, 'title');
+      expect(bloc.holding, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      expect(bloc.holding, isFalse);
     });
 
     Future<void> editPassword(WidgetTester tester) async {

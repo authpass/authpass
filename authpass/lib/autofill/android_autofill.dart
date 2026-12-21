@@ -148,7 +148,7 @@ class AndroidAutofillRequest {
     KdbxEntry entry,
     CommonFields fields,
   ) async {
-    if (_busyOrSent) {
+    if (_busyOrSent || entry.isRemovedByMerge) {
       return false;
     }
     _busyOrSent = true;
@@ -161,6 +161,7 @@ class AndroidAutofillRequest {
         final approved = await _confirm(context, destinations);
         if (!approved ||
             !context.mounted ||
+            entry.isRemovedByMerge ||
             !listEquals(urls, entry.autofillUrls.toList())) {
           return false;
         }

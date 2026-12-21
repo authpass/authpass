@@ -127,19 +127,87 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: PasswordListContent(
-            appData: data,
-            kdbxBloc: bloc,
-            openedKdbxFiles: [file],
-            isAutofillSelector: true,
-            onEntrySelected: (_, type) =>
-                expect(type, EntrySelectionType.passiveHighlight),
+          home: StreamBuilder(
+            stream: file.dirtyObjectsChanged,
+            builder: (_, _) => PasswordListContent(
+              appData: data,
+              kdbxBloc: bloc,
+              openedKdbxFiles: [file],
+              isAutofillSelector: true,
+              onEntrySelected: (_, type) =>
+                  expect(type, EntrySelectionType.passiveHighlight),
+            ),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  Future<void> refreshWithout(WidgetTester tester, KdbxEntry entry) async {
+    final refresh = await tester.runAsync(() async {
+      final remote = await file.kdbxFormat.read(
+        await file.save(),
+        file.credentials,
+      );
+      remote.deletePermanently(
+        remote.body.rootGroup.entries.singleWhere((e) => e.uuid == entry.uuid),
+      );
+      remote.body.deletedObjects.clear();
+      return file.prepareRefresh(await remote.save());
+    });
+    expect(refresh!.apply(), contains(entry));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a refresh rebuilds Android URL matches', (tester) async {
+    request();
+    final removed = add('Obsolete', 'https://login.example.com');
+    add('Current', 'https://login.example.com');
+    add('Unrelated');
+    await picker(tester);
+    expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+    await refreshWithout(tester, removed);
+    expect(find.byType(PasswordEntryTile), findsOneWidget);
+    expect(find.text('Current'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('a refresh removes deleted entries from manual search', (
+    tester,
+  ) async {
+    request();
+    final removed = add('Account old');
+    add('Account new');
+    add('Unrelated');
+    await picker(tester);
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Account');
+    await tester.pumpAndSettle();
+    expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+    await refreshWithout(tester, removed);
+    expect(find.byType(PasswordEntryTile), findsOneWidget);
+    expect(find.text('Account old'), findsNothing);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets(
+    'a refresh during confirmation prevents filling a deleted entry',
+    (tester) async {
+      request(trusted: false);
+      final removed = add('Account', 'https://login.example.com');
+      add('Other');
+      await picker(tester);
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Share once'), findsOneWidget);
+      await refreshWithout(tester, removed);
+      await tester.tap(find.text('Share once'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+    },
+  );
 
   testWidgets(
     'unverified claim neither ranks nor searches, even for an exact URL',

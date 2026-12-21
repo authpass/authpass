@@ -291,6 +291,11 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 dependency_overrides:
+  # In-place refresh for #439. Use the hosted package again after kdbx.dart#44 ships.
+  kdbx:
+    git:
+      url: https://github.com/authpass/kdbx.dart.git
+      ref: 9cc5693030153d6cf86b6cb33174c45e8bc4e77f
 #  ffi: ^2.0.0
   # enough_mail still has 0.17 pinned. remove this once enough_mail is updated.
 #  intl: ^0.18.0
