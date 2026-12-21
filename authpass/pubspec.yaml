@@ -1,7 +1,7 @@
 name: authpass
 description: Password Manager with support for kdbx 3.x and 4.x
 publish_to: none
-version: 1.9.13+167
+version: 1.9.14+168
 
 environment:
   # Keep the app's Dart language version. Flutter 3.50 supplies Dart 3.14
