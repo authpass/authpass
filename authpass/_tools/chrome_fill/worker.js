@@ -1,7 +1,8 @@
 // Generated in a private directory for this one synthetic origin and run.
-importScripts('config.js');
+importScripts('site.js', 'config.js');
 
 let pending;
+let nextFieldPrompt = 0;
 
 function finish(request, text = '—') {
   if (pending !== request) return;
@@ -17,48 +18,67 @@ function eligible(tab) {
     tab.url?.startsWith(DEMO_ORIGIN + '/');
 }
 
-// No popup, externally connectable page, or page-triggered operation.
-async function start(tab) {
-  if (pending || !eligible(tab)) return;
+function reserve(tab) {
   const request = { tab };
   pending = request;
   request.timer = setTimeout(() => finish(request), 90000);
+  chrome.action.setBadgeText({ text: '…', tabId: tab.id }).catch(() => {});
+  return request;
+}
+
+async function currentDocument(tab) {
+  const frame = await chrome.webNavigation.getFrame({ tabId: tab.id, frameId: 0 });
+  if (frame?.documentLifecycle === 'active' && frame.url === tab.url) return frame.documentId;
+}
+
+async function start(tab) {
+  if (pending || !eligible(tab)) return;
+  const request = reserve(tab);
   try {
-    await chrome.action.setBadgeText({ text: '…', tabId: tab.id });
-    if (pending !== request) return;
-    const [frame] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id, frameIds: [0] }, files: ['fields.js'],
-    });
-    if (!frame.result || !frame.documentId) return finish(request, '!');
-    request.document = frame.documentId;
-    connect(request);
+    request.document = await currentDocument(tab);
+    if (pending !== request || !request.document) return finish(request);
+    const accepted = await chrome.tabs.sendMessage(tab.id, 'toolbar', { documentId: request.document });
+    if (!accepted) finish(request, '!');
   } catch {
     finish(request);
   }
 }
 chrome.action.onClicked.addListener(start);
 
-chrome.runtime.onConnect.addListener(page => {
-  const request = pending;
+chrome.runtime.onConnect.addListener(async page => {
   const sender = page.sender;
-  if (!request || request.page || sender.tab?.id !== request.tab.id ||
+  const field = page.name.startsWith('field:');
+  const step = field ? page.name.slice(6) : page.name;
+  if (!sender.tab || !eligible(sender.tab) ||
       sender.frameId !== 0 || !sender.documentId || sender.documentLifecycle !== 'active' ||
-      sender.origin !== DEMO_ORIGIN || sender.url !== request.tab.url ||
-      !['both', 'username', 'password'].includes(page.name)) {
+      sender.origin !== DEMO_ORIGIN || sender.url !== sender.tab.url ||
+      !['both', 'username', 'password'].includes(step)) {
     page.disconnect();
     return;
   }
+  if (field) {
+    // A click can ask for the chooser. Only the app can approve a fill.
+    if (pending || Date.now() < nextFieldPrompt) return page.disconnect();
+    nextFieldPrompt = Date.now() + 1500;
+  } else if (!pending || pending.page || pending.tab.id !== sender.tab.id || pending.tab.url !== sender.url ||
+      pending.document !== sender.documentId) {
+    return page.disconnect();
+  }
+  const request = field ? reserve(sender.tab) : pending;
   request.page = page;
   page.onDisconnect.addListener(() => finish(request));
   page.onMessage.addListener(ok => finish(request, ok === true ? '✓' : '—'));
-  connect(request);
+  try {
+    if (field) request.document = await currentDocument(sender.tab);
+    if (pending !== request || request.document !== sender.documentId) return finish(request);
+    connect(request, step);
+  } catch {
+    finish(request);
+  }
 });
 
-// Injection and the content script's port can arrive in either order.
-function connect(request) {
-  const { page, document } = request;
-  if (pending !== request || !page || !document || request.host) return;
-  if (page.sender.documentId !== document) return finish(request);
+function connect(request, step) {
+  const { page } = request;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
     void chrome.runtime.lastError;
@@ -69,8 +89,10 @@ function connect(request) {
     request.answered = true;
     try {
       const current = await chrome.tabs.get(request.tab.id);
-      const expected = page.name === 'both' ? ['username', 'password'] : [page.name];
-      if (pending !== request || !eligible(current) || current.url !== request.tab.url ||
+      const document = await currentDocument(current);
+      const expected = step === 'both' ? ['username', 'password'] : [step];
+      if (pending !== request || document !== request.document ||
+          !eligible(current) || current.url !== request.tab.url ||
           Object.keys(answer).length !== expected.length ||
           !expected.every(key => typeof answer[key] === 'string')) return finish(request);
       page.postMessage(answer);
@@ -78,7 +100,7 @@ function connect(request) {
       finish(request);
     }
   });
-  host.postMessage({ origin: page.sender.origin, step: page.name, run: DEMO_RUN });
+  host.postMessage({ origin: page.sender.origin, step, run: DEMO_RUN });
 }
 
 chrome.webNavigation.onBeforeNavigate.addListener(({ tabId, frameId }) => {

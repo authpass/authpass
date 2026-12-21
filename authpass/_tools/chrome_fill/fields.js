@@ -1,7 +1,8 @@
-// Runs in Chrome's isolated world only on a toolbar action. Keep the actual
-// controls on this stack through the choice. Never return page data.
-(() => {
-  if (window !== top || document.hidden || document.prerendering) return false;
+// Inspection runs locally in the isolated world. No connection or lookup
+// until a toolbar action or a click on the generic field button.
+function inspectLogin() {
+  if (window !== top || window.origin !== DEMO_ORIGIN ||
+      document.hidden || document.prerendering) return false;
   const url = location.href;
   const usable = field => field.isConnected && !field.matches(':disabled, [readonly]') &&
     !field.closest('[inert]') && field.offsetWidth && field.offsetHeight &&
@@ -43,7 +44,12 @@
   } catch {
     return false;
   }
-  const port = chrome.runtime.connect({ name: step });
+  return { username, password, form, step, url, routes, original, usable };
+}
+
+function bindLogin(login, fromField, onEnd) {
+  const { username, password, form, step, url, routes, original, usable } = login;
+  const port = chrome.runtime.connect({ name: fromField ? 'field:' + step : step });
   let active = true;
   const observer = new MutationObserver(cancel);
   function cancel() {
@@ -54,6 +60,7 @@
     removeEventListener('visibilitychange', cancel, true);
     removeEventListener('input', cancel, true);
     port.disconnect();
+    onEnd();
   }
   port.onDisconnect.addListener(cancel);
   // A deliberately conservative rule for the static fixture. Even a temporary
@@ -87,5 +94,4 @@
       cancel();
     }
   });
-  return true;
-})();
+}
