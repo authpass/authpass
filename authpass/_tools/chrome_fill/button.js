@@ -32,6 +32,21 @@ if (window === top && window.origin === DEMO_ORIGIN) {
     field = undefined;
     button.remove();
   }
+  function dismiss() {
+    const origin = document.activeElement === button ? field : null;
+    hide();
+    // Restore keyboard focus now. A later cancellation must never steal it
+    // from another control or transfer it to a replacement field.
+    if (!origin || document.activeElement !== document.body) return;
+    const login = inspectLogin();
+    if (!login || (origin !== login.username && origin !== login.password)) return;
+    busy = true;
+    try {
+      origin.focus({ preventScroll: true });
+    } finally {
+      busy = false;
+    }
+  }
   function position() {
     if (!field) return;
     const rect = field.getBoundingClientRect();
@@ -53,7 +68,7 @@ if (window === top && window.origin === DEMO_ORIGIN) {
 
   function request(target) {
     if (busy) return false;
-    hide();
+    dismiss();
     const login = inspectLogin();
     if (!login || (target && target !== login.username && target !== login.password)) return false;
     busy = true;
@@ -79,9 +94,16 @@ if (window === top && window.origin === DEMO_ORIGIN) {
     if (!field && event.target instanceof HTMLInputElement &&
         event.target === document.activeElement) offer(event.target);
   }, true);
-  document.addEventListener('input', hide, true);
+  document.addEventListener('input', event => {
+    const target = event.target;
+    if (target === document.activeElement && target instanceof HTMLInputElement && !target.value) {
+      offer(target);
+    } else {
+      hide();
+    }
+  }, true);
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') hide();
+    if (event.key === 'Escape' && field) dismiss();
   }, true);
   addEventListener('resize', position);
   addEventListener('scroll', position, true);

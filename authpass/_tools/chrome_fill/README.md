@@ -22,7 +22,9 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 
 1. Focus an empty username or password field. Click **AuthPass** at its
    right edge or move to the button with Tab and press Enter. Escape hides
-   the button. **AuthPass Demo** in Chrome's Extensions menu still works.
+   the button and returns focus to the field. Typing hides the button and
+   clearing the field brings it back. **AuthPass Demo** in Chrome's
+   Extensions menu still works.
 2. In AuthPass, check the destination and choose **personal** or **work**.
    The **shared** login needs a second click on **Fill once** because it
    belongs to a different host. The unrelated entry stays out of the list.

@@ -114,7 +114,12 @@ try {
       await Promise.race([exited, api.closed, once(process, 'SIGINT')]);
     }
   }, {
-    prepare, headed, args: [
+    prepare, headed,
+    // A fully occluded Flutter window can stop producing frames while
+    // macOS switches apps. Keep test Chrome narrower than the 800px Runner.
+    windowSize: smoke && headed ? '640,850' : undefined,
+    args: [
+      ...(smoke && headed ? ['--window-position=0,0'] : []),
       '--host-resolver-rules=MAP login.example.com 127.0.0.1',
       '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
       '--disable-extensions-except=' + extension, '--load-extension=' + extension,

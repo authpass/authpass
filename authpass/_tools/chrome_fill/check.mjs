@@ -30,6 +30,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen) 
   await until('worker initialization', () => worker('typeof start === "function"'));
 
   async function visit(path, edit = '') {
+    await page('Page.bringToFront');
     const url = origin + path;
     await page('Page.navigate', { url });
     await until('fixture', () => site('location.href === ' + JSON.stringify(url) +
@@ -98,8 +99,26 @@ export async function check({ send, attach }, page, id, origin, driver, screen) 
     }
   }
 
+  const firstInput = 'document.querySelector("input")';
+  await visit('/username');
+  await click(firstInput);
+  await press('Tab', 9);
+  assert(await site('document.activeElement === ' + icon), 'Field button not focused');
+  await press('Escape', 27);
+  assert(await site('document.activeElement === ' + firstInput + ' && !' + icon),
+    'Escape should return focus without reopening the button');
+  await click(firstInput);
+  assert(await site('Boolean(' + icon + ')'), 'Click did not restore offer');
+  await page('Input.insertText', { text: 'x' });
+  assert(await site(firstInput + '.value === "x" && !' + icon), 'Unexpected offer while typing');
+  await press('Backspace', 8);
+  assert(await site(firstInput + '.value === "" && document.activeElement === ' + firstInput +
+    ' && Boolean(' + icon + ')'), 'Missing offer after clearing the field');
+  assert(await worker('!pending && !nextFieldPrompt'), 'Editing opened a chooser');
+  console.log('Restored focus on Escape and offered again after clearing text');
+
   await visit('/');
-  await click('document.querySelector("input")');
+  await click(firstInput);
   await until('username field button', () => site('Boolean(' + icon + ')'));
   await press('Escape', 27);
   assert(await site('!' + icon), 'Escape did not dismiss the button');
@@ -143,17 +162,40 @@ export async function check({ send, attach }, page, id, origin, driver, screen) 
   await empty();
   console.log('Cancelled from both the chooser and the Fill once confirmation');
 
-  await visit('/password');
-  await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
-  await click('document.querySelector("input")');
-  await until('password field button', () => site('Boolean(' + icon + ')'));
-  await press('Tab', 9);
-  assert(await site('document.activeElement === ' + icon), 'Button skipped in tab order');
-  await press('Enter', 13);
-  assert(await site('!' + icon), 'Button remained after Enter');
-  await prompt();
+  async function openFromKeyboard() {
+    await visit('/password');
+    await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+    await click(firstInput);
+    await until('password field button', () => site('Boolean(' + icon + ')'));
+    await press('Tab', 9);
+    assert(await site('document.activeElement === ' + icon), 'Button skipped in tab order');
+    await press('Enter', 13);
+    assert(await site('!' + icon), 'Button remained after Enter');
+    await prompt();
+    assert(await site('document.activeElement === ' + firstInput),
+      'Keyboard activation lost the originating input');
+  }
+
+  await openFromKeyboard();
+  driver.write('cancel\n');
+  await until('keyboard chooser cancellation', () => screen() === 'idle');
+  await empty();
+  assert(await site('document.activeElement === ' + firstInput), 'Cancellation lost password focus');
+
+  await openFromKeyboard();
+  await site('form.querySelector("button").focus()');
+  assert(await site('document.activeElement === form.querySelector("button")'), 'Focus did not move');
+  driver.write('cancel\n');
+  await empty();
+  assert(await site('document.activeElement === form.querySelector("button")'),
+    'Cancellation stole focus from another control');
+  console.log('Preserved keyboard focus after cancelling in AuthPass');
+
+  await openFromKeyboard();
   await site('form.replaceWith(form.cloneNode(true))');
   await empty();
+  assert(await site('document.activeElement !== ' + firstInput),
+    'A replacement field received focus');
   console.log('Opened from keyboard and cancelled on form replacement');
 
   await visit('/', 'form.method = "get"');
