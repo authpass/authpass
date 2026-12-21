@@ -1,0 +1,84 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+out=${1:?pass an absolute scratch directory}
+identity=${S1_SIGN:?set S1_SIGN to a local signing identity for team 64ZPC769JY}
+[[ $out == /* && $(uname -m) == arm64 ]]
+app="$out/S1 Test/AuthPass.app"
+if [[ -e "$app" ]]; then
+  echo "Use a fresh output directory to avoid signing stale bundle contents" >&2
+  exit 1
+fi
+contents="$app/Contents"
+bin="$contents/MacOS"
+lib="$contents/Frameworks"
+host="$contents/Helpers/S1Bridge.app"
+bridge="$host/Contents/MacOS/authpass-bridge"
+runner=../../macos/Runner
+mkdir -p "$bin" "$lib" "$contents/Resources" "$out/S1 Chrome/NativeMessagingHosts"
+mkdir -p "$host/Contents/MacOS" "$host/Contents/Frameworks"
+
+flutter pub get --offline
+assemble() {
+  flutter assemble --output="$out/$1" -dTargetPlatform=darwin -dDarwinArchs=arm64 \
+    -dBuildMode=release -dTargetFile="$2" release_macos_bundle_flutter_assets
+}
+assemble engine main.dart
+assemble helper bridge.dart
+for framework in App FlutterMacOS; do
+  ditto "$out/engine/$framework.framework" "$lib/$framework.framework"
+done
+ditto "$out/helper/App.framework" "$host/Contents/Frameworks/App.framework"
+swiftc -O -F "$lib" -framework FlutterMacOS \
+  -Xlinker -rpath -Xlinker @executable_path/../../../../Frameworks \
+  Bridge.swift -o "$bridge"
+clang -O2 -dynamiclib -framework Foundation Group.m -o "$lib/group.dylib"
+swiftc -O -module-name Runner -F "$lib" -framework FlutterMacOS \
+  -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+  "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" Installer.swift -o "$bin/AuthPass"
+ibtool --compile "$contents/Resources/MainMenu.nib" "$runner/Base.lproj/MainMenu.xib"
+plutil -create xml1 "$contents/Info.plist"
+plutil -insert CFBundleIdentifier -string design.codeux.authpass.s1 "$contents/Info.plist"
+plutil -insert CFBundleName -string AuthPassS1 "$contents/Info.plist"
+plutil -insert CFBundleExecutable -string AuthPass "$contents/Info.plist"
+plutil -insert CFBundlePackageType -string APPL "$contents/Info.plist"
+plutil -insert CFBundleVersion -string 1 "$contents/Info.plist"
+plutil -insert NSMainNibFile -string MainMenu "$contents/Info.plist"
+plutil -insert NSPrincipalClass -string NSApplication "$contents/Info.plist"
+plutil -create xml1 "$host/Contents/Info.plist"
+plutil -insert CFBundleIdentifier -string design.codeux.authpass.s1.bridge "$host/Contents/Info.plist"
+plutil -insert CFBundleExecutable -string authpass-bridge "$host/Contents/Info.plist"
+plutil -insert CFBundlePackageType -string APPL "$host/Contents/Info.plist"
+plutil -insert CFBundleVersion -string 1 "$host/Contents/Info.plist"
+plutil -insert LSBackgroundOnly -bool YES "$host/Contents/Info.plist"
+
+# Keep the release sandbox. S1 has no provisioning profile or keychain needs.
+cp "$runner/Release.entitlements" "$out/app.plist"
+plutil -remove keychain-access-groups "$out/app.plist"
+plutil -create xml1 "$out/host.plist"
+buddy=/usr/libexec/PlistBuddy
+"$buddy" -c 'Add :com.apple.security.app-sandbox bool true' "$out/host.plist"
+for plist in "$out/app.plist" "$out/host.plist"; do
+  "$buddy" -c 'Add :com.apple.security.application-groups array' \
+    -c 'Add :com.apple.security.application-groups:0 string 64ZPC769JY.authpass.s1' "$plist"
+done
+sign() {
+  codesign --force --options runtime --timestamp=none --sign "$identity" "$@"
+}
+sign "$lib/group.dylib"
+cp "$lib/group.dylib" "$host/Contents/Frameworks/"
+sign "$lib/App.framework"
+sign "$lib/FlutterMacOS.framework"
+sign "$host/Contents/Frameworks/App.framework"
+sign --entitlements "$out/host.plist" "$host"
+sign --entitlements "$out/app.plist" "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
+for target in "$app" "$bridge"; do
+  codesign -dv --entitlements - --xml "$target" | python3 -c 'import plistlib, sys
+e = plistlib.loads(sys.stdin.buffer.read())
+print(e)
+assert e["com.apple.security.app-sandbox"] is True
+assert e["com.apple.security.application-groups"] == ["64ZPC769JY.authpass.s1"]
+assert not e.get("com.apple.security.network.server")
+assert not e.get("com.apple.security.inherit")'
+done
