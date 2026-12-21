@@ -1728,9 +1728,6 @@ class KdbxBloc {
       _checkPendingForms(file);
     }
     final oldCredentials = file.credentials;
-    if (updateCredentials != null) {
-      file.credentials = updateCredentials;
-    }
 
     Future<void> updateQuickUnlock() async {
       if (updateCredentials == null) {
@@ -1773,6 +1770,11 @@ class KdbxBloc {
     }
 
     Future<FileContent> persist({FileContent? origin}) async {
+      // The preflight may fail before any write. Leave the password needed
+      // to read the origin in place until we actually start serializing.
+      if (updateCredentials != null && (deferred || origin == null)) {
+        file.credentials = updateCredentials;
+      }
       final ret = await _saveFileToBytes(
         file,
         (bytes) => write(bytes, mergedOrigin: origin),

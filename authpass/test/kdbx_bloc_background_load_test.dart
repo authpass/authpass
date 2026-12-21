@@ -1012,6 +1012,39 @@ void main() {
     );
   });
 
+  test('an interrupted preflight keeps the password needed to retry', () async {
+    bloc.dispose();
+    final format = _GatedKdbxFormat();
+    await newBloc(kdbxFormat: format);
+    final versions = await twoVersions();
+    final source = _GatedFileSource(
+      cached: versions.cached,
+      remote: versions.remote,
+    );
+    final open = StreamIterator(bloc.openFile(source, _credentials));
+    expect(await open.moveNext(), isTrue);
+    final file = open.current.kdbxOpenedFile!.kdbxFile;
+    final release = bloc.holdBackgroundRefresh(file);
+    source.gate.complete();
+    expect(await open.moveNext(), isFalse);
+    release();
+
+    final next = Credentials(ProtectedValue.fromString('new password'));
+    final saving = bloc.saveFile(file, updateCredentials: next);
+    await format.secondReadStarted.future;
+    final otherEditor = bloc.holdBackgroundRefresh(file);
+    format.gate.complete();
+    await expectLater(saving, throwsA(isA<StorageConflictException>()));
+    expect(source.writtenBytes, isEmpty);
+    expect(file.credentials, same(_credentials));
+    expect(file.isDirty, isFalse);
+
+    otherEditor();
+    await bloc.saveFile(file, updateCredentials: next);
+    final saved = await _format.read(source.writtenBytes.single, next);
+    expect(_titleOf(saved), 'remote');
+  });
+
   test(
     'pending form text defers the origin until save even without an ETag',
     () async {
