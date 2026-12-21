@@ -11,6 +11,38 @@ plugin registration. No production target imports it. It has no vault, keys,
 network listener, pairing or authentication. Anyone able to launch the helper
 can supply the extension origin. Never send secrets over this protocol.
 
+## Support decision
+
+The macOS browser integration requires **macOS 15 Sequoia or later on
+Apple Silicon (arm64)**. This covers Sequoia 15, Tahoe 26 and Golden Gate
+27 with one architecture. Even the 2020 M1 models are on Apple's
+[macOS 27 compatibility list](https://support.apple.com/en-us/127255).
+Intel and older macOS releases are outside the integration's scope.
+The production AuthPass deployment target and architectures are unchanged.
+When integrating into the full app, gate the browser setup and socket
+startup on this capability. Keep the rest of the app available independently.
+
+The original S1 build picked up macOS 27 from the build machine. The new
+build targets `arm64-apple-macosx15.0` for the prototype Runner, launcher
+and group library. Both app bundles declare `LSMinimumSystemVersion` 15.0.
+The Runner and launcher check the OS directly because the shell and Chrome
+can execute the binaries without Launch Services.
+
+| Signed S1 component | Architecture | Observed Mach-O minimum |
+|---|---|---|
+| Runner, native launcher and both copies of group.dylib | arm64 | 15.0 |
+| dartaotruntime | arm64 | 14.0 |
+| FlutterMacOS.framework and App.framework in the Runner | arm64 | 12.0 |
+| bridge.dylib | arm64 | 10.15 |
+
+The SDK components already fit the 15.0 minimum. No custom Dart runtime
+build was needed. `build.sh` runs `check_platform.py` after signing to
+inspect both plists and all eight binaries with `lipo` and `vtool`. The
+check rejected a missing minimum, the old 27.0 target and an Intel binary
+in separate negative tests. The table describes build compatibility.
+**Execution was tested on macOS 27.0.1 only.** Repeat the browser tests on
+macOS 15 and 26 before release.
+
 ## What worked
 
 - macOS 27.0.1 (26A434), arm64, Flutter 3.50.3 / Dart 3.14.3 (the repo
@@ -33,13 +65,13 @@ can supply the extension origin. Never send secrets over this protocol.
   NSFileManager under `~/Library/Group Containers/64ZPC769JY.authpass.s1`.
   The Runner's `lsof -a -p "$pid" -U` showed that socket and
   `lsof -nP -a -p "$pid" -i` showed no IP sockets.
-- Chrome PID 96590 launched bridge 96634. Runner 96550 logged
-  `pong`, and the extension worker logged `AuthPass S1 pong`. After SIGTERM
-  Chrome PID 96866 launched bridge 96895. It got errno 61 and the worker
-  received `unavailable`. It didn't launch the app. A second Chrome start
-  against the same running app and a Runner restart with a stale socket both
-  passed. The Runner locks a sibling file before removing a stale socket.
-- Moving the bundle from `S1 Test` to `S1 Dart ü` left the old absolute
+- On the new 15.0-targeted build, Runner 6508 restored the saved grant and
+  rewrote the manifest. Two Chrome launches started helpers 6656 and 6700.
+  Each returned `pong` to the worker. After SIGTERM, helper 6743 got errno 61
+  and returned `unavailable` without launching the app. Restarting the Runner
+  as PID 6751 recovered the stale socket and helper 6793 returned `pong`.
+  The Runner locks a sibling file before removing a stale socket.
+- In the earlier relocation test, moving `S1 Test` to `S1 Dart ü` left the old absolute
   path in the manifest. Chrome found the manifest but reported
   `Specified native messaging host not found.` Launching the moved app with
   `--restore` rewrote the path without another picker and Chrome got `pong`.
@@ -97,7 +129,7 @@ with a 250 ms pause before each launch. Ranges overlapped (64–155 and
 
 ## Reproduce
 
-Use an Apple Silicon Mac with Xcode, Flutter on PATH, Python 3 and an existing
+Use a native arm64 shell on macOS 15+ with Xcode, Flutter on PATH, Python 3 and an existing
 local Developer ID Application identity for this team. Use a fresh, private
 session scratch directory for `out`. Keep the test browser closed between
 runs. Run from `authpass/`. The build uses the offline package cache. If
@@ -115,6 +147,7 @@ cat "$out/build.log"
 
 folder="$out/S1 Chrome/NativeMessagingHosts"
 app="$out/S1 Test/AuthPass.app"
+python3 _tools/s1/check_platform.py "$app"
 "$app/Contents/MacOS/AuthPass" --install "$folder" >"$out/runner.log" 2>&1 &
 pid=$!
 ```
@@ -148,12 +181,31 @@ After `installed` appears in `moved.log`, inspect the new manifest and run
 the test app containers, bookmark and group directory across runs.
 Use `--install` again for a new scratch folder or stale grant.
 
+## Mac App Store assessment
+
+Keep the separate signed AOT library for the next archive test. Apple
+[documents embedded command-line tools](https://developer.apple.com/documentation/xcode/embedding-a-helper-tool-in-a-sandboxed-app).
+I found no blanket prohibition on bundling an AOT runtime in
+[App Review Guidelines 2.4.5 and 2.5.2](https://developer.apple.com/app-store/review/guidelines/#hardware-compatibility).
+The launcher fixes the snapshot path and loads only code shipped in the
+bundle. The user needs no Dart installation. The runtime can load other
+AOT snapshots in general, so keep external code selection out of the
+integration and review the runtime's redistribution notices and API use.
+
+The open question is how review treats the per-user Chrome manifest.
+The folder grant establishes sandbox access. It cannot settle whether Apple
+treats the JSON file as browser configuration or an installed resource
+outside the bundle. Keep setup opt-in, provide removal of the app's own
+registration and describe the Chrome launch flow in Review Notes. S1
+currently installs and repairs the test registration only.
+
 ## Release boundary
 
 The next test is a real Runner archive containing this nested helper. Verify
 both exports **after** re-signing, including team, sandbox, group, runtime
-inheritance, signed snapshot and the helper path. Review redistribution of
-the standalone Dart runtime. Repeat in an isolated standard Chrome profile
+inheritance, signed snapshot and the helper path. Check the helper's arm64
+slice and minimum OS independently of the production Runner. The fixture
+checker assumes an arm64-only outer app. Repeat in an isolated standard Chrome profile
 with the intended extension installation method. This ran unpacked in
 [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/)
 with a custom user-data directory. See Chrome's
@@ -171,6 +223,22 @@ with a custom user-data directory. See Chrome's
   This spike used a team-prefixed macOS group without changing the developer
   account. A registered `group.` identifier would require profile authorization.
   See [Apple's App Group guidance](https://developer.apple.com/forums/thread/721701).
+
+## Other desktop platforms
+
+The Chrome extension and framing can be shared. Neither port needs a TCP
+listener. The macOS 15 and Apple Silicon decision applies only to macOS.
+
+- **Linux.** A separate offline Linux arm64 Docker smoke test compiled
+  `bridge.dart` unchanged with `dart compile exe` and a test socket locator
+  under [XDG_RUNTIME_DIR](https://specifications.freedesktop.org/basedir/latest/).
+  Framed pipes and a test server produced `unavailable`, `pong`, `pong`,
+  `unavailable` across startup, restart and shutdown. Linux Chrome discovery
+  and the strictly confined Snap remain untested.
+- **Windows.** Feasibility only. [Dart Unix sockets](https://api.dart.dev/dart-io/InternetAddressType-class.html)
+  exclude Windows. Use a local-only [named pipe with a logon SID access list](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)
+  and Chrome's registry-based host discovery. Test the Inno Setup build
+  first, then portable moves and [MSIX registry visibility](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes#registry).
 
 No distribution scripts, accounts, browser profiles outside scratch or
 production defaults were changed. No archive was submitted.

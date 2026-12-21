@@ -3,6 +3,13 @@ import FlutterMacOS
 
 // S1 links this instead of the generated plugin registrant. No vault plugins.
 func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
+    // The test harness also starts the Runner directly from the shell.
+    guard ProcessInfo.processInfo.isOperatingSystemAtLeast(
+        OperatingSystemVersion(majorVersion: 15, minorVersion: 0, patchVersion: 0)
+    ) else {
+        NSLog("S1 requires macOS 15 or later")
+        exit(78)
+    }
     let messenger = registry.registrar(forPlugin: "S1").messenger
     let channel = FlutterMethodChannel(name: "authpass/s1", binaryMessenger: messenger)
     channel.setMethodCallHandler { _, result in

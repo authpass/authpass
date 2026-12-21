@@ -3,7 +3,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 out=${1:?pass an absolute scratch directory}
 identity=${S1_SIGN:?set S1_SIGN to a local signing identity for team 64ZPC769JY}
-[[ $out == /* && $(uname -m) == arm64 ]]
+[[ $out == /* ]]
+minimum=15.0
+target="arm64-apple-macosx$minimum"
+version=$(sw_vers -productVersion)
+if [[ $(uname -m) != arm64 || ${version%%.*} -lt ${minimum%%.*} ]]; then
+  echo "Run S1 natively on Apple Silicon with macOS $minimum or later" >&2
+  exit 1
+fi
 app="$out/S1 Test/AuthPass.app"
 if [[ -e "$app" ]]; then
   echo "Use a fresh output directory to avoid signing stale bundle contents" >&2
@@ -34,9 +41,9 @@ print(urllib.parse.unquote(urllib.parse.urlparse(root).path) + "/bin/cache/dart-
 cp "$sdk/bin/dartaotruntime" "$runtime"
 mkdir -p "$host/Contents/Resources"
 cp "$sdk/LICENSE" "$host/Contents/Resources/Dart-LICENSE"
-clang -O2 -framework Foundation Bridge.m -o "$bridge"
-clang -O2 -dynamiclib -framework Foundation Group.m -o "$lib/group.dylib"
-swiftc -O -module-name Runner -F "$lib" -framework FlutterMacOS \
+clang -target "$target" -O2 -framework Foundation Bridge.m -o "$bridge"
+clang -target "$target" -O2 -dynamiclib -framework Foundation Group.m -o "$lib/group.dylib"
+swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" Installer.swift -o "$bin/AuthPass"
 ibtool --compile "$contents/Resources/MainMenu.nib" "$runner/Base.lproj/MainMenu.xib"
@@ -54,6 +61,9 @@ plutil -insert CFBundleExecutable -string authpass-bridge "$host/Contents/Info.p
 plutil -insert CFBundlePackageType -string APPL "$host/Contents/Info.plist"
 plutil -insert CFBundleVersion -string 1 "$host/Contents/Info.plist"
 plutil -insert LSBackgroundOnly -bool YES "$host/Contents/Info.plist"
+for plist in "$contents/Info.plist" "$host/Contents/Info.plist"; do
+  plutil -insert LSMinimumSystemVersion -string "$minimum" "$plist"
+done
 
 # Keep the release sandbox. S1 has no provisioning profile or keychain needs.
 cp "$runner/Release.entitlements" "$out/app.plist"
@@ -79,6 +89,7 @@ sign -i design.codeux.authpass.s1.runtime --entitlements "$out/runtime.plist" "$
 sign --entitlements "$out/host.plist" "$host"
 sign --entitlements "$out/app.plist" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
+python3 check_platform.py "$app"
 for target in "$app" "$bridge" "$runtime"; do
   codesign -dv --entitlements - --xml "$target" | python3 -c 'import plistlib, sys
 e = plistlib.loads(sys.stdin.buffer.read())
