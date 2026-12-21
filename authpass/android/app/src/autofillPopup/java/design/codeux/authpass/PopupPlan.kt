@@ -29,12 +29,33 @@ private val passwordTypes = setOf(
     InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
 )
 
-/** Only classify explicit login hints. Never inspect text, autofill values or extras. */
+/** A placeholder is weaker than autocomplete. Only consider an otherwise
+ * unclassified text input beside an explicit current-password in a web login.
+ * The caller must include it in document coverage and verify the browser. */
+internal fun webUsernameCandidate(
+    type: String?,
+    hints: Set<String>,
+    placeholder: String?,
+    prediction: String?
+): Boolean {
+    if (type != null && type != "text") return false
+    if (hints.any { it.isNotBlank() }) return false
+    return when (prediction) {
+        "USERNAME", "USERNAME_AND_EMAIL_ADDRESS" -> true
+        null, "", "UNKNOWN_TYPE", "NO_SERVER_DATA" -> placeholder.equals("username", ignoreCase = true)
+        else -> false
+    }
+}
+
+/** Never inspect field contents, autofill values or extras. */
 internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? {
     val activity = structure.activityComponent ?: return null
     if (activity.packageName == packageName || structure.windowNodeCount != 1) return null
     val usernames = mutableListOf<AutofillId>()
     val passwords = mutableListOf<AutofillId>()
+    var webInputCount = 0
+    var inferredUsername = false
+    var currentPassword = false
     var ambiguous = false
     var web = false
     val scope = inspectWebScope(
@@ -50,13 +71,21 @@ internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? {
                 node.visibility != View.VISIBLE || !node.isEnabled) return@target false
             val hints = node.autofillHints.orEmpty().map { it.lowercase() }.toMutableSet()
             val html = node.htmlInfo?.attributes.orEmpty()
-            html.firstOrNull { it.first == "autocomplete" }?.second?.lowercase()
-                ?.split(' ')?.let { hints.addAll(it) }
+            fun attribute(key: String) = html.firstOrNull { it.first == key }?.second
+            attribute("autocomplete")?.lowercase()?.split(' ')?.let { hints.addAll(it) }
+            val input = node.htmlInfo?.tag == "input"
+            if (input) webInputCount++
+            val type = attribute("type")?.lowercase()
             val variation = node.inputType and InputType.TYPE_MASK_VARIATION
             val secret = (node.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
-                variation in passwordTypes) || html.any { it.first == "type" && it.second == "password" }
-            val user = "username" in hints
+                variation in passwordTypes) || type == "password"
+            val inferred = input && !secret && webUsernameCandidate(
+                type, hints, attribute("placeholder") ?: node.hint, attribute("computed-autofill-hints")
+            )
+            if (inferred) inferredUsername = true
+            val user = "username" in hints || inferred
             val password = "password" in hints || "current-password" in hints
+            if (input && "current-password" in hints) currentPassword = true
             if ("new-password" in hints || "newpassword" in hints || "newusername" in hints ||
                 (secret && !password) || (password && !secret) || (user && password)) {
                 ambiguous = true
@@ -75,5 +104,8 @@ internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? {
         if (!scope.coversAllTargets || !BrowserSignatures.trusted(this, activity.packageName)) return null
         scope.claims.singleOrNull()?.takeIf { it.scheme == "https" } ?: return null
     } else null
-    return PopupPlan(activity, site, usernames.singleOrNull(), password)
+    val username = if (!inferredUsername || (site != null && currentPassword && webInputCount == 2)) {
+        usernames.singleOrNull()
+    } else null
+    return PopupPlan(activity, site, username, password)
 }

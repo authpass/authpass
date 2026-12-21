@@ -49,10 +49,10 @@ removing the test packages required no device unlock.
 
 ## Live popup trial on the Galaxy A54
 
-**A user can select a matching account directly in Android's dropdown
-and fill from the open vault. The first username popup was unreliable.**
-This test used Android API 37, a four-entry synthetic vault and three
-isolated native clients. From `authpass/` build the API 31+ trial with
+**The A54 showed the popup on 30/30 native login forms. Selecting a
+match in Chrome filled an exact HTTPS login without opening AuthPass.**
+The initial test used Android API 37, a four-entry synthetic vault and
+three isolated native clients. From `authpass/` build the API 31+ trial with
 
 ```sh
 flutter build apk --debug --flavor playstoredev -t lib/env/development.dart --dart-define=AUTOFILL_POPUP=true
@@ -77,30 +77,75 @@ on the successful paths.
 | One match | Cancel left both fields empty. Retrying the row and approving filled both. A password-only form received just the password |
 | Reuse expired during confirmation | The dialog closed without a fill. Android still showed the row. Tapping it released nothing |
 
-Two runs each started with a fresh launcher process and one unlock.
-Recreate the same two-account form six times and alternate first focus
-between username and password, starting with username. Check for the
-system autofill window one second after each tap. The first run stayed
-in the fixture task. The second returned Home before each launch.
+### Rechecking first focus
+
+Two preliminary runs alternated taps on username and password on a
+fresh form, starting with username. Each checked for the system window
+one second after the tap. Both appeared to miss the first username offer.
 
 | Run | Service offered rows | Window present | Service times in request order (ms) |
 | --- | --- | --- | --- |
 | Same task | 6/6 | 5/6 | 37, 14, 30, 31, 20, 22 |
 | Via Home | 6/6 | 5/6 | 31, 7, 6, 6, 5, 5 |
 
-Both misses were the first username focus, despite a response within
-budget. Switching fields recovered the menu in an earlier trial. The
-timings stop before rendering. A separate earlier request timed
-out at 401 ms. Next, vary which field comes first and trace focus, keyboard
-and dropdown timing without recording field contents. Test a controlled
-HTTPS site separately. Exact browser matching has Dart tests only here.
+The test dismissed an existing popup. A native fixture logged focus,
+keyboard visibility and `AutofillManager.AutofillCallback` events. On a
+fresh launch the username field took focus automatically and Android
+reported the popup shown. Both rows were visible before input. Tapping
+the focused field produced a hidden event and removed the window.
+No service delay or retry was added.
+
+To reproduce, start with a fresh launcher, unlock the seven-entry test
+vault once and go Home. Recreate a native activity with two text fields
+hinted `username` and `password` and two saved matches. Check the autofill
+window after 550 ms. Tap username once only if the popup is absent, then
+check again after 600 ms. After 15 launches touch blank space to switch
+to touch mode. Repeat 15 times. Require a fresh shown event and a visible
+window per activity. Record event times only, never view contents.
+
+| Updated debug build | Shown and visible | Median | p95 | Max |
+| --- | --- | ---: | ---: | ---: |
+| Username focus to Android's shown event | 15/15 automatic + 15/15 tapped | 55.5 ms | 176 ms | 350 ms |
+| Service lookup and response preparation | 30/30 offers | 11.5 ms | 28 ms | 116 ms |
+
+This measures 30 forms in one unlocked session, including one cold first
+lookup. It cannot establish reliability across 30 separate unlocks.
+A previous 401 ms service timeout remains unexplained.
+
+### Chrome over HTTPS
+
+Use Chrome's other-provider setting and synthetic entries only. The vault
+contained two entries for `https://mozilla.github.io`, plus HTTP and
+different-host controls. Only the two exact matches appeared. No forms
+were submitted. The displayed username and populated, masked password
+were checked on screen. Chrome kept the actual password hidden.
+
+| Mozilla test form | Observed on A54 |
+| --- | --- |
+| [Login with both autocomplete tokens](https://mozilla.github.io/form-fill-examples/autocomplete-all.html) | Focusing username showed both rows. Choosing the second filled both login fields. The adjacent registration form stayed empty. |
+| [Login with a username placeholder](https://mozilla.github.io/form-fill-examples/password_manager/login_and_pw_change_forms.html) | Originally only password got an offer and filled. With the new rule, username showed both rows and choosing the first filled both fields. |
+| Password-only login on that page | Choosing the second account filled just that form's password. The first login retained its original selection. |
+| Registration on that page | Focusing new-password returned no offer. |
+
+All three successful selections on the updated build returned directly
+to Chrome. Service times were 34, 30 and 26 ms respectively. There was no
+confirmation dialog, picker engine, file selection or additional unlock
+within a session. This was a functional check on two pages. A larger
+browser latency run is still pending.
+
+The [field plan](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupPlan.kt)
+only infers an unmarked username on a verified HTTPS document with two
+eligible HTML inputs and an explicit current password. It requires a
+username prediction or the exact placeholder `username` without a
+conflicting prediction. Explicit competing hints take precedence.
+The same scope and field IDs must pass again on selection.
 
 This trial exercises live rows and selected fills ahead of plugin integration.
 It does not offer a fallback for locked, expired, ambiguous, unmatched or
 timed-out requests. Search, remembering a manually chosen account, the
 legacy Flutter consent issue and a user-facing preview switch remain open.
-Samsung Pass was restored, Chrome's provider mode was unchanged and all
-four temporary packages were removed.
+Samsung Pass and Chrome's original Google autofill mode were restored.
+The temporary packages were removed and existing installations preserved.
 
 ## What the user sees in the proposed rollout
 

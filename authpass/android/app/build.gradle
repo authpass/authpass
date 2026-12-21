@@ -143,6 +143,9 @@ android {
         def probe = sourceSets.maybeCreate('playstoredevDebug')
         probe.manifest.srcFile "src/$experiment/AndroidManifest.xml"
         probe.java.srcDir "src/$experiment/java"
+        if (popup) {
+            sourceSets.maybeCreate('testPlaystoredevDebug').java.srcDir 'src/autofillPopup/test'
+        }
     }
     lint {
         checkReleaseBuilds false
