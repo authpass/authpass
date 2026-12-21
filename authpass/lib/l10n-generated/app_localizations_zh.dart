@@ -387,6 +387,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autofillConfirmOnce => 'Share once';
 
   @override
+  String get autofillRememberApp =>
+      'Remember this app for this login. The app link syncs with your vault. You’ll still confirm each fill.';
+
+  @override
+  String get autofillShareAndRemember => 'Share and remember';
+
+  @override
+  String get autofillRememberFailed =>
+      'AuthPass couldn’t confirm the app link was saved. Check your vault.';
+
+  @override
   String get copiedToClipboard => '成功复制到剪贴板';
 
   @override

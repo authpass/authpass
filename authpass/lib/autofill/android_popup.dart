@@ -25,6 +25,7 @@ class AndroidPopupSession {
   final _results = <_Choice>[];
   int _revision = 0;
   ({int id, AndroidAutofillRequest target, bool username})? _request;
+  ({int id, _Choice choice, String link})? _pendingLink;
   bool? _wasOpen;
 
   @NonNls
@@ -54,6 +55,7 @@ class AndroidPopupSession {
   }
 
   void _clear() {
+    _pendingLink = null;
     _request = null;
     _choices.clear();
     _results.clear();
@@ -84,6 +86,9 @@ class AndroidPopupSession {
         case 'search':
           return _search(id, args['revision'] as int, args['query'] as String);
         case 'cancel':
+          if (id == _pendingLink?.id) {
+            _pendingLink = null;
+          }
           if (id == _request?.id) {
             final revision = args['revision'] as int?;
             if (revision == null) {
@@ -98,7 +103,14 @@ class AndroidPopupSession {
           if (args['confirmed'] != true) {
             return null;
           }
-          return _resolve(id, args['index'] as int, args['revision'] as int);
+          return _resolve(
+            id,
+            args['index'] as int,
+            revision: args['revision'] as int,
+            remember: args['remember'] == true,
+          );
+        case 'remember':
+          return await _remember(id);
         case 'resolve':
           return _resolve(id, args['index'] as int);
       }
@@ -176,6 +188,9 @@ class AndroidPopupSession {
       'destination': loc.autofillDestination,
       'target': target,
       'share': loc.autofillConfirmOnce,
+      'remember': loc.autofillRememberApp,
+      'shareAndRemember': loc.autofillShareAndRemember,
+      'rememberFailed': loc.autofillRememberFailed,
       'cancel': loc.cancel,
     };
   }
@@ -209,7 +224,17 @@ class AndroidPopupSession {
           unique[key] = null;
           refine = true;
         } else if (unique.length < 10) {
-          unique[key] = _Choice(entry, label, destination: destination);
+          unique[key] = _Choice(
+            entry,
+            label,
+            destination: destination,
+            link:
+                request.target.nativeLink != null &&
+                    !request.target.matchesPreview(entry) &&
+                    _bloc.canAddAutofillLink(entry.file)
+                ? request.target.nativeLink
+                : null,
+          );
         } else {
           refine = true;
         }
@@ -221,7 +246,11 @@ class AndroidPopupSession {
       'refine': refine,
       'rows': [
         for (final result in _results) ...[
-          {'label': result.label, 'saved': result.destination!},
+          {
+            'label': result.label,
+            'saved': result.destination!,
+            if (result.link != null) ...{'canRemember': true},
+          },
         ],
       ],
     };
@@ -263,7 +292,12 @@ class AndroidPopupSession {
   }
 
   @NonNls
-  Map<String, String>? _resolve(int id, int index, [int? revision]) {
+  Map<String, String>? _resolve(
+    int id,
+    int index, {
+    int? revision,
+    bool remember = false,
+  }) {
     final request = _request;
     final choices = revision == null ? _choices : _results;
     if (request == null ||
@@ -295,15 +329,39 @@ class AndroidPopupSession {
     if (request.username && (username == null || username.isEmpty)) {
       return null;
     }
+    final link = choice.link;
+    if (remember && revision != null && link != null) {
+      _pendingLink = (id: id, choice: choice, link: link);
+    }
     return {
       if (username != null) ...{'username': username},
       'password': password,
     };
   }
+
+  // Only Android's accepted result can commit the opt-in. Writing before
+  // that point would invalidate the menu and could save a cancelled choice.
+  Future<bool> _remember(int id) async {
+    final pending = _pendingLink;
+    if (pending == null || pending.id != id) {
+      return false;
+    }
+    _pendingLink = null;
+    final choice = pending.choice;
+    final entry = choice.reference.target;
+    if (entry == null ||
+        !_eligible(false).any((item) => identical(item, entry)) ||
+        entry.times.lastModificationTime.get() != choice.modified ||
+        _label(entry) != choice.label ||
+        _saved(entry) != choice.destination) {
+      return false;
+    }
+    return _bloc.addAutofillLink(entry, pending.link);
+  }
 }
 
 class _Choice {
-  _Choice(KdbxEntry entry, this.label, {this.destination})
+  _Choice(KdbxEntry entry, this.label, {this.destination, this.link})
     : reference = WeakReference(entry),
       modified = entry.times.lastModificationTime.get();
 
@@ -311,4 +369,5 @@ class _Choice {
   final DateTime? modified;
   final String label;
   final String? destination;
+  final String? link;
 }

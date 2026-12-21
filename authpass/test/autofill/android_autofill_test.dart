@@ -113,13 +113,15 @@ void main() {
     const link = 'androidapp://app.fixture.login';
     late BehaviorSubject<OpenedKdbxFiles> files;
     late AndroidPopupSession session;
+    late MockKdbxBloc bloc;
 
     setUp(() {
       final opened = vault();
       files = BehaviorSubject.seeded(
         OpenedKdbxFiles({opened.fileSource: opened}),
       );
-      final bloc = MockKdbxBloc();
+      bloc = MockKdbxBloc();
+      when(bloc.canAddAutofillLink(file)).thenReturn(false);
       when(bloc.openedFilesChanged).thenAnswer((_) => files);
       when(bloc.openedFiles).thenAnswer((_) => files.value);
       session = AndroidPopupSession(bloc)..localizations = AppLocalizationsEn();
@@ -189,13 +191,66 @@ void main() {
           as Map<Object?, Object?>?;
     }
 
-    Future<Object?> share(int id, int revision, {bool confirmed = true}) =>
-        invoke('resolveSearch', {
-          'id': id,
-          'revision': revision,
-          'index': 0,
-          'confirmed': confirmed,
-        });
+    Future<Object?> share(
+      int id,
+      int revision, {
+      bool confirmed = true,
+      bool remember = false,
+    }) => invoke('resolveSearch', {
+      'id': id,
+      'revision': revision,
+      'index': 0,
+      'confirmed': confirmed,
+      'remember': remember,
+    });
+
+    Future<Object?> remember(int id) => invoke('remember', {'id': id});
+
+    testWidgets('only commit the opted-in manual choice once', (tester) async {
+      final entry = add('Solo');
+      add('Existing', link);
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      when(bloc.addAutofillLink(entry, link)).thenAnswer((_) async => true);
+      await tester.pump();
+      await menu(1);
+      expect((await search(1, 1, 'existing'))!['rows'], [
+        {'label': 'Existing · s•••', 'saved': link},
+      ]);
+      expect((await search(1, 2, 'solo'))!['rows'], [
+        {'label': 'Solo · s•••', 'saved': '', 'canRemember': true},
+      ]);
+      expect(await share(1, 2), isNotNull);
+      expect(await remember(1), isFalse);
+      await menu(2);
+      await search(2, 1, 'solo');
+      expect(await share(2, 1, confirmed: false, remember: true), isNull);
+      expect(await remember(2), isFalse);
+      expect(await share(2, 1, remember: true), isNotNull);
+      verifyNever(bloc.addAutofillLink(any, any));
+      expect(await remember(1), isFalse);
+      expect(await remember(2), isTrue);
+      expect(await remember(2), isFalse);
+      verify(bloc.addAutofillLink(entry, link)).called(1);
+    });
+
+    testWidgets('cancel and deletion retire a pending app link', (
+      tester,
+    ) async {
+      final entry = add('Solo');
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      await tester.pump();
+      await menu(1);
+      await search(1, 1, 'solo');
+      expect(await share(1, 1, remember: true), isNotNull);
+      await invoke('cancel', {'id': 1});
+      expect(await remember(1), isFalse);
+      await menu(2);
+      await search(2, 1, 'solo');
+      expect(await share(2, 1, remember: true), isNotNull);
+      file.deletePermanently(entry);
+      expect(await remember(2), isFalse);
+      verifyNever(bloc.addAutofillLink(any, any));
+    });
 
     testWidgets('no match offers search, never previews unrelated logins', (
       tester,
@@ -286,6 +341,7 @@ void main() {
       tester,
     ) async {
       add('Other', 'androidapp://app.fixture.other');
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
       await tester.pump();
       await invoke('matches', {
         'id': 1,
@@ -299,7 +355,9 @@ void main() {
         {'label': 'Other · s•••', 'saved': 'androidapp://app.fixture.other'},
       ]);
       expect(await share(1, 1, confirmed: false), isNull);
-      expect(await share(1, 1), {'password': 'dummy'});
+      expect(await share(1, 1, remember: true), {'password': 'dummy'});
+      expect(await remember(1), isFalse);
+      verifyNever(bloc.addAutofillLink(any, any));
     });
 
     testWidgets('only masked matches, one redemption of the chosen row', (

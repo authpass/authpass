@@ -17,7 +17,8 @@ internal data class Selection(
     val index: Int,
     val label: String,
     val saved: String,
-    val revision: Int? = null
+    val revision: Int? = null,
+    val canRemember: Boolean = false
 )
 
 internal fun Menu.recipient(): String {
@@ -109,7 +110,10 @@ internal class PopupSearch(
                 val row = item as? Map<*, *> ?: return@call activity.finish()
                 val label = row["label"] as? String ?: return@call activity.finish()
                 val saved = row["saved"] as? String ?: return@call activity.finish()
-                val choice = Selection(index, label, saved.ifEmpty { menu.data["unknown"] as String }, revision)
+                val choice = Selection(
+                    index, label, saved.ifEmpty { menu.data["unknown"] as String }, revision,
+                    canRemember = menu.plan.site == null && row["canRemember"] == true
+                )
                 results.addView(Button(context).apply {
                     isAllCaps = false
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL

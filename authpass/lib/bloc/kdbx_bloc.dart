@@ -28,6 +28,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
 import 'package:collection/collection.dart' show IterableExtension;
@@ -1697,6 +1698,48 @@ class KdbxBloc {
     });
   }
 
+  /// A background edit must never submit another editor's changes or
+  /// launch a merge while the user is in the receiving app.
+  bool canAddAutofillLink(KdbxFile file) {
+    final opened = _openedFileFor(file);
+    return opened != null &&
+        opened.fileSource.supportsWrite &&
+        opened.openedFile.autofillEnabledOrDefault &&
+        _needsReconciliation[opened._acceptedOrigin] != true &&
+        _pendingForms[file]?.isNotEmpty != true &&
+        !file.isDirty &&
+        !file.saveLock.locked;
+  }
+
+  @NonNls
+  Future<bool> addAutofillLink(KdbxEntry entry, String link) async {
+    final file = entry.file;
+    if (!canAddAutofillLink(file) ||
+        !link.startsWith('androidapp://') ||
+        entry.isRemovedByMerge ||
+        entry.isInRecycleBin() ||
+        entry.autofillUrls.contains(link)) {
+      return false;
+    }
+    var index = 1;
+    var key = KdbxKey('KP2A_URL');
+    while (entry.getString(key) != null) {
+      key = KdbxKey('KP2A_URL_${index++}');
+    }
+    final value = PlainValue(link);
+    entry.setString(key, value);
+    try {
+      await _markedSave(file, () => _saveFile(file, allowMerge: false));
+      return true;
+    } catch (_) {
+      // Do not leave a failed link active, or undo a subsequent user edit.
+      if (identical(entry.getString(key), value)) {
+        entry.removeString(key);
+      }
+      return false;
+    }
+  }
+
   Future<FileContent> saveFile(
     KdbxFile file, {
     FileSource? toFileSource,
@@ -1714,6 +1757,7 @@ class KdbxBloc {
     KdbxFile file, {
     FileSource? toFileSource,
     Credentials? updateCredentials,
+    bool allowMerge = true,
   }) async {
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
     final openedAtStart = _openedFileFor(file);
@@ -1798,6 +1842,9 @@ class KdbxBloc {
       try {
         return await persist();
       } on StorageConflictException catch (e, stackTrace) {
+        if (!allowMerge) {
+          rethrow;
+        }
         _logger.fine('Conflict while saving. Checking origin.', e, stackTrace);
       }
     }

@@ -823,6 +823,24 @@ abstract class AppLocalizations {
   /// **'Share once'**
   String get autofillConfirmOnce;
 
+  /// Unchecked option in Android autofill to add the requesting app to this login’s saved destinations.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember this app for this login. The app link syncs with your vault. You’ll still confirm each fill.'**
+  String get autofillRememberApp;
+
+  /// Button to fill once and save the app link for future suggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Share and remember'**
+  String get autofillShareAndRemember;
+
+  /// Android notification when a requested app link could not be saved or the storage provider did not confirm the write.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t confirm the app link was saved. Check your vault.'**
+  String get autofillRememberFailed;
+
   /// Snackbar text when copying text to clipboard.
   ///
   /// In en, this message translates to:
