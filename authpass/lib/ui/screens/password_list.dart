@@ -58,7 +58,7 @@ class EntryViewModel implements Comparable<EntryViewModel> {
   EntryViewModel(this.entry, this.kdbxBloc)
     : label = entry.label,
       _labelComparable = entry.label?.toLowerCase() ?? CharConstants.empty,
-      groupNames = _createGroupNames(entry.parent!),
+      groupNames = _createGroupNames(entry.parent),
       fileColor = kdbxBloc.fileForKdbxFile(entry.file).openedFile.color;
 
   static const websiteKey = KdbxKeyCommon.URL;
@@ -75,8 +75,9 @@ class EntryViewModel implements Comparable<EntryViewModel> {
   static final hasSchemaRegexp = RegExp(r'^https?://');
   static final hasNewline = RegExp('[\r\n]');
 
-  static List<String> _createGroupNames(KdbxGroup group) =>
-      group.breadcrumbs.map((e) => e.name.get()!).toList();
+  // Reload can detach an entry while its editor is opening.
+  static List<String> _createGroupNames(KdbxGroup? group) =>
+      group?.breadcrumbs.map((e) => e.name.get()!).toList() ?? const [];
 
   String? _normalizeUrl() {
     // Renaming a protected field to URL must never send the secret to the
