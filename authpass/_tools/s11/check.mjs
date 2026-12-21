@@ -43,6 +43,13 @@ const server = createServer((request, response) => {
     <div><template shadowrootmode=open>
       <form method=post><input autocomplete=email></form>
     </template></div>
+    <div inert><template shadowrootmode=open>
+      <form><input type=password></form>
+    </template></div>
+    <div>
+      <template shadowrootmode=open><div inert><slot></slot></div></template>
+      <form><input autocomplete=username></form>
+    </div>
     <iframe src="http://localhost:${server.address().port}/child"></iframe>`);
 });
 
@@ -59,6 +66,7 @@ try {
     assert.equal(page.https, false);
     assert.equal(child.top, false);
     assert.deepEqual(child.forms[0].fields, ['password']);
+    assert.equal(page.forms.length, 13, 'inert shadow and slotted forms must be skipped');
     assert.deepEqual(page.forms[0].fields, ['password', 'user']);
     assert.deepEqual(page.forms[0].routes, [
       { method: 'post', destination: 'same' },

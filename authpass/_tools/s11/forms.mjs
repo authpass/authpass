@@ -1,8 +1,21 @@
 // Executed in an isolated world. Return categories only. Never read field
 // values, text, cookies or storage, or return URLs, IDs or page-supplied labels.
 export function observe() {
+  // Inertness follows the rendered tree across slots and shadow hosts.
+  // Read the native properties even on forms with inputs named after them.
+  function isInert(element) {
+    while (element) {
+      if (Element.prototype.hasAttribute.call(element, 'inert')) return true;
+      const parent = Reflect.get(Element.prototype, 'assignedSlot', element) ??
+        Reflect.get(Node.prototype, 'parentNode', element);
+      if (parent instanceof Document) break;
+      element = parent instanceof ShadowRoot ? parent.host : parent;
+    }
+    return false;
+  }
+
   const visible = field => !field.matches(':disabled, [readonly]') &&
-    !field.closest('[inert]') &&
+    !isInert(field) &&
     field.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
     field.offsetWidth > 0 && field.offsetHeight > 0;
 
@@ -13,7 +26,7 @@ export function observe() {
     if (field.type === 'password' || tokens.includes('current-password')) return 'password';
     if (tokens.includes('username')) return 'user';
     if (tokens.includes('email')) return 'email';
-    // Measure the extra signals used by Android independently of the v1 rules.
+    // Measure fallback hints independently of the v1 rules.
     if (field.type === 'email') return 'emailType';
     if (/user|login|mail/i.test(field.name) || /user|login|mail/i.test(field.id)) {
       return 'nameHint';
