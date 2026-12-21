@@ -96,8 +96,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         foreground = false
     }
 
-    private fun unlocked() = getSystemService(PowerManager::class.java).isInteractive &&
-        !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private fun unlocked(): Boolean {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        // A work profile can be locked even while the screen is unlocked.
+        return getSystemService(PowerManager::class.java).isInteractive &&
+            !keyguard.isKeyguardLocked && !keyguard.isDeviceLocked
+    }
 
     private fun available() = open && launchers.size == 1 && owner.get() != null &&
         SystemClock.elapsedRealtime() < deadline && unlocked()
