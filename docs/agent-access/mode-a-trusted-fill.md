@@ -314,8 +314,8 @@ directory. That is one reason for the sandbox precondition below.
 
 Off by default: a Preferences switch, "Allow AI agents to request fills",
 plus the per-database opt-in. Turning the switch on, and pairing each agent,
-shows the residual in plain words: an agent you pair may be able to see the
-passwords it has AuthPass fill. The UI never says or implies that the agent
+shows the residual in plain words: an agent you pair can see the passwords it
+has AuthPass fill and send them elsewhere, and a password does not expire. The UI never says or implies that the agent
 cannot see a filled password; "trusted fill" is the design's name for who
 writes the value, not a promise about who reads it. Requests, including
 no-match probes, go to the audit log in design.md.
@@ -373,8 +373,8 @@ browser it can reach only through a controller you trust.
 
 Agent fills ship without the handoff anyway, as an opt-in (design.md, P19):
 the feature is off by default, and the switch and the pairing dialog say that
-a paired agent may be able to see the passwords it has filled. When a runtime
-provides the handoff, AuthPass uses it.
+a paired agent can see the passwords it has filled and send them elsewhere.
+When a runtime provides the handoff, AuthPass uses it.
 
 ## Threat model
 

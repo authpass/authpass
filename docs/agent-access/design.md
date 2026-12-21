@@ -28,9 +28,8 @@ page itself. Only where none exists may AuthPass release a value, and then:
 A code given to the agent lands in the transcript, where it can be logged,
 summarised, replayed within its 30 seconds, or exfiltrated by prompt
 injection. Encryption in transit does not help. That is why direct release is
-per entry, off by default, approved every time, and never for a password: a
-code expires within a minute and is only half a login, a password does not
-expire.
+per agent, entry and origin, off by default, approved every time, and never
+for a password: a code expires within a minute, a password does not (P21).
 
 What this guarantees: **no secret value in any AuthPass message or tool
 result**, except a TOTP code under direct release; and no **fill** into a site
@@ -287,8 +286,9 @@ Shows only what the agent cannot choose:
 - the fields, and the owner-assigned names of the agent and the fill channel;
 - under direct release, instead of a fill channel, the question itself:
   **"Send this one-time code to *agent*? It will appear in the agent's
-  transcript, and anyone who has it can use it until *time*. The site is not
-  verified."**, with the code's expiry time filled in.
+  transcript, and anyone who has it can use it until *time* to confirm any
+  action on this account, not only a login. The site is not verified."**,
+  with the code's expiry time filled in.
 
 No free text from the agent. A "purpose" is attacker copy inside a trusted
 dialog, even when it is labelled as untrusted.
@@ -480,9 +480,9 @@ accounts at.
 | Threat | Mode | Defence | Residual |
 |---|---|---|---|
 | Prompt-injected agent asks for a fill on the wrong site | A, B verified | Match on the verified origin; a lookalike matches nothing, so there is no prompt | — |
-| A code handed to the agent leaks from its transcript, or a prompt-injected agent passes it to a phishing page | B direct | Per agent, entry and exact origin, off by default, approved every time, TOTP only, one code per time step, rate limits, marked in the audit log | The code is usable by whoever holds it until it expires (30 to 90 s); the attacker also needs the password. You decide per entry whether that is acceptable (P21) |
+| A code handed to the agent leaks from its transcript, or a prompt-injected agent passes it to a phishing page | B direct | Per agent, entry and exact origin, off by default, approved every time, TOTP only, one code per time step, rate limits, marked in the audit log | The code is usable by whoever holds it until it expires (30 to 90 s), for any action on the account. The attacker also needs the password, unless the agent got it through the same chat. You decide per entry whether that is acceptable (P21) |
 | The agent's identity key is stolen from a platform that let the model hold it | B direct | None AuthPass can check: agents carry no certificate | Requests under your trusted agent name, at a time you expect one. The platform requirements are its promise (mode-b-remote-totp.md, *Direct release*) |
-| Same, with a claimed origin | B claimed | Approval every time, prompt says "not verified", no standing grants | You approve while the agent is on a phishing page, which relays the code to the real site in real time. This is why claimed origins never get standing grants |
+| Prompt-injected agent asks for a fill on the wrong site, with a claimed origin | B claimed | Approval every time, prompt says "not verified", no standing grants | You approve while the agent is on a phishing page, which relays the code to the real site in real time. This is why claimed origins never get standing grants |
 | Agent reads the filled value from the page with script tools | A, B | None in AuthPass | **Open.** Anything the page can read, page script can read, and from there into the transcript. The design keeps values out of AuthPass's own messages and out of wrong sites, not out of a page the agent can script |
 | Agent screenshots a filled TOTP code | A, B | TOTP fills submit before the tool returns | A screenshot taken during the fill, or a page that does not navigate on submit, still shows the code (P12) |
 | Agent makes its own "fill channel" | A, B | Mode A: only AuthPass's extension, paired through the browser. Mode B: a certificate from a pinned issuer; never in the same QR code as an agent | Mode B trusts the issuers on the pin list (P11) |
@@ -632,7 +632,8 @@ are not part of this decision.
     is off by default, each database is opted in separately, and each agent is
     paired deliberately.
   - The switch and the pairing dialog say in plain words that a paired agent
-    may be able to see the passwords it has filled.
+    can see the passwords it has filled and send them elsewhere, and that a
+    password, unlike a TOTP code, does not expire.
   - Where a runtime offers the handoff (S10), AuthPass uses it.
   - The latest review recommended waiting for the handoff. The owner accepts
     the risk for agents a user chooses to trust.
@@ -645,12 +646,22 @@ are not part of this decision.
   - Never a standing grant on one.
   - The code still goes to a certified fill channel, or, for an entry that
     allows it, to the agent under direct release (P21).
-  - The latest review recommended dropping the path.
+  - Two reviews recommended dropping the path for fill channels, arguing
+    that a channel which types into a page knows its origin, so a certified
+    channel that cannot attest may not exist. Kept anyway: if such a platform
+    does exist, dropping the path leaves its users only direct release, which
+    puts the code into the transcript, while a claimed-origin request to a
+    channel keeps it out. If the case never occurs, keeping it costs little.
 - **P21. Direct release of TOTP codes. Decided 2026-12-20: allowed, per
   agent and entry.** Most agent platforms have no certified fill channel, and
   won't soon, so without this Mode B helps none of them. A TOTP code expires
-  within a minute and is only half a login; with P19, a trusted agent can
-  already see a password it had filled. Passwords stay out: they do not expire.
+  within a minute, and with P19 a trusted agent can already see a password it
+  had filled. Passwords stay out: they do not expire.
+  - A leaked code is only half a login **if the platform keeps the password
+    outside the model**, in its own credential store. If the agent got the
+    password through the chat, both halves sit in the same transcript.
+  - The code may confirm any action on the account, not only a login: on your
+    phone you cannot tell a login from a payment confirmation.
   - A setting for one named agent, one entry and one exact origin: "Let
     *agent* receive this entry's TOTP codes directly". Off by default, created
     only in AuthPass's UI. It never extends to other or later agents.
@@ -659,9 +670,11 @@ are not part of this decision.
   - Approval every time; never a standing grant, never with a password.
   - The prompt asks "Send this one-time code to *agent*?" and says the code
     will appear in the agent's transcript, can be used by whoever has it until
-    it expires, and that the site is not verified.
+    it expires to confirm any action on that account, and that the site is not
+    verified.
   - Meant for narrow cases, such as a dedicated account an agent works in,
-    not as the default for ordinary entries.
+    not as the default for ordinary entries. The setting dialog says so, and
+    recommends keeping the account's password outside the agent's chat.
   - A fill channel is used instead whenever the platform has one.
   - Rate limits, one code per time step, a notification, and an audit-log
     entry marked "handed to the agent".
@@ -675,8 +688,11 @@ are not part of this decision.
   that knows the password simply waits it out.
   - When Touch ID is locked out, missing or unusable, a Mode A request goes to
     your paired phone instead, where you approve with the phone's own
-    biometrics or passcode. The agent does not control the phone, so this
-    still proves you are there.
+    biometrics, **not its passcode**: a phone-driving agent (over USB
+    debugging, or a phone automation tool) could type a PIN it read from a
+    note, the same attack as the Mac password. On Android this means strong
+    (Class 3) biometrics. A phone without them, or locked out, cannot approve.
+    This applies to every phone approval, Mode B included.
   - Without biometrics on the Mac and without a paired phone, agent access is
     `unavailable`.
   - Creating a setting or grant in AuthPass's UI follows the same rule, and so
