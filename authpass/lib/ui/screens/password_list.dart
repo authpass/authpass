@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -556,9 +557,12 @@ class _PasswordListContentState extends State<PasswordListContent>
 
   void _updateAllEntries() {
     final watch = Stopwatch()..start();
+    final files = widget.isAutofillSelector && AndroidPopupSession.isPicker
+        ? AndroidAutofillRequest.eligibleVaults(widget.kdbxBloc).toList()
+        : widget.openedKdbxFiles;
     final allEntries = SplayTreeSet<EntryViewModel>.from(
       _groupFilter
-          .getEntries(widget.openedKdbxFiles)
+          .getEntries(files)
           .map<EntryViewModel>((e) => EntryViewModel(e, widget.kdbxBloc)),
       (EntryViewModel a, EntryViewModel b) => a.compareTo(b),
     );

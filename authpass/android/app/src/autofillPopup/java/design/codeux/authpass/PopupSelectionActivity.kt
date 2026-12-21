@@ -35,13 +35,26 @@ class PopupSelectionActivity : Activity() {
         if (Build.VERSION.SDK_INT < 31) return finish()
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
-        val menu = app.menu ?: return finish()
-        val index = menu.tokens.indexOf(intent.dataString)
-        if (index < 0 || !app.valid(menu.id) || menu.selecting || menu.consumed) return finish()
         val actual = runCatching {
             intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE)
                 ?.let { popupPlan(it) }
         }.getOrNull()
+        val unlock = app.unlock
+        if (unlock != null) {
+            if (intent.dataString == unlock.token && actual == unlock.plan &&
+                !unlock.started && app.canUnlock(unlock)) {
+                app.startUnlock(unlock)
+                // Never pass the AssistStructure or caller extras to Flutter.
+                startActivity(Intent(this, PopupUnlockActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
+                    .putExtra("request", unlock.id)
+                    .putExtra("route", "/autofill"))
+            }
+            return finish()
+        }
+        val menu = app.menu ?: return finish()
+        val index = menu.tokens.indexOf(intent.dataString)
+        if (index < 0 || !app.valid(menu.id) || menu.selecting || menu.consumed) return finish()
         if (actual != menu.plan) {
             Log.i(TAG, "scope rejected")
             return finish()
@@ -130,18 +143,11 @@ class PopupSelectionActivity : Activity() {
             app.handler.removeCallbacks(timeout)
             if (isFinishing || isDestroyed) return@call
             if (!app.valid(menu.id)) return@call finish()
-            val password = values?.get("password") as? String ?: return@call finish()
             // A manual result's label belongs only in the private window.
-            val dataset = Dataset.Builder(row(if (revision == null) menu.rows[index] else menu.rows.last()))
-            menu.plan.username?.let {
-                val username = values["username"] as? String ?: return@call finish()
-                dataset.setValue(it, AutofillValue.forText(username))
-            }
-            dataset.setValue(menu.plan.password, AutofillValue.forText(password))
+            val label = if (revision == null) menu.rows[index] else menu.rows.last()
+            val result = fillResult(menu.plan, label, values) ?: return@call finish()
             if (app.valid(menu.id)) {
-                setResult(RESULT_OK, Intent()
-                    .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset.build())
-                    .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true))
+                setResult(RESULT_OK, result)
                 Log.i(TAG, "returned")
                 if (remember) app.remember(menu)
             }
@@ -156,4 +162,17 @@ class PopupSelectionActivity : Activity() {
         }
         super.onDestroy()
     }
+}
+
+internal fun Activity.fillResult(plan: PopupPlan, label: String, values: Map<*, *>?): Intent? {
+    val password = (values?.get("password") as? String)?.takeIf { it.isNotEmpty() } ?: return null
+    val dataset = Dataset.Builder(row(label))
+    plan.username?.let {
+        val username = (values["username"] as? String)?.takeIf { it.isNotEmpty() } ?: return null
+        dataset.setValue(it, AutofillValue.forText(username))
+    }
+    dataset.setValue(plan.password, AutofillValue.forText(password))
+    return Intent()
+        .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset.build())
+        .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true)
 }

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io' as io;
 
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/deps.dart';
@@ -282,6 +283,21 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
         'opening quick unlock. ${++counter} $_quickUnlockAttempted $mounted',
       );
       final opened = await kdbxBloc.reopenQuickUnlock(loc, progress);
+      if (!mounted) {
+        return;
+      }
+      if (AndroidPopupSession.isPicker &&
+          kdbxBloc.openedFilesKdbx.isEmpty &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        final recent = AndroidPopupSession.soleVault(context.read<AppData>());
+        if (recent != null) {
+          final source = recent.toFileSource(context.read<CloudStorageBloc>());
+          // Leave the chooser underneath for Back and switching files.
+          unawaited(
+            Navigator.of(context).push(CredentialsScreen.route(source)),
+          );
+        }
+      }
       _logger.info(
         'opened $opened files with quick unlock. ${kdbxBloc.openedFilesKdbx.isNotEmpty}',
       );

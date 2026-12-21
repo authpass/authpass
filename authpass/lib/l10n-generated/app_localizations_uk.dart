@@ -359,6 +359,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get autofillPrompt => 'Оберіть пароль для автозаповнення.';
 
   @override
+  String get autofillUnlock => 'Unlock AuthPass';
+
+  @override
   String get autofillSearch => 'Search AuthPass';
 
   @override
@@ -377,6 +380,10 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get autofillWarning =>
       'AuthPass can’t verify that this login belongs here. The requesting app will receive your username and password. Only continue if you trust it.';
+
+  @override
+  String get autofillPasswordOnlyWarning =>
+      'AuthPass can’t verify that this login belongs here. The requesting app will receive your password. Only continue if you trust it.';
 
   @override
   String get autofillRequester => 'Requesting app';

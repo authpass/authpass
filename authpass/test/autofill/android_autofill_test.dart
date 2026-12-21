@@ -12,10 +12,12 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+// Keep the test host on the same Material library as AuthPassApp.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
@@ -53,10 +55,19 @@ void main() {
     bool trusted = true,
     bool covered = true,
     List<Map<String, String?>> claims = const [site],
+    bool? popupUsername,
   }) {
     messenger.setMockMethodCallHandler(identity, (call) async {
+      if (popupUsername != null && call.method == 'fill') {
+        sent.add(call);
+        return true;
+      }
       expect(call.method, 'getRequest');
       return {
+        if (popupUsername != null) ...{
+          'popupPicker': true,
+          'username': popupUsername,
+        },
         'requester': package,
         'trustedBrowser': trusted,
         'webTargetsCovered': covered,
@@ -440,9 +451,9 @@ void main() {
     });
   });
 
-  Future<void> picker(WidgetTester tester) async {
+  Future<void> picker(WidgetTester tester, {bool enabled = true}) async {
     final bloc = MockKdbxBloc();
-    final opened = vault();
+    final opened = vault(enabled: enabled);
     when(bloc.fileForKdbxFile(any)).thenReturn(opened);
     when(bloc.openedFilesWithSources).thenReturn([]);
     when(
@@ -497,6 +508,89 @@ void main() {
     expect(refresh!.apply(), contains(entry));
     await tester.pumpAndSettle();
   }
+
+  test('only one eligible recent vault can skip the chooser', () {
+    final first = vault().openedFile;
+    final second = vault().openedFile;
+    final disabled = vault(enabled: false).openedFile;
+    OpenedFile? sole(List<OpenedFile> files) => AndroidPopupSession.soleVault(
+      AppData((b) => b.previousFiles.addAll(files)),
+    );
+    expect(sole([]), isNull);
+    expect(sole([disabled]), isNull);
+    expect(sole([first, disabled]), same(first));
+    expect(sole([first, second]), isNull);
+  });
+
+  void lockedRequest({bool username = true}) => request(
+    package: 'app.example.reader',
+    trusted: false,
+    claims: [],
+    popupUsername: username,
+  );
+
+  testWidgets('unlock picker retries consent and sends only the password', (
+    tester,
+  ) async {
+    lockedRequest(username: false);
+    add('Account', 'androidapp://app.example.reader');
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(AppLocalizationsEn().autofillPasswordOnlyWarning),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.method, 'fill');
+    expect(sent.single.arguments, {'password': 'dummy'});
+  });
+
+  testWidgets('unlock picker rejects an ineligible vault', (tester) async {
+    lockedRequest();
+    add('Account');
+    await picker(tester, enabled: false);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share once'), findsNothing);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('unlock picker rechecks a deleted account after consent', (
+    tester,
+  ) async {
+    lockedRequest();
+    final entry = add('Account');
+    add('Other');
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    file.deletePermanently(entry);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('verified exact site can fill the planned pair after unlock', (
+    tester,
+  ) async {
+    request(popupUsername: true);
+    add('Account', 'https://login.example.com');
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(sent.single.method, 'fill');
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
 
   testWidgets('a refresh rebuilds Android URL matches', (tester) async {
     request();

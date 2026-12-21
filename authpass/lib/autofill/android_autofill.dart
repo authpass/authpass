@@ -1,12 +1,16 @@
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:flutter/foundation.dart';
+// Match the MaterialLocalizations provided by AuthPassApp until it migrates.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// One private AutofillActivity owns both this request and the result channel.
@@ -17,6 +21,7 @@ class AndroidAutofillRequest {
     this._browser,
     this._webTargetsCovered,
     this._claims,
+    this._popupUsername,
   );
 
   factory AndroidAutofillRequest.fromMetadata(Map<String, dynamic> data) {
@@ -32,6 +37,7 @@ class AndroidAutofillRequest {
         );
         return _claim(domain);
       }).toList(),
+      data['popupPicker'] == true ? data['username'] as bool : null, // NON-NLS
     );
   }
 
@@ -52,6 +58,8 @@ class AndroidAutofillRequest {
   final bool _browser;
   final bool _webTargetsCovered;
   final List<String?> _claims;
+  // Null selects the legacy plugin. Only the private picker supplies a plan.
+  final bool? _popupUsername;
   bool _busyOrSent = false;
 
   @NonNls
@@ -171,6 +179,22 @@ class AndroidAutofillRequest {
     return bare ? uri.host + (uri.hasPort ? ':${uri.port}' : '') : uri.origin;
   }
 
+  static Iterable<KdbxFile> eligibleVaults(KdbxBloc bloc) => bloc
+      .openedFiles
+      .values
+      .where((opened) => opened.openedFile.autofillEnabledOrDefault)
+      .map((opened) => opened.kdbxFile)
+      .where((file) => file.duplicateUuidsOnOpen.isEmpty);
+
+  static bool _live(BuildContext context, KdbxEntry entry) =>
+      !entry.isRemovedByMerge &&
+      !entry.isInRecycleBin() &&
+      eligibleVaults(context.read<KdbxBloc>()).any(
+        (file) =>
+            identical(file, entry.file) &&
+            file.body.rootGroup.getAllEntries().any((e) => identical(e, entry)),
+      );
+
   /// One-tap release requires a signed browser and an exact HTTPS host
   /// covering every fill target. Android reports scheme and host only.
   /// A saved non-default port requires confirmation, but we cannot detect
@@ -180,14 +204,18 @@ class AndroidAutofillRequest {
     KdbxEntry entry,
     CommonFields fields,
   ) async {
-    if (_busyOrSent || entry.isRemovedByMerge) {
+    final username = _popupUsername;
+    if (_busyOrSent ||
+        entry.isRemovedByMerge ||
+        (username != null && !_live(context, entry))) {
       return false;
     }
     _busyOrSent = true;
     var sent = false;
     try {
       final urls = entry.autofillUrls.toList();
-      final destinations = urls.map(_destination).whereType<String>().toSet();
+      final modified = entry.times.lastModificationTime.get();
+      final destinations = savedDestinations(entry);
       final site = _httpsSite;
       if (site == null || !destinations.contains(site)) {
         final approved = await _confirm(context, destinations);
@@ -197,6 +225,26 @@ class AndroidAutofillRequest {
             !listEquals(urls, entry.autofillUrls.toList())) {
           return false;
         }
+      }
+      if (username != null) {
+        if (!_live(context, entry) ||
+            modified != entry.times.lastModificationTime.get()) {
+          return false;
+        }
+        final password = fields.password.stringValue(entry);
+        final user = username ? fields.userName.stringValue(entry) : null;
+        if (password == null ||
+            password.isEmpty ||
+            (username && (user == null || user.isEmpty))) {
+          return false;
+        }
+        final values = <String, String>{
+          if (user != null) ...{'username': user}, // NON-NLS
+          'password': password, // NON-NLS
+        };
+        const method = 'fill'; // NON-NLS
+        sent = await _channel.invokeMethod<bool>(method, values) == true;
+        return sent;
       }
       sent = await AutofillService().resultWithDataset(
         label: entry.label,
@@ -222,7 +270,11 @@ class AndroidAutofillRequest {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(loc.autofillWarning),
+            Text(
+              _popupUsername == false
+                  ? loc.autofillPasswordOnlyWarning
+                  : loc.autofillWarning,
+            ),
             const SizedBox(height: 12),
             Text(loc.autofillRequester, style: heading),
             Text(

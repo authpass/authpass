@@ -175,15 +175,14 @@ focusing the search box triggered an autofill request that dismissed its
 own window. The service now ignores AuthPass requests before invalidating
 the current menu. Keep this check when integrating the plugin.
 
-Locked, expired, unsafe or timed-out requests still have no fallback in
-the trial. The legacy Flutter consent issue and a user-facing preview
-switch remain open. Samsung Pass and Chrome's original Google autofill mode
+The Search branch alone has no locked fallback. A user-facing preview
+switch remains open. Samsung Pass and Chrome's original Google autofill mode
 were restored. The temporary packages were removed and existing installations
 preserved.
 
 ### Remember a manual choice in a native app
 
-The next development branch adds **Remember this app for this login** to
+[PR #528](https://github.com/authpass/authpass/pull/528) adds **Remember this app for this login** to
 the confirmation after Search. The box starts unchecked. Selecting it
 changes **Share once** to **Share and remember**. Future suggestions still
 require confirmation. A package name alone cannot prove who signed the app.
@@ -217,6 +216,45 @@ a storage conflict in the background.
 With three matches, Samsung displayed three rows of a four-row scrollable
 list. **Search AuthPass** fell below the fold. Check discoverability before
 rollout, especially with larger text.
+
+### Locked vault fallback
+
+The locked branch extends #528 under the same development flag. On API 31+
+the [service](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupService.kt)
+first checks the form. A supported request without a usable launcher session,
+including one that misses the 300 ms lookup budget, gets **Unlock AuthPass**.
+The label is built from the English ARB so the service can display it before
+Flutter starts. Unsupported forms, a locked device or profile, and cancelled
+requests get no offer. A late reply cannot replace the generic row.
+
+Tapping the row rechecks the token, requester, web scope and field IDs.
+Only then does the [private picker](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupUnlockActivity.kt)
+start a Flutter engine. It receives no form tree. Quick Unlock runs first.
+If it opens nothing and exactly one recent vault is eligible, AuthPass
+opens its password screen. Back reaches the chooser. Otherwise the user
+can select a file. The generic row expires in 60 seconds. Tapping gives
+the picker two minutes to finish. Screen off or a new request revokes it.
+
+The Flutter picker uses the same Material library as the app for consent.
+It checks the selected entry is still live in an eligible vault, then sends
+only the requested values to Android. The same ephemeral dataset builder
+is used for warm and cold fills. The picker closes after sharing and its
+vault does not become a reusable launcher session. **Remember** remains
+available only in the live launcher's native Search window.
+
+| Galaxy A54 with synthetic data | Result |
+| --- | --- |
+| No recent files | One generic row. The picker started only after a tap. Back left the form empty. |
+| Process stopped, one recent vault | Tapping opened its password screen. Unlock showed the two linked entries. Cancelling Beta and choosing Alpha filled both expected fields. |
+| Warm launcher and then expired launcher | Direct Beta filled both fields. After 60 seconds a new password-only request offered unlock and returned only Beta’s password. |
+| No app link | Manual selection of Solo showed both the requesting package and saved HTTPS origin. Share once filled both fields. |
+| Chrome, Mozilla HTTPS demo | Unlock showed the two site matches. WebBeta filled its username and a masked password. Adjacent forms stayed unchanged. Nothing was submitted. |
+| Username-only native form | No offer. |
+
+These runs used manual passwords. Biometric Quick Unlock, multiple recent
+vaults, a forced lookup timeout and screen lock during the picker still need
+device coverage. The sole-vault rule, disabled vaults, deletion during
+consent and password-only release have automated coverage.
 
 ## What the user sees in the proposed rollout
 
