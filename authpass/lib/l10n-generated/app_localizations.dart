@@ -1193,6 +1193,12 @@ abstract class AppLocalizations {
   /// **'A field you edited changed elsewhere. Nothing was saved. Copy any edits you want to keep, then discard your changes and reopen the entry.'**
   String get entryFieldConflict;
 
+  /// Warning in an open editor when a database reload removed the entry or its parent group. The user can still copy their draft.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry was deleted elsewhere. Your edits can’t be saved here. Copy anything you want to keep before closing.'**
+  String get entryDeletedElsewhere;
+
   /// menu action: delete an item permanently from the file (only shown for entries/groups already in the recycle bin.
   ///
   /// In en, this message translates to:

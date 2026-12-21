@@ -609,6 +609,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'A field you edited changed elsewhere. Nothing was saved. Copy any edits you want to keep, then discard your changes and reopen the entry.';
 
   @override
+  String get entryDeletedElsewhere =>
+      'This entry was deleted elsewhere. Your edits can’t be saved here. Copy anything you want to keep before closing.';
+
+  @override
   String get deletePermanentlyAction => 'Poista Pysyvästi';
 
   @override
