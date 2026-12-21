@@ -585,6 +585,7 @@ void main() {
     Future<KdbxEntry> pumpEntry(
       WidgetTester tester, {
       Map<KdbxKey, StringValue> extra = const {},
+      bool withPassword = true,
     }) async {
       tester.view.physicalSize = const Size(1000, 3000);
       tester.view.devicePixelRatio = 1;
@@ -594,10 +595,12 @@ void main() {
         'test',
       );
       final entry = KdbxEntry.create(file, file.body.rootGroup);
-      entry.setString(
-        KdbxKeyCommon.PASSWORD,
-        ProtectedValue.fromString('original'),
-      );
+      if (withPassword) {
+        entry.setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString('original'),
+        );
+      }
       entry.setString(KdbxKeyCommon.TITLE, PlainValue('title'));
       for (final e in extra.entries) {
         entry.setString(e.key, e.value);
@@ -715,6 +718,156 @@ void main() {
       find.descendant(of: field, matching: find.text(text)),
       findsNothing,
     );
+
+    testWidgets('a first password stays masked and protected across renames', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(tester, withPassword: false);
+      await type(tester, passwordField, 'fresh');
+      await tester.tap(find.widgetWithText(TextFormField, 'title'));
+      await tester.pump();
+      await rename(tester);
+      expectShowsNoText(renamedField, 'fresh');
+      expect(find.byType(ObscuredEntryFieldEditor), findsOneWidget);
+      expect(allTexts(entry), isNot(contains('fresh')));
+      await rename(tester, field: renamedField, name: 'Secret');
+      expectShowsNoText(fieldNamed('Secret'), 'fresh');
+      formKey.currentState!.save();
+      expect(textOf(entry, 'Secret'), 'fresh');
+      expect(entry.getString(KdbxKey('Secret')), isA<ProtectedValue>());
+      expect(textOf(entry, 'Password') ?? '', isEmpty);
+      final saved = await tester.runAsync(() async {
+        final bytes = await entry.file.save();
+        final file = await KdbxFormat().read(
+          bytes,
+          Credentials(ProtectedValue.fromString('asdf')),
+        );
+        return file.body.rootGroup.getAllEntries().single;
+      });
+      expect(saved!.getString(KdbxKey('Secret')), isA<ProtectedValue>());
+      expect(textOf(saved, 'Secret'), 'fresh');
+    });
+
+    testWidgets('a plain field moved to an empty Password becomes protected', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        withPassword: false,
+        extra: {KdbxKey('Secret'): PlainValue('original')},
+      );
+      await type(tester, fieldNamed('Secret'), 'edited');
+      await rename(tester, field: fieldNamed('Secret'), name: 'Password');
+      expectShowsNoText(passwordField, 'edited');
+      expect(textOf(entry, 'Password'), 'original');
+      formKey.currentState!.save();
+      expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+      expect(textOf(entry, 'Password'), 'edited');
+    });
+
+    testWidgets('a first password blocks a rename even before it is saved', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(tester, withPassword: false);
+      await type(tester, passwordField, 'fresh');
+      await tester.tap(find.widgetWithText(TextFormField, 'title'));
+      await tester.pump();
+      await rename(tester, field: fieldNamed('Title'), name: 'password');
+      expect(textOf(entry, 'Title'), 'title');
+      expect(textOf(entry, 'Password'), isNull);
+      formKey.currentState!.save();
+      expect(textOf(entry, 'Password'), 'fresh');
+      expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+    });
+
+    testWidgets('a rename cannot overwrite an unsaved username', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {KdbxKey('Login'): PlainValue('bob')},
+      );
+      await type(tester, fieldNamed('Login'), 'bobby');
+      await type(tester, fieldNamed('UserName'), 'keep me');
+      await rename(tester, field: fieldNamed('Login'), name: 'username');
+      expect(
+        find.text(AppLocalizationsEn().entryFieldNameInUse),
+        findsOneWidget,
+      );
+      formKey.currentState!.save();
+      expect(textOf(entry, 'UserName'), 'keep me');
+      expect(textOf(entry, 'Login'), 'bobby');
+    });
+
+    testWidgets('a rename cannot replace a hidden pending password', (
+      tester,
+    ) async {
+      final entry = await pumpDetails(tester);
+      await rename(tester, field: fieldNamed('Title'), name: 'Password');
+      expect(textOf(entry, 'Password'), 'original');
+      expectShowsNoText(passwordField, 'changed');
+      formKey.currentState!.save();
+      expect(textOf(entry, 'Password'), 'changed');
+      expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+      expect(textOf(entry, 'Title'), 'title');
+    });
+
+    testWidgets('a rename cannot overwrite a stored custom field', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {KdbxKey('Login'): PlainValue('bob')},
+      );
+      await rename(tester, name: 'LOGIN');
+      expect(textOf(entry, 'Login'), 'bob');
+      expect(textOf(entry, 'Password'), 'original');
+    });
+
+    testWidgets('case-only rename preserves spelling and the unsaved edit', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {KdbxKey('custom'): PlainValue('value')},
+      );
+      await type(tester, fieldNamed('custom'), 'edited');
+      await rename(tester, field: fieldNamed('custom'), name: 'Custom');
+      formKey.currentState!.save();
+      expect(entry.stringEntries.map((e) => e.key.key), contains('Custom'));
+      expect(textOf(entry, 'Custom'), 'edited');
+    });
+
+    testWidgets('a rename cannot turn an edited field into OTP data', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {KdbxKey('Seed'): PlainValue('old')},
+      );
+      await type(tester, fieldNamed('Seed'), 'edited');
+      final fields = CommonFields(AppLocalizationsEn());
+      for (final field in [
+        fields.otp,
+        fields.otpAuthLegacy,
+        fields.otpAuthCompat1,
+        fields.otpAuthCompat1Settings,
+      ]) {
+        await rename(
+          tester,
+          field: fieldNamed('Seed'),
+          name: field.key.key.toUpperCase(),
+        );
+        expect(
+          find.text(AppLocalizationsEn().entryFieldNameReserved),
+          findsOneWidget,
+        );
+        expect(entry.getString(field.key), isNull);
+        expect(textOf(entry, 'Seed'), 'old');
+      }
+      formKey.currentState!.save();
+      expect(textOf(entry, 'Seed'), 'edited');
+    });
 
     // https://github.com/authpass/authpass/issues/460
     testWidgets('renaming an edited password leaves an empty Password', (

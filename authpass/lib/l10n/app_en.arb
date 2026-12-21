@@ -1361,6 +1361,14 @@
   "@entryRenameFieldPromptLabel": {
     "description": ""
   },
+  "entryFieldNameInUse": "That field name is already in use. Choose another name.",
+  "@entryFieldNameInUse": {
+    "description": "Shown when renaming would overwrite an existing field or an unsaved edit."
+  },
+  "entryFieldNameReserved": "That name is reserved for one-time passwords. Choose another name.",
+  "@entryFieldNameReserved": {
+    "description": "Shown when a regular entry field is renamed to a name used for TOTP data."
+  },
   "promptDialogPasteActionTooltip": "Paste from Clipboard",
   "@promptDialogPasteActionTooltip": {
     "description": ""

@@ -739,6 +739,8 @@ class _EntryDetailsState extends State<EntryDetails>
                       fieldKey: f.item2,
                       commonField: f.item3,
                       pendingEdits: _pendingEdits,
+                      hasUnsavedEdit: (field) =>
+                          _fieldStateFor(field)?._unsavedEdit != null,
                       onValuesMoved: _rebuildFields,
                     ),
                   )
@@ -1320,6 +1322,7 @@ class EntryField extends StatefulWidget {
     required this.fieldKey,
     this.commonField,
     required this.onValuesMoved,
+    this.hasUnsavedEdit,
     this.pendingEdits,
   });
 
@@ -1332,6 +1335,10 @@ class EntryField extends StatefulWidget {
   /// is no longer the one their field was showing: the field's own key, and
   /// the key a rename moved the value to. Those fields need a new state.
   final ValueChanged<Set<KdbxKey>> onValuesMoved;
+
+  /// An empty default field can already have text in its editor, before
+  /// anything has reached the entry or [pendingEdits].
+  final bool Function(CommonField)? hasUnsavedEdit;
 
   /// Edits which are not saved yet and not in a text field, by field key:
   /// those of hidden protected fields, and the edit a rename carries to the
@@ -1570,6 +1577,57 @@ class _EntryFieldState extends State<EntryField>
     );
   }
 
+  bool _nameInUse(KdbxKey key) {
+    if (_pendingEdits.containsKey(key)) {
+      return true;
+    }
+    final field = _commonFields[key];
+    if (field == null || !field.showByDefault) {
+      return widget.entry.stringEntries.any((e) => e.key == key);
+    }
+    // A default field is reusable only when both the stored value and
+    // its editor are empty. Clearing the editor is still an unsaved edit.
+    return widget.entry.getString(key)?.getText()?.isNotEmpty == true ||
+        widget.hasUnsavedEdit?.call(field) == true;
+  }
+
+  void _renameField(String name) {
+    final oldKey = widget.fieldKey;
+    if (name == oldKey.key || name.trim().isEmpty) {
+      return;
+    }
+    final newKey = KdbxKey(name);
+    final loc = AppLocalizations.of(context);
+    if (_commonFields.isTotp(newKey) ||
+        newKey == _commonFields.otpAuthCompat1Settings.key) {
+      context.showSnackBar(loc.entryFieldNameReserved);
+      return;
+    }
+    // Key equality ignores case. A spelling change still needs a rename.
+    if (newKey != oldKey && _nameInUse(newKey)) {
+      context.showSnackBar(loc.entryFieldNameInUse);
+      return;
+    }
+
+    final edit = _unsavedEdit;
+    final stored = _fieldValue;
+    final protect = _isProtected || _commonFields[newKey]?.protect == true;
+    _pendingText = null;
+    widget.entry.renameKey(oldKey, newKey);
+    // A first password has no stored value yet. Carry its protection to
+    // the new editor without writing the user's pending text before Save.
+    if (protect && stored is! ProtectedValue) {
+      widget.entry.setString(
+        newKey,
+        ProtectedValue.fromString(stored?.getText() ?? CharConstants.empty),
+      );
+    }
+    if (edit != null) {
+      _pendingEdits[newKey] = edit;
+    }
+    widget.onValuesMoved({oldKey, newKey});
+  }
+
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     switch (entryAction) {
       case EntryAction.copy:
@@ -1585,20 +1643,8 @@ class _EntryFieldState extends State<EntryField>
           labelText: loc.entryRenameFieldPromptLabel,
           initialValue: widget.fieldKey.key,
         ).show(context);
-        final newKey = key == null ? null : KdbxKey(key);
-        if (newKey != null && newKey != widget.fieldKey) {
-          // The value moves to the new name together with its unsaved edit,
-          // hidden or in the text field; it is written when the form is
-          // saved. The fields of both names get a new state.
-          final edit = _unsavedEdit;
-          _pendingText = null;
-          widget.entry.renameKey(widget.fieldKey, newKey);
-          if (edit == null) {
-            _pendingEdits.remove(newKey);
-          } else {
-            _pendingEdits[newKey] = edit;
-          }
-          widget.onValuesMoved({widget.fieldKey, newKey});
+        if (mounted && key != null) {
+          _renameField(key);
         }
         break;
       case EntryAction.passwordGenerator:

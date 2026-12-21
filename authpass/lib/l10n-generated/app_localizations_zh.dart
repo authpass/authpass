@@ -1039,6 +1039,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get entryRenameFieldPromptLabel => '输入新字段名称';
 
   @override
+  String get entryFieldNameInUse =>
+      'That field name is already in use. Choose another name.';
+
+  @override
+  String get entryFieldNameReserved =>
+      'That name is reserved for one-time passwords. Choose another name.';
+
+  @override
   String get promptDialogPasteActionTooltip => '从剪贴板中粘贴';
 
   @override
