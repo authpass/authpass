@@ -20,7 +20,9 @@ bash _tools/chrome_fill/build.sh "$out/demo"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 ```
 
-1. On the local sign-in page, choose **AuthPass Demo** in Chrome's Extensions menu.
+1. Focus an empty username or password field. Click **AuthPass** at its
+   right edge or move to the button with Tab and press Enter. Escape hides
+   the button. **AuthPass Demo** in Chrome's Extensions menu still works.
 2. In AuthPass, check the destination and choose **personal** or **work**.
    The **shared** login needs a second click on **Fill once** because it
    belongs to a different host. The unrelated entry stays out of the list.
@@ -37,8 +39,9 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke-headed
 ```
 
-Both modes call the toolbar handler over the disposable browser's private
-debugging pipe. They use pointer events on rendered Flutter controls and
+Both modes use Chrome's private debugging pipe to click the field button,
+exercise keyboard access and call the toolbar handler. They reject a
+page-scripted click. They use pointer events on rendered Flutter controls and
 exercise Chrome native messaging, the Unix socket, field writes and browser
 events. For a related account, the checks wait for the rendered **Fill once**
 button, verify that Chrome has no reply and the fields are still empty,
@@ -52,6 +55,11 @@ The manual path above covers clicking the Chrome menu itself.
   short-lived certificate. Only the child browser maps `login.example.com`
   to loopback and accepts that certificate's public key. The host manifest
   lives in that browser's temporary profile.
+- The field button depends only on the form. It contains no account data.
+  The page can see or imitate it. A trusted click (including a browser
+  automation click) can request the chooser, so the worker rate-limits
+  requests. The person still chooses an account in the AuthPass window.
+  Button positioning is designed for the static fixture.
 - The extension checks Chrome's top-level origin, document ID, lifecycle
   and active tab. It holds the original fields and submission controls
   across the choice. Navigation, hiding the page, editing a field, any
