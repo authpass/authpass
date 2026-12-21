@@ -707,6 +707,10 @@
   "@unsavedChangesDiscardActionLabel": {
     "description": ""
   },
+  "entryFieldConflict": "A field you edited changed elsewhere. Nothing was saved. Copy any edits you want to keep, then discard your changes and reopen the entry.",
+  "@entryFieldConflict": {
+    "description": "Shown when saving an entry would overwrite a field that changed during editing. The draft stays open."
+  },
   "deletePermanentlyAction": "Delete Permanently",
   "@deletePermanentlyAction": {
     "description": "menu action: delete an item permanently from the file (only shown for entries/groups already in the recycle bin."

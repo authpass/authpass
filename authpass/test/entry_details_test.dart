@@ -10,6 +10,8 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
+import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -72,22 +74,30 @@ class _FakeOpenedFile extends Fake implements OpenedFile {
   Color? get color => null;
 }
 
-class _WritableSource extends Fake implements FileSource {
+class _FakeSource extends Fake implements FileSource {
+  _FakeSource(this.supportsWrite);
+
   @override
-  bool get supportsWrite => true;
+  final bool supportsWrite;
 }
 
 class _FakeKdbxOpenedFile extends Fake implements KdbxOpenedFile {
+  _FakeKdbxOpenedFile(bool writable) : fileSource = _FakeSource(writable);
+
   @override
-  final FileSource fileSource = _WritableSource();
+  final FileSource fileSource;
 
   @override
   final OpenedFile openedFile = _FakeOpenedFile();
 }
 
 class _FakeKdbxBloc extends Fake implements KdbxBloc {
+  bool writable = true;
+  int saves = 0;
+
   @override
-  KdbxOpenedFile fileForKdbxFile(KdbxFile file) => _FakeKdbxOpenedFile();
+  KdbxOpenedFile fileForKdbxFile(KdbxFile file) =>
+      _FakeKdbxOpenedFile(writable);
 
   @override
   final List<KdbxFile> openedFilesKdbx = [];
@@ -96,11 +106,17 @@ class _FakeKdbxBloc extends Fake implements KdbxBloc {
   bool discardUntouchedNewEntry(KdbxEntry entry) => false;
 
   @override
+  void forgetNewEntry(KdbxEntry entry) {}
+
+  @override
   Future<FileContent> saveFile(
     KdbxFile file, {
     FileSource? toFileSource,
     Credentials? updateCredentials,
-  }) async => FileContent(Uint8List(0));
+  }) async {
+    saves++;
+    return FileContent(Uint8List(0));
+  }
 }
 
 /// Hosts one field like the entry details do: the field gets a new state when
@@ -346,6 +362,50 @@ void main() {
       await tester.tap(totp);
       await tester.pumpAndSettle();
       expect(added?.key, 'otp');
+    });
+  });
+
+  group('EntryFieldDraft conflicts', () {
+    late KdbxEntry entry;
+    late EntryFieldDraft draft;
+    final password = KdbxKeyCommon.PASSWORD;
+    final renamed = KdbxKey('Renamed');
+
+    setUp(() {
+      final file = KdbxFormat().create(
+        Credentials.composite(ProtectedValue.fromString('asdf'), null),
+        'test',
+      );
+      entry = KdbxEntry.create(file, file.body.rootGroup);
+      entry.setString(password, ProtectedValue.fromString('original'));
+      draft = EntryFieldDraft(entry);
+    });
+
+    test('a rotated rename source survives a failed save and retry', () {
+      draft.renameKey(password, renamed);
+      entry.setString(password, ProtectedValue.fromString('rotated'));
+      expect(draft.commit(), isFalse);
+      expect(draft.getString(renamed)?.getText(), 'original');
+      expect(draft.commit(), isFalse);
+      expect(entry.getString(password)?.getText(), 'rotated');
+      expect(entry.getString(renamed), isNull);
+    });
+
+    test('a case-only rename elsewhere blocks a stale edit', () {
+      draft.setString(password, ProtectedValue.fromString('changed'));
+      entry.renameKey(password, KdbxKey('PASSWORD'));
+      expect(draft.commit(), isFalse);
+      expect(entry.stringEntries.map((e) => e.key.key), contains('PASSWORD'));
+      expect(entry.getString(password)?.getText(), 'original');
+    });
+
+    test('an equivalent reload and a second save both succeed', () {
+      draft.renameKey(password, renamed);
+      entry.setString(password, ProtectedValue.fromString('original'));
+      expect(draft.commit(), isTrue);
+      draft.setString(renamed, ProtectedValue.fromString('changed'));
+      expect(draft.commit(), isTrue);
+      expect(entry.getString(renamed)?.getText(), 'changed');
     });
   });
 
@@ -603,6 +663,8 @@ void main() {
       WidgetTester tester, {
       Map<KdbxKey, StringValue> extra = const {},
       bool withPassword = true,
+      bool splitView = false,
+      _FakeKdbxBloc? bloc,
     }) async {
       tester.view.physicalSize = const Size(1000, 3000);
       tester.view.devicePixelRatio = 1;
@@ -623,7 +685,12 @@ void main() {
         entry.setString(e.key, e.value);
       }
       file.body.rootGroup.addEntry(entry);
-      final kdbxBloc = _FakeKdbxBloc()..openedFilesKdbx.add(file);
+      final kdbxBloc = bloc ?? _FakeKdbxBloc();
+      // Exercise the real split-view selection callback without loading
+      // the full vault list and its platform services.
+      if (!splitView) {
+        kdbxBloc.openedFilesKdbx.add(file);
+      }
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -643,17 +710,28 @@ void main() {
             ],
             child: child,
           ),
-          home: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => Navigator.of(context).push(
-                EntryDetailsScreen.route(entry: entry),
-              ),
-              child: const Text('open'),
-            ),
-          ),
+          home: splitView
+              ? MainAppTabletScaffold()
+              : Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      EntryDetailsScreen.route(entry: entry),
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
         ),
       );
-      await tester.tap(find.text('open'));
+      if (splitView) {
+        tester
+            .widget<PasswordList>(find.byType(PasswordList))
+            .onEntrySelected(
+              entry,
+              EntrySelectionType.activeOpen,
+            );
+      } else {
+        await tester.tap(find.text('open'));
+      }
       await tester.pumpAndSettle();
       return entry;
     }
@@ -1117,6 +1195,126 @@ void main() {
       expect(find.byType(EntryDetailsScreen), findsNothing);
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
+    }
+
+    testWidgets('guard read-only Save keeps the draft discardable', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc()..writable = false;
+      final entry = await pumpEntry(tester, bloc: bloc);
+      await editPassword(tester);
+      await rename(tester);
+      await save(tester);
+      expect(
+        find.text(AppLocalizationsEn().databaseDoesNotSupportSaving),
+        findsOneWidget,
+      );
+      expect(bloc.saves, 0);
+      expect(textOf(entry, 'Password'), 'original');
+      expect(textOf(entry, 'Renamed'), isNull);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(renamedField, findsOneWidget);
+      await discardAndReopen(tester);
+      expect(textOf(entry, 'Password'), 'original');
+    });
+
+    testWidgets(
+      'guard rename destination added during editing without partial writes',
+      (tester) async {
+        final bloc = _FakeKdbxBloc();
+        final entry = await pumpEntry(tester, bloc: bloc);
+        await editPassword(tester);
+        await rename(tester);
+        await type(tester, fieldNamed('Title'), 'draft title');
+        entry.setString(KdbxKey('Renamed'), PlainValue('from reload'));
+        await tester.pumpAndSettle();
+        await save(tester);
+        expect(
+          find.text(AppLocalizationsEn().entryFieldConflict),
+          findsOneWidget,
+        );
+        expect(bloc.saves, 0);
+        expect(textOf(entry, 'Password'), 'original');
+        expect(textOf(entry, 'Renamed'), 'from reload');
+        expect(textOf(entry, 'Title'), 'title');
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.text('draft title'), findsOneWidget);
+        expectShowsNoText(renamedField, 'changed');
+        await discardAndReopen(tester);
+        expect(textOf(entry, 'Renamed'), 'from reload');
+      },
+    );
+
+    testWidgets('guard staged deletion against password rotation', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(tester);
+      await delete(tester, passwordField);
+      entry.setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('rotated'),
+      );
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(
+        find.text(AppLocalizationsEn().entryFieldConflict),
+        findsOneWidget,
+      );
+      expect(textOf(entry, 'Password'), 'rotated');
+    });
+
+    testWidgets('guard typed edit against a protection-only change', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(tester);
+      await type(tester, fieldNamed('Title'), 'pending');
+      entry.setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('title'));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(
+        find.text(AppLocalizationsEn().entryFieldConflict),
+        findsOneWidget,
+      );
+      expect(textOf(entry, 'Title'), 'title');
+      expect(entry.getString(KdbxKeyCommon.TITLE), isA<ProtectedValue>());
+    });
+
+    for (final type in EntrySelectionType.values) {
+      testWidgets('guard split view switching via $type', (tester) async {
+        final entry = await pumpEntry(tester, splitView: true);
+        final other = KdbxEntry.create(entry.file, entry.file.body.rootGroup);
+        other.setString(KdbxKeyCommon.TITLE, PlainValue('second'));
+        entry.file.body.rootGroup.addEntry(other);
+        await tester.pumpAndSettle();
+        await rename(tester);
+        PasswordList list() =>
+            tester.widget<PasswordList>(find.byType(PasswordList));
+        list().onEntrySelected(other, type);
+        // A second selection while the prompt is open must not stack dialogs.
+        list().onEntrySelected(other, type);
+        await tester.pumpAndSettle();
+        final discard = find.text(
+          AppLocalizationsEn().unsavedChangesDiscardActionLabel,
+        );
+        expect(discard, findsOneWidget);
+        final dialog = tester.element(find.byType(ConfirmDialog));
+        await tester.tap(
+          find.text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+        );
+        await tester.pumpAndSettle();
+        expect(list().selectedEntry, same(entry));
+        expect(renamedField, findsOneWidget);
+        list().onEntrySelected(other, type);
+        await tester.pumpAndSettle();
+        await tester.tap(discard);
+        await tester.pumpAndSettle();
+        expect(list().selectedEntry, same(other));
+        expect(renamedField, findsNothing);
+        expect(textOf(entry, 'Password'), 'original');
+        expect(textOf(entry, 'Renamed'), isNull);
+      });
     }
 
     Future<void> addCustomField(WidgetTester tester, String name) async {

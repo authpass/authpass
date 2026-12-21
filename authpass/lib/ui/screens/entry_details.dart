@@ -70,6 +70,18 @@ class EntryDetailsScreen extends StatefulWidget {
     ),
   );
 
+  static Future<bool> confirmDiscard(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.unsavedChangesWarningTitle,
+        content: loc.unsavedChangesWarningBody,
+        positiveButtonText: loc.unsavedChangesDiscardActionLabel,
+      ),
+    );
+  }
+
   final KdbxEntry entry;
 
   @override
@@ -100,9 +112,13 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   }
 
   @override
-  void saveForm(FormState form) {
-    super.saveForm(form);
-    _fields.commit();
+  bool saveForm(FormState form) {
+    form.save();
+    if (!_fields.commit()) {
+      return false;
+    }
+    entryDetailsKey.currentState?._applyIcon();
+    return true;
   }
 
   /// Deliberately held here rather than in [StreamSubscriberMixin]'s bag.
@@ -311,14 +327,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
             return;
           }
           final navigator = Navigator.of(context);
-          if (await DialogUtils.showConfirmDialog(
-            context: context,
-            params: ConfirmDialogParams(
-              title: loc.unsavedChangesWarningTitle,
-              content: loc.unsavedChangesWarningBody,
-              positiveButtonText: loc.unsavedChangesDiscardActionLabel,
-            ),
-          )) {
+          if (await EntryDetailsScreen.confirmDiscard(context) && mounted) {
             navigator.pop();
           }
         },
@@ -377,7 +386,10 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
   }
 
   @protected
-  void saveForm(FormState form) => form.save();
+  bool saveForm(FormState form) {
+    form.save();
+    return true;
+  }
 
   @protected
   VoidCallback? get saveCallback => asyncTaskCallback(() async {
@@ -387,10 +399,18 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
       return;
     }
     if (form.validate()) {
-      saveForm(form);
-      setState(() => isFormDirty = false);
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
       if (kdbxBloc.fileForKdbxFile(file).fileSource.supportsWrite) {
+        if (!saveForm(form)) {
+          await DialogUtils.showSimpleAlertDialog(
+            context,
+            loc.errorWhileSavingTitle,
+            loc.entryFieldConflict,
+            routeAppend: 'entryFieldConflict',
+          );
+          return;
+        }
+        setState(() => isFormDirty = false);
         try {
           await kdbxBloc.saveFile(file);
         } on StorageException catch (e, stackTrace) {
@@ -450,6 +470,23 @@ class _EntryDetailsState extends State<EntryDetails> {
 
   /// Unsaved edits of hidden protected fields, shared with the fields.
   final Map<KdbxKey, String> _pendingEdits = {};
+
+  SelectedIcon? _pendingIcon;
+
+  // Apply only explicit icon edits, after all string fields pass validation.
+  void _applyIcon() {
+    final entry = widget.entry.entry;
+    _pendingIcon?.when(
+      predefined: (predefined) {
+        entry.customIcon = null;
+        entry.icon.set(predefined);
+      },
+      custom: (custom) {
+        entry.customIcon = custom;
+      },
+    );
+    _pendingIcon = null;
+  }
 
   IntentActionRegistration? _shortcutRegistration;
 
@@ -687,19 +724,9 @@ class _EntryDetailsState extends State<EntryDetails> {
                     vm: vm,
                     size: 64,
                     fallback: (context) => IconSelectorFormField(
-                      initialValue: SelectedIcon.fromObject(entry),
-                      onSaved: (icon) {
-                        // TODO is it possible for icon to be null here?!
-                        icon?.when(
-                          predefined: (predefined) {
-                            entry.customIcon = null;
-                            entry.icon.set(predefined);
-                          },
-                          custom: (custom) {
-                            entry.customIcon = custom;
-                          },
-                        );
-                      },
+                      initialValue:
+                          _pendingIcon ?? SelectedIcon.fromObject(entry),
+                      onChanged: (icon) => _pendingIcon = icon,
                       kdbxFile: entry.file,
                     ),
                   ),

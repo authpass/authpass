@@ -583,6 +583,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get unsavedChangesDiscardActionLabel => 'Отменить изменения';
 
   @override
+  String get entryFieldConflict =>
+      'A field you edited changed elsewhere. Nothing was saved. Copy any edits you want to keep, then discard your changes and reopen the entry.';
+
+  @override
   String get deletePermanentlyAction => 'Удалить навсегда';
 
   @override

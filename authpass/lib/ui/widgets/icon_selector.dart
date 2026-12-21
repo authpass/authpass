@@ -288,13 +288,13 @@ class IconSelectorFormField extends StatelessWidget {
   const IconSelectorFormField({
     super.key,
     required this.initialValue,
-    required this.onSaved,
+    this.onSaved,
     required this.kdbxFile,
     this.onChanged,
   });
   final SelectedIcon initialValue;
   final KdbxFile? kdbxFile;
-  final void Function(SelectedIcon? icon) onSaved;
+  final FormFieldSetter<SelectedIcon>? onSaved;
   final void Function(SelectedIcon icon)? onChanged;
 
   @override
