@@ -117,6 +117,24 @@
             </intent-filter>
         </activity>
 
+        <!-- One activity and Flutter engine per immutable service PendingIntent.
+             The exported singleTop launcher must never supply fill identity. -->
+        <meta-data
+            android:name="design.codeux.autofill_service.ACTIVITY_NAME"
+            android:value="design.codeux.authpass.AutofillActivity" />
+        <activity
+            android:name=".AutofillActivity"
+            android:exported="false"
+            android:launchMode="standard"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:theme="@style/LaunchTheme"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/AuthPassAppTheme" />
+        </activity>
+
         <service
             android:name="design.codeux.autofill_service.FlutterMyAutofillService"
             android:label="@string/autofill_service_label"

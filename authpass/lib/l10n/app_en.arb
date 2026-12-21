@@ -398,6 +398,34 @@
   "@autofillPrompt": {
     "description": ""
   },
+  "autofillConfirmTitle": "Share this password?",
+  "@autofillConfirmTitle": {
+    "description": "Android autofill confirmation after selecting a credential whose destination could not be verified."
+  },
+  "autofillWarning": "AuthPass can’t verify that this login belongs here. The requesting app will receive your username and password. Only continue if you trust it.",
+  "@autofillWarning": {
+    "description": "Security warning for an unverified app, ambiguous web origin or mismatch with the saved login."
+  },
+  "autofillRequester": "Requesting app",
+  "@autofillRequester": {
+    "description": "Heading above the Android package that will receive the login."
+  },
+  "autofillClaim": "Website reported by the app",
+  "@autofillClaim": {
+    "description": "Heading above one or more claimed web origins. The app’s claim may be false."
+  },
+  "autofillDestination": "Selected login saved for",
+  "@autofillDestination": {
+    "description": "Heading above the websites or Android packages saved in the selected entry."
+  },
+  "autofillUnknown": "Unknown or unavailable",
+  "@autofillUnknown": {
+    "description": "Replaces missing or invalid app, website or saved destination details in the Android autofill warning."
+  },
+  "autofillConfirmOnce": "Share once",
+  "@autofillConfirmOnce": {
+    "description": "Confirm sending the selected login to the requesting Android app for this request only."
+  },
   "copiedToClipboard": "Copied to clipboard.",
   "@copiedToClipboard": {
     "description": "Snackbar text when copying text to clipboard."
