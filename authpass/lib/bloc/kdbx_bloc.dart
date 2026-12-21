@@ -2095,7 +2095,9 @@ class KdbxBloc {
         return ReloadStatus.didNotChange;
       }
       if (remoteFile != null) {
-        // KDBX keeps a superseded unsaved edit in history until the next save.
+        // A pending form or failed merge can leave this revision in use.
+        // Require reconciliation on the next save even without an ETag.
+        _needsReconciliation[startingContent] = true;
         _checkPendingForms(file.kdbxFile);
         file.kdbxFile.merge(remoteFile);
         _invalidateEditors(file.kdbxFile);

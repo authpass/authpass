@@ -1012,6 +1012,37 @@ void main() {
     );
   });
 
+  test('a blocked manual reload checks the origin again on save', () async {
+    final versions = await twoVersions();
+    final source = _GatedFileSource(
+      cached: versions.cached,
+      remote: versions.cached,
+      cachedMetadata: null,
+    )..gate.complete();
+    final opened =
+        (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+    final file = opened.kdbxFile;
+    final origin = await _format.read(versions.cached, _credentials);
+    final root = origin.body.rootGroup;
+    final added = KdbxEntry.create(origin, root);
+    root.addEntry(added);
+    added.label = 'remote';
+    source.remote = await origin.save();
+    final release = bloc.holdBackgroundRefresh(file);
+    await expectLater(
+      bloc.reload(opened).drain<void>(),
+      throwsA(isA<StorageConflictException>()),
+    );
+    file.body.rootGroup.entries.single.label = 'typed';
+    release();
+    await bloc.saveFile(file);
+    final saved = await _format.read(source.writtenBytes.single, _credentials);
+    expect(
+      saved.body.rootGroup.entries.map((e) => e.label),
+      unorderedEquals(['typed', 'remote']),
+    );
+  });
+
   test('an interrupted preflight keeps the password needed to retry', () async {
     bloc.dispose();
     final format = _GatedKdbxFormat();
