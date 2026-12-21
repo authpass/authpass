@@ -1728,10 +1728,20 @@ class KdbxBloc {
     }
     final value = PlainValue(link);
     entry.setString(key, value);
+    var written = false;
     try {
-      await _markedSave(file, () => _saveFile(file, allowMerge: false));
+      await _markedSave(
+        file,
+        () =>
+            _saveFile(file, allowMerge: false, onWritten: () => written = true),
+      );
       return true;
     } catch (_) {
+      // Analytics or mirror updates can fail after storage acknowledged
+      // the write. Rolling it back in memory would undo it on the next save.
+      if (written) {
+        return true;
+      }
       // Do not leave a failed link active, or undo a subsequent user edit.
       if (identical(entry.getString(key), value)) {
         entry.removeString(key);
@@ -1758,6 +1768,7 @@ class KdbxBloc {
     FileSource? toFileSource,
     Credentials? updateCredentials,
     bool allowMerge = true,
+    VoidCallback? onWritten,
   }) async {
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
     final openedAtStart = _openedFileFor(file);
@@ -1805,6 +1816,7 @@ class KdbxBloc {
         metadata: previous?.metadata,
         useCachedMetadata: previous == null,
       );
+      onWritten?.call();
       final current = _openedFileFor(file);
       if (current != null && current.fileSource == fileSource) {
         // Keep this inside saveTo's lock so the next save uses this revision.

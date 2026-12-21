@@ -652,6 +652,25 @@ void main() {
       expect(source.written, same(original));
     });
 
+    test('an analytics error cannot roll back a confirmed link', () async {
+      bloc.dispose();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        analytics: _FakeAnalytics(throwFromTrackTiming: true),
+      );
+      final opened =
+          (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+      final current = opened.kdbxFile.body.rootGroup.getAllEntries().single;
+
+      final remembered = await bloc.addAutofillLink(current, link);
+      final saved = await _format.read(source.written!, _credentials);
+      final persisted = saved.body.rootGroup.getAllEntries().single;
+      expect(persisted.getString(alias)?.getText(), link);
+      expect(current.getString(alias)?.getText(), link);
+      expect(current.file.isDirty, isFalse);
+      expect(remembered, isTrue);
+    });
+
     test('a rejected write leaves no active link', () async {
       final original = source.written;
       source.rejectWrite = true;
