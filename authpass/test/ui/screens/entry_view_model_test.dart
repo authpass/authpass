@@ -4,12 +4,18 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/env/_base.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:clock/clock.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging_appenders/logging_appenders.dart';
 import 'package:mockito/mockito.dart';
+import 'package:provider/provider.dart';
 
 import '../../util/test_util.dart';
 import '../../util/test_util.mocks.dart';
@@ -52,6 +58,49 @@ void main() {
       final vm = EntryViewModel(entry, kdbxBloc);
       return vm.website;
     }
+
+    test('a password renamed to URL stays out of website icon requests', () {
+      entry.setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('private.example'),
+      );
+      entry.renameKey(KdbxKeyCommon.PASSWORD, EntryViewModel.websiteKey);
+      expect(EntryViewModel(entry, kdbxBloc).website, isNull);
+    });
+
+    testWidgets('a password renamed to UserName stays masked on the list', (
+      tester,
+    ) async {
+      entry.setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('private'),
+      );
+      entry.renameKey(KdbxKeyCommon.PASSWORD, KdbxKeyCommon.USER_NAME);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: MultiProvider(
+              providers: [
+                Provider.value(value: CommonFields(AppLocalizationsEn())),
+                Provider<Env>.value(value: await TestUtil.createEnv()),
+                Provider.value(
+                  value: AppData((b) => b.fetchWebsiteIcons = false),
+                ),
+              ],
+              child: PasswordEntryTile(
+                vm: EntryViewModel(entry, kdbxBloc),
+                isSelected: false,
+                filterQuery: null,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('private'), findsNothing);
+      expect(find.text('*' * 10), findsOneWidget);
+    });
 
     test('url transforms', () {
       // bloc.fileForFileSource()

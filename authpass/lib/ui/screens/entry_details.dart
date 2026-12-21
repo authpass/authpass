@@ -610,6 +610,21 @@ class _EntryDetailsState extends State<EntryDetails>
     );
   }
 
+  /// Gives the fields of [keys] a new state, because the value at each of
+  /// them was renamed away, deleted or replaced by a rename.
+  ///
+  /// A field's state - its text field and the text's undo history, whether
+  /// it is obscured - was set up from the value it showed, so it must not
+  /// outlive that value. Without a new state, a default field which is listed
+  /// again under the same key would keep the old value's text, and write it
+  /// back when the form is saved (#460).
+  void _rebuildFields(Set<KdbxKey> keys) {
+    setState(() {
+      _fieldKeys!.removeWhere((f) => keys.contains(f.item2));
+      _initFields(Provider.of<CommonFields>(context, listen: false));
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -724,11 +739,9 @@ class _EntryDetailsState extends State<EntryDetails>
                       fieldKey: f.item2,
                       commonField: f.item3,
                       pendingEdits: _pendingEdits,
-                      onChangedMetadata: () => setState(() {
-                        _initFields(
-                          Provider.of<CommonFields>(context, listen: false),
-                        );
-                      }),
+                      hasUnsavedEdit: (field) =>
+                          _fieldStateFor(field)?._unsavedEdit != null,
+                      onValuesMoved: _rebuildFields,
                     ),
                   )
                   .expand((el) => [el, const SizedBox(height: 8)]),
@@ -1308,7 +1321,8 @@ class EntryField extends StatefulWidget {
     required this.entry,
     required this.fieldKey,
     this.commonField,
-    required this.onChangedMetadata,
+    required this.onValuesMoved,
+    this.hasUnsavedEdit,
     this.pendingEdits,
   });
 
@@ -1316,11 +1330,21 @@ class EntryField extends StatefulWidget {
   final KdbxEntry entry;
   final KdbxKey fieldKey;
   final CommonField? commonField;
-  final VoidCallback onChangedMetadata;
 
-  /// Edits of hidden protected fields which are not saved yet, by field key.
-  /// Owned by the parent, so that they survive the field state being replaced
-  /// (renaming a field gives it a new state).
+  /// Called after the field was renamed or deleted, with the keys whose value
+  /// is no longer the one their field was showing: the field's own key, and
+  /// the key a rename moved the value to. Those fields need a new state.
+  final ValueChanged<Set<KdbxKey>> onValuesMoved;
+
+  /// An empty default field can already have text in its editor, before
+  /// anything has reached the entry or [pendingEdits].
+  final bool Function(CommonField)? hasUnsavedEdit;
+
+  /// Edits which are not saved yet and not in a text field, by field key:
+  /// those of hidden protected fields, and the edit a rename carries to the
+  /// new key until the field there takes it over. Owned by the parent, so
+  /// that they survive the field state being replaced (renaming a field gives
+  /// it a new state).
   final Map<KdbxKey, String>? pendingEdits;
 
   @override
@@ -1390,6 +1414,23 @@ class _EntryFieldState extends State<EntryField>
           ? _pendingText ?? widget.entry.getString(widget.fieldKey)?.getText()
           : _controller.text) ??
       _fieldValue?.getText();
+
+  /// The edit which is not written to the entry yet, or null without one.
+  /// It is the pending edit while the obscured editor shows, and otherwise
+  /// the text field's text - also for an empty protected field, which shows
+  /// its text field although it counts as obscured.
+  String? get _unsavedEdit {
+    if (_showsObscuredEditor) {
+      return _pendingText;
+    }
+    final stored =
+        widget.entry.getString(widget.fieldKey)?.getText() ??
+        CharConstants.empty;
+    return _controller.text == stored ? null : _controller.text;
+  }
+
+  bool get _showsObscuredEditor =>
+      _isValueObscured && _valueCurrent?.isEmpty == false;
 
   final GlobalKey<HighlightWidgetState> _highlightWidgetKey =
       GlobalKey<HighlightWidgetState>();
@@ -1536,6 +1577,57 @@ class _EntryFieldState extends State<EntryField>
     );
   }
 
+  bool _nameInUse(KdbxKey key) {
+    if (_pendingEdits.containsKey(key)) {
+      return true;
+    }
+    final field = _commonFields[key];
+    if (field == null || !field.showByDefault) {
+      return widget.entry.stringEntries.any((e) => e.key == key);
+    }
+    // A default field is reusable only when both the stored value and
+    // its editor are empty. Clearing the editor is still an unsaved edit.
+    return widget.entry.getString(key)?.getText()?.isNotEmpty == true ||
+        widget.hasUnsavedEdit?.call(field) == true;
+  }
+
+  void _renameField(String name) {
+    final oldKey = widget.fieldKey;
+    if (name == oldKey.key || name.trim().isEmpty) {
+      return;
+    }
+    final newKey = KdbxKey(name);
+    final loc = AppLocalizations.of(context);
+    if (_commonFields.isTotp(newKey) ||
+        newKey == _commonFields.otpAuthCompat1Settings.key) {
+      context.showSnackBar(loc.entryFieldNameReserved);
+      return;
+    }
+    // Key equality ignores case. A spelling change still needs a rename.
+    if (newKey != oldKey && _nameInUse(newKey)) {
+      context.showSnackBar(loc.entryFieldNameInUse);
+      return;
+    }
+
+    final edit = _unsavedEdit;
+    final stored = _fieldValue;
+    final protect = _isProtected || _commonFields[newKey]?.protect == true;
+    _pendingText = null;
+    widget.entry.renameKey(oldKey, newKey);
+    // A first password has no stored value yet. Carry its protection to
+    // the new editor without writing the user's pending text before Save.
+    if (protect && stored is! ProtectedValue) {
+      widget.entry.setString(
+        newKey,
+        ProtectedValue.fromString(stored?.getText() ?? CharConstants.empty),
+      );
+    }
+    if (edit != null) {
+      _pendingEdits[newKey] = edit;
+    }
+    widget.onValuesMoved({oldKey, newKey});
+  }
+
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     switch (entryAction) {
       case EntryAction.copy:
@@ -1551,17 +1643,8 @@ class _EntryFieldState extends State<EntryField>
           labelText: loc.entryRenameFieldPromptLabel,
           initialValue: widget.fieldKey.key,
         ).show(context);
-        if (key != null) {
-          final newKey = KdbxKey(key);
-          // renaming replaces this field state, so the pending edit moves to
-          // the new name; it is written when the form is saved.
-          final pending = _pendingText;
-          _pendingText = null;
-          widget.entry.renameKey(widget.fieldKey, newKey);
-          if (pending != null) {
-            _pendingEdits[newKey] = pending;
-          }
-          widget.onChangedMetadata();
+        if (mounted && key != null) {
+          _renameField(key);
         }
         break;
       case EntryAction.passwordGenerator:
@@ -1574,12 +1657,7 @@ class _EntryFieldState extends State<EntryField>
         final storedText =
             widget.entry.getString(widget.fieldKey)?.getText() ??
             CharConstants.empty;
-        final String? pending;
-        if (_isValueObscured) {
-          pending = _pendingText;
-        } else {
-          pending = _controller.text == storedText ? null : _controller.text;
-        }
+        final pending = _unsavedEdit;
         setState(() {
           _fieldValue = _isProtected
               ? PlainValue(storedText)
@@ -1602,7 +1680,7 @@ class _EntryFieldState extends State<EntryField>
       case EntryAction.delete:
         _pendingText = null;
         widget.entry.removeString(widget.fieldKey);
-        widget.onChangedMetadata();
+        widget.onValuesMoved({widget.fieldKey});
         break;
       case EntryAction.show:
         FullScreenHud.show(context, (context) {
@@ -1792,8 +1870,7 @@ class _EntryFieldState extends State<EntryField>
     return true;
   }
 
-  Widget _buildEntryFieldEditor() =>
-      _isValueObscured && _valueCurrent?.isEmpty == false
+  Widget _buildEntryFieldEditor() => _showsObscuredEditor
       ? _buildObscuredEntryFieldEditor()
       : _buildStringEntryFieldEditor();
 

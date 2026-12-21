@@ -1099,6 +1099,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get entryRenameFieldPromptLabel => 'Введіть нове ім\'я для поля';
 
   @override
+  String get entryFieldNameInUse =>
+      'That field name is already in use. Choose another name.';
+
+  @override
+  String get entryFieldNameReserved =>
+      'That name is reserved for one-time passwords. Choose another name.';
+
+  @override
   String get promptDialogPasteActionTooltip => 'Вставити із буферу обміну';
 
   @override

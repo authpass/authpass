@@ -1113,6 +1113,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get entryRenameFieldPromptLabel => 'Entrez le nouveau nom du champ';
 
   @override
+  String get entryFieldNameInUse =>
+      'That field name is already in use. Choose another name.';
+
+  @override
+  String get entryFieldNameReserved =>
+      'That name is reserved for one-time passwords. Choose another name.';
+
+  @override
   String get promptDialogPasteActionTooltip => 'Coller depuis le presse-papier';
 
   @override

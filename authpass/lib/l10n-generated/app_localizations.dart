@@ -2024,6 +2024,18 @@ abstract class AppLocalizations {
   /// **'Enter the new name for the field'**
   String get entryRenameFieldPromptLabel;
 
+  /// Shown when renaming would overwrite an existing field or an unsaved edit.
+  ///
+  /// In en, this message translates to:
+  /// **'That field name is already in use. Choose another name.'**
+  String get entryFieldNameInUse;
+
+  /// Shown when a regular entry field is renamed to a name used for TOTP data.
+  ///
+  /// In en, this message translates to:
+  /// **'That name is reserved for one-time passwords. Choose another name.'**
+  String get entryFieldNameReserved;
+
   ///
   ///
   /// In en, this message translates to:
