@@ -7,14 +7,24 @@ import { observe } from './forms.mjs';
 
 // As in S9, only the child browser has the other end of this pipe. Discard
 // Chrome's console and diagnostics. They can include redirect URLs.
-export async function withChrome(executable, scratch, run) {
+export async function withChrome(executable, scratch, run, options = {}) {
   await access(executable, constants.X_OK);
   const profile = await mkdtemp(join(scratch, 's11-profile-'));
+  try {
+    await options.prepare?.(profile);
+    await launch(executable, profile, run, options);
+  } finally {
+    await rm(profile, { recursive: true, force: true });
+  }
+}
+
+async function launch(executable, profile, run, { headed, args = [] }) {
   const chrome = spawn(executable, [
-    '--headless', '--no-first-run', '--no-default-browser-check', '--use-mock-keychain',
+    ...(headed ? [] : ['--headless']),
+    '--no-first-run', '--no-default-browser-check', '--use-mock-keychain',
     '--disable-background-networking', '--disable-sync', '--disable-component-update',
     '--window-size=1280,900', '--remote-debugging-pipe', '--user-data-dir=' + profile,
-    'about:blank',
+    ...args, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const closed = once(chrome, 'close');
   const replies = new Map();
@@ -104,10 +114,9 @@ export async function withChrome(executable, scratch, run) {
 
   try {
     const { product } = await send('Browser.getVersion');
-    await run(snapshot, product);
+    await run(snapshot, product, { send, attach, closed });
   } finally {
     chrome.kill();
     await closed;
-    await rm(profile, { recursive: true, force: true });
   }
 }

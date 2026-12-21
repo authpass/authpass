@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>AuthPass · Local sign-in</title>
+<style>
+  body { margin: 12vh auto; max-width: 430px; font: 16px/1.5 system-ui; color: #16343a; background: #f1f7f6 }
+  form { background: white; padding: 28px; border-radius: 16px; box-shadow: 0 3px 15px #153d4512 }
+  label, input { display: block; width: 100%; box-sizing: border-box }
+  input, button { margin: 4px 0 18px; font: inherit; border: 1px solid #718d90; padding: 10px; border-radius: 8px }
+  button { background: #00695c; color: white; margin-bottom: 0; width: 100% }
+  a { color: #00695c; margin-right: 12px }
+</style>
+<h1>Sign in</h1>
+<p>Choose <b>AuthPass Demo</b> in Chrome’s extensions menu, then select a sample account in AuthPass.</p>
+<form method="post">
+  <label>Username<input autocomplete="username"></label>
+  <label>Password<input type="password" autocomplete="current-password"></label>
+  <button>Sign in</button>
+</form>
+<p id="status">Local demo only. No data will be submitted.</p>
+<a href="/">Both fields</a><a href="/username">Username only</a><a href="/password">Password only</a>
+<script>
+  const form = document.querySelector('form');
+  if (location.pathname === '/username') {
+    form.lastElementChild.previousElementSibling.remove();
+    form.removeAttribute('method');
+  }
+  if (location.pathname === '/password') form.firstElementChild.remove();
+  let submissions = 0;
+  let inputs = 0;
+  let changes = 0;
+  form.addEventListener('input', () => inputs++);
+  form.addEventListener('change', () => changes++);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    submissions++;
+    document.querySelector('#status').textContent = 'Demo complete. Nothing was sent.';
+  });
+</script>
