@@ -10,8 +10,9 @@ import 'credential_matcher.dart';
 /// A missing or malformed origin matches nothing.
 ///
 /// Both sides require an explicit HTTPS scheme and a dotted ASCII hostname
-/// without a trailing dot. Supply IDNs in punycode. IP literals, localhost
-/// and its subdomains, userinfo and noncanonical ports are rejected.
+/// without a trailing dot. Internationalized names (including punycode),
+/// IP literals, localhost and its subdomains, userinfo and noncanonical ports
+/// are rejected.
 ///
 /// [CredentialMatcher] ranks suggestions for people. Its host normalization
 /// loses the scheme, port and leading www label, all significant here.
@@ -42,6 +43,11 @@ final class ExactOriginMatcher {
   static final _invalidUrl = RegExp(r'[\s\x00-\x1f\x7f\\]|%(?![0-9a-fA-F]{2})');
   static final _numericLabel = RegExp(r'^(?:[0-9]+|0x[0-9a-f]*)$');
 
+  // Uri accepts labels such as xn--a that browsers reject. Decoding punycode
+  // alone cannot validate IDNs. Exclude them until we have UTS #46 validation.
+  static bool _validLabel(String label) =>
+      !label.startsWith('xn--') && _label.hasMatch(label);
+
   static String? _originOf(String? value, {required bool frame}) {
     if (value == null) {
       return null;
@@ -63,7 +69,7 @@ final class ExactOriginMatcher {
     if (labels.length < 2 ||
         labels.last == 'localhost' ||
         _numericLabel.hasMatch(labels.last) ||
-        !labels.every(_label.hasMatch)) {
+        !labels.every(_validLabel)) {
       return null;
     }
     return uri.origin;

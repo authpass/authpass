@@ -34,9 +34,24 @@ void main() {
     expect(matches('https://www.example.com', site), isFalse);
     expect(matcher.matchesUrl('$site.evil.test'), isFalse);
     expect(matcher.matchesUrl('https://notexample.com'), isFalse);
-    const idn = 'https://xn--bcher-kva.example';
-    expect(matches(idn, '$idn/login'), isTrue);
-    expect(matches(idn, 'https://bücher.example'), isFalse);
+    expect(matches('https://xn-example.com', 'https://xn-example.com'), isTrue);
+  });
+
+  test('rejects IDN labels until browser-compatible validation is available', () {
+    for (final host in [
+      // Uri accepts these as DNS labels, but the WHATWG URL parser rejects them.
+      'xn--a.example',
+      'xn--0.example',
+      'xn--zzzzzz.example',
+      'login.XN--abc.example',
+      'example.xn--a',
+      // Valid IDNs are also outside the supported set.
+      'xn--bcher-kva.example',
+      'bücher.example',
+    ]) {
+      final origin = 'https://$host';
+      expect(matches(origin, '$origin/login'), isFalse, reason: host);
+    }
   });
 
   test('compares effective HTTPS ports in both directions', () {
@@ -105,7 +120,6 @@ void main() {
       'https://ex_ample.com',
       'https://${'a' * 64}.com',
       'https://${'a.' * 126}com',
-      'https://bücher.example',
       '$site.',
       ' $site',
       '$site\n',
