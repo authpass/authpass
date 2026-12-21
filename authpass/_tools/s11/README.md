@@ -55,22 +55,6 @@ intercept it. P23 permits a missing method and warns on explicit GET.
 The agent estimate requires a declared same-origin HTTPS POST. Keep the
 script question open for controlled sites with test accounts.
 
-## What to carry over to Android
-
-Replay the same field combinations as Android `AssistStructure` tests.
-With the plugin at `24bf2c5`, the service normally suppresses suggestions
-without a password. It also checks Android text variations as bit flags.
-Ordinary web text and web email both contain the password bit. Compare
-the [class and variation](https://developer.android.com/reference/android/text/InputType)
-separately before deciding whether a password exists.
-
-For a username-only step, limit the offer and result to a single focused,
-visible, enabled text field explicitly marked as a username. Test an
-unrelated sibling email, conflicting hints and the next password step.
-The desktop observations cannot establish which hints an Android browser
-forwards. Verify that separately on device. Keep Android's requester and
-document checks independent of Chrome's form policy.
-
 ## Reproduce
 
 Run in this directory with Node 22 or later. Set `out` to an existing
