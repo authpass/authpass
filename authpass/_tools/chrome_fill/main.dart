@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../s1/group.dart';
+import 'frame.dart';
 import 'smoke.dart';
 
 const _window = MethodChannel('authpass/chrome-demo');
@@ -40,10 +42,12 @@ Future<void> main() async {
     ),
   );
 
-  final server = await ServerSocket.bind(
-    InternetAddress('fill.sock', type: InternetAddressType.unix),
-    0,
-  );
+  final ServerSocket server;
+  try {
+    server = await bindGroupSocket();
+  } on Object {
+    exit(1);
+  }
   if (smoke) {
     unawaited(startDriver());
   }
@@ -74,43 +78,51 @@ Future<void> handle(
   String run,
 ) async {
   Request? active;
-  final input = Completer<String>();
+  StreamSubscription<List<int>>? subscription;
+  final input = Completer<List<int>?>();
   var closed = false;
   void withdraw() {
     closed = true;
+    if (!input.isCompleted) {
+      input.complete(null);
+    }
     active?.choose(null);
   }
 
-  var bytes = 0;
-  final bounded = socket.map((chunk) {
-    bytes += chunk.length;
-    if (bytes > 1025) {
-      throw const FormatException();
-    }
-    return chunk;
-  });
-  final subscription = utf8.decoder
-      .bind(bounded)
-      .transform(const LineSplitter())
-      .listen(
-        (line) {
-          if (!input.isCompleted) {
-            input.complete(line);
-          } else {
-            socket.destroy();
-            withdraw();
-          }
-        },
-        onDone: withdraw,
-        onError: (Object _) => withdraw(),
-        cancelOnError: true,
-      );
   try {
-    final raw = await input.future.timeout(const Duration(seconds: 3));
-    final data = jsonDecode(raw);
-    if (closed ||
+    if (!await acceptLauncher(socket)) {
+      return;
+    }
+    final frame = Frame();
+    subscription = socket.listen(
+      (chunk) {
+        if (input.isCompleted) {
+          withdraw();
+          return;
+        }
+        try {
+          final bytes = frame.add(chunk);
+          if (bytes != null) {
+            input.complete(bytes);
+          }
+        } on FormatException {
+          withdraw();
+        }
+      },
+      onDone: withdraw,
+      onError: (Object _) => withdraw(),
+      cancelOnError: true,
+    );
+    final raw = await input.future.timeout(const Duration(seconds: 5));
+    if (raw == null ||
+        closed ||
         pending.value != null ||
-        data is! Map<String, dynamic> ||
+        !trustedPeer(socket, runtime: true)) {
+      return;
+    }
+    final data = jsonDecode(utf8.decode(raw.sublist(4)));
+    if (data is! Map<String, dynamic> ||
+        data.length != 3 ||
         data['run'] != run ||
         data['origin'] != origin ||
         !const ['username', 'password', 'both'].contains(data['step'])) {
@@ -130,13 +142,16 @@ Future<void> handle(
     final entry = await request.choice.future.timeout(
       const Duration(seconds: 90),
     );
-    socket.writeln(
-      jsonEncode({
+    if (closed) {
+      return;
+    }
+    socket.add(
+      Frame.encode({
         if (entry != null && request.step != 'password') ...{
-          'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText(),
+          'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
         },
         if (entry != null && request.step != 'username') ...{
-          'password': entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
+          'password': entry.getString(KdbxKeyCommon.PASSWORD)!.getText()!,
         },
       }),
     );
@@ -156,7 +171,7 @@ Future<void> handle(
         await _window.invokeMethod<void>('dismiss');
       }
     }
-    await subscription.cancel();
+    await subscription?.cancel();
     socket.destroy();
   }
 }
