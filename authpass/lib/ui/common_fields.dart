@@ -1,4 +1,5 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:flutter/material.dart';
@@ -131,7 +132,7 @@ class CommonFields {
   /// Stores the otpauth:// [url] in the standard [otp] field of [entry] and
   /// drops a legacy field, so re-adding TOTP replaces (and migrates) the old
   /// secret instead of leaving a second, stale TOTP field behind.
-  void setTotp(KdbxEntry entry, String url) {
+  void setTotp(EntryFieldDraft entry, String url) {
     entry.setString(otp.key, ProtectedValue.fromString(url));
     entry.removeString(otpAuthLegacy.key);
   }
@@ -143,8 +144,8 @@ class CommonFields {
   final otpAuthCompat1Settings = _internalCommonField(KdbxTotp.settings);
 
   /// Use the standard field's label for the empty-field message.
-  CommonField preferredTotp(KdbxEntry entry) {
-    final key = KdbxTotp.preferredField(entry);
+  CommonField preferredTotp(EntryFieldDraft entry) {
+    final key = KdbxTotp.preferredField(entry.getString);
     if (key == null) {
       return otp;
     }

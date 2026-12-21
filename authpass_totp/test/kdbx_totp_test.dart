@@ -20,11 +20,11 @@ void main() {
     entry.setString(KdbxKeyCommon.PASSWORD, PlainValue('MZXW6'));
     expect(KdbxTotp.read(entry), isNull);
     expect(
-      () => KdbxTotp.readField(entry, KdbxTotp.otp),
+      () => KdbxTotp.readField(entry.getString, KdbxTotp.otp),
       throwsFormatException,
     );
     expect(
-      () => KdbxTotp.readField(entry, KdbxKeyCommon.PASSWORD),
+      () => KdbxTotp.readField(entry.getString, KdbxKeyCommon.PASSWORD),
       throwsFormatException,
     );
   });
@@ -40,8 +40,8 @@ void main() {
       ProtectedValue.fromString('otpauth://totp/test?secret=MZXW6'),
     );
     expect(KdbxTotp.read(entry)!.period, 30);
-    expect(KdbxTotp.readField(entry, KdbxTotp.legacy).period, 33);
-    expect(KdbxTotp.readField(entry, KdbxTotp.seed).digits, 8);
+    expect(KdbxTotp.readField(entry.getString, KdbxTotp.legacy).period, 33);
+    expect(KdbxTotp.readField(entry.getString, KdbxTotp.seed).digits, 8);
   });
 
   test('unreadable protected fields never expose source bytes', () {
@@ -67,6 +67,6 @@ void main() {
     entry.setString(KdbxTotp.otp, PlainValue(''));
     entry.setString(KdbxTotp.legacy, PlainValue('MZXW6'));
     expect(() => KdbxTotp.read(entry), throwsFormatException);
-    expect(KdbxTotp.readField(entry, KdbxTotp.legacy).digits, 6);
+    expect(KdbxTotp.readField(entry.getString, KdbxTotp.legacy).digits, 6);
   });
 }

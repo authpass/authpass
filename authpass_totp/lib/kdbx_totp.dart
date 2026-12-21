@@ -2,6 +2,9 @@ import 'package:kdbx/kdbx.dart';
 
 import 'otpauth.dart';
 
+/// Reads a stored entry or the editor's draft without copying its secrets.
+typedef KdbxFieldReader = StringValue? Function(KdbxKey key);
+
 /// KeePass field conventions shared by entry display and code selection.
 abstract final class KdbxTotp {
   static final otp = KdbxKey('otp');
@@ -14,30 +17,30 @@ abstract final class KdbxTotp {
   static final fields = List<KdbxKey>.unmodifiable([otp, legacy, seed]);
 
   /// Select by presence, independently of which widgets are mounted.
-  static KdbxKey? preferredField(KdbxEntry entry) =>
-      fields.where((key) => entry.getString(key) != null).firstOrNull;
+  static KdbxKey? preferredField(KdbxFieldReader getString) =>
+      fields.where((key) => getString(key) != null).firstOrNull;
 
   /// Returns null if the entry has no TOTP field.
   static OtpAuth? read(KdbxEntry entry) {
-    final key = preferredField(entry);
-    return key == null ? null : readField(entry, key);
+    final key = preferredField(entry.getString);
+    return key == null ? null : readField(entry.getString, key);
   }
 
   /// Reads exactly the field being displayed, even if a higher priority
   /// field is present on the same entry.
-  static OtpAuth readField(KdbxEntry entry, KdbxKey key) {
+  static OtpAuth readField(KdbxFieldReader getString, KdbxKey key) {
     if (!fields.contains(key)) {
       throw const FormatException('Unknown TOTP field');
     }
     return OtpAuth.parse(
-      _text(entry, key) ?? '',
-      readSettings: () => _text(entry, settings),
+      _text(getString(key)) ?? '',
+      readSettings: () => _text(getString(settings)),
     );
   }
 
-  static String? _text(KdbxEntry entry, KdbxKey key) {
+  static String? _text(StringValue? value) {
     try {
-      return entry.getString(key)?.getText();
+      return value?.getText();
     } on FormatException {
       // ProtectedValue may include the original bytes in a UTF-8 error.
       throw const FormatException('Invalid TOTP field encoding');
