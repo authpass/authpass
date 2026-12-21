@@ -37,7 +37,7 @@ Future<void> serve(Socket client) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  var status = '';
+  final String status;
   try {
     final address = groupSocket();
     final path = address.address;
@@ -52,7 +52,10 @@ Future<void> main() async {
     server.listen(serve);
     status = 'S1 listening on $path';
   } catch (error) {
-    status = 'S1 bind failed: $error';
+    // A competing copy must never register its helper against another
+    // Runner's listener. That Runner only trusts its own nested helper.
+    stderr.writeln('S1 bind failed: $error');
+    exit(1);
   }
   stderr.writeln(status);
   runApp(Center(child: Text(status, textDirection: TextDirection.ltr)));

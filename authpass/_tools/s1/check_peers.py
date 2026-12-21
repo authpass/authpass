@@ -74,8 +74,21 @@ def check(out, work):
         "design.codeux.authpass.s1.other", other / "Contents/Info.plist",
     ], check=True)
     sign(other, out / "host.plist")
+    moved = work / "Moved ü.app"
+    subprocess.run(["cp", "-cR", app, moved], check=True)
     log = work / "runner.log"
     with running(app, log):
+        probe(host, "pong")
+        # A second install cannot own the socket or offer to register.
+        folder = work / "S1 Chrome/NativeMessagingHosts"
+        folder.mkdir(parents=True)
+        duplicate = subprocess.run(
+            [moved / "Contents/MacOS/AuthPass", "--restore", folder],
+            capture_output=True, timeout=15,
+        )
+        if (duplicate.returncode != 1 or b"S1 bind failed" not in duplicate.stderr
+                or b"S1 requesting folder access" in duplicate.stderr or any(folder.iterdir())):
+            raise RuntimeError("Competing Runner did not stop before registration")
         probe(host, "pong")
         probe(other, "unavailable")
         probe(copy, "unavailable")
@@ -89,8 +102,6 @@ def check(out, work):
             raise RuntimeError("Expected two launcher rejections in the Runner")
     probe(host, "unavailable")
 
-    moved = work / "Moved ü.app"
-    subprocess.run(["cp", "-cR", app, moved], check=True)
     with running(moved, log):
         probe(moved / HOST, "pong")
     # Keep both the launcher identity and bundle path valid. Change only

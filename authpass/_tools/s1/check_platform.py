@@ -86,3 +86,5 @@ check_signature(host / "MacOS/dartaotruntime", bundle + ".runtime", {
     "com.apple.security.inherit": True,
 })
 check_signature(host / "Frameworks/bridge.dylib", "bridge", {})
+for contents in (app, host):
+    check_signature(contents / "Frameworks/group.dylib", "group", {})
