@@ -415,6 +415,7 @@ you have confirmed the agent sandbox is in place.
 
 ```text
 status:       filled | released | not_filled | unavailable | busy
+              (| ready, for a passkey request, if adopted)
 filled:       field kinds written, e.g. ["totp"]
 valid_until:  for a filled or released TOTP code
 code:         only with status released (direct release, P21)
