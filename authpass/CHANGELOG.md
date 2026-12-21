@@ -4,6 +4,14 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
+## 1.9.14
+
+* [android] AutoFill checks which app or browser is requesting a password and asks before filling an unverified destination.
+* Discard entry edits without changing the saved entry. Renaming a protected field keeps its value hidden.
+* Refresh cached vaults without losing drafts. If an entry is deleted elsewhere, you can still copy your edits.
+* Fix password generator character selection and copying one-time codes after editing an entry.
+* [macos] Requires macOS 13 Ventura or later on Intel and Apple silicon.
+
 ## 1.9.13
 
 * Safer local saves and cloud sync, including recovery from interrupted writes.
