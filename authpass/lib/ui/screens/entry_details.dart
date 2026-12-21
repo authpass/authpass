@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/barcodescan_screen.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
@@ -88,8 +89,21 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   @override
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
   final entryDetailsKey = GlobalKey<_EntryDetailsState>();
+  late final _fields = EntryFieldDraft(widget.entry, onChanged: _markEdited);
   EntryViewModel? entryViewModel;
   KdbxBloc? _kdbxBloc;
+
+  void _markEdited() {
+    if (!isFormDirty) {
+      setState(() => isFormDirty = true);
+    }
+  }
+
+  @override
+  void saveForm(FormState form) {
+    super.saveForm(form);
+    _fields.commit();
+  }
 
   /// Deliberately held here rather than in [StreamSubscriberMixin]'s bag.
   ///
@@ -310,14 +324,11 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
         },
         child: Form(
           key: formKey,
-          onChanged: () {
-            if (!isFormDirty) {
-              setState(() => isFormDirty = true);
-            }
-          },
+          onChanged: _markEdited,
           child: EntryDetails(
             key: entryDetailsKey,
             entry: vm,
+            fields: _fields,
             onSavedPressed: !isDirty && !entry.isDirty ? null : saveCallback,
           ),
         ),
@@ -366,6 +377,9 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
   }
 
   @protected
+  void saveForm(FormState form) => form.save();
+
+  @protected
   VoidCallback? get saveCallback => asyncTaskCallback(() async {
     final loc = AppLocalizations.of(context);
     final form = formKey.currentState;
@@ -373,7 +387,7 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
       return;
     }
     if (form.validate()) {
-      form.save();
+      saveForm(form);
       setState(() => isFormDirty = false);
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
       if (kdbxBloc.fileForKdbxFile(file).fileSource.supportsWrite) {
@@ -419,18 +433,19 @@ class EntryDetails extends StatefulWidget {
   const EntryDetails({
     super.key,
     required this.entry,
+    required this.fields,
     required this.onSavedPressed,
   });
 
   final EntryViewModel entry;
+  final EntryFieldDraft fields;
   final VoidCallback? onSavedPressed;
 
   @override
   _EntryDetailsState createState() => _EntryDetailsState();
 }
 
-class _EntryDetailsState extends State<EntryDetails>
-    with StreamSubscriberMixin {
+class _EntryDetailsState extends State<EntryDetails> {
   List<Tuple3<GlobalKey<_EntryFieldState>, KdbxKey, CommonField?>>? _fieldKeys;
 
   /// Unsaved edits of hidden protected fields, shared with the fields.
@@ -555,8 +570,7 @@ class _EntryDetailsState extends State<EntryDetails>
       }
     }
     final loc = AppLocalizations.of(context);
-    final entry = widget.entry.entry;
-    final value = entry.getString(commonField.key);
+    final value = widget.fields.getString(commonField.key);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     if (value == null || value.getText() == null) {
       return false;
@@ -573,15 +587,15 @@ class _EntryDetailsState extends State<EntryDetails>
   }
 
   void _initFields(CommonFields commonFields) {
-    final entry = widget.entry.entry;
-    final nonCommonKeys = entry.stringEntries.where(
-      (str) => !commonFields.isCommon(str.key),
+    final fields = widget.fields;
+    final nonCommonKeys = fields.keys.where(
+      (key) => !commonFields.isCommon(key),
     );
     final oldKeys = _fieldKeys == null
         ? <KdbxKey, GlobalKey<_EntryFieldState>>{}
         : Map.fromEntries(_fieldKeys!.map((e) => MapEntry(e.item2, e.item1)));
     _fieldKeys = commonFields.fields
-        .where((f) => f.showByDefault || entry.getString(f.key) != null)
+        .where((f) => f.showByDefault || fields.getString(f.key) != null)
         .map(
           (f) => Tuple3<GlobalKey<_EntryFieldState>, KdbxKey, CommonField?>(
             oldKeys[f.key] ??
@@ -592,22 +606,15 @@ class _EntryDetailsState extends State<EntryDetails>
         )
         .followedBy(
           nonCommonKeys.map(
-            (f) => Tuple3(
-              oldKeys[f.key] ??
-                  GlobalKey<_EntryFieldState>(debugLabel: f.key.toString()),
-              f.key,
+            (key) => Tuple3(
+              oldKeys[key] ??
+                  GlobalKey<_EntryFieldState>(debugLabel: key.toString()),
+              key,
               null,
             ),
           ),
         )
         .toList();
-    _logger.fine('Listing on changes for ${widget.entry.label}');
-    handleSubscription(
-      entry.changes.listen((event) {
-        _logger.fine('Widget entry changed.');
-        setState(() {});
-      }),
-    );
   }
 
   /// Gives the fields of [keys] a new state, because the value at each of
@@ -630,7 +637,6 @@ class _EntryDetailsState extends State<EntryDetails>
     super.didChangeDependencies();
     _logger.info('_EntryDetailsState.didChangeDependencies');
     if (_fieldKeys == null) {
-      subscriptions.cancelSubscriptions();
       _initFields(Provider.of<CommonFields>(context));
       _initShortcutListener(
         Provider.of<KeyboardShortcutEvents>(context),
@@ -735,7 +741,7 @@ class _EntryDetailsState extends State<EntryDetails>
                           ? FieldType.otp
                           : FieldType.string,
                       key: f.item1,
-                      entry: entry,
+                      entry: widget.fields,
                       fieldKey: f.item2,
                       commonField: f.item3,
                       pendingEdits: _pendingEdits,
@@ -750,13 +756,22 @@ class _EntryDetailsState extends State<EntryDetails>
                   final cf = commonFields[key];
                   if (cf == commonFields.otp) {
                     final secret = await _askForTotpSecret(context);
-                    if (secret == null) {
+                    if (!mounted || secret == null) {
                       return;
                     }
-                    _logger.finer('Got otp auth: $secret');
-                    commonFields.setTotp(entry, secret.toUri().toString());
+                    commonFields.setTotp(
+                      widget.fields,
+                      secret.toUri().toString(),
+                    );
                   } else {
-                    entry.setString(
+                    if (widget.fields.getString(key) != null ||
+                        _pendingEdits.containsKey(key) ||
+                        (cf != null &&
+                            _fieldStateFor(cf)?._unsavedEdit != null)) {
+                      context.showSnackBar(loc.entryFieldNameInUse);
+                      return;
+                    }
+                    widget.fields.setString(
                       key,
                       cf?.protect == true
                           ? ProtectedValue.fromString(CharConstants.empty)
@@ -767,10 +782,7 @@ class _EntryDetailsState extends State<EntryDetails>
                     context,
                     listen: false,
                   ).events.trackAddField(key: key.key);
-                  _initFields(
-                    Provider.of<CommonFields>(context, listen: false),
-                  );
-                  setState(() {});
+                  _rebuildFields({key});
                 },
               ),
               const Divider(),
@@ -1327,7 +1339,7 @@ class EntryField extends StatefulWidget {
   });
 
   final FieldType fieldType;
-  final KdbxEntry entry;
+  final EntryFieldDraft entry;
   final KdbxKey fieldKey;
   final CommonField? commonField;
 
@@ -1381,9 +1393,14 @@ class _EntryFieldState extends State<EntryField>
 
   IntentActionRegistration? _keyboardRegistration;
 
+  // Compare the controller with what it was given. A change to the live
+  // entry while this screen is open is not an edit made by this form.
+  StringValue? _textSource;
+
   StringValue? get _fieldValue => widget.entry.getString(widget.fieldKey);
 
   set _fieldValue(StringValue? value) {
+    _textSource = value;
     widget.entry.setString(widget.fieldKey, value);
   }
 
@@ -1423,9 +1440,7 @@ class _EntryFieldState extends State<EntryField>
     if (_showsObscuredEditor) {
       return _pendingText;
     }
-    final stored =
-        widget.entry.getString(widget.fieldKey)?.getText() ??
-        CharConstants.empty;
+    final stored = _textSource?.getText() ?? CharConstants.empty;
     return _controller.text == stored ? null : _controller.text;
   }
 
@@ -1446,6 +1461,7 @@ class _EntryFieldState extends State<EntryField>
   /// A pending edit is kept while the field is obscured, otherwise it moves
   /// into the text field, which is then the source of the edit.
   void _initController() {
+    _textSource = _fieldValue;
     if (_fieldValue is ProtectedValue || widget.commonField?.protect == true) {
       _isValueObscured = true;
       _controller = TextEditingController();
@@ -1480,9 +1496,7 @@ class _EntryFieldState extends State<EntryField>
     );
     if (!_focusNode.hasFocus) {
       setState(() {
-        final stored =
-            widget.entry.getString(widget.fieldKey)?.getText() ??
-            CharConstants.empty;
+        final stored = _textSource?.getText() ?? CharConstants.empty;
         _pendingText = _controller.text == stored ? null : _controller.text;
         _isValueObscured = true;
         _logger.finer('${widget.fieldKey} _isProtected= $_isValueObscured');
@@ -1583,7 +1597,7 @@ class _EntryFieldState extends State<EntryField>
     }
     final field = _commonFields[key];
     if (field == null || !field.showByDefault) {
-      return widget.entry.stringEntries.any((e) => e.key == key);
+      return widget.entry.getString(key) != null;
     }
     // A default field is reusable only when both the stored value and
     // its editor are empty. Clearing the editor is still an unsaved edit.
@@ -1697,7 +1711,7 @@ class _EntryFieldState extends State<EntryField>
         } else {
           await asyncRunTask(() async {
             final address = await bloc.createMailbox(
-              entryUuid: widget.entry.uuid.uuid,
+              entryUuid: widget.entry.entryUuid,
             );
             setState(() {
               _pendingText = null;
@@ -1876,14 +1890,13 @@ class _EntryFieldState extends State<EntryField>
 
   Widget _buildObscuredEntryFieldEditor() {
     return FormField<String>(
-      // Writes the pending value, when the form is saved.
-      onSaved: (_) => _commitPendingValue(),
+      onSaved: (_) => _saveEdit(),
       builder: (_) => _buildObscuredEntryFieldEditorContent(),
     );
   }
 
-  void _commitPendingValue() {
-    final pending = _pendingText;
+  void _saveEdit() {
+    final pending = _unsavedEdit;
     if (pending != null) {
       _fieldValue = _isProtected
           ? ProtectedValue.fromString(pending)
@@ -1920,17 +1933,7 @@ class _EntryFieldState extends State<EntryField>
 
   Widget _buildStringEntryFieldEditor() {
     return StringEntryFieldEditor(
-      onSaved: (value) {
-        if (value == null) {
-          _fieldValue = null;
-        } else {
-          final newValue = _isProtected
-              ? ProtectedValue.fromString(value)
-              : PlainValue(value);
-          _fieldValue = newValue;
-          _pendingText = null;
-        }
-      },
+      onSaved: (_) => _saveEdit(),
       fieldKey: widget.fieldKey,
       commonField: widget.commonField,
       controller: _controller,
@@ -2009,7 +2012,9 @@ class _OtpEntryFieldState extends _EntryFieldState {
     try {
       final binarySecret = base32Decode(value);
       final settings =
-          _commonFields.otpAuthCompat1Settings.stringValue(widget.entry) ??
+          widget.entry
+              .getString(_commonFields.otpAuthCompat1Settings.key)
+              ?.getText() ??
           CharConstants.empty;
       final settingsOptions = settings.isEmpty
           ? <String>[]
