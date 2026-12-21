@@ -2,7 +2,50 @@
 
 Proposal for the [Galaxy A54 findings](android-usability.md). The first
 milestone is a repeat login while the main AuthPass app still has the
-vault open. No product changes have been made.
+vault open. The phase 1 experiment is separate from the product.
+
+## Phase 1 device evidence
+
+**The paused engine answered real autofill requests. One Chrome request
+missed the deadline.** Proceed with the live channel prototype, keep a
+bounded fallback and investigate first-request latency before rollout.
+The all-requests success criterion remains open.
+
+On the A54 described in the [baseline](android-usability.md), a local
+`playstoredev` debug build substituted a no-fill service. It checked the
+client package, sent a sequence number to the launcher's existing Dart
+isolate and finished with an empty response. Success required the same
+engine registration, the echoed number, Flutter reporting `paused` and
+the current bloc still reporting an open vault. The four-entry test vault
+remained open throughout the two steady runs. No extra launcher or picker
+engine attached during those runs.
+
+| Steady background run | Paused replies | Median | p95 | Max |
+| --- | ---: | ---: | ---: | ---: |
+| Native login, fresh activity within the fixture task | 30/30 | 6.0 ms | 22.5 ms | 48.9 ms |
+| Chrome, fresh local login page per focus | 30/30 | 8.6 ms | 17.2 ms | 26.5 ms |
+
+These are elapsed times from service callback entry through the reply
+check. They include no ranking, rendering, credential retrieval or fill.
+The first Chrome request after switching providers timed out, recorded
+at 358 ms against a 300 ms budget. Three additional Chrome requests after
+roughly 25, 30 and 65 seconds idle succeeded in 27, 37 and 19 ms.
+Overall Chrome returned **33/34** eligible replies. Neither client had a
+cancellation or missing owner in the measured runs. No cause was isolated
+for the timeout. The experiment intentionally kept pinging beyond the
+proposed reuse window to measure liveness.
+
+In a separate native control, restarting the entire fixture task between
+trials gave 30/30 replies in a lifecycle state other than `paused`. These
+are excluded from the steady runs. Test quick app switches explicitly.
+Opening the fixture before unlock and again after closing the vault
+returned `closed`. After force-stopping the isolated app, Android recreated
+the service without a Flutter owner and the request returned `absent`.
+Relaunching and unlocking restored replies. The first was transitional
+and the next was paused. Screen-off revoked the registration's open flag.
+The phone remained locked, so the first request after unlocking the
+device was not tested. Restoring the original provider settings and
+removing the test packages required no device unlock.
 
 ## What the user sees
 
@@ -150,6 +193,11 @@ untrusted, compare the supplied structure to the original request and
 reject missing or conflicting scope. Never obtain a vault ID, destination
 or approval from an intent. Keep the existing immutable fallback isolated.
 
+Protect the selection and search windows before drawing any content.
+Honor the app's secure-window preference, defaulting to protected until
+known. Dismiss and clear results on lock, expiry or revocation, including
+while the sheet is already visible. Test screenshots and Recents.
+
 For exact HTTPS the native activity can return immediately after the final
 check. For native apps show the requester, saved destination and **Share
 once**. Recheck after the dialog. Cancel, Back, process death, stale state
@@ -181,6 +229,12 @@ account's result on a fresh form.
 The initial no-second-engine guarantee covers live-vault matches and
 search. With no usable session, retain the current private Flutter picker
 only after an explicit tap. That fallback can create another engine.
+Before rollout on API 31+, put this picker behind a generic authenticated
+dataset as well. The pinned plugin currently returns a populated
+`FillResponse` with a username-based ID. Replace that result with one
+ephemeral dataset and an opaque ID. Require fresh authorization after
+lock for both flows. Test clearing and refocusing after each. Document
+the legacy caching limitation on older devices.
 Separately test Quick Unlock, sole-vault preselection and returning a
 fresh [FillResponse after unlock](https://developer.android.com/reference/android/service/autofill/FillResponse.Builder).
 Keep the existing picker until a session can survive the unlock activity
@@ -188,20 +242,24 @@ finishing. A cold process has no Dart vault to reuse.
 
 ## Delivery order and acceptance
 
-1. **Prove the bridge on the A54.** Behind a development flag, add the
-   minimal plugin delegate and ping the launcher isolate from the service
-   without sending vault data. Verify the reply came from the same
+1. **Prove the bridge on the A54.** Behind a development flag, substitute
+   a test-only Android autofill service. Skip the plugin's request logger
+   and parser entirely. Ping the launcher isolate without form data and
+   return no dataset. Verify the reply came from the same
    registration that reported the open vault. Background
    AuthPass, focus the synthetic native form and Chrome, then repeat after
-   screen lock, process death and engine recreation. Record aggregate
-   latency, owner generation and engine creation count. If the paused
+   screen lock, process death and engine recreation. Count requests,
+   cancellations, timeouts, missing owners and successful same-owner
+   paused replies per client. Record engine attachments. Require all
+   uncancelled warm requests to succeed. Separate negative controls and
+   measure ping latency independently of eventual popup latency. If the paused
    engine cannot meet the budget, keep the generic action and investigate
    delivery before proceeding. Never silently prewarm.
 2. **Make the existing flow reliable.** Fix the Material test-host mismatch,
    reproduce consent with the real app host, and test the shared field plan
    and release policy before returning credentials. Ensure legacy fallback
    still works with the new feature off.
-3. **Show rows without secrets.** Extend the delegate with Dart queries,
+3. **Show rows without secrets.** Add the plugin delegate with Dart queries,
    dropdown and per-row native activity. Test with synthetic labels and a
    fake resolver. Cover two simultaneous requests, reversed replies,
    cross-row substitution, cancellation, timeout, detach and rotation.
