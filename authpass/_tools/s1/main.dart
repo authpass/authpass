@@ -11,11 +11,22 @@ late final RandomAccessFile _lock;
 
 Future<void> serve(Socket client) async {
   try {
-    final request = await client.first.timeout(const Duration(seconds: 2));
-    if (request.length == 1 && request.single == 1) {
-      client.add([2]);
-      await client.flush();
-      stderr.writeln('S1 app pid=$pid pong');
+    if (!trustedPeer(client, runtime: false)) {
+      return;
+    }
+    client.add([0]);
+    await client.flush();
+    // The launcher connects before Dart validates Chrome's input. EOF is
+    // normal when that input is invalid or Chrome disconnects.
+    await for (final request in client.timeout(const Duration(seconds: 4))) {
+      if (request.length == 1 &&
+          request.single == 1 &&
+          trustedPeer(client, runtime: true)) {
+        client.add([2]);
+        await client.flush();
+        stderr.writeln('S1 app pid=$pid pong');
+      }
+      return;
     }
   } on Exception catch (error) {
     stderr.writeln('S1 client: $error');

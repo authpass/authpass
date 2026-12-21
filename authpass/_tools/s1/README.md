@@ -1,15 +1,45 @@
 # S1 · macOS native messaging
 
-**Local connectivity passed on 2026-12-21. Distribution remains unverified.**
-Chrome for Testing launched a separately sandboxed, hardened, Developer ID
-signed helper. Its Dart AOT code reached a running sandboxed Flutter Runner
-through a Unix socket in an App Group. The extension received `pong`.
+**Local Release test, 2026-12-21.** Xcode exported a timestamped Developer ID
+app and a signed Mac App Store package from one test archive. With separate
+test containers, both channels registered the embedded helper through a
+folder grant and returned `pong` to Chrome for Testing in Default and
+Profile 1. See [Release boundary](#release-boundary) for the channel
+switching problem and remaining distribution checks.
 
 This is a stand-alone build of AuthPass's macOS AppDelegate, MainFlutterWindow
 and MainMenu with a test-only Flutter entry point and installer in place of
 plugin registration. No production target imports it. It has no vault, keys,
-network listener, pairing or authentication. Anyone able to launch the helper
-can supply the extension origin. Never send secrets over this protocol.
+network listener or pairing. The Runner checks the identity of its helper.
+Anyone able to launch the genuine helper can still supply the extension
+origin. Never send secrets over this protocol.
+
+## Socket peer check
+
+The launcher opens the App Group socket before replacing itself with the
+bundled Dart runtime. The Runner gets the peer's audit token directly from
+the accepted socket using Darwin's
+[`LOCAL_PEERTOKEN`](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/un.h)
+and passes it to Security.framework as
+[`kSecGuestAttributeAudit`](https://developer.apple.com/documentation/security/ksecguestattributeaudit).
+It checks the Apple signing anchor, team, launcher identifier and bundle
+location. Only then does it send a zero byte allowing the launcher to
+continue. The launcher passes the connected descriptor through `exec`.
+After the AOT program writes its ping, the Runner repeats the check for
+the runtime identifier and executable location before replying.
+
+The signed tests cover an unrelated same-team group member, a copy of the
+genuine helper outside the app, and two otherwise valid nested helpers
+with changed launcher or runtime identifiers. A failure to look up a peer
+also closes the connection. In the two identifier tests the Runner must
+specifically report a failed signature requirement. A failed connection
+alone cannot pass them.
+
+This proves only the Runner's side of the S1 ping. It does not authenticate
+the server to the helper, verify Chrome as parent (P24), authenticate a
+browser profile, or bind a fill request to its initiating document. The
+signed socket still carries only a one-byte ping and reply after the
+handshake. The [synthetic chooser](../chrome_fill/README.md) is separate.
 
 ## Support decision
 
@@ -43,7 +73,7 @@ in separate negative tests. The table describes build compatibility.
 **Execution was tested on macOS 27.0.1 only.** Repeat the browser tests on
 macOS 15 and 26 before release.
 
-## What worked
+## Earlier connectivity results
 
 - macOS 27.0.1 (26A434), arm64, Flutter 3.50.3 / Dart 3.14.3 (the repo
   pins Flutter 3.50.0), Chrome for Testing 159.0.8154.112 headless. The Runner
@@ -141,9 +171,10 @@ out='/absolute/path/to/session-scratch'
 export S1_SIGN='Developer ID Application: … (64ZPC769JY)'
 curl -fsSL https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/mac-arm64/chrome-mac-arm64.zip -o "$out/chrome.zip"
 ditto -x -k "$out/chrome.zip" "$out"
-bash _tools/s1/build.sh "$out" >"$out/build.log" 2>&1
+bash _tools/s1/build.sh "$out" --fresh-direct >"$out/build.log" 2>&1
 cat "$out/build.log"
 (cd _tools/s1 && dart format --output=none --set-exit-if-changed bridge.dart group.dart main.dart && dart analyze)
+python3 _tools/s1/check_peers.py "$out" >"$out/peers.log" 2>&1
 
 folder="$out/S1 Chrome/NativeMessagingHosts"
 app="$out/S1 Test/AuthPass.app"
@@ -160,7 +191,7 @@ from the expected ID and terminates that browser. Each run prints its log path.
 ```bash
 cat "$out/runner.log" "$folder/app.authpass.s1.json"
 bash _tools/s1/chrome.sh "$out" pong
-bash _tools/s1/chrome.sh "$out" pong
+bash _tools/s1/chrome.sh "$out" pong 'Profile 1'
 host="$app/Contents/Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge"
 origin=chrome-extension://hemoldkfafeobimnghkipdlfgbkpnpcj/
 printf '\006\000\000\000"ping"' | "$host" "$origin" | xxd
@@ -171,7 +202,7 @@ wait "$pid" || true
 bash _tools/s1/chrome.sh "$out" unavailable
 mv "$out/S1 Test" "$out/S1 Dart ü"
 bash _tools/s1/chrome.sh "$out" 'Specified native messaging host not found.'
-"$out/S1 Dart ü/AuthPass.app/Contents/MacOS/AuthPass" --restore >"$out/moved.log" 2>&1 &
+"$out/S1 Dart ü/AuthPass.app/Contents/MacOS/AuthPass" --restore "$folder" >"$out/moved.log" 2>&1 &
 pid=$!
 ```
 
@@ -179,11 +210,51 @@ After `installed` appears in `moved.log`, inspect the new manifest and run
 `bash _tools/s1/chrome.sh "$out" pong` again. Stop the fixture with
 `kill -TERM "$pid"`. The profile and binaries stay in scratch. macOS retains
 the test app containers, bookmark and group directory across runs.
-Use `--install` again for a new scratch folder or stale grant.
+`--restore` scopes bookmark lookup to the expected test folder and asks
+again on missing, stale, moved or unwritable grants. To test a moved grant,
+rename the test folder with Chrome closed, create an empty replacement
+at the original location, and run `--restore "$folder"` again. Cancel the
+picker and verify neither directory changed. Restore the original folder
+and move the app back to `S1 Test` before archiving.
+
+## Local Xcode export
+
+`archive.sh` uses a scratch copy of the committed macOS project. It needs
+CocoaPods and Ruby's `xcodeproj`. It substitutes the fixture registrant,
+removes production URL schemes and uses S1 entitlements, the test bundle
+ID and the integration's 15.0 / arm64 target. Xcode embeds the signed
+helper and group library in copy phases before signing the Runner.
+Run from `authpass/` with the same `S1_SIGN` and absolute `out`.
+
+```bash
+work="$out/archive"
+bash _tools/s1/archive.sh "$out" "$work" >"$out/archive.log" 2>&1
+bash _tools/s1/export.sh "$work" developer-id >"$out/direct.log" 2>&1
+./_tools/ship.sh keychain exec --profile macos_appstore -- \
+  bash authpass/_tools/s1/export.sh "$work" app-store-connect >"$out/store.log" 2>&1
+```
+
+Both exports are local. Only the Store command needs the repository's
+temporary distribution and installer signing identities. The scripts use
+manual signing without production profile mappings, uploading, notarizing
+or installing. They verify the signed binaries, identifiers, sandbox
+entitlements, deployment targets and architectures after export. The
+Developer ID export also requires timestamps.
+
+For the direct test, run `$work/developer-id/AuthPass.app/Contents/MacOS/AuthPass`
+with `--restore "$folder"`, verify the manifest path and repeat both Chrome
+checks. For a fresh Store test, use a separate output directory, build
+with `--fresh-store`, archive it and export the Store package **before
+running any Developer ID fixture with those identifiers**. The signed
+payload is in
+`$work/app-store-connect/expanded/design.codeux.authpass.s1.store.pkg/Payload/AuthPass.app`.
+Use the install and Chrome checks above with this app. The two build flags
+select fixed test identities and groups. Neither clears existing app data.
+Omitting both selects the original S1 identifier.
 
 ## Mac App Store assessment
 
-Keep the separate signed AOT library for the next archive test. Apple
+The archive uses the separate signed AOT library. Apple
 [documents embedded command-line tools](https://developer.apple.com/documentation/xcode/embedding-a-helper-tool-in-a-sandboxed-app).
 I found no blanket prohibition on bundling an AOT runtime in
 [App Review Guidelines 2.4.5 and 2.5.2](https://developer.apple.com/app-store/review/guidelines/#hardware-compatibility).
@@ -201,36 +272,41 @@ currently installs and repairs the test registration only.
 
 ## Release boundary
 
-The next test is a real Runner archive containing this nested helper. Verify
-both exports **after** re-signing, including team, sandbox, group, runtime
-inheritance, signed snapshot and the helper path. Check the helper's arm64
-slice and minimum OS independently of the production Runner. The fixture
-checker assumes an arm64-only outer app. Repeat in an isolated standard Chrome profile
-with the intended extension installation method. This ran unpacked in
+The Xcode tests used the Runner Release configuration and a synthetic Dart
+entry point without production keychain groups. Repeat with production
+profiles and the intended extension installation method. This ran unpacked in
 [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/)
 with a custom user-data directory. See Chrome's
 [native messaging rules](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
 
-- **Direct download.** This local signature used no timestamp or provisioning
-  profile. The production keychain groups require a Developer ID profile.
-  Verify the exported, timestamped and notarized app under Gatekeeper after
-  installation at its final location. Moving the app requires manifest repair.
-- **Mac App Store.** No Apple Distribution identity was available in the
-  active signing context. The existing manual export options for both
-  channels map only the production Runner. Check the nested identifier,
-  entitlements and profile coverage in each channel. Store packaging, review
-  and permission to install a browser manifest remain untested.
-  This spike used a team-prefixed macOS group without changing the developer
-  account. A registered `group.` identifier would require profile authorization.
-  See [Apple's App Group guidance](https://developer.apple.com/forums/thread/721701).
+- **Registration.** A real picker grant, replacement at the same path,
+  bookmark repair after relocation, and a new profile passed. A moved
+  folder caused a fresh prompt without a write. Explicit revocation via
+  macOS privacy settings is still untested.
+- **Direct download.** The timestamped export restored the existing grant,
+  rewrote the helper path and returned `pong` in both profiles. Gatekeeper
+  after notarization and installation remains untested.
+- **Mac App Store.** The expanded Apple Distribution payload returned
+  `pong` in both profiles using the separate Store test IDs. After an
+  initial test with a supplied manifest, the Store app wrote its own
+  through the picker. Both profiles passed again. After restart the app
+  restored the grant without prompting and Profile 1 passed. App Review
+  and installation through the Store remain open.
+- **Changing channels.** Running the Store payload against the original
+  Developer ID test containers stalled in `_libsecinit_appsandbox` before
+  Flutter started. Subsequent Developer ID startup also timed out on
+  those IDs. Separate test containers isolate fresh installation. Test
+  migration explicitly before relying on shared identifiers. Apple
+  [describes container permission prompts](https://developer.apple.com/documentation/security/accessing-files-from-the-macos-app-sandbox)
+  when signing requirements differ. The exact cause here remains open.
 
 ## Other desktop platforms
 
 The Chrome extension and framing can be shared. Neither port needs a TCP
 listener. The macOS 15 and Apple Silicon decision applies only to macOS.
 
-- **Linux.** A separate offline Linux arm64 Docker smoke test compiled
-  `bridge.dart` unchanged with `dart compile exe` and a test socket locator
+- **Linux.** An earlier offline Linux arm64 Docker smoke test compiled
+  the pre-handshake `bridge.dart` with `dart compile exe` and a test socket locator
   under [XDG_RUNTIME_DIR](https://specifications.freedesktop.org/basedir/latest/).
   Framed pipes and a test server produced `unavailable`, `pong`, `pong`,
   `unavailable` across startup, restart and shutdown. Linux Chrome discovery

@@ -16,7 +16,7 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
         do {
             try install()
         } catch {
-            NSLog("S1 installer failed: %@", String(describing: error))
+            NSLog("S1 installer failed (%ld)", (error as NSError).code)
         }
         result(nil)
     }
@@ -24,45 +24,57 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
 
 private func install() throws {
     let args = CommandLine.arguments
-    let defaults = UserDefaults.standard
-    let key = "S1Folder"
-    let bookmark: Data
-    if let index = args.firstIndex(of: "--install"), index + 1 < args.count {
-        let expected = URL(fileURLWithPath: args[index + 1], isDirectory: true)
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.directoryURL = expected
-        panel.message = "Select the S1 Chrome test profile’s NativeMessagingHosts folder"
-        NSApp.activate(ignoringOtherApps: true)
-        guard panel.runModal() == .OK, let url = panel.url,
-              url.standardizedFileURL.path == expected.standardizedFileURL.path,
-              url.lastPathComponent == "NativeMessagingHosts",
-              url.deletingLastPathComponent().lastPathComponent == "S1 Chrome" else {
-            NSLog("S1 cancelled or unexpected folder")
-            return
-        }
-        bookmark = try url.bookmarkData(options: .withSecurityScope)
-    } else if args.contains("--restore"), let data = defaults.data(forKey: key) {
-        bookmark = data
-    } else {
+    guard let index = args.firstIndex(where: { $0 == "--install" || $0 == "--restore" }),
+          index + 1 < args.count, args[index + 1].hasPrefix("/") else { return }
+    let expected = URL(fileURLWithPath: args[index + 1], isDirectory: true).standardizedFileURL
+    guard expected.lastPathComponent == "NativeMessagingHosts",
+          expected.deletingLastPathComponent().lastPathComponent == "S1 Chrome" else {
+        NSLog("S1 unexpected folder")
         return
     }
-
-    var stale = false
-    let folder = try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
-                         relativeTo: nil, bookmarkDataIsStale: &stale)
-    guard !stale, folder.startAccessingSecurityScopedResource() else {
-        NSLog("S1 folder grant expired, run --install again")
-        return
-    }
-    defer { folder.stopAccessingSecurityScopedResource() }
     let helper = Bundle.main.bundleURL.appendingPathComponent(
         "Contents/Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge")
     guard FileManager.default.isExecutableFile(atPath: helper.path) else {
         NSLog("S1 missing helper")
         return
     }
+    let defaults = UserDefaults.standard
+    let key = "S1Folder:" + expected.path
+    if args[index] == "--restore", let bookmark = defaults.data(forKey: key) {
+        do {
+            try register(bookmark, expected: expected, helper: helper)
+            return
+        } catch {
+            NSLog("S1 folder access needs renewal (%ld)", (error as NSError).code)
+        }
+    }
+
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.directoryURL = expected
+    panel.message = "Select the S1 Chrome test profile’s NativeMessagingHosts folder"
+    NSApp.activate(ignoringOtherApps: true)
+    NSLog("S1 requesting folder access")
+    guard panel.runModal() == .OK, let url = panel.url,
+          url.standardizedFileURL.path == expected.path else {
+        NSLog("S1 cancelled or unexpected folder")
+        return
+    }
+    let bookmark = try url.bookmarkData(options: .withSecurityScope)
+    try register(bookmark, expected: expected, helper: helper)
+    defaults.set(bookmark, forKey: key)
+}
+
+private func register(_ bookmark: Data, expected: URL, helper: URL) throws {
+    var stale = false
+    let folder = try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
+                         relativeTo: nil, bookmarkDataIsStale: &stale)
+    guard !stale, folder.standardizedFileURL.path == expected.path,
+          folder.startAccessingSecurityScopedResource() else {
+        throw CocoaError(.fileWriteNoPermission)
+    }
+    defer { folder.stopAccessingSecurityScopedResource() }
     let host = "app.authpass.s1"
     let manifest: [String: Any] = [
         "name": host, "description": "AuthPass S1 ping", "type": "stdio",
@@ -71,6 +83,5 @@ private func install() throws {
     ]
     let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted])
     try data.write(to: folder.appendingPathComponent(host + ".json"), options: .atomic)
-    defaults.set(bookmark, forKey: key)
     NSLog("S1 installed %@", helper.path)
 }

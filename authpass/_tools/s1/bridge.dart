@@ -30,31 +30,18 @@ Future<bool> readPing() async {
   return false;
 }
 
-Future<String> ping() async {
-  final address = groupSocket();
-  stderr.writeln('S1 bridge pid=$pid connect ${address.address}');
-  final socket = await Socket.connect(address, 0, timeout: deadline);
-  try {
-    socket.add([1]);
-    await socket.flush();
-    final reply = await socket.first.timeout(deadline);
-    return reply.length == 1 && reply.single == 2 ? 'pong' : 'invalid';
-  } finally {
-    socket.destroy();
-  }
-}
-
 Future<void> main(List<String> args) async {
-  if (args.isEmpty || args.first != origin) {
+  if (args.length != 2 || args.first != origin) {
     exit(64);
   }
   var result = 'invalid';
   try {
     if (await readPing().timeout(deadline)) {
-      result = await ping().timeout(deadline);
+      stderr.writeln('S1 bridge pid=$pid');
+      result = pingRunner(int.parse(args.last)) == 2 ? 'pong' : 'unavailable';
     }
-  } catch (error) {
-    stderr.writeln('S1 bridge: $error');
+  } catch (_) {
+    stderr.writeln('S1 bridge unavailable');
     result = 'unavailable';
   }
   stdout.add(frame(result));

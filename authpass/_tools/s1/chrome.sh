@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 out=${1:?pass the same absolute scratch directory as build.sh}
 expect=${2:?expected reply, e.g. pong or unavailable}
+directory=${3:-Default}
+[[ $directory == Default || $directory == "Profile 1" ]]
 profile="$out/S1 Chrome"
 chrome="$out/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
 [[ $out == /* && -f "$profile/NativeMessagingHosts/app.authpass.s1.json" ]]
@@ -10,7 +12,7 @@ log=$(mktemp "$out/chrome-run.XXXXXX")
 echo "$log"
 "$chrome" --headless --no-first-run --no-default-browser-check --use-mock-keychain \
   --disable-background-networking --disable-sync --disable-component-update \
-  --user-data-dir="$profile" --enable-logging=stderr \
+  --user-data-dir="$profile" --profile-directory="$directory" --enable-logging=stderr \
   --disable-extensions-except="$PWD/extension" --load-extension="$PWD/extension" \
   about:blank >"$log" 2>&1 &
 browser=$!
