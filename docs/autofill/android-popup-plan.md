@@ -1,0 +1,280 @@
+# Android autofill from an open AuthPass vault
+
+Proposal for the [Galaxy A54 findings](android-usability.md). The first
+milestone is a repeat login while the main AuthPass app still has the
+vault open. The phase 1 experiment is separate from the product.
+
+## Phase 1 device evidence
+
+**The paused engine answered real autofill requests. One Chrome request
+missed the deadline.** Proceed with the live channel prototype, keep a
+bounded fallback and investigate first-request latency before rollout.
+The all-requests success criterion remains open.
+
+On the A54 described in the [baseline](android-usability.md), a local
+`playstoredev` debug build substituted a no-fill service. It checked the
+client package, sent a sequence number to the launcher's existing Dart
+isolate and finished with an empty response. Success required the same
+engine registration, the echoed number, Flutter reporting `paused` and
+the current bloc still reporting an open vault. The four-entry test vault
+remained open throughout the two steady runs. No extra launcher or picker
+engine attached during those runs.
+
+| Steady background run | Paused replies | Median | p95 | Max |
+| --- | ---: | ---: | ---: | ---: |
+| Native login, fresh activity within the fixture task | 30/30 | 6.0 ms | 22.5 ms | 48.9 ms |
+| Chrome, fresh local login page per focus | 30/30 | 8.6 ms | 17.2 ms | 26.5 ms |
+
+These are elapsed times from service callback entry through the reply
+check. They include no ranking, rendering, credential retrieval or fill.
+The first Chrome request after switching providers timed out, recorded
+at 358 ms against a 300 ms budget. Three additional Chrome requests after
+roughly 25, 30 and 65 seconds idle succeeded in 27, 37 and 19 ms.
+Overall Chrome returned **33/34** eligible replies. Neither client had a
+cancellation or missing owner in the measured runs. No cause was isolated
+for the timeout. The experiment intentionally kept pinging beyond the
+proposed reuse window to measure liveness.
+
+In a separate native control, restarting the entire fixture task between
+trials gave 30/30 replies in a lifecycle state other than `paused`. These
+are excluded from the steady runs. Test quick app switches explicitly.
+Opening the fixture before unlock and again after closing the vault
+returned `closed`. After force-stopping the isolated app, Android recreated
+the service without a Flutter owner and the request returned `absent`.
+Relaunching and unlocking restored replies. The first was transitional
+and the next was paused. Screen-off revoked the registration's open flag.
+The phone remained locked, so the first request after unlocking the
+device was not tested. Restoring the original provider settings and
+removing the test packages required no device unlock.
+
+## What the user sees
+
+| State when the login field gets focus | Android popup | After a tap |
+| --- | --- | --- |
+| Open vault, exact saved HTTPS destination in a verified browser | Up to three matching accounts and Search AuthPass | Recheck and fill without opening the Flutter UI |
+| Open vault, explicit native app link | Matching accounts and Search AuthPass | Confirm the recipient in a small native dialog, then fill |
+| Open vault, no exact match or uncertain destination | Search AuthPass | Search open vaults, review the destination and confirm once |
+| Locked, expired, engine gone or lookup timed out | Unlock or open AuthPass | User-initiated fallback. No names or account count before unlock |
+| Unrelated field or unsafe field assignment | No offer | No credential leaves AuthPass |
+
+Use the system dropdown first. A row shows a short, distinguishable label
+and masked username. Avoid protected titles, full emails, notes and file
+paths. If two rows would look identical, offer the private picker instead.
+Keep an option to hide account previews. Android can retain a presentation
+after a lock, so never promise to retract a label already displayed.
+
+## Reuse the vault through the existing engine
+
+The [service manifest](../../deps/autofill_service/android/src/main/AndroidManifest.xml)
+and [app manifest](../../authpass/android/app/src/main/AndroidManifest.xml)
+declare no separate process. Android normally puts these components in
+[one process](https://developer.android.com/guide/components/processes-and-threads).
+Verify the merged manifest for the shipping flavor. Today the service
+returns a single authentication action. Tapping it launches
+[`AutofillActivity`](../../authpass/android/app/src/main/kotlin/design/codeux/authpass/AutofillActivity.kt),
+which extends `MainActivity` and creates a separate Flutter app with its own
+[`Deps`](../../authpass/lib/bloc/deps.dart) and `KdbxBloc`.
+
+Keep the vault in its owning Dart isolate. Send two short requests through
+its existing binary messenger. The service never attaches a Flutter view,
+borrows the launcher activity, starts an engine, reopens a KDBX file or
+copies an index to disk.
+
+```mermaid
+sequenceDiagram
+  participant OS as Android Autofill
+  participant S as Existing Kotlin service
+  participant D as Main Dart isolate and KdbxBloc
+  participant A as Private native activity
+  OS->>S: FillRequest
+  S->>S: Identify requester, document and login fields
+  S->>D: listMatches(requestId, target, roles)
+  D-->>S: Short-lived handles and safe labels
+  S-->>OS: Authenticated rows with no field values
+  OS->>A: User selects one row
+  A->>A: Validate request and confirm if required
+  A->>D: resolve(requestId, handle, generation)
+  D-->>A: Only the selected values for approved roles
+  A-->>OS: Ephemeral Dataset for the original field IDs
+```
+
+### Engine ownership and lifetime
+
+1. In [MainActivity.java](../../authpass/android/app/src/main/java/design/codeux/authpass/MainActivity.java)
+   register a channel named `app.authpass/autofill_session/v1` in
+   `configureFlutterEngine`. Require the actual launcher class. The existing
+   autofill subclass calls `super` and must never register as the owner.
+   Never authorize by route or incoming extras. Pair registration with
+   [cleanUpFlutterEngine](https://api.flutter.dev/javadoc/io/flutter/embedding/android/FlutterFragmentActivity.html)
+   and engine teardown. Clear only the matching registration. If two
+   launchers compete, decline reuse until ownership is unambiguous.
+2. Use an application-scoped Kotlin registry holding the live channel,
+   registration generation and expiring request records. Keep no Activity
+   reference. Android [unbinds the service after a response](https://developer.android.com/reference/android/service/autofill/AutofillService),
+   so the service instance cannot own outstanding rows. Detach handlers
+   and invalidate handles on teardown. Never extend the engine's lifetime
+   to keep autofill available.
+3. In [main.dart](../../authpass/lib/main.dart) install a Dart
+   `AndroidAutofillSession` with the existing `Deps.kdbxBloc` once the
+   launcher channel is available. Register the handler before announcing
+   readiness. Dispose it with the app. Keep all calls independent of
+   widgets, navigation and frames. Flutter [stops frame callbacks when
+   paused](https://api.flutter.dev/flutter/dart-ui/AppLifecycleState.html).
+   Measure channel responsiveness in that state before building the UI.
+4. On Android invoke the [MethodChannel](https://api.flutter.dev/javadoc/io/flutter/plugin/common/MethodChannel.html)
+   on the main thread asynchronously. Use a proposed 300 ms total offer
+   budget. Race the callback, timeout, detach and `CancellationSignal`
+   through one completion guard. On cancellation drop pending work. On
+   timeout return one generic action, ignore late replies and expire any
+   handles. Never wait synchronously for Dart or trigger an unlock on focus.
+
+### Service integration and matching
+
+- Keep the registered `FlutterMyAutofillService` component and its binding
+  permission so an upgrade preserves Android's provider selection. Starting
+  from pinned plugin `24bf2c5`, add an optional Kotlin delegate interface
+  in the plugin. An AuthPass `Application` implements the provider interface
+  and owns the registry. Discover it via `application` in `onFillRequest`,
+  including cold starts. Other plugin clients retain the default behavior.
+  Update the submodule pin separately. No dependency on the earlier field
+  experiment.
+- Extract requester, signer and web-scope inspection from `AutofillActivity`
+  into a shared Kotlin component. Produce one immutable plan per request
+  with requester, verified claims, form scope and allowed role-to-ID pairs.
+  Use the same plan for offers, confirmation and writes. Initially support
+  unambiguous login pairs and password-only forms. Exclude unrelated email,
+  OTP, registration and ambiguous forms. Remove the plugin's unconditional
+  focused-node username assignment and raw structure/value logging from
+  every path used here, including fallback.
+- Extract the policy in [android_autofill.dart](../../authpass/lib/autofill/android_autofill.dart)
+  from the Flutter dialog. Share ranking and the independent release check
+  between the picker and session. Only offer native matches for explicit
+  `androidapp://` links without web claims. Keep native confirmation.
+  Browser rows require a verified signer, one HTTPS host covering every
+  target and an exact saved destination under the existing policy.
+  Related domains, HTTP, unknown schemes and conflicting claims never
+  qualify for direct release. Android's host information cannot establish
+  a non-default requesting port. Preserve this limitation in tests.
+- Read [KdbxBloc.openedFiles](../../authpass/lib/bloc/kdbx_bloc.dart#L399)
+  at call time. Respect vault exclusions. The current per-vault switch
+  is iOS-only. For the trial, make account previews opt-in on Android.
+  With previews off, offer only Search for a live session. Rank across
+  eligible vaults together. Skip recycled, merge-removed, ambiguous duplicate
+  and incomplete entries. Start with a measured in-memory scan. If needed,
+  maintain a disposable Dart index of destinations and IDs only, invalidated
+  by file replacement and entry changes. No disk, network or key derivation
+  on the suggestion path.
+
+### Selection and release
+
+| Channel operation | Contract |
+| --- | --- |
+| `listMatches` | Receive only normalized target metadata, roles and request ID. Return unavailable, no match or bounded rows with an opaque handle, label and consent requirement. No password reads. |
+| `search` | Only after Search is tapped. A native sheet queries the same session for matching titles and usernames. Keep the destination visible and require confirmation for manual choices. |
+| `resolve` | Accept only a live handle scoped to this request and authorized selection. Recheck the live vault, entry, target, consent and allowed roles before reading the selected fields. Return unavailable on any discrepancy. |
+| `cancel` and `invalidate` | Drop request state or revoke a session generation. Never log channel payloads, query strings or identifiers. |
+
+Keep Android field IDs and request scope in Kotlin. Keep file UUID, live
+file instance identity, entry UUID and revision in Dart. Handles must not
+retain entry or vault objects. Bound the outstanding request count and
+start with a 60-second lifetime measured against elapsed time. An expired
+row returns no data and asks the user to refocus. Bind each attempt to
+one row. Reject replay and concurrent redemption. Allow a retry after Cancel
+only while the original request is valid.
+
+Build a separate [authenticated Dataset](https://developer.android.com/reference/android/service/autofill/Dataset.Builder)
+with null values for each account and Search. Each row has an explicit
+intent for a new non-exported `AutofillSelectionActivity` using a dialog
+theme and no Flutter embedding. Assign distinct [PendingIntent identities](https://developer.android.com/reference/android/app/PendingIntent)
+using an opaque random data URI. Extras alone cannot distinguish rows.
+Android requires mutable authentication intents to supply its arguments.
+Keep the component, action and token fixed. Treat supplied extras as
+untrusted, compare the supplied structure to the original request and
+reject missing or conflicting scope. Never obtain a vault ID, destination
+or approval from an intent. Keep the existing immutable fallback isolated.
+
+Protect the selection and search windows before drawing any content.
+Honor the app's secure-window preference, defaulting to protected until
+known. Dismiss and clear results on lock, expiry or revocation, including
+while the sheet is already visible. Test screenshots and Recents.
+
+For exact HTTPS the native activity can return immediately after the final
+check. For native apps show the requester, saved destination and **Share
+once**. Recheck after the dialog. Cancel, Back, process death, stale state
+or a superseded request must return no values. Return a single populated
+`Dataset` via `EXTRA_AUTHENTICATION_RESULT`. On API 31+ set
+[`EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET`](https://developer.android.com/reference/android/view/autofill/AutofillManager#EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET)
+so Android discards the filled dataset after use. Limit the first rollout
+to API 31+ because older dropdowns can cache the populated replacement.
+
+### Lock and fallback rules
+
+An open file alone is insufficient. Require a live owner, an unlocked
+device and recent authentication in AuthPass. Require preview consent
+for an account list in the popup.
+For the prototype, expire reuse 60 seconds after leaving the foreground.
+Field focus never extends that deadline. Revoke on screen off, device
+lock, explicit vault lock or close, opt-out, engine detach and process
+death. Require a fresh authenticated session after revocation. Check
+elapsed time and device state again immediately before returning values.
+These limits govern autofill only and are proposed defaults.
+
+Advance the generation synchronously when closing or locking files,
+before awaiting storage work. Invalidate affected rows on edit, reload,
+merge or deletion. Observe `openedFilesChanged` and `dirtyObjectsChanged`
+for cleanup, and independently re-read current state on redemption. Reject
+an in-flight result if its generation changed. Never reuse a previous
+account's result on a fresh form.
+
+The initial no-second-engine guarantee covers live-vault matches and
+search. With no usable session, retain the current private Flutter picker
+only after an explicit tap. That fallback can create another engine.
+Before rollout on API 31+, put this picker behind a generic authenticated
+dataset as well. The pinned plugin currently returns a populated
+`FillResponse` with a username-based ID. Replace that result with one
+ephemeral dataset and an opaque ID. Require fresh authorization after
+lock for both flows. Test clearing and refocusing after each. Document
+the legacy caching limitation on older devices.
+Separately test Quick Unlock, sole-vault preselection and returning a
+fresh [FillResponse after unlock](https://developer.android.com/reference/android/service/autofill/FillResponse.Builder).
+Keep the existing picker until a session can survive the unlock activity
+finishing. A cold process has no Dart vault to reuse.
+
+## Delivery order and acceptance
+
+1. **Prove the bridge on the A54.** Behind a development flag, substitute
+   a test-only Android autofill service. Skip the plugin's request logger
+   and parser entirely. Ping the launcher isolate without form data and
+   return no dataset. Verify the reply came from the same
+   registration that reported the open vault. Background
+   AuthPass, focus the synthetic native form and Chrome, then repeat after
+   screen lock, process death and engine recreation. Count requests,
+   cancellations, timeouts, missing owners and successful same-owner
+   paused replies per client. Record engine attachments. Require all
+   uncancelled warm requests to succeed. Separate negative controls and
+   measure ping latency independently of eventual popup latency. If the paused
+   engine cannot meet the budget, keep the generic action and investigate
+   delivery before proceeding. Never silently prewarm.
+2. **Make the existing flow reliable.** Fix the Material test-host mismatch,
+   reproduce consent with the real app host, and test the shared field plan
+   and release policy before returning credentials. Ensure legacy fallback
+   still works with the new feature off.
+3. **Show rows without secrets.** Add the plugin delegate with Dart queries,
+   dropdown and per-row native activity. Test with synthetic labels and a
+   fake resolver. Cover two simultaneous requests, reversed replies,
+   cross-row substitution, cancellation, timeout, detach and rotation.
+4. **Enable selected fills and search.** Exercise actual synthetic values
+   on the A54. Test one, several and zero matches, two vaults, edited and
+   recycled entries, lock between display and tap, and a lock during
+   consent. After a successful fill, clear the fields, lock AuthPass and
+   tap any remaining row. Assert zero filled fields and zero secret reads
+   from the locked vault. Verify all unrelated fields remain unchanged.
+   Test a signed browser on controlled HTTPS separately from localhost HTTP.
+5. **Measure and roll out.** Compare 30 warm requests per client with the
+   baseline using a small vault and a 2,000-entry fixture. Proposed target
+   is p95 below 200 ms from request to response, zero new Flutter engines,
+   zero file chooser visits and zero repeat vault unlocks while eligible.
+   Verify focus, keyboard, Back and another fill after clearing fields.
+   Check API 30 fallback, API 31 and the A54 on API 37 in a release-like
+   build. Keep a feature flag for rollback. Add keyboard inline suggestions,
+   remembered account preferences and username-only forms separately.
