@@ -1,6 +1,7 @@
 # Agent access — reuse for autofill, saving and creating logins
 
-Status: proposal, 2026-12-20. **Awaiting owner review; no code yet.**
+Status: proposal, 2026-12-20; P13–P17 decided 2026-12-21; the passkey
+section awaits owner review. **No code yet.**
 **Not part of the agent-access decision.** Approving design.md and Modes A
 and B does not approve anything here. This doc shows where the same pieces
 lead, and carries its own decisions (P13–P17) and spikes (S7–S9, S14–S16).
@@ -507,8 +508,9 @@ not yet design:
   comes last.
 - **P17. Staged edits at merge. Decided 2026-12-21: shown as a diff.** Plan
   decision 8 changes accordingly: staged edits from the iOS and macOS
-  extensions to existing entries are shown as a diff at merge; new entries
-  and passkeys still import silently.
+  extensions to existing entries, including a passkey added to one, are
+  shown as a diff at merge; new entries, with or without a passkey, still
+  import silently.
 
 ### Platform spikes
 

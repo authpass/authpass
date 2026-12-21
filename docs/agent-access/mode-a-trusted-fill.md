@@ -1,7 +1,7 @@
 # Agent access, Mode A — trusted fill
 
-Status: proposal, 2026-11-21, revised 2026-12-20. **Awaiting owner review; no
-code yet.**
+Status: proposal, 2026-11-21, revised 2026-12-20; owner decisions recorded
+2026-12-21 in design.md. **No code yet.**
 
 This is the preferred mode. Agent identities, policies, standing grants, the
 response contract, the shared threat model and every open question live in

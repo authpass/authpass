@@ -1,6 +1,7 @@
 # Agent access, Mode B — remote TOTP release
 
-Status: proposal, 2026-12-20. **Awaiting owner review; no code yet.**
+Status: proposal, 2026-12-20; owner decisions recorded 2026-12-21 in
+design.md. **No code yet.**
 Shared policy, approval, standing grants and the main threat model are in
 [design.md](design.md). This doc covers only what is specific to Mode B.
 
@@ -189,7 +190,9 @@ the channel, and later its "release" responses. Two rules:
 
    It then matches against the attested **`frameOrigin`**, the frame the code
    will go into, as Mode A does. Without an attestation it matches the claimed
-   origin, marked as claimed (kept by decision, design.md P20).
+   origin, marked as claimed (kept by decision, design.md P20). Only entries
+   on your Mode B list count (design.md, P2); a listed-but-unmatched and an
+   unlisted entry look the same from outside.
    Then comes the prompt (design.md), with a picker when several entries
    match, or a standing grant, for a verified frame origin only.
 

@@ -1,6 +1,7 @@
 # Agent access — design
 
-Status: proposal, 2026-12-20. **Awaiting owner review; no code yet.**
+Status: proposal, 2026-12-20; owner decisions recorded 2026-12-21 (see
+*Open questions*). **No code yet.**
 
 This merges two earlier proposals: the local credential-fill design
 (2026-11-21) and the agent-access approval protocol (2026-12-19). It is the
@@ -209,12 +210,15 @@ cannot downgrade it into the claimed-origin path.
 - **Databases**: a per-database "agent access" opt-in, **off by default** and
   separate from the human AutoFill switch, which defaults on.
 - **Entries**:
-  - *Per-request approval* (both modes): any entry in an opted-in database
-    whose url matches the origin. The prompt is the gate, and no policy record
-    is needed; records exist for standing grants and direct release.
-  - *Standing grants*: an explicit per-entry policy, described below.
-  - In Mode B, per-request approval also needs the entry to be on an explicit
-    per-entry list (decided, P2).
+  - *Per-request approval, Mode A*: any entry in an opted-in database whose
+    url matches the origin. The prompt is the gate, and no policy record is
+    needed.
+  - *Per-request approval, Mode B*: only entries you have put on the Mode B
+    list (P2), because you approve on a phone, away from the page. The list
+    is a policy record per entry. An entry that matches but is not listed
+    gets the same `not_filled`, on the same schedule, as no match at all.
+  - *Standing grants* and *direct release*: an explicit per-entry policy,
+    described below.
   - **Several matching entries** (common on sites where you have more than one
     account): the prompt shows a picker, in both modes and on the phone. The
     agent has no way to name an account; v1 has no account hint, because a
@@ -428,7 +432,8 @@ second challenge).
 To keep an agent from retrying a site into lockout:
 
 - the same TOTP time step is never released twice for one entry;
-- at most three TOTP releases per entry in ten minutes, then a cool-down.
+- at most three TOTP releases per entry in ten minutes, then a cool-down,
+  except inside a workflow approval (P18), whose count replaces this limit.
 
 Past either limit, the answer is `not_filled`, like any other refusal.
 
@@ -479,7 +484,10 @@ The log is itself sensitive: it is a list of the sites and accounts you use.
 - It is excluded from backups, like the rest of the agent-access state.
 - Retention: 90 days by default.
 - Each device's log is a hash chain: every line includes the hash of the one
-  before, so a line deleted or edited afterwards shows up.
+  before, so a line deleted or edited afterwards shows up. The newest hash
+  and the line count are also kept in the keychain (and, with the cloud copy,
+  in every uploaded line), so cutting off the newest lines or deleting the
+  whole file shows up too.
 
 **Copy on AuthPass Cloud** (phase 3, with the relay; P5). An agent that has
 escaped its sandbox could delete or edit the log on your Mac. A copy on the
@@ -490,17 +498,29 @@ server cannot be erased that way:
   device's existing login token; there are no anonymous uploads.
 - Append-only: the API can add lines and list them, never edit or delete
   them. The server rejects a sequence number per device that repeats or
-  skips, so a missing line shows. Only account deletion, which needs an
+  skips, so a missing line shows, and keeps each device's highest sequence
+  number even after the 90-day cleanup. Only account deletion, which needs an
   emailed confirmation link, removes them early; a stolen login token cannot.
+- **Sent before the release.** The line for a request goes to the server
+  before the value is filled or handed over, so an escaped agent cannot edit
+  it locally first. Offline, it is queued and sent later, marked as late.
 - End-to-end encrypted, with a key kept in the KDBX file's custom data: every
-  device that opens the database can read the log, the server cannot, and a
-  line appended with a stolen token but without the key fails to decrypt and
-  shows as tampered.
+  device that opens the database can read the log, the server cannot.
+  Encryption is authenticated, with the device and sequence number bound in,
+  so a line appended with a stolen token, or an old line replayed under a new
+  sequence number, fails to decrypt and shows as tampered. Each line names
+  its key id, and old keys are kept, so changing the key does not make
+  earlier lines unreadable.
+- If a stolen token takes a sequence number first, the device's own append is
+  rejected. The app then lists the lines it did not write, flags them as
+  tampered, notifies you, and appends after them.
 - The server still sees when and how often you use agent access.
 - The same 90-day retention, enforced by the server's hourly cleanup job.
 - Backend fit, checked against authpass-cloud: one table (user, device,
   sequence number, time, ciphertext), two endpoints (append, list since a
-  sequence number) and one migration.
+  sequence number), one migration, and a line in the account-deletion code
+  for the new table. Signing in again creates a new device with its own
+  sequence.
 
 ## Shared threat model
 
@@ -510,6 +530,7 @@ accounts at.
 | Threat | Mode | Defence | Residual |
 |---|---|---|---|
 | Prompt-injected agent asks for a fill on the wrong site | A, B verified | Match on the verified origin; a lookalike matches nothing, so there is no prompt | — |
+| A hijacked agent uses the codes of a workflow approval to confirm a payment or security change | A, B verified (phase 4) | Started on purpose, a counted number of codes, 15 minutes, a notification with Stop for each code, same gates as standing grants (P18) | Up to the remaining count of confirmed actions on that account. The sheet says so |
 | A code handed to the agent leaks from its transcript, or a prompt-injected agent passes it to a phishing page | B direct | Per agent, entry and exact origin, off by default, approved every time, TOTP only, one code per time step, rate limits, marked in the audit log | The code is usable by whoever holds it until it expires (30 to 90 s), for any action on the account. The attacker also needs the password, unless the agent got it through the same chat. You decide per entry whether that is acceptable (P21) |
 | The agent's identity key is stolen from a platform that let the model hold it | B direct | None AuthPass can check: agents carry no certificate | Requests under your trusted agent name, at a time you expect one. The platform requirements are its promise (mode-b-remote-totp.md, *Direct release*) |
 | Prompt-injected agent asks for a fill on the wrong site, with a claimed origin | B claimed | Approval every time, prompt says "not verified", no standing grants | You approve while the agent is on a phishing page, which relays the code to the real site in real time. This is why claimed origins never get standing grants |
@@ -550,11 +571,14 @@ Mode-specific detail is in each mode's doc.
      exclusions;
    - moving TOTP generation out of `ui/screens/entry_details.dart` into a
      shared utility.
-2. **Mode A**: bridge, extension, per-request fills.
+2. **Mode A**: bridge, extension, per-request fills. Under P16 the extension
+   ships first with human autofill (autofill-and-save.md), and agent fills
+   follow on the same extension.
 3. **Mode B**: relay mailboxes, agent pairing and direct release first (P21);
    then certified fill-channel pairing, attestation and encrypted release to
    channels. Per-request approval with claimed origins is allowed from the
-   start.
+   start. The relay also brings the phone approver (P22) and the audit log's
+   copy on AuthPass Cloud (P5); until then, Mode A's log is local only.
 
 **The first release ends here, with no standing grants** (see *Standing
 authorization*: a login-shaped TOTP field can confirm a payment). The phases
@@ -563,7 +587,7 @@ login challenges, or you decide to accept that broader authority.
 
 4. **Standing grants, level 1**: in Mode A only once S2 has shown the agent
    sandbox holds, and subject to P12; in Mode B only for attesting, certified
-   channels.
+   channels. The workflow approval (P18) comes with it.
 5. **Standing grants, level 2** (device-key), only after S4.
 
 No phase introduces silent release on a claimed origin. No phase returns a
@@ -767,7 +791,12 @@ decision.
   people to approve without reading. Instead:
   - **Started on purpose**, not a button on every prompt: an "Approve several
     codes…" choice in a secondary menu of the prompt opens a sheet that asks
-    only **how many codes** (up to 10), confirmed with Touch ID.
+    only **how many codes** (up to 10), confirmed with biometrics (Touch ID
+    on the Mac, the phone's biometrics in Mode B or under P22). The
+    system's biometric prompt itself names the count, the agent and the
+    origin, so a number an agent changed on screen while you reached for the
+    sensor is what you see when you confirm. The confirm button becomes
+    active only after a short delay.
   - The count is the limit that matters: each code is one confirmed action,
     and at one code per 30-second time step, a time limit alone would allow
     far more codes than the task needs. The approval also ends on its own
@@ -782,7 +811,9 @@ decision.
   - One code per time step still applies; the chosen count replaces the
     limit of three per entry per ten minutes for that window.
   - It is a short standing grant in effect, so it comes with phase 4, on the
-    same machinery, and P12 applies to it.
+    same machinery and under the same gates: in Mode A the agent-sandbox
+    precondition (S2, P10) applies, and so does P12. If P12 rules out
+    standing grants for an agent, it gets no workflow approval either.
 
 ### Platform spikes
 
