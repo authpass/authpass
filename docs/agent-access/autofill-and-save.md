@@ -3,7 +3,7 @@
 Status: proposal, 2026-12-20. **Awaiting owner review; no code yet.**
 **Not part of the agent-access decision.** Approving design.md and Modes A
 and B does not approve anything here. This doc shows where the same pieces
-lead, and carries its own decisions (P13–P17) and spikes (S7–S9).
+lead, and carries its own decisions (P13–P17) and spikes (S7–S9, S14–S16).
 
 The pieces built for agent access serve more than agents:
 
@@ -11,11 +11,12 @@ The pieces built for agent access serve more than agents:
 - the socket to the running app;
 - the approval prompt, the matcher and the audit log.
 
-This doc covers three uses:
+This doc covers four uses:
 
 - human autofill in Chrome;
 - saving logins back into AuthPass from Chrome and macOS;
-- letting an agent **create** a login without seeing its password.
+- letting an agent **create** a login without seeing its password;
+- passkeys in Chrome, for people and for agents.
 
 It also covers the new risks that writing brings. Shared rules are in
 [design.md](design.md) and the fill path is in
@@ -271,6 +272,88 @@ The create tool needs a site-safe profile: guaranteed classes, a conservative
 symbol set, the field's `maxlength`, and the `passwordrules` attribute where a
 page offers one.
 
+## Passkeys in Chrome
+
+Chrome on the desktop does not pass passkey requests to third-party password
+managers, as it does not for passwords ([research.md](../autofill/research.md)).
+Browser-extension password managers step in front of the page's WebAuthn call
+instead; KeePassXC-Browser does this with KeePassXC. AuthPass's extension can
+do the same, and nearly everything it needs is already in this plan.
+
+**How it works:**
+
+1. A script that runs in the page's own context before any page script
+   (`document_start`, main world) replaces `navigator.credentials.create` and
+   `navigator.credentials.get`.
+2. The replacement hands the request to the extension's isolated content
+   script, which passes it through the service worker and native messaging to
+   the app, as a fill request travels.
+3. The app answers with the **authenticator core** already planned in
+   [plan.md](../autofill/plan.md) ("Later — passkeys"): pure Dart, ES256,
+   stored in the `KPEX_PASSKEY_*` fields KeePassXC uses, so the same passkeys
+   work in KeePassXC and on Android and Apple later. The private key never
+   leaves the app.
+4. If you choose another passkey instead (your phone, a security key,
+   Chrome's own), the call goes on to the browser's own implementation.
+
+Spike S14 compares this with Chrome's `webAuthenticationProxy` extension API,
+which is meant for remote-desktop tools.
+
+**Origin.** A passkey is bound to a site, and here the binding is AuthPass's
+job, not the browser's. The app builds the signed client data
+(`clientDataJSON`) from the origin Chrome reports for the sending document
+(`MessageSender.origin`, as in Mode A), never from anything the page sends,
+and refuses a relying-party id that is not that origin's host or a
+registrable suffix of it, as WebAuthn requires. A phishing page therefore
+gets nothing it could replay at the real site. Top-level documents only in
+v1, like fills; passkey calls inside frames are passed on to the browser.
+
+**Using a passkey (people).** Part of human autofill, the first extension
+phase (P16). The prompt names the site and the account; Touch ID is the
+passkey's user verification, so AuthPass sets the "user verified" flag only
+after it. Several passkeys for one site get a picker. The browser's
+autofill-style passkey offer (`mediation: "conditional"`) is left out of v1,
+as the KeePass-family apps did.
+
+**Creating a passkey** is a write, so it follows *Saving back from Chrome*:
+Touch ID for every save, never in an agent tab, never adding a url to an
+existing entry. It is added to the entry for this exact origin and username
+if there is one, otherwise saved as a new entry. Credentials the site lists
+as already registered (`excludeCredentials`) are honoured.
+
+**Passkeys for agents.** This is where passkeys help most. With a password,
+the residual that remains (design.md, P19) is that an agent can read what was
+filled and send it elsewhere, and a password does not expire. A passkey gives
+the page nothing to read: the agent's browser receives a signature over one
+challenge from that site, usable once and only there. What the agent ends up
+with is the logged-in session, as with any login method.
+
+- The agent asks first, through the fill tool with `passkey` as the field.
+  That makes the tab an agent tab, and the request goes through the normal
+  Mode A prompt, naming the agent, with Touch ID.
+- The approval then answers **one** `navigator.credentials.get` from that
+  tab's top-level document at the approved origin, within 60 seconds. The
+  agent triggers it by pressing the site's own "sign in with a passkey"
+  button.
+- A passkey request from an agent tab without such an approval is passed on
+  to the browser, which shows its own dialog.
+- Creating a passkey for an agent is not offered: it would need the create
+  flow's rules first, and a passkey the agent registers is one it can use
+  again only through AuthPass anyway.
+
+**What is hard:**
+
+- Page script sees the replaced functions and can call them. That is the
+  page's own passkey call, still origin-checked and prompted. A page that
+  keeps the original functions simply uses the browser's own passkeys.
+- Other password-manager extensions replace the same functions; which one
+  wins depends on load order.
+- Site compatibility has a long tail: one KeePass-family app spent about a
+  year on site-specific fixes. Spike S16.
+- If Chrome on macOS passes passkey requests to the system's credential
+  providers, the macOS AutoFill extension from plan.md would cover passkeys in
+  Chrome without the browser extension. Spike S15 decides which to build first.
+
 ## Writes: what is new in the threat model
 
 Filling only ever reads the vault. Saving and creating write to it, and one
@@ -290,6 +373,9 @@ kind of write undermines the origin binding itself.
 | An agent-made password the site rejected | The entry is tagged unconfirmed; you can see and delete it (P13) |
 | A human-fill path used by an agent | No injected menu; agent tabs get the agent path; OS-level control remains (P14, S7, S9) |
 | A staged edit from the iOS or macOS extension merging silently | P17: staged edits to existing entries are shown as a diff at merge |
+| A page asking for a passkey that belongs to another site | The relying-party id is checked against the origin Chrome reports, and the client data is built from that origin, never from the page |
+| A page spamming passkey prompts | Prompts only for a top-level document, per tab and rate-limited, like save offers |
+| An agent using a passkey without approval | In an agent tab, only an approved request answers one passkey call; anything else goes to the browser's own dialog |
 
 ## Not covered yet
 
@@ -351,3 +437,15 @@ not yet design:
   document, so the service worker can check who is asking. A real popup can
   still be clicked through desktop control, so this does not replace
   authorization.
+- **S14. Passkey interception**: replacing `navigator.credentials` in the
+  page's main world, as KeePassXC-Browser does, against Chrome's
+  `webAuthenticationProxy` API. Can a password manager on the Chrome Web Store
+  use the proxy API at all, and how does either coexist with other extensions
+  and with Chrome's own passkey dialog?
+- **S15. Chrome on macOS and system passkey providers**: does current Chrome
+  on macOS pass passkey requests to third-party credential providers through
+  the system? If so, the macOS AutoFill extension covers passkeys in Chrome,
+  and the browser extension's passkey support can wait.
+- **S16. Passkey site compatibility**: a test list of real sites, covering
+  sign-in and registration, `excludeCredentials`, and sites that call WebAuthn
+  from a frame.

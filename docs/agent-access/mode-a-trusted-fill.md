@@ -479,7 +479,8 @@ shared with the app before it can reach the app's socket.
 ## Open questions
 
 All open questions are in [design.md](design.md#open-questions), except
-P13–P17 and S7–S9, which are in [autofill-and-save.md](autofill-and-save.md).
+P13–P17, S7–S9 and S14–S16, which are in
+[autofill-and-save.md](autofill-and-save.md).
 Those that concern Mode A:
 
 - **P1** the two residuals: page-script reads, and the unsandboxed shell.
