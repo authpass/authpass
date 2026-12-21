@@ -1187,6 +1187,12 @@ abstract class AppLocalizations {
   /// **'Discard Changes'**
   String get unsavedChangesDiscardActionLabel;
 
+  /// Shown when saving an entry would overwrite a field that changed during editing. The draft stays open.
+  ///
+  /// In en, this message translates to:
+  /// **'A field you edited changed elsewhere. Nothing was saved. Copy any edits you want to keep, then discard your changes and reopen the entry.'**
+  String get entryFieldConflict;
+
   /// menu action: delete an item permanently from the file (only shown for entries/groups already in the recycle bin.
   ///
   /// In en, this message translates to:
