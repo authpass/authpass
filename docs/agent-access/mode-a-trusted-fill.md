@@ -481,26 +481,49 @@ shared with the app before it can reach the app's socket.
 
 v1 is Chrome only (P8). The extension is written so that porting it later is
 a new adapter plus its security review, not a rewrite. Rough estimates,
-assuming the Chrome extension exists, and **not yet checked against current
-browser compatibility tables**:
+assuming the Chrome extension exists. API support was checked against MDN's
+browser compatibility data on 2026-12-21
+([browser-compat-data](https://github.com/mdn/browser-compat-data),
+`webextensions/`; [native messaging](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Native_messaging)).
+
+What Mode A's origin binding needs, by browser:
+
+| Feature | Chrome | Firefox | Safari |
+|---|---|---|---|
+| `MessageSender.origin` | 80 | 126 | 14 |
+| `MessageSender.documentId` | 106 | 153 | 18.4 |
+| `MessageSender.documentLifecycle` | 106 | no | no |
+| `scripting.executeScript` with `documentIds` | 106 | 153 | 18.4 |
+| Content scripts in the page's main world (`world`) | 111 | 128 | 18 |
+| `webNavigation` transition types and qualifiers (incl. `form_submit`) | yes | 48, with gaps | no |
+| `webNavigation.onHistoryStateUpdated`, `onReferenceFragmentUpdated` | yes | 47, 45 | no |
+| `runtime.getContexts` (S9) | 116 | 127 | no |
+| Background service worker | yes | no: event page (`background.scripts`) | 15.4 |
 
 - **Other Chromium browsers** (Edge, Brave, Arc): the same extension. Each
   needs its native-messaging host manifest in its own directory and its own
   extension store listing.
-- **Firefox, about 4–8 weeks.** It runs the same extension API, including
-  Manifest V3, page-context scripts and native messaging.
+- **Firefox, about 3–6 weeks**, requiring Firefox 153 or later for agent
+  fills.
   - Human autofill and saving mostly carry over (2–4 weeks): manifest
     differences, an event page instead of a service worker, and signing on
     addons.mozilla.org.
-  - The native host is installed elsewhere, allows extensions by id rather
-    than by origin, and is started with different arguments, so
-    `authpass-bridge` needs a second way to recognise its caller.
-  - Agent fills cost the rest. Mode A's origin binding rests on features that
-    appear to be Chrome's alone: `MessageSender.origin`, `documentId` and
-    `documentLifecycle`, and `scripting.executeScript` with `documentIds`.
-    Firefox needs an equivalent built from tab, frame and URL, and that part
-    is security-critical, so it gets its own review. Whole-login chaining
-    (S12) has to be proven again on Firefox's navigation events.
+  - The native host manifest goes in
+    `~/Library/Application Support/Mozilla/NativeMessagingHosts/`, lists
+    extensions by id (`allowed_extensions`) instead of by origin
+    (`allowed_origins`), and the host is started with two arguments, the
+    manifest's path and the extension's id, where Chrome passes the
+    extension's origin. So `authpass-bridge` needs a second way to recognise
+    its caller.
+  - Agent fills: the origin, `documentId` and injection by document all
+    exist. Only `documentLifecycle` is missing, which Mode A uses to refuse
+    a document that is not active (prerendered or in the back-forward
+    cache). The adapter needs another way to establish that, and that part
+    gets its own security review (1–2 weeks).
+  - Whole-login chaining (S12) has to be proven again: Firefox reports
+    `form_submit`, but reports `link` by default for top-level navigations,
+    gives `server_redirect` only for top-level frames, and does not mark
+    redirects made by script as `client_redirect`.
   - Most browser agents drive Chromium today, so Firefox matters mainly for
     people's own autofill.
 - **Safari, about 4–8 weeks, and probably not soon.**
@@ -510,8 +533,14 @@ browser compatibility tables**:
     in that app, which reaches the running app over the same app-group
     socket. Code signing replaces the caller check, which is arguably
     stronger.
-  - The extension API is narrower, with the same document-identity gaps as
-    Firefox and partial navigation events.
+  - The origin, `documentId` and injection by document exist (Safari 18.4);
+    `documentLifecycle` is missing, as in Firefox.
+  - Safari has **no** navigation transition types and no history or
+    fragment events, so whole-login chaining would have to rest on content
+    scripts alone. Until that is proven, the TOTP step of a login gets its
+    own prompt in Safari.
+  - Content scripts in the page's main world exist (Safari 18), so passkey
+    interception is possible in principle.
   - People's passwords and passkeys in Safari are already covered by the
     system AutoFill extension (`docs/autofill/plan.md`). A Safari web
     extension would add only agent fills and in-page save offers, and few
