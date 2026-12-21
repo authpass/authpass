@@ -21,7 +21,7 @@ function evaluate(session) {
   };
 }
 
-export async function check({ send, attach }, page, id, origin, driver, choosing) {
+export async function check({ send, attach }, page, id, origin, driver, screen) {
   const target = await until('extension', async () =>
     (await send('Target.getTargets')).targetInfos.find(t =>
       t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/worker.js'));
@@ -42,28 +42,44 @@ export async function check({ send, attach }, page, id, origin, driver, choosing
     await worker('chrome.tabs.query({active:true}).then(([tab]) => start(tab))');
   }
 
+  async function untouched() {
+    assert(await site('inputs === 0 && changes === 0 && submissions === 0 && ' +
+      '[...document.querySelectorAll("input")].every(f => !f.value)'), 'Unexpected field change');
+  }
+
   async function prompt() {
     await until('native host connection', () => worker('Boolean(pending?.host)'));
-    await until('AuthPass chooser', choosing);
-    assert(await site('inputs === 0 && changes === 0'), 'Premature fill');
+    await until('AuthPass chooser', () => screen() === 'prompt');
+    await untouched();
+  }
+
+  async function selectRelated() {
+    driver.write('shared@example.com\nwait-for-confirmation\n');
+    await until('rendered Fill once button', () => screen() === 'confirm');
+    assert(await worker('Boolean(pending?.host && !pending.answered)'), 'Premature release');
+    await untouched();
   }
 
   async function finished() {
     await until('end of request', () => worker('!pending'));
-    await until('chooser dismissal', () => !choosing());
+    await until('chooser dismissal', () => screen() === 'idle');
     assert(await site('submissions === 0'), 'Unexpected submission');
   }
 
   async function empty() {
     await finished();
-    assert(await site('inputs === 0 && changes === 0 && [...document.querySelectorAll("input")].every(f => !f.value)'));
+    await untouched();
   }
 
   for (const [path, name] of [['/', 'work'], ['/username', 'personal'], ['/password', 'shared']]) {
     await begin(path);
     await prompt();
-    driver.write(name + '@example.com\n');
-    if (name === 'shared') driver.write('once\n');
+    if (name === 'shared') {
+      await selectRelated();
+      driver.write('once\n');
+    } else {
+      driver.write(name + '@example.com\n');
+    }
     await finished();
     assert(await site(`[...document.querySelectorAll("input")].every(f =>
       f.value === (f.type === "password" ? "demo-${name}" : "${name}@example.com")) &&
@@ -75,7 +91,12 @@ export async function check({ send, attach }, page, id, origin, driver, choosing
   await prompt();
   driver.write('cancel\n');
   await empty();
-  console.log('Cancelled in AuthPass');
+  await begin('/');
+  await prompt();
+  await selectRelated();
+  driver.write('cancel\n');
+  await empty();
+  console.log('Cancelled from both the chooser and the Fill once confirmation');
 
   await begin('/', 'form.querySelector("input").value = "existing"');
   await finished();

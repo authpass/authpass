@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync, randomUUID, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -26,9 +26,12 @@ const id = createHash('sha256').update(key).digest('hex').slice(0, 32)
 async function prepare(profile) {
   const hosts = join(profile, 'NativeMessagingHosts');
   await mkdir(hosts, { recursive: true });
-  const path = join(dir, 'host.mjs');
-  await writeFile(path, '#!' + process.execPath + '\n' + await readFile(source('host.mjs'), 'utf8'),
-    { mode: 0o700 });
+  // A shebang cannot quote an interpreter path containing spaces. Keep the
+  // exact Node executable and resolve it relative to Chrome's absolute host path.
+  await symlink(process.execPath, join(dir, 'node'));
+  await copyFile(source('host.mjs'), join(dir, 'host.mjs'));
+  const path = join(dir, 'host');
+  await writeFile(path, '#!/bin/sh\nexec "${0%/*}/node" "${0%/*}/host.mjs" "$@"\n', { mode: 0o700 });
   await writeFile(join(hosts, 'app.authpass.demo.json'), JSON.stringify({
     name: 'app.authpass.demo', description: 'AuthPass demo', path, type: 'stdio',
     allowed_origins: ['chrome-extension://' + id + '/'],
@@ -84,11 +87,10 @@ try {
   const exited = once(app, 'exit');
   const lines = createInterface({ input: app.stdout });
   const ready = Promise.withResolvers();
-  let choosing = false;
+  let screen = 'idle';
   lines.on('line', line => {
     if (line === 'ready') ready.resolve(true);
-    if (line === 'prompt') choosing = true;
-    if (line === 'idle') choosing = false;
+    if (['prompt', 'confirm', 'idle'].includes(line)) screen = line;
   });
   assert(await Promise.race([ready.promise, exited.then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]), 'Demo did not start');
@@ -102,7 +104,7 @@ try {
     assert(!navigation.errorText, 'Local navigation failed');
     console.log(product + ' connected');
     if (smoke) {
-      await check(api, page, id, origin, app.stdin, () => choosing);
+      await check(api, page, id, origin, app.stdin, () => screen);
     } else {
       console.log('Use AuthPass Demo in Extensions. Quit either app to finish.');
       await Promise.race([exited, api.closed, once(process, 'SIGINT')]);

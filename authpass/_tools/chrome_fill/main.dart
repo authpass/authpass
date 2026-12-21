@@ -45,7 +45,7 @@ Future<void> main() async {
     0,
   );
   if (smoke) {
-    startDriver();
+    unawaited(startDriver());
   }
   stdout.writeln('ready');
   await for (final socket in server) {

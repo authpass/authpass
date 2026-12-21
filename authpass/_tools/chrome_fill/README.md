@@ -40,7 +40,10 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke-headed
 Both modes call the toolbar handler over the disposable browser's private
 debugging pipe. They use pointer events on rendered Flutter controls and
 exercise Chrome native messaging, the Unix socket, field writes and browser
-events. The headed run also exercises showing and hiding the chooser.
+events. For a related account, the checks wait for the rendered **Fill once**
+button, verify that Chrome has no reply and the fields are still empty,
+then exercise approval and cancellation in separate requests.
+The headed run also exercises showing and hiding the chooser.
 The manual path above covers clicking the Chrome menu itself.
 
 ## Boundaries
