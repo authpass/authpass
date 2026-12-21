@@ -40,15 +40,18 @@ async function prepare(profile) {
 
 async function setup(origin) {
   await mkdir(extension);
-  for (const name of ['fields.js', 'worker.js']) {
+  for (const name of ['fields.js', 'button.js', 'worker.js']) {
     await copyFile(source(name), join(extension, name));
   }
-  await writeFile(join(extension, 'config.js'),
-    'const DEMO_ORIGIN = ' + JSON.stringify(origin) + ', DEMO_RUN = ' + JSON.stringify(run) + ';');
+  await writeFile(join(extension, 'site.js'), 'const DEMO_ORIGIN = ' + JSON.stringify(origin) + ';');
+  await writeFile(join(extension, 'config.js'), 'const DEMO_RUN = ' + JSON.stringify(run) + ';');
   await writeFile(join(extension, 'manifest.json'), JSON.stringify({
     manifest_version: 3, name: 'AuthPass Demo', version: '0.1', key: key.toString('base64'),
-    permissions: ['scripting', 'tabs', 'webNavigation', 'nativeMessaging'],
-    host_permissions: ['https://login.example.com/*'],
+    permissions: ['tabs', 'webNavigation', 'nativeMessaging'],
+    content_scripts: [{
+      matches: ['https://login.example.com/*'], js: ['site.js', 'fields.js', 'button.js'],
+      run_at: 'document_end',
+    }],
     background: { service_worker: 'worker.js' },
     action: { default_title: 'Fill with AuthPass Demo' },
   }));
@@ -100,17 +103,23 @@ try {
     const target = targets.find(t => t.type === 'page' && t.url === 'about:blank');
     const page = await api.attach(target.targetId);
     await page('Page.bringToFront');
-    const navigation = await page('Page.navigate', { url: origin + '/' });
-    assert(!navigation.errorText, 'Local navigation failed');
     console.log(product + ' connected');
     if (smoke) {
+      // The checks drive their own navigation, including the first sign-in page.
       await check(api, page, id, origin, app.stdin, () => screen);
     } else {
+      const navigation = await page('Page.navigate', { url: origin + '/' });
+      assert(!navigation.errorText, 'Local navigation failed');
       console.log('Use AuthPass Demo in Extensions. Quit either app to finish.');
       await Promise.race([exited, api.closed, once(process, 'SIGINT')]);
     }
   }, {
-    prepare, headed, args: [
+    prepare, headed,
+    // A fully occluded Flutter window can stop producing frames while
+    // macOS switches apps. Keep test Chrome narrower than the 800px Runner.
+    windowSize: smoke && headed ? '640,850' : undefined,
+    args: [
+      ...(smoke && headed ? ['--window-position=0,0'] : []),
       '--host-resolver-rules=MAP login.example.com 127.0.0.1',
       '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
       '--disable-extensions-except=' + extension, '--load-extension=' + extension,

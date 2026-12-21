@@ -14,16 +14,17 @@ export async function withChrome(executable, scratch, run, options = {}) {
     await options.prepare?.(profile);
     await launch(executable, profile, run, options);
   } finally {
-    await rm(profile, { recursive: true, force: true });
+    // Chrome child processes can finish writing after the main process exits.
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
-async function launch(executable, profile, run, { headed, args = [] }) {
+async function launch(executable, profile, run, { headed, args = [], windowSize = '1280,900' }) {
   const chrome = spawn(executable, [
     ...(headed ? [] : ['--headless']),
     '--no-first-run', '--no-default-browser-check', '--use-mock-keychain',
     '--disable-background-networking', '--disable-sync', '--disable-component-update',
-    '--window-size=1280,900', '--remote-debugging-pipe', '--user-data-dir=' + profile,
+    '--window-size=' + windowSize, '--remote-debugging-pipe', '--user-data-dir=' + profile,
     ...args, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const closed = once(chrome, 'close');
