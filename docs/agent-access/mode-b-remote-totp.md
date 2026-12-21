@@ -217,7 +217,10 @@ the channel, and later its "release" responses. Two rules:
      - approved: `{requestId, documentRef, expectedOrigin, outcome:
        "release", value, validUntil}`, where `expectedOrigin` is the origin
        you approved, which the channel compares before filling;
-     - otherwise: `{requestId, outcome: "not_filled"}`.
+     - otherwise: `{requestId, outcome: "not_filled" | "busy" |
+       "unavailable"}`, the device-only states travelling inside the
+       padded response, as for direct release (design.md, *What the agent
+       is told*);
    - Authenticity: either HPKE's authenticated mode with the device key, or the
      device signs the **ciphertext** together with `requestId` and
      `documentRef`. **Never a signature over the plaintext** outside the

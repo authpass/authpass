@@ -159,8 +159,8 @@ handoff that a third-party password manager can request, so the residual in
   each approved ([autofill-and-save.md](autofill-and-save.md)).
 - Handing a passkey, or a signature from one, to the agent through this API.
   Passkeys stay in OS credential-provider flows and the browser extension's
-  WebAuthn path (see Mode A). The one link, proposed in
-  [autofill-and-save.md](autofill-and-save.md) (*Passkeys in Chrome*), is that
+  WebAuthn path (see Mode A). The one link, decided for when passkeys ship
+  ([autofill-and-save.md](autofill-and-save.md), *Passkeys in Chrome*), is that
   the fill tool can ask for a `passkey`, which marks the tab as the agent's;
   the prompt appears when the site's WebAuthn call arrives, and the agent
   receives no credential.
@@ -188,7 +188,17 @@ Nothing that connects can start it.
   authentication, so the dialog also shows what AuthPass learns from the
   socket itself: the connecting process's code signature and its parent
   process (for example, Claude Code). A second connection inside the window
-  cancels the pairing instead of queueing.
+  cancels the pairing instead of queueing. The pairing screen shows the
+  exact configuration for known clients (the MCP server entry, and the
+  sandbox rule the S2 precondition needs), so you start the connection
+  you mean to pair.
+  - **One identity per pairing, many sessions.** The agent key is kept by
+    `authpass-bridge` in its own file, not by the agent's session, so a
+    client that starts one bridge per session, or reconnects, is still the
+    same paired agent and needs no new pairing. Sessions of one agent
+    share its single pending slot; a second session's request meanwhile
+    gets `busy`. Separate pending slots would need separate agents, paired
+    separately.
 
 The name the client proposes is shown only in the pairing dialog, labelled as
 the client's claim. You confirm or replace it (up to 40 characters, plain
@@ -244,7 +254,9 @@ cannot downgrade it into the claimed-origin path.
   - **At most one standing grant per agent, origin and fill channel.** AuthPass
     refuses to save a second one, so a standing release never has to choose.
 - **Matching**: **exact host by default**. Registrable domain (eTLD+1) is an
-  explicit opt-in on an every-request policy, never on a standing grant. On
+  explicit per-entry opt-in for every-request approvals (in Mode A a setting
+  on the entry, in Mode B on its policy record), never on a standing grant.
+  People's own fills match more broadly (autofill-and-save.md, P23). On
   top of `CredentialMatcher` from `autofill_shared/`:
   - https only, and no `localhost` or IP literals;
   - the port must match, and an entry without a port matches only 443;
@@ -310,24 +322,38 @@ no grants.
 
 Shows only what the agent cannot choose:
 
-- the origin, with its status: "verified by *channel*" or **"claimed by the
-  agent — not verified"**; scheme shown, IDN hosts in punycode;
+- on the phone, first of all: **"Did you just ask *agent* to do this?"**,
+  the one cue that works when you cannot see the page;
+- the origin, with its status: "verified by *channel*", or **"AuthPass could
+  not check the site. *agent* says it is on *origin*."**; scheme shown, IDN
+  hosts in punycode;
 - the entry's title, username and database;
 - the fields, and the owner-assigned names of the agent and the fill channel;
 - under direct release, instead of a fill channel, the question itself:
-  **"Send this one-time code to *agent*? It will appear in the agent's
-  transcript, and anyone who has it can use it for about *30 seconds* to
-  confirm any action on this account, not only a login. The site is not
-  verified."**, with the entry's period filled in. Not an exact time:
-  approval can take minutes, and AuthPass may wait for the next step, so the
-  actual step is reported afterwards, in the result and the audit log;
-- under a Mode A fill, the warning of P19 too: "*agent* will be able to read
-  the password it has AuthPass fill".
+  **"Give *agent* a one-time code for *origin*?"**, with the body
+  "*agent* will see the code itself and could pass it on. AuthPass cannot
+  check which page it is on. Approve only if you just asked it to sign in
+  there." The details sit behind a disclosure: the code works for about *30
+  seconds* (the entry's period), it can confirm any action on the account,
+  not only a login, and the actual time step is reported afterwards, in the
+  result and the activity log;
+- under a Mode A fill of username and password, the warning of P19:
+  "*agent* can read this password once it is filled."
 
 No free text from the agent. A "purpose" is attacker copy inside a trusted
 dialog, even when it is labelled as untrusted.
 
-- **Deny** is the default button.
+- **The prompt does not steal the keyboard.** It is a floating panel that
+  appears without taking focus, ignores keys for its first second, and has
+  no key bound to Approve or Deny, so Enter, Space or Esc typed into
+  another app decide nothing. Focus goes back to where it was afterwards.
+- **The request is in the system prompt too**: the Touch ID or Watch
+  reason string names the agent, the site and the account ("Claude: sign in
+  to github.com as herbert"), because someone approving on the wrist never
+  looks at the window. P18 already requires this for its count; it applies
+  to every approval.
+- A **Show page** button brings the agent's tab to the front.
+- **Deny** is the safe choice and the one a timeout makes.
 - **Approve** requires a fresh check of physical presence, with no password
   fallback: Touch ID, or a double-press on your paired, worn and unlocked
   Apple Watch. The Watch is not a biometric; it is a separate macOS policy
@@ -337,8 +363,20 @@ dialog, even when it is labelled as untrusted.
   on your wrist. On lockout, after an injury, or on a Mac without either, the
   request goes to your paired phone instead; without one, agent access is
   `unavailable` (P22).
-- **Deny and block for 15 minutes** ends a prompt storm.
+- **Deny and block for 15 minutes** ends a prompt storm. It is in a
+  secondary menu, not next to Deny. A blocked agent shows as blocked in the
+  agent list, with **Unblock** (Mac presence), so a mistaken block is not 15
+  minutes of unexplained refusals.
 - One pending request per agent; others get `busy`.
+- **A missed prompt is not lost.** When a prompt times out unanswered, a
+  notification and an activity entry say so ("Claude asked to sign in to
+  github.com at 14:02; not answered"). The agent still only gets
+  `not_filled`.
+- **When no presence check is possible right now** (a MacBook with its lid
+  closed, no Watch, no paired phone), the agent gets `unavailable` and you
+  get a notification saying why ("Touch ID is not available: open the lid
+  or use your Apple Watch"). The switch that turns agent access on explains
+  this requirement before you turn it on.
 - **An approval is used once (a whole-login approval, below, once per
   field), and checked again right before each release**:
   - against the same request, database, entry, fields, target and fill
@@ -361,7 +399,7 @@ The Mac's login password approves nothing, anywhere.
 | Workflow approval (P18, phase 4) | Mac presence | the phone, for its enrolled databases | not possible |
 | Pairing the approver phone | Mac presence plus phone biometrics | each database's master password plus phone biometrics | — |
 | Pairing the extension | Mac presence | the phone, for its enrolled databases; for human autofill only, each database's master password | human autofill only, with each database's master password |
-| Using or creating a passkey | **Touch ID only** (the Watch pending S16) | the browser handles it, not AuthPass | the browser handles it |
+| Using or creating a passkey | **Touch ID only** (the Watch pending S16) | the browser handles it, not AuthPass; in the agent profile, refused | the same |
 
 The passkey row is the deliberate exception: a passkey's "user verified"
 flag is set only after Touch ID at this Mac.
@@ -477,14 +515,16 @@ is dropped. It is a non-goal.
 
 In Mode A a standing grant also removes the Touch ID prompt, which is the last
 line of defence against a forged origin from an unsandboxed shell. Mode A
-standing grants therefore wait for spike S2, and AuthPass offers them only once
-you have confirmed the agent sandbox is in place.
+standing grants therefore wait for spike S2, and AuthPass offers them only
+after you have read and accepted the sandbox precondition in their own
+dialog. That acceptance is not a check (P10): AuthPass cannot verify a
+sandbox; it makes sure the residual was read where it matters most.
 
 ### What the agent is told
 
 ```text
 status:       filled | released | not_filled | unavailable | busy
-              (| ready, for a passkey request, if adopted)
+              (| ready, for a passkey request, once passkeys ship)
 filled:       field kinds written, e.g. ["totp"]
 valid_until:  for a filled TOTP code: the end of its local time step
 code, step_start, step_seconds:
@@ -545,10 +585,15 @@ Who produces each result, per tool:
 |---|---|---|---|
 | `filled` | app, after the extension wrote | the fill channel, after it wrote | — |
 | `released` | — | — | the agent's client, after its final checks |
-| `not_filled` | app: denied, timed out, no match, not authorized, limit reached, wrong origin for a setting | device, inside the encrypted response; or the channel when a check fails | device, inside the encrypted response; or the client when a check fails |
+| `not_filled` | app: denied, timed out, no match, not authorized, limit reached, a mixed `totp` request | device, inside the encrypted response; or the channel when a check fails | device, inside the encrypted response; or the client when a check fails |
 | `busy` | app | device, inside the encrypted response | device, inside the encrypted response |
-| `unavailable` | app or bridge: locked, feature off, not paired | channel or relay client: no paired device or channel, device unreachable; device: locked | client: no paired device, device unreachable; device: locked, the direct-release switch off, no setting for this agent at all |
-| `origin_mismatch`, `no_fields_found` | extension | — | — |
+| `unavailable` (with a `reason`) | app or bridge: locked, feature off, not paired, no approver available, wrong profile, required audit log unreachable | channel or relay client: no paired device or channel, device unreachable; device: still locked when the request expires | client: no paired device, device unreachable; device: still locked when the request expires, the direct-release switch off, no setting for this agent at all |
+| `origin_mismatch`, `no_fields_found`, `unsupported_form` | extension, from the page alone | — | — |
+
+"Device: locked" never means answering at once: the phone is normally
+locked when the push arrives, and the three minutes exist to unlock it.
+Only a device still locked at the deadline answers `unavailable`. In Mode
+B, a wrong origin for a direct-release setting is `not_filled`.
 
 Wrong origin, no entry and denial stay indistinguishable, in result,
 timing and pending-slot behaviour; this is tested with two clients for one
@@ -592,6 +637,15 @@ history.
 
 The log is persisted in app data, because standing grants are reviewed
 against it (P5).
+
+**In the app it is called "Activity"**, and it is the place that answers
+"why did that not work?", so notifications about agent requests open it.
+Each refusal is shown with a plain reason and, where there is one, a single
+action: "No login for accounts.example.com; you have one for example.com:
+add this address" (Mac presence), or "Your setting allows
+https://example.com; the agent asked for https://login.example.com:
+change". Without that, exact-host and exact-origin refusals cannot be
+explained to a non-expert. The agent is never shown these reasons.
 
 The log is itself sensitive: it is a list of the sites and accounts you use.
 
@@ -664,9 +718,15 @@ server cannot be erased that way:
   - any database that carries the key unlocks the log;
   - reading it takes both locks: being signed in to the account, and having a
     database with the key open. The server never can;
-  - the dialog that adds the key to a database says that anyone with that
-    database file could read your log if they also got into your cloud
-    account, and recommends a database only you use;
+  - the dialog asks "**Which database may unlock your activity log?**" and
+    says that anyone with that database file could read your log if they
+    also got into your cloud account, recommending a database only you
+    use. With exactly one opted-in database it is shown as the single
+    option, confirmed once; skipping leaves the cloud copy off and says
+    so;
+  - in required mode, while the log server is unreachable, the app shows
+    "Agent requests paused: activity log server unreachable", and agents
+    get `unavailable` with reason `log_unreachable`;
   - **changing the key** protects new lines from anyone who had a copy of a
     database with the old one, such as a former co-owner. Old lines stay
     readable with the old key, since the log is append-only. The cloud login
@@ -746,7 +806,7 @@ accounts at.
 | A login-looking TOTP field that confirms a payment or security change | A, B | No standing grants in the first release; every TOTP code gets its own prompt, also within a whole-login approval (P3). On the Mac you can see the page; on the phone you see only the origin, entry and field | Neither AuthPass nor you can always tell a login from a confirmation; a standing grant cannot either |
 | Agent clicks Approve via screen control | A, B | Fresh Touch ID, Watch double-press or phone biometrics, no password fallback | — |
 | Enumerating accounts | A, B | No list tool, no entry in results, uniform `not_filled`, delayed no-match that holds the pending slot, no match-dependent page decoration, probes logged | Mode A: weak, since the prompt taking focus is visible to an agent that sees the screen, so rate limits and the audit log carry it. Mode B: timing is reduced, not removed |
-| Prompt storm or approval fatigue | A, B | One pending request, Deny by default, deny-and-block, opt-in default off | — |
+| Prompt storm or approval fatigue | A, B | One pending request, Deny by default, deny-and-block, opt-in default off, a prompt that cannot be answered by stray keys, the request named in the Touch ID or Watch prompt | Every TOTP login takes a second prompt (P3), so approving without reading stays a risk; the "Did you just ask?" line and the named request are the defence |
 | Agent creates or extends a grant | A, B | No such API | — |
 | Agent text in a trusted dialog | A, B | No purpose field; names are owner-assigned | — |
 | Same-user shell forges origin or steals keys | A | A sandboxed agent shell is a precondition; standing grants wait for S2 | Without the sandbox, only biometrics stand between a forged prompt and the secret |
@@ -759,29 +819,38 @@ Mode-specific detail is in each mode's doc.
 
 ## Phases
 
-0. **Spikes** (below). Mode A cannot start before its sandbox spikes (S1,
-   S2). The handoff spike (S10) does not block it (P19). Mode B's direct
-   release needs no spike beyond S5; its fills wait until a fill channel
-   exists on at least one agent platform (S3).
-1. **Shared core**:
-   - agent identities and pairing;
-   - per-database opt-in;
-   - policy store and stricter matching;
-   - approval prompt;
-   - audit log;
-   - backup exclusion, which is new work: Android's `backup_descriptor.xml`
-     excludes only shared preferences today, and iOS and macOS need their own
-     exclusions;
+0. **Spikes** (below), gated per feature: human autofill needs S1 (macOS
+   sandbox and native messaging), S9 (the popup's identity) and S11's
+   numbers for people's logins; agent fills add S2 (the agent sandbox) and
+   S12 (chaining); Mode B needs S5, and for fills S3; the phone approver
+   S13; passkeys S14–S16. The handoff spike (S10) blocks nothing (P19).
+1. **Human autofill in Chrome** (P16, P23, P24; autofill-and-save.md), the
+   first thing that ships:
+   - the extension, `authpass-bridge` as native-messaging host, the app's
+     socket, and pairing with its database scope;
+   - the popup, the shortcut, matching for people, the setup flow;
    - moving TOTP generation out of `ui/screens/entry_details.dart` into a
      shared utility.
-2. **Mode A**: bridge, extension, per-request fills. Under P16 the extension
-   ships first with human autofill (autofill-and-save.md), and agent fills
-   follow on the same extension.
+2. **Agent fills (Mode A), then saving**, on the same extension:
+   - the shared core: agent identities and pairing, per-database opt-in,
+     policy store and stricter matching, approval prompt, the local
+     activity log, and backup exclusion, which is new work: Android's
+     `backup_descriptor.xml` excludes only shared preferences today, and
+     iOS and macOS need their own exclusions;
+   - the MCP side of the bridge and per-request fills;
+   - then saving back from Chrome and agent-created logins
+     (autofill-and-save.md). Until phase 3 brings the phone approver, a
+     Mac without Touch ID or a Watch has human autofill and saving (with
+     the master password, P15) but no agent access.
 3. **Mode B**: relay mailboxes, agent pairing and direct release first (P21);
    then certified fill-channel pairing, attestation and encrypted release to
    channels. Per-request approval with claimed origins is allowed from the
-   start. The relay also brings the phone approver (P22) and the audit log's
-   copy on AuthPass Cloud (P5); until then, Mode A's log is local only.
+   start. The relay also brings the phone approver (P22) and the activity
+   log's copy on AuthPass Cloud (P5); until then, the log is local only.
+
+**Passkeys** are their own track after saving, outside the first release:
+after S14–S16 and their own security review (autofill-and-save.md). They do
+not depend on standing grants.
 
 **The first release ends here, with no standing grants** (see *Standing
 authorization*: a login-shaped TOTP field can confirm a payment). The phases
@@ -1060,8 +1129,12 @@ decision.
     reused authentication contexts, enrollment changes, restore, and
     temporary and persistent lockout.
   - **Timing**: a request routed to the phone waits up to three minutes, as in
-    Mode B, instead of the Mac prompt's 60 seconds. A whole-login window
+    Mode B, instead of the Mac prompt's 90 seconds. A whole-login window
     starts when you approve.
+  - **The phone does not need the database.** For a Mode A request the Mac
+    holds the vault and the phone only signs the record, so one biometric
+    check on the phone is all it takes; the phone's own AuthPass need not
+    have the database, or have it unlocked.
   - **What the phone cannot show** is the page itself. A phone approval
     rests on the origin, entry and fields in the record, not on seeing the
     page, which is why Mode A prefers the Mac (P4).
@@ -1143,8 +1216,9 @@ decision.
   deadlines, replay handling, restarts) with test vectors that pass on every
   participating device. HPKE leaves replay, length hiding and framing to the
   application.
-- **S6. Chrome passkeys via macOS** (A, related): whether Chrome on macOS
-  reaches a third-party credential provider without its browser extension.
+- **S6. Chrome passkeys via macOS**: merged into **S15**
+  (autofill-and-save.md), where it is specified; the number is kept so
+  older references resolve.
 - **S10. Exclusive handoff** (A, P19; not blocking): AuthPass's side of the
   handoff in mode-a-trusted-fill.md, exercised with a test controller and dummy
   credentials, and a check with each agent platform whether its runtime can

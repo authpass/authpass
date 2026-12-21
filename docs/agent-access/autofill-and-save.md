@@ -5,7 +5,8 @@ section, revised after review the same day, needs its own security review
 before implementation. **No code yet.**
 **Not part of the agent-access decision.** Approving design.md and Modes A
 and B does not approve anything here. This doc shows where the same pieces
-lead, and carries its own decisions (P13–P17) and spikes (S7–S9, S14–S16).
+lead, and carries its own decisions (P13–P17, P23, P24) and spikes (S7–S9,
+S14–S16).
 
 The pieces built for agent access serve more than agents:
 
@@ -45,8 +46,8 @@ Where this design differs is the UI and policy layer:
 |---|---|---|
 | Fill UI | An inline menu injected into the page, plus the toolbar popup and a shortcut; no fill without a user action | Toolbar popup and shortcut only; no injected menu |
 | Agent-driven tabs | Agent integrations announced in 2026 hide the human fill UI and save prompts in a tab the agent drives, and approve agent fills in the desktop app | Same goal: "agent tabs" get no human UI and no save offers (below) |
-| Matching | Base domain by default; warnings on untrusted iframes and http | Exact host, https only, frame origin, and no fill into a form posting elsewhere |
-| Pairing | Key exchange, association named in the app | Key exchange plus a code derived from both keys, confirmed with Touch ID |
+| Matching | Base domain by default; warnings on untrusted iframes and http | People: exact host first, then the registrable domain in its own section, https only, a confirmation for a form posting elsewhere (P23). Agents: exact host, and no fill into a form posting elsewhere |
+| Pairing | Key exchange, association named in the app | Key exchange plus a code derived from both keys, confirmed with Touch ID or the Watch |
 
 Dropping the injected menu is the unusual choice, and it has a reason beyond
 agents. DOM-based clickjacking of extension UI injected into the page worked
@@ -61,7 +62,7 @@ August 2025;
 | Chrome extension + native messaging + pairing | yes | yes | — | — | yes |
 | Socket to the running app | yes | yes | yes, as the plan's IPC path, with peer code-signature checks | **no** (no IPC to the app) | yes |
 | Browser-reported frame origin, documentId, form-action check | yes | yes; the frame origin is the url stored | the system supplies the origin | the system supplies the origin | yes |
-| Approval prompt with Touch ID | for saves, and for agent fills | yes | for saves | same design, native UI | yes |
+| Approval prompt with Mac presence | for saves, and for agent fills | yes | for saves | same design, native UI | yes |
 | `CredentialMatcher`, the shared TOTP utility | yes | no: updates compare the full origin against one stored url | yes | yes (already) | yes, to show existing entries in the prompt |
 | Password generator | — | — | for generate-password requests | for generate-password requests | yes, once moved and extended (below) |
 
@@ -89,35 +90,114 @@ In an agent tab:
 
 - there is no human fill UI;
 - there are no save offers;
-- every fill goes through the agent path (design.md), with prompt and Touch ID.
+- every fill goes through the agent path (design.md), with a prompt and Mac
+  presence, and only in the agent profile (below); an agent tab in a human
+  profile gets no fills at all.
+
+**The agent profile looks different**: the extension's icon carries a
+distinct badge there, and its popup explains what the profile is for.
+Setting it up is short: a new Chrome profile, the AuthPass extension and the
+agent's own extension installed in it, paired with the agent role; sign-ins
+in it persist like any profile's.
+
+Agent fills work only in a profile paired with the agent role. A request
+that targets a tab in a human-role profile is refused with `unavailable`
+(reason `wrong_profile`), and that tab becomes an agent tab for the rest of
+its life; the popup there says so (*The popup*).
 
 A tab detected as automated with no paired agent and no opted-in database gets
 no fills at all.
 
 ## Human autofill in Chrome
 
-This is the extension the autofill plan set aside as "a separate project". A
-person's fills use Mode A's fill path and rules:
+**The first feature that ships** (P16): the extension the autofill plan set
+aside as "a separate project", filling logins for people. It needs spikes S1
+(macOS sandbox and native messaging), S9 (the popup's identity) and S11's
+numbers for people's own logins, not S2, which concerns agents.
 
-- the frame's browser-reported origin, exact host by default;
-- the fill is bound to the documentId;
-- no fill into a form that posts to another origin;
-- https only;
-- only from the databases the extension was paired for
-  (mode-a-trusted-fill.md, *Pairing the extension*).
+### What a person's fill checks (P23)
 
-What changes is who asks. Instead of an MCP call there is the extension's
-toolbar popup, listing the entries that match the frame, and a keyboard
-shortcut. AuthPass must be unlocked. There is no Touch ID per fill, as with any
-password manager.
+A person who picks an account in the popup is the judgement the agent path
+lacks ("no human is judging the page", mode-a-trusted-fill.md step 4), and
+AuthPass does not submit a person's fill: the person does. So human fills
+keep the binding rules and relax the rules that exist only because nobody
+is looking:
 
-The app lists matching accounts only to the extension's real toolbar popup,
-in a profile paired with the human role. Chrome identifies the popup's
-document (`runtime.getContexts` and the sender's `documentId`); an extension
-page opened as an ordinary tab gets nothing (S9). Where a browser cannot
-identify the popup that way (Firefox before 153, Safari), the account list
-stays in the app instead of the popup until a trusted alternative is
-proven.
+| Rule | Agent fills | Human fills |
+|---|---|---|
+| Origin | browser-reported, never the page's | same |
+| Binding | documentId and the exact elements, invalidated when the page leaves | same |
+| https | required | required; an http page gets the reason and the copy buttons |
+| Form without `method`, or submitted by script | refused | **filled**: the person submits, and sees where |
+| Form with an explicit `method="get"` | refused | a confirmation in the popup: "This form would put your password into the address" |
+| Form posting to another origin | refused | a confirmation in the popup naming the target ("This form sends your password to auth.example.net"), remembered for that entry and target on this device |
+| Frames | not in v1 | not in v1; the popup says "The login form is in an embedded frame from *origin*" and offers the copy buttons |
+| Matching | exact host | exact host first, then other logins on the same registrable domain (below) |
+
+### Matching for people
+
+KeePass databases are full of bare hosts and old `http://` urls, so exact
+host alone would look like lost logins:
+
+- for matching, the scheme of the entry's url is ignored, `www.` and the
+  bare host count as the same host, and a non-default port must match;
+- the popup lists exact-host matches first, then a separate section
+  "**Other logins on example.com**" (registrable domain, with the
+  public-suffix list's private section respected, so two sites on one
+  hosting domain stay apart);
+- choosing one from the second section asks "**Fill once**" or "**Always on
+  this address**". *Always* adds the page's origin to the entry, with Mac
+  presence (P15). You started it, so it is not the page-initiated url
+  widening that saving forbids;
+- when nothing matches, "**Find in AuthPass**" opens the app's search. The
+  app offers "Fill in Chrome", showing the page's origin next to the entry's
+  url, for one fill. The search stays in the app, so no list of your
+  accounts reaches the extension.
+
+### The popup
+
+The app lists accounts only to the extension's real toolbar popup, in a
+profile paired with the human role. Chrome identifies the popup's document
+(`runtime.getContexts` and the sender's `documentId`); an extension page
+opened as an ordinary tab gets nothing (S9). Where a browser cannot identify
+the popup that way (Firefox before 153, Safari), the account list stays in
+the app until a trusted alternative is proven.
+
+Each account row has:
+
+- **Fill** (Enter on the preselected row);
+- **Copy username**, **Copy password**, **Copy code**: the app writes the
+  clipboard itself, with its usual auto-clear, so the value never passes
+  through the extension and no page rule is bypassed. This is the way out
+  whenever a fill is refused;
+- **Fill code**, when the page has a one-time-code field and you filled this
+  entry in this tab, so a 2FA login does not mean switching to the app.
+
+Every refusal is one plain sentence in the popup naming the reason ("This
+page is not https", "No login field found on this page"). The popup has a
+state, with one action, for each common situation:
+
+| State | Popup shows |
+|---|---|
+| App not running | "Open AuthPass" |
+| Locked | "Unlock": quick unlock in the app, then focus returns to Chrome and the popup reopens (Chrome closes a popup when it loses focus) |
+| Nothing matches | "No login for *host*", plus "Find in AuthPass" |
+| Database not enabled for this profile | "*database* is not enabled for this Chrome profile", plus "Change in AuthPass" |
+| App missing or too old | "AuthPass app not found" or "Update AuthPass", with a link |
+| Agent profile | "This profile is set up for AI agents. Autofill for you is off here." |
+| Agent tab in a human profile | "An agent used this tab. Open a new tab to fill." |
+
+### Shortcut and field icon
+
+- The keyboard shortcut opens the popup with the best match preselected, so
+  the shortcut and Enter fill.
+- The field icon on login fields opens the real toolbar popup when clicked
+  (`chrome.action.openPopup()` from a trusted click, to be verified in S9).
+  The choice still happens in browser UI, so the argument against an
+  injected menu (below) is unchanged. It is rate-limited, and shown on every
+  login field, matched or not, so the page cannot learn from it whether you
+  have an account there. **If Chrome does not allow that, there is no field
+  icon**: an icon that fills nothing is worse than none.
 
 Why not an injected menu: inside the page, a dropdown cannot tell your click
 from an agent's (agents click with trusted events) or from a clickjacking
@@ -132,10 +212,46 @@ They are not out of reach for everything, though:
   (S9). If it can, the popup must refuse to act when it is not the action
   popup.
 
-The extension's field icon only hints where AuthPass can help. Clicking it
-fills nothing; it points to the popup or the shortcut. It appears on every
-login field, matched or not, so the page cannot learn from it whether you have
-an account there.
+### Setup
+
+One flow, started in the app, written down with S1 because S1 decides its
+hardest step:
+
+1. Install the extension from its store link.
+2. Allow AuthPass to install the native-messaging host: a folder dialog
+   opened already at the right folder, with one sentence explaining the
+   click (the sandboxed app needs your grant to write there).
+3. Pair: the code shown in both places, confirmed with Mac presence.
+4. Choose the databases this profile may fill from.
+5. The profile's role is asked only when agent access is switched on;
+   otherwise it is human.
+6. **Pin the icon**: Chrome hides new extension icons under the puzzle
+   menu, and an unpinned AuthPass has no visible popup or save badge. This
+   step stays until `chrome.action.getUserSettings()` reports the icon on
+   the toolbar, and it shows the shortcut actually bound
+   (`chrome.commands.getAll`; Chrome drops a suggested shortcut that
+   conflicts), with a link to `chrome://extensions/shortcuts`.
+
+Every further Chrome profile, and Edge or Brave, is another pairing; the
+wizard says so.
+
+### Human fills and other processes (P24)
+
+Human fills have no Touch ID per fill. So once the extension is paired, a
+process running as you that reads the profile's pairing key and starts the
+native host itself could ask for every password in the paired databases,
+with agent access off. A coding agent with a shell on the same Mac is that
+kind of process. This is true of extension-plus-native-host designs in
+general; agents on the same Mac make it matter here. Defences:
+
+- the native host checks that its parent process is Chrome, signed by
+  Google. That stops starting the host directly, not a relaunched Chrome
+  with a changed profile;
+- **a presence check on the first human fill after 15 quiet minutes**
+  (Touch ID or the Watch), on by default while any agent is paired on this
+  Mac, optional otherwise;
+- the residual is stated in the pairing dialog and in the threat table
+  below.
 
 ## Saving back from Chrome
 
@@ -146,26 +262,37 @@ an account there.
    encrypted over the paired channel.
    - The form-action origin is used only to refuse a form that posts to another
      origin; it is never stored.
-3. **The offer appears in the extension**, as a badge and in the popup. It does
-   not open an AuthPass window, which any page could otherwise raise. Offers
-   are kept per tab, and a page cannot block another tab's offer.
+3. **The offer appears in the extension**, as a badge and in the popup, and
+   as a notification from the app ("Save login for example.com?"), because a
+   badge alone is easy to miss and invisible when the icon is not pinned.
+   None of these opens an AuthPass window, which any page could otherwise
+   raise; the notification leads to the save prompt only when you click it.
+   Notifications are rate-limited per site. Offers are kept per tab, a page
+   cannot block another tab's offer, and the app keeps a pending offer for
+   ten minutes after its tab closes.
 4. When you open the offer, AuthPass shows the save prompt:
    - **New login**: an entry for this exact origin, in a database and group you
      pick.
    - **Changed password**: only for an entry with the **exact origin** (scheme,
-     host and port) and the same username, shown as a diff. The old password
-     goes to the entry's history. That AuthPass's saves keep history is to be
-     confirmed in `kdbx.dart`.
+     host and port), shown as a diff. Password-change forms rarely carry a
+     username, so the candidates are the entries at that origin with the same
+     username, or whose stored password equals the submitted
+     `current-password`, or the entry last filled in that tab; you pick. The
+     old password goes to the entry's history. That AuthPass's saves keep
+     history is to be confirmed in `kdbx.dart`.
    - **A save never adds a url to an existing entry.** Matching for updates
      compares the full origin against one stored url. It never uses the
      matcher, which ignores scheme and port, strips `www.` and can match the
      registrable domain. So `user.example.com`, or a second service on another
      port of the same host, cannot propose a change to the `login.example.com`
      entry. Several candidates are resolved by you in the prompt.
-5. **Touch ID for every save**, new or changed. "A click is enough" would let
-   an agent that slipped past the agent-tab rule plant an entry with a password
-   it knows. Without usable Touch ID, the save goes to your paired phone, never
-   to the Mac's password (design.md, P22).
+5. **Mac presence for every save** (Touch ID or the Watch), new or changed.
+   "A click is enough" would let an agent that slipped past the agent-tab
+   rule plant an entry with a password it knows. Without either, the save
+   goes to your paired phone (design.md, P22); and in a human-role profile
+   with agent access switched off, the database's master password may
+   confirm it instead (P15), so a Mac without presence hardware can save
+   before the phone approver exists. Never the Mac's login password.
 6. The app writes through `KdbxBloc` as a normal save. The extension never
    writes the database, which keeps the autofill plan's rule that only the main
    app writes the main kdbx.
@@ -246,14 +373,19 @@ Mode B is TOTP only.
    A `new-password` field without `current-password` can also be a password
    reset in a logged-in session, so the prompt does not promise a sign-up.
 
-   Touch ID.
+   Mac presence (Touch ID or the Watch), or the phone (design.md, *Who
+   approves what*).
 4. AuthPass generates the password and **saves the entry before filling**, so
    a crash cannot lose a password the site may have accepted. The entry is
    tagged "unconfirmed". The agent's name goes into the local audit log, not
    into the KDBX file, which may sync to other devices (P6, P13). Until you
    confirm it, an unconfirmed entry is left out of ordinary matching, standing
    grants and save offers, so a registration the site rejected does not
-   steer later fills.
+   steer later fills. Unconfirmed entries are listed in the app under
+   "**Awaiting confirmation**", with a badge. When an agent then asks to
+   sign in there, the prompt offers the unconfirmed entry, labelled as
+   such, with "**Confirm and fill**" under the same Touch ID (P13); the
+   popup does the same for you.
 5. The extension fills the password fields, with the same documentId and
    form-action checks as a login fill. The agent gets `{status: created,
    filled: ["new_password"]}` and submits the form itself.
@@ -405,8 +537,14 @@ window opens because a page called WebAuthn:
 - the human chooser ("Use AuthPass" or "another passkey") is **not drawn in
   the page**, where a page could imitate or cover it. It is the extension's
   own browser UI (its toolbar popup or a side panel) or AuthPass's window,
-  and only choosing AuthPass there brings up the AuthPass prompt. The
-  chooser also routes step 4;
+  and only choosing AuthPass there brings up the AuthPass prompt. It **opens
+  by itself** on the site's call (from the gesture), so pressing the site's
+  passkey button visibly does something. The chooser also routes step 4;
+- you can set it aside: "Always use the browser on this site", and a global
+  setting "Offer AuthPass passkeys: always / only on sites I enabled /
+  never". Interception stays off until the vault holds a first passkey,
+  which tells a site one bit about you: whether this browser has AuthPass
+  passkeys at all;
 - nothing that depends on which credentials AuthPass holds (the chooser's
   contents, an error, a change of focus, a timing difference) happens before
   that deliberate choice;
@@ -590,16 +728,18 @@ kind of write undermines the origin binding itself.
 | Threat | Defence |
 |---|---|
 | **Widening an entry's urls.** Add `evil.example` to your bank entry, then request a fill there, which now matches | Saves and creates never add a url to an existing entry; updates match on exact origin and username only |
-| An agent saving an entry with a password it knows | No save offers in agent tabs; Touch ID for every save |
+| An agent saving an entry with a password it knows | No save offers in agent tabs; Mac presence for every save; the master-password alternative only in a human-role profile with agent access off |
 | **Create on a reset or change-password form** replaces an existing account's password | Refused when `current-password` is present; when an entry for this origin and username exists, the prompt offers only Deny; the prompt says it may replace a password |
 | **Probing for accounts through create** (the agent picks the username) | The prompt appears whether or not an entry exists, and every refusal is the same `not_created` on the same schedule |
-| Overwriting a password | Touch ID; exact origin and username; old value to history |
+| Overwriting a password | Mac presence; exact origin, a candidate you pick; old value to history |
 | Page-chosen text in a trusted dialog | Single line, capped, control and bidi characters stripped, labelled as page-supplied |
 | A local process injecting saves | Saves come only over the paired, encrypted extension channel or from the code-signed macOS extension, and are prompted |
 | A page faking submissions to spam prompts | Offers live in the extension, per tab and rate-limited; no AuthPass window is raised |
-| An agent creating entries in bulk | Every create is prompted with Touch ID, rate-limited and audit-logged |
+| An agent creating entries in bulk | Every create is prompted with Mac presence, rate-limited and audit-logged |
 | An agent-made password the site rejected | The entry is tagged unconfirmed; you can see and delete it (P13) |
 | A human-fill path used by an agent | No injected menu; agent tabs get the agent path; OS-level control remains (P14, S7, S9) |
+| A process running as you takes the human extension's pairing key and asks for passwords | The native host checks that Chrome, signed by Google, started it; a presence check on the first fill after 15 quiet minutes, on by default while an agent is paired (P24). **Residual**: a relaunched Chrome with a changed profile, between presence checks; stated in the pairing dialog |
+| A person's looser fill rules used against them (P23) | A cross-origin or `GET` form needs a confirmation in the popup naming the target; the binding rules are the agent path's. **Residual**: a person who confirms a lookalike target; the popup names it in full |
 | A staged edit from the iOS or macOS extension merging silently | P17: staged edits to existing entries are shown as a diff at merge |
 | A page asking for a passkey that belongs to another site | The relying-party id is checked, by a component of its own written to WebAuthn's rules (not the password matcher), against the origin Chrome reports, credentials are looked up by stored relying party, and the client data is built from that origin, never from the page |
 | A subdomain asking for its parent's passkey | Allowed by WebAuthn, so it is offered only under an explicit eligibility rule, account selection stays private, the prompt shows the full origin and the relying party separately, and the agent path also needs an exact-host entry |
@@ -615,24 +755,40 @@ kind of write undermines the origin binding itself.
 What users of other password-manager extensions will expect, and this doc does
 not yet design:
 
-- TOTP fill for people, not only for agents;
 - a password generator on sign-up forms for people;
-- choosing among several accounts for one site, in the popup;
 - a "never offer to save here" list;
 - HTTP basic-auth prompts;
-- what the extension shows when AuthPass is locked or not running;
-- for people, the registrable-domain (eTLD+1) matching that other managers
-  default to: whether it stays an opt-in, as for agents;
-- which per-database switch governs human fills in Chrome: the existing
-  AutoFill switch, which defaults on, or the agent opt-in, which defaults off.
+- filling logins inside frames.
+
+Settled since: TOTP fill for people, choosing among several accounts, the
+locked and not-running states, and matching for people (*Human autofill in
+Chrome*, P23); which databases human fills use is the extension's pairing
+scope (mode-a-trusted-fill.md, *Pairing the extension*).
 
 ## Open questions
 
 ### Product decisions
 
+- **P23. Rules for a person's fill. Decided after the final review: looser
+  than the agent path.** A person who picks an account is the judgement the
+  agent path lacks, and AuthPass does not submit a person's fill. So forms
+  without a method, or submitted by script, are filled; an explicit `GET`
+  form or one posting to another origin gets a confirmation in the popup;
+  and matching shows the registrable domain in its own section after exact
+  host matches (*Human autofill in Chrome*). Origin, binding and https stay
+  as strict as for agents.
+- **P24. A presence check for human fills. Decided after the final review:
+  on the first fill after 15 quiet minutes, by default while any agent is
+  paired on this Mac**, optional otherwise, together with the native host
+  checking that Chrome started it. Without it, any process running as you
+  that reads the pairing key could ask for every password silently.
+
 - **P13. Unconfirmed entries. Decided 2026-12-21: the tag clears only by
   hand.** Saved before the fill and tagged unconfirmed. A submitted fill does
-  not show that the login worked, so it cannot clear the tag.
+  not show that the login worked, so it cannot clear the tag. Revised after
+  the final review: "by hand" includes **Confirm and fill** in a fill
+  prompt, so an agent's natural next step after signing up (logging in) is
+  one prompt, not a silent `not_filled`.
 - **P14. Human fills while an agent is connected. Decided 2026-12-21: a
   separate Chrome profile for the agent.** Detection can never be
   complete: a tab a person used can be automated before the agent's first
@@ -641,20 +797,29 @@ not yet design:
   agents, which has no human fill UI, and human fills only in the others. The
   alternative, one profile for both with a biometric prompt for every password
   fill while an agent is paired, was not chosen.
-- **P15. Save prompts. Decided 2026-12-21: Touch ID for every save**, new or
-  changed. A click for new entries would let an agent plant an entry whose
-  password it knows.
+- **P15. Save prompts. Decided 2026-12-21: Mac presence (Touch ID or the
+  Watch) for every save**, new or changed. A click for new entries would let
+  an agent plant an entry whose password it knows. Revised after the final
+  review: on a Mac without either, in a human-role profile with agent access
+  switched off, the database's master password may confirm a save, the
+  same exception as for pairing the extension; otherwise such a Mac could
+  not save at all until the phone approver arrives with the relay.
 - **P16. Order. Decided 2026-12-21: human autofill first, then agent fills
   (Mode A), then saving.** Human autofill exercises the same extension,
   pairing and socket at lower risk and is useful on its own; agent fills then
   add only the MCP bridge and the prompt; saving brings the write risks and
-  comes last.
+  comes after both. Mode B follows, then passkeys (design.md, *Phases*,
+  has the whole order).
 - **P17. Staged edits at merge. Decided 2026-12-21: shown as a diff.** Plan
   decision 8 changes accordingly: staged edits from the iOS and macOS
   extensions to existing entries, including a passkey added to one, are
   shown as a diff at merge; new entries, with or without a passkey, still
-  import silently. A staged passkey is also checked by credential id and by
-  relying-party id plus user handle across the staged and the open data,
+  import silently. The diff offers **Apply** (the old value goes to
+  history), **Keep as a separate entry**, **Discard** (with a confirmation,
+  since the staged password may be the one the site now has) and
+  **Later** (it stays staged). Several are handled in one list, values
+  masked until revealed. A staged passkey is also checked by credential id
+  and by relying-party id plus user handle across the staged and the open data,
   before it is offered and again at merge: a sync may have brought the same
   account in under another uuid. Conflicts are held for you to resolve,
   never imported as a second active credential. Who writes the identity
@@ -670,7 +835,9 @@ not yet design:
   by CDP or an agent extension? It cannot see OS-level control, and the flag
   reports a debugger, not an agent or the absence of a person, so it is a hint
   and never a security decision. And is the `debugger` permission's install
-  warning acceptable?
+  warning acceptable? Also: does an open DevTools window set the flag? If
+  so, a developer's own tab must not turn into an agent tab, or the popup
+  must say why it did.
 - **S8. macOS save flows**: which of the system save and generate-password
   requests in plan decision 8 exist on macOS, and from which version?
 - **S9. Popup reachability**: can a CDP client open the extension's popup page
@@ -690,8 +857,8 @@ not yet design:
   (*Passkeys in Chrome*). With another manager installed: who owns a
   ceremony, how are cancellation and timeout seen, and can AuthPass tell
   when it is not the owner?
-- **S15. Chrome on macOS and system passkey providers** (the same question
-  as S6 in design.md, with the test in mode-a-trusted-fill.md): does current
+- **S15. Chrome on macOS and system passkey providers** (formerly also S6
+  in design.md; the test is in mode-a-trusted-fill.md): does current
   Chrome on macOS pass passkey requests to third-party credential providers
   through the system? If so, the macOS AutoFill extension covers passkeys in
   Chrome, and the browser extension's passkey support can wait. It also

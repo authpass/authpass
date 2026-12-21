@@ -219,7 +219,9 @@ Build notes worth keeping (all three cost time to rediscover):
   the vault is open); "app not running" already handled by the shared
   self-unlock model.
 - Out of scope here: Chrome/Firefox on macOS (needs a WebExtension + native
-  messaging — separate project).
+  messaging — separate project, now designed in
+  [docs/agent-access/autofill-and-save.md](../agent-access/autofill-and-save.md),
+  *Human autofill in Chrome*).
 
 ### Later — passkeys (separate plan when scheduled)
 

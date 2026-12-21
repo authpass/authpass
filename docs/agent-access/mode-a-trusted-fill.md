@@ -47,14 +47,18 @@ trust, ideally with dedicated accounts of limited privilege.
 
 One MCP tool in v1:
 
-`request_credential_fill(origin, fields)`
+`request_credential_fill(origin, fields, tab_id?)`
 
 - `origin`: what the agent believes the page is, e.g. `https://github.com`.
   It **selects a tab and nothing else**.
+- `tab_id` (optional): the browser tab the agent is driving, where its
+  tools know it. Like `origin`, it only selects; the origin that counts is
+  still the one the browser reports for that tab.
 - `fields`: either a non-empty subset of `username` and `password`, or
-  `totp` alone. **A request that mixes `totp` with other fields is refused**
-  (`not_filled`, before any lookup), so the TOTP prompt of P3 cannot be
-  folded into a login approval.
+  `totp` alone, or, once passkeys ship, `passkey` alone
+  (autofill-and-save.md, *Passkeys for agents*). **A request that mixes
+  `totp` with other fields is refused** (`not_filled`, before any lookup),
+  so the TOTP prompt of P3 cannot be folded into a login approval.
 
 A form that asks for the password and the TOTP code together takes two
 requests: username and password under the login approval, without
@@ -63,17 +67,28 @@ live form before it writes the code and submits. Denying the second prompt
 releases no code and submits nothing.
 
 Result: `status` is one of `filled`, `not_filled`, `origin_mismatch`,
-`no_fields_found`, `unavailable` (app locked, browser not paired, feature off)
-or `busy`. `filled` lists the field kinds actually written, and `valid_until`
-accompanies a filled TOTP code. The result never names the entry. The MCP
-bridge connects as a paired agent (design.md, *Agent identities*).
+`no_fields_found`, `unsupported_form`, `unavailable` or `busy`. `filled`
+lists the field kinds actually written, and `valid_until` accompanies a
+filled TOTP code. `unavailable` carries a `reason`, since it never depends on
+the entry or origin: `locked`, `disabled`, `not_paired`, `no_approver`,
+`wrong_profile` or `log_unreachable` (required cloud audit offline).
+`unsupported_form` is a page status like `no_fields_found`: the form would
+send the password somewhere a fill is not allowed (step 4), decided from the
+page alone, before the vault is consulted. The result never names the
+entry. The MCP bridge connects as a paired agent (design.md, *Agent
+identities*).
 
-Denied, timed out and no matching entry all return the same `not_filled`. A
-no-match request is held back by a randomised delay and holds the pending slot
-meanwhile, so the result itself does not reveal whether an account exists
-(design.md, *What the agent is told*). In Mode A the page and the screen can,
-as the threat model says. It is recorded in the audit log rather than
-announced on screen, where an agent with screen access could see it.
+Denied, timed out and no matching entry all return the same `not_filled`.
+The tool's description tells the agent what to say about it: "AuthPass
+declined, the owner did not answer, or there is no login AuthPass may use
+here. Ask the owner to look at AuthPass's activity." A no-match request is
+held back by a short randomised delay (in Mode A a few seconds, bounded,
+since the screen gives the match away anyway; Mode B's is longer) and holds
+the pending slot meanwhile, so the result itself does not reveal whether an
+account exists (design.md, *What the agent is told*). In Mode A the page
+and the screen can, as the threat model says. It is recorded in the audit
+log rather than announced on screen, where an agent with screen access
+could see it.
 
 **No `list_entries_for_origin`.** The agent drives the browser, so "the
 origin of an open tab" is any origin it likes. A list bound to the tab's
@@ -95,7 +110,8 @@ match, the owner picks in the approval prompt instead.
 There is **no browser extension and no IPC** today. The autofill plan already
 names the missing piece: "Chrome/Firefox on macOS (needs a WebExtension +
 native messaging — separate project)". This design is part of that project.
-The **first prototype** is the bare fill path, to prove spikes S1 and S12;
+The **first prototype** is the bare fill path, for spike S1 (and S12 once
+agent fills follow; design.md, *Phases*, lists the gate per feature);
 the **first shipped extension** is human autofill with its toolbar popup
 (P16), and agent fills follow on it.
 
@@ -230,14 +246,16 @@ process the agent launched.
 ### One fill, end to end
 
 1. Agent calls `request_credential_fill(origin, fields)`.
-2. App asks the paired extension for the **active tab** of the focused window,
-   and checks that its **browser-reported** top-level origin (`chrome.tabs`,
-   committed state, no pending navigation) equals `origin`. Never "the most
-   recently used matching tab". A missing or ambiguous target is
-   `origin_mismatch`, decided before the vault is consulted. (Chrome's
-   `pendingUrl` exists only with the `tabs` permission, and Firefox and
-   Safari have none; the adapter must show there is no pending navigation
-   some other way, or refuse.)
+2. App asks the extension paired with the **agent-role profile** (P14) for
+   the tab given by `tab_id`, or else the **active tab of that profile's
+   last-focused window**, so it works while you are in a terminal or in
+   your own profile. It checks that the tab's **browser-reported** top-level
+   origin (`chrome.tabs`, committed state, no pending navigation) equals
+   `origin`. Never "the most recently used matching tab". A missing or
+   ambiguous target is `origin_mismatch`, decided before the vault is
+   consulted. (Chrome's `pendingUrl` exists only with the `tabs`
+   permission, and Firefox and Safari have none; the adapter must show
+   there is no pending navigation some other way, or refuse.)
 3. Extension finds fillable fields by `autocomplete` (`username`, `email`,
    `current-password`, `one-time-code`) and by `type=password`, skipping hidden
    fields. **v1 fills top-level documents only**; frames come later, under the
@@ -248,23 +266,25 @@ process the agent launched.
    origin (CSP `sandbox`). An absent, opaque or inconsistent origin, or a
    non-https page, is refused. The report is signed and carries the app's
    nonce for this request.
-4. App matches the document's origin against the open, opted-in databases. If
-   nothing matches, the result is `not_filled` (delayed, as above) and **no
-   prompt is shown**, so lookalike domains stop here. The extension also
-   checks the form's **effective submission**, taking the submit button's
-   `formaction` and `formmethod` into account. It must be an https `POST` to
-   the document's own origin. A form with no method defaults to `GET`, which
-   would put the credentials into the URL, history and the agent's view, so it
-   is refused (spike S11 measures what that costs). The agent can steer the
-   browser to user-hosted pages on the entry's own host, and no human is
-   judging the page.
+4. **Before the vault is consulted**, the extension checks the form's
+   **effective submission**, taking the submit button's `formaction` and
+   `formmethod` into account. It must be an https `POST` to the document's
+   own origin. A form with no method defaults to `GET`, which would put the
+   credentials into the URL, history and the agent's view, so it is refused
+   (spike S11 measures what that costs). The agent can steer the browser to
+   user-hosted pages on the entry's own host, and no human is judging the
+   page. A refusal here is `unsupported_form`, which reveals nothing about
+   the vault. Only then does the app match the document's origin against
+   the open, opted-in databases in the profile's scope. If nothing matches,
+   the result is `not_filled` (delayed, as above) and **no prompt is
+   shown**, so lookalike domains stop here.
 5. App shows the approval prompt. **Nothing on the page changes before you
    approve**: no outline and no focus moved within the page, since the page
    and an agent that takes screenshots would see a match. The prompt
    describes the fields instead. The prompt itself is a window that comes to
    the front, so the page loses focus, and an agent watching the screen sees
    that a prompt appeared (see *Threat model*, account probing).
-6. Deny, Esc or 60 s returns `not_filled` (three minutes when the request went
+6. Deny or 90 s returns `not_filled` (three minutes when the request went
    to your phone, P22). Approve requires a fresh Touch ID or Watch check.
 7. Right before release, the app rechecks the approval (design.md, *Approval
    prompt*). Only then does it read the values, encrypt them to the paired
@@ -315,7 +335,8 @@ A modal AuthPass window, brought to the front, shows only things the agent
 cannot choose:
 
 - the frame's origin as the browser reports it, with the scheme, the host in
-  **punycode** for IDNs, and the top-level origin too when it differs;
+  **punycode** for IDNs (and, once frames are supported after v1, the
+  top-level origin too when it differs);
 - the matched entry's title, username and database, with a picker when several
   match;
 - the fields it covers: the entry's username and password for this login, on
@@ -324,18 +345,21 @@ cannot choose:
 - "Requested by *agent*", using the name you gave it at pairing, and no free
   text from the agent, since an agent-supplied "reason" would be attacker copy
   inside a trusted dialog;
-- for username and password, the warning of P19: "*agent* will be able to
-  read the password it has AuthPass fill". It is part of the prompt, not
-  only of the pairing screens.
+- for username and password, the warning of P19: "*agent* can read this
+  password once it is filled." It is part of the prompt, not only of the
+  pairing screens.
 
-**Deny** is the default button. **Approve login** asks for a fresh Touch ID
+The prompt appears without taking the keyboard, and names the request in
+the system's Touch ID or Watch prompt too (design.md, *Approval prompt*).
+**Approve login** asks for a fresh Touch ID
 check, or a double-press on your paired Apple Watch (a separate macOS policy,
 not a biometric, which also excludes the password), with no password
 fallback, because an agent with screen control can click a button but cannot
 press a finger on the sensor or a button on your wrist. When neither is
 available, the request goes to your paired phone instead (design.md, P22).
-**Deny and block for 15 minutes** ends a prompt storm. Only one request per
-agent is pending at a time; any other gets `busy`.
+**Deny and block for 15 minutes**, in a secondary menu, ends a prompt
+storm. Only one request per agent is pending at a time; any other gets
+`busy`.
 
 ### Pairing the extension
 
@@ -373,13 +397,19 @@ directory. That is one reason for the sandbox precondition below.
 ### Enabling it
 
 Off by default: a Preferences switch, "Allow AI agents to request fills",
-plus the per-database opt-in. Turning the switch on, and pairing each agent,
-shows the residual in plain words: an agent you pair can see the passwords it
-has AuthPass fill and send them elsewhere, and a password does not expire.
-The UI never says or implies that the agent cannot see a filled password;
-"trusted fill" is the design's name for who writes the value, not a promise
-about who reads it. Requests, including no-match probes, go to the audit log
-in design.md.
+plus the per-database opt-in. These live on **one "Agent access" screen**
+with a checklist, because an agent fill needs several pieces in place (the
+switch, the database opted in, the database in the agent profile's pairing
+scope, the agent paired, a way to approve) and a missing one would
+otherwise fail without explanation. Opting a database in offers to add it
+to the agent profile's scope in the same step. A direct-release origin is
+picked from the entry's urls, never typed. Turning the switch on, and
+pairing each agent, shows the residual in plain words: an agent you pair
+can see the passwords it has AuthPass fill and send them elsewhere, and a
+password does not expire. The UI never says or implies that the agent
+cannot see a filled password; "trusted fill" is the design's name for who
+writes the value, not a promise about who reads it. Requests, including
+no-match probes, go to the audit log in design.md.
 
 Standing grants are not in the first release. When they come, they follow
 design.md: TOTP only, created only in AuthPass's UI.
@@ -451,7 +481,7 @@ sites the owner has accounts at.
 | Navigate away, or swap the form, between approval and fill | The fill targets the approved documentId and the exact elements found before approval; any change to them, their form or the document's lifecycle cancels it |
 | Steer the form to `GET`, or to another origin via the submit button | The effective submission must be an https `POST` to the document's own origin |
 | Serve its own login page on `localhost` | localhost and IP origins are refused |
-| Fill into a same-site frame the entry was not matched for | Each frame is matched on its own origin |
+| Fill into a same-site frame the entry was not matched for | v1 fills top-level documents only; once frames come, each frame is matched on its own origin |
 | Click Approve via screen control | Approve needs Touch ID, the Watch or the approver phone (P22) |
 | Probe which accounts exist | **Weak in Mode A.** No list tool, one status for denial and no match, nothing on the page before approval, and tested timing. But the prompt taking focus tells an agent that sees the screen whether an entry matched. What remains is rate limits, deny-and-block, and the audit log showing the probes |
 | Prompt storm | One pending request, Deny by default, deny-and-block, feature off by default |
@@ -505,13 +535,14 @@ under `/login`) is an optional further check.
 
 - **Agent string**: selects a tab, never matched.
 - **`history.pushState`**: cannot change the origin.
-- **Content script lying about `location`**: origins come from
-  `chrome.tabs`/`webNavigation`, not the page.
+- **Content script lying about `location`**: the document's origin is the
+  one Chrome reports for the connection (`MessageSender.origin`), checked
+  against the tab (`chrome.tabs`), never the page's say-so.
 - **IDN homographs**: shown in punycode, and they match no stored url.
 - **Downgrade**: non-https pages are refused.
 - **eTLD+1 breadth**: an entry for `login.example.com` would match any
-  `*.example.com`. Exact host is therefore the default, and eTLD+1 is a
-  per-policy opt-in.
+  `*.example.com`. Exact host is therefore the default for agents, and
+  eTLD+1 is a per-entry opt-in.
 - **DNS or TLS spoofing through Chrome flags**: needs the shell, see above.
 
 **Out of scope**: malware that is not the agent but runs as the owner, a
@@ -666,7 +697,8 @@ Those that concern Mode A:
 - **P18**, decided for phase 4: a workflow approval for a counted number of
   TOTP codes.
 - **S1** the macOS sandbox (the release entitlements have no app group yet),
-  **S2** the agent sandbox, **S6** Chrome passkeys via macOS, **S10** the
+  **S2** the agent sandbox, **S15** Chrome passkeys via macOS
+  (autofill-and-save.md, formerly S6), **S10** the
   exclusive handoff, **S11** login forms in the wild, **S12**
   username-to-password chaining, and **S13** the approver phone.
 
