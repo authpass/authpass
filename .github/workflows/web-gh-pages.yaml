@@ -9,9 +9,9 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -33,7 +33,7 @@ jobs:
           GIT_COMMITTER_EMAIL: 'herbert.github.ci@codeux.design'
         run: "./authpass/_tools/ci-release.sh web"
       - name: Deploy
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./authpass/build/web

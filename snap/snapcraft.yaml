@@ -9,21 +9,32 @@ description: |
   across all your devices and easily find them whenever you need to login.
 
 
-base: core22
+base: core26
 adopt-info: authpass
 #grade: devel # must be 'stable' to release into candidate/stable channels
 grade: stable
 confinement: strict
+
+# The part below dumps a prebuilt x86_64 binary, so amd64 is the only
+# architecture this snap can be. Without this, a builder that targets every
+# architecture publishes arm64 and armhf snaps carrying an amd64 binary that
+# cannot start — the store has such revisions for 1.9.11 and 1.9.13.
+platforms:
+  amd64:
 
 parts:
   authpass:
     plugin: dump
     source: https://data.authpass.app/data/artifacts/authpass-linux-latest.tar.gz
     override-pull: |
-      snapcraftctl pull
-      snapcraftctl set-version $(cat version.txt)
+      craftctl default
+      craftctl set version=$(cat version.txt)
+    # Every package staged here ships inside the snap, together with its whole
+    # dependency tree, and each one is a future "outdated Ubuntu packages"
+    # notice from the store. Keep it to what neither the base nor the gnome
+    # extension provides. GTK, libsecret and the GPU stack (mesa-2604, which
+    # also sets the EGL vendor directory) come from the extension.
     stage-packages:
-      - libegl-mesa0
       - libkeybinder-3.0-0
 
 apps:
@@ -36,5 +47,6 @@ apps:
       - network
       - password-manager-service
       - removable-media
-    environment:
-      __EGL_VENDOR_LIBRARY_DIRS: $SNAP/usr/share/glvnd/egl_vendor.d/
+      # The gnome extension added this itself up to core24 and no longer does
+      # on core26. Declared so GTK keeps reading the desktop's settings.
+      - gsettings

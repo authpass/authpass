@@ -24,13 +24,9 @@ jobs:
       fail-fast: true
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Checkout submodules
-      shell: bash
-      run: |
-        auth_header="$(git config --local --get http.https://github.com/.extraheader)"
-        git submodule sync --recursive
-        git -c "http.extraheader=$auth_header" -c protocol.version=2 submodule update --init --force --recursive --depth=1
+    - uses: actions/checkout@v7
+      with:
+        submodules: recursive
 #    - name: Postdeploy
 #      env:
 #        SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
@@ -50,7 +46,7 @@ jobs:
         export PATH="$HOME/deps/flutter/bin:$PATH"
         ./autofill_module/build_ios_framework.sh Debug
     - name: 'Start Simulator'
-      uses: futureware-tech/simulator-action@v4
+      uses: futureware-tech/simulator-action@v6
       with:
         model: ${{ matrix.device }}
 #    - name: List all simulators
@@ -87,14 +83,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Checkout submodules
-      shell: bash
-      run: |
-        auth_header="$(git config --local --get http.https://github.com/.extraheader)"
-        git submodule sync --recursive
-        git -c "http.extraheader=$auth_header" -c protocol.version=2 submodule update --init --force --recursive --depth=1
-    - uses: actions/setup-java@v4
+    - uses: actions/checkout@v7
+      with:
+        submodules: recursive
+    - uses: actions/setup-java@v6
       with:
         distribution: temurin
         java-version: 17

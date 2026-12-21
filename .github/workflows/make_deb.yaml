@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       # The only job here that never builds the app: it repackages a published
       # tarball, so there is no Flutter SDK to borrow a Dart from and no
       # ci-install-deps step to install sops. Both, and nothing else.
@@ -45,13 +45,27 @@ jobs:
             mv authpass-linux-latest.tar.gz "${src}"
           fi
           tar -zxvf "${src}" -C "${path}" --strip-components=1 authpass
+          # The oldest glibc the binary runs on is the newest GLIBC_ symbol
+          # version it references, which follows the runner linux.yml builds
+          # on. Declared, so apt refuses the deb on a distribution too old for
+          # it instead of installing something that will not start. Read from
+          # the binaries rather than written down, so a runner change cannot
+          # leave it stale.
+          glibc=$(find "${path}" -type f \( -name authpass -o -name '*.so' \) -exec objdump -T {} + \
+            | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -n1)
+          # Checked by hand: this step runs without pipefail, so a pipeline
+          # that found nothing still exits zero and leaves `>= )` behind.
+          test -n "${glibc}"
+          echo "the binaries need glibc >= ${glibc}"
+          sed -i "s/^Depends: /Depends: libc6 (>= ${glibc}), /" debian/DEBIAN/control
+          grep -q "^Depends: libc6 (>= ${glibc}), " debian/DEBIAN/control
           version=$(cat "${path}/version.txt")
           version_name=${version/+/_}
           filename="authpass-linux-${version_name}.deb"
           sed -i "s/^Version=1.0/Version=${version}/g" debian/usr/share/applications/authpass.desktop
           sed -i "s/^Version: 1.0/Version: ${version}/g" debian/DEBIAN/control
           dpkg-deb --build --root-owner-group ./debian
-          mv debian.deb $filename
+          mv debian.deb "${filename}"
           if [ -f "${src}.manifest.json" ]; then
             # The deb inherits the tarball's build facts — gitSha, dirty,
             # version, build number — and records its own packaging step:
@@ -67,21 +81,21 @@ jobs:
               --packaging "gitSha=$(git rev-parse HEAD)" \
               --packaging "dirty=false"
           fi
-          echo "::set-output name=outputfilename::${filename}"
-          echo "::set-output name=outputpath::${filename}"
+          echo "outputfilename=${filename}" >> "$GITHUB_OUTPUT"
+          echo "outputpath=${filename}" >> "$GITHUB_OUTPUT"
       - name: upload artifact
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: >-
           ./authpass/_tools/ship.sh secrets exec --keystore upload --api-key upload --
           ./authpass/_tools/upload-artifact.sh ${{ steps.build.outputs.outputfilename }}
-      - uses: docker://lpenz/ghaction-packagecloud:0.4
+      - uses: docker://lpenz/ghaction-packagecloud:0.6.0
         with:
           files: ${{ steps.build.outputs.outputpath }}
           repository: authpass/debian/stretch
         env:
           PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.build.outputs.outputfilename }}
           path: ${{ steps.build.outputs.outputpath }}
