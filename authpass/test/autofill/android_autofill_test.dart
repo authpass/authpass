@@ -149,6 +149,33 @@ void main() {
     Future<Object?> choose(int id, int index) =>
         invoke('resolve', {'id': id, 'index': index});
 
+    test('a refresh invalidates rows without renewing access', () async {
+      final events = <Object?>[];
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        events.add(call.method == 'open' ? call.arguments : call.method);
+        return null;
+      });
+      final open = files.value;
+      files.add(OpenedKdbxFiles({}));
+      await Future<void>.delayed(Duration.zero);
+      events.clear();
+      files.add(open);
+      files.add(open);
+      files.add(OpenedKdbxFiles({}));
+      files.add(open);
+      await Future<void>.delayed(Duration.zero);
+      expect(events, [
+        'invalidate',
+        true,
+        'invalidate',
+        'invalidate',
+        false,
+        'invalidate',
+        true,
+      ]);
+    });
+
     testWidgets('only masked matches, one redemption of the chosen row', (
       tester,
     ) async {

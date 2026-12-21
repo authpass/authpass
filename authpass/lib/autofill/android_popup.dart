@@ -23,6 +23,7 @@ class AndroidPopupSession {
   AppLocalizations? localizations;
   final _choices = <_Choice>[];
   int? _request;
+  bool? _wasOpen;
 
   @NonNls
   void _watch(OpenedKdbxFiles files) {
@@ -33,7 +34,14 @@ class AndroidPopupSession {
         opened.kdbxFile.dirtyObjectsChanged.listen((_) => _invalidate()),
       );
     }
-    unawaited(_channel.invokeMethod<void>('open', files.length > 0));
+    // Saving or refreshing an open file also updates openedFilesChanged.
+    // Invalidate its rows, but never renew an expired or revoked session
+    // until the vaults have been closed and opened again.
+    final open = files.length > 0;
+    if (_wasOpen != open) {
+      _wasOpen = open;
+      unawaited(_channel.invokeMethod<void>('open', open));
+    }
   }
 
   void _stopWatching() {
