@@ -154,6 +154,12 @@ class CredentialMatcher {
     if (host == null) {
       return null;
     }
+    return registrableDomainOfHost(host);
+  }
+
+  /// Looks up a parsed host without stripping any labels. In particular,
+  /// `www` can itself be a tenant of a private suffix like `github.io`.
+  String? registrableDomainOfHost(String host) {
     final suffix = PublicSuffix.fromString(
       'https://$host', // NON-NLS
       suffixRules: _suffixRules,

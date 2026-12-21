@@ -2,6 +2,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'credential_matcher.dart';
+import 'src/web_url.dart';
 
 /// Compares one frame's HTTPS origin with the URLs stored on an entry.
 ///
@@ -26,7 +27,7 @@ final class ExactOriginMatcher {
   ExactOriginMatcher({
     required String? frameOrigin,
     bool Function(String asciiHost)? idnaValidator,
-  }) : _frameOrigin = _validateFrame(frameOrigin, idnaValidator);
+  }) : _frameOrigin = WebUrl.frameOrigin(frameOrigin, idnaValidator)?.origin;
 
   final String? _frameOrigin;
 
@@ -38,64 +39,5 @@ final class ExactOriginMatcher {
   /// participate in the comparison. An omitted port means 443 on either side.
   bool matchesUrl(String? storedUrl) =>
       _frameOrigin != null &&
-      _frameOrigin == _parse(storedUrl, frame: false)?.origin;
-
-  // Check the raw authority before Uri can normalize away an empty port,
-  // empty userinfo or escapes. Only canonical decimal ports 1..65535 qualify.
-  static final _httpsAuthority = RegExp(
-    r'^https://[a-z0-9.-]{1,253}(?::[1-9][0-9]{0,4})?(?=[/?#]|$)',
-    caseSensitive: false,
-  );
-  static final _label = RegExp(r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$');
-  static final _invalidUrl = RegExp(r'[\s\x00-\x1f\x7f\\]|%(?![0-9a-fA-F]{2})');
-  static final _numericLabel = RegExp(r'^(?:[0-9]+|0x[0-9a-f]*)$');
-
-  static String? _validateFrame(
-    String? value,
-    bool Function(String)? idnaValidator,
-  ) {
-    final uri = _parse(value, frame: true);
-    if (uri == null) {
-      return null;
-    }
-    // Every matching stored URL must have this exact host. Validate it once
-    // without passing any vault data to the caller's validator.
-    if (uri.host.split('.').any((label) => label.startsWith('xn--'))) {
-      try {
-        if (idnaValidator?.call(uri.host) != true) {
-          return null;
-        }
-      } catch (_) {
-        return null;
-      }
-    }
-    return uri.origin;
-  }
-
-  static Uri? _parse(String? value, {required bool frame}) {
-    if (value == null) {
-      return null;
-    }
-    final authority = _httpsAuthority.firstMatch(value);
-    if (authority == null ||
-        (frame && authority.end != value.length) ||
-        _invalidUrl.hasMatch(value)) {
-      return null;
-    }
-    final uri = Uri.tryParse(value);
-    if (uri == null || uri.port > 65535) {
-      return null;
-    }
-
-    // Reject numeric final labels to catch short, octal and hex IPv4 forms.
-    // Exact equality requires no public suffix lookup.
-    final labels = uri.host.split('.');
-    if (labels.length < 2 ||
-        labels.last == 'localhost' ||
-        _numericLabel.hasMatch(labels.last) ||
-        !labels.every(_label.hasMatch)) {
-      return null;
-    }
-    return uri;
-  }
+      _frameOrigin == WebUrl.storedHttps(storedUrl)?.origin;
 }
