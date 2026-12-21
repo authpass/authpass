@@ -2,8 +2,8 @@ import 'package:authpass/utils/constants.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 
-/// One editor's view of an entry. Keep the original StringValues so a reload
-/// cannot change the basis of an edit or expose protected text in a copy.
+/// One editor's view of an entry. Keep the original StringValues for edited
+/// fields so a reload cannot change the basis of an edit.
 /// An explicit null in [_changes] stages a deletion.
 class EntryFieldDraft {
   EntryFieldDraft(this._entry, {this.onChanged})
@@ -15,6 +15,9 @@ class EntryFieldDraft {
   final _changes = <KdbxKey, StringValue?>{};
 
   String get entryUuid => _entry.uuid.uuid;
+
+  /// A deleted group can still hold its children outside the vault tree.
+  bool get isAttached => _entry.isInGroup(_entry.file.body.rootGroup);
 
   StringValue? getString(KdbxKey key) =>
       _changes.containsKey(key) ? _changes[key] : _original[key];
@@ -48,17 +51,45 @@ class EntryFieldDraft {
     setString(to, value);
   }
 
+  Iterable<KdbxKey> _externalChanges(Set<KdbxKey> liveKeys) sync* {
+    final originalKeys = _original.keys.toSet();
+    for (final key in liveKeys.union(originalKeys)) {
+      // Key equality ignores case. StringValue equality includes protection.
+      final live = _entry.getString(key);
+      final original = _original[key];
+      if (liveKeys.lookup(key)?.key != originalKeys.lookup(key)?.key ||
+          (!identical(live, original) && live != original)) {
+        yield key;
+      }
+    }
+  }
+
+  /// Follow changes in the vault except where this editor has a staged
+  /// operation or text still held by a form field. Return the keys whose
+  /// controllers, undo histories and OTP timers must be replaced.
+  Set<KdbxKey> refresh({required bool Function(KdbxKey) hasPendingEdit}) {
+    final liveKeys = _entry.stringEntries.map((e) => e.key).toSet();
+    final refreshed = <KdbxKey>{};
+    for (final key in _externalChanges(liveKeys)) {
+      if (_changes.containsKey(key) || hasPendingEdit(key)) {
+        continue;
+      }
+      _original.remove(key);
+      final liveKey = liveKeys.lookup(key);
+      if (liveKey != null) {
+        _original[liveKey] = _entry.getString(liveKey);
+      }
+      refreshed.add(key);
+    }
+    return refreshed;
+  }
+
   /// Check every affected key, including both ends of a rename, before
   /// applying anything. A conflict leaves the entire draft available.
   bool commit() {
     final oldKeys = _entry.stringEntries.map((e) => e.key).toSet();
-    final originalKeys = _original.keys.toSet();
-    for (final key in _changes.keys) {
-      // Key equality ignores case. StringValue equality includes protection.
-      if (oldKeys.lookup(key)?.key != originalKeys.lookup(key)?.key ||
-          _entry.getString(key) != _original[key]) {
-        return false;
-      }
+    if (_externalChanges(oldKeys).any(_changes.containsKey)) {
+      return false;
     }
     for (final change in _changes.entries) {
       final oldKey = oldKeys.lookup(change.key);

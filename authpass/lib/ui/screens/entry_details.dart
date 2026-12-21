@@ -107,13 +107,18 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   KdbxBloc? _kdbxBloc;
 
   @override
-  bool saveForm(FormState form) {
+  String? saveForm(FormState form) {
+    // A merge can unlink the entry or an ancestor without changing any
+    // string fields. Writing to that object would silently lose the edits.
+    if (!_fields.isAttached) {
+      return AppLocalizations.of(context).entryDeletedElsewhere;
+    }
     form.save();
     if (!_fields.commit()) {
-      return false;
+      return AppLocalizations.of(context).entryFieldConflict;
     }
     entryDetailsKey.currentState?._applyIcon();
-    return true;
+    return null;
   }
 
   /// Deliberately held here rather than in [StreamSubscriberMixin]'s bag.
@@ -123,7 +128,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   /// own listener - and it runs on every `didUpdateWidget`, which an ancestor
   /// rebuild is enough to cause. This subscription would be cancelled for
   /// good, and [didChangeDependencies] only subscribes while
-  /// [entryViewModel] is null, so nothing would ever restore it. The screen
+  /// [_dirtyObjects] is null, so nothing would ever restore it. The screen
   /// then stopped reacting to anything in the file: an attachment added or
   /// removed, the title and group in the header, an entry a sync brought in.
   StreamSubscription<void>? _dirtyObjects;
@@ -150,39 +155,40 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final kdbxBloc = context.watch<KdbxBloc>();
-    _kdbxBloc = kdbxBloc;
-    if (entryViewModel == null && widget.entry.parent != null) {
-      _displayedRevision = kdbxBloc.backgroundRevision(file);
+    _kdbxBloc = context.watch<KdbxBloc>();
+    // Reload publishes the accepted file through KdbxBloc even when the
+    // merge does not produce a new dirty-object notification.
+    _refreshEntry();
+    _dirtyObjects ??= file.dirtyObjectsChanged.listen((event) {
+      setState(_refreshEntry);
+    });
+  }
+
+  void _refreshEntry() {
+    final bloc = _kdbxBloc!;
+    final revision = bloc.backgroundRevision(file);
+    if (entryViewModel == null ||
+        (!isFormDirty && !identical(revision, _displayedRevision))) {
+      // Rebuild clean controllers and undo stacks together. A draft held
+      // across a deletion stays available for copying or discarding.
       _fields = EntryFieldDraft(widget.entry, onChanged: onFormChanged);
-      entryViewModel = EntryViewModel(widget.entry, kdbxBloc);
-      _dirtyObjects = widget.entry.file.dirtyObjectsChanged.listen((event) {
-        if (!mounted || !kdbxBloc.openedFilesKdbx.contains(file)) {
-          return;
-        }
-        setState(() {
-          if (widget.entry.parent == null) {
-            entryViewModel = null;
-            return;
-          }
-          final revision = kdbxBloc.backgroundRevision(file);
-          if (!identical(_displayedRevision, revision) && !isFormDirty) {
-            // A surviving entry keeps its identity. Rebase the untouched
-            // draft and recreate its controllers and undo stacks together.
-            _fields = EntryFieldDraft(widget.entry, onChanged: onFormChanged);
-            entryDetailsKey = GlobalKey<_EntryDetailsState>();
-            _displayedRevision = revision;
-          }
-          entryViewModel = EntryViewModel(widget.entry, kdbxBloc);
-        });
-      });
+      entryDetailsKey = GlobalKey<_EntryDetailsState>();
+      _displayedRevision = revision;
+    }
+    // The same provider also reports vault closure. Its file source can
+    // already be gone while the editor route is still being disposed.
+    if (entryViewModel == null ||
+        (_fields.isAttached && bloc.openedFilesKdbx.contains(file))) {
+      entryViewModel = EntryViewModel(widget.entry, bloc);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.entry.parent == null || entryViewModel == null) {
-      return removedObjectScreen(AppLocalizations.of(context).deletedEntry);
+    if (widget.entry.isRemovedByMerge && !isFormDirty) {
+      return removedObjectScreen(
+        AppLocalizations.of(context).entryDeletedElsewhere,
+      );
     }
     final env = Provider.of<Env>(context);
     final vm = entryViewModel!;
@@ -205,7 +211,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
           AppBarMenu.createOverflowMenuButton(
             context,
             builder: (context) => [
-              if (entry.isInRecycleBin()) ...[
+              if (_fields.isAttached && entry.isInRecycleBin()) ...[
                 PopupMenuItem(
                   value: () async {
                     final e = entry;
@@ -262,7 +268,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     title: Text(loc.restoreFromRecycleBinAction),
                   ),
                 ),
-              ] else ...[
+              ] else if (_fields.isAttached) ...[
                 PopupMenuItem(
                   value: () {
                     final oldGroup = entry.parent;
@@ -430,10 +436,11 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
     );
   }
 
+  /// Returns a localized error if the form must stay open with its edits.
   @protected
-  bool saveForm(FormState form) {
+  String? saveForm(FormState form) {
     form.save();
-    return true;
+    return null;
   }
 
   @protected
@@ -446,11 +453,12 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
     if (form.validate()) {
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
       if (kdbxBloc.fileForKdbxFile(file).fileSource.supportsWrite) {
-        if (!saveForm(form)) {
+        final error = saveForm(form);
+        if (error != null) {
           await DialogUtils.showSimpleAlertDialog(
             context,
             loc.errorWhileSavingTitle,
-            loc.entryFieldConflict,
+            error,
             routeAppend: 'entryFieldConflict',
           );
           return;
@@ -625,10 +633,11 @@ class _EntryDetailsState extends State<EntryDetails> {
     });
   }
 
-  _EntryFieldState? _fieldStateFor(CommonField commonField) => _fieldKeys!
-      .firstWhereOrNull((f) => f.item2 == commonField.key)
-      ?.item1
-      .currentState;
+  _EntryFieldState? _fieldStateFor(CommonField commonField) =>
+      _stateForKey(commonField.key);
+
+  _EntryFieldState? _stateForKey(KdbxKey key) =>
+      _fieldKeys!.firstWhereOrNull((f) => f.item2 == key)?.item1.currentState;
 
   Future<bool> _copyField(List<CommonField> commonFields) async {
     for (final commonField in commonFields) {
@@ -738,6 +747,13 @@ class _EntryDetailsState extends State<EntryDetails> {
       // change, so only a different underlying entry drops the edits.
       if (oldWidget.entry.entry != widget.entry.entry) {
         _pendingEdits.clear();
+      } else if (widget.fields.isAttached) {
+        final refreshed = widget.fields.refresh(
+          hasPendingEdit: (key) =>
+              _pendingEdits.containsKey(key) ||
+              _stateForKey(key)?._unsavedEdit != null,
+        );
+        _fieldKeys!.removeWhere((f) => refreshed.contains(f.item2));
       }
       _initFields(Provider.of<CommonFields>(context));
     }
@@ -749,6 +765,7 @@ class _EntryDetailsState extends State<EntryDetails> {
     final kdbxBloc = context.watch<KdbxBloc>();
     final vm = widget.entry;
     final entry = widget.entry.entry;
+    final attached = widget.fields.isAttached;
     final formatUtils = Provider.of<FormatUtils>(context);
     final theme = Theme.of(context);
     final loc = AppLocalizations.of(context);
@@ -789,10 +806,12 @@ class _EntryDetailsState extends State<EntryDetails> {
                         ),
                         EntryMetaInfo(
                           label: loc.entryInfoGroup,
-                          value: vm.groupNames.join(' » '), // NON-NLS
-                          onTap: () async {
-                            await _showMoveToGroup(loc, vm.entry);
-                          },
+                          value: attached
+                              ? vm.groupNames.join(' » ') // NON-NLS
+                              : loc.entryDeletedElsewhere,
+                          onTap: attached
+                              ? () => _showMoveToGroup(loc, vm.entry)
+                              : null,
                         ),
                         EntryMetaInfo(
                           label: loc.entryInfoLastModified,
@@ -914,7 +933,7 @@ class _EntryDetailsState extends State<EntryDetails> {
               }),
               LinkButton(
                 icon: const Icon(Icons.attach_file),
-                onPressed: _attachFile,
+                onPressed: attached ? _attachFile : null,
                 child: Text(loc.entryAddAttachment),
               ),
               const SizedBox(height: 16),
@@ -950,7 +969,7 @@ class _EntryDetailsState extends State<EntryDetails> {
             rootGroup: entry.file.body.rootGroup,
           ),
         ))?.firstOrNull;
-    if (newGroup != null) {
+    if (newGroup != null && widget.fields.isAttached) {
       final oldGroup = entry.parent;
       try {
         file.move(entry, newGroup);
