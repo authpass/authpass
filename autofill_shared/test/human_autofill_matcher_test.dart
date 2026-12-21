@@ -142,6 +142,16 @@ void main() {
       expect(ro.matchUrl('b.www.ro'), isNull);
     });
 
+    test('preserves www inside a registrable domain in both directions', () {
+      for (final domain in ['www.github.io', 'www.ck']) {
+        final bare = HumanAutofillMatcher(frameOrigin: 'https://$domain');
+        final alias = HumanAutofillMatcher(frameOrigin: 'https://www.$domain');
+        expect(bare.matchUrl('www.$domain'), exact);
+        expect(alias.matchUrl(domain), exact);
+      }
+      expect(matcher.matchUrl('www.www.example.com'), related);
+    });
+
     test('unknown suffixes allow identical hosts only', () {
       final unknown = HumanAutofillMatcher(frameOrigin: 'https://a.test');
       expect(unknown.registrableDomain, isNull);

@@ -47,8 +47,11 @@ final class HumanAutofillMatcher {
     if (domain == null || !_sharesDomain(saved.host, domain)) {
       return null;
     }
-    final savedHost = CredentialMatcher.hostOf(saved.host);
-    return savedHost == CredentialMatcher.hostOf(frame.host)
+    // In www.github.io the www label names the tenant itself.
+    String withoutAlias(String host) =>
+        host != domain && host.startsWith('www.') ? host.substring(4) : host;
+
+    return withoutAlias(saved.host) == withoutAlias(frame.host)
         ? CredentialMatchQuality.host
         : CredentialMatchQuality.registrableDomain;
   }
