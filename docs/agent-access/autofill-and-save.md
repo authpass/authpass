@@ -17,7 +17,8 @@ This doc covers four uses:
 
 - human autofill in Chrome;
 - saving logins back into AuthPass from Chrome and macOS;
-- letting an agent **create** a login without seeing its password;
+- letting an agent **create** a login without AuthPass returning its
+  password;
 - passkeys in Chrome, for people and for agents.
 
 It also covers the new risks that writing brings. Shared rules are in
@@ -101,12 +102,22 @@ person's fills use Mode A's fill path and rules:
 - the frame's browser-reported origin, exact host by default;
 - the fill is bound to the documentId;
 - no fill into a form that posts to another origin;
-- https only.
+- https only;
+- only from the databases the extension was paired for
+  (mode-a-trusted-fill.md, *Pairing the extension*).
 
 What changes is who asks. Instead of an MCP call there is the extension's
 toolbar popup, listing the entries that match the frame, and a keyboard
 shortcut. AuthPass must be unlocked. There is no Touch ID per fill, as with any
 password manager.
+
+The app lists matching accounts only to the extension's real toolbar popup,
+in a profile paired with the human role. Chrome identifies the popup's
+document (`runtime.getContexts` and the sender's `documentId`); an extension
+page opened as an ordinary tab gets nothing (S9). Where a browser cannot
+identify the popup that way (Firefox before 153, Safari), the account list
+stays in the app instead of the popup until a trusted alternative is
+proven.
 
 Why not an injected menu: inside the page, a dropdown cannot tell your click
 from an agent's (agents click with trusted events) or from a clickjacking
@@ -251,7 +262,8 @@ Rules:
 
 - **It creates only.** It never changes an existing entry, never adds a url to
   one, and never fills a `current-password` field.
-- The agent sees neither the password nor the entry's uuid.
+- The tool result contains neither the password nor the entry's uuid. The
+  page is the agent's, though: see the last point.
 - The entry's url is the verified frame origin, never the agent's string.
 - TOTP setup is not part of this. A site that shows a TOTP seed or QR code
   during sign-up shows it to the agent's screen too. Enrolling the seed stays
@@ -438,6 +450,17 @@ existing entry.
   (`NotAllowedError`) and says why in the prompt. A deliberate replacement
   workflow, keeping the old key recoverable but inactive, is later work with
   its own review.
+- **Order of the registration rules**: first eligibility (relying-party id,
+  origin, the parent-domain rule), and nothing about matches is shown
+  before it passes; then consent in the prompt; then, if the site listed a
+  credential AuthPass holds in `excludeCredentials`, `InvalidStateError`,
+  which takes priority over the duplicate-handle refusal above; only then
+  the duplicate-handle check. Cancelling at any point is `NotAllowedError`.
+- **Where a passkey was created** is stored as its own verified field when
+  AuthPass creates it, and owner allowances for other hosts separately;
+  neither is the entry's ordinary url, which anyone can edit. An imported
+  passkey has no verified creation host, so it is offered to a different
+  subdomain only after you pick it yourself in the prompt.
 - The account name and display name come from the page, so the rules of
   *Text the page chose* apply.
 - When the site lists a credential AuthPass holds as already registered
@@ -480,8 +503,24 @@ session, as with any login method.
   not passed on. AuthPass passkeys are offered in the agent profile only
   once S15 shows that no fallback route exposes AuthPass credentials or
   account names outside the agent policy; otherwise they stay off there.
-- The audit log records each prompt and its outcome as one line, linked to
-  the mark.
+- **Refusing intercepted calls is not enough.** A page that kept the
+  browser's original function, or a frame the extension never runs in,
+  reaches the operating system's provider directly. So the agent
+  environment itself is gated: if the macOS AutoFill extension exposes the
+  vault to Chrome (S15) and the system cannot tell the agent's profile
+  apart, the agent runs in a genuinely separate environment (another macOS
+  user, or a machine without the provider enabled), or the provider is off
+  there. This is a deployment prerequisite for agents as soon as the vault
+  is exposed natively, even before agent passkeys ship.
+- **Before consent, the agent path shows nothing that depends on a match.**
+  The agent ceremony has no chooser, so the prompt appears whether or not a
+  credential matches, with the same timing (it says "no passkey" after Touch
+  ID when there is none), or agent passkeys stay off for that site. The
+  prompt coming to the front is the same residual as for fills.
+- The audit log records each passkey call as the shared schema does: an
+  authorization line for the prompt, and a delivery line when the signature
+  was returned to the page (or a refusal as one line), linked to the
+  mark.
 - Creating a passkey for an agent is not offered: it would need the create
   flow's rules first, and a passkey the agent registers is one it can use
   again only through AuthPass anyway.
@@ -520,10 +559,14 @@ Two residuals, stated in the prompt and next to P19:
   `getTransports`), an AAGUID, and correct backup flags: **backup
   eligibility** is fixed for a credential's lifetime (AuthPass passkeys sync
   with the database, so set), while **backup state** can change and is
-  reported per credential. `isUserVerifyingPlatformAuthenticatorAvailable`
-  answers true only while AuthPass can actually serve a passkey here (the
-  app paired and reachable, Touch ID available); otherwise the browser's own
-  answer stands, even though some sites then hide their passkey buttons.
+  reported per credential, set only from evidence that the database
+  actually syncs; backup eligibility is kept as it was when a passkey is
+  imported. `isUserVerifyingPlatformAuthenticatorAvailable` answers from
+  the provider's own capability and readiness alone (the app paired and
+  reachable, Touch ID available), **never from an account lookup**, which
+  would tell the site whether you have a passkey there. When AuthPass
+  cannot serve one, the browser's own answer stands, including a positive
+  one, even though some sites then hide their passkey buttons.
   Spike S16.
 - Site compatibility has a long tail: one KeePass-family app spent about a
   year on site-specific fixes. Spike S16.
@@ -610,7 +653,15 @@ not yet design:
   decision 8 changes accordingly: staged edits from the iOS and macOS
   extensions to existing entries, including a passkey added to one, are
   shown as a diff at merge; new entries, with or without a passkey, still
-  import silently.
+  import silently. A staged passkey is also checked by credential id and by
+  relying-party id plus user handle across the staged and the open data,
+  before it is offered and again at merge: a sync may have brought the same
+  account in under another uuid. Conflicts are held for you to resolve,
+  never imported as a second active credential. Who writes the identity
+  store, what is offered while the app is not running, and removing a
+  rejected staged passkey from it are specified with the plan's passkey
+  phase, and prototyped (app terminated, sync conflict, stale
+  suggestion).
 
 ### Platform spikes
 
@@ -645,7 +696,9 @@ not yet design:
   through the system? If so, the macOS AutoFill extension covers passkeys in
   Chrome, and the browser extension's passkey support can wait. It also
   decides whether AuthPass passkeys can be on in the agent profile at all:
-  only if no fallback route exposes them there.
+  only if no fallback route exposes them there. Tested with the
+  interception absent, the extension stopped, and conditional and framed
+  calls.
 - **S16. Passkey site compatibility**: a test list of real sites, covering
   sign-in and registration, discoverable credentials and a registration that
   replaces one, sites that call WebAuthn from a frame or rely on Related

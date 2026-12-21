@@ -13,8 +13,8 @@ shared core. Each delivery mode has its own companion doc:
   for agents that do not run beside AuthPass. A fallback.
 - [Autofill, saving and creating logins](autofill-and-save.md): the same
   pieces used for human autofill and saving in Chrome and on macOS, an agent
-  tool that creates a login without seeing its password, and passkeys in
-  Chrome.
+  tool that creates a login without AuthPass returning its password, and
+  passkeys in Chrome.
 
 ## The rule
 
@@ -73,8 +73,11 @@ Two assumptions hold whatever the mode:
   again, and a signed-in site can show a fresh TOTP enrolment QR code. Account
   and security settings pages are out of scope for agent access.
 - **An approved login is disclosed.** A successful login shows the agent that
-  the account exists. What the design protects is every account you did not
-  approve, including against unsuccessful requests.
+  the account exists. For every account you did not approve, the tool
+  results reveal nothing, including for unsuccessful requests. What an agent
+  can observe outside them is a residual: in Mode A, the prompt coming to
+  the front shows a match to an agent that sees the screen (*Shared threat
+  model*, enumeration).
 
 Two terms used throughout:
 
@@ -97,7 +100,7 @@ Two terms used throughout:
 | Agent runs | on the Mac, driving Chrome | anywhere, including a cloud or in-app browser |
 | Fill channel | AuthPass's Chrome extension | the agent platform's browser runtime, paired with AuthPass |
 | Transport | Unix socket + Chrome native messaging | relay (AuthPass Cloud), end-to-end encrypted |
-| You approve on | the Mac, with Touch ID; your paired phone when Touch ID is unavailable (P22) | your phone (or the Mac), with biometrics |
+| You approve on | the Mac, with Touch ID or the Watch; your paired phone without either (P22) | your phone (or the Mac), with biometrics |
 | Fields | username, password, TOTP | TOTP only |
 | Origin | always verified | verified if the fill channel can attest it, otherwise claimed |
 | Standing grants | none in the first release; later TOTP only, verified origin, after spike S2 | none in the first release; later TOTP only, verified origin from a certified channel |
@@ -230,7 +233,10 @@ cannot downgrade it into the claimed-origin path.
     is a policy record per entry. An entry that matches but is not listed
     gets the same `not_filled`, on the same schedule, as no match at all.
   - *Standing grants* and *direct release*: an explicit per-entry policy,
-    described below.
+    described below. A direct-release setting is enough on its own: the
+    entry does not also need to be on the Mode B list, and removing it from
+    that list does not affect direct release. The revocation screen shows
+    both kinds of permission for an entry side by side.
   - **Several matching entries** (common on sites where you have more than one
     account): the prompt shows a picker, in both modes and on the phone. The
     agent has no way to name an account; v1 has no account hint, because a
@@ -282,8 +288,11 @@ with:
 - `fields: ["totp"]` and `approval: "every-request"`, so a code never goes to
   an agent without a prompt.
 
-It is created in AuthPass's UI, off by default, and a fill channel is still
-used whenever the platform has one.
+It is created in AuthPass's UI, off by default. It enables only
+`request_totp_code`: it never redirects a fill request into a direct
+release, nor a direct request into a fill. The two tools are independent;
+which one an agent calls is its platform's choice, and which ones it may
+use is yours.
 
 An entry uuid alone does not name an entry: two copies of a KDBX can share
 uuids and drift apart, and AuthPass repairs duplicate uuids inside a vault.
@@ -340,6 +349,45 @@ dialog, even when it is labelled as untrusted.
   Locking the app, a sync or merge that touches the entry, or a revocation
   cancels every pending request.
 
+**Who approves what.** This table is the one policy; other sections refer to
+it. "Mac presence" means Touch ID, or a double-press on the paired Watch.
+The Mac's login password approves nothing, anywhere.
+
+| Operation | On the Mac | Without Mac presence | Without either |
+|---|---|---|---|
+| Mode A fill and its TOTP prompt | Mac presence | the approver phone, for its enrolled databases (P22) | `unavailable` |
+| Mode B request, direct release | the phone; the Mac when you are at it | the phone | `unavailable` |
+| Settings, grants, direct-release settings, saves, agent-created logins | Mac presence | the phone, for its enrolled databases | not possible |
+| Workflow approval (P18, phase 4) | Mac presence | the phone, for its enrolled databases | not possible |
+| Pairing the approver phone | Mac presence plus phone biometrics | each database's master password plus phone biometrics | — |
+| Pairing the extension | Mac presence | the phone, for its enrolled databases; for human autofill only, each database's master password | human autofill only, with each database's master password |
+| Using or creating a passkey | **Touch ID only** (the Watch pending S16) | the browser handles it, not AuthPass | the browser handles it |
+
+The passkey row is the deliberate exception: a passkey's "user verified"
+flag is set only after Touch ID at this Mac.
+
+**The final release sequence** is the same for every kind of release (a
+Mode A fill, a channel response, a direct release, a workflow code), and
+nothing is sent outside it:
+
+1. Every wait finishes first: your approval, the wait for a fresh TOTP time
+   step, and, in required cloud-audit mode, the server's acknowledgement.
+2. Then, at the moment of sending, everything is checked again against
+   current state: the feature switches, the permission or grant, the
+   enrollment and pairing, the channel's certificate, the entry and its
+   revision, any limit or remaining count, the target, cancellation, the
+   deadline, and the time step to be released.
+3. The authorization line is stored (and, in required mode, acknowledged)
+   for exactly that release, and any count is reserved, before the value
+   leaves.
+4. If anything changed during a wait, the release is cancelled, or the
+   checks run again with a new authorization line; the earlier line is
+   recorded as superseded. A release never differs from what its logged
+   and acknowledged line describes.
+
+The moment of sending is the commit point: revocation stops everything
+before it and nothing after it.
+
 **One approval for username and password (Mode A, P3).** Many sites ask for
 the username and the password on separate pages. The Mode A prompt has one
 approve button, **Approve login**, whose text names what it covers: "username
@@ -360,7 +408,9 @@ password call is answered without a prompt, within these limits:
     recorded at fill time;
   - the next document committed in that tab must be the result of that
     submission, at the approved origin. **Any change to another origin ends
-    the approval**, including a redirect through a sign-in service;
+    the approval**, including a redirect through a sign-in service, and so
+    does any redirect whose intermediate origins cannot all be established
+    (the final commit and a `server_redirect` qualifier do not name them);
   - anything else ends the approval too: a link, an address typed or set by
     script, back or forward, a reload, a new tab, or a `pushState` or
     fragment change (Chrome reports those separately);
@@ -450,8 +500,10 @@ agents are adopted (autofill-and-save.md), a `passkey` request answers
 `ready`: the tab is marked, nothing is approved yet, and the prompt comes
 when the site asks for the passkey.
 
-**`filled` means filled and, for a TOTP code, submitted.** Neither AuthPass nor
-the fill channel knows whether the site accepted it. The agent has to read the
+**`filled` means written and, for a TOTP code, submission attempted.** A page
+can cancel its own submit and leave the code visible; Mode A reports whether
+the page navigated as a separate field. Neither AuthPass nor the fill
+channel knows whether the site accepted it. The agent has to read the
 page to find out (a wrong or expired code, a page that did not move on, a
 second challenge).
 
@@ -460,6 +512,15 @@ To keep an agent from retrying a site into lockout:
 - the same TOTP time step is never released twice for one entry;
 - at most three TOTP releases per entry in ten minutes, then a cool-down,
   except inside a workflow approval (P18), whose count replaces this limit.
+
+These limits, and a workflow approval's count, are **per enforcing device**:
+policies are not synced (P6), so two devices that each hold a grant for the
+same synced entry enforce separately, and between them the same step could
+be released twice. On one device, one durable reservation covers every
+tool, prompt, grant and workflow. Before phase 4, the Mode B workflow's
+session field is specified end to end (who issues it, its scope, how it
+ends and is cancelled, and that both sides check it), and creating either a
+workflow or a standing grant checks for the other in both directions.
 
 Past either limit, the answer is `not_filled`, like any other refusal.
 
@@ -472,11 +533,26 @@ Past either limit, the answer is `not_filled`, like any other refusal.
   defence is rate limits and the audit log. Nothing on the page depends on a
   match before you approve, and the timing of denials, timeouts and no-match
   answers is tested to look the same.
-- **`unavailable`** means locked, no paired fill channel, feature off, device
-  unreachable, or no way to approve (no biometrics on the Mac and no paired
-  phone, P22).
+- **`unavailable`** is reserved for absence that does not depend on the
+  entry or origin: locked, feature off, device unreachable, or no way to
+  approve (no Touch ID, Watch or paired phone, P22).
 - **Mode A only**: `origin_mismatch` (no tab at that origin) and
   `no_fields_found` concern the agent's own browser, not the vault.
+
+Who produces each result, per tool:
+
+| Result | `request_credential_fill` (A) | `request_totp_fill` (B) | `request_totp_code` (B, direct) |
+|---|---|---|---|
+| `filled` | app, after the extension wrote | the fill channel, after it wrote | — |
+| `released` | — | — | the agent's client, after its final checks |
+| `not_filled` | app: denied, timed out, no match, not authorized, limit reached, wrong origin for a setting | device, inside the encrypted response; or the channel when a check fails | device, inside the encrypted response; or the client when a check fails |
+| `busy` | app | device, inside the encrypted response | device, inside the encrypted response |
+| `unavailable` | app or bridge: locked, feature off, not paired | channel or relay client: no paired device or channel, device unreachable; device: locked | client: no paired device, device unreachable; device: locked, the direct-release switch off, no setting for this agent at all |
+| `origin_mismatch`, `no_fields_found` | extension | — | — |
+
+Wrong origin, no entry and denial stay indistinguishable, in result,
+timing and pending-slot behaviour; this is tested with two clients for one
+agent.
 - **Creating a login** (Mode A) answers `created` or `not_created` in the same
   way; see [autofill-and-save.md](autofill-and-save.md).
 
@@ -496,15 +572,22 @@ Each request records:
 - outcome.
 
 Authorization and delivery are **two linked lines**, keyed by the request
-id: one written when the release is authorized, one when delivery finished
-or failed. If the app stops between them, the log shows the outcome as
-unknown rather than guessing.
+id: one written when the release is authorized, one recording the
+**strongest delivery evidence observed**: written by the extension, filled
+by the channel (its report), fetched from the relay, or nothing. Sending a
+response is not evidence that the agent saw it, so a direct release reads
+"released for the agent, receipt unknown" unless the relay reports the
+fetch, and even that does not prove the code reached a transcript. If the
+app stops between the lines, the outcome shows as unknown rather than
+guessed. A refusal is one authorization line with its outcome. A release
+is never repeated to complete a log.
 
-Never a value. A code handed to an agent is the one case where the agent's
-transcript, outside your control, holds what AuthPass released, so those
-entries are marked in the log, and the notification on your phone or Mac
-says "code shown to *agent*". If something goes wrong at the site, the time
-step lets you match the log against the site's own sign-in history.
+Never a value. A code released to an agent is the one case where the
+agent's transcript, outside your control, may hold what AuthPass released,
+so those entries are marked in the log, and the notification on your phone
+or Mac says "code released to *agent*". If something goes wrong at the
+site, the time step lets you match the log against the site's own sign-in
+history.
 
 The log is persisted in app data, because standing grants are reviewed
 against it (P5).
@@ -544,8 +627,11 @@ escaped its sandbox could delete or edit the log on your Mac. A copy on the
 server cannot be erased that way:
 
 - Optional, for users signed in to AuthPass Cloud. Every line belongs to that
-  **user account** and to the device that wrote it, identified by the
-  device's existing login token; there are no anonymous uploads.
+  **user account** and to the installation that wrote it. The login token
+  authenticates the account; a stable installation id the app creates keys
+  the stream, so signing in again does not fork it. An installation id
+  proves no authorship by itself; the encryption below does that. There are
+  no anonymous uploads.
 - Append-only: the API can add lines and list them, never edit or delete
   them. The server rejects a sequence number per device that repeats or
   skips, so a missing line shows, and keeps each device's highest sequence
@@ -566,8 +652,11 @@ server cannot be erased that way:
     authorization line. Offline, nothing is released.
 - **End-to-end encrypted with one log key per AuthPass Cloud account.**
   AuthPass creates it once. **It does not spread on its own**: it is kept,
-  with its key id, in the custom data of the databases **you choose**, the
-  first opted-in database by default. So:
+  with its key id, in the custom data of the databases **you explicitly
+  choose**. There is no default, not even the first opted-in database,
+  which may be a shared one. Before you save or change the key, the dialog
+  shows that it unlocks the whole account's log and lists the databases
+  that currently hold it. So:
   - there is one log per account, not one per database, and lines that
     belong to no database (pairing, refusals, no-match answers) use the same
     key;
@@ -579,7 +668,18 @@ server cannot be erased that way:
     account, and recommends a database only you use;
   - **changing the key** protects new lines from anyone who had a copy of a
     database with the old one, such as a former co-owner. Old lines stay
-    readable with the old key, since the log is append-only;
+    readable with the old key, since the log is append-only. The cloud login
+    controls who can download lines; it cannot protect lines a former key
+    holder already copied;
+  - **one current write key**: the server stores the account's current key
+    version, and an upload must name it. A device holding only an older key
+    (for example after reconnecting with an old copy of a database) is
+    rejected as a stale writer, keeps its lines queued locally, and asks you
+    to open a database with the current key; in required mode it releases
+    nothing meanwhile. Older keys stay for reading only. A new key goes only
+    into databases you pick in the rotation dialog, never automatically
+    back into the databases that held the old one. Protection starts for a
+    disconnected device when it next syncs the key version;
   - lines carry the agent's name inside the encryption, so other devices show
     the name in the log view; the policy store itself stays per device (P6).
 - **Lifecycle cases**, specified before the cloud copy ships:
@@ -593,16 +693,23 @@ server cannot be erased that way:
   - a locked device that refuses a request records the refusal locally and
     uploads it after unlock;
   - a read-only database cannot take the key; AuthPass asks for another;
-  - deleting the cloud log starts a new **generation**: lines queued offline
-    from before the deletion are discarded on reconnect, not resurrected.
+  - deleting the cloud log starts a new **generation**, separate from the
+    key version: lines queued offline from before the deletion are
+    discarded on reconnect, not resurrected.
 - Encryption is authenticated, with the device and sequence number bound in,
   so a line appended with a stolen token, or an old line replayed under a new
   sequence number, fails to decrypt and shows as tampered. Each line names
   its key id, and old keys are kept, so changing the key does not make
   earlier lines unreadable.
-- If a stolen token takes a sequence number first, the device's own append is
-  rejected. The app then lists the lines it did not write, flags them as
-  tampered, notifies you, and appends after them.
+- **Retries are idempotent**: appending identical data at the same account,
+  generation, installation and sequence number succeeds again, so a lost
+  acknowledgement is not an alarm. Only **different** data at a sequence
+  number the device already used is a conflict: the app compares the
+  server's line with its own before alerting, then lists the lines it did
+  not write, flags them as tampered, notifies you, and appends after them.
+  After the cleanup has removed the original line, or after a reinstall
+  (a new installation id), there is nothing to compare, and the app
+  records that rather than alarming.
 - The server still sees when and how often you use agent access.
 - The same 90-day retention, enforced by the server's hourly cleanup job.
 - Backend fit, checked against authpass-cloud: the existing login tokens,
@@ -628,7 +735,7 @@ accounts at.
 | A hijacked agent uses the codes of a workflow approval to confirm a payment or security change | A, B verified (phase 4) | Started on purpose, at most 5 releases (3 by default), used up atomically, 15 minutes, bound to the tab in Mode A and to an authenticated session in Mode B, no overlapping approvals, Stop in the app's list of active approvals, same gates as standing grants (P18) | Up to the remaining count of releases, each usable for any action on that account. The sheet says so |
 | A code handed to the agent leaks from its transcript, or a prompt-injected agent passes it to a phishing page | B direct | Per agent, entry and exact origin, off by default, approved every time, TOTP only, one code per time step, rate limits, marked in the audit log | The code is usable by whoever holds it until it expires (its time step, at most 60 s, plus the site's tolerance), for any action on the account. For a login the attacker also needs the password, unless the agent got it through the same chat; inside an already signed-in session the code alone may confirm an action. You decide per entry whether that is acceptable (P21) |
 | The agent's identity key is stolen from a platform that let the model hold it | B direct | None AuthPass can check: agents carry no certificate | Requests under your trusted agent name, at a time you expect one. The platform requirements are its promise (mode-b-remote-totp.md, *Direct release*) |
-| Prompt-injected agent asks for a fill on the wrong site, with a claimed origin | B claimed | Approval every time, prompt says "not verified", no standing grants | You approve while the agent is on a phishing page, which relays the code to the real site in real time. This is why claimed origins never get standing grants |
+| Prompt-injected agent asks for a fill on the wrong site, with a claimed origin | B claimed | Approval every time, prompt says "not verified", no standing grants, and a compliant channel compares the approved origin with the frame and fills nothing on a mismatch (P20) | Only a dishonest or compromised channel fills the wrong page; and under direct release, which fills nothing, the agent may pass the code to a phishing page. This is why claimed origins never get standing grants |
 | Agent reads the filled value from the page with script tools | A, B | None in AuthPass | **Open.** Anything the page can read, page script can read, and from there into the transcript. The design keeps values out of AuthPass's own messages and out of wrong sites, not out of a page the agent can script |
 | Agent screenshots a filled TOTP code | A, B | TOTP fills submit before the tool returns | A screenshot taken during the fill, or a page that does not navigate on submit, still shows the code (P12) |
 | Agent makes its own "fill channel" | A, B | Mode A: only AuthPass's extension, paired through the browser. Mode B: a certificate from a pinned issuer; never in the same QR code as an agent | Mode B trusts the issuers on the pin list (P11) |
@@ -704,17 +811,19 @@ release, approved each time.
   through `busy`.
 - With no paired fill channel, `request_totp_fill` returns `unavailable`,
   and never turns into a direct release. `request_totp_code` returns
-  `unavailable` unless direct release is switched on and set for this agent,
-  entry and exact origin; then it prompts, saying the code will enter the
-  agent's transcript. The setting for one agent does nothing for any other.
+  `unavailable` when direct release is switched off or this agent has no
+  setting at all, `not_filled` when its setting is for another origin, and
+  otherwise prompts, saying the code will enter the agent's transcript.
+  The setting for one agent does nothing for any other.
 - A password is never released to an agent, under any setting.
 - Every TOTP code gets its own prompt, also within a whole-login approval;
   so does any page reached by a link, an address, back or forward, a route
   change, or a change to another origin.
 - A fill channel that finds the frame's origin differs from the approved one
   fills nothing.
-- Without biometrics on the Mac and without a paired approver phone, every
-  agent request is `unavailable`; the Mac's password approves nothing.
+- Without Touch ID or the Watch on the Mac and without a paired approver
+  phone, every agent request is `unavailable`; the Mac's password approves
+  nothing.
 - A Mode B channel without a certificate from a pinned issuer cannot be
   paired, and an attesting channel's unattested request is rejected.
 - A filled TOTP code has been submitted before the tool result arrives.
@@ -757,19 +866,23 @@ decision.
   looks exactly like a login, and the TOTP code after it confirms the change;
   no browser check can tell the two apart. The cost is a second Touch ID
   press on logins with a TOTP code.
-- **P4. Approver. Decided 2026-12-21: Touch ID on the Mac only**, with the
-  phone only as the fallback when Touch ID is unavailable (P22). At the Mac
+- **P4. Approver. Decided 2026-12-21: Touch ID (or the Watch) on the Mac
+  only**, with the phone only as the fallback without either (P22; see
+  *Who approves what*). At the Mac
   you can see the agent's screen while approving; on the phone you approve
   without seeing the page.
 - **P5. Audit log. Decided 2026-12-21: persisted locally as a hash chain, with
   an optional append-only, end-to-end encrypted copy on AuthPass Cloud tied to
   the user's account** (see *Audit log*). Revised the same day after two
-  reviews: one log key per account, kept only in the databases you choose
-  (the first opted-in one by default), never spread to every opted-in or
-  shared database on its own; reading takes both the cloud login and that
-  key; the key can be changed; best-effort and required upload modes; and
-  you can delete your own cloud log, confirmed by an emailed link. The first
-  release has the local log only. Not in the KDBX file: it would grow
+  reviews: one log key per account, kept only in the databases you
+  explicitly choose (no default, revised again after the third review),
+  never spread to every opted-in or shared database on its own; reading
+  takes both the cloud login and that key; the key can be changed, with
+  one current write key; best-effort and required upload modes; and you can
+  delete your own cloud log, confirmed by an emailed link. Mode A (phase 2)
+  ships with the local log only; the cloud copy comes with the relay in
+  phase 3, and is left out of phase 3 if its lifecycle is not ready then.
+  Not in the KDBX file: it would grow
   the file, conflict when two devices write at once, lose lines when an older
   copy is restored, and sit in the file the agent's fills work on.
 - **P6. Policy storage. Decided 2026-12-21: app data per device**, never the
@@ -877,13 +990,14 @@ decision.
     turned into a direct release. When you pair a fill channel for the same
     agent, AuthPass recommends turning the direct-release settings off.
   - Rate limits, one code per time step, a notification, and an audit-log
-    entry marked "handed to the agent".
+    entry marked "released for the agent".
   - This reverses one of the changes made to the agent-access proposal: the
     design no longer promises that no TOTP code ever reaches a model.
-- **P22. Approval without biometrics on the Mac. Decided 2026-12-20: the
-  paired phone is the fallback, never the Mac's password.** A fingerprint
-  proves you are present; a password only proves someone knows it, and an
-  agent may (a file or script it can read, a setup given it for admin tasks).
+- **P22. Approval without Touch ID or the Watch on the Mac. Decided
+  2026-12-20: the paired phone is the fallback, never the Mac's
+  password.** A fingerprint proves you are present; a password only proves
+  someone knows it, and an agent may (a file or script it can read, a setup
+  given it for admin tasks).
   A delay before a password fallback was considered and dropped: an agent
   that knows the password simply waits it out.
   - When Touch ID is locked out, missing or unusable, a Mode A request goes to
@@ -893,18 +1007,21 @@ decision.
     note, the same attack as the Mac password. On Android this means strong
     (Class 3) biometrics. A phone without them, or locked out, cannot approve.
     This applies to every phone approval, Mode B included.
-  - Without biometrics on the Mac and without a paired phone, agent access is
-    `unavailable`.
+  - Without Touch ID or the Watch on the Mac and without a paired phone,
+    agent access is `unavailable`.
   - Creating a setting or grant in AuthPass's UI follows the same rule, and so
-    do saves and agent-created logins (autofill-and-save.md).
+    do saves and agent-created logins (autofill-and-save.md); passkeys do
+    not (*Who approves what*).
   - **Pairing the approver phone** is its own step, started on the Mac: a QR
     code plus a short code derived from both keys, compared on both screens,
     confirmed on the phone with its biometrics and on the Mac with Touch ID
-    or, on a Mac without it, a master password. A click or the Mac's login
-    password is not enough: an agent with screen control could otherwise pair
-    a phone it controls, such as an emulator, as your approver.
+    or the Watch or, on a Mac without either, a master password. A click or
+    the Mac's login password is not enough: an agent with screen control
+    could otherwise pair a phone it controls, such as an emulator, as your
+    approver.
   - **Enrollment is per database.** A phone approves only for the databases
-    it was enrolled for. On a Mac without Touch ID, each database's own
+    it was enrolled for. On a Mac without Touch ID or the Watch, each
+    database's own
     master password enrols the phone for that database alone, so knowing a
     shared database's password gives no authority over a private one.
     Adding a database to an enrolled phone needs that database's
@@ -914,19 +1031,32 @@ decision.
     phone; a replacement phone pairs from scratch; a lost phone is revoked,
     and requests waiting for it are cancelled. Nothing re-enrols silently.
   - **What the phone approves is one fixed record** of the whole operation:
-    the kind of operation (a fill, a direct release, a save, a setting, a
-    workflow approval), the agent, the database and the entry with its
-    revision, the account you picked when there were several, the recipient
-    (fill channel, extension or agent), the origin, the fields, any limits,
-    the expiry, and your decision. The phone signs that record, with the key
-    from that pairing, and the Mac enforces exactly it. If anything in it
-    changes, for example the selected entry, it needs a new approval.
+    a unique **request id**; the initiating device and the enrollment; the
+    kind of operation (a fill, a direct release, a save, a setting, a
+    workflow approval, a pairing); the agent; the database and the entry
+    with its revision; the account you picked when there were several; the
+    recipient (fill channel, extension or agent) and the exact target (tab
+    and document, or the channel's document reference); the origin; the
+    fields; for a save, setting or pairing, the proposed change itself,
+    never a credential value; any limits; the expiry; and your decision.
+    The phone signs that record, with the key from that pairing, and the Mac
+    enforces exactly it. Each decision is used once: a late or duplicate
+    answer, or one for a request the Mac no longer has pending (for example
+    after a restart, which drops every pending request), is rejected. If
+    anything in the record changes, for example the selected entry, it
+    needs a new approval. The later page of a whole-login approval is
+    linked to the approved record, with its own checked target.
   - **One biometric check per signature**: the phone's signing key requires
     authentication for each use, enforced by the operating system (Android's
     per-use keys through `BiometricPrompt.CryptoObject`; the keychain's
-    `biometryCurrentSet` on iOS). The key becomes unusable when the phone's
-    enrolled biometrics change, after a restore, or after a lockout; the
-    phone must then be paired again, and the Mac shows that it was.
+    `biometryCurrentSet` on iOS), with no fallback to the device passcode.
+    **A temporary lockout fails closed**: nothing is approved until the
+    phone's biometrics work again, and the pairing stays. When the key is
+    **permanently invalidated** (enrolled biometrics changed, a restore to
+    another device) or you revoke it, the phone must be paired again, and
+    the Mac shows that it was. Spike S13 tests consecutive operations,
+    reused authentication contexts, enrollment changes, restore, and
+    temporary and persistent lockout.
   - **Timing**: a request routed to the phone waits up to three minutes, as in
     Mode B, instead of the Mac prompt's 60 seconds. A whole-login window
     starts when you approve.
@@ -1033,6 +1163,14 @@ decision.
   transition types and qualifiers, `onHistoryStateUpdated`) are reliable for
   forms submitted by script? This is about navigation only; what a page is
   for cannot be established in the browser, which is why TOTP codes are
-  always prompted. Until this passes, every page gets its own prompt.
+  always prompted. Until this passes, every page gets its own prompt, and
+  every port repeats it on its own browser. Pass criteria, all during a
+  delayed approval (the phone's three minutes): a username submission that
+  returns to the approved origin through redirects via other origins (must
+  end the chain unless every hop is known), a cancelled submission, a
+  different submitter button, a same-document form change, prerender
+  activation, a back/forward-cache restore, an aborted navigation, rapid
+  tab switches, and a service-worker restart. Each must end in a refusal or
+  a fresh prompt, never a fill under the old approval.
 - **S13. Approver phone** (A, P22): pairing a phone as the Mac's approver and
   routing Mode A requests to it, on the relay that Mode B also uses.

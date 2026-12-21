@@ -51,7 +51,16 @@ One MCP tool in v1:
 
 - `origin`: what the agent believes the page is, e.g. `https://github.com`.
   It **selects a tab and nothing else**.
-- `fields`: a non-empty subset of `username`, `password`, `totp`.
+- `fields`: either a non-empty subset of `username` and `password`, or
+  `totp` alone. **A request that mixes `totp` with other fields is refused**
+  (`not_filled`, before any lookup), so the TOTP prompt of P3 cannot be
+  folded into a login approval.
+
+A form that asks for the password and the TOTP code together takes two
+requests: username and password under the login approval, without
+submitting; then `totp`, with its own prompt, which revalidates the same
+live form before it writes the code and submits. Denying the second prompt
+releases no code and submits nothing.
 
 Result: `status` is one of `filled`, `not_filled`, `origin_mismatch`,
 `no_fields_found`, `unavailable` (app locked, browser not paired, feature off)
@@ -85,8 +94,10 @@ match, the owner picks in the approval prompt instead.
 
 There is **no browser extension and no IPC** today. The autofill plan already
 names the missing piece: "Chrome/Firefox on macOS (needs a WebExtension +
-native messaging — separate project)". This design is the first slice of that
-project, an extension that fills on request and has no popup UI of its own yet.
+native messaging — separate project)". This design is part of that project.
+The **first prototype** is the bare fill path, to prove spikes S1 and S12;
+the **first shipped extension** is human autofill with its toolbar popup
+(P16), and agent fills follow on it.
 
 Reused:
 
@@ -171,7 +182,7 @@ the ones a human-facing fill UI and WebAuthn handling will reuse.
 
 - human autofill in Chrome;
 - saving logins back from Chrome and macOS;
-- an agent creating a login without seeing its password;
+- an agent creating a login without AuthPass returning its password;
 - the new risks that writing to the vault brings.
 
 ## Architecture
@@ -223,7 +234,10 @@ process the agent launched.
    and checks that its **browser-reported** top-level origin (`chrome.tabs`,
    committed state, no pending navigation) equals `origin`. Never "the most
    recently used matching tab". A missing or ambiguous target is
-   `origin_mismatch`, decided before the vault is consulted.
+   `origin_mismatch`, decided before the vault is consulted. (Chrome's
+   `pendingUrl` exists only with the `tabs` permission, and Firefox and
+   Safari have none; the adapter must show there is no pending navigation
+   some other way, or refuse.)
 3. Extension finds fillable fields by `autocomplete` (`username`, `email`,
    `current-password`, `one-time-code`) and by `type=password`, skipping hidden
    fields. **v1 fills top-level documents only**; frames come later, under the
@@ -264,7 +278,15 @@ process the agent launched.
    exact elements found in step 3, and the fill is cancelled if any of them,
    their form, the submit button or the effective submission changed, or the
    document's lifecycle did. Fields are never rediscovered under an old
-   approval. The injected function sets values with the native setter plus
+   approval. **The target must have stayed eligible without a break**, not
+   only be eligible again: a pending fill is invalidated when its tab starts
+   a navigation, when the page is hidden or leaves (`pagehide`, including
+   entering the back/forward cache), when the port to the content script
+   disconnects, when the tab is replaced, or when the service worker
+   restarts. A restored page needs a fresh approval. The AuthPass prompt
+   taking focus is expected and does not count as leaving; switching tabs
+   does. Where a browser cannot show an unbroken lifetime, it gets no fill
+   (S1, S12). The injected function sets values with the native setter plus
    `input`/`change` events, and drops its references. A TOTP code is submitted
    in the same step, before the tool returns, so that on a page that moves on
    it is gone before the agent's next screenshot. Submission is attempted,
@@ -272,7 +294,14 @@ process the agent launched.
    it visible (design.md, P19), and the audit log records that the page did
    not move on.
 9. The agent gets `{status: filled, filled: [...]}`, plus `valid_until` for a
-   TOTP code.
+   TOTP code. `filled` means written, and for a TOTP code that submission
+   was attempted; whether the page then navigated is reported separately
+   (`navigated: true | false`), since a page can cancel its own submit.
+
+**What AuthPass promises about the destination** is what it checked at write
+time and, for a submit it starts itself, again right before that submit. A
+form the page changes after a fill, and then the page or the agent submits,
+is outside that promise.
 
 Logins split across pages (a username page, then a password page) are one
 request per page, but one approval: **Approve login** covers the password
@@ -294,7 +323,10 @@ cannot choose:
   request, the TOTP code alone (design.md, *Approval prompt*);
 - "Requested by *agent*", using the name you gave it at pairing, and no free
   text from the agent, since an agent-supplied "reason" would be attacker copy
-  inside a trusted dialog.
+  inside a trusted dialog;
+- for username and password, the warning of P19: "*agent* will be able to
+  read the password it has AuthPass fill". It is part of the prompt, not
+  only of the pairing screens.
 
 **Deny** is the default button. **Approve login** asks for a fresh Touch ID
 check, or a double-press on your paired Apple Watch (a separate macOS policy,
@@ -315,7 +347,21 @@ agent is pending at a time; any other gets `busy`.
   On a Mac without either, the extension is paired **after** the approver
   phone (design.md, P22), and the phone confirms; it is the one setting a
   phone approves that comes before any agent can ask for anything. Without
-  Touch ID, a Watch or a paired phone, the extension cannot be paired.
+  Touch ID, a Watch or a paired phone, the extension can be paired for human
+  autofill only, with each database's master password (below), and serves
+  no agent.
+- **Pairing installs the extension; it does not open every database to
+  it.** The pairing records the extension's key, the Chrome profile's role
+  (human or agent, P14) and the exact databases it may serve, chosen in the
+  pairing dialog. The app enforces that scope on every listing, fill, save
+  and role change, whatever the extension asks. Adding a database later, or
+  changing the role, needs that database's authorization again:
+  - with Touch ID or the Watch, your confirmation on the Mac;
+  - with the phone, only for databases the phone is enrolled for (design.md,
+    P22), so an approver enrolled for a shared database cannot open a
+    private one to the extension;
+  - for human autofill on a Mac with neither and agent access off, that
+    database's master password, as for phone enrollment.
 - After that, origin reports are signed and bound to the request's nonce, and
   fill payloads are encrypted to the extension's key. The native host only
   relays ciphertext. This follows the KeePassXC-Browser association model.
@@ -510,14 +556,22 @@ What Mode A's origin binding needs, by browser:
 | Content scripts in the page's main world (`world`) | 111 | 128 | 18 |
 | `webNavigation` transition types and qualifiers (incl. `form_submit`) | yes | 48, with gaps | no |
 | `webNavigation.onHistoryStateUpdated`, `onReferenceFragmentUpdated` | yes | 47, 45 | no |
-| `runtime.getContexts` (S9) | 116 | 127 | no |
+| `runtime.getContexts` / its contexts' `documentId` (S9) | 116 / 116 | 127 / 153 | no |
+| `tabs.Tab.pendingUrl` | 79 (with the `tabs` permission) | no | no |
 | Background service worker | yes | no: event page (`background.scripts`) | 15.4 |
 
-- **Other Chromium browsers** (Edge, Brave, Arc): the same extension. Each
-  needs its native-messaging host manifest in its own directory and its own
-  extension store listing.
+The main-world row is for statically declared content scripts. Data from
+MDN's browser-compat-data as of 2026-12-21; the snapshot was not pinned to
+a commit.
+
+- **Other Chromium browsers** (Edge, Brave): the same extension. Each needs
+  its native-messaging host manifest in its own directory. Both install
+  from the Chrome Web Store, so a separate store listing is a distribution
+  choice, not a requirement.
 - **Firefox, about 3–6 weeks**, requiring Firefox 153 or later for agent
-  fills.
+  fills and for identifying the toolbar popup (S9), so in practice for both.
+  The estimates are planning assumptions; proving agent isolation and the
+  page lifecycle on each port is estimated separately.
   - Human autofill and saving mostly carry over (2–4 weeks): manifest
     differences, an event page instead of a service worker, and signing on
     addons.mozilla.org.
@@ -554,10 +608,11 @@ What Mode A's origin binding needs, by browser:
     own prompt in Safari.
   - Content scripts in the page's main world exist (Safari 18), so passkey
     interception is possible in principle.
-  - People's passwords and passkeys in Safari are already covered by the
-    system AutoFill extension (`docs/autofill/plan.md`). A Safari web
-    extension would add only agent fills and in-page save offers, and few
-    agents drive Safari.
+  - People's passwords in Safari are planned to be covered by the system
+    AutoFill extension (`docs/autofill/plan.md`; not built yet, and passkeys
+    are outside its first version). Once that ships, a Safari web extension
+    would add mainly agent fills and in-page save offers, and few agents
+    drive Safari.
 
 **What this asks of v1, at almost no cost:** keep every browser-specific
 piece behind one small adapter, so the security-critical code has one place
@@ -565,11 +620,18 @@ per browser:
 
 - the identity and origin of the document a message comes from;
 - injecting into exactly that document;
+- whether a target stayed eligible without a break: pending navigation, the
+  page leaving or entering the back/forward cache, the port disconnecting,
+  the tab being replaced, the background restarting;
 - navigation events, for username-to-password chaining;
+- the profile's role and the identity of the toolbar popup (S9);
 - recognising which browser started the native host.
 
-The rest of the extension uses the promise-based `browser.*` API through a
-compatibility shim, so it runs on Firefox and Safari unchanged.
+Each adapter reports what it **cannot** establish, and the shared code then
+refuses that fill. The rest of the extension uses the promise-based
+`browser.*` API through a compatibility shim; the shim changes the calling
+style, it cannot supply a guarantee a browser lacks. Each port keeps one
+prompt per page until S12 passes on that browser.
 
 ## Open questions
 
@@ -593,9 +655,10 @@ Those that concern Mode A:
   always do both.
 - **P3**, decided, revised 2026-12-21: one approval covers username and
   password across the login's pages; every TOTP code gets its own prompt.
-- **P4**, decided: Touch ID on the Mac only; the phone is only the fallback.
-- **P22**, decided: when Touch ID is unavailable, the paired phone approves,
-  never the Mac's password.
+- **P4**, decided: Touch ID or the Watch on the Mac; the phone is only the
+  fallback (design.md, *Who approves what*).
+- **P22**, decided: without Touch ID or the Watch, the paired phone
+  approves, never the Mac's password.
 - **P8**, decided: Chrome only in v1, on the Chrome Web Store, unlisted at
   first. The Claude desktop app's built-in browser pane cannot take an
   extension, and an unpacked install is editable by a same-user shell.

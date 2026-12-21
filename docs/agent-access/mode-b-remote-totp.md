@@ -57,14 +57,16 @@ agent platform offers this today is spike S3; as of this writing, the first
 platform asked does not expose such a component.
 
 **Minimum fill-channel contract.** A channel finds the target the way Mode A's
-extension does (mode-a-trusted-fill.md, *One fill, end to end*, steps 3 and 8),
-so that no platform invents a weaker version:
+extension does (mode-a-trusted-fill.md, *One fill, end to end*, steps 3, 4
+and 8), so that no platform invents a weaker version:
 
 - the active tab, and the frame holding the field, by the browser's own
   origin, never the page's say-so;
 - fields by `autocomplete="one-time-code"`, with a row of single-digit inputs
   treated as one logical field;
-- no fill into a form posting to another origin, and https only;
+- where a form is used, its effective submission, including the submit
+  button's `formaction` and `formmethod`, must be an https `POST` to the
+  frame's own origin; a `GET` or another origin gets no fill;
 - one request per page, so a two-step login is two requests.
 
 ## Actors
@@ -235,9 +237,12 @@ the channel, and later its "release" responses. Two rules:
    - checks that `documentRef` is still the loaded document;
    - compares `expectedOrigin` with the browser's own origin for the target
      frame;
-   - if any check fails, fills nothing and reports `not_filled`;
+   - if the response is a refusal, or any check fails, fills nothing and
+     reports `not_filled` (a refusal carries none of the fields above, so it
+     skips the checks that need them);
    - otherwise fills the field and submits the form;
-   - discards the code and its ephemeral key;
+   - on every path, discards the code and its ephemeral key, and marks the
+     request used;
    - only then reports to the agent.
 
    **When revocation stops working.** AuthPass checks revocation right before
@@ -309,14 +314,20 @@ interoperability tests before it ships:
    the entry's codes are valid in general ("each code is valid for about 30
    seconds"), not an exact time, because approval can take up to three
    minutes.
-5. Right before answering, AuthPass checks again that the request is not
-   cancelled or expired and the agent not revoked. It then answers every
-   request, approved or not, with the fixed-size HPKE response, encrypted to
+5. AuthPass answers through the final release sequence (design.md,
+   *Approval prompt*): all waits first, then every check again at the
+   moment of sending, including the switch, the setting, the entry's
+   revision and the time step. It then answers every request, approved or
+   not, with the fixed-size HPKE response, encrypted to
    the **request's ephemeral key**, with `info` binding `requestId`, `nonce`
    and `agentId`. No static decryption key is kept, so one leaked key exposes
    at most one request.
    - Plaintext: `{requestId, outcome: "release", value, stepStart,
-     stepSeconds}` or `{requestId, outcome: "not_filled"}`. There is no
+     stepSeconds}`, or `{requestId, outcome: "not_filled" | "busy" |
+     "unavailable"}`. States only the device knows (another request
+     pending, the switch off) travel inside this padded, authenticated
+     response, so the relay learns nothing from them (design.md, *What the
+     agent is told*). There is no
      `documentRef` and no nonce in it: the nonce is bound through `info`, so a
      response for another request fails to decrypt.
    - Authenticity: HPKE's authenticated mode with the device key, or the
@@ -328,11 +339,24 @@ interoperability tests before it ships:
    released, and one that arrives later cannot recall the response. The
    relay deletes the response on delivery or expiry, and delivers it at most
    once.
-7. The agent checks the response's authenticity as in step 5, decrypts with
-   the request's ephemeral key (which checks `requestId`, `nonce` and
-   `agentId` through `info`), checks that the plaintext's `requestId`
-   matches, and discards the ephemeral key. It reports the actual time step
-   it received (`step_start`, `step_seconds`).
+7. The agent's client checks the response's authenticity as in step 5,
+   decrypts with the request's ephemeral key (which checks `requestId`,
+   `nonce` and `agentId` through `info`), and checks that the plaintext's
+   `requestId` matches. **It discloses a code to the model only if** the
+   request is still live, unused and not cancelled locally, and the code's
+   step has not ended by its own clock; otherwise it reports `not_filled`.
+   On every path, release or refusal, it discards the ephemeral key and any
+   value, and it never fetches a replacement on its own. It reports the
+   step the code was generated for (`step_start`, `step_seconds`).
+
+**Specified separately before it ships.** The relay exchange that direct
+release uses (the paired AuthPass recipient, the encrypted request with an
+explicit operation type, an opaque return route the relay can associate
+with the authorised poller, authenticated cancellation, and the terminal
+states) is defined in its own specification with its own interoperability
+tests. Direct release does not wait for a fill-channel prototype (S3): the
+tests run with no channel installed, and cover cancellation, disconnects and
+duplicate delivery.
 
 Rules:
 
@@ -341,13 +365,15 @@ Rules:
 - The code is the current one; if fewer than ~5 s remain, AuthPass waits for
   the next time step. The same time step is never released twice.
 - Only entries with a TOTP period of at most 60 seconds can be released to an
-  agent. A site may accept a code for longer than its own step (RFC 6238
-  allows neighbouring steps), so the step AuthPass reports is a lower bound
-  on how long the code works, not the site's window.
+  agent, checked when the setting is saved and again at release. The step
+  AuthPass reports is when the code was generated, not how long it works: a
+  site may accept neighbouring steps (RFC 6238), and its clock may differ
+  from AuthPass's in either direction.
 - The agent enters the code itself. AuthPass fills and submits nothing, so
   `released` says nothing about the site.
-- The audit log marks the request "handed to the agent", and the notification
-  says so (design.md, *Audit log*).
+- The audit log marks the request "released for the agent", with delivery
+  as "receipt unknown" unless the relay reports the response was fetched,
+  and the notification says the same (design.md, *Audit log*).
 - At most one direct-release setting per agent and origin; AuthPass refuses
   to save a second one for another entry.
 - With direct release switched off, or no setting at all for the agent,
@@ -372,7 +398,8 @@ POST /agent-access/v1/mailboxes/{mailboxId}/disable (authenticated by the owner'
 ```
 
 Disabling a mailbox is how another client cuts off a lost device (design.md,
-*Device loss*). It relies on the relay for availability only.
+*Device loss*). It relies on an honest relay: a compromised relay can delay
+or ignore the disable.
 
 Still to specify, before any implementation:
 
