@@ -483,19 +483,19 @@ class _EntryDetailsState extends State<EntryDetails>
             }
           }
 
-          _copyField([commonFields.password]);
+          _copyField(commonFields.password);
           return null;
         },
       ),
       CopyUsernameIntent: CallbackAction(
         onInvoke: (_) {
-          _copyField([commonFields.userName]);
+          _copyField(commonFields.userName);
           return null;
         },
       ),
       CopyTotpIntent: CallbackAction(
         onInvoke: (_) {
-          _copyField(commonFields.totpFields);
+          _copyField(commonFields.preferredTotp(widget.entry.entry));
           return null;
         },
       ),
@@ -527,27 +527,22 @@ class _EntryDetailsState extends State<EntryDetails>
       ?.item1
       .currentState;
 
-  Future<bool> _copyField(List<CommonField> commonFields) async {
-    for (final commonField in commonFields) {
-      if (await _copyFieldValue(commonField)) {
-        return true;
-      }
+  Future<void> _copyField(CommonField commonField) async {
+    if (await _copyFieldValue(commonField) || !mounted) {
+      return;
     }
     final loc = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(loc.copiedFieldEmpty(commonFields.first.displayName)),
+        content: Text(loc.copiedFieldEmpty(commonField.displayName)),
       ),
     );
-    return false;
   }
 
   Future<bool> _copyFieldValue(CommonField commonField) async {
     final field = _fieldStateFor(commonField);
     if (field != null) {
-      if (await field.copyValue()) {
-        return true;
-      }
+      return field.copyValue();
     }
     // The raw field fallback below would copy the seed instead of a code.
     if (KdbxTotp.fields.contains(commonField.key)) {
@@ -1960,14 +1955,17 @@ class _OtpEntryFieldState extends _EntryFieldState {
   String get _valueCurrent =>
       widget.entry.getString(widget.fieldKey)?.getText() ?? CharConstants.empty;
 
-  void _updateOtp() {
+  Totp? _updateOtp() {
+    Totp? otp;
     try {
       final auth = KdbxTotp.readField(widget.entry, widget.fieldKey);
-      final otp = Totp.at(auth, clock.now());
-      setState(() => _currentOtp = otp);
+      otp = Totp.at(auth, clock.now());
     } on FormatException {
-      setState(() => _currentOtp = null);
+      // Clear any previously displayed code and show the localized error.
+      otp = null;
     }
+    setState(() => _currentOtp = otp);
+    return otp;
   }
 
   @override
@@ -1990,15 +1988,17 @@ class _OtpEntryFieldState extends _EntryFieldState {
 
   @override
   Future<bool> copyValue() async {
-    _logger.finer('Copying OTP value.');
+    // Both the stored token and the time step can change between ticks.
+    final otp = _updateOtp();
+    if (otp == null) {
+      return false;
+    }
     _highlightWidgetKey.currentState!.triggerHighlight();
     Provider.of<Analytics>(
       context,
       listen: false,
     ).events.trackCopyField(key: widget.fieldKey.key);
-    await Clipboard.setData(
-      ClipboardData(text: _currentOtp?.code ?? CharConstants.empty),
-    );
+    await Clipboard.setData(ClipboardData(text: otp.code));
     return true;
   }
 
@@ -2019,7 +2019,13 @@ class _OtpEntryFieldState extends _EntryFieldState {
   @override
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     if (entryAction == EntryAction.copyRawData) {
-      await Clipboard.setData(ClipboardData(text: _valueCurrent));
+      try {
+        await Clipboard.setData(ClipboardData(text: _valueCurrent));
+      } on FormatException {
+        if (mounted) {
+          context.showSnackBar(AppLocalizations.of(context).otpInvalidKeyBody);
+        }
+      }
       return;
     }
     return super._handleMenuEntrySelected(entryAction);

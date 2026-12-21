@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
@@ -40,6 +42,25 @@ void main() {
     expect(KdbxTotp.read(entry)!.period, 30);
     expect(KdbxTotp.readField(entry, KdbxTotp.legacy).period, 33);
     expect(KdbxTotp.readField(entry, KdbxTotp.seed).digits, 8);
+  });
+
+  test('unreadable protected fields never expose source bytes', () {
+    final invalid = ProtectedValue.fromBinary(Uint8List.fromList([0xff]));
+    final sanitized = throwsA(
+      isA<FormatException>().having((e) => e.source, 'source', isNull),
+    );
+    entry.setString(KdbxTotp.settings, invalid);
+    entry.setString(KdbxTotp.seed, PlainValue('MZXW6'));
+    expect(() => KdbxTotp.read(entry), sanitized);
+    entry.setString(KdbxTotp.legacy, PlainValue('key=MZXW6&step=33'));
+    expect(KdbxTotp.read(entry)!.period, 33);
+    entry.setString(
+      KdbxTotp.otp,
+      PlainValue('otpauth://totp/test?secret=MZXW6'),
+    );
+    expect(KdbxTotp.read(entry)!.period, 30);
+    entry.setString(KdbxTotp.otp, invalid);
+    expect(() => KdbxTotp.read(entry), sanitized);
   });
 
   test('a broken preferred token never falls through to a stale one', () {

@@ -641,23 +641,28 @@ void main() {
       return entry;
     }
 
-    testWidgets('TOTP shortcut copies the updated standard code', (
-      tester,
-    ) async {
-      String? copied;
+    List<String> recordClipboard(WidgetTester tester) {
+      final writes = <String>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
         (call) async {
           if (call.method == 'Clipboard.setData') {
-            copied =
-                (call.arguments as Map<Object?, Object?>)['text'] as String;
+            final data = call.arguments as Map<Object?, Object?>;
+            writes.add(data['text'] as String);
           }
           return null;
         },
       );
+      return writes;
+    }
+
+    testWidgets('TOTP shortcut copies the updated standard code', (
+      tester,
+    ) async {
+      final writes = recordClipboard(tester);
       var now = DateTime.fromMillisecondsSinceEpoch(44999, isUtc: true);
       await withClock(Clock(() => now), () async {
-        await pumpEntry(
+        final entry = await pumpEntry(
           tester,
           withShortcuts: true,
           extra: {
@@ -683,25 +688,60 @@ void main() {
         expect(after.elapsed, 0);
         Actions.invoke(tester.element(standard), CopyTotpIntent());
         await tester.pump();
-        expect(copied, '287082');
+        expect(writes, ['287082']);
+
+        // Replace the token before the next timer tick.
+        CommonFields(AppLocalizationsEn()).setTotp(
+          entry,
+          'otpauth://totp/test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+          '&digits=8',
+        );
+        Actions.invoke(tester.element(standard), CopyTotpIntent());
+        await tester.pump();
+        expect(writes, ['287082', '94287082']);
       });
     });
 
     testWidgets('malformed TOTP displays a localized error without input', (
       tester,
     ) async {
+      final writes = recordClipboard(tester);
       await pumpEntry(
         tester,
+        withShortcuts: true,
         extra: {
+          KdbxKey('OTPAuth'): ProtectedValue.fromString('MZXW6'),
           KdbxKey('otp'): ProtectedValue.fromString('key=MZXW6&step=PRIVATE'),
         },
       );
+      await tester.pump();
+      Actions.invoke(tester.element(fieldNamed('otp')), CopyTotpIntent());
+      await tester.pump();
+      expect(writes, isEmpty);
       final loc = AppLocalizationsEn();
       expect(
         find.text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody)),
         findsOneWidget,
       );
       expect(find.textContaining('PRIVATE'), findsNothing);
+    });
+
+    testWidgets('unmounted preferred TOTP never copies a seed or legacy code', (
+      tester,
+    ) async {
+      final writes = recordClipboard(tester);
+      final entry = await pumpEntry(
+        tester,
+        withShortcuts: true,
+        extra: {KdbxKey('OTPAuth'): ProtectedValue.fromString('MZXW6')},
+      );
+      await tester.pump();
+      entry.setString(KdbxKey('otp'), ProtectedValue.fromString('MZXW6YTB'));
+      // The entry changed, but the new field has no widget until the next frame.
+      expect(fieldNamed('otp'), findsNothing);
+      Actions.invoke(tester.element(fieldNamed('OTPAuth')), CopyTotpIntent());
+      await tester.pump();
+      expect(writes, isEmpty);
     });
 
     Future<KdbxEntry> pumpDetails(WidgetTester tester) async {

@@ -142,9 +142,14 @@ class CommonFields {
   final otpAuthCompat1 = _internalCommonField(KdbxTotp.seed);
   final otpAuthCompat1Settings = _internalCommonField(KdbxTotp.settings);
 
-  List<CommonField> get totpFields => KdbxTotp.fields
-      .map((key) => key == KdbxTotp.seed ? otpAuthCompat1 : _fieldByKey(key))
-      .toList();
+  /// Use the standard field's label for the empty-field message.
+  CommonField preferredTotp(KdbxEntry entry) {
+    final key = KdbxTotp.preferredField(entry);
+    if (key == null) {
+      return otp;
+    }
+    return key == KdbxTotp.seed ? otpAuthCompat1 : _fieldByKey(key);
+  }
 
   final List<CommonField> fields;
 

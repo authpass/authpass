@@ -4,10 +4,12 @@ import 'package:otp/otp.dart';
 import 'otpauth.dart';
 
 /// A code and its progress through the current time step, in whole seconds.
-final class Totp {
-  const Totp._(this.code, this.elapsed, this.period);
-
-  factory Totp.at(OtpAuth auth, DateTime time) {
+final class const Totp._(
+  final String code,
+  final int elapsed,
+  final int period,
+) {
+  factory at(OtpAuth auth, DateTime time) {
     final milliseconds = time.millisecondsSinceEpoch;
     final code = OTP.generateTOTPCodeString(
       base32.encode(auth.secret),
@@ -20,8 +22,4 @@ final class Totp {
     );
     return Totp._(code, (milliseconds ~/ 1000) % auth.period, auth.period);
   }
-
-  final String code;
-  final int elapsed;
-  final int period;
 }

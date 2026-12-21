@@ -6,14 +6,14 @@ import 'package:otp/otp.dart' show Algorithm;
 export 'package:otp/otp.dart' show Algorithm;
 
 /// Parameters for a time-based token. Treat [secret] and [toUri] as sensitive.
-final class OtpAuth {
-  OtpAuth({
-    required this.secret,
-    this.label = '',
-    this.algorithm = _defaultAlgorithm,
-    this.digits = _defaultDigits,
-    this.period = _defaultPeriod,
-  }) {
+final class OtpAuth({
+  required final Uint8List secret,
+  final String label = '',
+  final Algorithm algorithm = _defaultAlgorithm,
+  final int digits = _defaultDigits,
+  final int period = _defaultPeriod,
+}) {
+  this {
     // otp uses an integer power of ten as the modulus and pads to this
     // width. Keep even extended KeeOTP widths within signed 64-bit range.
     if (secret.isEmpty || digits < 1 || digits > 18 || period < 1) {
@@ -22,15 +22,16 @@ final class OtpAuth {
   }
 
   /// Manual entry and QR import accept an otpauth URI or a bare seed.
-  factory OtpAuth.fromInput(String value) {
+  factory fromInput(String value) {
     if (value.startsWith(_uriPrefix)) {
       return OtpAuth.parse(value);
     }
     return OtpAuth(secret: _decode(value));
   }
 
-  /// Parses a stored token. TrayTOTP settings apply only to a bare seed.
-  factory OtpAuth.parse(String value, {String? settings}) {
+  /// Parses a stored token. Only a bare seed needs [readSettings], so
+  /// self-contained tokens work even if the TrayTOTP settings are unreadable.
+  factory parse(String value, {String? Function()? readSettings}) {
     try {
       if (value.startsWith(_uriPrefix)) {
         final uri = Uri.parse(value);
@@ -43,7 +44,7 @@ final class OtpAuth {
           period: _number(params['period'], _defaultPeriod),
         );
       }
-      if (value.contains('key=')) {
+      if (value.startsWith('key=') || value.contains('&key=')) {
         // KeeOTP stores a query string without the URI prefix.
         final params = Uri.splitQueryString(value);
         return OtpAuth(
@@ -52,11 +53,13 @@ final class OtpAuth {
           period: _number(params['step'], _defaultPeriod),
         );
       }
+      final secret = _decode(value);
+      final settings = readSettings?.call();
       final options = settings == null || settings.isEmpty
           ? const <String>[]
           : settings.split(';');
       return OtpAuth(
-        secret: _decode(value),
+        secret: secret,
         period: _number(options.firstOrNull, _defaultPeriod),
         digits: _number(options.elementAtOrNull(1), _defaultDigits),
       );
@@ -76,20 +79,29 @@ final class OtpAuth {
   static const _defaultPeriod = 30;
   static final _algorithms = Algorithm.values.asNameMap();
   static final _spaces = RegExp(r'\s+');
-
-  final Uint8List secret;
-  final String label;
-  final Algorithm algorithm;
-  final int digits;
-  final int period;
+  static final _base32Text = RegExp(r'^[A-Za-z2-7]+=*$');
 
   static int _number(String? value, int fallback) =>
       value == null ? fallback : int.parse(value);
 
   static Uint8List _decode(String? value) {
-    // base32 handles both padded and unpadded RFC 4648 input.
-    final normalized = (value ?? '').replaceAll(_spaces, '').toUpperCase();
-    return base32.decode(normalized);
+    final normalized = (value ?? '').replaceAll(_spaces, '');
+    // Validate before uppercasing. Unicode case conversion can change length.
+    if (!_base32Text.hasMatch(normalized)) {
+      throw const FormatException('Invalid Base32 seed');
+    }
+    // base32 stops at the first '=' and silently drops an incomplete
+    // final group. Never turn a truncated seed into a different token.
+    final padding = normalized.indexOf('=');
+    final length = padding < 0 ? normalized.length : padding;
+    if (length % 8 case 1 || 3 || 6) {
+      throw const FormatException('Invalid Base32 length');
+    }
+    if (padding >= 0 &&
+        (normalized.length % 8 != 0 || normalized.length - padding > 6)) {
+      throw const FormatException('Invalid Base32 padding');
+    }
+    return base32.decode(normalized.toUpperCase());
   }
 
   Uri toUri() => Uri(

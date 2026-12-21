@@ -13,14 +13,14 @@ abstract final class KdbxTotp {
   /// different account's token.
   static final fields = List<KdbxKey>.unmodifiable([otp, legacy, seed]);
 
+  /// Select by presence, independently of which widgets are mounted.
+  static KdbxKey? preferredField(KdbxEntry entry) =>
+      fields.where((key) => entry.getString(key) != null).firstOrNull;
+
   /// Returns null if the entry has no TOTP field.
   static OtpAuth? read(KdbxEntry entry) {
-    for (final key in fields) {
-      if (entry.getString(key) != null) {
-        return readField(entry, key);
-      }
-    }
-    return null;
+    final key = preferredField(entry);
+    return key == null ? null : readField(entry, key);
   }
 
   /// Reads exactly the field being displayed, even if a higher priority
@@ -30,8 +30,17 @@ abstract final class KdbxTotp {
       throw const FormatException('Unknown TOTP field');
     }
     return OtpAuth.parse(
-      entry.getString(key)?.getText() ?? '',
-      settings: entry.getString(settings)?.getText(),
+      _text(entry, key) ?? '',
+      readSettings: () => _text(entry, settings),
     );
+  }
+
+  static String? _text(KdbxEntry entry, KdbxKey key) {
+    try {
+      return entry.getString(key)?.getText();
+    } on FormatException {
+      // ProtectedValue may include the original bytes in a UTF-8 error.
+      throw const FormatException('Invalid TOTP field encoding');
+    }
   }
 }
