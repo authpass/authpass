@@ -1096,6 +1096,14 @@ class AppLocalizationsFi extends AppLocalizations {
   String get entryRenameFieldPromptLabel => 'Kirjoita kentälle uusi nimi';
 
   @override
+  String get entryFieldNameInUse =>
+      'That field name is already in use. Choose another name.';
+
+  @override
+  String get entryFieldNameReserved =>
+      'That name is reserved for one-time passwords. Choose another name.';
+
+  @override
   String get promptDialogPasteActionTooltip => 'Liitä leikepöydältä';
 
   @override
