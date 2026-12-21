@@ -1678,6 +1678,38 @@ void main() {
       });
     });
 
+    testWidgets(
+      'TrayTOTP digit change updates display and copy before the next tick',
+      (tester) async {
+        final writes = recordClipboard(tester);
+        final instant = DateTime.fromMillisecondsSinceEpoch(59000, isUtc: true);
+        await withClock(Clock.fixed(instant), () async {
+          final settings = KdbxKey('TOTP Settings');
+          final entry = await pumpEntry(
+            tester,
+            withShortcuts: true,
+            extra: {
+              KdbxKey('TOTP Seed'): ProtectedValue.fromString(
+                'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+              ),
+              settings: ProtectedValue.fromString('30;6'),
+            },
+          );
+          final token = find.byType(OtpFieldEntryEditor);
+          expect(tester.widget<OtpFieldEntryEditor>(token).otpCode, '287082');
+
+          // Rebuild after the settings change without advancing the timer.
+          entry.setString(settings, ProtectedValue.fromString('30;8'));
+          await tester.pump();
+          await tester.pump();
+          expect(tester.widget<OtpFieldEntryEditor>(token).otpCode, '94287082');
+          Actions.invoke(tester.element(token), CopyTotpIntent());
+          await tester.pump();
+          expect(writes, ['94287082']);
+        });
+      },
+    );
+
     testWidgets('reload of Tray settings alone refreshes the displayed code', (
       tester,
     ) async {
