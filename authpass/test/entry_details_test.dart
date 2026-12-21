@@ -10,13 +10,15 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
-import 'package:authpass/utils/otpauth.dart';
+import 'package:authpass_totp/otpauth.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -663,6 +665,7 @@ void main() {
       WidgetTester tester, {
       Map<KdbxKey, StringValue> extra = const {},
       bool withPassword = true,
+      bool withShortcuts = false,
       bool splitView = false,
       _FakeKdbxBloc? bloc,
     }) async {
@@ -708,7 +711,9 @@ void main() {
               Provider<AuthPassCloudBloc>.value(value: _FakeCloudBloc()),
               Provider<Analytics>.value(value: _FakeAnalytics()),
             ],
-            child: child,
+            child: withShortcuts
+                ? KeyboardHandler(systemWideShortcuts: false, child: child!)
+                : child,
           ),
           home: splitView
               ? MainAppTabletScaffold()
@@ -735,6 +740,145 @@ void main() {
       await tester.pumpAndSettle();
       return entry;
     }
+
+    List<String> recordClipboard(WidgetTester tester) {
+      final writes = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            final data = call.arguments as Map<Object?, Object?>;
+            writes.add(data['text'] as String);
+          }
+          return null;
+        },
+      );
+      return writes;
+    }
+
+    testWidgets('TOTP shortcut copies the updated standard code', (
+      tester,
+    ) async {
+      final writes = recordClipboard(tester);
+      var now = DateTime.fromMillisecondsSinceEpoch(44999, isUtc: true);
+      await withClock(Clock(() => now), () async {
+        final entry = await pumpEntry(
+          tester,
+          withShortcuts: true,
+          extra: {
+            KdbxKey('OTPAuth'): ProtectedValue.fromString('MZXW6'),
+            KdbxKey('otp'): ProtectedValue.fromString(
+              'key=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&step=45&size=6',
+            ),
+          },
+        );
+        await tester.pump();
+        final standard = find.descendant(
+          of: fieldNamed('otp'),
+          matching: find.byType(OtpFieldEntryEditor),
+        );
+        final before = tester.widget<OtpFieldEntryEditor>(standard);
+        expect(before.otpCode, '755224');
+        expect(before.period, 45);
+        expect(before.elapsed, 44);
+        now = now.add(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        final after = tester.widget<OtpFieldEntryEditor>(standard);
+        expect(after.otpCode, '287082');
+        expect(after.elapsed, 0);
+        Actions.invoke(tester.element(standard), CopyTotpIntent());
+        await tester.pump();
+        expect(writes, ['287082']);
+
+        // Replace the token before the next timer tick.
+        CommonFields(AppLocalizationsEn()).setTotp(
+          tester.widget<EntryDetails>(find.byType(EntryDetails)).fields,
+          'otpauth://totp/test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+          '&digits=8',
+        );
+        Actions.invoke(tester.element(standard), CopyTotpIntent());
+        await tester.pump();
+        expect(writes, ['287082', '94287082']);
+        expect(entry.getString(KdbxKey('OTPAuth')), isNotNull);
+        await save(tester);
+        expect(entry.getString(KdbxKey('OTPAuth')), isNull);
+      });
+    });
+
+    testWidgets('malformed TOTP displays a localized error without input', (
+      tester,
+    ) async {
+      final writes = recordClipboard(tester);
+      await pumpEntry(
+        tester,
+        withShortcuts: true,
+        extra: {
+          KdbxKey('OTPAuth'): ProtectedValue.fromString('MZXW6'),
+          KdbxKey('otp'): ProtectedValue.fromString('key=MZXW6&step=PRIVATE'),
+        },
+      );
+      await tester.pump();
+      Actions.invoke(tester.element(fieldNamed('otp')), CopyTotpIntent());
+      await tester.pump();
+      expect(writes, isEmpty);
+      final loc = AppLocalizationsEn();
+      expect(
+        find.text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody)),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PRIVATE'), findsNothing);
+      expect(find.text(loc.copiedFieldEmpty(loc.fieldTotp)), findsNothing);
+    });
+
+    testWidgets('unmounted preferred TOTP never copies a seed or legacy code', (
+      tester,
+    ) async {
+      final writes = recordClipboard(tester);
+      await pumpEntry(
+        tester,
+        withShortcuts: true,
+        extra: {KdbxKey('OTPAuth'): ProtectedValue.fromString('MZXW6')},
+      );
+      await tester.pump();
+      final draft = tester
+          .widget<EntryDetails>(find.byType(EntryDetails))
+          .fields;
+      draft.setString(KdbxKey('otp'), ProtectedValue.fromString('MZXW6YTB'));
+      // The draft has a preferred token before the field widget is mounted.
+      expect(fieldNamed('otp'), findsNothing);
+      Actions.invoke(tester.element(fieldNamed('OTPAuth')), CopyTotpIntent());
+      await tester.pump();
+      expect(writes, isEmpty);
+    });
+
+    testWidgets('unreadable Tray settings leave a valid URI usable', (
+      tester,
+    ) async {
+      final settings = KdbxKey('TOTP Settings');
+      final invalid = ProtectedValue.fromBinary(Uint8List.fromList([0xff]));
+      final entry = await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('otp'): ProtectedValue.fromString(
+            'otpauth://totp/test?secret=MZXW6',
+          ),
+          settings: invalid,
+        },
+      );
+      expect(find.byType(OtpFieldEntryEditor), findsOneWidget);
+      expect(
+        find.text(AppLocalizationsEn().otpInvalidKeyTitle),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'title'),
+        'updated title',
+      );
+      await tester.pump();
+      await save(tester);
+      expect(entry.getString(KdbxKeyCommon.TITLE)?.getText(), 'updated title');
+      expect(entry.getString(settings), same(invalid));
+    });
 
     Future<void> editPassword(WidgetTester tester) async {
       // reveal the protected field and edit it, then hide it again.
@@ -1197,18 +1341,52 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<String?> copyField(WidgetTester tester, Finder field) async {
-      String? copied;
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
-        }
-        return null;
+    testWidgets('replacing a token updates the draft and Discard restores it', (
+      tester,
+    ) async {
+      final writes = recordClipboard(tester);
+      final time = DateTime.fromMillisecondsSinceEpoch(59000, isUtc: true);
+      await withClock(Clock.fixed(time), () async {
+        final original = ProtectedValue.fromString(
+          'otpauth://totp/test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        );
+        final entry = await pumpEntry(
+          tester,
+          withShortcuts: true,
+          extra: {KdbxKey('otp'): original},
+        );
+        expect(find.text('287082'), findsOneWidget);
+        await tester.tap(find.byType(AddFieldButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(AppLocalizationsEn().fieldTotp));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(SimplePromptDialog),
+            matching: find.byType(TextField),
+          ),
+          'otpauth://totp/test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+          '&digits=8',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.text('94287082'), findsOneWidget);
+        Actions.invoke(tester.element(fieldNamed('otp')), CopyTotpIntent());
+        await tester.pumpAndSettle();
+        expect(writes, ['94287082']);
+        expect(entry.getString(KdbxKey('otp')), same(original));
+        await discardAndReopen(tester);
+        expect(find.text('287082'), findsOneWidget);
+        expect(entry.getString(KdbxKey('otp')), same(original));
       });
+    });
+
+    Future<String?> copyField(WidgetTester tester, Finder field) async {
+      final writes = recordClipboard(tester);
+      final messenger = tester.binding.defaultBinaryMessenger;
       try {
         await menu(tester, field, AppLocalizationsEn().swipeCopyField);
-        return copied;
+        return writes.lastOrNull;
       } finally {
         messenger.setMockMethodCallHandler(SystemChannels.platform, null);
       }
@@ -1369,6 +1547,26 @@ void main() {
         expect(find.text('872187'), findsOneWidget);
         expect(await copyField(tester, fieldNamed('TOTP Seed')), '872187');
       });
+    });
+
+    testWidgets('reload of Tray settings alone refreshes the displayed code', (
+      tester,
+    ) async {
+      final settings = KdbxKey('TOTP Settings');
+      final entry = await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('TOTP Seed'): ProtectedValue.fromString('MZXW6'),
+          settings: ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
+        },
+      );
+      final token = find.byType(OtpFieldEntryEditor);
+      expect(token, findsNothing);
+      entry.setString(settings, PlainValue('45;8'));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.widget<OtpFieldEntryEditor>(token).period, 45);
+      expect(tester.widget<OtpFieldEntryEditor>(token).otpCode, hasLength(8));
     });
 
     testWidgets('guard read-only Save keeps the draft discardable', (

@@ -1,9 +1,9 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
+import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
-import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 class CommonField {
   CommonField({
@@ -82,14 +82,14 @@ class CommonFields {
           icon: Icons.lock,
         ),
         CommonField(
-          key: KdbxKey(_otpKey),
+          key: KdbxTotp.otp,
           displayName: loc.fieldTotp,
           icon: Icons.watch_later,
           protect: true,
           showByDefault: false,
         ),
         CommonField(
-          key: KdbxKeyCommon.OTP,
+          key: KdbxTotp.legacy,
           displayName: loc.fieldTotp,
           icon: Icons.watch_later,
           protect: true,
@@ -119,7 +119,7 @@ class CommonFields {
   /// otpauth:// url, modeled after
   /// https://github.com/google/google-authenticator/blob/master/mobile/ios/README
   /// otpauth://TYPE/LABEL?PARAMETERS
-  CommonField get otp => _fieldByKeyString(_otpKey);
+  CommonField get otp => _fieldByKey(KdbxTotp.otp);
 
   /// Attribute AuthPass used before it adopted [otp] (see issue #393).
   /// Same content as [otp]. Existing entries keep working, but new fields are
@@ -127,7 +127,7 @@ class CommonFields {
   ///
   /// If an entry has both, both are listed, and copying the TOTP code
   /// prefers [otp].
-  CommonField get otpAuthLegacy => _fieldByKey(KdbxKeyCommon.OTP);
+  CommonField get otpAuthLegacy => _fieldByKey(KdbxTotp.legacy);
 
   /// Stores the otpauth:// [url] in the standard [otp] field of [entry] and
   /// drops a legacy field, so re-adding TOTP replaces (and migrates) the old
@@ -140,11 +140,17 @@ class CommonFields {
   /// compatibility field to look OTP token for, used by TrayTOTP
   /// Contains a base32 encoded secret, parameters are stored in
   /// `TOTP Settings` [otpAuthCompat1Settings].
-  CommonField otpAuthCompat1 = _internalCommonField('TOTP Seed');
-  CommonField otpAuthCompat1Settings = _internalCommonField('TOTP Settings');
+  final otpAuthCompat1 = _internalCommonField(KdbxTotp.seed);
+  final otpAuthCompat1Settings = _internalCommonField(KdbxTotp.settings);
 
-  @NonNls
-  static const _otpKey = 'otp';
+  /// Use the standard field's label for the empty-field message.
+  CommonField preferredTotp(EntryFieldDraft entry) {
+    final key = KdbxTotp.preferredField(entry.getString);
+    if (key == null) {
+      return otp;
+    }
+    return key == KdbxTotp.seed ? otpAuthCompat1 : _fieldByKey(key);
+  }
 
   final List<CommonField> fields;
 
@@ -153,18 +159,14 @@ class CommonFields {
   ) => //fields.firstWhere((f) => f.key == key, orElse: () => null) != null;
       this[key] != null;
 
-  bool isTotp(KdbxKey key) =>
-      [otp, otpAuthLegacy, otpAuthCompat1].map((e) => e.key).contains(key);
+  bool isTotp(KdbxKey key) => KdbxTotp.fields.contains(key);
 
   CommonField? operator [](KdbxKey key) =>
       fields.firstWhereOrNull((f) => f.key == key);
 
-  CommonField _fieldByKeyString(@NonNls String key) =>
-      _fieldByKey(KdbxKey(key));
-
   CommonField _fieldByKey(KdbxKey key) =>
       fields.firstWhere((f) => f.key == key);
 
-  static CommonField _internalCommonField(@NonNls String key) =>
-      CommonField(key: KdbxKey(key), displayName: key);
+  static CommonField _internalCommonField(KdbxKey key) =>
+      CommonField(key: key, displayName: key.key);
 }
