@@ -74,15 +74,13 @@ class AutofillActivity : MainActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
+    // Early Android 8 builds take activityComponent from the requesting app
+    // without checking it, so any app could pose as a trusted browser there.
     private fun isTrustedBrowser(requester: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
         val signers = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                packageManager.getPackageInfo(requester, PackageManager.GET_SIGNING_CERTIFICATES)
-                    .signingInfo?.apkContentsSigners
-            } else {
-                packageManager.getPackageInfo(requester, PackageManager.GET_SIGNATURES).signatures
-            }
+            packageManager.getPackageInfo(requester, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo?.apkContentsSigners
         } catch (_: PackageManager.NameNotFoundException) {
             return false
         } catch (_: SecurityException) {
