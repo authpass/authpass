@@ -11,9 +11,25 @@ import io.flutter.plugin.common.MethodChannel;
 public class MainActivity extends FlutterFragmentActivity {
     private static final String CHANNEL = "app.authpass/misc";
 
+    public interface EngineObserver {
+        void attach(FlutterEngine engine, boolean launcher);
+        void detach(FlutterEngine engine);
+    }
+
+    @Override
+    public void cleanUpFlutterEngine(@NotNull FlutterEngine flutterEngine) {
+        if (getApplication() instanceof EngineObserver) {
+            ((EngineObserver) getApplication()).detach(flutterEngine);
+        }
+        super.cleanUpFlutterEngine(flutterEngine);
+    }
+
     @Override
     public void configureFlutterEngine(@NotNull FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
+        if (getApplication() instanceof EngineObserver) {
+            ((EngineObserver) getApplication()).attach(flutterEngine, getClass() == MainActivity.class);
+        }
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL).setMethodCallHandler((call, result) -> {
             if ("isFirebaseTestLab".equals(call.method)) {
                 result.success("true".equals(Settings.System.getString(getContentResolver(), "firebase.test.lab")));

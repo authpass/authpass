@@ -135,6 +135,13 @@ android {
             applicationIdSuffix = '.debug'
         }
     }
+    // Include the no-fill test service only in an explicitly opted-in dev APK.
+    def defines = (project.findProperty('dart-defines') ?: '').tokenize(',')
+    if (defines.contains('AUTOFILL_ENGINE_PROBE=true'.bytes.encodeBase64().toString())) {
+        def probe = sourceSets.maybeCreate('playstoredevDebug')
+        probe.manifest.srcFile 'src/autofillProbe/AndroidManifest.xml'
+        probe.java.srcDir 'src/autofillProbe/java'
+    }
     lint {
         checkReleaseBuilds false
         disable 'InvalidPackage'

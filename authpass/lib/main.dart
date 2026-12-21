@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:another_flushbar/flushbar_helper.dart';
 import 'package:another_flushbar/flushbar_route.dart' as flushbar_route;
+import 'package:authpass/autofill/engine_probe.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -249,11 +250,13 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final FilePickerState _filePickerState = _initFilePickerState();
   final _secureWindow = SecureWindow();
   late final AppLifecycleListener _lifecycleListener;
+  AndroidEngineProbe? _engineProbe;
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
   @override
   void dispose() {
+    _engineProbe?.dispose();
     _lifecycleListener.dispose();
     super.dispose();
   }
@@ -262,6 +265,11 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   void initState() {
     super.initState();
     PathUtils.runAppFinished.complete(true);
+    if (kDebugMode &&
+        const bool.fromEnvironment('AUTOFILL_ENGINE_PROBE') && // NON-NLS
+        AuthPassPlatform.isAndroid) {
+      _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
+    }
     unawaited(_deps.kdbxBloc.retryAutofillRemovals());
     _lifecycleListener = AppLifecycleListener(
       onResume: () => unawaited(_deps.kdbxBloc.retryAutofillRemovals()),

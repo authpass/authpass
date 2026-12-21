@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:name=".ProbeApplication">
+        <!-- Never enter the plugin parser or log screen content in this build. -->
+        <service android:name="design.codeux.autofill_service.FlutterMyAutofillService"
+            tools:node="remove" />
+        <service android:name=".EngineProbeService"
+            android:label="AuthPass Engine Probe"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data android:name="android.autofill"
+                android:resource="@xml/service_configuration" />
+        </service>
+    </application>
+</manifest>
