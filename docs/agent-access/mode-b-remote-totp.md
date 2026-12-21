@@ -421,4 +421,4 @@ invariants are not provisional:
 | Agent-supplied `purpose` shown, marked untrusted | No agent text in the prompt; names are owner-assigned |
 | `entryRef` named by the agent | Entries found by matching the origin within policy; no references handed to the agent |
 | Level 3: export the seed to the agent | Dropped; a non-goal |
-| Approve for 10 minutes | Folded into standing grants, which are created only in AuthPass's UI |
+| Approve for 10 minutes | Not in the first release. Returns in phase 4 as a workflow approval: a count of codes, not a time window (design.md, P18) |

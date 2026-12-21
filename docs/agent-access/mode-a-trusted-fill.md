@@ -483,20 +483,25 @@ P13–P17, S7–S9 and S14–S16, which are in
 [autofill-and-save.md](autofill-and-save.md).
 Those that concern Mode A:
 
-- **P1** the two residuals: page-script reads, and the unsandboxed shell.
+- **P1**, decided: the two residuals, page-script reads and the unsandboxed
+  shell, are accepted.
 - **P19**, decided: agent fills ship without an exclusive handoff, as an
   opt-in with the residual stated.
-- **P10** whether pairing itself, or only standing grants, waits for your
-  confirmation that the agent sandbox is configured.
-- **P12** whether agents that can script the page or take screenshots may have
-  standing grants at all. Claude in Chrome can always do both.
+- **P10**, decided: pairing does not wait for a sandbox confirmation; the
+  pairing dialog states the precondition, and only standing grants are gated
+  on it.
+- **P12**, deferred to phase 4: whether agents that can script the page or
+  take screenshots may have standing grants at all. Claude in Chrome can
+  always do both.
 - **P3**, decided: one approval covers the whole login flow.
-- **P4** approval from the phone as well as the Mac.
+- **P4**, decided: Touch ID on the Mac only; the phone is only the fallback.
 - **P22**, decided: when Touch ID is unavailable, the paired phone approves,
   never the Mac's password.
-- **P8** Chrome-only v1 and extension distribution. The Claude desktop app's
-  built-in browser pane cannot take an extension, and an unpacked install is
-  editable by a same-user shell.
+- **P8**, decided: Chrome only in v1, on the Chrome Web Store, unlisted at
+  first. The Claude desktop app's built-in browser pane cannot take an
+  extension, and an unpacked install is editable by a same-user shell.
+- **P18**, decided for phase 4: a workflow approval for a counted number of
+  TOTP codes.
 - **S1** the macOS sandbox (the release entitlements have no app group yet),
   **S2** the agent sandbox, **S6** Chrome passkeys via macOS, **S10** the
   exclusive handoff, and **S11** form methods in the wild.

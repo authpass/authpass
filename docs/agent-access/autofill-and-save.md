@@ -110,8 +110,8 @@ overlay. The toolbar popup and the shortcut are outside the page.
 They are not out of reach for everything, though:
 
 - An agent with OS-level control can click the toolbar or press the shortcut.
-  That is why agent tabs exist, and why P14 asks what to do while an agent is
-  connected and detection is unproven.
+  That is why agent tabs exist, and why P14 gives the agent its own Chrome
+  profile: detection is unproven.
 - Whether a CDP client can open the popup page as an ordinary tab is unverified
   (S9). If it can, the popup must refuse to act when it is not the action
   popup.
@@ -275,10 +275,12 @@ page offers one.
 ## Passkeys in Chrome
 
 Chrome on the desktop does not pass passkey requests to third-party password
-managers, as it does not for passwords ([research.md](../autofill/research.md)).
-Browser-extension password managers step in front of the page's WebAuthn call
-instead; KeePassXC-Browser does this with KeePassXC. AuthPass's extension can
-do the same, and nearly everything it needs is already in this plan.
+managers itself, as it does not for passwords
+([research.md](../autofill/research.md)); whether they reach one through the
+operating system's passkey providers is spike S15. Browser-extension
+password managers step in front of the page's WebAuthn call instead;
+KeePassXC-Browser does this with KeePassXC. AuthPass's extension can do the
+same, and nearly everything it needs is already in this plan.
 
 **How it works:**
 
@@ -442,10 +444,11 @@ not yet design:
   `webAuthenticationProxy` API. Can a password manager on the Chrome Web Store
   use the proxy API at all, and how does either coexist with other extensions
   and with Chrome's own passkey dialog?
-- **S15. Chrome on macOS and system passkey providers**: does current Chrome
-  on macOS pass passkey requests to third-party credential providers through
-  the system? If so, the macOS AutoFill extension covers passkeys in Chrome,
-  and the browser extension's passkey support can wait.
+- **S15. Chrome on macOS and system passkey providers** (the same question
+  as S6 in design.md, with the test in mode-a-trusted-fill.md): does current
+  Chrome on macOS pass passkey requests to third-party credential providers
+  through the system? If so, the macOS AutoFill extension covers passkeys in
+  Chrome, and the browser extension's passkey support can wait.
 - **S16. Passkey site compatibility**: a test list of real sites, covering
   sign-in and registration, `excludeCredentials`, and sites that call WebAuthn
   from a frame.

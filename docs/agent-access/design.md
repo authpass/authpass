@@ -11,8 +11,9 @@ shared core. Each delivery mode has its own companion doc:
 - [Mode B — remote TOTP release](mode-b-remote-totp.md):
   for agents that do not run beside AuthPass. A fallback.
 - [Autofill, saving and creating logins](autofill-and-save.md): the same
-  pieces used for human autofill and saving in Chrome and on macOS, plus an
-  agent tool that creates a login without seeing its password.
+  pieces used for human autofill and saving in Chrome and on macOS, an agent
+  tool that creates a login without seeing its password, and passkeys in
+  Chrome.
 
 ## The rule
 
@@ -208,8 +209,8 @@ cannot downgrade it into the claimed-origin path.
     whose url matches the origin. The prompt is the gate, and no policy record
     is needed; records exist for standing grants and direct release.
   - *Standing grants*: an explicit per-entry policy, described below.
-  - Whether Mode B also needs an explicit per-entry allowlist for per-request
-    approval is product question P2.
+  - In Mode B, per-request approval also needs the entry to be on an explicit
+    per-entry list (decided, P2).
   - **Several matching entries** (common on sites where you have more than one
     account): the prompt shows a picker, in both modes and on the phone. The
     agent has no way to name an account; v1 has no account hint, because a
@@ -648,13 +649,13 @@ decision.
   check a sandbox, so a confirmation checkbox would be ritual. Standing grants
   are gated on it.
 - **P11. Who vouches for a Mode B fill channel? Decided 2026-12-21: as
-  proposed.** AuthPass must tell a
-  platform's runtime component apart from a key the agent made. Proposed: a
-  certificate from issuers pinned in AuthPass, with each agent platform
-  admitted one by one. That makes AuthPass the gatekeeper of a trust list.
-  Without some such root, a Mode B fill cannot be told apart from handing the
-  code to the agent, so **Mode B fills** should not ship without it. Direct
-  release (P21) does not need it: it hands the code to the agent openly.
+  proposed.** AuthPass must tell a platform's runtime component apart from a
+  key the agent made. It does so by a certificate from issuers pinned in
+  AuthPass, with each agent platform admitted one by one. That makes AuthPass
+  the gatekeeper of a trust list. Without some such root, a Mode B fill
+  cannot be told apart from handing the code to the agent, so **Mode B
+  fills** should not ship without it. Direct release (P21) does not need it:
+  it hands the code to the agent openly.
 - **P12. Script- or screenshot-capable agents.** Claude in Chrome can always
   read the page, and most browser agents take screenshots. Submit-before-return
   narrows what they see, but does not remove it. **Deferred 2026-12-21 to
