@@ -468,7 +468,7 @@ compromised browser, and a compromised extension-store account.
   and a feature-flag getter on `Env` lets F-Droid and web leave the feature
   out.
 - v1 is macOS + Chrome. Windows, Linux, Firefox and the other Chromium
-  browsers come later.
+  browsers come later (see *Other browsers*).
 
 **The riskiest part is the sandbox, so spike it first.** Both macOS builds
 are sandboxed: the notarized direct download comes out of the same
@@ -476,6 +476,58 @@ are sandboxed: the notarized direct download comes out of the same
 Chrome's directory needs a user-granted folder (a security-scoped bookmark).
 The Chrome-launched helper needs its own sandbox entitlements and an app group
 shared with the app before it can reach the app's socket.
+
+### Other browsers
+
+v1 is Chrome only (P8). The extension is written so that porting it later is
+a new adapter plus its security review, not a rewrite. Rough estimates,
+assuming the Chrome extension exists, and **not yet checked against current
+browser compatibility tables**:
+
+- **Other Chromium browsers** (Edge, Brave, Arc): the same extension. Each
+  needs its native-messaging host manifest in its own directory and its own
+  extension store listing.
+- **Firefox, about 4–8 weeks.** It runs the same extension API, including
+  Manifest V3, page-context scripts and native messaging.
+  - Human autofill and saving mostly carry over (2–4 weeks): manifest
+    differences, an event page instead of a service worker, and signing on
+    addons.mozilla.org.
+  - The native host is installed elsewhere, allows extensions by id rather
+    than by origin, and is started with different arguments, so
+    `authpass-bridge` needs a second way to recognise its caller.
+  - Agent fills cost the rest. Mode A's origin binding rests on features that
+    appear to be Chrome's alone: `MessageSender.origin`, `documentId` and
+    `documentLifecycle`, and `scripting.executeScript` with `documentIds`.
+    Firefox needs an equivalent built from tab, frame and URL, and that part
+    is security-critical, so it gets its own review. Whole-login chaining
+    (S12) has to be proven again on Firefox's navigation events.
+  - Most browser agents drive Chromium today, so Firefox matters mainly for
+    people's own autofill.
+- **Safari, about 4–8 weeks, and probably not soon.**
+  - A Safari web extension ships inside an app, here the AuthPass macOS app,
+    built and signed with Xcode.
+  - There is no native-messaging host: messages go to a small Swift handler
+    in that app, which reaches the running app over the same app-group
+    socket. Code signing replaces the caller check, which is arguably
+    stronger.
+  - The extension API is narrower, with the same document-identity gaps as
+    Firefox and partial navigation events.
+  - People's passwords and passkeys in Safari are already covered by the
+    system AutoFill extension (`docs/autofill/plan.md`). A Safari web
+    extension would add only agent fills and in-page save offers, and few
+    agents drive Safari.
+
+**What this asks of v1, at almost no cost:** keep every browser-specific
+piece behind one small adapter, so the security-critical code has one place
+per browser:
+
+- the identity and origin of the document a message comes from;
+- injecting into exactly that document;
+- navigation events, for whole-login chaining;
+- recognising which browser started the native host.
+
+The rest of the extension uses the promise-based `browser.*` API through a
+compatibility shim, so it runs on Firefox and Safari unchanged.
 
 ## Open questions
 
