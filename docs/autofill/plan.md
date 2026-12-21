@@ -76,7 +76,14 @@ below so it can be added later without a redesign.
    as edits with proper history via the existing kdbx merge — through a thin
    wrapper that skips/backdates meta so staging meta never clobbers the main
    file's. Then a normal save (salts rotate as usual) and the staging file is
-   cleared. Timeliness: reminder in the extension UI while staging is pending
+   cleared. *Revised 2026-12-21 (agent-access P17, docs/agent-access/
+   autofill-and-save.md):* a staged change to an existing entry, including a
+   passkey added to it, is shown as a diff before it merges; new entries,
+   with or without a passkey, still import silently. Whether a staged
+   operation is new or a change is decided at merge time, against the main
+   file as it is then: a sync can have created the entry meanwhile, and then
+   it is shown as a diff too. Timeliness: reminder in the extension UI while
+   staging is pending
    (KeePassium 2.4 ships this pattern); optional AuthPass Cloud silent push as
    an accelerator later. macOS additionally prefers IPC-to-app for writes when
    the app is running. Rejected: in-extension saves of the main kdbx with
