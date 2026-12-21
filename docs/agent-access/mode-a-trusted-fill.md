@@ -138,10 +138,10 @@ Reused:
   locked app answers `unavailable`. A database's existing `autofillEnabled`
   switch defaults to **on**, so agent access has its own per-database opt-in,
   defaulting off (design.md).
-- **TOTP**: the code is generated today inside widget state in
-  `ui/screens/entry_details.dart` (`OTP.generateTOTPCodeString`, plus parsing of
-  the legacy `TOTP Seed`/`TOTP Settings` fields). `OtpAuth` only holds the
-  parameters. That logic moves into a shared utility both callers use.
+- **TOTP** uses the pure Dart package `authpass_totp/`. `KdbxTotp.read` selects
+  the entry's preferred field, and `Totp.at` generates the code and timing for
+  a supplied instant. The entry screen uses `KdbxTotp.readField` to display
+  each field separately.
 - **Biometrics** for the approval, through `biometric_storage` or a new
   `local_auth` dependency (an implementation choice).
 
