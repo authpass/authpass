@@ -58,7 +58,7 @@ flutter run --target=lib/env/development.dart --flavor=playstore
 | Format | `dart format .` |
 | Unit tests | `flutter test` |
 | Single test file | `flutter test test/entry_details_test.dart` |
-| Single test case | `flutter test test/entry_details_test.dart -n 'test name'` |
+| Single test case | `flutter test test/entry_details_test.dart --name 'test name'` |
 | Tests without the WebDAV docker dependency | `flutter test --exclude-tags=webdav` |
 | Integration tests | `flutter test integration_test` |
 | Code generation | `dart run build_runner build --delete-conflicting-outputs` |

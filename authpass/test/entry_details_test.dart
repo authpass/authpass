@@ -393,6 +393,21 @@ void main() {
       expect(entry.getString(renamed), isNull);
     });
 
+    test('a newer protected token blocks a stale repair', () {
+      final key = KdbxKey('otp');
+      entry.setString(
+        key,
+        ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
+      );
+      final repair = EntryFieldDraft(entry);
+      repair.setString(key, ProtectedValue.fromString('MZXW6'));
+      final newer = ProtectedValue.fromString('MZXW6YTB');
+      entry.removeString(key);
+      entry.setString(key, newer);
+      expect(repair.commit(), isFalse);
+      expect(entry.getString(key), same(newer));
+    });
+
     test('a case-only rename elsewhere blocks a stale edit', () {
       draft.setString(password, ProtectedValue.fromString('changed'));
       entry.renameKey(password, KdbxKey('PASSWORD'));
@@ -849,6 +864,25 @@ void main() {
       Actions.invoke(tester.element(fieldNamed('OTPAuth')), CopyTotpIntent());
       await tester.pump();
       expect(writes, isEmpty);
+    });
+
+    testWidgets('Save can replace an unreadable protected TOTP', (
+      tester,
+    ) async {
+      final key = KdbxKey('otp');
+      final invalid = ProtectedValue.fromBinary(Uint8List.fromList([0xff]));
+      final entry = await pumpEntry(tester, extra: {key: invalid});
+      expect(find.byType(OtpFieldEntryEditor), findsNothing);
+      final draft = tester
+          .widget<EntryDetails>(find.byType(EntryDetails))
+          .fields;
+      const url = 'otpauth://totp/test?secret=MZXW6';
+      CommonFields(AppLocalizationsEn()).setTotp(draft, url);
+      await tester.pumpAndSettle();
+      expect(entry.getString(key), same(invalid));
+      await save(tester);
+      expect(entry.getString(key), isA<ProtectedValue>());
+      expect(entry.getString(key)?.getText(), url);
     });
 
     testWidgets('unreadable Tray settings leave a valid URI usable', (
@@ -1562,7 +1596,9 @@ void main() {
       );
       final token = find.byType(OtpFieldEntryEditor);
       expect(token, findsNothing);
-      entry.setString(settings, PlainValue('45;8'));
+      // Simulate a reload without asking KDBX to compare invalid UTF-8.
+      entry.removeString(settings);
+      entry.setString(settings, ProtectedValue.fromString('45;8'));
       await tester.pump();
       await tester.pump();
       expect(tester.widget<OtpFieldEntryEditor>(token).period, 45);
