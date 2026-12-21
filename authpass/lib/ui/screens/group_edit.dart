@@ -1,3 +1,4 @@
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
@@ -8,6 +9,7 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:provider/provider.dart';
 
 class GroupEditScreen extends StatefulWidget {
   const GroupEditScreen({super.key, required this.group});
@@ -30,17 +32,27 @@ class _GroupEditScreenState extends State<GroupEditScreen>
         TaskStateMixin<GroupEditScreen>,
         KdbxObjectSavableStateMixin<GroupEditScreen> {
   @override
-  final formKey = GlobalKey<FormState>();
+  var formKey = GlobalKey<FormState>();
+  Object? _displayedRevision;
 
   @override
   KdbxFile get file => widget.group.file;
 
   @override
-  Changeable<KdbxNode> get kdbxObject => widget.group;
+  KdbxGroup get kdbxObject => widget.group;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    if (widget.group.isRemovedByMerge) {
+      return removedObjectScreen(loc.successfullyDeletedGroup);
+    }
+    final revision = context.read<KdbxBloc>().backgroundRevision(file);
+    if (!identical(_displayedRevision, revision) && !isFormDirty) {
+      // Recreate the form fields as well as the group's text controller.
+      _displayedRevision = revision;
+      formKey = GlobalKey<FormState>();
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(loc.editGroupScreenTitle),
@@ -59,7 +71,12 @@ class _GroupEditScreenState extends State<GroupEditScreen>
       body: SingleChildScrollView(
         child: SafeArea(
           top: false,
-          child: GroupEdit(group: widget.group, formKey: formKey),
+          child: GroupEdit(
+            key: ObjectKey(formKey),
+            group: widget.group,
+            formKey: formKey,
+            onChanged: onFormChanged,
+          ),
         ),
       ),
     );
@@ -67,10 +84,16 @@ class _GroupEditScreenState extends State<GroupEditScreen>
 }
 
 class GroupEdit extends StatefulWidget {
-  const GroupEdit({super.key, required this.group, this.formKey});
+  const GroupEdit({
+    super.key,
+    required this.group,
+    this.formKey,
+    this.onChanged,
+  });
 
   final KdbxGroup group;
   final GlobalKey<FormState>? formKey;
+  final VoidCallback? onChanged;
 
   @override
   _GroupEditState createState() => _GroupEditState();
@@ -92,6 +115,12 @@ class _GroupEditState extends State<GroupEdit> {
     );
   }
 
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
   void _saveIcon(SelectedIcon icon) {
     icon.when(
       predefined: (predefined) {
@@ -109,6 +138,7 @@ class _GroupEditState extends State<GroupEdit> {
     final loc = AppLocalizations.of(context);
     return Form(
       key: widget.formKey,
+      onChanged: widget.onChanged,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),

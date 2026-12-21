@@ -84,10 +84,11 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   KdbxFile get file => widget.entry.file;
 
   @override
-  Changeable<KdbxNode> get kdbxObject => widget.entry;
+  KdbxEntry get kdbxObject => widget.entry;
   @override
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-  final entryDetailsKey = GlobalKey<_EntryDetailsState>();
+  var entryDetailsKey = GlobalKey<_EntryDetailsState>();
+  Object? _displayedRevision;
   EntryViewModel? entryViewModel;
   KdbxBloc? _kdbxBloc;
 
@@ -127,10 +128,25 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
     super.didChangeDependencies();
     final kdbxBloc = context.watch<KdbxBloc>();
     _kdbxBloc = kdbxBloc;
-    if (entryViewModel == null) {
+    if (entryViewModel == null && widget.entry.parent != null) {
+      _displayedRevision = kdbxBloc.backgroundRevision(file);
       entryViewModel = EntryViewModel(widget.entry, kdbxBloc);
       _dirtyObjects = widget.entry.file.dirtyObjectsChanged.listen((event) {
+        if (!mounted || !kdbxBloc.openedFilesKdbx.contains(file)) {
+          return;
+        }
         setState(() {
+          if (widget.entry.parent == null) {
+            entryViewModel = null;
+            return;
+          }
+          final revision = kdbxBloc.backgroundRevision(file);
+          if (!identical(_displayedRevision, revision) && !isFormDirty) {
+            // A surviving entry keeps its identity. Its previous controllers
+            // and undo stacks must not write stale values over new fields.
+            entryDetailsKey = GlobalKey<_EntryDetailsState>();
+            _displayedRevision = revision;
+          }
           entryViewModel = EntryViewModel(widget.entry, kdbxBloc);
         });
       });
@@ -139,6 +155,9 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.entry.parent == null || entryViewModel == null) {
+      return removedObjectScreen(AppLocalizations.of(context).deletedEntry);
+    }
     final env = Provider.of<Env>(context);
     final vm = entryViewModel!;
     // final vm = EntryViewModel(widget.entry, context.watch<KdbxBloc>());
@@ -310,11 +329,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
         },
         child: Form(
           key: formKey,
-          onChanged: () {
-            if (!isFormDirty) {
-              setState(() => isFormDirty = true);
-            }
-          },
+          onChanged: onFormChanged,
           child: EntryDetails(
             key: entryDetailsKey,
             entry: vm,
@@ -335,9 +350,39 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
   bool _isObjectDirty = false;
 
   bool get isDirty => _isObjectDirty || isFormDirty;
-  bool isFormDirty = false;
+  bool get isFormDirty => _releaseRefresh != null;
+  VoidCallback? _releaseRefresh;
 
-  Changeable<KdbxNode> get kdbxObject;
+  KdbxObject get kdbxObject;
+
+  void onFormChanged() {
+    if (!isFormDirty) {
+      final release = context.read<KdbxBloc>().holdBackgroundRefresh(file);
+      setState(() => _releaseRefresh = release);
+    }
+  }
+
+  @override
+  void dispose() {
+    _releaseRefresh?.call();
+    super.dispose();
+  }
+
+  /// Retire this exact editor even if another route is above it.
+  Widget removedObjectScreen(String message) {
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isFirst) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && route.isActive && kdbxObject.isRemovedByMerge) {
+          route.navigator?.removeRoute(route);
+        }
+      });
+    }
+    return Scaffold(
+      appBar: AppBar(),
+      body: Center(child: Text(message)),
+    );
+  }
 
   @override
   void initState() {
@@ -374,7 +419,8 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
     }
     if (form.validate()) {
       form.save();
-      setState(() => isFormDirty = false);
+      _releaseRefresh?.call();
+      setState(() => _releaseRefresh = null);
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
       if (kdbxBloc.fileForKdbxFile(file).fileSource.supportsWrite) {
         try {

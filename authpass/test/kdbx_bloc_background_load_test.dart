@@ -226,10 +226,7 @@ class _PlainFileSource extends FileSource {
   FileSource copyWithDatabaseName(String databaseName) => this;
 }
 
-/// Holds the *decrypting* of the second and later loads, which is where
-/// `_openFileContent` really spends its time in the app. The gate on
-/// `appDataBloc.openedFile` only reaches the check before `_openedFiles.add`;
-/// this one reaches the check right after the decrypt.
+/// Pauses the background read while the cached vault is already interactive.
 class _GatedKdbxFormat extends KdbxFormat {
   var reads = 0;
   final secondReadStarted = Completer<void>();
@@ -340,10 +337,7 @@ class _GatedUpdateAppDataBloc extends _FakeAppDataBloc {
   }
 }
 
-/// Holds the second and later `openedFile()` calls open, which is where
-/// `_openFileContent` sits between "the content from the origin is decrypted"
-/// and "the open file is replaced with it". In the app that gap is argon2, long
-/// enough on a phone for the user to save in the middle of it.
+/// Holds the second openedFile() call while Save As records its destination.
 class _GatedAppDataBloc extends _FakeAppDataBloc {
   var calls = 0;
   final reopenStarted = Completer<void>();
@@ -833,14 +827,250 @@ void main() {
       final save = bloc.saveFile(opened.kdbxFile);
       await format.serialized.future;
       await bloc.close(opened.kdbxFile);
-      // The vault's dirty stream is closed before KDBX reports save completion.
-      final saveResult = expectLater(save, throwsStateError);
+      // KDBX skips notifications on the closed stream and completes the write.
       format.resumeSave.complete();
-      await saveResult;
+      await save;
+      expect(bloc.openedFiles[source], isNull);
 
       expect(source.writtenMetadata.single, {'revision': 'opened'});
     });
   });
+
+  group('background reconciliation', () {
+    test(
+      'a cloud save before the first download checks the origin before writing',
+      () async {
+        final versions = await twoVersions();
+        final provider = _RevisionCheckingProvider(
+          _CachePaths(
+            await MemoryFileSystem.test().currentDirectory.createTemp(),
+          ),
+          versions.remote,
+        );
+        final source = FileSourceCloudStorage(
+          provider: provider,
+          uuid: 'cached-cloud',
+          fileInfo: const {'id': 'remote'},
+          initialCachedContent: FileContent(
+            versions.cached,
+            null,
+            FileContentSource.cache,
+          ),
+        );
+        final opened =
+            (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+        final file = opened.kdbxFile;
+        final root = file.body.rootGroup;
+        final added = KdbxEntry.create(file, root);
+        root.addEntry(added);
+        added.label = 'mine';
+        await bloc.saveFile(file);
+        expect(provider.savedAgainst.single, {'revision': 1});
+        final saved = await _format.read(provider.bytes, _credentials);
+        expect(
+          saved.body.rootGroup.entries.map((e) => e.label),
+          unorderedEquals(['mine', 'remote']),
+        );
+      },
+    );
+
+    test(
+      'a clean refresh removes missing entries and keeps live handles',
+      () async {
+        bloc.dispose();
+        final appData = _FakeAppDataBloc();
+        await newBloc(appDataBloc: appData);
+        final file = _format.create(_credentials, 'original');
+        final folder = file.createGroup(
+          parent: file.body.rootGroup,
+          name: 'folder',
+        );
+        final keep = KdbxEntry.create(file, folder);
+        final gone = KdbxEntry.create(file, folder);
+        folder
+          ..addEntry(keep)
+          ..addEntry(gone);
+        final cached = await file.save();
+        file.deletePermanently(gone);
+        file.body.deletedObjects.clear();
+        file.body.meta.databaseName.set('updated');
+        file.move(keep, file.body.rootGroup);
+        keep.label = 'remote';
+        final added = KdbxEntry.create(file, folder);
+        folder.addEntry(added);
+        final remote = await file.save();
+        final source = _GatedFileSource(cached: cached, remote: remote)
+          ..remoteMetadata = {'revision': 'fresh'};
+        final open = StreamIterator(bloc.openFile(source, _credentials));
+        expect(await open.moveNext(), isTrue);
+        final vault = open.current.kdbxOpenedFile!.kdbxFile;
+        appData.appData = appData.appData.rebuild(
+          (b) => b.previousFiles.add(open.current.kdbxOpenedFile!.openedFile),
+        );
+        final root = vault.body.rootGroup;
+        final group = root.groups.single;
+        final held = group.entries.first;
+        final removed = bloc.findEntryByUuid(gone.uuid.uuid)!;
+        source.gate.complete();
+        expect(await open.moveNext(), isTrue);
+        expect(await open.moveNext(), isFalse);
+
+        final updated = bloc.fileForKdbxFile(vault);
+        expect(updated.kdbxFileContent.content, same(remote));
+        expect(updated.openedFile.name, 'updated');
+        expect(appData.appData.previousFiles.single.name, 'updated');
+        expect(vault.body.rootGroup, same(root));
+        expect(root.groups.single, same(group));
+        expect(root.entries.single, same(held));
+        expect(held.label, 'remote');
+        expect(removed.isRemovedByMerge, isTrue);
+        expect(bloc.findEntryByUuid(gone.uuid.uuid), isNull);
+        expect(
+          bloc.findEntryByUuid(added.uuid.uuid),
+          same(group.entries.single),
+        );
+        expect(vault.isDirty, isFalse);
+        expect(source.writtenBytes, isEmpty);
+        held.label = 'edited';
+        await bloc.saveFile(held.file);
+        expect(source.writtenMetadata.single, {'revision': 'fresh'});
+        final saved = await _format.read(source.remote, _credentials);
+        expect(saved.body.rootGroup.entries.single.label, 'edited');
+        expect(saved.body.rootGroup.getAllEntries(), hasLength(2));
+      },
+    );
+
+    test(
+      'an unrelated origin cannot replace the cache or be overwritten',
+      () async {
+        final versions = await twoVersions();
+        final unrelated = await _format.create(_credentials, 'other').save();
+        final source = _GatedFileSource(
+          cached: versions.cached,
+          remote: unrelated,
+        );
+        final open = StreamIterator(bloc.openFile(source, _credentials));
+        expect(await open.moveNext(), isTrue);
+        final cached = open.current.kdbxOpenedFile!;
+        source.gate.complete();
+        await expectLater(
+          open.moveNext(),
+          throwsA(isA<KdbxUnsupportedException>()),
+        );
+        expect(bloc.fileForKdbxFile(cached.kdbxFile), same(cached));
+        expect(source.lastContent!.content, same(versions.cached));
+        expect(_titleOf(cached.kdbxFile), 'cached');
+        cached.kdbxFile.body.rootGroup.entries.single.label = 'mine';
+        await expectLater(
+          bloc.saveFile(cached.kdbxFile),
+          throwsA(isA<KdbxUnsupportedException>()),
+        );
+        expect(source.writtenBytes, isEmpty);
+        expect(_titleOf(cached.kdbxFile), 'mine');
+        expect(cached.kdbxFile.isDirty, isTrue);
+      },
+    );
+
+    test(
+      'unsaved edits merge with a remote addition without writing',
+      () async {
+        final versions = await twoVersions();
+        final origin = await _format.read(versions.cached, _credentials);
+        final added = KdbxEntry.create(origin, origin.body.rootGroup);
+        origin.body.rootGroup.addEntry(added);
+        final source = _GatedFileSource(
+          cached: versions.cached,
+          remote: await origin.save(),
+        )..remoteMetadata = {'revision': 'merged'};
+        final open = StreamIterator(bloc.openFile(source, _credentials));
+        expect(await open.moveNext(), isTrue);
+        final cached = open.current.kdbxOpenedFile!;
+        final vault = cached.kdbxFile;
+        final held = vault.body.rootGroup.entries.single;
+        held.label = 'local';
+        source.gate.complete();
+        expect(await open.moveNext(), isTrue);
+        expect(await open.moveNext(), isFalse);
+        expect(bloc.findEntryByUuid(added.uuid.uuid), isNotNull);
+        expect(held.label, 'local');
+        expect(vault.isDirty, isTrue);
+        expect(source.writtenBytes, isEmpty);
+        expect(
+          bloc.fileForKdbxFile(vault).kdbxFileContent,
+          same(cached.kdbxFileContent),
+        );
+        await bloc.saveFile(vault);
+        expect(source.writtenMetadata.single, {'revision': 'merged'});
+        expect(
+          (await _format.read(
+            source.remote,
+            _credentials,
+          )).body.rootGroup.entries,
+          hasLength(2),
+        );
+      },
+    );
+  });
+
+  test(
+    'pending form text defers the origin until save even without an ETag',
+    () async {
+      final versions = await twoVersions();
+      final origin = await _format.read(versions.cached, _credentials);
+      final added = KdbxEntry.create(origin, origin.body.rootGroup);
+      origin.body.rootGroup.addEntry(added);
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        cachedMetadata: null,
+        remote: await origin.save(),
+      );
+      final open = StreamIterator(bloc.openFile(source, _credentials));
+      expect(await open.moveNext(), isTrue);
+      final cached = open.current.kdbxOpenedFile!;
+      final file = cached.kdbxFile;
+      final release = bloc.holdBackgroundRefresh(file);
+      source.gate.complete();
+      expect(await open.moveNext(), isFalse);
+      expect(file.isDirty, isFalse);
+      expect(source.lastContent!.content, same(versions.cached));
+      expect(bloc.fileForKdbxFile(file), same(cached));
+      final otherEditor = bloc.holdBackgroundRefresh(file);
+      file.body.rootGroup.entries.single.label = 'typed';
+      release();
+      await expectLater(
+        bloc.saveFile(file),
+        throwsA(isA<StorageConflictException>()),
+      );
+      expect(source.writtenBytes, isEmpty);
+      expect(file.isDirty, isTrue);
+      otherEditor();
+      await bloc.saveFile(file);
+      final saved = await _format.read(
+        source.writtenBytes.single,
+        _credentials,
+      );
+      expect(
+        saved.body.rootGroup.entries.map((e) => e.label),
+        contains('typed'),
+      );
+      expect(
+        saved.body.rootGroup.entries.map((e) => e.uuid),
+        contains(added.uuid),
+      );
+      expect(file.isDirty, isFalse);
+    },
+  );
+
+  // Simultaneous edits can tie to the second. The winner stays live and
+  // the other version must be recoverable from the same entry's history.
+  void expectBothEdits(KdbxFile file, String local) {
+    final entry = file.body.rootGroup.entries.single;
+    expect(
+      [entry, ...entry.history].map((e) => e.label),
+      containsAll([local, 'remote']),
+    );
+    expect(file.isDirty, isTrue);
+  }
 
   group('a save racing the background remote load', () {
     test('survives the remote content that was already in flight', () async {
@@ -926,10 +1156,7 @@ void main() {
       // "Unexpected error" dialog for something they cannot act on.
       await expectLater(background, completes);
 
-      expect(
-        _titleOf(bloc.openedFiles[source]!.kdbxFile),
-        'edited, not yet saved',
-      );
+      expectBothEdits(opened.kdbxFile, 'edited, not yet saved');
       expect(bloc.openedFiles[source]!.kdbxFile, same(opened.kdbxFile));
     });
 
@@ -1004,12 +1231,11 @@ void main() {
       },
     );
 
-    // The guard has to be asked again at the swap, not only before the
-    // decrypting: on a phone argon2 takes long enough for the user to save in
-    // the middle of it, and the swap is what takes their file away.
+    // On a phone Argon2 takes long enough for the user to save during
+    // decryption. The old refresh must lose to that save.
     test('survives a save made while the remote copy is decrypting', () async {
-      final appData = _GatedAppDataBloc();
-      await newBloc(appDataBloc: appData);
+      final format = _GatedKdbxFormat();
+      await newBloc(kdbxFormat: format);
       final versions = await twoVersions();
       final source = _GatedFileSource(
         cached: versions.cached,
@@ -1026,10 +1252,8 @@ void main() {
         fileSource: source,
       );
       await source.loadStarted.future;
-      // Let the content from the origin arrive and start being opened, then
-      // hold it just short of the swap.
       source.gate.complete();
-      await appData.reopenStarted.future;
+      await format.secondReadStarted.future;
 
       opened.kdbxFile.body.rootGroup.getAllEntries().single.setString(
         _title,
@@ -1037,18 +1261,28 @@ void main() {
       );
       await bloc.saveFile(opened.kdbxFile);
 
-      appData.gate.complete();
+      final saved = await _format.read(
+        source.writtenBytes.single,
+        _credentials,
+      );
+      final entry = saved.body.rootGroup.entries.single;
+      expect(
+        [entry, ...entry.history].map((e) => e.label),
+        containsAll(['repaired', 'remote']),
+      );
+      format.gate.complete();
       await background;
 
-      expect(_titleOf(bloc.openedFiles[source]!.kdbxFile), 'repaired');
+      expect(_titleOf(bloc.openedFiles[source]!.kdbxFile), entry.label);
+      expect(opened.kdbxFile.isDirty, isFalse);
       expect(bloc.openedFiles[source]!.kdbxFile, same(opened.kdbxFile));
     });
 
     test(
       'keeps an unsaved edit made while the remote copy is decrypting',
       () async {
-        final appData = _GatedAppDataBloc();
-        await newBloc(appDataBloc: appData);
+        final format = _GatedKdbxFormat();
+        await newBloc(kdbxFormat: format);
         final versions = await twoVersions();
         final source = _GatedFileSource(
           cached: versions.cached,
@@ -1066,23 +1300,20 @@ void main() {
         );
         await source.loadStarted.future;
         source.gate.complete();
-        await appData.reopenStarted.future;
+        await format.secondReadStarted.future;
 
         opened.kdbxFile.body.rootGroup.getAllEntries().single.setString(
           _title,
           PlainValue('edited, not yet saved'),
         );
 
-        appData.gate.complete();
+        format.gate.complete();
         await expectLater(background, completes);
 
         // Not merely "the edit is still there": the file has to be the same
         // object, or `fileForKdbxFile` throws when the user saves it.
         expect(bloc.openedFiles[source]!.kdbxFile, same(opened.kdbxFile));
-        expect(
-          _titleOf(bloc.openedFiles[source]!.kdbxFile),
-          'edited, not yet saved',
-        );
+        expectBothEdits(opened.kdbxFile, 'edited, not yet saved');
       },
     );
 
@@ -1152,11 +1383,7 @@ void main() {
       expect(bloc.openedFiles[source]!.kdbxFile, same(opened.kdbxFile));
     });
 
-    // The hole `isDirty` leaves. Only a KdbxObject marks the file dirty, and
-    // KdbxMeta is a plain KdbxNode, so changing the master password —
-    // `file.credentials = …`, which goes through `body.meta.modify` — saves a
-    // file that is clean from start to finish. For the whole of that save
-    // there was nothing to see: same file, same content object, not dirty.
+    // Credential changes dirty metadata even when the object set is empty.
     test(
       'survives a master password change that is still being written',
       () async {
@@ -1188,8 +1415,8 @@ void main() {
         await source.writeStarted.future;
         expect(
           opened.kdbxFile.isDirty,
-          isFalse,
-          reason: 'the premise: a password change never dirties the file',
+          isTrue,
+          reason: 'a password change is pending until the write succeeds',
         );
 
         // The GET from before the save comes back mid-write.
@@ -1209,11 +1436,7 @@ void main() {
       },
     );
 
-    // Reaches the check *after* the decrypt rather than the one before
-    // `_openedFiles.add`, which is the only one the appDataBloc gate can
-    // reach. Also pins the reason that check exists: without it the
-    // already-open scan finds this database under the source it was just saved
-    // to and raises FileAlreadyOpenException from a background task.
+    // Save As keeps the same KdbxFile but changes the source during decryption.
     test(
       'drops a load after the database was saved to another source',
       () async {
@@ -1353,8 +1576,7 @@ void main() {
     // Back when the mark was released as soon as the save returned, the
     // written content had to be installed before anything that could end the
     // save early. It used to be installed last of all, after the analytics
-    // calls and after the quick unlock store — which, for the one save that
-    // never dirties the file, is the one that can genuinely fail: changing the
+    // calls and after the quick unlock store. Changing the
     // master password on a database in quick unlock has to re-authenticate.
     // The mark is sticky now and covers this on its own, but the ordering is
     // still right and this pins it.
@@ -1404,13 +1626,8 @@ void main() {
     // reason this one is sticky. When the write itself throws *after* the
     // bytes reached the origin — a dropped response, a timeout after the PUT
     // went through — `contentWrite` throws, so the written content is never
-    // installed, and `KdbxFormat.save` never reaches `onSaved`. For a
-    // credentials change, which never dirties the file in the first place,
-    // that leaves the open file byte-for-byte indistinguishable from one
-    // nobody has touched: same [KdbxFile], same content object, not dirty.
-    // Every condition except the mark says "go ahead and replace it", and the
-    // content the origin handed out before the save is then installed over a
-    // database whose master password has already changed at the origin.
+    // installed, and `KdbxFormat.save` never reaches `onSaved`. The old
+    // download must not be merged using the changed credentials either.
     test('survives a write that reaches the origin and then throws', () async {
       final versions = await twoVersions();
       final source = _GatedFileSource(
@@ -1435,8 +1652,6 @@ void main() {
         throwsA(isA<_WriteFailedAfterOrigin>()),
       );
 
-      // The three premises, asserted rather than assumed, because the test is
-      // only about the mark if the other conditions really do all pass.
       expect(
         source.writtenBytes,
         hasLength(1),
@@ -1444,8 +1659,8 @@ void main() {
       );
       expect(
         opened.kdbxFile.isDirty,
-        isFalse,
-        reason: 'a credentials change never dirties the file',
+        isTrue,
+        reason: 'a failed write leaves changed credentials dirty',
       );
       expect(
         bloc.openedFiles[source]!.kdbxFileContent,
@@ -1577,6 +1792,8 @@ void main() {
       source.gate.complete();
       await background;
       expect(mirror.synced, ['cached', 'remote']);
+      expect(bloc.holdsAutofillKeyFor(versions.cached), isFalse);
+      expect(bloc.holdsAutofillKeyFor(versions.remote), isTrue);
 
       await bloc.updateOpenedFile(stale, (b) => b.autofillEnabled = false);
       expect(appData.updates, 1);
@@ -1633,8 +1850,8 @@ void main() {
         await pumpEventQueue();
         await bloc.closeAllFiles(clearQuickUnlock: false);
         source.writeGate!.complete();
-        // The bytes are written; the save still reports the disposed file.
-        await expectLater(saving, throwsStateError);
+        await saving;
+        expect(bloc.openedFiles[source], isNull);
         expect(source.writtenBytes, hasLength(2));
         expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
       });

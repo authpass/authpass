@@ -7,6 +7,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/constants.dart';
@@ -54,6 +55,9 @@ class _FakeAnalytics extends Fake implements Analytics {
 
 class _FakeEnv extends Fake implements Env {
   @override
+  bool get isDebug => false;
+
+  @override
   bool get featureFetchWebsiteIconEnabledByDefault => false;
 }
 
@@ -73,6 +77,24 @@ class _FakeKdbxOpenedFile extends Fake implements KdbxOpenedFile {
 }
 
 class _FakeKdbxBloc extends Fake implements KdbxBloc {
+  Object? revision;
+  bool holding = false;
+
+  @override
+  Object? backgroundRevision(KdbxFile file) => revision;
+
+  @override
+  VoidCallback holdBackgroundRefresh(KdbxFile file) {
+    holding = true;
+    return () => holding = false;
+  }
+
+  @override
+  List<KdbxFile> openedFilesKdbx = [];
+
+  @override
+  bool discardUntouchedNewEntry(KdbxEntry entry) => false;
+
   @override
   KdbxOpenedFile fileForKdbxFile(KdbxFile file) => _FakeKdbxOpenedFile();
 }
@@ -586,6 +608,8 @@ void main() {
       WidgetTester tester, {
       Map<KdbxKey, StringValue> extra = const {},
       bool withPassword = true,
+      _FakeKdbxBloc? screenBloc,
+      Widget Function(KdbxFile)? screen,
     }) async {
       tester.view.physicalSize = const Size(1000, 3000);
       tester.view.devicePixelRatio = 1;
@@ -606,7 +630,8 @@ void main() {
         entry.setString(e.key, e.value);
       }
       file.body.rootGroup.addEntry(entry);
-      final kdbxBloc = _FakeKdbxBloc();
+      final kdbxBloc = screenBloc ?? _FakeKdbxBloc();
+      kdbxBloc.openedFilesKdbx = [file];
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -619,21 +644,104 @@ void main() {
                 Provider.value(value: KeyboardShortcutEvents()),
                 Provider.value(value: FormatUtils(locale: 'en')),
                 Provider<KdbxBloc>.value(value: kdbxBloc),
+                Provider.value(value: OpenedKdbxFiles({})),
                 Provider<Env>.value(value: _FakeEnv()),
                 Provider<AppData>.value(value: _FakeAppData()),
                 Provider<AuthPassCloudBloc>.value(value: _FakeCloudBloc()),
                 Provider<Analytics>.value(value: _FakeAnalytics()),
               ],
-              child: Form(
-                key: formKey,
-                child: _ScreenHost(entry: entry, kdbxBloc: kdbxBloc),
-              ),
+              child: screenBloc == null
+                  ? Form(
+                      key: formKey,
+                      child: _ScreenHost(entry: entry, kdbxBloc: kdbxBloc),
+                    )
+                  : screen?.call(file) ?? EntryDetailsScreen(entry: entry),
             ),
           ),
         ),
       );
       return entry;
     }
+
+    Future<void> refresh(
+      WidgetTester tester,
+      _FakeKdbxBloc bloc,
+      KdbxFile remote,
+    ) async {
+      final file = bloc.openedFilesKdbx.single;
+      final plan = (await tester.runAsync(() async {
+        return file.prepareRefresh(await remote.save());
+      }))!;
+      bloc.revision = Object();
+      expect(plan.apply(), isNotNull);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('a refresh rebuilds the open group and retires a deletion', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        screenBloc: bloc,
+        screen: (file) => GroupEditScreen(
+          group: file.createGroup(parent: file.body.rootGroup, name: 'folder'),
+        ),
+      );
+      final file = entry.file;
+      expect(find.widgetWithText(TextFormField, 'folder'), findsOneWidget);
+      final remote = (await tester.runAsync(() async {
+        return file.kdbxFormat.read(await file.save(), file.credentials);
+      }))!;
+      final incoming = remote.body.rootGroup.groups.single;
+      incoming.name.set('renamed');
+      await refresh(tester, bloc, remote);
+      expect(find.widgetWithText(TextFormField, 'renamed'), findsOneWidget);
+      expect(bloc.holding, isFalse);
+      remote.deletePermanently(incoming);
+      await refresh(tester, bloc, remote);
+      expect(find.byType(GroupEdit), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a refresh rebuilds the open entry and retires a deletion', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(tester, screenBloc: bloc);
+      expect(find.widgetWithText(TextFormField, 'title'), findsOneWidget);
+      final file = entry.file;
+      final remote = (await tester.runAsync(() async {
+        return file.kdbxFormat.read(await file.save(), file.credentials);
+      }))!;
+      final incoming = remote.body.rootGroup.entries.single;
+      incoming.label = 'from origin';
+
+      await refresh(tester, bloc, remote);
+      expect(find.widgetWithText(TextFormField, 'from origin'), findsOneWidget);
+      expect(bloc.holding, isFalse);
+      remote.deletePermanently(incoming);
+      await refresh(tester, bloc, remote);
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('uncommitted text holds the refresh until the editor closes', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(tester, screenBloc: bloc);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'title'),
+        'pending',
+      );
+      await tester.pump();
+      expect(entry.label, 'title');
+      expect(bloc.holding, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      expect(bloc.holding, isFalse);
+    });
 
     Future<KdbxEntry> pumpDetails(WidgetTester tester) async {
       final entry = await pumpEntry(tester);

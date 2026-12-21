@@ -1189,10 +1189,11 @@ packages:
   kdbx:
     dependency: "direct main"
     description:
-      name: kdbx
-      sha256: "1d17fd3a593fe173136fab9bb708f498bfa904ff0f69b9fc393d282789b83539"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: "9cc5693030153d6cf86b6cb33174c45e8bc4e77f"
+      resolved-ref: "9cc5693030153d6cf86b6cb33174c45e8bc4e77f"
+      url: "https://github.com/authpass/kdbx.dart.git"
+    source: git
     version: "2.7.0"
   leak_tracker:
     dependency: transitive
