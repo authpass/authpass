@@ -471,6 +471,29 @@ The log is itself sensitive: it is a list of the sites and accounts you use.
 - It is encrypted at rest, with a key in the platform keychain.
 - It is excluded from backups, like the rest of the agent-access state.
 - Retention: 90 days by default.
+- Each device's log is a hash chain: every line includes the hash of the one
+  before, so a line deleted or edited afterwards shows up.
+
+**Copy on AuthPass Cloud** (phase 3, with the relay; P5). An agent that has
+escaped its sandbox could delete or edit the log on your Mac. A copy on the
+server cannot be erased that way:
+
+- Optional, for users signed in to AuthPass Cloud. Every line belongs to that
+  **user account** and to the device that wrote it, identified by the
+  device's existing login token; there are no anonymous uploads.
+- Append-only: the API can add lines and list them, never edit or delete
+  them. The server rejects a sequence number per device that repeats or
+  skips, so a missing line shows. Only account deletion, which needs an
+  emailed confirmation link, removes them early; a stolen login token cannot.
+- End-to-end encrypted, with a key kept in the KDBX file's custom data: every
+  device that opens the database can read the log, the server cannot, and a
+  line appended with a stolen token but without the key fails to decrypt and
+  shows as tampered.
+- The server still sees when and how often you use agent access.
+- The same 90-day retention, enforced by the server's hourly cleanup job.
+- Backend fit, checked against authpass-cloud: one table (user, device,
+  sequence number, time, ciphertext), two endpoints (append, list since a
+  sequence number) and one migration.
 
 ## Shared threat model
 
@@ -602,7 +625,11 @@ are not part of this decision.
   phone only as the fallback when Touch ID is unavailable (P22). At the Mac
   you can see the agent's screen while approving; on the phone you approve
   without seeing the page.
-- **P5. Audit log.** Persisted (proposed), or in memory per app run?
+- **P5. Audit log. Decided 2026-12-21: persisted locally as a hash chain, with
+  an optional append-only, end-to-end encrypted copy on AuthPass Cloud tied to
+  the user's account** (see *Audit log*). Not in the KDBX file: it would grow
+  the file, conflict when two devices write at once, lose lines when an older
+  copy is restored, and sit in the file the agent's fills work on.
 - **P6. Policy storage. Decided 2026-12-21: app data per device**, never the
   KDBX file. Syncing would copy agent names to every device, and an old copy
   of the database could bring back a revoked grant.
@@ -722,11 +749,32 @@ are not part of this decision.
   - **When it arrives**: the phone is reached through the relay, which comes
     with Mode B (phase 3). Until then, a Mac without usable Touch ID has no
     agent access. Spike S13.
-- **P18. Session approval.** The agent-access proposal had "approve for 10
-  minutes". It could come back as a short-lived standing grant created from
-  the approval prompt, rather than in settings. It would be TOTP only, for a
-  verified origin, the same agent, entry and channel, and expire after at most
-  ten minutes. Worth having, or does it blur "grants are made deliberately"?
+- **P18. Workflow approval. Decided 2026-12-21: yes, in phase 4.** The
+  agent-access proposal had "approve for 10 minutes". A plain time window has
+  the payment-confirmation problem: many sites ask for the TOTP code again to
+  confirm a transfer, add a payee, change the account email or turn off
+  two-factor login, and AuthPass sees only a TOTP field on the same site. A
+  hijacked agent could use the window for any of these. But a task that needs
+  several codes should not mean one prompt per code either, which trains
+  people to approve without reading. Instead:
+  - **Started on purpose**, not a button on every prompt: an "Approve several
+    codes…" choice in a secondary menu of the prompt opens a sheet that asks
+    only **how many codes** (up to 10), confirmed with Touch ID.
+  - The count is the limit that matters: each code is one confirmed action,
+    and at one code per 30-second time step, a time limit alone would allow
+    far more codes than the task needs. The approval also ends on its own
+    after a fixed 15 minutes, so unused codes do not stay usable all day.
+  - One agent, one entry, one exact origin; verified origins only (Mode A or
+    a certified fill channel). Direct release stays approved every time
+    (P21), since each code would enter the transcript.
+  - Each code used shows a notification with a counter ("3 of 5 used") and a
+    Stop button. It also ends when the app locks, or on any revocation.
+  - The sheet says: "During this time the agent can use these codes for any
+    action on this account, including payments, if the account allows them."
+  - One code per time step still applies; the chosen count replaces the
+    limit of three per entry per ten minutes for that window.
+  - It is a short standing grant in effect, so it comes with phase 4, on the
+    same machinery, and P12 applies to it.
 
 ### Platform spikes
 
