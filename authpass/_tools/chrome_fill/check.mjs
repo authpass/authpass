@@ -29,7 +29,8 @@ export async function check({ send, attach }, page, id, origin, driver, screen) 
   const site = evaluate(page);
   await until('worker initialization', () => worker('typeof start === "function"'));
 
-  async function begin(path, edit = '') {
+  async function visit(path, edit = '') {
+    await page('Page.bringToFront');
     const url = origin + path;
     await page('Page.navigate', { url });
     await until('fixture', () => site('location.href === ' + JSON.stringify(url) +
@@ -38,6 +39,10 @@ export async function check({ send, attach }, page, id, origin, driver, screen) 
       'chrome.tabs.query({active:true}).then(([tab]) => eligible(tab) && tab.url === ' +
         JSON.stringify(url) + ')'));
     if (edit) await site(edit + ';true');
+  }
+
+  async function begin(path, edit = '') {
+    await visit(path, edit);
     // Call the exact toolbar handler inside the disposable extension worker.
     await worker('chrome.tabs.query({active:true}).then(([tab]) => start(tab))');
   }
@@ -49,7 +54,10 @@ export async function check({ send, attach }, page, id, origin, driver, screen) 
 
   async function prompt() {
     await until('native host connection', () => worker('Boolean(pending?.host)'));
-    await until('AuthPass chooser', () => screen() === 'prompt');
+    await until('AuthPass chooser', async () => {
+      assert(await worker('Boolean(pending?.host)'), 'Request ended before the chooser appeared');
+      return screen() === 'prompt';
+    });
     await untouched();
   }
 
@@ -70,6 +78,62 @@ export async function check({ send, attach }, page, id, origin, driver, screen) 
     await finished();
     await untouched();
   }
+
+  const icon = 'document.querySelector("button[aria-label]")';
+  async function click(selector) {
+    const { x, y } = await site(`(() => {
+      const rect = (${selector}).getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await page('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    }
+  }
+
+  async function press(key, windowsVirtualKeyCode) {
+    for (const type of ['keyDown', 'keyUp']) {
+      await page('Input.dispatchKeyEvent', {
+        type, key, code: key, windowsVirtualKeyCode,
+        text: type === 'keyDown' && key === 'Enter' ? '\r' : '',
+      });
+    }
+  }
+
+  const firstInput = 'document.querySelector("input")';
+  await visit('/username');
+  await click(firstInput);
+  await press('Tab', 9);
+  assert(await site('document.activeElement === ' + icon), 'Field button not focused');
+  await press('Escape', 27);
+  assert(await site('document.activeElement === ' + firstInput + ' && !' + icon),
+    'Escape should return focus without reopening the button');
+  await click(firstInput);
+  assert(await site('Boolean(' + icon + ')'), 'Click did not restore offer');
+  await page('Input.insertText', { text: 'x' });
+  assert(await site(firstInput + '.value === "x" && !' + icon), 'Unexpected offer while typing');
+  await press('Backspace', 8);
+  assert(await site(firstInput + '.value === "" && document.activeElement === ' + firstInput +
+    ' && Boolean(' + icon + ')'), 'Missing offer after clearing the field');
+  assert(await worker('!pending && !nextFieldPrompt'), 'Editing opened a chooser');
+  console.log('Restored focus on Escape and offered again after clearing text');
+
+  await visit('/');
+  await click(firstInput);
+  await until('username field button', () => site('Boolean(' + icon + ')'));
+  await press('Escape', 27);
+  assert(await site('!' + icon), 'Escape did not dismiss the button');
+  await click('document.querySelector("input")');
+  await site(icon + '.click()');
+  assert(await site('Boolean(' + icon + ')'), 'Scripted click consumed the offer');
+  assert(await worker('!pending && !nextFieldPrompt'), 'Unexpected field request');
+  await untouched();
+  await click(icon);
+  await prompt();
+  driver.write('personal@example.com\n');
+  await finished();
+  assert(await site('inputs === 2 && changes === 2 && !' + icon +
+    ' && form.elements[0].value === "personal@example.com" && form.elements[1].value === "demo-personal"'));
+  console.log('Filled from username button, ignored scripted click');
 
   for (const [path, name] of [['/', 'work'], ['/username', 'personal'], ['/password', 'shared']]) {
     await begin(path);
@@ -97,6 +161,46 @@ export async function check({ send, attach }, page, id, origin, driver, screen) 
   driver.write('cancel\n');
   await empty();
   console.log('Cancelled from both the chooser and the Fill once confirmation');
+
+  async function openFromKeyboard() {
+    await visit('/password');
+    await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+    await click(firstInput);
+    await until('password field button', () => site('Boolean(' + icon + ')'));
+    await press('Tab', 9);
+    assert(await site('document.activeElement === ' + icon), 'Button skipped in tab order');
+    await press('Enter', 13);
+    assert(await site('!' + icon), 'Button remained after Enter');
+    await prompt();
+    assert(await site('document.activeElement === ' + firstInput),
+      'Keyboard activation lost the originating input');
+  }
+
+  await openFromKeyboard();
+  driver.write('cancel\n');
+  await until('keyboard chooser cancellation', () => screen() === 'idle');
+  await empty();
+  assert(await site('document.activeElement === ' + firstInput), 'Cancellation lost password focus');
+
+  await openFromKeyboard();
+  await site('form.querySelector("button").focus()');
+  assert(await site('document.activeElement === form.querySelector("button")'), 'Focus did not move');
+  driver.write('cancel\n');
+  await empty();
+  assert(await site('document.activeElement === form.querySelector("button")'),
+    'Cancellation stole focus from another control');
+  console.log('Preserved keyboard focus after cancelling in AuthPass');
+
+  await openFromKeyboard();
+  await site('form.replaceWith(form.cloneNode(true))');
+  await empty();
+  assert(await site('document.activeElement !== ' + firstInput),
+    'A replacement field received focus');
+  console.log('Opened from keyboard and cancelled on form replacement');
+
+  await visit('/', 'form.method = "get"');
+  await click('document.querySelector("input")');
+  assert(await site('!' + icon), 'Unsafe form offered a field button');
 
   await begin('/', 'form.querySelector("input").value = "existing"');
   await finished();

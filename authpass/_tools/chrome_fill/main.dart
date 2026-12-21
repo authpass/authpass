@@ -123,6 +123,8 @@ Future<void> handle(
       await _window.invokeMethod<void>('activate');
     }
     if (smoke) {
+      // Announce the rendered chooser, not just the pending state update.
+      await WidgetsBinding.instance.endOfFrame;
       stdout.writeln('prompt');
     }
     final entry = await request.choice.future.timeout(
@@ -145,6 +147,9 @@ Future<void> handle(
     if (active != null && pending.value == active) {
       pending.value = null;
       if (smoke) {
+        // Retire the last chooser's controls before the next request can
+        // reuse their test keys, even when the window is about to hide.
+        await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
       if (_headed) {
