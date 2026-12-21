@@ -419,8 +419,8 @@ directory. That is one reason for the sandbox precondition below.
 
 ### Enabling it
 
-Off by default: a Preferences switch, "Allow AI agents to request fills",
-plus the per-database opt-in. These live on **one "Agent access" screen**
+Off by default: a Preferences switch (its text is below), plus the
+per-database opt-in. These live on **one "Agent access" screen**
 with a checklist, because an agent fill needs several pieces in place (the
 switch, the database opted in, the database in the agent profile's pairing
 scope, the agent paired, a way to approve) and a missing one would
@@ -457,7 +457,8 @@ design.md: TOTP only, created only in AuthPass's UI.
 The extension's signed origin report makes every Mode A origin verified, so a
 grant is possible here. It also removes the Touch ID prompt, the last defence
 against an unsandboxed shell. Mode A standing grants therefore wait for spike
-S2, and are offered only once you confirm the agent sandbox is in place (P10).
+S2, and are offered only after you have read and accepted the sandbox
+precondition in their own dialog, which is not a check (P10).
 
 ## The exclusive handoff
 
@@ -711,7 +712,7 @@ prompt per page until S12 passes on that browser.
 ## Open questions
 
 All open questions are in [design.md](design.md#open-questions), except
-P13–P17, S7–S9 and S14–S16, which are in
+P13–P17, P23, P24, S7–S9 and S14–S16, which are in
 [autofill-and-save.md](autofill-and-save.md).
 Those that concern Mode A:
 

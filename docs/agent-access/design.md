@@ -972,7 +972,7 @@ release, approved each time.
 
 ## Open questions
 
-P13–P17, S7–S9 and the passkey spikes S14–S16 are in
+P13–P17, P23, P24, S7–S9 and the passkey spikes S14–S16 are in
 [autofill-and-save.md](autofill-and-save.md); they are not part of this
 decision.
 

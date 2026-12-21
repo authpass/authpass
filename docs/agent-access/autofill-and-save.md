@@ -1,8 +1,8 @@
 # Agent access — reuse for autofill, saving and creating logins
 
-Status: proposal, 2026-12-20; P13–P17 decided 2026-12-21; the passkey
-section, revised after review the same day, needs its own security review
-before implementation. **No code yet.**
+Status: proposal, 2026-12-20; P13–P17, P23 and P24 decided 2026-12-21;
+the passkey section, revised after review the same day, needs its own
+security review before implementation. **No code yet.**
 **Not part of the agent-access decision.** Approving design.md and Modes A
 and B does not approve anything here. This doc shows where the same pieces
 lead, and carries its own decisions (P13–P17, P23, P24) and spikes (S7–S9,
@@ -421,8 +421,8 @@ Mode B is TOTP only.
    steer later fills. Unconfirmed entries are listed in the app under
    "**Awaiting confirmation**", with a badge. When an agent then asks to
    sign in there, the prompt offers the unconfirmed entry, labelled as
-   such, with "**Confirm and fill**" under the same Touch ID (P13); the
-   popup does the same for you. Confirming says the entry belongs, not
+   such, with "**Confirm and fill**" under the same presence check (P13);
+   the popup does the same for you. Confirming says the entry belongs, not
    that its password works: a login that then fails leaves a confirmed
    entry with a wrong password, so the entry keeps **Mark unconfirmed**
    in its menu, and the app shows the confirmation's date next to it.
