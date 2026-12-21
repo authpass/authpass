@@ -14,6 +14,7 @@ release notes. Untagged entries go everywhere.
 * [ios] AutoFill follows a vault after Save As, and the app switcher hides vault contents when screenshots are disabled.
 * [ios] Fill passwords from Safari and other apps using the AuthPass credential provider.
 * [ios, macos] Open the correct App Store review page.
+* [macos] Requires macOS 13 Ventura or later. Supports Apple silicon and Intel Macs.
 * [linux] Open vaults on removable drives from the Snap and install the missing Debian runtime dependency.
 * [windows, linux] Open the platform's store from the review action.
 * [web] Fix a crash when logging in and a failure opening a vault.
