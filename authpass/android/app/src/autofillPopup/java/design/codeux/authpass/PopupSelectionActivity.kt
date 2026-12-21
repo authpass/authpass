@@ -138,8 +138,7 @@ class PopupSelectionActivity : Activity() {
     override fun onDestroy() {
         search?.dispose()
         if (app.selection.get() === this) {
-            app.selection.clear()
-            app.menu?.selecting = false
+            app.endSelection()
         }
         super.onDestroy()
     }

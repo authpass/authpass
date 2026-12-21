@@ -114,11 +114,22 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     }
 
     internal fun invalidate() {
+        menu?.let { channel?.invokeMethod("cancel", mapOf("id" to it.id)) }
         sequence++
         menu = null
         handler.removeCallbacks(expire)
         selection.get()?.finish()
         selection.clear()
+    }
+
+    internal fun endSelection() {
+        selection.clear()
+        val active = menu ?: return
+        active.selecting = false
+        // Keep the original menu available for retry, never the private results.
+        if (!active.consumed && active.revision > 0) {
+            channel?.invokeMethod("cancel", mapOf("id" to active.id, "revision" to active.revision))
+        }
     }
 
     internal fun valid(id: Int) = sequence == id && available()

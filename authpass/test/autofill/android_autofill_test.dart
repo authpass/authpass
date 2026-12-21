@@ -243,6 +243,23 @@ void main() {
       expect(await share(3, 1), isNull);
     });
 
+    testWidgets('cancel forgets search rows and preserves a live retry', (
+      tester,
+    ) async {
+      add('Alpha', link);
+      await tester.pump();
+      await menu(1);
+      await search(1, 1, 'alpha');
+      await invoke('cancel', {'id': 1, 'revision': 1});
+      expect(await share(1, 1), isNull);
+      expect(await search(1, 1, 'alpha'), isNull);
+      expect((await search(1, 2, 'alpha'))!['rows'], hasLength(1));
+      await invoke('cancel', {'id': 1});
+      expect(await share(1, 2), isNull);
+      expect(await choose(1, 0), isNull);
+      expect(await search(1, 3, 'alpha'), isNull);
+    });
+
     testWidgets('manual HTTPS choices still require explicit confirmation', (
       tester,
     ) async {

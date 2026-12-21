@@ -83,6 +83,17 @@ class AndroidPopupSession {
           return _matches(id, args.cast<String, dynamic>());
         case 'search':
           return _search(id, args['revision'] as int, args['query'] as String);
+        case 'cancel':
+          if (id == _request?.id) {
+            final revision = args['revision'] as int?;
+            if (revision == null) {
+              _clear();
+            } else if (revision >= _revision) {
+              _revision = revision;
+              _results.clear();
+            }
+          }
+          return null;
         case 'resolveSearch':
           if (args['confirmed'] != true) {
             return null;
