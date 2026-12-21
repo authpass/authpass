@@ -219,6 +219,28 @@ void main() {
       expect(await share(1, 3), isNull);
     });
 
+    testWidgets('search never exposes protected URL fields', (tester) async {
+      add('Private')
+        ..setString(
+          KdbxKeyCommon.URL,
+          ProtectedValue.fromString('https://hidden.example'),
+        )
+        ..setString(
+          KdbxKey('KP2A_URL_1'),
+          ProtectedValue.fromString('androidapp://app.hidden.login'),
+        )
+        ..setString(
+          KdbxKey('kp2a_url_2'),
+          PlainValue('https://public.example'),
+        );
+      await tester.pump();
+      await menu(1);
+      final result = await search(1, 1, 'priv');
+      expect(result!['rows'], [
+        {'label': 'Private · s•••', 'saved': 'https://public.example'},
+      ]);
+    });
+
     testWidgets('search is isolated from previews and rejects old results', (
       tester,
     ) async {
