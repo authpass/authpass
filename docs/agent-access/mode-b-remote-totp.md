@@ -8,18 +8,20 @@ Shared policy, approval, standing grants and the main threat model are in
 Derived from the agent-access protocol proposal of 2026-12-19. Three things
 changed:
 
-- the code goes to a fill channel, not to the agent, wherever the platform has
-  one;
-- where it has none, the agent receives the code only under *direct release*:
-  for one agent, one entry and one exact origin you allowed, approved every
-  time;
+- a TOTP fill goes to a certified fill channel, never to the agent;
+- separately, *direct release* is a feature of its own, with its own switch,
+  permission and tool: for one agent, one entry and one exact origin you
+  allowed, the agent receives the code itself, approved every time. It is
+  never a fallback for a fill;
 - standing grants require a verified origin.
 
 ## When Mode B applies
 
 The agent does not run beside a desktop AuthPass with the Chrome extension.
 Examples: a cloud agent, or an agent platform's own in-app browser. Mode A
-cannot reach those, so the only alternative is no help at all.
+cannot reach those. Mode B fills where the platform provides a fill channel;
+where it does not, direct release (below) is the only help, and only for the
+entries you allow it on.
 
 Mode B can fill on a platform only if that platform provides a **remote fill
 channel**: a browser-runtime component, outside the model, that can do all of
@@ -33,17 +35,24 @@ the following:
    is gone;
 3. decrypt a released code and type it into that document without passing it
    to the model, its logs or its transcript;
-4. submit the form, then tell the agent only whether it filled.
+4. **compare the origin AuthPass approved with the browser's own origin for
+   the target frame, immediately before filling**, and fill nothing if they
+   differ (design.md, P20);
+5. submit the form, then tell the agent only whether it filled.
 
 Optionally, it can also:
 
-5. sign what page it is on (origin, frame and document), which makes the
+6. sign what page it is on (origin, frame and document), which makes the
    origin **verified**.
 
-Without (1)–(4), **Mode B cannot fill on that platform**: every fill request
-is `unavailable`, including claimed-origin ones. The one way left is *direct
-release* (below), for entries where you allow it. Without (5), every request
-is a claimed-origin request: approved each time and never standing. Whether any
+Without (1)–(5), **Mode B cannot fill on that platform**: every fill request
+is `unavailable`, including claimed-origin ones. A component that cannot even
+make the comparison in (4), such as one that types through the operating
+system or a remote screen without knowing which page has focus, is refused.
+Direct release (below) is a separate feature, not a way around this. Without
+(6), every request is a claimed-origin request: approved each time and never
+standing, and the channel's own comparison (4) is what keeps the code off a
+wrong site. Whether any
 agent platform offers this today is spike S3; as of this writing, the first
 platform asked does not expose such a component.
 
@@ -182,8 +191,9 @@ the channel, and later its "release" responses. Two rules:
      request's, and that `field` matches;
    - that the attestation is unexpired, at most 3 min long, and its nonce is
      not in the replay cache;
-   - that neither the agent nor the channel is revoked, and that the policy
-     allows this channel;
+   - that neither the agent nor the channel is revoked, that the channel's
+     certificate is still valid and its issuer still pinned (not only at
+     pairing and renewal), and that the policy allows this channel;
    - that a channel recorded as attesting did attest. An unattested request
      from it is `not_filled`, so it cannot be downgraded into the
      claimed-origin path.
@@ -202,8 +212,9 @@ the channel, and later its "release" responses. Two rules:
    outcome from the relay by size and by whether an answer came. Timing, such
    as a quick denial against a slow approval, still leaks it.
    - Plaintext:
-     - approved: `{requestId, documentRef, outcome: "release", value,
-       validUntil}`;
+     - approved: `{requestId, documentRef, expectedOrigin, outcome:
+       "release", value, validUntil}`, where `expectedOrigin` is the origin
+       you approved, which the channel compares before filling;
      - otherwise: `{requestId, outcome: "not_filled"}`.
    - Authenticity: either HPKE's authenticated mode with the device key, or the
      device signs the **ciphertext** together with `requestId` and
@@ -214,14 +225,18 @@ the channel, and later its "release" responses. Two rules:
      one.
    - The relay deletes the ciphertext on delivery or expiry.
 
-6. **The fill channel**:
+6. **The fill channel**, in this order, which is normative. Every check comes
+   before the first character is written, and a late delivery never produces
+   a fill:
    - verifies the response;
    - checks that `requestId` is one it issued and has not used;
-   - checks that `documentRef` is still the loaded document, and fails closed
-     otherwise;
-   - fills the field and submits the form;
    - checks the request's deadline, the code's `validUntil` and whether the
-     request was cancelled, and fills nothing if any of them fails;
+     request was cancelled;
+   - checks that `documentRef` is still the loaded document;
+   - compares `expectedOrigin` with the browser's own origin for the target
+     frame;
+   - if any check fails, fills nothing and reports `not_filled`;
+   - otherwise fills the field and submits the form;
    - discards the code and its ephemeral key;
    - only then reports to the agent.
 
@@ -240,18 +255,26 @@ The model-facing tool:
 request_totp_fill(origin) -> { status, filled, valid_until }
 ```
 
-There is no value, no entry reference and no listing. The one exception is
-direct release, next.
+There is no value, no entry reference and no listing, and this tool never
+returns a code.
 
 ## Direct release
 
-For one named agent, one entry and one exact origin where you have allowed it
-(design.md, P21), and only when the agent's platform has no fill channel, the
-agent itself receives the code:
+A **separate feature** (design.md, P21, revised 2026-12-21): its own switch in
+AuthPass's settings, off by default; its own permission, for one named agent,
+one entry and one exact origin; and its own tool, so the agent, its platform
+and you can always tell a fill from a hand-over:
 
 ```text
-request_totp_fill(origin) -> { status: "released", code, valid_until }
+request_totp_code(origin) -> { status: "released", code, step_start,
+                               step_seconds } | not_filled | unavailable | busy
 ```
+
+It is an owner-chosen delivery, not a fallback: AuthPass never turns a fill
+request into a direct release, also not when a fill channel fails or is
+unavailable. Whether a platform has a fill channel does not decide it either;
+you do, per entry. When you pair a fill channel for the same agent, AuthPass
+lists your direct-release settings and recommends turning them off.
 
 **What the agent's platform must provide.** Direct release needs no fill
 channel, but it is not "just a tool call":
@@ -267,30 +290,49 @@ channel, but it is not "just a tool call":
 - a relay client, the model-facing tool, and handling for expiry, denial and
   cool-downs.
 
-**Request flow.** The same as for a fill channel, with the agent in the
-channel's place:
+**Request flow.** A protocol variant of its own, complete here, with its own
+interoperability tests before it ships:
 
 1. The agent creates `requestId` and a random `nonce`, and a fresh X25519 key
-   pair for this request only. It signs `{requestId, nonce, agentId,
-   ephemeralKey, field: "totp", claimedOrigin, expiresAt}` with its Ed25519
-   identity. `expiresAt` is at most 3 minutes ahead. One request per agent may
-   be pending; a second gets `busy`.
+   pair for this request only. It signs `{version, requestId, nonce, agentId,
+   ephemeralKey, field: "totp", claimedOrigin, issuedAt, expiresAt}` with its
+   Ed25519 identity. `expiresAt` is at most 3 minutes after `issuedAt`. One
+   request per agent may be pending; a second gets `busy`.
 2. The signed request goes to the relay in the same padded outer envelope.
-3. AuthPass checks the signature, that the agent is not revoked, the expiry,
-   and its replay cache (`requestId` and `nonce`). It then checks the direct
-   release setting: this agent, this entry, and a claimed origin equal to the
-   setting's origin in scheme, host and port.
-4. The prompt (design.md, *Approval prompt*), every time.
-5. AuthPass answers every request, approved or not, with the fixed-size HPKE
-   response, encrypted to the **request's ephemeral key**, with `info`
-   binding `requestId`, `nonce` and `agentId`. No static decryption key is
-   kept, so one leaked key exposes at most one request.
+3. AuthPass checks, in order: the signature; that the agent is not revoked;
+   **freshness** (`issuedAt` not in the future beyond a small clock
+   allowance, `expiresAt` not passed, the window at most 3 minutes); its
+   replay cache (`requestId` and `nonce`); that direct release is switched
+   on; and the setting: this agent, this entry, and a claimed origin equal to
+   the setting's origin in scheme, host and port.
+4. The prompt (design.md, *Approval prompt*), every time. It states how long
+   the entry's codes are valid in general ("each code is valid for about 30
+   seconds"), not an exact time, because approval can take up to three
+   minutes.
+5. Right before answering, AuthPass checks again that the request is not
+   cancelled or expired and the agent not revoked. It then answers every
+   request, approved or not, with the fixed-size HPKE response, encrypted to
+   the **request's ephemeral key**, with `info` binding `requestId`, `nonce`
+   and `agentId`. No static decryption key is kept, so one leaked key exposes
+   at most one request.
+   - Plaintext: `{requestId, outcome: "release", value, stepStart,
+     stepSeconds}` or `{requestId, outcome: "not_filled"}`. There is no
+     `documentRef` and no nonce in it: the nonce is bound through `info`, so a
+     response for another request fails to decrypt.
+   - Authenticity: HPKE's authenticated mode with the device key, or the
+     device's signature over the ciphertext together with `requestId` and
+     `agentId`. Never over the plaintext.
 6. **The agent polls** `GET /requests/{requestId}`, authenticated with its
-   identity key. It may cancel with a signed `POST .../cancel`. The relay
-   deletes the response on delivery or expiry, and delivers it at most once.
-7. The agent verifies the response as a fill channel does (*Authenticity*,
-   in step 5 of the fill-channel flow), decrypts, checks `requestId` and
-   `nonce`, and discards the ephemeral key.
+   identity key. It may cancel with a signed `POST .../cancel`; a
+   cancellation that reaches AuthPass before step 5 means nothing is
+   released, and one that arrives later cannot recall the response. The
+   relay deletes the response on delivery or expiry, and delivers it at most
+   once.
+7. The agent checks the response's authenticity as in step 5, decrypts with
+   the request's ephemeral key (which checks `requestId`, `nonce` and
+   `agentId` through `info`), checks that the plaintext's `requestId`
+   matches, and discards the ephemeral key. It reports the actual time step
+   it received (`step_start`, `step_seconds`).
 
 Rules:
 
@@ -298,24 +340,20 @@ Rules:
   the page.
 - The code is the current one; if fewer than ~5 s remain, AuthPass waits for
   the next time step. The same time step is never released twice.
+- Only entries with a TOTP period of at most 60 seconds can be released to an
+  agent. A site may accept a code for longer than its own step (RFC 6238
+  allows neighbouring steps), so the step AuthPass reports is a lower bound
+  on how long the code works, not the site's window.
 - The agent enters the code itself. AuthPass fills and submits nothing, so
   `released` says nothing about the site.
 - The audit log marks the request "handed to the agent", and the notification
   says so (design.md, *Audit log*).
-- "No fill channel" means the direct-release setting names none
-  (`fillChannels` is empty). Agents and channels are paired separately, so
-  AuthPass cannot know which platform a channel belongs to. When you later
-  pair a fill channel, AuthPass lists your direct-release settings and offers
-  to turn them off.
 - At most one direct-release setting per agent and origin; AuthPass refuses
   to save a second one for another entry.
-- The response plaintext is `{requestId, outcome: "release", value,
-  validUntil}`, or `{requestId, outcome: "not_filled"}`. There is no
-  `documentRef`: nothing is bound to a document.
-- An agent with no direct-release setting at all, and no fill channel, gets
-  `unavailable`. An agent with a setting for another origin gets `not_filled`
-  on the usual schedule, so the answer does not reveal which origins it may
-  use.
+- With direct release switched off, or no setting at all for the agent,
+  `request_totp_code` answers `unavailable`. An agent with a setting for
+  another origin gets `not_filled` on the usual schedule, so the answer does
+  not reveal which origins it may use.
 - **What AuthPass cannot check.** Agents carry no certificate. Whether the
   platform really keeps the identity key outside the model, and pairs on a
   screen the model cannot see, is the platform's promise, not something
@@ -354,10 +392,13 @@ HTTPS polling, a WebSocket or a self-hosted relay (P7).
 The shared table in design.md applies. In addition:
 
 - **Real-time phishing on a claimed origin.** The agent sits on a fake login
-  page and claims `accounts.google.com`. The prompt says "not verified", but if
-  you approve anyway, the channel fills the fake page, which forwards the code
-  to Google within its 30 seconds. The design limits this to approved requests
-  for TOTP only, which is why a claimed origin never gets a standing grant.
+  page and claims `accounts.google.com`. The prompt says "not verified". If
+  you approve anyway, the channel compares the approved origin with the
+  frame's real origin and fills nothing (contract item 4). What remains is a
+  channel that lies about that comparison, which is the platform's trust
+  (next point), and direct release, which fills nothing and hands the code to
+  the agent, who could pass it to the fake page. That is why a claimed origin
+  never gets a standing grant.
 - **The platform is in the trusted base.** Its runtime attests the page and
   receives the code. A compromised or dishonest platform can lie about the
   origin, or hand the code to the model, and AuthPass cannot detect either.
@@ -390,7 +431,8 @@ Phase 3 in design.md, in the first release:
 
 - relay mailboxes, push and mailbox disabling;
 - authenticated pairing of agents;
-- direct release, which needs no fill channel and so can come first;
+- direct release, a separate feature that needs no fill channel and so can
+  come first, with its own interoperability tests;
 - then pairing of certified fill channels, signed requests, attestation
   checks, and fixed-size HPKE responses to `fillKey`;
 - per-request approval for claimed and verified origins.
@@ -416,10 +458,10 @@ invariants are not provisional:
 
 | Then | Now |
 |---|---|
-| `authpass_request_field(...) -> { value }` | `request_totp_fill(origin) -> { status, filled, valid_until }` |
+| `authpass_request_field(...) -> { value }` | `request_totp_fill(origin) -> { status, filled, valid_until }`; direct release has its own tool, `request_totp_code` |
 | Response encrypted to the agent's ephemeral key; the agent "consumes and discards" | Encrypted to the fill channel's key, so the agent never holds a decryptable copy. The original shape survives only as direct release: one agent, one entry, one exact origin, approved every time |
 | Pairing reply unauthenticated | MACed over the whole transcript with a secret that only travelled through the QR code |
-| Any key could be the response target | Released only to a fill channel certified by a pinned issuer, paired separately from any agent |
+| Any key could be the response target | Released to a fill channel certified by a pinned issuer, paired separately from any agent, which compares the approved origin before filling; or, as the separate direct-release feature (P21), to the agent itself |
 | Standing grant on a matching claimed origin | Standing grants for verified origins only |
 | Agent-supplied `purpose` shown, marked untrusted | No agent text in the prompt; names are owner-assigned |
 | `entryRef` named by the agent | Entries found by matching the origin within policy; no references handed to the agent |

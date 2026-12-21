@@ -10,12 +10,14 @@ AuthPass's own browser extension.
 
 ## Goal
 
-Let an AI agent driving a browser ask AuthPass to log it into a site, without
-the agent ever handling a secret. The agent asks; the owner approves each
-login in AuthPass (or, after the first release and for TOTP only, has created
-a standing grant); AuthPass
-writes the values into the page; the agent is told only whether the fill
-happened and which fields were filled.
+Owner-approved credential filling for trusted agents: an AI agent driving a
+browser asks AuthPass to log it into a site, without AuthPass ever handing it
+a secret. The agent asks; the owner approves each login in AuthPass (or,
+after the first release and for TOTP only, has created a standing grant);
+AuthPass writes the values into the page; the agent is told only whether the
+fill happened and which fields were filled. An agent that can read the page
+can still read a password it had filled (P19), so this is for agents you
+trust, ideally with dedicated accounts of limited privilege.
 
 ## What it guarantees, and what it does not
 
@@ -243,11 +245,13 @@ process the agent launched.
    browser to user-hosted pages on the entry's own host, and no human is
    judging the page.
 5. App shows the approval prompt. **Nothing on the page changes before you
-   approve**: no outline and no focus change, since the page and an agent that
-   takes screenshots would see a match. The prompt describes the fields
-   instead.
+   approve**: no outline and no focus moved within the page, since the page
+   and an agent that takes screenshots would see a match. The prompt
+   describes the fields instead. The prompt itself is a window that comes to
+   the front, so the page loses focus, and an agent watching the screen sees
+   that a prompt appeared (see *Threat model*, account probing).
 6. Deny, Esc or 60 s returns `not_filled` (three minutes when the request went
-   to your phone, P22). Approve requires a fresh biometric check.
+   to your phone, P22). Approve requires a fresh Touch ID or Watch check.
 7. Right before release, the app rechecks the approval (design.md, *Approval
    prompt*). Only then does it read the values, encrypt them to the paired
    extension and send them.
@@ -262,15 +266,19 @@ process the agent launched.
    document's lifecycle did. Fields are never rediscovered under an old
    approval. The injected function sets values with the native setter plus
    `input`/`change` events, and drops its references. A TOTP code is submitted
-   in the same step, before the tool returns. The field is plain text, so it
-   must be gone before the agent's next screenshot.
+   in the same step, before the tool returns, so that on a page that moves on
+   it is gone before the agent's next screenshot. Submission is attempted,
+   not guaranteed: a page that rejects the code or does not navigate leaves
+   it visible (design.md, P19), and the audit log records that the page did
+   not move on.
 9. The agent gets `{status: filled, filled: [...]}`, plus `valid_until` for a
    TOTP code.
 
-Logins split across pages (a username page, then a password page, then a TOTP
-page) are one request per page, but one approval: **Approve login** covers the
-later pages of the same login flow, reached by submitting the previous page's
-form (design.md, *Approval prompt*, P3).
+Logins split across pages (a username page, then a password page) are one
+request per page, but one approval: **Approve login** covers the password
+page reached by submitting the username form AuthPass filled, at the same
+origin (design.md, *Approval prompt*, P3). A TOTP page always gets its own
+prompt.
 
 ### The approval prompt
 
@@ -281,18 +289,19 @@ cannot choose:
   **punycode** for IDNs, and the top-level origin too when it differs;
 - the matched entry's title, username and database, with a picker when several
   match;
-- the fields it covers: the entry's username, password and TOTP code (those
-  it has) for this login, on this page and the pages that follow from
-  submitting it (design.md, *Approval prompt*);
+- the fields it covers: the entry's username and password for this login, on
+  this page and the page that follows from submitting it, or, for a TOTP
+  request, the TOTP code alone (design.md, *Approval prompt*);
 - "Requested by *agent*", using the name you gave it at pairing, and no free
   text from the agent, since an agent-supplied "reason" would be attacker copy
   inside a trusted dialog.
 
-**Deny** is the default button. **Approve login** asks for a fresh Touch ID (or
-paired Apple Watch) check, with no password fallback, because an agent with
-screen control can click a button but cannot produce a fingerprint. When
-Touch ID is unavailable, the request goes to your paired phone instead
-(design.md, P22).
+**Deny** is the default button. **Approve login** asks for a fresh Touch ID
+check, or a double-press on your paired Apple Watch (a separate macOS policy,
+not a biometric, which also excludes the password), with no password
+fallback, because an agent with screen control can click a button but cannot
+press a finger on the sensor or a button on your wrist. When neither is
+available, the request goes to your paired phone instead (design.md, P22).
 **Deny and block for 15 minutes** ends a prompt storm. Only one request per
 agent is pending at a time; any other gets `busy`.
 
@@ -302,7 +311,11 @@ agent is pending at a time; any other gets `busy`.
   client.
 - The extension generates a keypair. Both sides display a short code
   **derived from both public keys** (a SAS), so an intercepted exchange shows
-  a different code. The owner confirms with Touch ID.
+  a different code. The owner confirms with Touch ID or the paired Watch.
+  On a Mac without either, the extension is paired **after** the approver
+  phone (design.md, P22), and the phone confirms; it is the one setting a
+  phone approves that comes before any agent can ask for anything. Without
+  Touch ID, a Watch or a paired phone, the extension cannot be paired.
 - After that, origin reports are signed and bound to the request's nonce, and
   fill payloads are encrypted to the extension's key. The native host only
   relays ciphertext. This follows the KeePassXC-Browser association model.
@@ -520,7 +533,7 @@ What Mode A's origin binding needs, by browser:
     a document that is not active (prerendered or in the back-forward
     cache). The adapter needs another way to establish that, and that part
     gets its own security review (1–2 weeks).
-  - Whole-login chaining (S12) has to be proven again: Firefox reports
+  - Username-to-password chaining (S12) has to be proven again: Firefox reports
     `form_submit`, but reports `link` by default for top-level navigations,
     gives `server_redirect` only for top-level frames, and does not mark
     redirects made by script as `client_redirect`.
@@ -536,8 +549,8 @@ What Mode A's origin binding needs, by browser:
   - The origin, `documentId` and injection by document exist (Safari 18.4);
     `documentLifecycle` is missing, as in Firefox.
   - Safari has **no** navigation transition types and no history or
-    fragment events, so whole-login chaining would have to rest on content
-    scripts alone. Until that is proven, the TOTP step of a login gets its
+    fragment events, so username-to-password chaining would have to rest
+    on content scripts alone. Until that is proven, each login page gets its
     own prompt in Safari.
   - Content scripts in the page's main world exist (Safari 18), so passkey
     interception is possible in principle.
@@ -552,7 +565,7 @@ per browser:
 
 - the identity and origin of the document a message comes from;
 - injecting into exactly that document;
-- navigation events, for whole-login chaining;
+- navigation events, for username-to-password chaining;
 - recognising which browser started the native host.
 
 The rest of the extension uses the promise-based `browser.*` API through a
@@ -565,8 +578,11 @@ P13–P17, S7–S9 and S14–S16, which are in
 [autofill-and-save.md](autofill-and-save.md).
 Those that concern Mode A:
 
-- **P1**, decided: the two residuals, page-script reads and the unsandboxed
-  shell, are accepted.
+- **P1**, decided: the two residuals are accepted in this sense: page-script
+  reads are a risk you take for agents you trust; a sandboxed shell is a
+  precondition AuthPass cannot verify, stated at pairing and required
+  before standing grants (P10). Agents with an unsandboxed shell are not
+  supported, only not detectable.
 - **P19**, decided: agent fills ship without an exclusive handoff, as an
   opt-in with the residual stated.
 - **P10**, decided: pairing does not wait for a sandbox confirmation; the
@@ -575,7 +591,8 @@ Those that concern Mode A:
 - **P12**, deferred to phase 4: whether agents that can script the page or
   take screenshots may have standing grants at all. Claude in Chrome can
   always do both.
-- **P3**, decided: one approval covers the whole login flow.
+- **P3**, decided, revised 2026-12-21: one approval covers username and
+  password across the login's pages; every TOTP code gets its own prompt.
 - **P4**, decided: Touch ID on the Mac only; the phone is only the fallback.
 - **P22**, decided: when Touch ID is unavailable, the paired phone approves,
   never the Mac's password.

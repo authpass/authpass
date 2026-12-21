@@ -1,7 +1,8 @@
 # Agent access — reuse for autofill, saving and creating logins
 
 Status: proposal, 2026-12-20; P13–P17 decided 2026-12-21; the passkey
-section awaits owner review. **No code yet.**
+section, revised after review the same day, needs its own security review
+before implementation. **No code yet.**
 **Not part of the agent-access decision.** Approving design.md and Modes A
 and B does not approve anything here. This doc shows where the same pieces
 lead, and carries its own decisions (P13–P17) and spikes (S7–S9, S14–S16).
@@ -71,8 +72,11 @@ merge treats edits.
 
 ## Agent tabs
 
-One state underlies everything below. A tab is an **agent tab** if any of
-these holds:
+One state underlies everything below. **The Chrome profile is what decides**
+(P14): agents work in a separate profile, set up as the agent profile when
+the extension is paired there, and **every tab in it is an agent tab**. In a
+human profile, a tab also becomes an agent tab, as a supplementary safety
+net, if any of these holds:
 
 - an agent's fill or create request has targeted it, for the rest of the tab's
   life;
@@ -195,7 +199,8 @@ the app instead of rebuilding them.
 
 This was the original use case: an agent signing up for sites on your behalf.
 AuthPass generates the password, fills it into the sign-up form and saves the
-entry. The agent never sees the password.
+entry. AuthPass never returns the password to the agent; an agent that can
+read the page can still read it there, as with any fill (design.md, P19).
 
 ```text
 request_credential_create(origin) -> { status, filled }
@@ -324,39 +329,95 @@ is AuthPass's job, not the browser's.
   fixes (type, challenge, origin, crossOrigin), `crossOrigin: false` and no
   `topOrigin`, since only top-level documents are served.
 - The relying-party id must be that origin's host or a registrable suffix of
-  it, which needs the public-suffix list the matcher's registrable-domain rule
-  already depends on. Anything else, including sites that rely on Related
-  Origin Requests (`/.well-known/webauthn`), is passed on to the browser
-  rather than refused, so those sites keep working.
+  it. This is checked by **its own component, written to WebAuthn's rules, not
+  by the password `CredentialMatcher`**, which is deliberately lenient
+  (bare hosts, `www.` stripping, registrable-domain matching) and would merge
+  callers WebAuthn keeps apart. It may share the public-suffix data, with a
+  defined update policy, and is tested on canonical domains, private and
+  public suffixes, IDNs, an omitted relying-party id, subdomains and
+  non-default ports. The relying-party id is a domain; the calling origin is
+  the full serialized origin, and the two are never compared as if they were
+  the same thing. Anything else, including sites that rely on Related Origin
+  Requests (`/.well-known/webauthn`), is passed on to the browser rather than
+  refused, so those sites keep working.
 - Credentials are looked up by the stored relying party
   (`KPEX_PASSKEY_RELYING_PARTY`) equal to the requested id, and by credential
-  id, never by the entry's url or by credential id alone.
-- WebAuthn lets `docs.example.com` ask for the `example.com` passkey. The
-  prompt therefore shows the full origin, and the relying party too when they
-  differ. On the agent path the entry must also match the exact host, as
-  Mode A fills do.
+  id, never by the entry's url or by credential id alone. Discoverable
+  credentials are also indexed by **relying-party id and user handle**, the
+  pair WebAuthn treats as one account (*Creating a passkey*).
+- WebAuthn lets `docs.example.com` ask for the `example.com` passkey. Whether
+  the site accepts that is the site's decision, but which accounts exist
+  would be visible before it decides, which matters where a parent domain
+  hosts user-controlled subdomains. So a parent-domain passkey is offered to
+  a different subdomain only under an explicit eligibility rule (in v1: the
+  exact host the passkey was created on, or one you allowed in the entry);
+  the prompt shows the full origin and the relying party as two distinct
+  lines; and account selection stays private, on the human path too. On the
+  agent path the entry must also match the exact host, as Mode A fills do.
 - A phishing page gets nothing it could replay at the real site. Top-level
   documents only in v1, like fills; passkey calls inside frames are passed on
   to the browser.
 
-**Only after you act.** No AuthPass window opens because a page called
-WebAuthn:
+**Acting as the browser's WebAuthn client.** Replacing Chrome's
+implementation means taking over the checks Chrome makes, not only the
+signature. Before implementation, a conformance checklist against WebAuthn
+Level 3 (§§5.1.3, 5.1.4, 5.9) covers at least: a secure context; an active,
+focused and visible document, rechecked when the answer is ready, not only
+when the call arrives (Chrome's lifecycle report is a snapshot); Permissions
+Policy (a document that disables `publickey-credentials-get` or `-create`
+gets the browser's answer, never AuthPass's); the mediation modes supported;
+the `AbortSignal`, the timeout and cancellation, so an outstanding request
+never outlives its document; the caller's origin and the relying-party id
+(above); and which extensions are supported. **Any case on the list that
+AuthPass does not support is passed to the browser before an AuthPass
+operation begins**, except in the agent profile, where it is refused instead
+(below).
+
+**One owner per ceremony.** `document_start` and the main world do not give
+AuthPass exclusive ownership of `navigator.credentials`: another extension
+may replace it too, and the function AuthPass saved as "the browser's" may
+be another manager's. So: one ceremony at a time has one owner, chosen
+before any prompt; cancellation and timeout end it exactly once; when
+AuthPass cannot tell whether it or another integration owns the call, it
+refuses rather than guess; and once a credential has been created or a
+signature returned, the call never falls back to another provider.
+
+**Only after you act, and on a surface the page cannot draw.** No AuthPass
+window opens because a page called WebAuthn:
 
 - the extension acts only on a call made with a user gesture (transient user
-  activation, read in the content script, not from the page);
-- it first shows its own small chooser in the page ("Use AuthPass" or
-  "another passkey"), and only choosing AuthPass brings up the AuthPass
-  prompt. The chooser also routes step 4;
+  activation, read in the content script, not from the page). That is a
+  rate limit, not proof of intent: activation in an embedded frame also
+  activates the top-level page, which can then call WebAuthn for something
+  unrelated;
+- the human chooser ("Use AuthPass" or "another passkey") is **not drawn in
+  the page**, where a page could imitate or cover it. It is the extension's
+  own browser UI (its toolbar popup or a side panel) or AuthPass's window,
+  and only choosing AuthPass there brings up the AuthPass prompt. The
+  chooser also routes step 4;
+- nothing that depends on which credentials AuthPass holds (the chooser's
+  contents, an error, a change of focus, a timing difference) happens before
+  that deliberate choice;
 - every refusal is `NotAllowedError` on the same schedule, and prompts are
   rate-limited per origin.
 
 What a page can still observe is the residual a browser's own dialog has: once
-you act, a site can learn whether this browser holds a passkey for one of its
-accounts (through `allowCredentials`). It cannot do that without a gesture.
+you consent, a site can learn whether this browser holds a passkey for one of
+its accounts (through `allowCredentials`). S16 tests `allowCredentials` and
+`excludeCredentials` absent, empty, with unknown ids, with excluded ids, with
+several matches, cancelled, and with no authenticator available.
+
+Human and agent ceremonies are separate: the chooser above is the human
+path; the agent path (*Passkeys for agents*) has no chooser and goes straight
+to the approval prompt for a marked tab.
 
 **Using a passkey (people).** The prompt names the site and the account;
 Touch ID is the passkey's user verification, so AuthPass sets the "user
-verified" flag only after it. Several passkeys for one site get a picker. The
+verified" flag only after it. The phone fallback of P22 does **not** apply
+to passkeys: a remote approval on a phone that cannot see the page is not
+user verification at this browser, so without Touch ID the call goes to the
+browser. Whether the Watch counts is part of S16; until then, Touch ID only.
+Several passkeys for one site get a picker. The
 browser's autofill-style passkey offer (`mediation: "conditional"`) is left
 out of v1, as the KeePass-family apps did: such calls go to the browser.
 
@@ -368,7 +429,15 @@ existing entry.
   `KPEX_PASSKEY_*` fields hold one, and a page that leaves out
   `excludeCredentials` could otherwise replace your key and lock you out. It
   goes into the matching entry for this exact origin and username only if
-  that entry has no passkey, otherwise into a new entry.
+  that entry has no passkey.
+- **One discoverable credential per relying-party id and user handle**, as
+  WebAuthn models an authenticator. A username can change and the user
+  handle is opaque, so the check is on the handle. When that pair already
+  exists, AuthPass does not create a second, active credential beside it in a
+  new entry, and does not replace it automatically: v1 refuses
+  (`NotAllowedError`) and says why in the prompt. A deliberate replacement
+  workflow, keeping the old key recoverable but inactive, is later work with
+  its own review.
 - The account name and display name come from the page, so the rules of
   *Text the page chose* apply.
 - When the site lists a credential AuthPass holds as already registered
@@ -387,20 +456,30 @@ session, as with any login method.
 - **The agent announces itself; you approve when the site asks** (decided
   2026-12-21, after review). The agent first calls the fill tool with
   `passkey` as the field. That approves nothing: it only marks the tab as
-  this agent's for passkeys at that origin, and makes it an agent tab. The
-  tool answers `ready`, meaning no approval yet (design.md, *What the agent
-  is told*).
+  this agent's for passkeys at that origin. The tool answers `ready`,
+  meaning no approval yet (design.md, *What the agent is told*).
+- **The mark is narrow.** It belongs to one authenticated agent session, the
+  current document (not just the tab), the tab, the origin, and a single
+  pending operation. A second agent asking for a mark on the same tab is
+  refused while one exists. The mark ends on any navigation (a new document,
+  even at the same origin), on cancellation, when the agent disconnects or
+  its task ends, after two minutes, or after one signature.
 - The agent then presses the site's own "sign in with a passkey" button.
-  When the site's `navigator.credentials.get` arrives from that tab's
-  top-level document at the marked origin, the normal Mode A prompt appears
-  at that moment, naming the agent, with Touch ID. The entry must match the
-  exact host. Each call gets its own prompt; nothing is approved ahead of
-  time, so there is no window for a later call to use.
-- The mark ends when the tab leaves the origin, after two minutes, or after
-  one signature. A conditional (`mediation: "conditional"`) call does not
-  prompt and is passed on to the browser.
-- A passkey request from an agent tab that is not marked is passed on to the
-  browser, which shows its own dialog.
+  When the site's `navigator.credentials.get` arrives from that document at
+  the marked origin, the normal Mode A prompt appears at that moment, naming
+  the agent, with Touch ID. The entry must match the exact host. Each call
+  gets its own prompt; nothing is approved ahead of time, so there is no
+  window for a later call to use. A second call while one is pending is
+  refused.
+- **In the agent's profile, nothing falls back to Chrome.** P14 keeps human
+  AuthPass UI out of that profile, but Chrome's own handling, or a system
+  provider behind it (S15), could still reach the same vault with a prompt
+  that does not name the agent. So there, every call AuthPass does not serve
+  (an unmarked tab, a conditional call, a frame, a relying-party id it
+  cannot validate, an unsupported option) is refused with `NotAllowedError`,
+  not passed on. AuthPass passkeys are offered in the agent profile only
+  once S15 shows that no fallback route exposes AuthPass credentials or
+  account names outside the agent policy; otherwise they stay off there.
 - The audit log records each prompt and its outcome as one line, linked to
   the mark.
 - Creating a passkey for an agent is not offered: it would need the create
@@ -417,11 +496,14 @@ Two residuals, stated in the prompt and next to P19:
   *origin* once, for whatever the site asks it to confirm: a sign-in, or a
   payment or security change."
 - **The challenge comes from the page.** An agent that can script the page can
-  call the replaced function itself with a challenge an attacker fetched for
-  the attacker's own sign-in, and hand the signature out. That gives the
-  attacker one login, not a reusable secret. No client can prevent it; it is
-  inherent to WebAuthn. Passkeys remain better than passwords here, but "the
-  agent gets nothing" would overstate it.
+  call the replaced function itself with a challenge an attacker fetched,
+  and hand the signature out. That gives the attacker **one assertion, for
+  whatever operation the site or the page chose**: a sign-in, or a step-up
+  whose effect lasts, such as a recovery change or a new access key. It is
+  not a reusable secret, but it is not limited to one login either. No
+  client can prevent it; it is inherent to WebAuthn. Passkeys remain better
+  than passwords here, but "the agent gets nothing" would overstate it.
+  Specialised transaction-confirmation ceremonies are left to the browser.
 
 **What is hard:**
 
@@ -431,12 +513,18 @@ Two residuals, stated in the prompt and next to P19:
   passkeys.
 - Other password-manager extensions replace the same functions, and at least
   one guards against being replaced: the loser may fail with
-  `NotAllowedError` rather than just not being used (S14).
-- Passing as a real passkey provider takes more than signing: answering
-  `isUserVerifyingPlatformAuthenticatorAvailable` with true (sites hide
-  passkey buttons otherwise), returning an object that behaves as a
-  `PublicKeyCredential` (`toJSON`, `getTransports`), constant backup flags,
-  and an AAGUID. Spike S16.
+  `NotAllowedError` rather than just not being used (S14, and *One owner per
+  ceremony* above).
+- Passing as a real passkey provider takes more than signing: returning an
+  object that behaves as a `PublicKeyCredential` (`toJSON`,
+  `getTransports`), an AAGUID, and correct backup flags: **backup
+  eligibility** is fixed for a credential's lifetime (AuthPass passkeys sync
+  with the database, so set), while **backup state** can change and is
+  reported per credential. `isUserVerifyingPlatformAuthenticatorAvailable`
+  answers true only while AuthPass can actually serve a passkey here (the
+  app paired and reachable, Touch ID available); otherwise the browser's own
+  answer stands, even though some sites then hide their passkey buttons.
+  Spike S16.
 - Site compatibility has a long tail: one KeePass-family app spent about a
   year on site-specific fixes. Spike S16.
 - Interception needs a content script on every site in the human profiles, a
@@ -444,8 +532,12 @@ Two residuals, stated in the prompt and next to P19:
 - If S15 finds that Chrome reaches the system's passkey providers, the
   system's sheet is a second route to AuthPass passkeys in the agent's Chrome
   profile, with a prompt that does not name the agent. The system does not
-  say which Chrome profile asks, so this stays a residual unless S15 finds a
-  way to tell them apart.
+  say which Chrome profile asks, so unless S15 finds a way to tell them
+  apart, AuthPass passkeys stay off in the agent profile (*Passkeys for
+  agents*).
+- The passkey design as a whole gets its own security review, against the
+  conformance checklist, before implementation. It does not block password
+  fills or saving.
 
 ## Writes: what is new in the threat model
 
@@ -466,13 +558,14 @@ kind of write undermines the origin binding itself.
 | An agent-made password the site rejected | The entry is tagged unconfirmed; you can see and delete it (P13) |
 | A human-fill path used by an agent | No injected menu; agent tabs get the agent path; OS-level control remains (P14, S7, S9) |
 | A staged edit from the iOS or macOS extension merging silently | P17: staged edits to existing entries are shown as a diff at merge |
-| A page asking for a passkey that belongs to another site | The relying-party id is checked against the origin Chrome reports, credentials are looked up by stored relying party, and the client data is built from that origin, never from the page |
-| A subdomain asking for its parent's passkey | Allowed by WebAuthn, so the prompt shows the full origin and the relying party; the agent path also needs an exact-host entry |
-| A page raising AuthPass prompts, or probing for accounts without a gesture | Nothing happens without a user gesture; the extension's own chooser comes before any AuthPass window; uniform `NotAllowedError`; rate-limited per origin |
-| A page replacing an existing passkey through create | Never writes into an entry that already holds a passkey; `excludeCredentials` answered only after you confirm |
-| An agent using a passkey without approval | Every passkey call in a marked agent tab gets its own prompt with Touch ID; nothing is approved ahead of time; calls in unmarked tabs go to the browser's own dialog |
+| A page asking for a passkey that belongs to another site | The relying-party id is checked, by a component of its own written to WebAuthn's rules (not the password matcher), against the origin Chrome reports, credentials are looked up by stored relying party, and the client data is built from that origin, never from the page |
+| A subdomain asking for its parent's passkey | Allowed by WebAuthn, so it is offered only under an explicit eligibility rule, account selection stays private, the prompt shows the full origin and the relying party separately, and the agent path also needs an exact-host entry |
+| A page raising AuthPass prompts, or probing for accounts | A user gesture is required, as a rate limit; the chooser is extension or app UI the page cannot draw or cover, and nothing credential-dependent happens before you choose there; uniform `NotAllowedError`; rate-limited per origin |
+| A page or another extension where Chrome would refuse (Permissions Policy, inactive document, cancelled call) | A conformance checklist; anything unsupported goes to the browser before AuthPass starts (refused in the agent profile); one owner per ceremony, no fallback after a result |
+| A page replacing an existing passkey through create | Never writes into an entry that already holds a passkey; one credential per relying-party id and user handle, so no second one beside it; `excludeCredentials` answered only after you confirm |
+| An agent using a passkey without approval | Every passkey call in a marked agent tab gets its own prompt with Touch ID; nothing is approved ahead of time; the mark is bound to one agent session, document and pending call; in the agent profile, calls AuthPass does not serve are refused, never passed to the browser, and AuthPass passkeys stay off there unless S15 shows no fallback exposes them |
 | An agent using a passkey prompt to confirm a payment or security change | **Residual**: AuthPass cannot tell a step-up call from a login. The prompt says the signature confirms whatever the site asks |
-| An agent passing an attacker's challenge to the replaced function and handing out the signature | **Residual**, inherent to WebAuthn: one login for the attacker, not a reusable secret |
+| An agent passing an attacker's challenge to the replaced function and handing out the signature | **Residual**, inherent to WebAuthn: one assertion for whatever operation the page chose, possibly a lasting step-up change, but not a reusable secret |
 
 ## Not covered yet
 
@@ -543,15 +636,23 @@ not yet design:
   tracker reports interception failing in recent Chrome versions (issues
   20743, 20973). Can the content script read the gesture (transient user
   activation) reliably? Chrome's `webAuthenticationProxy` is ruled out
-  (*Passkeys in Chrome*).
+  (*Passkeys in Chrome*). With another manager installed: who owns a
+  ceremony, how are cancellation and timeout seen, and can AuthPass tell
+  when it is not the owner?
 - **S15. Chrome on macOS and system passkey providers** (the same question
   as S6 in design.md, with the test in mode-a-trusted-fill.md): does current
   Chrome on macOS pass passkey requests to third-party credential providers
   through the system? If so, the macOS AutoFill extension covers passkeys in
-  Chrome, and the browser extension's passkey support can wait.
+  Chrome, and the browser extension's passkey support can wait. It also
+  decides whether AuthPass passkeys can be on in the agent profile at all:
+  only if no fallback route exposes them there.
 - **S16. Passkey site compatibility**: a test list of real sites, covering
-  sign-in and registration, `excludeCredentials`, sites that call WebAuthn
-  from a frame or rely on Related Origin Requests, and what makes a site
-  accept the result as a platform passkey
-  (`isUserVerifyingPlatformAuthenticatorAvailable`, `PublicKeyCredential`
-  behaviour, backup flags, AAGUID).
+  sign-in and registration, discoverable credentials and a registration that
+  replaces one, sites that call WebAuthn from a frame or rely on Related
+  Origin Requests, conditional mediation, supported extensions, what makes a
+  site accept the result as a platform passkey (`PublicKeyCredential`
+  behaviour, backup flags, AAGUID, and how sites react when
+  `isUserVerifyingPlatformAuthenticatorAvailable` reports the truth), and
+  `allowCredentials` and `excludeCredentials` absent, empty, unknown,
+  excluded, with several matches, cancelled and with no authenticator
+  available. Also whether the Apple Watch may count as user verification.
