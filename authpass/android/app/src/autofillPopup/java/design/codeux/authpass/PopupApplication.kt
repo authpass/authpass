@@ -21,7 +21,9 @@ internal const val TAG = "AuthPassPopup"
 private const val WINDOW_MS = 60_000L
 
 internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>) {
-    val tokens = labels.map { "authpass-popup:" + UUID.randomUUID() }
+    val rows = labels.map { "AuthPass · $it" } + (data["search"] as String)
+    val tokens = rows.map { "authpass-popup:" + UUID.randomUUID() }
+    var revision = 0
     var selecting = false
     var consumed = false
 }

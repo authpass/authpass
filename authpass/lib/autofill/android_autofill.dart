@@ -138,6 +138,10 @@ class AndroidAutofillRequest {
         entry.autofillUrls.map(_destination).contains(target);
   }
 
+  /// Safe for display in a private confirmation after choosing an entry.
+  static Set<String> savedDestinations(KdbxEntry entry) =>
+      entry.autofillUrls.map(_destination).whereType<String>().toSet();
+
   // Reconstruct only the destination. Never display userinfo, paths, query
   // strings or arbitrary text from a URL field in the security dialog.
   @NonNls

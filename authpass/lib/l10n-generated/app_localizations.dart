@@ -757,6 +757,30 @@ abstract class AppLocalizations {
   /// **'Select password entry for autofill.'**
   String get autofillPrompt;
 
+  /// Android autofill menu action and title of the private search window for open vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Search AuthPass'**
+  String get autofillSearch;
+
+  /// Placeholder for searching unlocked vaults during Android autofill.
+  ///
+  /// In en, this message translates to:
+  /// **'Title or username'**
+  String get autofillSearchHint;
+
+  /// No eligible entries match the Android autofill search.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching logins'**
+  String get autofillSearchEmpty;
+
+  /// Android autofill search has more results than can be displayed or some cannot be distinguished safely.
+  ///
+  /// In en, this message translates to:
+  /// **'Refine your search to narrow the results.'**
+  String get autofillSearchRefine;
+
   /// Android autofill confirmation after selecting a credential whose destination could not be verified.
   ///
   /// In en, this message translates to:

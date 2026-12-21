@@ -357,6 +357,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get autofillPrompt => 'Select password entry for autofill.';
 
   @override
+  String get autofillSearch => 'Search AuthPass';
+
+  @override
+  String get autofillSearchHint => 'Title or username';
+
+  @override
+  String get autofillSearchEmpty => 'No matching logins';
+
+  @override
+  String get autofillSearchRefine =>
+      'Refine your search to narrow the results.';
+
+  @override
   String get autofillConfirmTitle => 'Share this password?';
 
   @override

@@ -176,6 +176,93 @@ void main() {
       ]);
     });
 
+    Future<Map<Object?, Object?>?> search(
+      int id,
+      int revision,
+      String query,
+    ) async {
+      return await invoke('search', {
+            'id': id,
+            'revision': revision,
+            'query': query,
+          })
+          as Map<Object?, Object?>?;
+    }
+
+    Future<Object?> share(int id, int revision, {bool confirmed = true}) =>
+        invoke('resolveSearch', {
+          'id': id,
+          'revision': revision,
+          'index': 0,
+          'confirmed': confirmed,
+        });
+
+    testWidgets('no match offers search, never previews unrelated logins', (
+      tester,
+    ) async {
+      add('Private', 'https://user:pass@other.example/private?token=hidden');
+      await tester.pump();
+      expect(await search(1, 1, 'priv'), isNull);
+      final preview = await menu(1) as Map<Object?, Object?>;
+      expect(preview['labels'], isEmpty);
+      expect(preview['search'], 'Search AuthPass');
+      expect(preview.toString(), isNot(contains('Private')));
+      expect((await search(1, 1, ' '))!['rows'], isEmpty);
+      expect((await search(1, 2, 'dummy'))!['rows'], isEmpty);
+      final result = await search(1, 3, ' SYNTHE ');
+      expect(result!['rows'], [
+        {'label': 'Private · s•••', 'saved': 'https://other.example'},
+      ]);
+      expect(await choose(1, 0), isNull);
+      expect(await share(1, 3, confirmed: false), isNull);
+      expect(await share(1, 3), {'username': 'synthetic', 'password': 'dummy'});
+      expect(await share(1, 3), isNull);
+    });
+
+    testWidgets('search is isolated from previews and rejects old results', (
+      tester,
+    ) async {
+      add('Alpha', link);
+      final other = add('Other', 'https://elsewhere.example');
+      await tester.pump();
+      await menu(1);
+      await search(1, 1, 'alpha');
+      await search(1, 2, 'OTHER');
+      expect(await search(1, 1, 'alpha'), isNull);
+      expect(await share(1, 1), isNull);
+      expect(await choose(1, 0), isNotNull);
+      await menu(2);
+      expect(await share(1, 2), isNull);
+      await search(2, 1, 'other');
+      other.setString(KdbxKeyCommon.URL, PlainValue('https://changed.example'));
+      expect(await share(2, 1), isNull);
+      await tester.pump();
+      await menu(3);
+      await search(3, 1, 'other');
+      files.add(OpenedKdbxFiles({}));
+      expect(await share(3, 1), isNull);
+    });
+
+    testWidgets('manual HTTPS choices still require explicit confirmation', (
+      tester,
+    ) async {
+      add('Other', 'androidapp://app.fixture.other');
+      await tester.pump();
+      await invoke('matches', {
+        'id': 1,
+        'requester': 'com.android.chrome',
+        'webDomains': [site],
+        'trustedBrowser': true,
+        'webTargetsCovered': true,
+      });
+      final result = await search(1, 1, 'other');
+      expect(result!['rows'], [
+        {'label': 'Other · s•••', 'saved': 'androidapp://app.fixture.other'},
+      ]);
+      expect(await share(1, 1, confirmed: false), isNull);
+      expect(await share(1, 1), {'password': 'dummy'});
+    });
+
     testWidgets('only masked matches, one redemption of the chosen row', (
       tester,
     ) async {
@@ -214,7 +301,7 @@ void main() {
       expect(await menu(1), isNotNull);
       entry.setString(KdbxKeyCommon.URL, PlainValue('https://example.org'));
       expect(await choose(1, 0), isNull);
-      expect(await menu(2), isNull);
+      expect((await menu(2) as Map<Object?, Object?>)['labels'], isEmpty);
       entry.setString(KdbxKeyCommon.URL, PlainValue(link));
       expect(await menu(3), isNotNull);
       final open = files.value;
@@ -227,7 +314,11 @@ void main() {
       files.add(open);
       add('Solo', link);
       await tester.pump();
-      expect(await menu(6), isNull);
+      expect((await menu(6) as Map<Object?, Object?>)['labels'], isEmpty);
+      final ambiguous = await search(6, 1, 'solo');
+      expect(ambiguous!['rows'], isEmpty);
+      expect(ambiguous['refine'], isTrue);
+      expect(await share(6, 1), isNull);
     });
 
     testWidgets('requires exact covered HTTPS and a trusted browser', (
