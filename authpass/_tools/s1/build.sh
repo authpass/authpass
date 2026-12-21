@@ -14,24 +14,27 @@ bin="$contents/MacOS"
 lib="$contents/Frameworks"
 host="$contents/Helpers/S1Bridge.app"
 bridge="$host/Contents/MacOS/authpass-bridge"
+runtime="$host/Contents/MacOS/dartaotruntime"
+snapshot="$host/Contents/Frameworks/bridge.dylib"
 runner=../../macos/Runner
 mkdir -p "$bin" "$lib" "$contents/Resources" "$out/S1 Chrome/NativeMessagingHosts"
 mkdir -p "$host/Contents/MacOS" "$host/Contents/Frameworks"
 
 flutter pub get --offline
-assemble() {
-  flutter assemble --output="$out/$1" -dTargetPlatform=darwin -dDarwinArchs=arm64 \
-    -dBuildMode=release -dTargetFile="$2" release_macos_bundle_flutter_assets
-}
-assemble engine main.dart
-assemble helper bridge.dart
+flutter assemble --output="$out/engine" -dTargetPlatform=darwin -dDarwinArchs=arm64 \
+  -dBuildMode=release -dTargetFile=main.dart release_macos_bundle_flutter_assets
 for framework in App FlutterMacOS; do
   ditto "$out/engine/$framework.framework" "$lib/$framework.framework"
 done
-ditto "$out/helper/App.framework" "$host/Contents/Frameworks/App.framework"
-swiftc -O -F "$lib" -framework FlutterMacOS \
-  -Xlinker -rpath -Xlinker @executable_path/../../../../Frameworks \
-  Bridge.swift -o "$bridge"
+# The standalone AOT snapshot and its runtime must come from the same SDK.
+sdk=$(python3 -c 'import json, urllib.parse
+root = json.load(open(".dart_tool/package_config.json"))["flutterRoot"]
+print(urllib.parse.unquote(urllib.parse.urlparse(root).path) + "/bin/cache/dart-sdk")')
+"$sdk/bin/dart" compile aot-snapshot bridge.dart -o "$snapshot"
+cp "$sdk/bin/dartaotruntime" "$runtime"
+mkdir -p "$host/Contents/Resources"
+cp "$sdk/LICENSE" "$host/Contents/Resources/Dart-LICENSE"
+clang -O2 -framework Foundation Bridge.m -o "$bridge"
 clang -O2 -dynamiclib -framework Foundation Group.m -o "$lib/group.dylib"
 swiftc -O -module-name Runner -F "$lib" -framework FlutterMacOS \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
@@ -58,6 +61,8 @@ plutil -remove keychain-access-groups "$out/app.plist"
 plutil -create xml1 "$out/host.plist"
 buddy=/usr/libexec/PlistBuddy
 "$buddy" -c 'Add :com.apple.security.app-sandbox bool true' "$out/host.plist"
+cp "$out/host.plist" "$out/runtime.plist"
+"$buddy" -c 'Add :com.apple.security.inherit bool true' "$out/runtime.plist"
 for plist in "$out/app.plist" "$out/host.plist"; do
   "$buddy" -c 'Add :com.apple.security.application-groups array' \
     -c 'Add :com.apple.security.application-groups:0 string 64ZPC769JY.authpass.s1' "$plist"
@@ -69,16 +74,20 @@ sign "$lib/group.dylib"
 cp "$lib/group.dylib" "$host/Contents/Frameworks/"
 sign "$lib/App.framework"
 sign "$lib/FlutterMacOS.framework"
-sign "$host/Contents/Frameworks/App.framework"
+sign "$snapshot"
+sign -i design.codeux.authpass.s1.runtime --entitlements "$out/runtime.plist" "$runtime"
 sign --entitlements "$out/host.plist" "$host"
 sign --entitlements "$out/app.plist" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
-for target in "$app" "$bridge"; do
+for target in "$app" "$bridge" "$runtime"; do
   codesign -dv --entitlements - --xml "$target" | python3 -c 'import plistlib, sys
 e = plistlib.loads(sys.stdin.buffer.read())
 print(e)
 assert e["com.apple.security.app-sandbox"] is True
+if sys.argv[1].endswith("/dartaotruntime"):
+    assert e == {"com.apple.security.app-sandbox": True, "com.apple.security.inherit": True}
+    sys.exit(0)
 assert e["com.apple.security.application-groups"] == ["64ZPC769JY.authpass.s1"]
 assert not e.get("com.apple.security.network.server")
-assert not e.get("com.apple.security.inherit")'
+assert not e.get("com.apple.security.inherit")' "$target"
 done

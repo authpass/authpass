@@ -14,14 +14,16 @@ can supply the extension origin. Never send secrets over this protocol.
 ## What worked
 
 - macOS 27.0.1 (26A434), arm64, Flutter 3.50.3 / Dart 3.14.3 (the repo
-  pins Flutter 3.50.0), Chrome for Testing 159.0.8154.112 headless. Both Dart
-  programs used Flutter release AOT. Neither exposes a debug VM service.
-- `codesign --verify --deep --strict` passed. Both signatures reported
+  pins Flutter 3.50.0), Chrome for Testing 159.0.8154.112 headless. The Runner
+  used Flutter release AOT. The helper used standalone Dart AOT.
+- `codesign --verify --deep --strict` passed. The Runner and launcher reported
   `runtime`, team `64ZPC769JY`, App Sandbox and group
   `64ZPC769JY.authpass.s1`. The bridge had only those two entitlements.
   The Runner retained release JIT, network client, Downloads, user-selected
   read/write and app-scoped bookmarks. S1 omits production keychain groups.
-  Neither process had sandbox inheritance or network server access.
+  The bundled Dart runtime had only App Sandbox and sandbox inheritance.
+  All three executables had hardened runtime enabled and no network server
+  entitlement.
 - The user selected the empty test profile's `NativeMessagingHosts` directory
   in NSOpenPanel. The app saved a security-scoped bookmark in its test
   container and wrote `app.authpass.s1.json` there. The sole allowed origin was
@@ -31,13 +33,13 @@ can supply the extension origin. Never send secrets over this protocol.
   NSFileManager under `~/Library/Group Containers/64ZPC769JY.authpass.s1`.
   The Runner's `lsof -a -p "$pid" -U` showed that socket and
   `lsof -nP -a -p "$pid" -i` showed no IP sockets.
-- Final run, Chrome PID 77212 launched bridge 77247. Runner 77187 logged
+- Chrome PID 96590 launched bridge 96634. Runner 96550 logged
   `pong`, and the extension worker logged `AuthPass S1 pong`. After SIGTERM
-  Chrome PID 77260 launched bridge 77283. It got errno 61 and the worker
+  Chrome PID 96866 launched bridge 96895. It got errno 61 and the worker
   received `unavailable`. It didn't launch the app. A second Chrome start
   against the same running app and a Runner restart with a stale socket both
   passed. The Runner locks a sibling file before removing a stale socket.
-- Moving the bundle from `S1 Test` to `S1 Moved ü` left the old absolute
+- Moving the bundle from `S1 Test` to `S1 Dart ü` left the old absolute
   path in the manifest. Chrome found the manifest but reported
   `Specified native messaging host not found.` Launching the moved app with
   `--restore` rewrote the path without another picker and Chrome got `pong`.
@@ -46,22 +48,52 @@ can supply the extension origin. Never send secrets over this protocol.
   `invalid`. The helper accepts one exact JSON string per port and sends one
   byte over the socket (1 for ping, 2 for pong). Diagnostics go to stderr.
 
-## Why the helper is a nested app
+## Why `dart compile exe` failed
 
-1. A signed `dart compile exe` in `Contents/MacOS` trapped before Dart main.
-   The macOS crash diagnostic from libsystem_secinit said the signed Info.plist
-   had no CFBundleIdentifier. Passing an identifier to codesign wasn't enough.
-2. Giving that executable its own `S1Bridge.app` and Info.plist got past
-   sandbox initialization. The kernel then killed it with a code signing
-   error, rejecting an unsigned executable page (exit 137). This was seen on
-   this SDK and OS combination. It doesn't establish that all standalone
-   Dart AOT packaging fails.
-3. The working helper uses a tiny Swift entry point to run a headless Flutter
-   engine and its own signed AOT App.framework. It shares the enclosing
-   Runner's FlutterMacOS.framework. Chrome directly executes
-   `AuthPass.app/Contents/Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge`.
-   No shell, launch service or extra arguments intervene. This costs a Flutter
-   engine startup per port. It needs no JIT or unsigned memory entitlement.
+Two independent failures occurred before Dart main on this Mac.
+
+1. A bare executable in `Contents/MacOS` trapped in libsystem_secinit.
+   The signed Info.plist lacked CFBundleIdentifier. Passing an identifier
+   to codesign was insufficient. A nested `S1Bridge.app` fixed this.
+2. Even inside that bundle, macOS killed the signed executable (exit 137).
+   The kernel reported an invalid executable page with file `<nil>`,
+   `signed:0` and `wpmapped:1`. The outer signature verified on disk.
+
+In Dart 3.14.3, `otool -l` showed an `LC_NOTE` named `__dart_app_snap`
+pointing to a Mach-O dylib at byte 4734976. The nonzero offset selects
+[Dart's own loader](https://github.com/dart-lang/sdk/blob/a1c36d80a694895d4174b7229251261d7d524d2d/runtime/bin/snapshot_utils.cc#L338-L387).
+It [reserves non-executable memory](https://github.com/dart-lang/sdk/blob/a1c36d80a694895d4174b7229251261d7d524d2d/runtime/bin/macho_loader.cc#L288-L293)
+and [passes that address](https://github.com/dart-lang/sdk/blob/a1c36d80a694895d4174b7229251261d7d524d2d/runtime/bin/macho_loader.cc#L356-L405)
+to the [macOS file mapper](https://github.com/dart-lang/sdk/blob/a1c36d80a694895d4174b7229251261d7d524d2d/runtime/bin/file_macos.cc#L80-L159).
+For executable segments, the mapper copies bytes into that reservation and
+calls `mprotect` to make them executable. The existing reservation skips
+the fresh `mmap` branch. The copied pages lose their signed file backing.
+
+As a control, I extracted the 1131952-byte payload from the failed bare
+executable, signed it separately and passed it to a sandboxed, hardened
+`dartaotruntime`. It returned `pong` with the original Dart code. The key
+difference is that a standalone library starts at offset zero, so the SDK
+uses the native dynamic loader and macOS can validate the signed library.
+
+## Running without a Flutter engine
+
+`build.sh` uses `dart compile aot-snapshot` and signs the resulting
+`bridge.dylib` and the matching SDK's `dartaotruntime`. Chrome launches
+`AuthPass.app/Contents/Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge`.
+This tiny Foundation launcher establishes its own sandbox and replaces
+itself via `execl`, preserving PID and stdio. It supplies the fixed bundled
+snapshot path before Chrome's origin. Only the runtime uses
+[sandbox inheritance](https://developer.apple.com/documentation/xcode/embedding-a-helper-tool-in-a-sandboxed-app).
+Neither helper executable needs JIT or unsigned executable memory permission.
+
+With the helper waiting for stdin, `lsof -a -p "$helper_pid" -d txt` showed
+`dartaotruntime` and `bridge.dylib` and no Flutter framework. The earlier
+helper in commit `797537e7` loaded FlutterMacOS and App.framework.
+The new nested bundle occupied 5972 KiB versus 1128 KiB for the old one,
+which shared the Runner's engine. Median launch-to-pong time was 144 ms
+versus 179 ms over 16 direct launches each, alternating which ran first
+with a 250 ms pause before each launch. Ranges overlapped (64–155 and
+120–235 ms). These are local pipe timings, excluding Chrome and teardown.
 
 ## Reproduce
 
@@ -104,9 +136,9 @@ if "$host" wrong-origin; then exit 1; else test "$?" = 64; fi
 kill -TERM "$pid"
 wait "$pid" || true
 bash _tools/s1/chrome.sh "$out" unavailable
-mv "$out/S1 Test" "$out/S1 Moved ü"
+mv "$out/S1 Test" "$out/S1 Dart ü"
 bash _tools/s1/chrome.sh "$out" 'Specified native messaging host not found.'
-"$out/S1 Moved ü/AuthPass.app/Contents/MacOS/AuthPass" --restore >"$out/moved.log" 2>&1 &
+"$out/S1 Dart ü/AuthPass.app/Contents/MacOS/AuthPass" --restore >"$out/moved.log" 2>&1 &
 pid=$!
 ```
 
@@ -119,8 +151,9 @@ Use `--install` again for a new scratch folder or stale grant.
 ## Release boundary
 
 The next test is a real Runner archive containing this nested helper. Verify
-both exports **after** re-signing, including team, sandbox, group, nested
-frameworks and the helper path. Repeat in an isolated standard Chrome profile
+both exports **after** re-signing, including team, sandbox, group, runtime
+inheritance, signed snapshot and the helper path. Review redistribution of
+the standalone Dart runtime. Repeat in an isolated standard Chrome profile
 with the intended extension installation method. This ran unpacked in
 [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/)
 with a custom user-data directory. See Chrome's
