@@ -286,7 +286,7 @@ process the agent launched.
    restarts. A restored page needs a fresh approval. The AuthPass prompt
    taking focus is expected and does not count as leaving; switching tabs
    does. Where a browser cannot show an unbroken lifetime, it gets no fill
-   (S1, S12). The injected function sets values with the native setter plus
+   (S12). The injected function sets values with the native setter plus
    `input`/`change` events, and drops its references. A TOTP code is submitted
    in the same step, before the tool returns, so that on a page that moves on
    it is gone before the agent's next screenshot. Submission is attempted,
@@ -375,10 +375,11 @@ directory. That is one reason for the sandbox precondition below.
 Off by default: a Preferences switch, "Allow AI agents to request fills",
 plus the per-database opt-in. Turning the switch on, and pairing each agent,
 shows the residual in plain words: an agent you pair can see the passwords it
-has AuthPass fill and send them elsewhere, and a password does not expire. The UI never says or implies that the agent
-cannot see a filled password; "trusted fill" is the design's name for who
-writes the value, not a promise about who reads it. Requests, including
-no-match probes, go to the audit log in design.md.
+has AuthPass fill and send them elsewhere, and a password does not expire.
+The UI never says or implies that the agent cannot see a filled password;
+"trusted fill" is the design's name for who writes the value, not a promise
+about who reads it. Requests, including no-match probes, go to the audit log
+in design.md.
 
 Standing grants are not in the first release. When they come, they follow
 design.md: TOTP only, created only in AuthPass's UI.
@@ -451,7 +452,7 @@ sites the owner has accounts at.
 | Steer the form to `GET`, or to another origin via the submit button | The effective submission must be an https `POST` to the document's own origin |
 | Serve its own login page on `localhost` | localhost and IP origins are refused |
 | Fill into a same-site frame the entry was not matched for | Each frame is matched on its own origin |
-| Click Approve via screen control | Approve needs Touch ID |
+| Click Approve via screen control | Approve needs Touch ID, the Watch or the approver phone (P22) |
 | Probe which accounts exist | **Weak in Mode A.** No list tool, one status for denial and no match, nothing on the page before approval, and tested timing. But the prompt taking focus tells an agent that sees the screen whether an entry matched. What remains is rate limits, deny-and-block, and the audit log showing the probes |
 | Prompt storm | One pending request, Deny by default, deny-and-block, feature off by default |
 | Social-engineer the prompt | No agent text in the prompt; punycode origins |
@@ -666,7 +667,8 @@ Those that concern Mode A:
   TOTP codes.
 - **S1** the macOS sandbox (the release entitlements have no app group yet),
   **S2** the agent sandbox, **S6** Chrome passkeys via macOS, **S10** the
-  exclusive handoff, and **S11** form methods in the wild.
+  exclusive handoff, **S11** login forms in the wild, **S12**
+  username-to-password chaining, and **S13** the approver phone.
 
 Settled since the first draft, as defaults proposed in design.md:
 

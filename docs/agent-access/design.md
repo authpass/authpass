@@ -553,8 +553,9 @@ Who produces each result, per tool:
 Wrong origin, no entry and denial stay indistinguishable, in result,
 timing and pending-slot behaviour; this is tested with two clients for one
 agent.
-- **Creating a login** (Mode A) answers `created` or `not_created` in the same
-  way; see [autofill-and-save.md](autofill-and-save.md).
+
+**Creating a login** (Mode A) answers `created` or `not_created` in the same
+way; see [autofill-and-save.md](autofill-and-save.md).
 
 ### Audit log
 
@@ -798,8 +799,9 @@ release, approved each time.
 
 ## Success criteria
 
-- An agent gets a login filled on a verified origin after one approval, and its
-  tool result holds no value and names no entry.
+- An agent gets a username and password filled on a verified origin after one
+  approval (a TOTP code takes a second one, P3), and its tool result holds no
+  value and names no entry.
 - A request whose origin does not match the entry fills nothing and shows no
   prompt.
 - A claimed-origin request always prompts, and the prompt says "not verified".
