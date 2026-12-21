@@ -79,7 +79,13 @@ class EntryViewModel implements Comparable<EntryViewModel> {
       group.breadcrumbs.map((e) => e.name.get()!).toList();
 
   String? _normalizeUrl() {
-    final url = entry.getString(websiteKey)?.getText()?.trim();
+    // Renaming a protected field to URL must never send the secret to the
+    // website icon service, even when it happens to look like a hostname.
+    final value = entry.getString(websiteKey);
+    if (value is ProtectedValue) {
+      return null;
+    }
+    final url = value?.getText()?.trim();
     if (url == null || url.isEmpty) {
       return null;
     }
@@ -1761,6 +1767,10 @@ class PasswordEntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final commonFields = Provider.of<CommonFields>(context);
+    final username = vm.entry.getString(commonFields.userName.key);
+    final displayUsername = username is ProtectedValue
+        ? nonNls('*') * 10
+        : username?.getText()?.nullIfBlank();
     final theme = Theme.of(context);
     final isDarkTheme = theme.brightness == Brightness.dark;
     final fgColor = isSelected
@@ -1815,11 +1825,7 @@ class PasswordEntryTile extends StatelessWidget {
                       color: fgColor ?? theme.textTheme.bodySmall!.color,
                     ),
                     child: Text.rich(
-                      _highlightFilterQuery(
-                            commonFields.userName
-                                .stringValue(vm.entry)
-                                ?.nullIfBlank(),
-                          ) ??
+                      _highlightFilterQuery(displayUsername) ??
                           TextSpan(text: loc.noUsername),
                       style: theme.textTheme.bodyLarge!.copyWith(
                         fontSize: 12,
