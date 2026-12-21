@@ -42,7 +42,6 @@ dependencies:
     path: ../deps/diac/diac_client
 
   synchronized: ^3.0.0
-  base32: ^2.1.1
   file_picker_writable: ^2.3.0
   json_annotation: ^4.9.0
   freezed_annotation: ^3.0.0
@@ -126,7 +125,8 @@ dependencies:
   uuid: ^4.3.3
   url_launcher: ^6.0.2
   font_awesome_flutter: ^11.0.0
-  otp: ^3.0.0-nullsafety.0
+  authpass_totp:
+    path: ../authpass_totp
   otpauth_migration: #^0.0.7
     git:
       url: https://github.com/authpass/otpauth_migration.git

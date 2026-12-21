@@ -21,14 +21,6 @@ extension StringValueExt on StringValue {
   bool isNullOrEmpty() => getText().isNullOrEmpty();
 }
 
-extension StringToInt on String {
-  int toInt() => int.parse(this);
-}
-
-extension ListOptGet<T> on List<T> {
-  T? optGet(int index) => length > index ? this[index] : null;
-}
-
 extension IterableNotEmpty<T> on Iterable<T> {
   Iterable<T>? takeIfNotEmpty() => isEmpty ? null : this;
 }

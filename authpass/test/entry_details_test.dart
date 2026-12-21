@@ -7,12 +7,14 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
-import 'package:authpass/utils/otpauth.dart';
+import 'package:authpass_totp/otpauth.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -586,6 +588,7 @@ void main() {
       WidgetTester tester, {
       Map<KdbxKey, StringValue> extra = const {},
       bool withPassword = true,
+      bool withShortcuts = false,
     }) async {
       tester.view.physicalSize = const Size(1000, 3000);
       tester.view.devicePixelRatio = 1;
@@ -607,6 +610,7 @@ void main() {
       }
       file.body.rootGroup.addEntry(entry);
       final kdbxBloc = _FakeKdbxBloc();
+      final host = _ScreenHost(entry: entry, kdbxBloc: kdbxBloc);
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -626,7 +630,9 @@ void main() {
               ],
               child: Form(
                 key: formKey,
-                child: _ScreenHost(entry: entry, kdbxBloc: kdbxBloc),
+                child: withShortcuts
+                    ? KeyboardHandler(systemWideShortcuts: false, child: host)
+                    : host,
               ),
             ),
           ),
@@ -634,6 +640,69 @@ void main() {
       );
       return entry;
     }
+
+    testWidgets('TOTP shortcut copies the updated standard code', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied =
+                (call.arguments as Map<Object?, Object?>)['text'] as String;
+          }
+          return null;
+        },
+      );
+      var now = DateTime.fromMillisecondsSinceEpoch(44999, isUtc: true);
+      await withClock(Clock(() => now), () async {
+        await pumpEntry(
+          tester,
+          withShortcuts: true,
+          extra: {
+            KdbxKey('OTPAuth'): ProtectedValue.fromString('MZXW6'),
+            KdbxKey('otp'): ProtectedValue.fromString(
+              'key=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&step=45&size=6',
+            ),
+          },
+        );
+        await tester.pump();
+        final standard = find.descendant(
+          of: fieldNamed('otp'),
+          matching: find.byType(OtpFieldEntryEditor),
+        );
+        final before = tester.widget<OtpFieldEntryEditor>(standard);
+        expect(before.otpCode, '755224');
+        expect(before.period, 45);
+        expect(before.elapsed, 44);
+        now = now.add(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        final after = tester.widget<OtpFieldEntryEditor>(standard);
+        expect(after.otpCode, '287082');
+        expect(after.elapsed, 0);
+        Actions.invoke(tester.element(standard), CopyTotpIntent());
+        await tester.pump();
+        expect(copied, '287082');
+      });
+    });
+
+    testWidgets('malformed TOTP displays a localized error without input', (
+      tester,
+    ) async {
+      await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('otp'): ProtectedValue.fromString('key=MZXW6&step=PRIVATE'),
+        },
+      );
+      final loc = AppLocalizationsEn();
+      expect(
+        find.text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody)),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PRIVATE'), findsNothing);
+    });
 
     Future<KdbxEntry> pumpDetails(WidgetTester tester) async {
       final entry = await pumpEntry(tester);

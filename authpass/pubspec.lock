@@ -137,6 +137,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  authpass_totp:
+    dependency: "direct main"
+    description:
+      path: "../authpass_totp"
+      relative: true
+    source: path
+    version: "1.0.0"
   autofill_service:
     dependency: "direct main"
     description:
@@ -160,7 +167,7 @@ packages:
     source: hosted
     version: "4.0.1"
   base32:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: base32
       sha256: "37548444aaee8bd5e91db442ce69ee3a79d3652ed47c1fa7568aa3bb9af0aea5"
@@ -1484,7 +1491,7 @@ packages:
     source: hosted
     version: "2.0.0+3"
   otp:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: otp
       sha256: "05116569cb0a9871323200d4675aeb4e939d2340c46ccbefb873133d3171464b"
