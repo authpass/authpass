@@ -384,19 +384,25 @@ the page no secret to read: the agent's browser receives a signature over one
 challenge from that site. What the agent ends up with is the logged-in
 session, as with any login method.
 
-- The agent asks first, through the fill tool with `passkey` as the field. The
-  entry must match the exact host. That makes the tab an agent tab, and the
-  request goes through the normal Mode A prompt, naming the agent, with
-  Touch ID.
-- The tool answers `armed`, not `filled`: nothing has been signed yet
-  (design.md, *What the agent is told*).
-- The approval then answers **one** `navigator.credentials.get` from that
-  tab's top-level document at the approved origin, within 60 seconds. The
-  agent triggers it by pressing the site's own "sign in with a passkey"
-  button. A conditional (`mediation: "conditional"`) call does not use it up.
-- A passkey request from an agent tab without such an approval is passed on
-  to the browser, which shows its own dialog.
-- The audit log records the approval and the signature as two linked lines.
+- **The agent announces itself; you approve when the site asks** (decided
+  2026-12-21, after review). The agent first calls the fill tool with
+  `passkey` as the field. That approves nothing: it only marks the tab as
+  this agent's for passkeys at that origin, and makes it an agent tab. The
+  tool answers `ready`, meaning no approval yet (design.md, *What the agent
+  is told*).
+- The agent then presses the site's own "sign in with a passkey" button.
+  When the site's `navigator.credentials.get` arrives from that tab's
+  top-level document at the marked origin, the normal Mode A prompt appears
+  at that moment, naming the agent, with Touch ID. The entry must match the
+  exact host. Each call gets its own prompt; nothing is approved ahead of
+  time, so there is no window for a later call to use.
+- The mark ends when the tab leaves the origin, after two minutes, or after
+  one signature. A conditional (`mediation: "conditional"`) call does not
+  prompt and is passed on to the browser.
+- A passkey request from an agent tab that is not marked is passed on to the
+  browser, which shows its own dialog.
+- The audit log records each prompt and its outcome as one line, linked to
+  the mark.
 - Creating a passkey for an agent is not offered: it would need the create
   flow's rules first, and a passkey the agent registers is one it can use
   again only through AuthPass anyway.
@@ -405,10 +411,11 @@ Two residuals, stated in the prompt and next to P19:
 
 - **A passkey also confirms actions.** Sites ask for the passkey again before
   sensitive steps (GitHub's "sudo mode", payment or security changes), and
-  AuthPass cannot tell that call from a login. An agent that is already
-  signed in could use the one approved signature for such a step. The prompt
-  says so: "Let *agent* use your passkey on *origin* once, for whatever the
-  site asks it to confirm: a sign-in, or a payment or security change."
+  AuthPass cannot tell that call from a login. Because the prompt appears
+  when the site asks, it arrives at the moment of that step, but it cannot
+  say which step it is. The prompt says so: "Let *agent* use your passkey on
+  *origin* once, for whatever the site asks it to confirm: a sign-in, or a
+  payment or security change."
 - **The challenge comes from the page.** An agent that can script the page can
   call the replaced function itself with a challenge an attacker fetched for
   the attacker's own sign-in, and hand the signature out. That gives the
@@ -463,8 +470,8 @@ kind of write undermines the origin binding itself.
 | A subdomain asking for its parent's passkey | Allowed by WebAuthn, so the prompt shows the full origin and the relying party; the agent path also needs an exact-host entry |
 | A page raising AuthPass prompts, or probing for accounts without a gesture | Nothing happens without a user gesture; the extension's own chooser comes before any AuthPass window; uniform `NotAllowedError`; rate-limited per origin |
 | A page replacing an existing passkey through create | Never writes into an entry that already holds a passkey; `excludeCredentials` answered only after you confirm |
-| An agent using a passkey without approval | In an agent tab, only an approved request answers one passkey call; anything else goes to the browser's own dialog |
-| An agent using its one approved passkey signature to confirm a payment or security change | **Residual**: AuthPass cannot tell a step-up call from a login. The prompt says the signature confirms whatever the site asks |
+| An agent using a passkey without approval | Every passkey call in a marked agent tab gets its own prompt with Touch ID; nothing is approved ahead of time; calls in unmarked tabs go to the browser's own dialog |
+| An agent using a passkey prompt to confirm a payment or security change | **Residual**: AuthPass cannot tell a step-up call from a login. The prompt says the signature confirms whatever the site asks |
 | An agent passing an attacker's challenge to the replaced function and handing out the signature | **Residual**, inherent to WebAuthn: one login for the attacker, not a reusable secret |
 
 ## Not covered yet

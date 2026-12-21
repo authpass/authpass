@@ -147,8 +147,9 @@ handoff that a third-party password manager can request, so the residual in
   Passkeys stay in OS credential-provider flows and the browser extension's
   WebAuthn path (see Mode A). The one link, proposed in
   [autofill-and-save.md](autofill-and-save.md) (*Passkeys in Chrome*), is that
-  the fill tool can ask for a `passkey`, which arms the extension to answer
-  one WebAuthn call on the page; the agent receives no credential.
+  the fill tool can ask for a `passkey`, which marks the tab as the agent's;
+  the prompt appears when the site's WebAuthn call arrives, and the agent
+  receives no credential.
 - A protocol specific to one agent product.
 
 ## Shared policy core
@@ -422,7 +423,8 @@ code:         only with status released (direct release, P21)
 The result names no entry, title or username. `released` means the code was
 handed to the agent to enter itself; AuthPass filled nothing. If passkeys for
 agents are adopted (autofill-and-save.md), a `passkey` request answers
-`armed`: approved, with nothing signed yet.
+`ready`: the tab is marked, nothing is approved yet, and the prompt comes
+when the site asks for the passkey.
 
 **`filled` means filled and, for a TOTP code, submitted.** Neither AuthPass nor
 the fill channel knows whether the site accepted it. The agent has to read the
@@ -499,14 +501,32 @@ server cannot be erased that way:
 - Append-only: the API can add lines and list them, never edit or delete
   them. The server rejects a sequence number per device that repeats or
   skips, so a missing line shows, and keeps each device's highest sequence
-  number even after the 90-day cleanup. Only account deletion, which needs an
-  emailed confirmation link, removes them early; a stolen login token cannot.
+  number even after the 90-day cleanup. A stolen login token cannot remove
+  lines. Two things can, both confirmed through a link emailed to the
+  account:
+  - deleting the account;
+  - **deleting your cloud log** from AuthPass's settings, after fresh
+    biometrics. The server keeps a marker that you deleted it and when, so
+    the deletion itself shows. The emailed link is what stops a stolen token
+    from doing this, since the server cannot check biometrics.
 - **Sent before the release.** The line for a request goes to the server
   before the value is filled or handed over, so an escaped agent cannot edit
   it locally first. Offline, it is queued and sent later, marked as late.
-- End-to-end encrypted, with a key kept in the KDBX file's custom data: every
-  device that opens the database can read the log, the server cannot.
-  Encryption is authenticated, with the device and sequence number bound in,
+- **End-to-end encrypted with one log key per AuthPass Cloud account.**
+  AuthPass creates it once and keeps a copy, with its key id, in the custom
+  data of every database you opt in to agent access. So:
+  - there is one log per account, not one per database, and lines that
+    belong to no database (pairing, refusals, no-match answers) use the same
+    key;
+  - with two opted-in databases, either one unlocks the log;
+  - a device can read the log when it is signed in to the account and has any
+    opted-in database open; the server never can;
+  - a database shared with someone who uses another account carries one key
+    per account, by account id. A co-owner can read your key from the file
+    but cannot list your lines without your account;
+  - lines carry the agent's name inside the encryption, so other devices show
+    the name in the log view; the policy store itself stays per device (P6).
+- Encryption is authenticated, with the device and sequence number bound in,
   so a line appended with a stolen token, or an old line replayed under a new
   sequence number, fails to decrypt and shows as tampered. Each line names
   its key id, and old keys are kept, so changing the key does not make
@@ -530,7 +550,7 @@ accounts at.
 | Threat | Mode | Defence | Residual |
 |---|---|---|---|
 | Prompt-injected agent asks for a fill on the wrong site | A, B verified | Match on the verified origin; a lookalike matches nothing, so there is no prompt | — |
-| A hijacked agent uses the codes of a workflow approval to confirm a payment or security change | A, B verified (phase 4) | Started on purpose, a counted number of codes, 15 minutes, a notification with Stop for each code, same gates as standing grants (P18) | Up to the remaining count of confirmed actions on that account. The sheet says so |
+| A hijacked agent uses the codes of a workflow approval to confirm a payment or security change | A, B verified (phase 4) | Started on purpose, at most 5 codes (3 by default), 15 minutes, bound to the tab in Mode A, a notification with Stop for each code, same gates as standing grants (P18) | Up to the remaining count of confirmed actions on that account. The sheet says so |
 | A code handed to the agent leaks from its transcript, or a prompt-injected agent passes it to a phishing page | B direct | Per agent, entry and exact origin, off by default, approved every time, TOTP only, one code per time step, rate limits, marked in the audit log | The code is usable by whoever holds it until it expires (30 to 90 s), for any action on the account. The attacker also needs the password, unless the agent got it through the same chat. You decide per entry whether that is acceptable (P21) |
 | The agent's identity key is stolen from a platform that let the model hold it | B direct | None AuthPass can check: agents carry no certificate | Requests under your trusted agent name, at a time you expect one. The platform requirements are its promise (mode-b-remote-totp.md, *Direct release*) |
 | Prompt-injected agent asks for a fill on the wrong site, with a claimed origin | B claimed | Approval every time, prompt says "not verified", no standing grants | You approve while the agent is on a phishing page, which relays the code to the real site in real time. This is why claimed origins never get standing grants |
@@ -659,7 +679,10 @@ decision.
   without seeing the page.
 - **P5. Audit log. Decided 2026-12-21: persisted locally as a hash chain, with
   an optional append-only, end-to-end encrypted copy on AuthPass Cloud tied to
-  the user's account** (see *Audit log*). Not in the KDBX file: it would grow
+  the user's account** (see *Audit log*). Revised the same day after review:
+  one log key per account, kept in every opted-in database, rather than one
+  key per database; and you can delete your own cloud log, confirmed by an
+  emailed link. Not in the KDBX file: it would grow
   the file, conflict when two devices write at once, lose lines when an older
   copy is restored, and sit in the file the agent's fills work on.
 - **P6. Policy storage. Decided 2026-12-21: app data per device**, never the
@@ -791,7 +814,8 @@ decision.
   people to approve without reading. Instead:
   - **Started on purpose**, not a button on every prompt: an "Approve several
     codes…" choice in a secondary menu of the prompt opens a sheet that asks
-    only **how many codes** (up to 10), confirmed with biometrics (Touch ID
+    only **how many codes**: 3 by default, at most 5 for now (revised the
+    same day after review, from up to 10), confirmed with biometrics (Touch ID
     on the Mac, the phone's biometrics in Mode B or under P22). The
     system's biometric prompt itself names the count, the agent and the
     origin, so a number an agent changed on screen while you reached for the
@@ -802,8 +826,10 @@ decision.
     far more codes than the task needs. The approval also ends on its own
     after a fixed 15 minutes, so unused codes do not stay usable all day.
   - One agent, one entry, one exact origin; verified origins only (Mode A or
-    a certified fill channel). Direct release stays approved every time
-    (P21), since each code would enter the transcript.
+    a certified fill channel). In Mode A it is also bound to the tab, and
+    ends as soon as that tab leaves the origin; in Mode B, to the fill
+    channel. Direct release stays approved every time (P21), since each code
+    would enter the transcript.
   - Each code used shows a notification with a counter ("3 of 5 used") and a
     Stop button. It also ends when the app locks, or on any revocation.
   - The sheet says: "During this time the agent can use these codes for any
