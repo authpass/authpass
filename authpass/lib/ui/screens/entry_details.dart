@@ -1729,16 +1729,10 @@ class _EntryFieldState extends State<EntryField>
       context,
       listen: false,
     ).store.load();
-    final characterSets = CharacterSet.characterSetFromIds(
-      appData.passwordGeneratorCharacterSets,
-    );
-    if (characterSets.isEmpty) {
-      characterSets.addAll([CharacterSet.alphaNumeric, CharacterSet.numeric]);
-    }
     final length = appData.passwordGeneratorLength ?? 16;
     _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
-        CharacterSetCollection(characterSets.toList()),
+        CharacterSet.forQuickGeneration(appData.passwordGeneratorCharacterSets),
         length,
       ),
     );
