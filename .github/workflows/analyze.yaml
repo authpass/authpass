@@ -27,6 +27,13 @@ jobs:
           ~/deps/flutter/bin/dart format --output=none --set-exit-if-changed lib test
           ~/deps/flutter/bin/dart analyze --fatal-infos
           ~/deps/flutter/bin/dart test
+      - name: Check autofill_shared
+        working-directory: autofill_shared
+        run: |
+          ~/deps/flutter/bin/dart pub get --enforce-lockfile
+          ~/deps/flutter/bin/dart format --output=none --set-exit-if-changed lib test
+          ~/deps/flutter/bin/dart analyze --fatal-infos
+          ~/deps/flutter/bin/dart test
       - run: |
           cd authpass
           ~/deps/flutter/bin/flutter pub get
