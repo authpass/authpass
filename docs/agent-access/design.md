@@ -142,8 +142,12 @@ handoff that a third-party password manager can request, so the residual in
 - Creating, changing or extending a grant through MCP or any agent-facing API.
 - Letting an agent change an existing entry. It may only create new ones,
   each approved ([autofill-and-save.md](autofill-and-save.md)).
-- Passkeys. They stay in OS credential-provider flows and the browser
-  extension's WebAuthn path (see Mode A), not this API.
+- Handing a passkey, or a signature from one, to the agent through this API.
+  Passkeys stay in OS credential-provider flows and the browser extension's
+  WebAuthn path (see Mode A). The one link, proposed in
+  [autofill-and-save.md](autofill-and-save.md) (*Passkeys in Chrome*), is that
+  the fill tool can ask for a `passkey`, which arms the extension to answer
+  one WebAuthn call on the page; the agent receives no credential.
 - A protocol specific to one agent product.
 
 ## Shared policy core
@@ -412,7 +416,9 @@ code:         only with status released (direct release, P21)
 ```
 
 The result names no entry, title or username. `released` means the code was
-handed to the agent to enter itself; AuthPass filled nothing.
+handed to the agent to enter itself; AuthPass filled nothing. If passkeys for
+agents are adopted (autofill-and-save.md), a `passkey` request answers
+`armed`: approved, with nothing signed yet.
 
 **`filled` means filled and, for a TOTP code, submitted.** Neither AuthPass nor
 the fill channel knows whether the site accepted it. The agent has to read the

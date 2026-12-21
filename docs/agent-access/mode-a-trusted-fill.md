@@ -140,7 +140,8 @@ and the browser hands the request to an authenticator. There are two routes:
    passkey API at all. The cost is that the extension must do the check the
    browser normally does: it validates the relying-party id against the
    browser-reported origin itself, a check that is security-critical and
-   easy to get wrong.
+   easy to get wrong. The details, and passkeys for agents, are in
+   [autofill-and-save.md](autofill-and-save.md) (*Passkeys in Chrome*).
 
 **The same socket can serve macOS autofill.** The autofill plan names IPC to
 the running app as an optional fast path for its phase 5 macOS extension. The

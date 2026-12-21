@@ -298,63 +298,146 @@ same, and nearly everything it needs is already in this plan.
 4. If you choose another passkey instead (your phone, a security key,
    Chrome's own), the call goes on to the browser's own implementation.
 
-Spike S14 compares this with Chrome's `webAuthenticationProxy` extension API,
-which is meant for remote-desktop tools.
+Whether step 1 still works reliably in current Chrome is the first thing to
+prove (spike S14): other managers report interception failing in recent
+Chrome versions, and one installs a guard that rejects a later replacement.
+Chrome's `webAuthenticationProxy` extension API is **not** an alternative. It
+is meant for remote-desktop tools, its requests carry no tab, frame or
+caller origin (so the origin binding below would be impossible), only one
+extension can attach, and while one is attached Chrome's own passkey
+handling is suspended, so step 4 could not work.
 
-**Origin.** A passkey is bound to a site, and here the binding is AuthPass's
-job, not the browser's. The app builds the signed client data
-(`clientDataJSON`) from the origin Chrome reports for the sending document
-(`MessageSender.origin`, as in Mode A), never from anything the page sends,
-and refuses a relying-party id that is not that origin's host or a
-registrable suffix of it, as WebAuthn requires. A phishing page therefore
-gets nothing it could replay at the real site. Top-level documents only in
-v1, like fills; passkey calls inside frames are passed on to the browser.
+**Phase.** Passkeys are their own phase, after saving (P16): using them needs
+the Touch ID prompt and the authenticator core, and creating them is a write.
+Spikes S14 and S15 run first. If Chrome on macOS already reaches AuthPass
+through the system's passkey providers (S15), people get passkeys in Chrome
+from the macOS AutoFill extension with no interception at all, and the
+extension path is needed only for agents and for Windows and Linux.
 
-**Using a passkey (people).** Part of human autofill, the first extension
-phase (P16). The prompt names the site and the account; Touch ID is the
-passkey's user verification, so AuthPass sets the "user verified" flag only
-after it. Several passkeys for one site get a picker. The browser's
-autofill-style passkey offer (`mediation: "conditional"`) is left out of v1,
-as the KeePass-family apps did.
+**Origin and matching.** A passkey is bound to a site, and here the binding
+is AuthPass's job, not the browser's.
+
+- The app builds the signed client data (`clientDataJSON`) from the origin
+  Chrome reports for the sending document (`MessageSender.origin`, as in
+  Mode A), never from anything the page sends: fields in the order WebAuthn
+  fixes (type, challenge, origin, crossOrigin), `crossOrigin: false` and no
+  `topOrigin`, since only top-level documents are served.
+- The relying-party id must be that origin's host or a registrable suffix of
+  it, which needs the public-suffix list the matcher's registrable-domain rule
+  already depends on. Anything else, including sites that rely on Related
+  Origin Requests (`/.well-known/webauthn`), is passed on to the browser
+  rather than refused, so those sites keep working.
+- Credentials are looked up by the stored relying party
+  (`KPEX_PASSKEY_RELYING_PARTY`) equal to the requested id, and by credential
+  id, never by the entry's url or by credential id alone.
+- WebAuthn lets `docs.example.com` ask for the `example.com` passkey. The
+  prompt therefore shows the full origin, and the relying party too when they
+  differ. On the agent path the entry must also match the exact host, as
+  Mode A fills do.
+- A phishing page gets nothing it could replay at the real site. Top-level
+  documents only in v1, like fills; passkey calls inside frames are passed on
+  to the browser.
+
+**Only after you act.** No AuthPass window opens because a page called
+WebAuthn:
+
+- the extension acts only on a call made with a user gesture (transient user
+  activation, read in the content script, not from the page);
+- it first shows its own small chooser in the page ("Use AuthPass" or
+  "another passkey"), and only choosing AuthPass brings up the AuthPass
+  prompt. The chooser also routes step 4;
+- every refusal is `NotAllowedError` on the same schedule, and prompts are
+  rate-limited per origin.
+
+What a page can still observe is the residual a browser's own dialog has: once
+you act, a site can learn whether this browser holds a passkey for one of its
+accounts (through `allowCredentials`). It cannot do that without a gesture.
+
+**Using a passkey (people).** The prompt names the site and the account;
+Touch ID is the passkey's user verification, so AuthPass sets the "user
+verified" flag only after it. Several passkeys for one site get a picker. The
+browser's autofill-style passkey offer (`mediation: "conditional"`) is left
+out of v1, as the KeePass-family apps did: such calls go to the browser.
 
 **Creating a passkey** is a write, so it follows *Saving back from Chrome*:
 Touch ID for every save, never in an agent tab, never adding a url to an
-existing entry. It is added to the entry for this exact origin and username
-if there is one, otherwise saved as a new entry. Credentials the site lists
-as already registered (`excludeCredentials`) are honoured.
+existing entry.
+
+- It **never writes into an entry that already holds a passkey**: the
+  `KPEX_PASSKEY_*` fields hold one, and a page that leaves out
+  `excludeCredentials` could otherwise replace your key and lock you out. It
+  goes into the matching entry for this exact origin and username only if
+  that entry has no passkey, otherwise into a new entry.
+- The account name and display name come from the page, so the rules of
+  *Text the page chose* apply.
+- When the site lists a credential AuthPass holds as already registered
+  (`excludeCredentials`), AuthPass answers `InvalidStateError` only after you
+  confirm in the prompt, as WebAuthn requires, and `NotAllowedError`
+  otherwise; an immediate answer would let a site test which accounts are in
+  the vault.
 
 **Passkeys for agents.** This is where passkeys help most. With a password,
 the residual that remains (design.md, P19) is that an agent can read what was
 filled and send it elsewhere, and a password does not expire. A passkey gives
-the page nothing to read: the agent's browser receives a signature over one
-challenge from that site, usable once and only there. What the agent ends up
-with is the logged-in session, as with any login method.
+the page no secret to read: the agent's browser receives a signature over one
+challenge from that site. What the agent ends up with is the logged-in
+session, as with any login method.
 
-- The agent asks first, through the fill tool with `passkey` as the field.
-  That makes the tab an agent tab, and the request goes through the normal
-  Mode A prompt, naming the agent, with Touch ID.
+- The agent asks first, through the fill tool with `passkey` as the field. The
+  entry must match the exact host. That makes the tab an agent tab, and the
+  request goes through the normal Mode A prompt, naming the agent, with
+  Touch ID.
+- The tool answers `armed`, not `filled`: nothing has been signed yet
+  (design.md, *What the agent is told*).
 - The approval then answers **one** `navigator.credentials.get` from that
   tab's top-level document at the approved origin, within 60 seconds. The
   agent triggers it by pressing the site's own "sign in with a passkey"
-  button.
+  button. A conditional (`mediation: "conditional"`) call does not use it up.
 - A passkey request from an agent tab without such an approval is passed on
   to the browser, which shows its own dialog.
+- The audit log records the approval and the signature as two linked lines.
 - Creating a passkey for an agent is not offered: it would need the create
   flow's rules first, and a passkey the agent registers is one it can use
   again only through AuthPass anyway.
 
+Two residuals, stated in the prompt and next to P19:
+
+- **A passkey also confirms actions.** Sites ask for the passkey again before
+  sensitive steps (GitHub's "sudo mode", payment or security changes), and
+  AuthPass cannot tell that call from a login. An agent that is already
+  signed in could use the one approved signature for such a step. The prompt
+  says so: "Let *agent* use your passkey on *origin* once, for whatever the
+  site asks it to confirm: a sign-in, or a payment or security change."
+- **The challenge comes from the page.** An agent that can script the page can
+  call the replaced function itself with a challenge an attacker fetched for
+  the attacker's own sign-in, and hand the signature out. That gives the
+  attacker one login, not a reusable secret. No client can prevent it; it is
+  inherent to WebAuthn. Passkeys remain better than passwords here, but "the
+  agent gets nothing" would overstate it.
+
 **What is hard:**
 
 - Page script sees the replaced functions and can call them. That is the
-  page's own passkey call, still origin-checked and prompted. A page that
-  keeps the original functions simply uses the browser's own passkeys.
-- Other password-manager extensions replace the same functions; which one
-  wins depends on load order.
+  page's own passkey call, still origin-checked, gesture-gated and prompted. A
+  page that keeps the original functions simply uses the browser's own
+  passkeys.
+- Other password-manager extensions replace the same functions, and at least
+  one guards against being replaced: the loser may fail with
+  `NotAllowedError` rather than just not being used (S14).
+- Passing as a real passkey provider takes more than signing: answering
+  `isUserVerifyingPlatformAuthenticatorAvailable` with true (sites hide
+  passkey buttons otherwise), returning an object that behaves as a
+  `PublicKeyCredential` (`toJSON`, `getTransports`), constant backup flags,
+  and an AAGUID. Spike S16.
 - Site compatibility has a long tail: one KeePass-family app spent about a
   year on site-specific fixes. Spike S16.
-- If Chrome on macOS passes passkey requests to the system's credential
-  providers, the macOS AutoFill extension from plan.md would cover passkeys in
-  Chrome without the browser extension. Spike S15 decides which to build first.
+- Interception needs a content script on every site in the human profiles, a
+  larger Chrome Web Store review surface than fills on request (P8).
+- If S15 finds that Chrome reaches the system's passkey providers, the
+  system's sheet is a second route to AuthPass passkeys in the agent's Chrome
+  profile, with a prompt that does not name the agent. The system does not
+  say which Chrome profile asks, so this stays a residual unless S15 finds a
+  way to tell them apart.
 
 ## Writes: what is new in the threat model
 
@@ -375,9 +458,13 @@ kind of write undermines the origin binding itself.
 | An agent-made password the site rejected | The entry is tagged unconfirmed; you can see and delete it (P13) |
 | A human-fill path used by an agent | No injected menu; agent tabs get the agent path; OS-level control remains (P14, S7, S9) |
 | A staged edit from the iOS or macOS extension merging silently | P17: staged edits to existing entries are shown as a diff at merge |
-| A page asking for a passkey that belongs to another site | The relying-party id is checked against the origin Chrome reports, and the client data is built from that origin, never from the page |
-| A page spamming passkey prompts | Prompts only for a top-level document, per tab and rate-limited, like save offers |
+| A page asking for a passkey that belongs to another site | The relying-party id is checked against the origin Chrome reports, credentials are looked up by stored relying party, and the client data is built from that origin, never from the page |
+| A subdomain asking for its parent's passkey | Allowed by WebAuthn, so the prompt shows the full origin and the relying party; the agent path also needs an exact-host entry |
+| A page raising AuthPass prompts, or probing for accounts without a gesture | Nothing happens without a user gesture; the extension's own chooser comes before any AuthPass window; uniform `NotAllowedError`; rate-limited per origin |
+| A page replacing an existing passkey through create | Never writes into an entry that already holds a passkey; `excludeCredentials` answered only after you confirm |
 | An agent using a passkey without approval | In an agent tab, only an approved request answers one passkey call; anything else goes to the browser's own dialog |
+| An agent using its one approved passkey signature to confirm a payment or security change | **Residual**: AuthPass cannot tell a step-up call from a login. The prompt says the signature confirms whatever the site asks |
+| An agent passing an attacker's challenge to the replaced function and handing out the signature | **Residual**, inherent to WebAuthn: one login for the attacker, not a reusable secret |
 
 ## Not covered yet
 
@@ -439,16 +526,23 @@ not yet design:
   document, so the service worker can check who is asking. A real popup can
   still be clicked through desktop control, so this does not replace
   authorization.
-- **S14. Passkey interception**: replacing `navigator.credentials` in the
-  page's main world, as KeePassXC-Browser does, against Chrome's
-  `webAuthenticationProxy` API. Can a password manager on the Chrome Web Store
-  use the proxy API at all, and how does either coexist with other extensions
-  and with Chrome's own passkey dialog?
+- **S14. Passkey interception**, before anything is built on it: does a
+  `world: "MAIN"`, `document_start` replacement of `navigator.credentials`
+  still win in current Chrome, alone and beside other password managers'
+  extensions? KeePassXC-Browser injects with a script tag instead; another
+  manager's extension guards against later replacement, and Bitwarden's
+  tracker reports interception failing in recent Chrome versions (issues
+  20743, 20973). Can the content script read the gesture (transient user
+  activation) reliably? Chrome's `webAuthenticationProxy` is ruled out
+  (*Passkeys in Chrome*).
 - **S15. Chrome on macOS and system passkey providers** (the same question
   as S6 in design.md, with the test in mode-a-trusted-fill.md): does current
   Chrome on macOS pass passkey requests to third-party credential providers
   through the system? If so, the macOS AutoFill extension covers passkeys in
   Chrome, and the browser extension's passkey support can wait.
 - **S16. Passkey site compatibility**: a test list of real sites, covering
-  sign-in and registration, `excludeCredentials`, and sites that call WebAuthn
-  from a frame.
+  sign-in and registration, `excludeCredentials`, sites that call WebAuthn
+  from a frame or rely on Related Origin Requests, and what makes a site
+  accept the result as a platform passkey
+  (`isUserVerifyingPlatformAuthenticatorAvailable`, `PublicKeyCredential`
+  behaviour, backup flags, AAGUID).
