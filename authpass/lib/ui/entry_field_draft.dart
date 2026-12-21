@@ -51,6 +51,18 @@ class EntryFieldDraft {
     setString(to, value);
   }
 
+  static bool _sameValue(StringValue? live, StringValue? original) {
+    if (identical(live, original)) {
+      return true;
+    }
+    // ProtectedValue equality decodes both values as UTF-8. A damaged
+    // field must still participate in reload and conflict detection.
+    if (live is ProtectedValue && original is ProtectedValue) {
+      return listEquals(live.binaryValue, original.binaryValue);
+    }
+    return live == original;
+  }
+
   Iterable<KdbxKey> _externalChanges(Set<KdbxKey> liveKeys) sync* {
     final originalKeys = _original.keys.toSet();
     for (final key in liveKeys.union(originalKeys)) {
@@ -58,7 +70,7 @@ class EntryFieldDraft {
       final live = _entry.getString(key);
       final original = _original[key];
       if (liveKeys.lookup(key)?.key != originalKeys.lookup(key)?.key ||
-          (!identical(live, original) && live != original)) {
+          !_sameValue(live, original)) {
         yield key;
       }
     }
@@ -97,6 +109,16 @@ class EntryFieldDraft {
           oldKey.key != change.key.key &&
           change.value != null) {
         _entry.renameKey(oldKey, change.key);
+      }
+      // setString compares two protected values as text before writing.
+      // Only remove an unreadable old value when explicitly replacing it.
+      final previous = _entry.getString(change.key);
+      if (previous is ProtectedValue && change.value is ProtectedValue) {
+        try {
+          previous.getText();
+        } on FormatException {
+          _entry.removeString(change.key);
+        }
       }
       _entry.setString(change.key, change.value);
       _original.remove(change.key);

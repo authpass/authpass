@@ -870,12 +870,10 @@ Mode-specific detail is in each mode's doc.
    - the popup, the shortcut, matching for people, the setup flow;
    - clearing copied passwords from the clipboard, which AuthPass does not
      do today (issue #215);
-   - **first, on its own**: moving TOTP generation out of
-     `ui/screens/entry_details.dart` (`OTP.generateTOTPCodeString` in
-     widget state) into a shared, tested utility. It is useful without the
-     extension (Android AutoFill TOTP, issue #85, and Steam codes, #246,
-     belong there too), and it touches the screen every other feature
-     uses, so it lands separately.
+   - **first, on its own**, TOTP generation has moved from
+     `ui/screens/entry_details.dart` into the tested Dart package
+     `authpass_totp/`. Android AutoFill TOTP (issue #85) and Steam codes
+     (#246) remain separate work.
 2. **Agent fills (Mode A), then saving**, on the same extension:
    - the shared core: agent identities and pairing, per-database opt-in,
      policy store and stricter matching, approval prompt, the local
