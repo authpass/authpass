@@ -10,16 +10,23 @@ import 'credential_matcher.dart';
 /// A missing or malformed origin matches nothing.
 ///
 /// Both sides require an explicit HTTPS scheme and a dotted ASCII hostname
-/// without a trailing dot. Internationalized names (including punycode),
-/// IP literals, localhost and its subdomains, userinfo and noncanonical ports
-/// are rejected.
+/// without a trailing dot. Punycode requires an explicit IDNA validator.
+/// Raw Unicode hosts, IP literals, localhost and its subdomains, userinfo
+/// and noncanonical ports are rejected.
 ///
 /// [CredentialMatcher] ranks suggestions for people. Its host normalization
 /// loses the scheme, port and leading www label, all significant here.
 @NonNls
 final class ExactOriginMatcher {
-  ExactOriginMatcher({required String? frameOrigin})
-    : _frameOrigin = _originOf(frameOrigin, frame: true);
+  /// If any label starts with `xn--`, [idnaValidator] receives the entire
+  /// lowercase ASCII hostname once. Return true only if IDNA validation
+  /// succeeds and the canonical ASCII result equals the input. Decoding
+  /// punycode alone is insufficient. A missing, rejecting or throwing
+  /// validator makes the frame ineligible.
+  ExactOriginMatcher({
+    required String? frameOrigin,
+    bool Function(String asciiHost)? idnaValidator,
+  }) : _frameOrigin = _validateFrame(frameOrigin, idnaValidator);
 
   final String? _frameOrigin;
 
@@ -31,7 +38,7 @@ final class ExactOriginMatcher {
   /// participate in the comparison. An omitted port means 443 on either side.
   bool matchesUrl(String? storedUrl) =>
       _frameOrigin != null &&
-      _frameOrigin == _originOf(storedUrl, frame: false);
+      _frameOrigin == _parse(storedUrl, frame: false)?.origin;
 
   // Check the raw authority before Uri can normalize away an empty port,
   // empty userinfo or escapes. Only canonical decimal ports 1..65535 qualify.
@@ -43,12 +50,29 @@ final class ExactOriginMatcher {
   static final _invalidUrl = RegExp(r'[\s\x00-\x1f\x7f\\]|%(?![0-9a-fA-F]{2})');
   static final _numericLabel = RegExp(r'^(?:[0-9]+|0x[0-9a-f]*)$');
 
-  // Uri accepts labels such as xn--a that browsers reject. Decoding punycode
-  // alone cannot validate IDNs. Exclude them until we have UTS #46 validation.
-  static bool _validLabel(String label) =>
-      !label.startsWith('xn--') && _label.hasMatch(label);
+  static String? _validateFrame(
+    String? value,
+    bool Function(String)? idnaValidator,
+  ) {
+    final uri = _parse(value, frame: true);
+    if (uri == null) {
+      return null;
+    }
+    // Every matching stored URL must have this exact host. Validate it once
+    // without passing any vault data to the caller's validator.
+    if (uri.host.split('.').any((label) => label.startsWith('xn--'))) {
+      try {
+        if (idnaValidator?.call(uri.host) != true) {
+          return null;
+        }
+      } catch (_) {
+        return null;
+      }
+    }
+    return uri.origin;
+  }
 
-  static String? _originOf(String? value, {required bool frame}) {
+  static Uri? _parse(String? value, {required bool frame}) {
     if (value == null) {
       return null;
     }
@@ -69,9 +93,9 @@ final class ExactOriginMatcher {
     if (labels.length < 2 ||
         labels.last == 'localhost' ||
         _numericLabel.hasMatch(labels.last) ||
-        !labels.every(_validLabel)) {
+        !labels.every(_label.hasMatch)) {
       return null;
     }
-    return uri.origin;
+    return uri;
   }
 }

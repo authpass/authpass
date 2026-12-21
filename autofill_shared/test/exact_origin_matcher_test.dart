@@ -37,21 +37,86 @@ void main() {
     expect(matches('https://xn-example.com', 'https://xn-example.com'), isTrue);
   });
 
-  test('rejects IDN labels until browser-compatible validation is available', () {
+  test('rejects IDNs by default, including valid punycode', () {
     for (final host in [
-      // Uri accepts these as DNS labels, but the WHATWG URL parser rejects them.
       'xn--a.example',
       'xn--0.example',
       'xn--zzzzzz.example',
       'login.XN--abc.example',
       'example.xn--a',
-      // Valid IDNs are also outside the supported set.
       'xn--bcher-kva.example',
       'bücher.example',
     ]) {
       final origin = 'https://$host';
       expect(matches(origin, '$origin/login'), isFalse, reason: host);
     }
+  });
+
+  group('optional IDNA validation', () {
+    const host = 'login.xn--bcher-kva.example';
+    const origin = 'https://$host';
+
+    test('validates the full frame host once and preserves exact origin', () {
+      final seen = <String>[];
+      final matcher = ExactOriginMatcher(
+        frameOrigin: 'https://Login.XN--BCHER-KVA.Example:8443',
+        idnaValidator: (value) {
+          seen.add(value);
+          return value == host;
+        },
+      );
+      expect(matcher.matchesUrl('$origin:8443/login'), isTrue);
+      expect(matcher.matchesUrl('$origin:8443?next=/'), isTrue);
+      expect(matcher.matchesUrl(origin), isFalse);
+      expect(matcher.matchesUrl('http://$host:8443'), isFalse);
+      expect(matcher.matchesUrl('https://www.$host:8443'), isFalse);
+      expect(matcher.matchesUrl('https://xn--bcher-kva.example:8443'), isFalse);
+      expect(matcher.matchesUrl('https://login.bücher.example:8443'), isFalse);
+      expect(seen, [host]);
+    });
+
+    test('a rejection or exception prevents even an identical match', () {
+      for (final validate in <bool Function(String)>[
+        (_) => false,
+        (_) => throw const FormatException('invalid IDN'),
+        (_) => throw StateError('unavailable'),
+      ]) {
+        final matcher = ExactOriginMatcher(
+          frameOrigin: origin,
+          idnaValidator: validate,
+        );
+        expect(matcher.matchesUrl(origin), isFalse);
+      }
+    });
+
+    test('skips ordinary hosts and cannot override input checks', () {
+      final seen = <String>[];
+      ExactOriginMatcher accepting(String frame) => ExactOriginMatcher(
+        frameOrigin: frame,
+        idnaValidator: (value) {
+          seen.add(value);
+          return true;
+        },
+      );
+      final ascii = accepting(site);
+      expect(ascii.matchesUrl('$site/login'), isTrue);
+      expect(ascii.matchesUrl(origin), isFalse);
+      for (final invalid in [
+        'https://bücher.example',
+        'https://xn--bcher-kva.localhost',
+        'https://xn--bcher-kva..example',
+        'https://user@$host',
+        '$origin/',
+        '$origin:65536',
+      ]) {
+        expect(
+          accepting(invalid).matchesUrl(invalid),
+          isFalse,
+          reason: invalid,
+        );
+      }
+      expect(seen, isEmpty);
+    });
   });
 
   test('compares effective HTTPS ports in both directions', () {
@@ -170,5 +235,14 @@ void main() {
     entry.setString(KdbxKey('kp2a_url_1'), PlainValue('$site/login'));
     expect(matcher.matchesEntry(entry), isTrue);
     expect(ExactOriginMatcher(frameOrigin: null).matchesEntry(entry), isFalse);
+
+    const idn = 'https://xn--bcher-kva.example';
+    entry.setString(KdbxKey('KP2A_URL3'), PlainValue('$idn:443/login'));
+    expect(ExactOriginMatcher(frameOrigin: idn).matchesEntry(entry), isFalse);
+    final validated = ExactOriginMatcher(
+      frameOrigin: idn,
+      idnaValidator: (host) => host == 'xn--bcher-kva.example',
+    );
+    expect(validated.matchesEntry(entry), isTrue);
   });
 }
