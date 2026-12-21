@@ -419,12 +419,8 @@ class KdbxBloc {
 
   /// What [file] is open as right now, or null if it is not open.
   ///
-  /// By identity first, which follows a [saveAs] to another source. Then by
-  /// source, because a background load replaces the [KdbxFile] a caller is
-  /// still holding: a setting changed through such a stale handle has to land
-  /// on the database which is open, or an AutoFill opt-out is stored and
-  /// revoked while the open file goes on saying "enabled", and its next save
-  /// publishes the vault again.
+  /// Follow a [saveAs] by identity, then a reopened vault by source, so an
+  /// AutoFill opt-out also reaches the current handle.
   KdbxOpenedFile? _liveFileFor(KdbxOpenedFile file) =>
       _openedFileFor(file.kdbxFile) ?? _openedFiles.value[file.fileSource];
 
@@ -439,7 +435,7 @@ class KdbxBloc {
     // the update itself may come out of it — not the name, not the open
     // [KdbxFile], and above all not [KdbxOpenedFile.kdbxFileContent], which
     // reinstated the content the file was read from and made the rename's save
-    // invisible to [_isUnchangedSinceOpened].
+    // invisible to [_isCurrentLoad].
     //
     // Looked up twice because a save can install newer content while the app
     // data is being written.
@@ -603,7 +599,7 @@ class KdbxBloc {
     // kept rather than rolled back to [base]. Publishing [base] here is how
     // this method undid a save twice over: the content object it reinstated
     // was the one the file was read from, which is indistinguishable — to
-    // [_isUnchangedSinceOpened] — from a file nobody has saved.
+    // [_isCurrentLoad] — from a file nobody has saved.
     final current = _liveFileFor(base);
     if (current == null) {
       // Keep the new setting without reopening a vault that the user closed.
@@ -692,65 +688,49 @@ class KdbxBloc {
     Credentials credentials, {
     bool addToQuickUnlock = false,
   }) async* {
-    Uint8List? previous;
     KdbxOpenedFile? installed;
     await for (final fileContent in file.content()) {
       _logger.finer('$file got from ${fileContent.source}');
       final loadStopwatch = Stopwatch()..start();
       final wasInstalled = installed;
-      // Re-asked at the moment of the swap, because decrypting the content
-      // below takes a while — argon2, plus a second or more on a phone — and
-      // the file stays open and in use for all of it.
-      bool stillUnchanged() =>
-          wasInstalled == null || _isUnchangedSinceOpened(file, wasInstalled);
-      if (previous != null) {
-        // The second and later yields arrive in the background, seconds or
-        // minutes after the user was let in, and both branches below act on
-        // them: one replaces the open file, the other lets [content] cache
-        // these bytes as the current state of the source. Neither is right
-        // once local work has overtaken this load, so the check comes before
-        // both — returning here cancels [content] at its yield, which is what
-        // keeps the cache from being rolled back to these bytes too.
-        if (!stillUnchanged()) {
-          _logger.warning(
-            '$file: changed locally while loading from the origin. '
-            'Discarding the content from the origin.',
-          );
+      if (wasInstalled != null) {
+        // Returning cancels content() at its yield, before it caches a
+        // download overtaken by a save, reload, lock or change of source.
+        if (!_isCurrentLoad(file, wasInstalled)) {
           return;
         }
-        if (ByteUtils.eq(previous, fileContent.content)) {
-          _logger.finer('$file: No changes detected. Nothing to do.');
-          final current = _openedFiles.value[file];
-          if (current != null &&
-              fileContent.source == FileContentSource.origin) {
-            // A provider can give identical bytes a new revision. It is safe
-            // to accept that revision without replacing the open KDBX object.
-            // The bytes stay the buffer that was opened: the AutoFill key is
-            // cached against that object, not against an equal copy.
-            installed = _recordAcceptedContent(
-              current,
-              fileContent,
-              replacesVaultBytes: false,
-            );
-          }
+        // An in-memory cache can be followed by an older disk cache.
+        if (fileContent.source != FileContentSource.origin) {
+          continue;
+        }
+        if (ByteUtils.eq(
+          wasInstalled._acceptedOrigin.content,
+          fileContent.content,
+        )) {
+          // A new revision can describe identical bytes. Keep the buffer
+          // against which we cached the AutoFill key.
+          installed = _recordAcceptedContent(
+            _openedFiles.value[file]!,
+            fileContent,
+            replacesVaultBytes: false,
+          );
           continue;
         }
       }
-      previous = fileContent.content;
       loadStopwatch.stop();
       final unlockStopwatch = Stopwatch()..start();
-      final openedFile = await _openFileContent(
-        file,
-        credentials,
-        fileContent,
-        addToQuickUnlock,
-        stillWanted: stillUnchanged,
-      );
-      if (openedFile == null) {
-        _logger.warning(
-          '$file: changed locally while the content from the origin was '
-          'being opened. Discarding it.',
-        );
+      final openedFile = wasInstalled == null
+          ? await _openFileContent(
+              file,
+              credentials,
+              fileContent,
+              addToQuickUnlock,
+            )
+          : await _refreshFromOrigin(file, wasInstalled, fileContent);
+      if (openedFile == null ||
+          (wasInstalled != null && !_isCurrentLoad(file, openedFile))) {
+        // A save can also overtake the mirror or recent-file update after
+        // publication. Cancel the download before it writes the disk cache.
         return;
       }
       installed = openedFile;
@@ -779,49 +759,125 @@ class KdbxBloc {
     _logger.finer('$file: Done.');
   }
 
-  /// Whether [opened] — installed by an earlier [content] yield of the same
-  /// [openFile] loop — is still the open file, and still untouched since it
-  /// was installed.
-  ///
-  /// False means content loaded from the origin must be dropped rather than
-  /// applied, because the user has moved on: the open file carries a change
-  /// the load cannot contain, or is not the open file any more at all.
-  ///
-  /// Five ways it goes false, and each of them has lost a save or reopened a
-  /// locked database before:
-  ///
-  ///  * nothing is open under [source] — closed, locked, or saved somewhere
-  ///    else;
-  ///  * a different [KdbxFile] is open — the database was reopened;
-  ///  * a save has been started on it — see [_saveAttempted], which is the
-  ///    one condition here that covers a save from its first mutation right
-  ///    through to the end of the file's life, whatever the save does or
-  ///    fails to do in between;
-  ///  * the file has unsaved changes, which is what catches a user edit that
-  ///    has never been saved at all;
-  ///  * [KdbxOpenedFile.kdbxFileContent] is a different object. Every content
-  ///    swap follows a save, so [_saveAttempted] has already covered this by
-  ///    the time it could matter; it is kept because it costs nothing and
-  ///    because it fails in the safe direction. Do not make anything depend
-  ///    on it — preserving this object's identity across a rebuild of a
-  ///    [KdbxOpenedFile] is explicitly *not* an invariant anyone has to
-  ///    maintain, and the two commits that treated it as one both lost a
-  ///    save.
-  bool _isUnchangedSinceOpened(FileSource source, KdbxOpenedFile opened) {
+  /// A setting can rebuild the wrapper while a download is in flight.
+  /// Only the same live vault and the same accepted revision may use it.
+  bool _isCurrentLoad(FileSource source, KdbxOpenedFile opened) {
     final current = _openedFiles.value[source];
-    if (current == null) {
-      return false;
+    return current != null &&
+        identical(current.kdbxFile, opened.kdbxFile) &&
+        identical(current._acceptedOrigin, opened._acceptedOrigin) &&
+        !_saveAttempted.contains(current.kdbxFile);
+  }
+
+  // An editor can hold text which has yet to reach the KDBX model. Keep
+  // separate holds for multiple screens displaying the same database.
+  final _pendingForms = Expando<Set<Object>>();
+  final _needsReconciliation = Expando<bool>();
+  final _backgroundRevision = Expando<Object>();
+
+  /// Release the hold once the editor commits its fields or is disposed.
+  VoidCallback holdBackgroundRefresh(KdbxFile file) {
+    final forms = _pendingForms[file] ??= <Object>{};
+    final token = Object();
+    forms.add(token);
+    return () => forms.remove(token);
+  }
+
+  /// A new identity tells live editors to rebuild their field controllers.
+  Object? backgroundRevision(KdbxFile file) => _backgroundRevision[file];
+
+  void _invalidateEditors(KdbxFile file) {
+    _backgroundRevision[file] = Object();
+    clearEntryByUuidLookup();
+  }
+
+  void _checkPendingForms(KdbxFile file) {
+    if (_pendingForms[file]?.isNotEmpty == true) {
+      throw StorageConflictException('Uncommitted editor changes'); // NON-NLS
     }
-    if (!identical(current.kdbxFile, opened.kdbxFile)) {
-      return false;
+  }
+
+  Future<KdbxOpenedFile?> _refreshFromOrigin(
+    FileSource source,
+    KdbxOpenedFile opened,
+    FileContent origin,
+  ) async {
+    final file = opened.kdbxFile;
+    // Until we accept the new revision, a save must reconcile it before
+    // writing, including on WebDAV servers which supply no ETag.
+    _needsReconciliation[opened._acceptedOrigin] = true;
+    bool canApply() =>
+        _isCurrentLoad(source, opened) &&
+        _pendingForms[file]?.isNotEmpty != true &&
+        !file.saveLock.locked;
+    if (!canApply()) {
+      return null;
     }
-    if (_saveAttempted.contains(current.kdbxFile)) {
-      return false;
+
+    if (!file.isDirty) {
+      final refresh = await file.prepareRefresh(origin.content);
+      if (!canApply()) {
+        return null;
+      }
+      if (!file.isDirty) {
+        if (refresh.apply() == null) {
+          return null;
+        }
+        if (_hasAutofillMirror) {
+          _autofillKeys[origin.content] = file.transformedKeyCredentials;
+          _forgetAutofillKey(opened.kdbxFileContent);
+        }
+        return _acceptBackgroundChange(source, origin, exact: true);
+      }
+      // An edit landed during decryption. Discard the replacement plan
+      // and read a merge input only on this race.
     }
-    if (current.kdbxFile.isDirty) {
-      return false;
+
+    final remote = await kdbxFormat.read(origin.content, file.credentials);
+    try {
+      if (!canApply() || !file.isDirty) {
+        return null;
+      }
+      file.merge(remote);
+    } finally {
+      remote.dispose();
     }
-    return identical(current.kdbxFileContent, opened.kdbxFileContent);
+    // The merged tree has unsaved work. Only advance the save precondition.
+    return _acceptBackgroundChange(source, origin, exact: false);
+  }
+
+  Future<KdbxOpenedFile> _acceptBackgroundChange(
+    FileSource source,
+    FileContent origin, {
+    required bool exact,
+  }) async {
+    final current = _openedFiles.value[source]!;
+    _invalidateEditors(current.kdbxFile);
+    final updated = _recordAcceptedContent(
+      current,
+      origin,
+      replacesVaultBytes: exact,
+      databaseName: current.kdbxFile.body.meta.databaseName.get(),
+    );
+    if (exact && _hasAutofillMirror) {
+      await _syncAutofillMirror(updated, origin.content);
+    }
+    if (updated.openedFile.name != current.openedFile.name) {
+      // Only carry the name into Recents. A setting could have changed since
+      // the cached version was opened, or the file could have been renamed.
+      await appDataBloc.update<void>((builder, data) {
+        if (_isCurrentLoad(source, updated)) {
+          builder.previousFiles.map(
+            (recent) =>
+                recent.uuid == source.uuid &&
+                    recent.isSameFileAs(current.openedFile)
+                ? recent.rebuild((b) => b.name = updated.openedFile.name)
+                : recent,
+          );
+        }
+      });
+    }
+    return updated;
   }
 
   /// Databases a save has been started on since they were opened.
@@ -834,13 +890,6 @@ class KdbxBloc {
   /// removing the files it finds — otherwise a save on a stale [KdbxFile],
   /// which marks it and then throws out of [fileForKdbxFile], would keep that
   /// database in memory, decrypted, for as long as the app runs.
-  ///
-  /// [_isUnchangedSinceOpened] needs it because `isDirty` is not the same
-  /// thing as "the user has local work". Only a [KdbxObject] marks the file
-  /// dirty, and [KdbxMeta] and [KdbxCustomData] are plain [KdbxNode]s — so
-  /// changing the master password, which is `file.credentials = …` and goes
-  /// through `body.meta.modify`, saves a file that is clean from start to
-  /// finish.
   ///
   /// Sticky rather than released when the save returns, because the end of a
   /// save is not a moment at which the file becomes safe to replace again:
@@ -874,18 +923,13 @@ class KdbxBloc {
     return save();
   }
 
-  /// Reads [fileContent] and publishes it as the open file for [file].
-  ///
-  /// Returns null when [stillWanted] — checked immediately before the open
-  /// file is replaced, after the decrypting is done — says the result is no
-  /// longer wanted. Callers must drop it; nothing has been published.
-  Future<KdbxOpenedFile?> _openFileContent(
+  /// Install the first snapshot. Subsequent yields use [_refreshFromOrigin].
+  Future<KdbxOpenedFile> _openFileContent(
     FileSource file,
     Credentials credentials,
     FileContent fileContent,
-    bool addToQuickUnlock, {
-    bool Function()? stillWanted,
-  }) async {
+    bool addToQuickUnlock,
+  ) async {
     final readArgs = KdbxReadArgs(fileContent.content, credentials);
     //    final kdbxReadFile = await compute(
     //        staticReadKdbxFile, readArgs,
@@ -904,15 +948,6 @@ class KdbxBloc {
       throw kdbxReadFileException;
     }
     final kdbxFile = kdbxReadFile.file!;
-
-    // Asked once here as well as before the swap below, so that a load nobody
-    // wants any more does not raise [FileAlreadyOpenException] on its way out:
-    // after a [saveAs] to another source, this file's own database is open
-    // under that other source and the scan below would find it.
-    if (stillWanted != null && !stillWanted()) {
-      kdbxFile.dispose();
-      return null;
-    }
 
     // make sure kdbxFile is not already opened with another FileSource.
     final openedUuid = kdbxFile.body.rootGroup.uuid;
@@ -933,18 +968,19 @@ class KdbxBloc {
       name: kdbxFile.body.meta.databaseName.get(),
       defaultColor: _defaultNextColor(),
     );
-    // Last possible moment: everything above only read, and the line below is
-    // the one that takes the file the user is working in away from them.
-    if (stillWanted != null && !stillWanted()) {
-      kdbxFile.dispose();
-      return null;
-    }
+    clearEntryByUuidLookup();
     final kdbxOpenedFile = KdbxOpenedFile(
       fileSource: file,
       openedFile: openedFile,
       kdbxFile: kdbxFile,
       kdbxFileContent: fileContent,
     );
+    if (file is FileSourceCloudStorage &&
+        fileContent.source != FileContentSource.origin) {
+      // A save can beat the very first GET. A cached revision alone cannot
+      // protect that write on a server with no conditional PUT support.
+      _needsReconciliation[fileContent] = true;
+    }
     if (_hasAutofillMirror) {
       _autofillKeys[fileContent.content] = kdbxFile.transformedKeyCredentials;
     }
@@ -1207,10 +1243,14 @@ class KdbxBloc {
     KdbxOpenedFile openedFile,
     FileContent content, {
     bool replacesVaultBytes = true,
+    String? databaseName,
   }) {
     final updated = KdbxOpenedFile(
       fileSource: openedFile.fileSource,
-      openedFile: openedFile.openedFile,
+      openedFile:
+          databaseName == null || databaseName == openedFile.openedFile.name
+          ? openedFile.openedFile
+          : openedFile.openedFile.rebuild((b) => b.name = databaseName),
       kdbxFile: openedFile.kdbxFile,
       kdbxFileContent: replacesVaultBytes
           ? content
@@ -1369,6 +1409,7 @@ class KdbxBloc {
           return;
         }
         fileSource = current.fileSource;
+        clearEntryByUuidLookup();
         _openedFiles.add(
           OpenedKdbxFiles(
             Map.from(_openedFiles.value._files)..remove(current.fileSource),
@@ -1396,6 +1437,7 @@ class KdbxBloc {
   Future<void> closeAllFiles({required bool clearQuickUnlock}) async {
     _logger.finer('Closing all files, clearing quick unlock.');
     final files = _openedFiles.value;
+    clearEntryByUuidLookup();
     _openedFiles.add(OpenedKdbxFiles({}));
     for (final file in files.values) {
       file.kdbxFile.dispose();
@@ -1673,17 +1715,19 @@ class KdbxBloc {
     FileSource? toFileSource,
     Credentials? updateCredentials,
   }) async {
-    final oldCredentials = file.credentials;
-    if (updateCredentials != null) {
-      file.credentials = updateCredentials;
-    }
-
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
     final openedAtStart = _openedFileFor(file);
     final acceptedAtStart =
         openedAtStart != null && openedAtStart.fileSource == fileSource
         ? openedAtStart._acceptedOrigin
         : null;
+    final deferred =
+        acceptedAtStart != null &&
+        _needsReconciliation[acceptedAtStart] == true;
+    if (deferred) {
+      _checkPendingForms(file);
+    }
+    final oldCredentials = file.credentials;
 
     Future<void> updateQuickUnlock() async {
       if (updateCredentials == null) {
@@ -1725,8 +1769,16 @@ class KdbxBloc {
       return saved;
     }
 
-    try {
-      final ret = await _saveFileToBytes(file, write);
+    Future<FileContent> persist({FileContent? origin}) async {
+      // The preflight may fail before any write. Leave the password needed
+      // to read the origin in place until we actually start serializing.
+      if (updateCredentials != null && (deferred || origin == null)) {
+        file.credentials = updateCredentials;
+      }
+      final ret = await _saveFileToBytes(
+        file,
+        (bytes) => write(bytes, mergedOrigin: origin),
+      );
       await _syncAutofillMirrorAfterSave(file, ret.content);
       analytics.events.trackSave(
         type: fileSource.typeDebug,
@@ -1740,48 +1792,64 @@ class KdbxBloc {
       );
       await updateQuickUnlock();
       return ret;
-    } on StorageConflictException catch (e, stackTrace) {
-      _logger.fine(
-        'Got conflict while writing file. Trying to merge.',
-        e,
-        stackTrace,
-      );
-      final content = await fileSource.content(updateCache: false).last;
-      final remoteFile = await kdbxFormat.read(content.content, oldCredentials);
-      final mergeResult = file.merge(remoteFile);
+    }
+
+    if (!deferred) {
       try {
-        _logger.fine('mergeResult: $mergeResult');
-        final ret = await _saveFileToBytes(
-          file,
-          (bytes) => write(bytes, mergedOrigin: content),
-        );
-        await _syncAutofillMirrorAfterSave(file, ret.content);
-        delegate?.conflictMerged(fileSource, file, mergeResult);
-        analytics.events.trackSaveConflict(
-          type: fileSource.typeDebug,
-          value: mergeResult.totalChanges(),
-          success: true,
-        );
-        analytics.events.trackSave(
-          type: fileSource.typeDebug,
-          value: ret.content.length,
-        );
-        analytics.trackTiming(
-          'saveFileSize',
-          ret.content.length,
-          category: 'fileSize',
-          label: 'save',
-        );
-        await updateQuickUnlock();
-        return ret;
-      } catch (e) {
-        analytics.events.trackSaveConflict(
-          type: fileSource.typeDebug,
-          value: mergeResult.totalChanges(),
-          success: false,
-        );
-        rethrow;
+        return await persist();
+      } on StorageConflictException catch (e, stackTrace) {
+        _logger.fine('Conflict while saving. Checking origin.', e, stackTrace);
       }
+    }
+
+    // A deferred refresh takes the conflict path before the first PUT.
+    // While fetching, a different editor can acquire a hold, or another
+    // save, reload or close can retire the revision we started from.
+    void checkCurrent() {
+      _checkPendingForms(file);
+      final current = _openedFileFor(file);
+      if (acceptedAtStart != null &&
+          (current?.fileSource != fileSource ||
+              !identical(current?._acceptedOrigin, acceptedAtStart) ||
+              file.saveLock.locked)) {
+        throw StorageConflictException('Stale save attempt'); // NON-NLS
+      }
+    }
+
+    final content = await fileSource.content(updateCache: false).last;
+    if (content.source != FileContentSource.origin) {
+      throw StorageConflictException('Origin unavailable'); // NON-NLS
+    }
+    if (acceptedAtStart != null &&
+        ByteUtils.eq(content.content, acceptedAtStart.content)) {
+      checkCurrent();
+      return persist(origin: content);
+    }
+    final remoteFile = await kdbxFormat.read(content.content, oldCredentials);
+    final MergeContext mergeResult;
+    try {
+      checkCurrent();
+      mergeResult = file.merge(remoteFile);
+      _invalidateEditors(file);
+    } finally {
+      remoteFile.dispose();
+    }
+    try {
+      final ret = await persist(origin: content);
+      delegate?.conflictMerged(fileSource, file, mergeResult);
+      analytics.events.trackSaveConflict(
+        type: fileSource.typeDebug,
+        value: mergeResult.totalChanges(),
+        success: true,
+      );
+      return ret;
+    } catch (e) {
+      analytics.events.trackSaveConflict(
+        type: fileSource.typeDebug,
+        value: mergeResult.totalChanges(),
+        success: false,
+      );
+      rethrow;
     }
   }
 
@@ -2027,8 +2095,12 @@ class KdbxBloc {
         return ReloadStatus.didNotChange;
       }
       if (remoteFile != null) {
-        // KDBX keeps a superseded unsaved edit in history until the next save.
+        // A pending form or failed merge can leave this revision in use.
+        // Require reconciliation on the next save even without an ETag.
+        _needsReconciliation[startingContent] = true;
+        _checkPendingForms(file.kdbxFile);
         file.kdbxFile.merge(remoteFile);
+        _invalidateEditors(file.kdbxFile);
       }
       _recordAcceptedContent(
         current,

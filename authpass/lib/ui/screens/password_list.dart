@@ -453,6 +453,9 @@ class _PasswordListContentState extends State<PasswordListContent>
   AndroidAutofillRequest? _autofillRequest;
 
   Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
+    if (entry.isRemovedByMerge) {
+      return;
+    }
     final events = context.read<Analytics>().events;
     if (widget.isAutofillSelector && type == EntrySelectionType.activeOpen) {
       final request = _autofillRequest;
@@ -567,6 +570,20 @@ class _PasswordListContentState extends State<PasswordListContent>
     //    allEntries
     //        .sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
     _allEntries = allEntries.toList(growable: false);
+    // Rebuild active results from the new view models. Replaying a search
+    // through _showFilteredEntries would navigate during a widget rebuild.
+    if (_autofillMatchedByUrl) {
+      _filteredEntries = _autofillRequest!.rank(_allEntries!, (e) => e.entry);
+    } else if (_filteredEntries != null) {
+      final query = _filterQuery;
+      _filteredEntries = query == null || query.isEmpty
+          ? _allEntries
+          : PasswordListFilterIsolateRunner.filterEntries(
+              widget.appData,
+              _allEntries!,
+              query,
+            );
+    }
     watch.stop();
     _logger.finer(
       'Rebuilding PasswordList. (${_allEntries!.length} entries)'
@@ -582,6 +599,23 @@ class _PasswordListContentState extends State<PasswordListContent>
       _updateDismissedBanners(widget.appData);
     }
     if (oldWidget.openedKdbxFiles != widget.openedKdbxFiles) {
+      final selected = _groupFilter.groups;
+      final live = selected
+          .map((item) => item.group)
+          .where(
+            (group) =>
+                !group.isRemovedByMerge &&
+                widget.openedKdbxFiles.contains(group.file),
+          )
+          .toSet();
+      if (live.length != selected.length) {
+        // The notifier rebuilds the list, retaining the current query.
+        _groupFilterNotifier.value = _filterForGroups(
+          AppLocalizations.of(context),
+          live,
+        );
+        return;
+      }
       _updateAllEntries();
     }
   }
@@ -1270,6 +1304,9 @@ class _PasswordListContentState extends State<PasswordListContent>
                   final group = _groupFilter.groups.isEmpty
                       ? null
                       : _groupFilter.groups.first.group;
+                  if (group?.isRemovedByMerge == true) {
+                    return;
+                  }
                   final entry = kdbxBloc.createEntry(
                     file: group?.file,
                     group: group,
@@ -1312,16 +1349,28 @@ class _PasswordListContentState extends State<PasswordListContent>
   }
 
   void _createGroupFilter(AppLocalizations loc, Set<KdbxGroup> groupFilter) {
+    _groupFilterNotifier.value = _filterForGroups(loc, groupFilter);
     if (groupFilter.isEmpty) {
-      _groupFilterNotifier.value = GroupFilter.defaultGroupFilter;
       return;
+    }
+    _filteredEntries = null;
+    _autofillMatchedByUrl = false;
+    _filterTextEditingController.text = CharConstants.empty;
+  }
+
+  GroupFilter _filterForGroups(
+    AppLocalizations loc,
+    Set<KdbxGroup> groupFilter,
+  ) {
+    if (groupFilter.isEmpty) {
+      return GroupFilter.defaultGroupFilter;
     }
     final name = groupFilter.length == 1
         ? loc.passwordFilterPrefixForOneGroup(
             groupFilter.first.name.get().toString(),
           )
         : loc.passwordFilterPrefixForMultipleGroups(groupFilter.length);
-    _groupFilterNotifier.value = GroupFilter(
+    return GroupFilter(
       groups: groupFilter
           .map((g) => GroupFilterEntry(group: g, isRecursive: true))
           .toList(),
@@ -1329,9 +1378,6 @@ class _PasswordListContentState extends State<PasswordListContent>
       showActive: true,
       name: name,
     );
-    _filteredEntries = null;
-    _autofillMatchedByUrl = false;
-    _filterTextEditingController.text = CharConstants.empty;
   }
 
   List<PopupMenuItem<VoidCallback>>? _buildAuthPassCloudMenuItems(

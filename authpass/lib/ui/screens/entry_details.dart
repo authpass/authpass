@@ -97,19 +97,14 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   KdbxFile get file => widget.entry.file;
 
   @override
-  Changeable<KdbxNode> get kdbxObject => widget.entry;
+  KdbxEntry get kdbxObject => widget.entry;
   @override
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-  final entryDetailsKey = GlobalKey<_EntryDetailsState>();
-  late final _fields = EntryFieldDraft(widget.entry, onChanged: _markEdited);
+  var entryDetailsKey = GlobalKey<_EntryDetailsState>();
+  Object? _displayedRevision;
+  late EntryFieldDraft _fields;
   EntryViewModel? entryViewModel;
   KdbxBloc? _kdbxBloc;
-
-  void _markEdited() {
-    if (!isFormDirty) {
-      setState(() => isFormDirty = true);
-    }
-  }
 
   @override
   String? saveForm(FormState form) {
@@ -171,6 +166,15 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
 
   void _refreshEntry() {
     final bloc = _kdbxBloc!;
+    final revision = bloc.backgroundRevision(file);
+    if (entryViewModel == null ||
+        (!isFormDirty && !identical(revision, _displayedRevision))) {
+      // Rebuild clean controllers and undo stacks together. A draft held
+      // across a deletion stays available for copying or discarding.
+      _fields = EntryFieldDraft(widget.entry, onChanged: onFormChanged);
+      entryDetailsKey = GlobalKey<_EntryDetailsState>();
+      _displayedRevision = revision;
+    }
     // The same provider also reports vault closure. Its file source can
     // already be gone while the editor route is still being disposed.
     if (entryViewModel == null ||
@@ -181,6 +185,11 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.entry.isRemovedByMerge && !isFormDirty) {
+      return removedObjectScreen(
+        AppLocalizations.of(context).entryDeletedElsewhere,
+      );
+    }
     final env = Provider.of<Env>(context);
     final vm = entryViewModel!;
     // final vm = EntryViewModel(widget.entry, context.watch<KdbxBloc>());
@@ -345,7 +354,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
         },
         child: Form(
           key: formKey,
-          onChanged: _markEdited,
+          onChanged: onFormChanged,
           child: EntryDetails(
             key: entryDetailsKey,
             entry: vm,
@@ -367,9 +376,39 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
   bool _isObjectDirty = false;
 
   bool get isDirty => _isObjectDirty || isFormDirty;
-  bool isFormDirty = false;
+  bool get isFormDirty => _releaseRefresh != null;
+  VoidCallback? _releaseRefresh;
 
-  Changeable<KdbxNode> get kdbxObject;
+  KdbxObject get kdbxObject;
+
+  void onFormChanged() {
+    if (!isFormDirty) {
+      final release = context.read<KdbxBloc>().holdBackgroundRefresh(file);
+      setState(() => _releaseRefresh = release);
+    }
+  }
+
+  @override
+  void dispose() {
+    _releaseRefresh?.call();
+    super.dispose();
+  }
+
+  /// Retire this exact editor even if another route is above it.
+  Widget removedObjectScreen(String message) {
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isFirst) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && route.isActive && kdbxObject.isRemovedByMerge) {
+          route.navigator?.removeRoute(route);
+        }
+      });
+    }
+    return Scaffold(
+      appBar: AppBar(),
+      body: Center(child: Text(message)),
+    );
+  }
 
   @override
   void initState() {
@@ -424,7 +463,8 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
           );
           return;
         }
-        setState(() => isFormDirty = false);
+        _releaseRefresh?.call();
+        setState(() => _releaseRefresh = null);
         try {
           await kdbxBloc.saveFile(file);
         } on StorageException catch (e, stackTrace) {
