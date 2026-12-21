@@ -24,7 +24,7 @@ jobs:
       fail-fast: true
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
     - name: Checkout submodules
       shell: bash
       run: |
@@ -49,30 +49,36 @@ jobs:
       run: |
         export PATH="$HOME/deps/flutter/bin:$PATH"
         ./autofill_module/build_ios_framework.sh Debug
-    - name: 'Start Simulator'
+    - name: Start Simulator
+      id: simulator
       uses: futureware-tech/simulator-action@v4
       with:
         model: ${{ matrix.device }}
-#    - name: List all simulators
-#      run: xcrun instruments -s
-#    # get UUID  simulator and boot a simulator on mac from  command line
-#    - name: Start Simulator
-#      run: |
-#        UDID=$(
-#          xcrun instruments -s |
-#          awk \
-#            -F ' *[][]' \
-#            -v 'device=${{ matrix.device }}' \
-#            '$1 ~ device { print $2 }' | head -n 1
-#        )
-#        echo starting ${UDID}
-#        xcrun simctl boot "${UDID:?No Simulator with this name found}"
-    - name: run test integration_test
-      run: "cd authpass && ~/deps/flutter/bin/flutter test integration_test"
-#    - uses: actions/upload-artifact@v1
-#      with:
-#        name: driver-screenshots
-#        path: authpass/build/screenshots
+    - name: Run iOS driver tests
+      id: driver
+      working-directory: authpass
+      # Driver screenshots require Impeller to be disabled.
+      run: ~/deps/flutter/bin/flutter drive --no-enable-impeller --target=test_driver/app.dart
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() && steps.driver.outcome == 'success' }}
+      with:
+        name: driver-screenshots
+        path: authpass/build/screenshots
+    # Keep the host's Xcode build products, but don't carry the driver's
+    # database history into the integration test. The app may already be gone.
+    - name: Clear simulator app data
+      id: reset
+      if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+      run: |
+        bundle=design.codeux.authpass.ios.debug
+        if xcrun simctl get_app_container booted "$bundle" >/dev/null 2>&1; then
+          xcrun simctl uninstall booted "$bundle"
+        fi
+    # Run both suites even if the driver failed. Its failure still fails the job.
+    - name: Run iOS integration tests
+      if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
+      working-directory: authpass
+      run: ~/deps/flutter/bin/flutter test integration_test
 
 
   # Android was the one platform with no runtime coverage at all: the kdbx-open
@@ -87,7 +93,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
     - name: Checkout submodules
       shell: bash
       run: |
