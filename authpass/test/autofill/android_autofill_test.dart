@@ -1,0 +1,384 @@
+import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/env/_base.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mockito/mockito.dart';
+import 'package:provider/provider.dart';
+import 'package:rxdart/rxdart.dart';
+
+import '../util/test_util.dart';
+import '../util/test_util.mocks.dart';
+
+class _Events extends Fake implements AnalyticsEvents {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Analytics extends Fake implements Analytics {
+  @override
+  final AnalyticsEvents events = _Events();
+}
+
+class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
+  @override
+  final BehaviorSubject<CloudStatus?> cloudStatus =
+      BehaviorSubject<CloudStatus?>();
+}
+
+void main() {
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  const identity = MethodChannel('app.authpass/autofill');
+  const service = MethodChannel('codeux.design/autofill_service');
+  const site = {'scheme': 'https', 'domain': 'login.example.com'};
+  final sent = <MethodCall>[];
+  late KdbxFile file;
+
+  void request({
+    String? package = 'com.android.chrome',
+    bool trusted = true,
+    bool covered = true,
+    List<Map<String, String?>> claims = const [site],
+  }) {
+    messenger.setMockMethodCallHandler(identity, (call) async {
+      expect(call.method, 'getRequest');
+      return {
+        'requester': package,
+        'trustedBrowser': trusted,
+        'webTargetsCovered': covered,
+        'webDomains': claims,
+      };
+    });
+  }
+
+  setUp(() {
+    file = TestUtil().createFile();
+    sent.clear();
+    messenger.setMockMethodCallHandler(service, (call) async {
+      expect(call.method, 'resultWithDataset');
+      sent.add(call);
+      return true;
+    });
+  });
+
+  KdbxEntry add(String name, [String? url]) {
+    final root = file.body.rootGroup;
+    final entry = KdbxEntry.create(file, root)
+      ..setString(KdbxKeyCommon.TITLE, PlainValue(name))
+      ..setString(KdbxKeyCommon.USER_NAME, PlainValue('synthetic'))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('dummy'));
+    if (url != null) {
+      entry.setString(KdbxKeyCommon.URL, PlainValue(url));
+    }
+    root.addEntry(entry);
+    return entry;
+  }
+
+  Future<void> picker(WidgetTester tester) async {
+    final bloc = MockKdbxBloc();
+    final opened = KdbxOpenedFile(
+      fileSource: FileSourceUrl(
+        Uri.parse('https://vault.example/'),
+        uuid: AppDataBloc.createUuid(),
+      ),
+      openedFile: OpenedFile(
+        (b) => b
+          ..lastOpenedAt = DateTime.utc(2025)
+          ..uuid = AppDataBloc.createUuid()
+          ..sourceType = OpenedFilesSourceType.Url
+          ..sourcePath = 'fixture'
+          ..name = 'fixture',
+      ),
+      kdbxFile: file,
+      kdbxFileContent: FileContent(Uint8List(0)),
+    );
+    when(bloc.fileForKdbxFile(any)).thenReturn(opened);
+    when(bloc.openedFilesWithSources).thenReturn([]);
+    when(
+      bloc.openedFiles,
+    ).thenReturn(OpenedKdbxFiles({opened.fileSource: opened}));
+    final data = AppData((b) => b.fetchWebsiteIcons = false);
+    final cloud = _Cloud();
+    addTearDown(cloud.cloudStatus.close);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
+          Provider<KdbxBloc>.value(value: bloc),
+          Provider.value(value: data),
+          ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),
+          Provider<Analytics>.value(value: _Analytics()),
+          Provider.value(value: CommonFields(AppLocalizationsEn())),
+          Provider.value(value: KeyboardShortcutEvents()),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PasswordListContent(
+            appData: data,
+            kdbxBloc: bloc,
+            openedKdbxFiles: [file],
+            isAutofillSelector: true,
+            onEntrySelected: (_, type) =>
+                expect(type, EntrySelectionType.passiveHighlight),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'unverified claim neither ranks nor searches, even for an exact URL',
+    (tester) async {
+      request(package: 'app.example.reader', trusted: false);
+      add('Other');
+      add('Account', 'https://login.example.com/');
+      await picker(tester);
+      expect(find.byType(EditableText), findsNothing);
+      expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('app.example.reader'), findsOneWidget);
+      expect(find.text('https://login.example.com'), findsNWidgets(2));
+      expect(sent, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share once'));
+      await tester.pumpAndSettle();
+      expect(sent.single.arguments, {
+        'label': 'Account',
+        'username': 'synthetic',
+        'password': 'dummy',
+      });
+    },
+  );
+
+  testWidgets('verified browser ranks extra URLs and fills exact HTTPS once', (
+    tester,
+  ) async {
+    request();
+    add('Browser', 'androidapp://com.android.chrome');
+    add('Other');
+    add('Account', 'https://elsewhere.test').setString(
+      KdbxKey('KP2A_URL_1'),
+      PlainValue('https://login.example.com/login'),
+    );
+    await picker(tester);
+    expect(find.byType(PasswordEntryTile), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, containsPair('label', 'Account'));
+  });
+
+  testWidgets(
+    'manual search after no URL match requires consent and redacts URLs',
+    (tester) async {
+      request();
+      add(
+        'login.example.com',
+        'https://user:secret@other.test/path?token=hidden',
+      );
+      add('Other');
+      await picker(tester);
+      expect(find.byType(EditableText), findsNothing);
+      expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditableText), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), 'login');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PasswordEntryTile));
+      await tester.pumpAndSettle();
+      expect(find.text('com.android.chrome'), findsOneWidget);
+      expect(find.text('https://login.example.com'), findsOneWidget);
+      expect(find.text('https://other.test'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.textContaining('secret'),
+        ),
+        findsNothing,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'native app ranks only its explicit package and asks before sharing',
+    (tester) async {
+      request(package: 'app.example.reader', trusted: false, claims: []);
+      add('Web', 'https://app.example.reader');
+      add('Native', 'androidapp://app.example.reader');
+      await picker(tester);
+      await tester.tap(find.byType(PasswordEntryTile));
+      await tester.pumpAndSettle();
+      expect(find.text('androidapp://app.example.reader'), findsOneWidget);
+      expect(find.text('Unknown or unavailable'), findsOneWidget);
+      expect(sent, isEmpty);
+    },
+  );
+
+  testWidgets('a browser claim cannot cover fields outside its document', (
+    tester,
+  ) async {
+    request(covered: false);
+    add('Account', 'https://login.example.com');
+    add('Other');
+    await picker(tester);
+    expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share once'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('a saved non-default port requires confirmation', (tester) async {
+    request();
+    add('Account', 'https://login.example.com:8443/path');
+    await picker(tester);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(find.text('https://login.example.com:8443'), findsOneWidget);
+    expect(find.text('Share once'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('related host can rank but does not authorize a fill', (
+    tester,
+  ) async {
+    request();
+    add('Related', 'https://accounts.example.com');
+    add('Other');
+    await picker(tester);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(find.text('https://accounts.example.com'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('unknown app and multiple claims never authorize a manual pick', (
+    tester,
+  ) async {
+    request(
+      package: null,
+      claims: [
+        site,
+        {...site, 'domain': 'other.test'},
+      ],
+    );
+    add('No URL');
+    await picker(tester);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Unknown or unavailable'), findsNWidgets(2));
+    expect(
+      find.text('https://login.example.com\nhttps://other.test'),
+      findsOneWidget,
+    );
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('scheme missing and destination changed during confirmation', (
+    tester,
+  ) async {
+    request(
+      claims: [
+        {...site, 'scheme': null},
+      ],
+    );
+    final entry = add('Account', 'https://login.example.com');
+    await picker(tester);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Share once'), findsOneWidget);
+    entry.setString(KdbxKeyCommon.URL, PlainValue('https://other.test'));
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  testWidgets(
+    'a claim without a scheme asks even when the saved host is bare',
+    (
+      tester,
+    ) async {
+      request(
+        claims: [
+          {...site, 'scheme': null},
+        ],
+      );
+      add('Account', 'login.example.com');
+      await picker(tester);
+      expect(find.byType(PasswordEntryTile), findsOneWidget);
+      await tester.tap(find.byType(PasswordEntryTile));
+      await tester.pumpAndSettle();
+      expect(find.text('Share once'), findsOneWidget);
+      expect(find.text('login.example.com'), findsNWidgets(2));
+      expect(sent, isEmpty);
+    },
+  );
+
+  testWidgets('missing private activity cannot return credentials', (
+    tester,
+  ) async {
+    messenger.setMockMethodCallHandler(identity, null);
+    add('Account');
+    await picker(tester);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  test(
+    'missing, insecure and ambiguous identities cannot select a site',
+    () async {
+      request(package: null);
+      expect((await AndroidAutofillRequest.load())!.matchTarget, isNull);
+      for (final claims in <List<Map<String, String?>>>[
+        [],
+        [
+          site,
+          {...site, 'domain': 'other.test'},
+        ],
+        [
+          site,
+          {...site, 'scheme': 'http'},
+        ],
+        [
+          site,
+          {...site, 'domain': ''},
+        ],
+        [
+          {...site, 'domain': 'login.example.com\nother.test'},
+        ],
+        [
+          {...site, 'scheme': 'http'},
+        ],
+      ]) {
+        request(claims: claims);
+        expect((await AndroidAutofillRequest.load())!.matchTarget, isNull);
+      }
+    },
+  );
+}
