@@ -311,29 +311,29 @@ not yet design:
 
 ### Product decisions
 
-- **P13. Unconfirmed entries.** Saved before the fill and tagged unconfirmed
-  (proposed): should the tag clear itself when the next agent fill for that
-  entry logs in successfully, or only by hand? A submitted fill does not show
-  that the login worked, so the latest review recommends by hand.
-- **P14. Human fills while an agent is connected.** Detection can never be
+- **P13. Unconfirmed entries. Decided 2026-12-21: the tag clears only by
+  hand.** Saved before the fill and tagged unconfirmed. A submitted fill does
+  not show that the login worked, so it cannot clear the tag.
+- **P14. Human fills while an agent is connected. Decided 2026-12-21: a
+  separate Chrome profile for the agent.** Detection can never be
   complete: a tab a person used can be automated before the agent's first
   request, with no debugger attached, and a disconnected MCP server does not
-  mean automation stopped. Options:
-  - a **separate Chrome profile for the agent** (recommended by the latest
-    review): agent fills work only in the profile paired for agents, which has
-    no human fill UI, and human fills only in the others;
-  - or, where one profile serves both, every password fill needs a prompt with
-    biometrics while an agent is paired, and the popup lists nothing until you
-    approve.
-- **P15. Save prompts.** Touch ID for every save (now proposed, after review),
-  or a click for new entries?
-- **P16. Order.** Human autofill and saving in Chrome are useful on their own,
-  and would test the extension with you before any agent uses it. Ship them
-  first, or with Mode A?
-- **P17. Staged edits at merge.** Plan decision 8 merges staged edits from the
-  iOS and macOS extensions into existing entries without a prompt. This doc
-  proposes showing them as a diff at merge; new entries and passkeys would
-  still import silently. Agree to change decision 8 that way?
+  mean automation stopped. Agent fills work only in the profile paired for
+  agents, which has no human fill UI, and human fills only in the others. The
+  alternative, one profile for both with a biometric prompt for every password
+  fill while an agent is paired, was not chosen.
+- **P15. Save prompts. Decided 2026-12-21: Touch ID for every save**, new or
+  changed. A click for new entries would let an agent plant an entry whose
+  password it knows.
+- **P16. Order. Decided 2026-12-21: human autofill first, then agent fills
+  (Mode A), then saving.** Human autofill exercises the same extension,
+  pairing and socket at lower risk and is useful on its own; agent fills then
+  add only the MCP bridge and the prompt; saving brings the write risks and
+  comes last.
+- **P17. Staged edits at merge. Decided 2026-12-21: shown as a diff.** Plan
+  decision 8 changes accordingly: staged edits from the iOS and macOS
+  extensions to existing entries are shown as a diff at merge; new entries
+  and passkeys still import silently.
 
 ### Platform spikes
 

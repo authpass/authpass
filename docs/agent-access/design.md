@@ -579,17 +579,18 @@ are not part of this decision.
 
 ### Product decisions for the owner
 
-- **P1. Residuals.** Is a design acceptable on these terms?
+- **P1. Residuals. Decided 2026-12-21: yes**, as settled in detail by P19
+  and P21. The terms:
   - It guarantees no value in any AuthPass message or tool result (except a
     TOTP code under direct release, P21), and no fill into the wrong site.
   - That holds given a sandboxed agent shell (Mode A) or a trusted platform
     runtime (Mode B).
   - It does not stop an agent with page-script tools reading a value it had
     filled.
-- **P2. Entry scope.** Should per-request approval cover any matching entry in
-  an opted-in database (proposed for Mode A), or need an explicit per-entry
-  allowlist like the agent-access proposal (proposed for Mode B, where you
-  approve on a phone, away from the page)?
+- **P2. Entry scope. Decided 2026-12-21: as proposed.** Mode A per-request
+  approval covers any matching entry in an opted-in database: you see the
+  page and the entry in the prompt. Mode B needs an explicit per-entry list,
+  because you approve on a phone, away from the page.
 - **P3. Multi-page logins. Decided 2026-12-20: one approval covers the whole
   login**, with a single **Approve login** button (see *Approval prompt*).
   Two buttons ("these fields" and "whole login") were considered and dropped:
@@ -597,21 +598,29 @@ are not part of this decision.
   when choosing, and after P19 the narrower one protects little. The approval
   is tied to the login flow, not only to a time window, so a TOTP page that
   confirms a payment right after login is not filled without a prompt.
-- **P4. Approver.** Should Mode A also accept approval from the phone when
-  Touch ID works, or only Touch ID on the Mac? (When Touch ID is unavailable,
-  the phone is the fallback; see P22.)
+- **P4. Approver. Decided 2026-12-21: Touch ID on the Mac only**, with the
+  phone only as the fallback when Touch ID is unavailable (P22). At the Mac
+  you can see the agent's screen while approving; on the phone you approve
+  without seeing the page.
 - **P5. Audit log.** Persisted (proposed), or in memory per app run?
-- **P6. Policy storage.** App data per device (proposed), or synced in the
-  KDBX file?
-- **P7. Relay.** AuthPass Cloud only, or self-hosted relays as a first-class
-  option?
-- **P8. Mode A scope.** Is Chrome-only acceptable for v1? And should the
-  extension go on the Chrome Web Store or stay for your own use?
-- **P9. Standing level.** Start with level 1 only?
-- **P10. Sandbox gate.** Should AuthPass refuse to pair a Mode A agent at all
-  until you confirm the agent sandbox is configured, or only gate standing
-  grants on it (proposed)?
-- **P11. Who vouches for a Mode B fill channel?** AuthPass must tell a
+- **P6. Policy storage. Decided 2026-12-21: app data per device**, never the
+  KDBX file. Syncing would copy agent names to every device, and an old copy
+  of the database could bring back a revoked grant.
+- **P7. Relay. Decided 2026-12-21: AuthPass Cloud first.** The protocol does
+  not depend on the relay, so self-hosted relays can follow without a
+  redesign.
+- **P8. Mode A scope. Decided 2026-12-21: Chrome only in v1, on the Chrome Web
+  Store, unlisted at first.** An unpacked extension can be edited by any
+  process running as you; the store gives signed, automatic updates.
+- **P9. Standing level. Decided 2026-12-21: level 1 first**, and level 2 only
+  after spike S4 and real demand. The first release has no standing grants at
+  all.
+- **P10. Sandbox gate. Decided 2026-12-21: as proposed.** Pairing is allowed,
+  and the pairing dialog states the sandbox precondition; AuthPass cannot
+  check a sandbox, so a confirmation checkbox would be ritual. Standing grants
+  are gated on it.
+- **P11. Who vouches for a Mode B fill channel? Decided 2026-12-21: as
+  proposed.** AuthPass must tell a
   platform's runtime component apart from a key the agent made. Proposed: a
   certificate from issuers pinned in AuthPass, with each agent platform
   admitted one by one. That makes AuthPass the gatekeeper of a trust list.
@@ -620,9 +629,11 @@ are not part of this decision.
   release (P21) does not need it: it hands the code to the agent openly.
 - **P12. Script- or screenshot-capable agents.** Claude in Chrome can always
   read the page, and most browser agents take screenshots. Submit-before-return
-  narrows what they see, but does not remove it. Proposed default: such agents
-  get per-request fills only. A standing grant for one needs an explicit
-  override in the grant dialog, which names this residual. Agree?
+  narrows what they see, but does not remove it. **Deferred 2026-12-21 to
+  phase 4**, when standing grants are built. Nearly every browser agent takes
+  screenshots, so "no standing grants for them" would mean no standing grants
+  at all, and the proposed override would become the norm. Nothing in the
+  first release depends on it.
 - **P19. Ship agent fills without an exclusive handoff? Decided 2026-12-20:
   yes, with the residual stated.** No agent platform documents a way for a
   third-party password manager to stop the agent observing the page during and
