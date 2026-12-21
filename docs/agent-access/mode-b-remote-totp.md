@@ -108,8 +108,12 @@ itself.
 4. AuthPass replies through the relay with its device keys: an Ed25519
    signing key and an X25519 key that requests are encrypted to. The reply is
    **MACed with the pairing secret over the whole transcript**: both sides'
-   public keys, role, version and mailbox id. The client accepts only a reply
-   whose MAC checks, so a relay that swaps keys is caught.
+   public keys, role, version and mailbox id. The MAC algorithm and the
+   transcript's canonical encoding are named in the relay specification
+   (*Mode B phases*) before anything is built, with the same precision as
+   the response-authenticity rule in step 5 of the request flow. The
+   client accepts only a reply whose MAC checks, so a relay that swaps
+   keys is caught.
 5. The secret is discarded once used or expired. AuthPass records, for a
    channel, whether it attests.
 
@@ -348,6 +352,13 @@ interoperability tests before it ships:
    `requestId` matches. **It discloses a code to the model only if** the
    request is still live, unused and not cancelled locally, and the code's
    step has not ended by its own clock; otherwise it reports `not_filled`.
+   **Clock skew**: the client's clock and the `issuedAt` it set must agree
+   with the response's `step_start` within the same small bound the device
+   applies to `issuedAt` (step 3). If they do not, the client trusts
+   neither clock and reports `not_filled`. A fast client clock only wastes
+   a valid code; a slow one would otherwise disclose a code whose step has
+   ended but that a site may still accept, into the transcript P21 tries
+   to keep codes out of.
    On every path, release or refusal, it discards the ephemeral key and any
    value, and it never fetches a replacement on its own. It reports the
    step the code was generated for (`step_start`, `step_seconds`).
@@ -391,6 +402,10 @@ Rules:
   direct-release setting dialog says so.
 
 ## Relay endpoints
+
+**Provisional as a whole**, not only in its wire details: how a response is
+correlated with its request, polling authentication, cancellation and
+duplicate delivery are open until the relay specification exists.
 
 ```text
 POST /agent-access/v1/mailboxes/{mailboxId}/requests
@@ -459,6 +474,12 @@ The shared table in design.md applies. In addition:
 
 Phase 3 in design.md, in the first release:
 
+- **first, before any relay code**: the relay exchange specification and
+  its interoperability tests. It covers response correlation, polling
+  authentication, cancellation racing a release that is waiting in step 6,
+  a response fetched twice, a client polling with a stolen identity key,
+  terminal states, and the pairing MAC. Direct release depends on it
+  exactly as fills do;
 - relay mailboxes, push and mailbox disabling;
 - authenticated pairing of agents;
 - direct release, a separate feature that needs no fill channel and so can

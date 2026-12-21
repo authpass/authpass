@@ -82,7 +82,10 @@ below so it can be added later without a redesign.
    with or without a passkey, still import silently. Whether a staged
    operation is new or a change is decided at merge time, against the main
    file as it is then: a sync can have created the entry meanwhile, and then
-   it is shown as a diff too. Timeliness: reminder in the extension UI while
+   it is shown as a diff too. **The merge must be safe first**: issue #439
+   records silent data loss on several paths of `KdbxFile.merge`
+   (kdbx.dart issues #22–#27); this staging merge waits for those fixes.
+   Timeliness: reminder in the extension UI while
    staging is pending
    (KeePassium 2.4 ships this pattern); optional AuthPass Cloud silent push as
    an accelerator later. macOS additionally prefers IPC-to-app for writes when
@@ -217,7 +220,15 @@ Build notes worth keeping (all three cost time to rediscover):
 - match profiles for the macOS extension id; verify MAS review passes.
 - Optional fast path: local-socket/XPC to the running app (skip Face ID when
   the vault is open); "app not running" already handled by the shared
-  self-unlock model.
+  self-unlock model. **Order with the Chrome extension**: the Chrome
+  extension (agent-access phase 1, human autofill) comes first and builds
+  this socket, with its peer check (spike S1); phase 5 then adds the
+  extension's role to it rather than designing a second channel.
+- Once this extension exposes the vault to the system, an AI agent's
+  browser on the same Mac may reach it through the system route, which
+  AuthPass cannot tell apart by Chrome profile. Agents then need their own
+  macOS user, or the provider off where they run (agent-access
+  autofill-and-save.md, *Passkeys in Chrome*, and spike S15).
 - Out of scope here: Chrome/Firefox on macOS (needs a WebExtension + native
   messaging — separate project, now designed in
   [docs/agent-access/autofill-and-save.md](../agent-access/autofill-and-save.md),

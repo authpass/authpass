@@ -111,7 +111,9 @@ no fills at all.
 ## Human autofill in Chrome
 
 **The first feature that ships** (P16): the extension the autofill plan set
-aside as "a separate project", filling logins for people. It needs spikes S1
+aside as "a separate project", filling logins for people. It answers issue
+#41 (a browser plugin), including its request to pick an entry by hand
+when the url does not match. It needs spikes S1
 (macOS sandbox and native messaging), S9 (the popup's identity) and S11's
 numbers for people's own logins, not S2, which concerns agents.
 
@@ -146,13 +148,23 @@ host alone would look like lost logins:
   public-suffix list's private section respected, so two sites on one
   hosting domain stay apart);
 - choosing one from the second section asks "**Fill once**" or "**Always on
-  this address**". *Always* adds the page's origin to the entry, with Mac
-  presence (P15). You started it, so it is not the page-initiated url
-  widening that saving forbids;
+  this address**". *Always* adds the page's origin to the entry as an
+  additional `KP2A_URL` field, the convention other KeePass clients read
+  (issue #386 asks for a view of those), with Mac presence (P15). You
+  started it, so it is not the page-initiated url widening that saving
+  forbids. Android AutoFill follows the same rule since PR #509: an exact
+  saved https host from a verified browser fills directly, anything else
+  needs a one-time consent showing the requester, the site and the saved
+  destination. The popup's wording follows that screen's;
 - when nothing matches, "**Find in AuthPass**" opens the app's search. The
   app offers "Fill in Chrome", showing the page's origin next to the entry's
   url, for one fill. The search stays in the app, so no list of your
-  accounts reaches the extension.
+  accounts reaches the extension. It builds on the autofill mode of the
+  password list that Android uses (reworked in PR #509), and PR #429 is the
+  same idea for iOS;
+- **field references** (`{REF:U@I:…}`, issue #220) are resolved by the app
+  before a value is filled or copied, or the entry is refused with "This
+  entry refers to another entry", never filled with the literal reference.
 
 ### The popup
 
@@ -167,9 +179,13 @@ Each account row has:
 
 - **Fill** (Enter on the preselected row);
 - **Copy username**, **Copy password**, **Copy code**: the app writes the
-  clipboard itself, with its usual auto-clear, so the value never passes
-  through the extension and no page rule is bypassed. This is the way out
-  whenever a fill is refused;
+  clipboard itself, so the value never passes through the extension and no
+  page rule is bypassed. This is the way out whenever a fill is refused.
+  **AuthPass does not clear the clipboard today** (issue #215; none of its
+  copy actions clear anything), so clearing a copied password after a short
+  time, and marking it as sensitive so clipboard history and Universal
+  Clipboard skip it, is part of phase 1, shared with the app's own copy
+  buttons (PR #483 adds `clipboard_utils.dart` for Android);
 - **Fill code**, when the page has a one-time-code field and you filled this
   entry in this tab, so a 2FA login does not mean switching to the app.
 
@@ -221,7 +237,9 @@ hardest step:
 2. Allow AuthPass to install the native-messaging host: a folder dialog
    opened already at the right folder, with one sentence explaining the
    click (the sandboxed app needs your grant to write there).
-3. Pair: the code shown in both places, confirmed with Mac presence.
+3. Pair: the code shown in both places, confirmed with Mac presence. The
+   same step asks how often to check for Touch ID or the Watch before a
+   fill (P24) and states the risk of *Never*.
 4. Choose the databases this profile may fill from.
 5. The profile's role is asked only when agent access is switched on;
    otherwise it is human.
@@ -237,21 +255,36 @@ wizard says so.
 
 ### Human fills and other processes (P24)
 
-Human fills have no Touch ID per fill. So once the extension is paired, a
-process running as you that reads the profile's pairing key and starts the
-native host itself could ask for every password in the paired databases,
-with agent access off. A coding agent with a shell on the same Mac is that
-kind of process. This is true of extension-plus-native-host designs in
-general; agents on the same Mac make it matter here. Defences:
+Without a check per fill, once the extension is paired, a process running
+as you that reads the profile's pairing key and gets Chrome to talk to the
+native host could ask for every password in the paired databases, with
+agent access off. A coding agent with a shell on the same Mac is that kind
+of process, **whether or not it is paired with AuthPass**, which is why the
+defence does not depend on agent pairing. This is true of
+extension-plus-native-host designs in general. Defences:
 
 - the native host checks that its parent process is Chrome, signed by
   Google. That stops starting the host directly, not a relaunched Chrome
   with a changed profile;
-- **a presence check on the first human fill after 15 quiet minutes**
-  (Touch ID or the Watch), on by default while any agent is paired on this
-  Mac, optional otherwise;
-- the residual is stated in the pairing dialog and in the threat table
-  below.
+- **a presence check before filling, by default on the first fill after
+  15 minutes without one**, on every Mac with Touch ID or a paired Watch.
+  The app keeps the time of the last check; a fill after the window first
+  asks for Touch ID or the Watch. It is a setting under the browser
+  extension, "**Ask for Touch ID or Apple Watch before filling in
+  Chrome**":
+  - *After 15 minutes without a fill* (default);
+  - *Before every fill*;
+  - *Never*, which shows the risk: "Any program running as you could then
+    read passwords from the databases this browser may fill from."
+
+  Loosening the setting needs Mac presence, so a program that can click in
+  AuthPass cannot switch it off; tightening needs nothing. On a Mac
+  without Touch ID or a Watch it stays at *Never*, with the same sentence:
+  the master password every 15 minutes would make the extension unusable,
+  and P15's master-password rule covers saves, not fills. Setup shows the
+  choice once, at the pairing step;
+- the residual is stated in the pairing dialog, for people as plainly as
+  for agents, and in the threat table below.
 
 ## Saving back from Chrome
 
@@ -277,9 +310,13 @@ general; agents on the same Mac make it matter here. Defences:
      host and port), shown as a diff. Password-change forms rarely carry a
      username, so the candidates are the entries at that origin with the same
      username, or whose stored password equals the submitted
-     `current-password`, or the entry last filled in that tab; you pick. The
-     old password goes to the entry's history. That AuthPass's saves keep
-     history is to be confirmed in `kdbx.dart`.
+     `current-password`, or the entry last filled in that tab; you pick.
+     The password comparison happens in the app, and the prompt does not
+     say why an entry is a candidate, so it never tells anyone watching
+     that a stored password equals what the page sent. The old password
+     goes to the entry's history: `kdbx.dart` records a revision before
+     every change to an entry (`KdbxEntry.onBeforeModify`); whether the
+     pinned release, 2.7.0, already does is to be confirmed.
    - **A save never adds a url to an existing entry.** Matching for updates
      compares the full origin against one stored url. It never uses the
      matcher, which ignores scheme and port, strips `www.` and can match the
@@ -385,7 +422,10 @@ Mode B is TOTP only.
    "**Awaiting confirmation**", with a badge. When an agent then asks to
    sign in there, the prompt offers the unconfirmed entry, labelled as
    such, with "**Confirm and fill**" under the same Touch ID (P13); the
-   popup does the same for you.
+   popup does the same for you. Confirming says the entry belongs, not
+   that its password works: a login that then fails leaves a confirmed
+   entry with a wrong password, so the entry keeps **Mark unconfirmed**
+   in its menu, and the app shows the confirmation's date next to it.
 5. The extension fills the password fields, with the same documentId and
    form-action checks as a login fill. The agent gets `{status: created,
    filled: ["new_password"]}` and submits the form itself.
@@ -409,7 +449,9 @@ Rules:
 is not ready for this:
 
 - **It lives in the Flutter app.** It has to move to `autofill_shared/` before
-  the iOS extension or the create tool can share it.
+  the iOS extension or the create tool can share it. Two open bugs in it,
+  issues #476 and #478 (fixes in PRs #477 and #479), are merged before
+  the move, not carried along.
 - **Its settings are partly widget state.** The length defaults inside
   `ui/screens/password_generator.dart`, and `AppData.passwordGeneratorLength`
   is nullable, so "your default settings" needs a real home first.
@@ -738,7 +780,7 @@ kind of write undermines the origin binding itself.
 | An agent creating entries in bulk | Every create is prompted with Mac presence, rate-limited and audit-logged |
 | An agent-made password the site rejected | The entry is tagged unconfirmed; you can see and delete it (P13) |
 | A human-fill path used by an agent | No injected menu; agent tabs get the agent path; OS-level control remains (P14, S7, S9) |
-| A process running as you takes the human extension's pairing key and asks for passwords | The native host checks that Chrome, signed by Google, started it; a presence check on the first fill after 15 quiet minutes, on by default while an agent is paired (P24). **Residual**: a relaunched Chrome with a changed profile, between presence checks; stated in the pairing dialog |
+| A process running as you takes the human extension's pairing key and asks for passwords | The native host checks that Chrome, signed by Google, started it; a presence check on the first fill after 15 minutes without one, on by default wherever Touch ID or a Watch exists (P24). **Residual**: a relaunched Chrome with a changed profile, between presence checks; stated in the pairing dialog |
 | A person's looser fill rules used against them (P23) | A cross-origin or `GET` form needs a confirmation in the popup naming the target; the binding rules are the agent path's. **Residual**: a person who confirms a lookalike target; the popup names it in full |
 | A staged edit from the iOS or macOS extension merging silently | P17: staged edits to existing entries are shown as a diff at merge |
 | A page asking for a passkey that belongs to another site | The relying-party id is checked, by a component of its own written to WebAuthn's rules (not the password matcher), against the origin Chrome reports, credentials are looked up by stored relying party, and the client data is built from that origin, never from the page |
@@ -777,11 +819,15 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   and matching shows the registrable domain in its own section after exact
   host matches (*Human autofill in Chrome*). Origin, binding and https stay
   as strict as for agents.
-- **P24. A presence check for human fills. Decided after the final review:
-  on the first fill after 15 quiet minutes, by default while any agent is
-  paired on this Mac**, optional otherwise, together with the native host
-  checking that Chrome started it. Without it, any process running as you
-  that reads the pairing key could ask for every password silently.
+- **P24. A presence check for human fills. Decided after the final review,
+  revised after the second Muse review: on by default wherever Touch ID or
+  a Watch exists**, on the first fill after 15 minutes without a check,
+  with a setting (after 15 minutes, every fill, never; loosening needs Mac
+  presence), together with the native host checking that Chrome started
+  it. The first version turned it on only while an agent was paired, but
+  the risk is any process with a shell, paired or not. Without it, any
+  process running as you that reads the pairing key could ask for every
+  password silently.
 
 - **P13. Unconfirmed entries. Decided 2026-12-21: the tag clears only by
   hand.** Saved before the fill and tagged unconfirmed. A submitted fill does
@@ -810,7 +856,13 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   add only the MCP bridge and the prompt; saving brings the write risks and
   comes after both. Mode B follows, then passkeys (design.md, *Phases*,
   has the whole order).
-- **P17. Staged edits at merge. Decided 2026-12-21: shown as a diff.** Plan
+- **P17. Staged edits at merge. Decided 2026-12-21: shown as a diff.**
+  **It depends on the kdbx merge being safe first.** Decision 8 applies
+  staged edits "via the existing kdbx merge", and issue #439 records
+  reviews that found silent data loss on several merge paths (kdbx.dart
+  issues #22–#27, among them an unsaved local edit overwritten without
+  history). Saving back from Chrome writes through `KdbxBloc` and does not
+  merge, but the staging path does, so those fixes gate it. Plan
   decision 8 changes accordingly: staged edits from the iOS and macOS
   extensions to existing entries, including a passkey added to one, are
   shown as a diff at merge; new entries, with or without a passkey, still

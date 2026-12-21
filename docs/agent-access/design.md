@@ -37,8 +37,9 @@ and never for a password: a code expires after its time step (30 seconds for
 most entries, at most 60 for those direct release allows, plus whatever
 tolerance the site adds), a password does not (P21).
 
-What this guarantees: **no secret value in any AuthPass message or tool
-result**, except a TOTP code under direct release; and no **fill** into a site
+What this guarantees: **no secret value in anything AuthPass, the bridge or
+the extension sends towards the agent**, except a TOTP code under direct
+release; and no **fill** into a site
 other than the one you approved, for verified-origin fills and, through the
 fill channel's own origin comparison, for claimed-origin fills too (P20),
 given the preconditions in the threat model. Direct release fills nothing,
@@ -256,12 +257,16 @@ cannot downgrade it into the claimed-origin path.
 - **Matching**: **exact host by default**. Registrable domain (eTLD+1) is an
   explicit per-entry opt-in for every-request approvals (in Mode A a setting
   on the entry, in Mode B on its policy record), never on a standing grant.
-  People's own fills match more broadly (autofill-and-save.md, P23). On
-  top of `CredentialMatcher` from `autofill_shared/`:
+  People's own fills match more broadly (autofill-and-save.md, P23). This
+  is a **separate exact-origin matcher** in `autofill_shared/`, beside
+  `CredentialMatcher`, sharing only its url parsing and public-suffix data,
+  because `CredentialMatcher.match()` is deliberately lenient:
+  - an entry's origins are its URL field and its additional `KP2A_URL*`
+    fields (`autofillUrls`); each is matched by the same exact rules, so a
+    url another KeePass client added is fillable like the main one;
   - https only, and no `localhost` or IP literals;
   - the port must match, and an entry without a port matches only 443;
-  - hosts are compared raw for exact-host matching, because the matcher
-    strips `www.`;
+  - hosts are compared raw, because `CredentialMatcher` strips `www.`;
   - the origin matched is always the **frame's** origin, never only the top
     level's.
 
@@ -294,9 +299,11 @@ with:
 
 - one named agent: enabling it for one agent never enables it for another,
   or for an agent paired later;
-- one entry, and exactly one origin with `match: "exact-host"`. The claimed
-  origin must equal it in scheme, host and port, with no registrable-domain
-  matching and no `www.` stripping;
+- one entry, and exactly one origin with `match: "exact-host"`, picked from
+  the entry's urls. The claimed origin must equal it in scheme, host and
+  port, with no registrable-domain matching and no `www.` stripping. A url
+  added to the entry later does not widen the setting, and the settings
+  screen lists the entry's other urls as not covered;
 - `fields: ["totp"]` and `approval: "every-request"`, so a code never goes to
   an agent without a prompt.
 
@@ -363,7 +370,9 @@ dialog, even when it is labelled as untrusted.
   on your wrist. On lockout, after an injury, or on a Mac without either, the
   request goes to your paired phone instead; without one, agent access is
   `unavailable` (P22).
-- **Deny and block for 15 minutes** ends a prompt storm. It is in a
+- **Deny and block for 15 minutes** ends a prompt storm. It blocks the
+  agent as a whole, for every entry, origin and tool, direct release
+  included, since a storm can rotate through sites. It is in a
   secondary menu, not next to Deny. A blocked agent shows as blocked in the
   agent list, with **Unblock** (Mac presence), so a mistaken block is not 15
   minutes of unexplained refusals.
@@ -443,7 +452,10 @@ password call is answered without a prompt, within these limits:
   a form the agent builds with script would also count. Instead:
   - the content script keeps its references to the form it filled, watches
     that form's own `submit`, and checks that its action is still the one
-    recorded at fill time;
+    recorded at fill time. Those references die with the page; what
+    carries the approval across the navigation is held by the extension's
+    service worker and the app: the tab, the recorded action, the submit
+    event's time and the documentId it left from;
   - the next document committed in that tab must be the result of that
     submission, at the approved origin. **Any change to another origin ends
     the approval**, including a redirect through a sign-in service, and so
@@ -549,9 +561,15 @@ second challenge).
 
 To keep an agent from retrying a site into lockout:
 
-- the same TOTP time step is never released twice for one entry;
+- the same TOTP time step is never released twice for one entry by one
+  device (see below for two devices);
 - at most three TOTP releases per entry in ten minutes, then a cool-down,
   except inside a workflow approval (P18), whose count replaces this limit.
+
+All limits apply, and the strictest refuses: first the one-per-step rule,
+then the per-entry limit (or, inside a workflow approval, its remaining
+count), then the policy's own `maxPerHour`. A workflow approval replaces
+only the per-entry limit, never the other two.
 
 These limits, and a workflow approval's count, are **per enforcing device**:
 policies are not synced (P6), so two devices that each hold a grant for the
@@ -594,6 +612,15 @@ Who produces each result, per tool:
 locked when the push arrives, and the three minutes exist to unlock it.
 Only a device still locked at the deadline answers `unavailable`. In Mode
 B, a wrong origin for a direct-release setting is `not_filled`.
+
+This table is the contract both modes code against, and the one registry
+of `unavailable` reasons (`locked`, `disabled`, `not_paired`,
+`no_approver`, `wrong_profile`, `log_unreachable`, `unreachable`); a new
+reason is added here first. Where a component outside AuthPass produces a
+result (a Mode B channel or client), AuthPass cannot enforce it: a
+client that does not follow the contract can misreport, and the activity
+log's "released for the agent, receipt unknown" is the record that does
+not depend on it.
 
 Wrong origin, no entry and denial stay indistinguishable, in result,
 timing and pending-slot behaviour; this is tested with two clients for one
@@ -647,13 +674,22 @@ https://example.com; the agent asked for https://login.example.com:
 change". Without that, exact-host and exact-origin refusals cannot be
 explained to a non-expert. The agent is never shown these reasons.
 
+**Notifications only advise; Activity is the record.** Missed prompts,
+workflow counters and save offers are announced by notifications, which
+the system may delay, group or suppress. Nothing depends on one being
+seen: every event they announce is also in Activity, and nothing is
+approved or lost because a notification was missed.
+
 The log is itself sensitive: it is a list of the sites and accounts you use.
 
 - It stores the entry's uuid, not its title. Titles are resolved when you view
   the log with the database open.
 - It is encrypted at rest, with a key in the platform keychain.
 - It is excluded from backups, like the rest of the agent-access state.
-- Retention: 90 days by default.
+- Retention: 90 days by default. A standing grant or workflow approval
+  keeps its own creation, last-use and use-count record for as long as it
+  exists, so a grant unused for longer than the retention still shows when
+  it was last used in the periodic review.
 - Each device's log is a hash chain: every line includes the hash of the one
   before, so a line deleted or edited afterwards shows up. The newest hash
   and the line count are also kept in the keychain (and, with the cloud copy,
@@ -824,25 +860,44 @@ Mode-specific detail is in each mode's doc.
    numbers for people's logins; agent fills add S2 (the agent sandbox) and
    S12 (chaining); Mode B needs S5, and for fills S3; the phone approver
    S13; passkeys S14–S16. The handoff spike (S10) blocks nothing (P19).
+   The approval prompt prototype (S17) runs alongside S1, because every
+   agent decision ends in that prompt. The decision index below lists what
+   each spike gates.
 1. **Human autofill in Chrome** (P16, P23, P24; autofill-and-save.md), the
    first thing that ships:
    - the extension, `authpass-bridge` as native-messaging host, the app's
      socket, and pairing with its database scope;
    - the popup, the shortcut, matching for people, the setup flow;
-   - moving TOTP generation out of `ui/screens/entry_details.dart` into a
-     shared utility.
+   - clearing copied passwords from the clipboard, which AuthPass does not
+     do today (issue #215);
+   - **first, on its own**: moving TOTP generation out of
+     `ui/screens/entry_details.dart` (`OTP.generateTOTPCodeString` in
+     widget state) into a shared, tested utility. It is useful without the
+     extension (Android AutoFill TOTP, issue #85, and Steam codes, #246,
+     belong there too), and it touches the screen every other feature
+     uses, so it lands separately.
 2. **Agent fills (Mode A), then saving**, on the same extension:
    - the shared core: agent identities and pairing, per-database opt-in,
      policy store and stricter matching, approval prompt, the local
-     activity log, and backup exclusion, which is new work: Android's
-     `backup_descriptor.xml` excludes only shared preferences today, and
-     iOS and macOS need their own exclusions;
+     activity log, and backup exclusion, which is new work. Android's
+     `backup_descriptor.xml` excludes only shared preferences today and
+     covers cloud backup only; from Android 12 device-to-device transfer
+     follows `dataExtractionRules`, which AuthPass does not declare
+     (issue #468), so both are needed or a phone migration carries an
+     agent's identity across. On iOS and macOS, keys go into the keychain
+     with a `ThisDeviceOnly` accessibility class (the question of issue
+     #469 for cloud credentials), and files are marked excluded from
+     backup;
    - the MCP side of the bridge and per-request fills;
    - then saving back from Chrome and agent-created logins
      (autofill-and-save.md). Until phase 3 brings the phone approver, a
      Mac without Touch ID or a Watch has human autofill and saving (with
      the master password, P15) but no agent access.
-3. **Mode B**: relay mailboxes, agent pairing and direct release first (P21);
+3. **Mode B**. Entry deliverable, before any relay code: the relay
+   exchange specification (mode-b-remote-totp.md, *Relay endpoints*) with
+   its interoperability tests, covering correlation, polling
+   authentication, cancellation races and duplicate delivery. Then relay
+   mailboxes, agent pairing and direct release first (P21);
    then certified fill-channel pairing, attestation and encrypted release to
    channels. Per-request approval with claimed origins is allowed from the
    start. The relay also brings the phone approver (P22) and the activity
@@ -852,7 +907,10 @@ Mode-specific detail is in each mode's doc.
 after S14–S16 and their own security review (autofill-and-save.md). They do
 not depend on standing grants.
 
-**The first release ends here, with no standing grants** (see *Standing
+**The first release ends here, with no standing grants.** "The first
+release" in these docs means everything before phase 4, shipped as several
+versions (human autofill first); the term matters because no standing
+grant exists in any of them (see *Standing
 authorization*: a login-shaped TOTP field can confirm a payment). The phases
 below come after it, each only if a way is found to keep standing grants to
 login challenges, or you decide to accept that broader authority.
@@ -869,8 +927,10 @@ release, approved each time.
 ## Success criteria
 
 - An agent gets a username and password filled on a verified origin after one
-  approval (a TOTP code takes a second one, P3), and its tool result holds no
-  value and names no entry.
+  approval per page, and after one approval per login once S12 passes (a
+  TOTP code always takes its own, P3); its tool result holds no value and
+  names no entry. Prompting on every page is shippable on its own:
+  chaining is an improvement, not a release gate.
 - A request whose origin does not match the entry fills nothing and shows no
   prompt.
 - A claimed-origin request always prompts, and the prompt says "not verified".
@@ -878,8 +938,10 @@ release, approved each time.
   (phase 4), a standing grant answers only for its exact agent, entry, TOTP
   field, verified origin and fill channel. Anything else is not served
   silently, and a grant wider than that cannot be saved.
-- Denial, no match and not authorized look the same to the agent, including
-  through `busy`.
+- Denial, no match and not authorized look the same in every tool result,
+  including through `busy`. In Mode B that is all the agent sees. In Mode A
+  a match raises a prompt on the screen the agent may be watching, so
+  there the claim covers tool results only (*Shared threat model*).
 - With no paired fill channel, `request_totp_fill` returns `unavailable`,
   and never turns into a direct release. `request_totp_code` returns
   `unavailable` when direct release is switched off or this agent has no
@@ -900,9 +962,11 @@ release, approved each time.
 - A filled TOTP code has been submitted before the tool result arrives.
 - No MCP call creates, changes or extends a grant.
 - A fresh install, and a newly opened database, have agent access off.
-- Revoking an agent, a fill channel or a grant stops every release not yet
-  sent, and a backup restore does not bring it back. A response already
-  sent (Mode B) cannot be recalled; the release commitment point is the
+- Revoking an agent, a fill channel or a grant on a device stops every
+  release not yet sent from that device; pairings are per device (P6), so
+  an agent paired on the Mac and on the phone is revoked on each, and a
+  backup restore does not bring it back. A response already sent (Mode B)
+  cannot be recalled; the release commitment point is the
   moment AuthPass sends it (mode-b-remote-totp.md, step 6).
 - The audit log shows every request and never a value.
 
@@ -911,6 +975,55 @@ release, approved each time.
 P13–P17, S7–S9 and the passkey spikes S14–S16 are in
 [autofill-and-save.md](autofill-and-save.md); they are not part of this
 decision.
+
+### Decision index
+
+Every decision and spike across the four docs, with what it gates. Phases
+are those in *Phases* above.
+
+| | Topic | Status | Where | Gates |
+|---|---|---|---|---|
+| P1 | Residuals accepted | decided | design.md | agent fills |
+| P2 | Entry scope | decided | design.md | phase 2 |
+| P3 | One approval per login, TOTP always separate | decided | design.md | S12 for the one-approval part |
+| P4 | Approver: Mac presence | decided | design.md | phase 2 |
+| P5 | Activity log, local plus optional cloud copy | decided | design.md | cloud copy in phase 3, or later |
+| P6 | Policies per device | decided | design.md | phase 2 |
+| P7 | Relay on AuthPass Cloud | decided | design.md | phase 3 |
+| P8 | Chrome Web Store, unlisted | decided | design.md | phase 1 |
+| P9 | Standing grants level 1 first | decided | design.md | phase 4 |
+| P10 | Sandbox stated, not checked | decided | design.md | phase 2 |
+| P11 | Certified Mode B channels | decided | design.md | Mode B fills |
+| P12 | Script- or screenshot-capable agents | deferred | design.md | phase 4 |
+| P13 | Unconfirmed entries | decided | autofill-and-save.md | agent create |
+| P14 | Separate agent profile | decided | autofill-and-save.md | phase 2 |
+| P15 | Mac presence for every save | decided | autofill-and-save.md | saving |
+| P16 | Order: human autofill first | decided | autofill-and-save.md | all phases |
+| P17 | Staged edits shown as a diff | decided | autofill-and-save.md | the merge fixes of issue #439 |
+| P18 | Workflow approval | decided | design.md | phase 4 |
+| P19 | No exclusive handoff required | decided | design.md | phase 2 |
+| P20 | Claimed origins, compared in the channel | decided | design.md | Mode B fills |
+| P21 | Direct release | decided | design.md | phase 3 |
+| P22 | Phone as approver | decided | design.md | phase 3 |
+| P23 | Rules for a person's fill | decided | autofill-and-save.md | phase 1 |
+| P24 | Presence check for human fills | decided | autofill-and-save.md | phase 1 |
+| S1 | macOS sandbox, native messaging, socket | in progress | design.md | phase 1 |
+| S2 | Agent sandbox configuration | open | design.md | phase 2; standing grants |
+| S3 | Remote origin attestation | open, external | design.md | Mode B fills |
+| S4 | Locked-device wake-up | open | design.md | phase 5 |
+| S5 | HPKE in Dart | open | design.md | phase 3 |
+| S6 | merged into S15 | — | — | — |
+| S7 | Automation detection | open | autofill-and-save.md | a supplement only |
+| S8 | macOS save flows | open | autofill-and-save.md | macOS saving |
+| S9 | Popup identity | open | autofill-and-save.md | phase 1 |
+| S10 | Exclusive handoff | open, external | design.md | nothing (P19) |
+| S11 | Login forms in the wild | open | design.md | phase 1 rules |
+| S12 | Username-to-password chaining | open | design.md | one approval per login |
+| S13 | Approver phone | open | design.md | P22 |
+| S14 | Passkey interception | open | autofill-and-save.md | passkeys |
+| S15 | Chrome and system passkey providers | open | autofill-and-save.md | passkeys; the agent environment |
+| S16 | Passkey site compatibility | open | autofill-and-save.md | passkeys |
+| S17 | Approval prompt prototype | open | design.md | phase 2 |
 
 ### Product decisions for the owner
 
@@ -964,7 +1077,12 @@ decision.
   redesign.
 - **P8. Mode A scope. Decided 2026-12-21: Chrome only in v1, on the Chrome Web
   Store, unlisted at first.** An unpacked extension can be edited by any
-  process running as you; the store gives signed, automatic updates.
+  process running as you; the store gives signed, automatic updates. If
+  the store accepts human autofill but refuses the agent features (an
+  extension driven by an outside tool, and later one that handles
+  `navigator.credentials`), the agent role moves to a **second store
+  listing** with its own id, installed only in the agent profile, which
+  also suits P14. Sideloading stays ruled out either way.
 - **P9. Standing level. Decided 2026-12-21: level 1 first**, and level 2 only
   after spike S4 and real demand. The first release has no standing grants at
   all.
@@ -1176,9 +1294,10 @@ decision.
     channel that cannot provide one gets no workflow approvals. Direct
     release stays approved every time (P21), since each code would enter
     the transcript.
-  - **No overlap**: at most one workflow approval per agent, entry and
-    origin at a time, and none where a standing grant for the same already
-    exists.
+  - **One at a time per agent**: at most one active workflow approval per
+    agent, whatever its entry and origin, so the most an agent can hold is
+    one count of codes, not one per entry. None is created where a standing
+    grant for the same entry and origin already exists.
   - **Stop is always in the app**: a persistent list of active workflow
     approvals, with a prominent Stop on each. A notification with a counter
     ("3 of 5 used") and Stop is shown for each code too, but only as an
@@ -1197,13 +1316,35 @@ decision.
 
 ### Platform spikes
 
-- **S1. macOS sandbox** (A): the native messaging host manifest, and a
-  Chrome-launched helper reaching the app's socket through an app group.
+- **S1. macOS sandbox** (A, and human autofill): the native messaging host
+  manifest, and a Chrome-launched helper reaching the app's socket through
+  an app group. Work on it is under way (branch `codex/s1-macos-sandbox`:
+  native messaging through an app group, and a signed Dart AOT helper
+  without Flutter); its result is folded in here when it reports. Passes
+  when, **in the release configuration** (`Release.entitlements`, which has
+  no app group and no `network.server` today, unlike `DebugProfile`, so a
+  debug run can prove the wrong thing):
+  - the sandboxed app writes the host manifest through the folder grant
+    (mode-a-trusted-fill.md, *Packaging and code layout*, has the flow), and the
+    manifest survives an app reinstall, a new Chrome profile and a revoked
+    grant, or the app notices and asks again;
+  - Chrome launches the helper from inside the signed app bundle, in both
+    the App Store and the direct-download builds; if the store build
+    cannot, that is decided as a store exclusion, not discovered later;
+  - the helper, with its own entitlements and app-group membership,
+    reaches the socket, and the app's peer check (mode-a-trusted-fill.md,
+    *Architecture*) accepts it and refuses any other group member.
 - **S2. Agent sandbox** (A): can Claude Code's sandbox deny Chrome profile
   reads, connects to the AuthPass socket, running `authpass-bridge` from the
   shell, and relaunching Chrome? Not only for the shell: Claude Code's built-in
   file tools, hooks and other MCP servers run outside its Bash sandbox, and
-  desktop control (computer use) must not reach AuthPass itself.
+  desktop control (computer use) must not reach AuthPass itself. Passes
+  with **one concrete configuration a user can copy**, verified end to end
+  against each of those routes; that exact text is what the pairing screen
+  shows for Claude Code. "Sandboxed" as an abstract property is not a pass.
+  Per-request fills ship with the same residual when the configuration is
+  not used (P10): Touch ID is then the only defence, and the pairing
+  dialog is the only place AuthPass can say so.
 - **S3. Remote origin attestation** (B): what can a cloud or in-app browser
   runtime sign about its page and document? Can its fill path keep the code
   away from the model and submit before reporting? And will the platform
@@ -1215,7 +1356,10 @@ decision.
   under one independently reviewed profile (key roles, canonical encoding,
   deadlines, replay handling, restarts) with test vectors that pass on every
   participating device. HPKE leaves replay, length hiding and framing to the
-  application.
+  application. The spike names the candidate Dart implementations and their
+  maintenance and review status; if none qualifies and AuthPass implements
+  RFC 9180 itself, test vectors are necessary but not enough, and an
+  external review of that implementation becomes a gate like P11.
 - **S6. Chrome passkeys via macOS**: merged into **S15**
   (autofill-and-save.md), where it is specified; the number is kept so
   older references resolve.
@@ -1240,13 +1384,32 @@ decision.
   forms submitted by script? This is about navigation only; what a page is
   for cannot be established in the browser, which is why TOTP codes are
   always prompted. Until this passes, every page gets its own prompt, and
-  every port repeats it on its own browser. Pass criteria, all during a
-  delayed approval (the phone's three minutes): a username submission that
-  returns to the approved origin through redirects via other origins (must
-  end the chain unless every hop is known), a cancelled submission, a
-  different submitter button, a same-document form change, prerender
-  activation, a back/forward-cache restore, an aborted navigation, rapid
-  tab switches, and a service-worker restart. Each must end in a refusal or
-  a fresh prompt, never a fill under the old approval.
+  every port repeats it on its own browser. **Decided: that fallback is
+  shippable.** A one-page login is one prompt either way; a login split
+  across pages (most large identity providers) is one per page, plus the
+  TOTP code's own. Chaining is an improvement, not a release gate. Pass
+  criteria, all during a delayed approval (the phone's three minutes): a
+  username submission that returns to the approved origin through
+  redirects via other origins (must end the chain unless every hop is
+  known), a cancelled submission, a different submitter button, a
+  same-document form change, prerender activation, a back/forward-cache
+  restore, an aborted navigation, rapid tab switches, and a service-worker
+  restart. Each must end in a refusal or a fresh prompt, never a fill
+  under the old approval.
 - **S13. Approver phone** (A, P22): pairing a phone as the Mac's approver and
   routing Mode A requests to it, on the relay that Mode B also uses.
+- **S17. Approval prompt prototype** (A, alongside S1): the prompt's
+  security rests on behaviour Flutter on macOS does not give for free, so
+  it is prototyped, not only specified. Flutter renders into one window,
+  so a floating panel that appears without taking focus while the app is
+  in the background is native AppKit work, not a Flutter route or dialog.
+  Passes when:
+  - the panel appears over other apps without taking focus, ignores keys
+    for its first second and has no key bound to Approve or Deny, and focus
+    returns afterwards to the app that had it;
+  - the Touch ID and Watch reason string shows agent, site and account in
+    full for a 40-character agent name and a long punycode host, or a
+    shortening rule is chosen that keeps the site whole;
+  - with VoiceOver, the request is read before Approve can be reached, and
+    keyboard and switch-control users can operate it once the first second
+    has passed. If not, the exclusion is stated.

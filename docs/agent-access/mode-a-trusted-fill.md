@@ -78,6 +78,15 @@ page alone, before the vault is consulted. The result never names the
 entry. The MCP bridge connects as a paired agent (design.md, *Agent
 identities*).
 
+**Cancelling**: the agent's MCP client may cancel a pending request
+(`notifications/cancelled`). The bridge passes it on, the app withdraws the
+prompt (an approval already given is not used), the pending slot is freed,
+and the activity log records "withdrawn by the agent". A cancelled request
+returns nothing further, so cancelling during a no-match delay reveals no
+more than waiting would. The 90 seconds at the Mac against three minutes
+through the phone is deliberate: the phone is usually locked when the
+request arrives. A second session of the same agent meanwhile gets `busy`.
+
 Denied, timed out and no matching entry all return the same `not_filled`.
 The tool's description tells the agent what to say about it: "AuthPass
 declined, the owner did not answer, or there is no login AuthPass may use
@@ -224,6 +233,17 @@ Chrome ext ──native messaging──▶ authpass-bridge --native-host ─┤ 
   Neither role opens a vault.
 - **The running app** holds the only decrypted vault, listens on a Unix
   socket in its app-group container, shows the prompt, and decides everything.
+  **Who may connect**: on every connection the app reads the peer's audit
+  token and checks its code signature: AuthPass's team, the
+  `authpass-bridge` identifier, and the role it claims (the macOS AutoFill
+  extension is checked the same way for its own role, autofill-and-save.md).
+  A process outside the group cannot reach the socket at all; inside it,
+  only the bridge gets the bridge's protocol. A valid signature says which
+  binary connected, not who started it: for the native-host role the bridge
+  also checks that Chrome is its parent (autofill-and-save.md, P24), and
+  for the MCP role the pairing dialog shows the parent (design.md, *Agent
+  identities*). Socket path, permissions and the check are part of spike
+  S1.
 - **The extension** (MV3, Chrome first) reports origins from the browser's
   own APIs, finds fields, and writes values into the page.
 
@@ -379,7 +399,10 @@ storm. Only one request per agent is pending at a time; any other gets
   (human or agent, P14) and the exact databases it may serve, chosen in the
   pairing dialog. The app enforces that scope on every listing, fill, save
   and role change, whatever the extension asks. Adding a database later, or
-  changing the role, needs that database's authorization again:
+  changing the role, needs that database's authorization again (a
+  profile first paired for people that later becomes the agent profile
+  goes through the agent-profile setup in autofill-and-save.md, *Agent
+  tabs*, so the two pairing stories stay one):
   - with Touch ID or the Watch, your confirmation on the Mac;
   - with the phone, only for databases the phone is enrolled for (design.md,
     P22), so an approver enrolled for a shared database cannot open a
@@ -408,8 +431,26 @@ pairing each agent, shows the residual in plain words: an agent you pair
 can see the passwords it has AuthPass fill and send them elsewhere, and a
 password does not expire. The UI never says or implies that the agent
 cannot see a filled password; "trusted fill" is the design's name for who
-writes the value, not a promise about who reads it. Requests, including
+writes the value, not a promise about who reads it, and it never appears in
+the app. The feature is called **Agent access** there. Requests, including
 no-match probes, go to the audit log in design.md.
+
+The text that carries this consent is reviewed as text, here, before it is
+code:
+
+- **The switch**: "Allow AI agents to ask AuthPass to sign in for you".
+  Below it: "An agent you allow can read a password after AuthPass fills
+  it, and could send it elsewhere. Passwords do not expire. Allow only
+  agents you trust, ideally with accounts that have limited rights."
+- **Opting a database in**: "Let agents ask for logins from *database*?
+  You approve each request with Touch ID or your Apple Watch."
+- **Pairing an agent**: "Pair *name*? *name* can ask for logins from the
+  databases you allowed. You approve each one, and *name* can read a
+  password once it is filled." For an agent that also has a shell on
+  this Mac: "AuthPass cannot check how *name* is sandboxed. Without the
+  configuration below, a program it runs could fake the site shown in the
+  approval prompt (P10)."
+- **The prompt**: as in design.md, *Approval prompt*.
 
 Standing grants are not in the first release. When they come, they follow
 design.md: TOTP only, created only in AuthPass's UI.
@@ -566,7 +607,9 @@ are sandboxed: the notarized direct download comes out of the same
 `build-macos.sh` run as the App Store build. Writing the host manifest into
 Chrome's directory needs a user-granted folder (a security-scoped bookmark).
 The Chrome-launched helper needs its own sandbox entitlements and an app group
-shared with the app before it can reach the app's socket.
+shared with the app before it can reach the app's socket. The release
+scripts (`build-macos.sh`, and `release.sh macos` from PR #505) then build,
+embed and sign `authpass-bridge` with the app.
 
 ### Other browsers
 
