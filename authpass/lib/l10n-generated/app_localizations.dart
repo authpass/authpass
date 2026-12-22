@@ -271,7 +271,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for field
   ///
   /// In en, this message translates to:
-  /// **'On the sample page, click AuthPass in an empty login field.'**
+  /// **'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.'**
   String get chromeField;
 
   /// Chrome autofill setup in AuthPass preferences for change scope
@@ -517,13 +517,13 @@ abstract class AppLocalizations {
   /// Windows native host registration instructions
   ///
   /// In en, this message translates to:
-  /// **'Install the extension in your test profile. Register the helper for this Windows user, then pair Chrome.'**
+  /// **'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.'**
   String get chromeWindowsHelper;
 
   /// macOS native host folder picker instructions
   ///
   /// In en, this message translates to:
-  /// **'Install the extension, register the helper for Google Chrome or the test profile, then pair Chrome. Use the test profile for the sample page.'**
+  /// **'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.'**
   String get chromeMacHelper;
 
   /// Desktop preference that opens Chrome autofill settings
@@ -541,7 +541,7 @@ abstract class AppLocalizations {
   /// Displayed when the local Chrome bridge cannot start or stops
   ///
   /// In en, this message translates to:
-  /// **'Chrome access is unavailable. Save your changes and restart AuthPass.'**
+  /// **'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.'**
   String get chromeUnavailable;
 
   /// Switch back from Chrome settings to the open AuthPass workspace

@@ -47,40 +47,10 @@ if ($LASTEXITCODE -or !($origin -cmatch '^chrome-extension://([a-p]{32})/$')) {
 }
 $id = $Matches[1]
 
-Write-Host 'Compiling Windows named pipe and native messaging host'
-$cpp = "$source\authpass\_tools\chrome_fill\windows\pipe.cpp"
-$security = "$source\authpass\_tools\chrome_fill\windows\security.cpp"
-$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
-$vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-if (!$vs) { throw 'MSVC not found' }
+& "$PSScriptRoot\build_host.ps1" -Build $build -PreviewOrigin $origin
 Set-Location $work
-@"
-constexpr wchar_t kOrigin[] = L"$origin";
-constexpr wchar_t kPipe[] = LR"(\\.\pipe\AuthPass-$id)";
-constexpr wchar_t kChrome[] = LR"($chrome)";
-constexpr wchar_t kStore[] = LR"(Software\AuthPass\ChromePreview\$id)";
-"@ | Set-Content identity.h -Encoding ASCII
-@"
-@echo off
-call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-cl /nologo /EHsc /std:c++17 /W4 /WX /I. /DDEMO_SERVER /LD "$cpp" "$security" /Fe:demo_pipe.dll /link windowsapp.lib crypt32.lib advapi32.lib user32.lib wtsapi32.lib || exit /b 1
-cl /nologo /EHsc /std:c++17 /W4 /WX /I. "$cpp" /Fe:authpass-bridge.exe || exit /b 1
-"@ | Set-Content build.cmd -Encoding ASCII
-cmd.exe /d /c 'build.cmd > native.log 2>&1'
-if ($LASTEXITCODE) {
-    Get-Content "$work\native.log" -Tail 40
-    throw 'Native build failed'
-}
-Move-Item demo_pipe.dll,authpass-bridge.exe $build
 $name = 'app.authpass.demo'
 $manifest = "$build\$name.json"
-@{
-    name = $name
-    description = 'AuthPass for Chrome preview'
-    path = 'authpass-bridge.exe'
-    type = 'stdio'
-    allowed_origins = @($origin)
-} | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($manifest, $_) }
 
 if (!$SmokeOutput) {
     $kit = "$work\portable"

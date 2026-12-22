@@ -14,6 +14,8 @@ export S1_BUNDLE
 S1_BUNDLE=$(plutil -extract CFBundleIdentifier raw "$fixture/Info.plist")
 mkdir "$work"
 (cd ../.. && git archive HEAD macos) | tar -xf - -C "$work"
+mkdir -p "$work/_tools/chrome_fill"
+cp ../chrome_fill/{Demo,Host,Presence}.swift "$work/_tools/chrome_fill/"
 cp pubspec.yaml main.dart ../../lib/browser/group.dart "$work/"
 cp Installer.swift "$work/macos/Flutter/"
 cp "$out/app.plist" "$work/macos/Runner/S1.entitlements"

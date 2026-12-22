@@ -18,9 +18,14 @@ launcher=(-framework Security Bridge.m Group.m Peer.m)
 case ${2:-} in
   --fresh-direct) bundle+=.direct; group+=.direct ;;
   --fresh-store) bundle+=.store; group+=.store ;;
-  --chooser|--chooser-smoke)
-    bundle+=.chooser
-    group+=.chooser
+  --chooser|--chooser-smoke|--release-host)
+    if [[ $2 == --release-host ]]; then
+      bundle=design.codeux.authpass
+      group=64ZPC769JY.authpass.chrome
+    else
+      bundle+=.chooser
+      group+=.chooser
+    fi
     app="$out/AuthPass.app"
     if [[ $2 == --chooser-smoke ]]; then
       bundle+=.smoke
@@ -55,7 +60,11 @@ runner=../../macos/Runner
 mkdir -p "$bin" "$lib" "$contents/Resources"
 mkdir -p "$host/Contents/MacOS" "$host/Contents/Frameworks"
 
-if [[ ${2:-} == --chooser* ]]; then
+if [[ ${2:-} == --release-host ]]; then
+  # Stage only the signed components. Xcode embeds these before sealing
+  # the real Runner with its production identifier and keychain groups.
+  origin=$(node ../../../browser_extensions/autofill/chrome/extension_key.mjs --host "$contents/Resources/extension.der")
+elif [[ ${2:-} == --chooser* ]]; then
   # Ship a standalone extension and pin its ID in both executables.
   origin=$(node ../../../browser_extensions/autofill/chrome/extension_key.mjs "$contents/Resources/extension.der" "$out/extension" "$2")
   mkdir -p "$out/demo-profile/NativeMessagingHosts"
@@ -89,7 +98,7 @@ flags=(-target "$target" -O2 -fobjc-arc -framework Foundation "-DS1_GROUP=\"$gro
 clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" "-DS1_RUNNER=\"$bundle\"" "${launcher[@]}" -o "$bridge"
 clang "${flags[@]}" -dynamiclib \
   -framework Security "${sources[@]}" -o "$lib/group.dylib"
-if [[ ${2:-} != --chooser* ]]; then
+if [[ ${2:-} != --chooser* && ${2:-} != --release-host ]]; then
   swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" "${registrant[@]}" -o "$bin/AuthPass"
@@ -112,9 +121,12 @@ plutil -insert CFBundleVersion -string 1 "$host/Contents/Info.plist"
 plutil -insert LSBackgroundOnly -bool YES "$host/Contents/Info.plist"
 plutil -insert LSMinimumSystemVersion -string "$minimum" "$host/Contents/Info.plist"
 
-# Keep the release sandbox. S1 has no provisioning profile or keychain needs.
+# The fixture has no provisioning profile. Keep the release app's original
+# keychain groups for Xcode to expand using its provisioning profile.
 cp "$runner/Release.entitlements" "$out/app.plist"
-plutil -remove keychain-access-groups "$out/app.plist"
+if [[ ${2:-} != --release-host ]]; then
+  plutil -remove keychain-access-groups "$out/app.plist"
+fi
 plutil -create xml1 "$out/host.plist"
 buddy=/usr/libexec/PlistBuddy
 "$buddy" -c 'Add :com.apple.security.app-sandbox bool true' "$out/host.plist"
@@ -125,15 +137,22 @@ for plist in "$out/app.plist" "$out/host.plist"; do
     -c "Add :com.apple.security.application-groups:0 string $group" "$plist"
 done
 sign() {
+  if [[ -n ${APPLE_KEYCHAIN:-} ]]; then
+    set -- --keychain "$APPLE_KEYCHAIN" "$@"
+  fi
   codesign --force --options runtime --timestamp=none --sign "$identity" "$@"
 }
 sign "$lib/group.dylib"
 cp "$lib/group.dylib" "$host/Contents/Frameworks/"
-for framework in "$lib"/*.framework; do
-  sign "$framework"
-done
 sign "$snapshot"
 sign -i "$bundle.runtime" --entitlements "$out/runtime.plist" "$runtime"
 sign --entitlements "$out/host.plist" "$host"
+if [[ ${2:-} == --release-host ]]; then
+  codesign --verify --deep --strict "$host"
+  exit 0
+fi
+for framework in "$lib"/*.framework; do
+  sign "$framework"
+done
 sign --entitlements "$out/app.plist" "$app"
 python3 check_platform.py "$app"

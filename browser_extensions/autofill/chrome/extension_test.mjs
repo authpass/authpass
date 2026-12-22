@@ -40,6 +40,22 @@ test('interactive builds pin the Store origin and isolate simulated authenticati
   assert.notEqual(await pack('another-smoke', '--chooser-smoke'), smoke);
 });
 
+test('desktop releases pin the Store identity without staging an extension', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'host-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = join(import.meta.dirname, 'extension_key.mjs');
+  const key = join(root, 'extension.der');
+  for (const args of [[], [key]]) {
+    const origin = execFileSync(process.execPath, [script, '--host', ...args], { encoding: 'utf8' });
+    assert.equal(origin.trim(), 'chrome-extension://ihihmaghjcnhlgihikkiopeikigoicli/');
+  }
+  assert.equal((await readFile(key)).toString('base64'), readManifest().key);
+  assert.throws(() => execFileSync(process.execPath, [
+    script, '--host', key, '--chooser-smoke',
+  ], { stdio: 'pipe' }), /Expected --host/);
+  assert.deepEqual(await readdir(root), ['extension.der']);
+});
+
 test('a different key stops the build before it can configure the native host', async t => {
   const root = await mkdtemp(join(process.argv[2], 'mismatch-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -50,6 +66,9 @@ test('a different key stops the build before it can configure the native host', 
   other[other.length - 8] ^= 1;
   manifest.key = other.toString('base64');
   await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+  assert.throws(() => execFileSync(process.execPath, [
+    script, '--host', join(root, 'extension.der'),
+  ], { stdio: 'pipe' }), /Manifest key does not match/);
   assert.throws(() => execFileSync(process.execPath, [
     script, join(root, 'extension.der'), join(root, 'extension'), '--chooser',
   ], { stdio: 'pipe' }), /Manifest key does not match/);

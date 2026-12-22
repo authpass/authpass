@@ -60,3 +60,22 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
+[Code]
+// Registration is per-user and opt-in. Preserve another installation's
+// registration and never touch other users' hives or unrelated values.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Key, Manifest: String;
+begin
+  if (CurUninstallStep = usUninstall) and IsWin64 then
+  begin
+    Key := 'Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo';
+    if RegQueryStringValue(HKCU64, Key, '', Manifest) and
+       (CompareText(Manifest, ExpandConstant('{app}\app.authpass.demo.json')) = 0) then
+    begin
+      RegDeleteValue(HKCU64, Key, '');
+      RegDeleteKeyIfEmpty(HKCU64, Key);
+    end;
+  end;
+end;
+

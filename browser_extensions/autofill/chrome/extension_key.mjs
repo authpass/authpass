@@ -45,6 +45,18 @@ export function assemble(directory, manifest) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [resource, extension, mode] = process.argv.slice(2);
   const manifest = readManifest();
+  // Desktop releases need only the registered identity. Never bundle the
+  // browser client or generate an alternative key in a release build.
+  if (resource === '--host') {
+    if (mode !== undefined) throw Error('Expected --host [public-key-file]');
+    if (extension) writeFileSync(extension, Buffer.from(manifest.key, 'base64'));
+    console.log('chrome-extension://' + storeId + '/');
+  } else {
+    buildUnpacked(manifest, resource, extension, mode);
+  }
+}
+
+function buildUnpacked(manifest, resource, extension, mode) {
   // Only the interactive build pins the Store identity. A build with
   // simulated presence gets a different key and native origin every time.
   if (mode === '--chooser-smoke') {
