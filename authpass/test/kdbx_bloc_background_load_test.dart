@@ -2266,6 +2266,7 @@ void main() {
 
       final moved = await bloc.saveAs(opened, output);
       expect(mirror.removed, [oldUuid]);
+      expect(bloc.preserveOnLock, isFalse);
       expect(mirror.mirroredUuids, {output.uuid});
       expect(mirror.synced.last, 'written to the destination');
 
@@ -2411,6 +2412,11 @@ void main() {
         throwsStateError,
       );
       await appData.reopenStarted.future;
+      // Automatic lock must retain this clean vault until the destination
+      // is installed. Explicit Close All can still detach it.
+      expect(reopened.kdbxFile.saveLock.locked, isFalse);
+      expect(reopened.kdbxFile.isDirty, isFalse);
+      expect(bloc.preserveOnLock, isTrue);
       await bloc.closeAllFiles(clearQuickUnlock: false);
       appData.gate.complete();
       await moving;

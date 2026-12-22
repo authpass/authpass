@@ -659,6 +659,7 @@ class KdbxBloc {
     (file) =>
         file.isDirty ||
         file.saveLock.locked ||
+        (_activeSaves[file] ?? 0) > 0 ||
         _pendingForms[file]?.isNotEmpty == true,
   );
 
@@ -951,10 +952,20 @@ class KdbxBloc {
 
   void _markSaveAttempted(KdbxFile file) => _saveAttempted.add(file);
 
+  // The KDBX lock only covers serialization and writing. Conflict preflight
+  // and recording a Save As destination can also race an automatic close.
+  // Count overlapping calls separately from the sticky background-load mark.
+  final _activeSaves = Expando<int>();
+
   /// Marks [file] before [save] runs, and leaves the mark in place afterwards.
-  Future<T> _markedSave<T>(KdbxFile file, Future<T> Function() save) {
+  Future<T> _markedSave<T>(KdbxFile file, Future<T> Function() save) async {
     _markSaveAttempted(file);
-    return save();
+    _activeSaves[file] = (_activeSaves[file] ?? 0) + 1;
+    try {
+      return await save();
+    } finally {
+      _activeSaves[file] = _activeSaves[file]! - 1;
+    }
   }
 
   /// Install the first snapshot. Subsequent yields use [_refreshFromOrigin].
