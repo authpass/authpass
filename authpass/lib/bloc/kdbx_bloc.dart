@@ -980,8 +980,31 @@ class KdbxBloc {
         return null;
       }
       if (!file.isDirty) {
-        if (refresh.apply() == null) {
-          return null;
+        try {
+          if (refresh.apply() == null) {
+            return null;
+          }
+        } on KdbxMergeException catch (error) {
+          // kdbx 2.8 exposes neither a typed duplicate error nor the
+          // downloaded tree. Only decrypt twice on this exceptional path.
+          if (error.message != nonNls('Duplicate live UUID')) {
+            rethrow;
+          }
+          final remote = await kdbxFormat.read(
+            origin.content,
+            file.credentials,
+          );
+          try {
+            if (!canApply()) {
+              return null;
+            }
+            if (!_deferDuplicateRepair(opened, remote)) {
+              rethrow;
+            }
+            return null;
+          } finally {
+            remote.dispose();
+          }
         }
         if (_hasAutofillMirror) {
           _autofillKeys[origin.content] = file.transformedKeyCredentials;
@@ -996,6 +1019,9 @@ class KdbxBloc {
     final remote = await kdbxFormat.read(origin.content, file.credentials);
     try {
       if (!canApply() || !file.isDirty) {
+        return null;
+      }
+      if (_deferDuplicateRepair(opened, remote)) {
         return null;
       }
       file.merge(remote);
@@ -1213,7 +1239,7 @@ class KdbxBloc {
       // In a `finally` because the file is registered as open above whether or
       // not either of those succeeded, and a file which is open has to be
       // asked about.
-      _reportDuplicateUuids(file, kdbxFile);
+      _reportDuplicateUuids(file, kdbxFile.duplicateUuidsOnOpen);
     }
     return kdbxOpenedFile;
   }
@@ -1243,14 +1269,47 @@ class KdbxBloc {
   Stream<void> get duplicateUuidsPendingChanged =>
       _duplicateUuidsPendingChanged.stream;
 
+  // Keep only identifiers for the unaccepted download. A new accepted
+  // revision invalidates the report, even if the same vault stays open.
+  final _remoteDuplicates = Expando<Set<KdbxUuid>>();
+
+  /// The dialog can concern the download even when the open cache is clean.
+  Set<KdbxUuid> duplicateUuidsForRepair(KdbxFile file) {
+    final opened = _openedFileFor(file);
+    return {
+      ...file.findDuplicateUuidObjects().keys,
+      if (opened != null) ...{
+        ...?_remoteDuplicates[opened._acceptedOrigin],
+      },
+    };
+  }
+
+  // A normal merge skips extra incoming copies. That would lose their
+  // contents on the next save. Wait for consent to fold them into history.
+  bool _deferDuplicateRepair(KdbxOpenedFile opened, KdbxFile remote) {
+    final file = opened.kdbxFile;
+    if (file.body.rootGroup.uuid != remote.body.rootGroup.uuid ||
+        (remote.duplicateUuidsOnOpen.isEmpty &&
+            file.duplicateUuidsOnOpen.isEmpty)) {
+      return false;
+    }
+    _remoteDuplicates[opened._acceptedOrigin] = remote.duplicateUuidsOnOpen;
+    final duplicates = duplicateUuidsForRepair(file);
+    if (duplicates.isEmpty) {
+      return false;
+    }
+    _needsReconciliation[opened._acceptedOrigin] = true;
+    _reportDuplicateUuids(opened.fileSource, duplicates);
+    return true;
+  }
+
   /// Notices a file which carries several live entries sharing one uuid, which
   /// no kdbx file should contain (see [KdbxFile.duplicateUuidsOnOpen]). A merge
   /// bug in kdbx up to 2.5.0 produced exactly this, but any program which wrote
   /// the file could have, and we cannot tell which one did. The file is
   /// perfectly usable, but merging it will not work properly until it is
   /// repaired, so the user is offered [repairDuplicateUuidEntries].
-  void _reportDuplicateUuids(FileSource file, KdbxFile kdbxFile) {
-    final uuids = kdbxFile.duplicateUuidsOnOpen;
+  void _reportDuplicateUuids(FileSource file, Set<KdbxUuid> uuids) {
     if (uuids.isEmpty) {
       return;
     }
@@ -1262,8 +1321,9 @@ class KdbxBloc {
       _logger.fine('Already asked about $file, not asking again.');
       return;
     }
-    _duplicateUuidsPending.add(file);
-    _duplicateUuidsPendingChanged.add(null);
+    if (_duplicateUuidsPending.add(file)) {
+      _duplicateUuidsPendingChanged.add(null);
+    }
   }
 
   /// The next file source to warn the user about, taken off the queue, or
@@ -1309,18 +1369,155 @@ class KdbxBloc {
   /// folded together but the file could not be saved, which is not the same
   /// as a failed repair: the database in memory is the repaired one.
   Future<List<KdbxUuid>> repairDuplicateUuidEntries(KdbxFile file) async {
-    final repaired = file.mergeDuplicateUuidEntries();
-    if (repaired.isEmpty) {
-      _logger.warning('Nothing to repair in $file.');
-      return repaired;
+    final opened = fileForKdbxFile(file);
+    _checkPendingForms(file);
+    if (file.saveLock.locked || (_activeSaves[file] ?? 0) > 0) {
+      throw StorageConflictException('Save in progress'); // NON-NLS
     }
-    _logger.info('Repaired ${repaired.length} duplicate uuid(s), saving.');
+    return _markedSave(file, () async {
+      final repaired = <KdbxUuid>{};
+      try {
+        if (_needsReconciliation[opened._acceptedOrigin] == true) {
+          // A cache prompt can be answered before the first GET finishes.
+          await _reconcileForRepair(opened, repaired);
+        } else {
+          repaired.addAll(file.mergeDuplicateUuidEntries());
+          if (repaired.isNotEmpty) {
+            _invalidateEditors(file);
+            await _saveFile(file);
+          }
+        }
+      } catch (error, stackTrace) {
+        if (repaired.isEmpty) {
+          rethrow;
+        }
+        throw DuplicateUuidRepairNotSavedException(
+          repaired.toList(),
+          error,
+          stackTrace,
+        );
+      }
+      return repaired.toList();
+    });
+  }
+
+  /// Repair both inputs before merging. Only count a remote repair once
+  /// its entries and history have reached the live file.
+  Future<void> _reconcileForRepair(
+    KdbxOpenedFile opened,
+    Set<KdbxUuid> repaired,
+  ) async {
+    final file = opened.kdbxFile;
+    final source = opened.fileSource;
+    void checkCurrent() {
+      _checkPendingForms(file);
+      final current = _openedFileFor(file);
+      if (current?.fileSource != source ||
+          !identical(current?._acceptedOrigin, opened._acceptedOrigin) ||
+          file.saveLock.locked ||
+          _activeSaves[file] != 1) {
+        throw StorageConflictException('Stale repair'); // NON-NLS
+      }
+    }
+
+    final origin = await source.content(updateCache: false).last;
+    checkCurrent();
+    if (origin.source != FileContentSource.origin) {
+      throw StorageConflictException('Origin unavailable'); // NON-NLS
+    }
+    final remote = await kdbxFormat.read(origin.content, file.credentials);
     try {
-      await saveFile(file);
-    } catch (error, stackTrace) {
-      throw DuplicateUuidRepairNotSavedException(repaired, error, stackTrace);
+      checkCurrent();
+      if (remote.body.rootGroup.uuid != file.body.rootGroup.uuid ||
+          [file, remote].any(
+            (vault) => vault
+                .findDuplicateUuidObjects()
+                .values
+                .expand((copies) => copies)
+                .any((o) => o is! KdbxEntry),
+          )) {
+        throw StorageConflictException('Cannot repair database'); // NON-NLS
+      }
+      final remoteRepairs = remote.mergeDuplicateUuidEntries();
+      final exact = !file.isDirty;
+      if (exact) {
+        // A clean cache must reflect removals even without deletion records.
+        final bytes = remoteRepairs.isEmpty
+            ? origin.content
+            : await remote.save();
+        checkCurrent();
+        if (file.isDirty) {
+          throw StorageConflictException('Edit during repair'); // NON-NLS
+        }
+        // Both trees must be indexable for in-place refresh. Folding a
+        // duplicate in a clean cache is preparation for replacement, not a
+        // user edit to merge back into an already repaired origin.
+        if (file.mergeDuplicateUuidEntries().isNotEmpty) {
+          file.markClean(file.dirtyObjects);
+          _invalidateEditors(file);
+        }
+        final refresh = await file.prepareRefresh(bytes);
+        checkCurrent();
+        if (refresh.apply() == null) {
+          throw StorageConflictException('Stale repair'); // NON-NLS
+        }
+        if (_hasAutofillMirror && remoteRepairs.isEmpty) {
+          _forgetAutofillKey(opened.kdbxFileContent);
+          _autofillKeys[bytes] = file.transformedKeyCredentials;
+        }
+      } else {
+        repaired.addAll(file.mergeDuplicateUuidEntries());
+        if (remoteRepairs.isEmpty) {
+          file.merge(remote);
+        } else {
+          _mergeRepairedOrigin(file, remote);
+        }
+      }
+      repaired.addAll(remoteRepairs);
+      if (repaired.isEmpty) {
+        // Another device repaired it. Apply the download without writing
+        // anything, even if the user has unsaved local edits.
+        await _acceptBackgroundChange(source, origin, exact: exact);
+        return;
+      }
+    } finally {
+      remote.dispose();
     }
-    return repaired;
+    _invalidateEditors(file);
+    // Save against the revision we just reconciled. A failed PUT can be
+    // retried without merging the broken revision again.
+    _recordAcceptedContent(
+      _openedFileFor(file)!,
+      origin,
+      replacesVaultBytes: false,
+      databaseName: file.body.meta.databaseName.get(),
+    );
+    await _saveFile(file);
+  }
+
+  /// kdbx protects locally rescued revisions until their first save, but
+  /// prunes incoming history during merge. Defer that pruning for this one
+  /// synchronous merge so the only copy of a rescued password reaches disk.
+  void _mergeRepairedOrigin(KdbxFile file, KdbxFile remote) {
+    final meta = file.body.meta;
+    final items = meta.historyMaxItems.get();
+    final size = meta.historyMaxSize.get();
+    try {
+      if (items != null && items >= 0) {
+        meta.historyMaxItems.set(-1);
+      }
+      if (size != null && size >= 0) {
+        meta.historyMaxSize.set(-1);
+      }
+      file.merge(remote);
+    } finally {
+      if (items != null && items >= 0) {
+        meta.historyMaxItems.set(items);
+      }
+      if (size != null && size >= 0) {
+        meta.historyMaxSize.set(size);
+      }
+    }
   }
 
   /// Refreshes this database's copy in the app group container.
@@ -2101,6 +2298,10 @@ class KdbxBloc {
     final MergeContext mergeResult;
     try {
       checkCurrent();
+      if (acceptedAtStart != null &&
+          _deferDuplicateRepair(openedAtStart!, remoteFile)) {
+        throw StorageConflictException('Duplicate entries'); // NON-NLS
+      }
       mergeResult = file.merge(remoteFile);
       _invalidateEditors(file);
     } finally {
@@ -2365,6 +2566,9 @@ class KdbxBloc {
         // Require reconciliation on the next save even without an ETag.
         _needsReconciliation[startingContent] = true;
         _checkPendingForms(file.kdbxFile);
+        if (_deferDuplicateRepair(current, remoteFile)) {
+          return ReloadStatus.error;
+        }
         file.kdbxFile.merge(remoteFile);
         _invalidateEditors(file.kdbxFile);
       }

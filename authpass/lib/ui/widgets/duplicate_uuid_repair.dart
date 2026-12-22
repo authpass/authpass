@@ -32,13 +32,12 @@ Future<void> offerDuplicateUuidRepair(
 ) async {
   final loc = AppLocalizations.of(context);
   final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
-  final uuids = kdbxBloc
-      .fileForFileSource(fileSource)
-      ?.kdbxFile
-      .findDuplicateUuidObjects()
-      .keys
-      .toSet();
-  if (uuids == null || uuids.isEmpty) {
+  final opened = kdbxBloc.fileForFileSource(fileSource);
+  if (opened == null) {
+    return;
+  }
+  final uuids = kdbxBloc.duplicateUuidsForRepair(opened.kdbxFile);
+  if (uuids.isEmpty) {
     // closed in the meantime, or an earlier repair already dealt with it.
     _logger.fine('Nothing to repair in $fileSource.');
     return;
@@ -92,7 +91,7 @@ Future<void> offerDuplicateUuidRepair(
     _logger.warning('$fileSource was closed while we were asking.');
     return;
   }
-  if (file.findDuplicateUuidObjects().isEmpty) {
+  if (kdbxBloc.duplicateUuidsForRepair(file).isEmpty) {
     // The open file was swapped underneath the dialog for one which has
     // nothing wrong with it - a cloud database is opened from its cached
     // content first and from the remote content afterwards, and another device
@@ -107,6 +106,10 @@ Future<void> offerDuplicateUuidRepair(
       return;
     }
     if (repaired.isEmpty) {
+      if (kdbxBloc.duplicateUuidsForRepair(file).isEmpty) {
+        // The confirmation fetched an already repaired revision.
+        return;
+      }
       // nothing was repaired, so nothing was saved either - don't claim
       // success. kdbx leaves a uuid alone if it is not shared between
       // entries only, which it logs.
