@@ -26,7 +26,7 @@ export async function checkUntrustedBrowser(worker, driver, screen, until) {
     const signing = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
     const box = await crypto.subtle.generateKey('X25519', false, ['deriveBits']);
     const offer = {
-      run: DEMO_RUN,
+      run: crypto.randomUUID(),
       signing: encode(await crypto.subtle.exportKey('raw', signing.publicKey)),
       box: encode(await crypto.subtle.exportKey('raw', box.publicKey)),
     };
@@ -140,7 +140,8 @@ export async function checkBridge(worker, driver, screen, until) {
     const profile = await profileStore();
     const valid = await signedRequest(profile, 'both');
     for (const invalid of [
-      { origin: DEMO_ORIGIN, run: DEMO_RUN, step: 'both' },
+      { discover: true, extra: true },
+      { origin: DEMO_ORIGIN, run: JSON.parse(valid.body).run, step: 'both' },
       await signedRequest(oldProfile, 'both'),
       await signedRequest({ ...profile, signing: oldProfile.signing }, 'both'),
       await signedRequest(profile, 'both', 'https://other.example.com'),

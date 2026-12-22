@@ -22,7 +22,7 @@ case ${2:-} in
     bundle+=.chooser
     group+=.chooser
     app="$out/AuthPass Chrome Demo.app"
-    registrant=(../chrome_fill/Demo.swift ../chrome_fill/Presence.swift)
+    registrant=(../chrome_fill/Demo.swift ../chrome_fill/Presence.swift ../chrome_fill/Host.swift)
     if [[ $2 == --chooser-smoke ]]; then
       bundle+=.smoke
       group+=.smoke
@@ -59,9 +59,12 @@ mkdir -p "$bin" "$lib" "$contents/Resources"
 mkdir -p "$host/Contents/MacOS" "$host/Contents/Frameworks"
 
 if [[ ${2:-} == --chooser* ]]; then
-  # Only the public key is retained. Pin the build's extension in both
-  # executables before signing, independent of the run-specific page ID.
-  origin=$(node ../chrome_fill/extension_key.mjs "$contents/Resources/extension.der")
+  # Ship a standalone extension and pin its ID in both executables.
+  origin=$(node ../chrome_fill/extension_key.mjs "$contents/Resources/extension.der" "$out/extension" "$2")
+  mkdir -p "$out/demo-profile/NativeMessagingHosts"
+  if [[ $2 == --chooser-smoke ]]; then
+    swiftc -target "$target" ../chrome_fill/{Host,check_host}.swift -o "$out/check-host"
+  fi
   pins=$(cd "$package" && dart _tools/chrome_fill/generate.dart "$contents/Resources")
 else
   # Only the standalone ping fixture allows direct launches.

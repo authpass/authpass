@@ -1,5 +1,4 @@
-// Generated in a private directory for this one synthetic origin and run.
-importScripts('site.js', 'config.js', 'profile.js');
+importScripts('site.js', 'profile.js');
 
 let pending;
 let nextFieldPrompt = 0;
@@ -11,6 +10,10 @@ function finish(request, text = '—') {
   request.page?.disconnect();
   request.host?.disconnect();
   chrome.action.setBadgeText({ text, tabId: request.tab.id }).catch(() => {});
+  chrome.action.setTitle({
+    tabId: request.tab.id,
+    title: text === '!' ? 'Open AuthPass and check the connection in extension options' : '',
+  }).catch(() => {});
 }
 
 function eligible(tab) {
@@ -43,7 +46,10 @@ async function start(tab) {
     finish(request);
   }
 }
-chrome.action.onClicked.addListener(start);
+chrome.action.onClicked.addListener(tab => {
+  if (eligible(tab)) return start(tab);
+  return chrome.runtime.openOptionsPage();
+});
 
 chrome.runtime.onConnect.addListener(async page => {
   const sender = page.sender;
@@ -73,7 +79,7 @@ chrome.runtime.onConnect.addListener(async page => {
     if (pending !== request || request.document !== sender.documentId) return finish(request);
     await connect(request, step);
   } catch {
-    finish(request);
+    finish(request, '!');
   }
 });
 
@@ -86,7 +92,7 @@ async function connect(request, step) {
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
     void chrome.runtime.lastError;
-    if (!request.answered) finish(request);
+    if (!request.answered) finish(request, '!');
   });
   host.onMessage.addListener(async reply => {
     if (pending !== request || request.answered) return;
