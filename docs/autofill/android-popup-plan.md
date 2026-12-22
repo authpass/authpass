@@ -608,9 +608,63 @@ clearing typed password text first. Screen off resets authentication.
   from the main HeroController fixed it. On retest the dialog opened
   and dismissed normally. Decrypting the server copy confirmed both edits.
 
-The test entry point controlled timing and called the real save method.
-These checks do not cover a hosted provider, network outages or competing
-edits to the same entry.
+#### Outages and competing edits on the A54
+
+The test entry point used the real save method with a loopback WebDAV
+server, synthetic data and Immediate locking. It stopped the listener or
+closed individual connections without changing the phone's network
+settings. Each trial compared the live vault with an independently
+decrypted copy of the server bytes. The local edit was still behind
+authentication when returning via Home. No hosted account was used.
+
+| Interruption | Before retry | After unlocking and retrying |
+| --- | --- | --- |
+| Server unavailable before save | Connection refused, server unchanged, local edit dirty | One successful write, both copies agreed |
+| PUT interrupted before commit | Server unchanged, local edit dirty | One successful write, both copies agreed |
+| Reply lost after commit | Server already held the edit, local copy still dirty | Conditional PUT got 412, refresh and second write succeeded. One entry, no duplicate history, but a conflict dialog reported zero changes |
+| Refresh GET interrupted after a 412 | Server retained the competing revision, local copy retained the unsaved title | The newer remote title became current, local title survived in history |
+
+**Editor retry.** With the server stopped, tapping Save in the entry
+editor showed an error saving, followed by an unexpected error for the
+same failed connection. The editor catches the client exception, displays
+it and rethrows. The global error handler can then show it again. The
+vault stayed dirty behind the lock. After reconnecting and unlocking,
+Save sent one accepted PUT and cleared the dirty flag. Show the failure
+once and keep the retry action accessible.
+
+For the same entry UUID, separate saves of a changed title kept the
+newer revision current in both edit orders. An equal-time trial kept
+the local version current. All three kept the alternative in history.
+The equal-time result describes this fixture only.
+
+**Recovery gap.** The merge chooses a whole entry. A local title edit
+followed by a remote username edit left the new username and the original
+title current. The local title was recoverable from the encrypted history.
+The success dialog reported one change without identifying the displaced
+edit. Consider showing which entry changed and offering a comparison or
+restore action. A zero-change retry after a lost reply needs different
+feedback.
+
+A separate check paused creation of a second cloud vault across lock.
+The server received a readable new file. After the second review fix,
+the open count stayed at zero when the upload completed.
+
+#### Open issues from the second review
+
+The A54 reproduced two problems with **Immediately on leaving AuthPass**
+on the ordinary credentials screen. These paths are separate from draft
+reauthentication.
+
+1. With zero vaults open, type part of a synthetic password, press Home
+   and reopen AuthPass. The masked field was still populated. Screen-off
+   handling also leaves the controls intact in code. The device check
+   used Home only. Clear sensitive input and cancel pending reads on
+   departure even before a vault opens.
+2. With a clean vault open, start unlocking a second vault and tap
+   **Use key file**. While Android's document picker was open, the open
+   count went from one to zero. Cancelling returned to the file list
+   and lost the second prompt. Preserve the pending picker operation
+   without granting access to the first vault after a lock.
 
 #### Selection validity and fallback
 
