@@ -29,11 +29,17 @@ class SaveFileAsDialogButton extends StatelessWidget {
         expand: false,
         builder: (context, scrollController) {
           return Scrollbar(
-            child: SingleChildScrollView(
-              controller: scrollController,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: _getItems(context),
+            controller: scrollController,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(scrollbars: false),
+              child: SingleChildScrollView(
+                controller: scrollController,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: _getItems(context),
+                ),
               ),
             ),
           );

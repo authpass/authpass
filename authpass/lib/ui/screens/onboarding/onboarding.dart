@@ -2,6 +2,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
@@ -20,8 +21,9 @@ class OnboardingScreen extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Scaffold(
-      body: Scrollbar(
-        child: ExpandToFitScreen(
+      body: AuthPassScrollbar(
+        builder: (context, scrollController) => ExpandToFitScreen(
+          scrollController: scrollController,
           child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -35,15 +37,17 @@ class OnboardingScreen extends StatelessWidget {
 }
 
 class ExpandToFitScreen extends StatelessWidget {
-  const ExpandToFitScreen({super.key, this.child});
+  const ExpandToFitScreen({super.key, this.child, this.scrollController});
 
   final Widget? child;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
+          controller: scrollController,
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: constraints.maxHeight,
