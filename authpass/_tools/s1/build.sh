@@ -6,9 +6,26 @@ identity=${S1_SIGN:?set S1_SIGN to a local signing identity for team 64ZPC769JY}
 [[ $out == /* ]]
 bundle=design.codeux.authpass.s1
 group=64ZPC769JY.authpass.s1
+app="$out/S1 Test/AuthPass.app"
+origin=chrome-extension://hemoldkfafeobimnghkipdlfgbkpnpcj/
+registrant=Installer.swift
+package=$PWD
+entry=main.dart
+helper=bridge.dart
+sources=(Group.m Peer.m)
 case ${2:-} in
   --fresh-direct) bundle+=.direct; group+=.direct ;;
   --fresh-store) bundle+=.store; group+=.store ;;
+  --chooser)
+    bundle+=.chooser
+    group+=.chooser
+    app="$out/AuthPass Chrome Demo.app"
+    registrant=../chrome_fill/Demo.swift
+    package="$PWD/../.."
+    entry=_tools/chrome_fill/main.dart
+    helper=_tools/chrome_fill/bridge.dart
+    sources+=(../chrome_fill/Channel.c)
+    ;;
   "") ;;
   *) exit 64 ;;
 esac
@@ -19,7 +36,6 @@ if [[ $(uname -m) != arm64 || ${version%%.*} -lt ${minimum%%.*} ]]; then
   echo "Run S1 natively on Apple Silicon with macOS $minimum or later" >&2
   exit 1
 fi
-app="$out/S1 Test/AuthPass.app"
 if [[ -e "$app" ]]; then
   echo "Use a fresh output directory to avoid signing stale bundle contents" >&2
   exit 1
@@ -32,30 +48,39 @@ bridge="$host/Contents/MacOS/authpass-bridge"
 runtime="$host/Contents/MacOS/dartaotruntime"
 snapshot="$host/Contents/Frameworks/bridge.dylib"
 runner=../../macos/Runner
-mkdir -p "$bin" "$lib" "$contents/Resources" "$out/S1 Chrome/NativeMessagingHosts"
+mkdir -p "$bin" "$lib" "$contents/Resources"
 mkdir -p "$host/Contents/MacOS" "$host/Contents/Frameworks"
 
-flutter pub get --offline
-flutter assemble --output="$out/engine" -dTargetPlatform=darwin -dDarwinArchs=arm64 \
-  -dBuildMode=release -dTargetFile=main.dart release_macos_bundle_flutter_assets
+if [[ ${2:-} == --chooser ]]; then
+  # Only the public key is retained. Pin the build's extension in both
+  # executables before signing, independent of the run-specific page ID.
+  origin=$(node ../chrome_fill/extension_key.mjs "$contents/Resources/extension.der")
+else
+  mkdir -p "$out/S1 Chrome/NativeMessagingHosts"
+  flutter pub get --offline
+fi
+(cd "$package" && flutter assemble --output="$out/engine" \
+  -dTargetPlatform=darwin -dDarwinArchs=arm64 -dBuildMode=release \
+  -dTargetFile="$entry" release_macos_bundle_flutter_assets)
 for framework in App FlutterMacOS; do
   ditto "$out/engine/$framework.framework" "$lib/$framework.framework"
 done
 # The standalone AOT snapshot and its runtime must come from the same SDK.
-sdk=$(python3 -c 'import json, urllib.parse
+sdk=$(cd "$package" && python3 -c 'import json, urllib.parse
 root = json.load(open(".dart_tool/package_config.json"))["flutterRoot"]
 print(urllib.parse.unquote(urllib.parse.urlparse(root).path) + "/bin/cache/dart-sdk")')
-"$sdk/bin/dart" compile aot-snapshot bridge.dart -o "$snapshot"
+(cd "$package" && "$sdk/bin/dart" compile aot-snapshot \
+  "-DDEMO_EXTENSION_ORIGIN=$origin" "$helper" -o "$snapshot")
 cp "$sdk/bin/dartaotruntime" "$runtime"
 mkdir -p "$host/Contents/Resources"
 cp "$sdk/LICENSE" "$host/Contents/Resources/Dart-LICENSE"
 flags=(-target "$target" -O2 -fobjc-arc -framework Foundation "-DS1_GROUP=\"$group\"")
-clang "${flags[@]}" Bridge.m Group.m -o "$bridge"
+clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" Bridge.m Group.m -o "$bridge"
 clang "${flags[@]}" -dynamiclib \
-  -framework Security Group.m Peer.m -o "$lib/group.dylib"
+  -framework Security "${sources[@]}" -o "$lib/group.dylib"
 swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-  "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" Installer.swift -o "$bin/AuthPass"
+  "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" "$registrant" -o "$bin/AuthPass"
 ibtool --compile "$contents/Resources/MainMenu.nib" "$runner/Base.lproj/MainMenu.xib"
 plutil -create xml1 "$contents/Info.plist"
 plutil -insert CFBundleIdentifier -string "$bundle" "$contents/Info.plist"

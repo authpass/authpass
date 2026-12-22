@@ -33,7 +33,31 @@ bool trustedPeer(Socket client, {required bool runtime}) {
   }
 }
 
-InternetAddress groupSocket() {
+// One listener per test group. Keep the lock alive for the process lifetime.
+late final RandomAccessFile _lock;
+
+Future<ServerSocket> bindGroupSocket() async {
+  final address = _groupSocket();
+  final path = address.address;
+  _lock = File('$path.lock').openSync(mode: FileMode.append);
+  _lock.lockSync(FileLock.exclusive);
+  if (FileSystemEntity.typeSync(path, followLinks: false) ==
+      FileSystemEntityType.unixDomainSock) {
+    File(path).deleteSync();
+  }
+  return ServerSocket.bind(address, 0);
+}
+
+Future<bool> acceptLauncher(Socket client) async {
+  if (!trustedPeer(client, runtime: false)) {
+    return false;
+  }
+  client.add([0]);
+  await client.flush();
+  return true;
+}
+
+InternetAddress _groupSocket() {
   final lookup = _library
       .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
         's1Socket',

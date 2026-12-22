@@ -6,16 +6,11 @@ import 'package:flutter/widgets.dart';
 
 import 'group.dart';
 
-// Retain the lock for the process lifetime, including while accepting clients.
-late final RandomAccessFile _lock;
-
 Future<void> serve(Socket client) async {
   try {
-    if (!trustedPeer(client, runtime: false)) {
+    if (!await acceptLauncher(client)) {
       return;
     }
-    client.add([0]);
-    await client.flush();
     // The launcher connects before Dart validates Chrome's input. EOF is
     // normal when that input is invalid or Chrome disconnects.
     await for (final request in client.timeout(const Duration(seconds: 4))) {
@@ -39,18 +34,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final String status;
   try {
-    final address = groupSocket();
-    final path = address.address;
-    stderr.writeln('S1 app pid=$pid bind $path');
-    _lock = File('$path.lock').openSync(mode: FileMode.append);
-    _lock.lockSync(FileLock.exclusive);
-    if (FileSystemEntity.typeSync(path, followLinks: false) ==
-        FileSystemEntityType.unixDomainSock) {
-      File(path).deleteSync();
-    }
-    final server = await ServerSocket.bind(address, 0);
+    final server = await bindGroupSocket();
     server.listen(serve);
-    status = 'S1 listening on $path';
+    status = 'S1 listening on ${server.address.address}';
   } catch (error) {
     // A competing copy must never register its helper against another
     // Runner's listener. That Runner only trusts its own nested helper.
