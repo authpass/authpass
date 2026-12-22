@@ -30,9 +30,12 @@ private const val RECHECK_MS = 32L
 internal class LookupBudget {
     private var lastLookup: Long? = null
 
-    fun begin(now: Long): Long {
+    fun begin(now: Long, expires: Long): Long {
         val previous = lastLookup
         lastLookup = now
+        // Expiry invalidates the request, including its generic Unlock row.
+        // Keep the earlier fallback when the extended timer could lose that race.
+        if (expires - now <= IDLE_BUDGET_MS) return WARM_BUDGET_MS
         return if (previous == null || now - previous >= IDLE_INTERVAL_MS) {
             IDLE_BUDGET_MS
         } else WARM_BUDGET_MS
@@ -94,8 +97,8 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             return callback.onSuccess(null)
         }
 
-        val eligible = app.valid(id)
-        val budget = if (eligible) app.lookupBudget.begin(start) else WARM_BUDGET_MS
+        val lookup = app.beginLookup(id, start)
+        val budget = lookup ?: WARM_BUDGET_MS
         var done = false
         fun elapsed() = SystemClock.elapsedRealtime() - start
         fun complete(data: Map<*, *>?) {
@@ -132,7 +135,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             if (!signal.isCanceled) callback.onSuccess(response ?: fallback)
         }
 
-        if (!eligible) {
+        if (lookup == null) {
             // Only a new generic offer may survive this wait. Never look up
             // account rows or resume a selection from before screen off.
             var waited = false

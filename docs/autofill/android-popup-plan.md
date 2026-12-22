@@ -141,8 +141,10 @@ the vault took 11 ms. Neither of those steps alone reproduced the issue.
 To reproduce, use the minified development build at `37a409ea` with
 previews, five-minute reuse and the eight-entry vault. Open the test page
 without focusing a field. Keep the screen unlocked and wait until
-`adb shell dumpsys activity processes design.codeux.authpass.dev.debug`
-reports `isFrozen=true` for the test process. Focus the username before
+`adb shell dumpsys activity processes <test-package>` reports
+`isFrozen=true` for the test process. Substitute `design.codeux.authpass.dev`
+for a standard `playstoredevRelease` build. The isolated A54 build used
+`design.codeux.authpass.dev.debug` instead. Focus the username before
 reuse expires. For the native control, wait on the home screen and then
 launch the login fixture. Let Android freeze the process naturally for
 each trial. Record the service outcome and check the visible rows.
@@ -193,8 +195,11 @@ response construction. No credentials or form contents were recorded.
 ### Lookup deadline after inactivity
 
 The first eligible request in the process and the first after at least
-30 seconds between eligible request starts get 500 ms total. Other
-requests retain 300 ms. The gap is a proxy for possible suspension.
+30 seconds between eligible request starts get 500 ms total if the
+current menu is valid beyond that deadline. When eligibility ends sooner
+or at the same instant, retain the earlier 300 ms fallback so expiry
+doesn't cancel the request during the extra wait. Repeated requests
+also retain 300 ms. The gap is a proxy for possible suspension.
 It allows a slow first response without adding a delay to fast replies.
 The application retains one monotonic timestamp across service bindings.
 Session validity, cancellation, screen lock and the one-second keyguard

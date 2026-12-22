@@ -58,7 +58,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         get() = if (supported) PopupService(this) else null
 
     internal val handler = Handler(Looper.getMainLooper())
-    internal val lookupBudget = LookupBudget()
+    private val lookupBudget = LookupBudget()
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
     private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }
@@ -299,6 +299,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     internal fun valid(id: Int) = sequence == id && available() &&
         SystemClock.elapsedRealtime() < (menuExpiry?.expires ?: 0L)
+
+    internal fun beginLookup(id: Int, start: Long): Long? {
+        val expiry = menuExpiry ?: return null
+        if (!valid(id)) return null
+        return lookupBudget.begin(start, expiry.expires)
+    }
 
     internal fun begin(): Int {
         invalidate()
