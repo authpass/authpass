@@ -23,11 +23,9 @@ struct ChromeHost {
     }
 
     func register(in folder: URL, remove: Bool) throws {
-        let parent = folder.deletingLastPathComponent()
+        let folder = folder.resolvingSymlinksInPath()
         guard folder.lastPathComponent == "NativeMessagingHosts",
-              parent.lastPathComponent == "demo-profile" ||
-              (parent.lastPathComponent == "Chrome" &&
-               parent.deletingLastPathComponent().lastPathComponent == "Google"),
+              folder.deletingLastPathComponent().lastPathComponent == "demo-profile",
               try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
             throw CocoaError(.fileWriteNoPermission)
         }
@@ -37,9 +35,14 @@ struct ChromeHost {
             "path": helper.path, "allowed_origins": [origin]
         ]
         let manager = FileManager.default
-        let exists = try manager.contentsOfDirectory(atPath: folder.path).contains(target.lastPathComponent)
-        if exists {
-            let attributes = try manager.attributesOfItem(atPath: target.path)
+        // Ask the volume itself about case aliases and dangling symlinks.
+        let attributes: [FileAttributeKey: Any]?
+        do {
+            attributes = try manager.attributesOfItem(atPath: target.path)
+        } catch CocoaError.fileReadNoSuchFile {
+            attributes = nil
+        }
+        if let attributes {
             guard attributes[.type] as? FileAttributeType == .typeRegular,
                   let previous = try JSONSerialization.jsonObject(with: Data(contentsOf: target))
                     as? [String: Any],
@@ -49,10 +52,10 @@ struct ChromeHost {
             }
         }
         if remove {
-            if exists { try manager.removeItem(at: target) }
+            if attributes != nil { try manager.removeItem(at: target) }
         } else {
             let bytes = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted])
-            try bytes.write(to: target, options: .atomic)
+            try bytes.write(to: target, options: attributes == nil ? .withoutOverwriting : .atomic)
         }
     }
 
