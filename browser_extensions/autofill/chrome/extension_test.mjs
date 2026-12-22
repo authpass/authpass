@@ -50,7 +50,19 @@ test('store archive is reproducible and contains only the preview client', async
     return join(output, 'authpass-autofill-chrome-' + manifest.version + '.zip');
   }
   const archive = build('one');
-  assert.deepEqual(await readFile(archive), await readFile(build('two')));
+  const bytes = await readFile(archive);
+  assert.deepEqual(bytes, await readFile(build('two')));
+  // Sequential readers need the sizes up front for stored entries.
+  let offset = 0;
+  for (const file of expected) {
+    assert.equal(bytes.readUInt32LE(offset), 0x04034b50, file);
+    assert.equal(bytes.readUInt16LE(offset + 6) & 8, 0, 'Unexpected data descriptor for ' + file);
+    const size = bytes.readUInt32LE(offset + 18);
+    const nameSize = bytes.readUInt16LE(offset + 26);
+    const extraSize = bytes.readUInt16LE(offset + 28);
+    offset += 30 + nameSize + extraSize + size;
+  }
+  assert.equal(bytes.readUInt32LE(offset), 0x02014b50);
   const unzip = (...args) => execFileSync('unzip', args);
   assert.deepEqual(unzip('-Z1', archive).toString().trim().split('\n'), expected);
   const read = name => unzip('-p', archive, name);
