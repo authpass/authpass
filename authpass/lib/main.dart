@@ -23,6 +23,8 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
+import 'package:authpass/ui/widgets/app_auto_lock.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -32,6 +34,8 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/file_picker_writable_noop.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/logging_utils.dart';
+import 'package:authpass/utils/macos_clock_stub.dart'
+    if (dart.library.io) 'package:authpass/utils/macos_clock.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/secure_window.dart';
@@ -268,6 +272,8 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
+  // Keep the lock session when a font-size change inserts a MediaQuery.
+  final _autoLockKey = GlobalKey();
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
@@ -375,13 +381,21 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
                 return;
               }
             }
-            await _navigatorKey!.currentState!.push(
+            final bytes = await file.readAsBytes();
+            final navigator = _navigatorKey?.currentState;
+            if (navigator == null ||
+                !navigator.mounted ||
+                navigator.context.read<LockActivity?>()?.allowCommand() ==
+                    false) {
+              return;
+            }
+            await navigator.push(
               CredentialsScreen.route(
                 FileSourceLocal(
                   (const LocalFileSystem()).file(file.path),
                   uuid: AppDataBloc.createUuid(),
                   filePickerIdentifier: fileInfo.toJsonString(),
-                  initialCachedContent: FileContent(await file.readAsBytes()),
+                  initialCachedContent: FileContent(bytes),
                 ),
               ),
             );
@@ -511,7 +525,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
           _popup?.localizations = localizations;
-          final Widget ret = MultiProvider(
+          Widget ret = MultiProvider(
             providers: [
               Provider.value(value: FormatUtils(locale: locale.toString())),
               Provider<CommonFields>.value(value: CommonFields(localizations)),
@@ -527,6 +541,15 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
                   : child ?? Container(),
             ),
           );
+          if (widget.env.featureAutoLock) {
+            ret = AppAutoLock(
+              key: _autoLockKey,
+              navigatorKey: widget.navigatorKey,
+              timeout: (_appData ?? AppData()).idleTimeout,
+              now: macOSElapsed,
+              child: ret,
+            );
+          }
           if (_appData?.themeFontSizeFactor != null) {
             return TweenAnimationBuilder<double>(
               tween: Tween<double>(

@@ -255,6 +255,14 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i10.ValueStream<_i6.OpenedKdbxFiles>);
 
   @override
+  bool get preserveOnLock =>
+      (super.noSuchMethod(
+            Invocation.getter(#preserveOnLock),
+            returnValue: false,
+          )
+          as bool);
+
+  @override
   _i13.Stream<void> get duplicateUuidsPendingChanged =>
       (super.noSuchMethod(
             Invocation.getter(#duplicateUuidsPendingChanged),
@@ -280,6 +288,12 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
             returnValue: false,
           )
           as bool);
+
+  @override
+  void cancelPendingUnlocks() => super.noSuchMethod(
+    Invocation.method(#cancelPendingUnlocks, []),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void dispose() => super.noSuchMethod(
@@ -311,6 +325,18 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
             returnValueForMissingStub: _i13.Future<void>.value(),
           )
           as _i13.Future<void>);
+
+  @override
+  bool verifyForResume(
+    _i9.KdbxFile? file,
+    String? password,
+    _i14.Uint8List? keyFile,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#verifyForResume, [file, password, keyFile]),
+            returnValue: false,
+          )
+          as bool);
 
   @override
   _i13.Stream<_i6.OpenFileResult> openFileWithPassword(

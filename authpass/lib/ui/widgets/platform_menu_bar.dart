@@ -2,6 +2,7 @@ import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/about.dart';
 import 'package:authpass/ui/screens/preferences.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -20,6 +21,7 @@ class PlatformMenuBarWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deps = context.read<Deps>();
+    bool allowed() => context.read<LockActivity?>()?.allowCommand() ?? true;
     final loc = AppLocalizations.of(context);
     return PlatformMenuBar(
       menus: [
@@ -31,9 +33,11 @@ class PlatformMenuBarWrapper extends StatelessWidget {
                 PlatformMenuItem(
                   label: loc.menuItemAbout,
                   onSelected: () {
-                    AuthPassAboutDialog.openDialog(
-                      navigatorKey.currentContext!,
-                    );
+                    if (allowed()) {
+                      AuthPassAboutDialog.openDialog(
+                        navigatorKey.currentContext!,
+                      );
+                    }
                   },
                 ),
               ],
@@ -43,7 +47,11 @@ class PlatformMenuBarWrapper extends StatelessWidget {
                 PlatformMenuItem(
                   label: loc.menuItemPreferences,
                   onSelected: () {
-                    navigatorKey.currentState?.push(PreferencesScreen.route());
+                    if (allowed()) {
+                      navigatorKey.currentState?.push(
+                        PreferencesScreen.route(),
+                      );
+                    }
                   },
                   shortcut: const SingleActivator(
                     LogicalKeyboardKey.comma,

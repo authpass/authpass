@@ -26,6 +26,7 @@ import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/widgets/authpass_progress_indicator.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/utils/constants.dart';
@@ -1069,7 +1070,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   bool? _biometricQuickUnlockActivated;
 
   KeyFile? _keyFile;
-  AndroidCredentialLock? _lock;
+  Listenable? _lock;
   int _attempt = 0;
 
   void _resetCredentials() {
@@ -1101,7 +1102,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   @override
   void initState() {
     super.initState();
-    _lock = context.read<AndroidCredentialLock?>();
+    _lock =
+        context.read<LockActivity?>() ?? context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetCredentials);
     if (widget.verifyDraft != null) {
       return;
@@ -1214,7 +1216,11 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
                       await _pickMobileKeyFile();
                     } else {
+                      final attempt = _attempt;
                       final file = await openFile();
+                      if (!mounted || attempt != _attempt) {
+                        return;
+                      }
                       if (file != null) {
                         setState(() {
                           _keyFile = KeyFileFile(file);

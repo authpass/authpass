@@ -23,6 +23,7 @@ import 'package:authpass/ui/screens/password_list_drawer.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/backup_warning_banner.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
@@ -909,6 +910,11 @@ class _PasswordListContentState extends State<PasswordListContent>
                       context,
                       listen: false,
                     ).events.trackActionPressed(action: 'lockFiles');
+                    final activity = context.read<LockActivity?>();
+                    if (activity != null) {
+                      activity.lock();
+                      return;
+                    }
                     Provider.of<KdbxBloc>(
                       context,
                       listen: false,
@@ -994,6 +1000,7 @@ class _PasswordListContentState extends State<PasswordListContent>
           controller: _filterTextEditingController,
           onChanged: (newQuery) async {
             AndroidPopupSession.userEdit();
+            context.read<LockActivity?>()?.userEdit();
             _updateFilterQuery(newQuery);
           },
           autofocus: true,

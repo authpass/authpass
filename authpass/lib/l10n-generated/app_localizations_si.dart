@@ -161,6 +161,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'Time away from AuthPass counts. Turning off the screen always locks your vaults.';
 
   @override
+  String get desktopIdleLockHelp =>
+      'Time away from AuthPass counts. Never turns off the timer. AuthPass still locks when it detects a system lock.';
+
+  @override
   String get reuseTitle => 'Reuse unlocked vaults for autofill';
 
   @override

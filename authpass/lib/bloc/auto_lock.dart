@@ -5,12 +5,19 @@ enum IdleTimeout {
   fiveMinutes(Duration(minutes: 5)),
   fifteenMinutes(Duration(minutes: 15)),
   thirtyMinutes(Duration(minutes: 30)),
-  never(null)
-  ;
+  never(null);
 
   const IdleTimeout(this.duration);
 
   final Duration? duration;
+
+  /// Stored independently of enum order. Unknown values retain the default.
+  int get storedMinutes => duration?.inMinutes ?? -1;
+
+  static IdleTimeout fromMinutes(int? minutes) => values.firstWhere(
+    (option) => option.storedMinutes == minutes,
+    orElse: () => fiveMinutes,
+  );
 }
 
 /// One main app session. Supply elapsed time including suspension and sleep.

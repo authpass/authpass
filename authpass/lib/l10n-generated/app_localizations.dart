@@ -424,6 +424,12 @@ abstract class AppLocalizations {
   /// **'Time away from AuthPass counts. Turning off the screen always locks your vaults.'**
   String get idleLockHelp;
 
+  /// Explains desktop inactivity, including time asleep or in other apps, and the separate system lock signal.
+  ///
+  /// In en, this message translates to:
+  /// **'Time away from AuthPass counts. Never turns off the timer. AuthPass still locks when it detects a system lock.'**
+  String get desktopIdleLockHelp;
+
   /// Android preference limiting autofill after switching apps or filling once.
   ///
   /// In en, this message translates to:

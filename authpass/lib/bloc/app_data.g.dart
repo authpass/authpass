@@ -330,6 +330,12 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(bool)),
         );
     }
+    value = object.idleLockMinutes;
+    if (value != null) {
+      result
+        ..add('idleLockMinutes')
+        ..add(serializers.serialize(value, specifiedType: const FullType(int)));
+    }
     value = object.localeOverride;
     if (value != null) {
       result
@@ -498,6 +504,11 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
                     specifiedType: const FullType(bool),
                   )
                   as bool?;
+          break;
+        case 'idleLockMinutes':
+          result.idleLockMinutes =
+              serializers.deserialize(value, specifiedType: const FullType(int))
+                  as int?;
           break;
         case 'localeOverride':
           result.localeOverride =
@@ -795,6 +806,8 @@ class _$AppData extends AppData {
   @override
   final bool? secureWindow;
   @override
+  final int? idleLockMinutes;
+  @override
   final String? localeOverride;
   @override
   final bool? fetchWebsiteIcons;
@@ -824,6 +837,7 @@ class _$AppData extends AppData {
     this.diacOptIn,
     this.lastBuildId,
     this.secureWindow,
+    this.idleLockMinutes,
     this.localeOverride,
     this.fetchWebsiteIcons,
     this.authPassCloudAttachments,
@@ -856,6 +870,7 @@ class _$AppData extends AppData {
         diacOptIn == other.diacOptIn &&
         lastBuildId == other.lastBuildId &&
         secureWindow == other.secureWindow &&
+        idleLockMinutes == other.idleLockMinutes &&
         localeOverride == other.localeOverride &&
         fetchWebsiteIcons == other.fetchWebsiteIcons &&
         authPassCloudAttachments == other.authPassCloudAttachments &&
@@ -880,6 +895,7 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, diacOptIn.hashCode);
     _$hash = $jc(_$hash, lastBuildId.hashCode);
     _$hash = $jc(_$hash, secureWindow.hashCode);
+    _$hash = $jc(_$hash, idleLockMinutes.hashCode);
     _$hash = $jc(_$hash, localeOverride.hashCode);
     _$hash = $jc(_$hash, fetchWebsiteIcons.hashCode);
     _$hash = $jc(_$hash, authPassCloudAttachments.hashCode);
@@ -909,6 +925,7 @@ class _$AppData extends AppData {
           ..add('diacOptIn', diacOptIn)
           ..add('lastBuildId', lastBuildId)
           ..add('secureWindow', secureWindow)
+          ..add('idleLockMinutes', idleLockMinutes)
           ..add('localeOverride', localeOverride)
           ..add('fetchWebsiteIcons', fetchWebsiteIcons)
           ..add('authPassCloudAttachments', authPassCloudAttachments)
@@ -988,6 +1005,11 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   bool? get secureWindow => _$this._secureWindow;
   set secureWindow(bool? secureWindow) => _$this._secureWindow = secureWindow;
 
+  int? _idleLockMinutes;
+  int? get idleLockMinutes => _$this._idleLockMinutes;
+  set idleLockMinutes(int? idleLockMinutes) =>
+      _$this._idleLockMinutes = idleLockMinutes;
+
   String? _localeOverride;
   String? get localeOverride => _$this._localeOverride;
   set localeOverride(String? localeOverride) =>
@@ -1039,6 +1061,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _diacOptIn = $v.diacOptIn;
       _lastBuildId = $v.lastBuildId;
       _secureWindow = $v.secureWindow;
+      _idleLockMinutes = $v.idleLockMinutes;
       _localeOverride = $v.localeOverride;
       _fetchWebsiteIcons = $v.fetchWebsiteIcons;
       _authPassCloudAttachments = $v.authPassCloudAttachments;
@@ -1083,6 +1106,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
             diacOptIn: diacOptIn,
             lastBuildId: lastBuildId,
             secureWindow: secureWindow,
+            idleLockMinutes: idleLockMinutes,
             localeOverride: localeOverride,
             fetchWebsiteIcons: fetchWebsiteIcons,
             authPassCloudAttachments: authPassCloudAttachments,

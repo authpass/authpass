@@ -7,7 +7,9 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
+import 'package:authpass/ui/widgets/auto_lock_preference.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/utils/authpassicons.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -164,6 +166,9 @@ class _PreferencesBodyState extends State<PreferencesBody>
     );
     return Column(
       children: <Widget>[
+        if (env.featureAutoLock) ...[
+          AutoLockPreference(timeout: appData.idleTimeout),
+        ],
         if (AuthPassPlatform.isAndroid && popup) ...[
           const AndroidTimeouts(),
         ],
@@ -646,8 +651,12 @@ class PreferencesOverflowMenuAction extends HookWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final kdbxBloc = context.read<KdbxBloc>();
+    // A new Future on every build makes the menu rebuild continuously
+    // when the capability check completes.
     final supportsBiometricKeystore = useFuture(
-      kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore(),
+      useMemoized(kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore, [
+        kdbxBloc.quickUnlockStorage,
+      ]),
       initialData: kdbxBloc.quickUnlockStorage.supportsBiometricKeystoreAlready,
     );
     return PopupMenuButton<VoidCallback>(
@@ -676,6 +685,11 @@ class PreferencesOverflowMenuAction extends HookWidget {
           if (kdbxBloc.openedFilesWithSources.isNotEmpty) ...[
             PopupMenuItem(
               value: () async {
+                final activity = context.read<LockActivity?>();
+                if (activity != null) {
+                  activity.lock();
+                  return;
+                }
                 await kdbxBloc.closeAllFiles(clearQuickUnlock: false);
                 if (!context.mounted) {
                   return;

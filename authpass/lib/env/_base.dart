@@ -93,6 +93,9 @@ abstract class Env {
 
   bool get isDebug => type == EnvType.development;
 
+  /// Preview the shared main-window lock in macOS development builds.
+  bool get featureAutoLock => isDebug && AuthPassPlatform.isMacOS;
+
   String get name => runtimeType.toString();
 
   String get forumUrl => UrlConstants.forumUrl;

@@ -27,6 +27,7 @@ import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
@@ -2332,7 +2333,10 @@ class StringEntryFieldEditor extends StatelessWidget {
           textCapitalization:
               commonField?.textCapitalization ?? TextCapitalization.sentences,
           controller: controller,
-          onChanged: (_) => AndroidPopupSession.userEdit(),
+          onChanged: (_) {
+            AndroidPopupSession.userEdit();
+            context.read<LockActivity?>()?.userEdit();
+          },
           onSaved: onSaved,
         ),
         ValueListenableBuilder<TextEditingValue>(
