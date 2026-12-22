@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pair Chrome · AuthPass Demo</title>
+<style>
+  body { margin: 12vh auto; max-width: 430px; font: 16px/1.5 system-ui; color: #16343a; background: #f1f7f6 }
+  main { background: white; padding: 28px; border-radius: 16px; box-shadow: 0 3px 15px #153d4512 }
+  button, a { background: #00695c; color: white; font: inherit; border: 0; border-radius: 8px; padding: 10px 20px; text-decoration: none }
+  button:disabled { opacity: .5 }
+  output { font: bold 32px monospace; letter-spacing: 3px }
+</style>
+<h1>Pair this Chrome profile</h1>
+<main>
+  <output></output>
+  <p id="status">In the AuthPass demo, click Pair Chrome. Then compare the code in both windows.</p>
+  <button>Compare codes</button>
+  <a hidden>Open sample sign-in</a>
+</main>
+<p>Local demo · Sample accounts only · Pairing ends when you quit.</p>
+<script src="site.js"></script>
+<script src="config.js"></script>
+<script src="profile.js"></script>
+<script src="pair.js"></script>

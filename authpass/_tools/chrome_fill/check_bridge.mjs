@@ -17,29 +17,113 @@ export async function checkDirectLaunch(host, id, screen) {
   console.log('Rejected wrong extension and direct launch with pinned extension ID.');
 }
 
-// Exercise the same pinned ID and a valid request from Chrome for Testing.
+// Exercise the same pinned ID and a valid pairing offer from Chrome for Testing.
 // A manifest lookup or launch error must not count as a host rejection.
-export async function checkUntrustedBrowser(worker, screen) {
-  assert(await worker(`new Promise(resolve => {
+export async function checkUntrustedBrowser(worker, driver, screen, until) {
+  driver.write('start\nwait-for-chrome\n');
+  await until('open pairing window', () => screen() === 'waiting');
+  assert(await worker(`(async () => {
+    const signing = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
+    const box = await crypto.subtle.generateKey('X25519', false, ['deriveBits']);
+    const offer = {
+      run: DEMO_RUN,
+      signing: encode(await crypto.subtle.exportKey('raw', signing.publicKey)),
+      box: encode(await crypto.subtle.exportKey('raw', box.publicKey)),
+    };
     const port = chrome.runtime.connectNative('app.authpass.demo');
-    port.onMessage.addListener(() => resolve(false));
-    port.onDisconnect.addListener(() => {
-      resolve(chrome.runtime.lastError?.message === 'Native host has exited.');
+    const rejected = new Promise(resolve => {
+      port.onMessage.addListener(() => resolve(false));
+      port.onDisconnect.addListener(() => {
+        resolve(chrome.runtime.lastError?.message === 'Native host has exited.');
+      });
     });
-    port.postMessage({ origin: DEMO_ORIGIN, run: DEMO_RUN, step: 'both' });
-  })`), 'Expected the native host to reject the test browser');
-  assert.equal(screen(), 'idle', 'Unexpected chooser');
+    port.postMessage(offer);
+    return rejected;
+  })()`), 'Expected the native host to reject the test browser');
+  assert.equal(screen(), 'waiting', 'Unexpected chooser');
   console.log('Untrusted browser reached the host and was rejected.');
 }
 
-// Only Chrome can start the chooser bridge. Exercise the protocol from the
-// disposable extension worker and return booleans only.
-export async function checkBridge(worker, screen, until) {
+export async function checkPairing(site, page, worker, driver, screen, until) {
+  await until('setup page', () => site('typeof compare === "function"'));
+  await site('button.click(); true');
+  await until('denied unsolicited pairing', () =>
+    site('!button.disabled && message.textContent.startsWith("Pairing did not")'));
+
+  async function start() {
+    driver.write('start\nwait-for-chrome\n');
+    await until('app-initiated pairing', () => screen() === 'waiting');
+    await site('button.click(); true');
+    // Compare the rendered codes via the private test pipe, never the log.
+    const code = await until('extension comparison', () => site('code.textContent'));
+    assert(/^[0-9A-F]{8}$/.test(code), 'Unexpected comparison format');
+    driver.write('compare ' + code + '\n');
+    await until('matching codes', () => screen() === 'matched');
+  }
+  async function approve(databases) {
+    driver.write(databases + '\napprove\n');
+    await until('encrypted pairing acknowledgement', () => site('!link.hidden'));
+    assert(await worker('profileStore().then(p => !p.signing.extractable && !p.replies.extractable)'));
+  }
+
+  await start();
+  driver.write('approve\nstop\nwait-for-reset\n');
+  await until('pairing cancellation', () => screen() === 'idle');
+  await until('cancelled extension', () => site('!button.disabled && link.hidden'));
+  // Simulate an IndexedDB failure after the person approves. The original
+  // profile keys still cannot open a chooser without the storage receipt.
+  await start();
+  await site(`globalThis.store = profileStore;
+    profileStore = async profile => { globalThis.unsaved = profile; throw Error(); }; true`);
+  driver.write('personal\napprove\n');
+  await until('failed storage', () => site('!button.disabled && link.hidden && !!globalThis.unsaved'));
+  assert(await site(`(async () => {
+    profileStore = store;
+    const request = await signedRequest(unsaved, 'both');
+    delete globalThis.unsaved;
+    return chrome.runtime.sendNativeMessage('app.authpass.demo', request)
+      .then(() => false, error => error.message === 'Native host has exited.');
+  })()`), 'Unstored profile received a reply');
+  driver.write('stop\nwait-for-reset\n');
+  await until('reset after failed storage', () => screen() === 'idle');
+  console.log('Blocked access after profile storage failed.');
+  await start();
+  await approve('personal');
+  await worker(`(async () => {
+    globalThis.oldProfile = await profileStore();
+    globalThis.scopedPort = chrome.runtime.connectNative('app.authpass.demo');
+    globalThis.scopedResult = new Promise(resolve => {
+      scopedPort.onMessage.addListener(() => resolve(false));
+      scopedPort.onDisconnect.addListener(() => resolve(true));
+    });
+    scopedPort.postMessage(await signedRequest(oldProfile, 'both'));
+  })()`);
+  await until('scoped chooser', () => screen() === 'prompt');
+  driver.write('check-personal\n');
+  await until('Personal only', () => screen() === 'scoped');
+  driver.write('disconnect\nwait-for-reset\n');
+  await until('revocation', () => screen() === 'idle');
+  assert(await worker('scopedResult'), 'Revoked chooser replied');
+  console.log('Required app initiation, matching codes and consent. Scoped to Personal and revoked mid-fill.');
+
+  await page('Page.reload');
+  await until('fresh setup page', () => site('typeof button !== "undefined" && !button.hidden'));
+  await start();
+  await approve('personal\nwork');
+}
+
+export async function checkBridge(worker, driver, screen, until) {
   assert(await worker(`(async () => {
-    const request = { origin: DEMO_ORIGIN, run: DEMO_RUN, step: 'both' };
+    const profile = await profileStore();
+    const valid = await signedRequest(profile, 'both');
     for (const invalid of [
-      { ...request, run: 'stale' }, { ...request, origin: 'https://other.example.com' },
-      { ...request, step: 'other' }, { ...request, extra: true }, { ...request, run: 'x'.repeat(1025) },
+      { origin: DEMO_ORIGIN, run: DEMO_RUN, step: 'both' },
+      await signedRequest(oldProfile, 'both'),
+      await signedRequest({ ...profile, signing: oldProfile.signing }, 'both'),
+      await signedRequest(profile, 'both', 'https://other.example.com'),
+      await signedRequest(profile, 'other'),
+      { ...valid, body: valid.body.replace('both', 'username') },
+      { ...valid, extra: true }, { ...valid, body: 'x'.repeat(1025) },
     ]) {
       const port = chrome.runtime.connectNative('app.authpass.demo');
       const rejected = new Promise(resolve => {
@@ -53,11 +137,32 @@ export async function checkBridge(worker, screen, until) {
     }
     return true;
   })()`), 'Expected the native host to exit without replying to an invalid request');
-  assert.equal(screen(), 'idle', 'Unexpected chooser');
-  await worker(`globalThis.probe = chrome.runtime.connectNative('app.authpass.demo');
-    probe.postMessage({ origin: DEMO_ORIGIN, run: DEMO_RUN, step: 'both' }); true`);
+  assert.equal(screen(), 'matched', 'Unexpected chooser');
+  await worker(`(async () => {
+    globalThis.recorded = await signedRequest(await profileStore(), 'both');
+    globalThis.probe = chrome.runtime.connectNative('app.authpass.demo');
+    probe.postMessage(recorded);
+  })()`);
   await until('bridge probe', () => screen() === 'prompt');
   await worker('probe.disconnect(); delete globalThis.probe');
   await until('withdrawal on disconnect', () => screen() === 'idle');
-  console.log('Rejected invalid messages and withdrew on port close.');
+  assert(await worker(`chrome.runtime.sendNativeMessage('app.authpass.demo', recorded)
+    .then(() => false, error => error.message === 'Native host has exited.')`), 'Replay accepted');
+  // Test response binding with a cancellation so no field values are involved.
+  await worker(`(async () => {
+    const profile = await profileStore();
+    const request = await signedRequest(profile, 'both');
+    globalThis.bound = chrome.runtime.sendNativeMessage('app.authpass.demo', request)
+      .then(async reply => {
+        const plain = await openReply(profile, request, reply);
+        const refused = (who, what) => openReply(who, what, reply).then(() => false, () => true);
+        return Object.keys(plain).length === 0 &&
+          await refused(oldProfile, request) && await refused(profile, recorded);
+      });
+  })()`);
+  await until('encrypted cancellation probe', () => screen() === 'prompt');
+  driver.write('cancel\n');
+  assert(await worker('bound'), 'Reply was not bound to the profile and request');
+  await until('cancelled chooser', () => screen() === 'idle');
+  console.log('Rejected stale keys, invalid messages, replay and mismatched replies.');
 }

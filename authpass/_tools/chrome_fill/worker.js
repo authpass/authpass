@@ -1,5 +1,5 @@
 // Generated in a private directory for this one synthetic origin and run.
-importScripts('site.js', 'config.js');
+importScripts('site.js', 'config.js', 'profile.js');
 
 let pending;
 let nextFieldPrompt = 0;
@@ -71,23 +71,28 @@ chrome.runtime.onConnect.addListener(async page => {
   try {
     if (field) request.document = await currentDocument(sender.tab);
     if (pending !== request || request.document !== sender.documentId) return finish(request);
-    connect(request, step);
+    await connect(request, step);
   } catch {
     finish(request);
   }
 });
 
-function connect(request, step) {
+async function connect(request, step) {
   const { page } = request;
+  const profile = await profileStore();
+  if (!profile) return finish(request, '!');
+  const signed = await signedRequest(profile, step, page.sender.origin);
+  if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
     void chrome.runtime.lastError;
     if (!request.answered) finish(request);
   });
-  host.onMessage.addListener(async answer => {
+  host.onMessage.addListener(async reply => {
     if (pending !== request || request.answered) return;
     request.answered = true;
     try {
+      const answer = await openReply(profile, signed, reply);
       const current = await chrome.tabs.get(request.tab.id);
       const document = await currentDocument(current);
       const expected = step === 'both' ? ['username', 'password'] : [step];
@@ -100,7 +105,7 @@ function connect(request, step) {
       finish(request);
     }
   });
-  host.postMessage({ origin: page.sender.origin, step, run: DEMO_RUN });
+  host.postMessage(signed);
 }
 
 chrome.webNavigation.onBeforeNavigate.addListener(({ tabId, frameId }) => {

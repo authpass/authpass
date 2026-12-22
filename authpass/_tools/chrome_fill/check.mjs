@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
-import { checkBridge, checkUntrustedBrowser } from './check_bridge.mjs';
+import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
 
 async function until(label, probe) {
   for (let attempt = 0; attempt < 120; attempt++) {
@@ -29,8 +29,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   const worker = evaluate(await attach(target.targetId));
   const site = evaluate(page);
   await until('worker initialization', () => worker('typeof start === "function"'));
-  if (rejectParent) return checkUntrustedBrowser(worker, screen);
-  await checkBridge(worker, screen, until);
+  if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
+  await checkPairing(site, page, worker, driver, screen, until);
+  await checkBridge(worker, driver, screen, until);
 
   async function visit(path, edit = '') {
     await page('Page.bringToFront');
