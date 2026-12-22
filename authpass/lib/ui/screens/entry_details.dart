@@ -27,6 +27,7 @@ import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/constants.dart';
@@ -1007,31 +1008,40 @@ class _EntryDetailsState extends State<EntryDetails> {
   }
 
   Future<void> _attachFile() async {
+    final entry = widget.entry.entry;
+    final picker = MobileFilePicker(context);
+    bool current() =>
+        mounted && picker.isCurrent && identical(widget.entry.entry, entry);
+    final String fileName;
+    final Uint8List bytes;
     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-      await FilePickerWritable().openFile((fileInfo, file) async {
-        final fileName = fileInfo.fileName ?? file.path;
-        final bytes = await file.readAsBytes();
-        await _attachFileContent(fileName, bytes);
-        return fileInfo;
-      });
+      final selected = await picker.pick(context);
+      if (selected == null) {
+        return;
+      }
+      fileName = selected.info.fileName ?? selected.path;
+      bytes = selected.bytes;
     } else {
       final file = await openFile(acceptedTypeGroups: []);
-      if (file != null) {
-        final fileName = path.basename(file.path);
-        final bytes = await file.readAsBytes();
-        await _attachFileContent(fileName, bytes);
+      if (file == null) {
+        return;
       }
+      fileName = path.basename(file.path);
+      bytes = await file.readAsBytes();
     }
-  }
-
-  Future<void> _attachFileContent(String fileName, Uint8List bytes) async {
+    if (!current()) {
+      return;
+    }
     final analytics = Provider.of<Analytics>(context, listen: false);
     final loc = AppLocalizations.of(context);
     final kdbxBloc = widget.entry.kdbxBloc;
 
     final attachmentProvider = await kdbxBloc.attachmentProviderForFileSource(
-      widget.entry.entry.file,
+      entry.file,
     );
+    if (!current()) {
+      return;
+    }
 
     if (attachmentProvider is! AttachmentProviderAuthPassCloud &&
         bytes.lengthInBytes > 10 * 1024) {
@@ -1049,13 +1059,16 @@ class _EntryDetailsState extends State<EntryDetails> {
         return;
       }
     }
+    if (!current()) {
+      return;
+    }
     analytics.events.trackAttachmentAdd(
       AttachmentAddType.success,
       path.extension(fileName),
       bytes.lengthInBytes,
     );
     await attachmentProvider.attachFile(
-      entry: widget.entry.entry,
+      entry: entry,
       fileName: fileName,
       bytes: bytes,
     );

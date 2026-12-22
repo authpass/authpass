@@ -26,6 +26,7 @@ import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/widgets/authpass_progress_indicator.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -630,18 +631,21 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
   }
 
   Future<void> _openIosAndAndroidLocalFilePicker() async {
-    await FilePickerWritable().openFile((fileInfo, file) async {
-      await Navigator.of(context).push(
-        CredentialsScreen.route(
-          FileSourceLocal(
-            FileSourceLocal.localFile(file.path),
-            uuid: AppDataBloc.createUuid(),
-            filePickerIdentifier: fileInfo.toJsonString(),
-            initialCachedContent: FileContent(await file.readAsBytes()),
-          ),
+    final picker = MobileFilePicker(context);
+    final selected = await picker.pick(context);
+    if (!mounted || !picker.isCurrent || selected == null) {
+      return;
+    }
+    await Navigator.of(context).push(
+      CredentialsScreen.route(
+        FileSourceLocal(
+          FileSourceLocal.localFile(selected.path),
+          uuid: AppDataBloc.createUuid(),
+          filePickerIdentifier: selected.info.toJsonString(),
+          initialCachedContent: FileContent(selected.bytes),
         ),
-      );
-    });
+      ),
+    );
   }
 
   Future<bool> _containsKdbxFiles(Directory dir) async {
@@ -1079,35 +1083,18 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   }
 
   Future<void> _pickMobileKeyFile() async {
-    final epoch = _lock?.pickerEpoch;
-    final notify = _lock != null || widget.verifyDraft != null;
-    if (widget.verifyDraft != null) {
+    final verifying = widget.verifyDraft != null;
+    if (verifying) {
       _controller.clear();
     }
-    if (notify) {
-      await AndroidPopupSession.pickingKey(true);
-    }
-    try {
-      if (!mounted || epoch != _lock?.pickerEpoch) {
-        return;
-      }
-      KeyFileInfo? selected;
-      final result = await FilePickerWritable().openFile((info, file) async {
-        if (mounted && epoch == _lock?.pickerEpoch) {
-          selected = KeyFileInfo(
-            fileInfo: info,
-            bytes: await file.readAsBytes(),
-          );
-        }
-        return info;
+    final picker = MobileFilePicker(context);
+    final selected = await picker.pick(context, verifyingDraft: verifying);
+    if (mounted && picker.isCurrent) {
+      setState(() {
+        _keyFile = selected == null
+            ? null
+            : KeyFileInfo(fileInfo: selected.info, bytes: selected.bytes);
       });
-      if (mounted && epoch == _lock?.pickerEpoch) {
-        setState(() => _keyFile = result == null ? null : selected);
-      }
-    } finally {
-      if (notify) {
-        await AndroidPopupSession.pickingKey(false);
-      }
     }
   }
 

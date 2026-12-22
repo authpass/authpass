@@ -290,13 +290,13 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         _popup = AndroidPopupSession(
           _deps.kdbxBloc,
           readOnly: AndroidPopupSession.isPicker,
-          onLock: (token, forKeyPicker) async {
+          onLock: (token, forFilePicker) async {
             final lock = _vaultLock.currentState;
             if (lock == null) {
               _deps.kdbxBloc.cancelPendingUnlocks();
               return;
             }
-            await lock.lock(token, forKeyPicker: forKeyPicker);
+            await lock.lock(token, forFilePicker: forFilePicker);
           },
         );
       } else if (ping) {

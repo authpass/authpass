@@ -35,17 +35,18 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
     super.dispose();
   }
 
-  Future<void> lock(int token, {bool forKeyPicker = false}) async {
+  Future<void> lock(int token, {bool forFilePicker = false}) async {
     final bloc = context.read<KdbxBloc>();
-    _credentials.reset(forKeyPicker: forKeyPicker);
-    if (bloc.openedFilesKdbx.isEmpty) {
+    final hasVault = bloc.openedFilesKdbx.isNotEmpty;
+    _credentials.reset(forFilePicker: forFilePicker, hasVault: hasVault);
+    if (!hasVault) {
       // Keep the first prompt, but discard input and in-flight reads.
       bloc.cancelPendingUnlocks();
       await WidgetsBinding.instance.endOfFrame;
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
-    if (_token != null || bloc.preserveOnLock || forKeyPicker) {
+    if (_token != null || bloc.preserveOnLock || forFilePicker) {
       bloc.cancelPendingUnlocks();
       // Preserve the editor or suspended picker behind reauthentication
       // for every open vault, even when all of them are clean.
@@ -108,6 +109,7 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
                     resume: () {
                       if (mounted && _token == token) {
                         setState(() => _token = null);
+                        _credentials.resume();
                       }
                     },
                   ),

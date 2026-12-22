@@ -14,12 +14,34 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// Only the result of the picker that caused the departure may still arrive.
 class AndroidCredentialLock extends ChangeNotifier {
   int pickerEpoch = 0;
+  Completer<void>? _resume;
 
-  void reset({required bool forKeyPicker}) {
-    if (!forKeyPicker) {
+  void reset({required bool forFilePicker, required bool hasVault}) {
+    resume();
+    if (!forFilePicker) {
       pickerEpoch++;
+    } else if (hasVault) {
+      _resume = Completer<void>();
     }
     notifyListeners();
+  }
+
+  /// Don't navigate or attach a document behind the authentication screen.
+  Future<bool> canUseSelection(int epoch) async {
+    await _resume?.future;
+    return epoch == pickerEpoch;
+  }
+
+  void resume() {
+    _resume?.complete();
+    _resume = null;
+  }
+
+  @override
+  void dispose() {
+    pickerEpoch++;
+    resume();
+    super.dispose();
   }
 }
 
@@ -45,7 +67,7 @@ class AndroidPopupSession {
 
   @NonNls
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
-  final Future<void> Function(int token, bool forKeyPicker)? onLock;
+  final Future<void> Function(int token, bool forFilePicker)? onLock;
 
   /// Software keyboard input can bypass Activity.onUserInteraction.
   /// Call only from user edits. No text or field identity crosses the channel.
@@ -72,8 +94,8 @@ class AndroidPopupSession {
       true;
 
   @NonNls
-  static Future<void> pickingKey(bool picking) =>
-      _channel.invokeMethod<void>('pickingKey', picking);
+  static Future<void> pickingFile(bool picking) =>
+      _channel.invokeMethod<void>('pickingFile', picking);
 
   @NonNls
   static Future<bool> resumeDrafts(int token) async =>
@@ -143,12 +165,12 @@ class AndroidPopupSession {
   @NonNls
   Future<Object?> _handle(MethodCall call) async {
     try {
-      final forKeyPicker = call.method == 'lockForKeyPicker';
-      if ((call.method == 'autoLock' || forKeyPicker) &&
+      final forFilePicker = call.method == 'lockForFilePicker';
+      if ((call.method == 'autoLock' || forFilePicker) &&
           !readOnly &&
           onLock != null) {
         _clear();
-        await onLock!(call.arguments as int, forKeyPicker);
+        await onLock!(call.arguments as int, forFilePicker);
         return true;
       }
       final args = call.arguments as Map<Object?, Object?>;

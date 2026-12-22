@@ -713,11 +713,40 @@ intact. This wording change followed the device run.
   checks the previous message, its Undo action and a later message
   remain hidden. Closing clean vaults clears pending messages and banners.
 
-Two paths need further investigation. These are review findings without
-device reproduction. Immediate locking may dispose the original route
-while picking another local vault or attachment. Also check what happens
-if a previously enrolled file changes password elsewhere, setup is
-cancelled and a later write rebuilds Quick Unlock storage from open files.
+#### Local files and attachments under Immediate lock
+
+The Android document picker can take AuthPass into the background. Keep
+the originating screen covered and wait for every open vault to be
+verified before using the result. A further lock, including screen off,
+discards it. The attachment must still target the original entry.
+
+- On the A54, open a clean synthetic North vault, then choose another
+  local file. Cancelling Android's picker required North's password and
+  returned to the file chooser. Selecting a second KDBX required North's
+  password first, then showed the selected file's prompt. Both opened.
+- With both vaults open, attach a 22-byte synthetic document to North.
+  The entry had no attachment before authentication or after verifying
+  only North. Verifying the second vault returned to the original entry
+  with the attachment visible and one dirty vault. This checked the
+  in-memory edit. The test did not save it to disk.
+- A widget test holds the result through a wrong password and rejects
+  a pending result on screen off.
+
+#### Quick Unlock after an external password change
+
+On the A54, enroll North by fingerprint, close it via Home and change
+its password on disk with the test harness. Cancel the saved unlock,
+open North manually with its new password and cancel biometric setup.
+Enroll South by fingerprint while North is open. Home closed both.
+Approving **Unlock Files** by fingerprint reopened only South.
+
+Stored file IDs let AuthPass offer Quick Unlock after locking. Only
+successful biometric opens and approved enrollments authorize future
+writes. Cancelling replacement leaves the old record alone. The next
+successful rewrite replaces the whole set, so a vault without current
+approval drops out and needs fresh enrollment. Regression tests also
+cover a stale password rejected on read, a successful biometric reopen
+and cancellation when updating a password in AuthPass.
 
 #### Selection validity and fallback
 

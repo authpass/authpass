@@ -284,8 +284,8 @@ void main() {
       int? token;
       session = AndroidPopupSession(
         bloc,
-        onLock: (value, forKeyPicker) async {
-          expect(forKeyPicker, isFalse);
+        onLock: (value, forFilePicker) async {
+          expect(forFilePicker, isFalse);
           token = value;
           expect(await choose(1, 0), isNull);
           expect(await share(1, 1), isNull);
@@ -430,26 +430,35 @@ void main() {
       final credentials = tester.element(field).read<AndroidCredentialLock>();
       final epoch = credentials.pickerEpoch;
       await tester.enterText(field, 'discard');
-      final locked = lock.currentState!.lock(1, forKeyPicker: true);
+      final locked = lock.currentState!.lock(1, forFilePicker: true);
       await tester.pumpAndSettle();
       await locked;
       expect(credentials.pickerEpoch, epoch);
+      bool? allowed;
+      final selection = credentials.canUseSelection(epoch).then((value) {
+        allowed = value;
+      });
       expect(find.text('Second vault'), findsNothing);
       await tester.enterText(field, 'wrong');
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
+      expect(allowed, isNull);
       expect(find.text('Second vault'), findsNothing);
       await tester.enterText(field, 'synthetic');
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
+      await selection;
+      expect(allowed, isTrue);
       expect(find.text('Second vault'), findsOneWidget);
       expect(tester.widget<EditableText>(field).controller.text, isEmpty);
-      final next = lock.currentState!.lock(2, forKeyPicker: true);
+      final next = lock.currentState!.lock(2, forFilePicker: true);
       await tester.pumpAndSettle();
       await next;
+      final interrupted = credentials.canUseSelection(epoch);
       final screenOff = lock.currentState!.lock(3);
       await tester.pumpAndSettle();
       await screenOff;
+      expect(await interrupted, isFalse);
       expect(credentials.pickerEpoch, isNot(epoch));
       expect(find.text('Second vault'), findsNothing);
     });

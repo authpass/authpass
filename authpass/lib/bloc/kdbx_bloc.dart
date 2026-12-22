@@ -399,6 +399,10 @@ class KdbxBloc {
   Map<KdbxFile, KdbxOpenedFile> get _openedFilesByKdbxFile => {
     for (final opened in _openedFiles.value.values) opened.kdbxFile: opened,
   };
+  // A stored UUID survives locking so we can offer a biometric unlock.
+  // Only live vaults opened with the stored credentials or explicitly
+  // enrolled this session may contribute credentials to a later rewrite.
+  final _storedQuickUnlockIds = <String>{};
   final _openedFilesQuickUnlock = <FileSource>{};
 
   Iterable<MapEntry<FileSource, KdbxFile>> get openedFilesWithSources =>
@@ -1374,7 +1378,8 @@ class KdbxBloc {
     return null;
   }
 
-  /// writes all opened files into secure storage.
+  /// Replace the store using only approved open vaults and the one
+  /// currently being enrolled. Leave the prior record intact on cancel.
   Future<void> _updateQuickUnlockStore({
     FileSource? ifRequiredFor,
     FileSource? include,
@@ -1385,23 +1390,18 @@ class KdbxBloc {
       }
     }
     final openedFiles = _openedFiles.value;
-    await quickUnlockStorage.updateQuickUnlockFile(
-      Map.fromEntries(
-        {
-          ..._openedFilesQuickUnlock,
-          if (include != null) ...{include},
-        }.map((fileSource) {
-          final openedFile = openedFiles[fileSource];
-          if (openedFile == null) {
-            _logger.warning(
-              'File was closed, but was still listed in quick unlock files.',
-            );
-            return null;
-          }
-          return MapEntry(fileSource, openedFile.kdbxFile.credentials);
-        }).whereNotNull(),
-      ),
-    );
+    final credentials = <FileSource, Credentials>{
+      for (final entry in openedFiles.entries) ...{
+        if (entry.key == include ||
+            _openedFilesQuickUnlock.contains(entry.key)) ...{
+          entry.key: entry.value.kdbxFile.credentials,
+        },
+      },
+    };
+    await quickUnlockStorage.updateQuickUnlockFile(credentials);
+    _storedQuickUnlockIds
+      ..clear()
+      ..addAll(credentials.keys.map((source) => source.uuid));
   }
 
   bool _isOpen(FileSource file) => _openedFiles.value.containsKey(file);
@@ -1428,7 +1428,7 @@ class KdbxBloc {
     _logger.fine('load:$debugName finished.');
   }
 
-  bool hasQuickUnlockOpen() => _openedFilesQuickUnlock.isNotEmpty;
+  bool hasQuickUnlockOpen() => _storedQuickUnlockIds.isNotEmpty;
 
   Future<int> reopenQuickUnlock(
     AppLocalizations loc, [
@@ -1440,6 +1440,12 @@ class KdbxBloc {
       final unlockFiles = await quickUnlockStorage.loadQuickUnlockFile(
         appDataBloc,
       );
+      if (epoch != _unlockEpoch) {
+        return 0;
+      }
+      _storedQuickUnlockIds
+        ..clear()
+        ..addAll(unlockFiles.keys.map((source) => source.uuid));
       var filesOpened = 0;
       for (final file in unlockFiles.entries.where(
         (entry) => !_isOpen(entry.key),
@@ -1450,7 +1456,7 @@ class KdbxBloc {
         try {
           //              progress.progressLabel = 'Loading $fileLabel';
           //              await file.key.contentPreCache();
-          progress!.progressLabel = loc.openFileProgress(
+          progress?.progressLabel = loc.openFileProgress(
             file.key.displayName,
             filesOpened + 1,
             unlockFiles.length,
@@ -1459,6 +1465,11 @@ class KdbxBloc {
           if (!await open.moveNext()) {
             continue;
           }
+          if (epoch != _unlockEpoch) {
+            await open.cancel();
+            return 0;
+          }
+          _openedFilesQuickUnlock.add(file.key);
           filesOpened++;
           unawaited(
             continueLoadInBackground(
@@ -1481,8 +1492,6 @@ class KdbxBloc {
         return 0;
       }
       analytics.events.trackQuickUnlock(value: filesOpened);
-      _openedFilesQuickUnlock.clear();
-      _openedFilesQuickUnlock.addAll(unlockFiles.keys);
       return filesOpened;
     } on AuthException catch (e, stackTrace) {
       if (e.code == AuthExceptionCode.userCanceled) {
@@ -1529,7 +1538,8 @@ class KdbxBloc {
       }, removeKeyOnFailure: true);
     } finally {
       final currentSource = _openedFileFor(file)?.fileSource ?? fileSource;
-      if (_openedFilesQuickUnlock.remove(currentSource)) {
+      if (_openedFilesQuickUnlock.remove(currentSource) ||
+          _storedQuickUnlockIds.contains(currentSource.uuid)) {
         await _updateQuickUnlockStore();
       }
     }
@@ -1554,17 +1564,16 @@ class KdbxBloc {
     _newEntries.clear();
     _duplicateUuidsPending.clear();
     _duplicateUuidsAnswered.clear();
+    _openedFilesQuickUnlock.clear();
     if (clearQuickUnlock) {
       final closed = {
         for (final file in files.values) ...{
           file.openedFile.uuid,
         },
-        for (final source in _openedFilesQuickUnlock) ...{
-          source.uuid,
-        },
+        ..._storedQuickUnlockIds,
       };
       // clear all quick unlock data.
-      _openedFilesQuickUnlock.clear();
+      _storedQuickUnlockIds.clear();
       // The autofill mirror keeps exactly the same company as quick unlock:
       // both are a cached way in that outlives the app, so "close everything
       // and forget how to get back in" has to mean both or it means neither.
@@ -1896,7 +1905,8 @@ class KdbxBloc {
         await _updateQuickUnlockStore(ifRequiredFor: fileSource);
       } on AuthException catch (e) {
         if (e.code == AuthExceptionCode.userCanceled) {
-          // ignore;
+          // Don't retry the new password on an unrelated enrollment.
+          _openedFilesQuickUnlock.remove(fileSource);
           return;
         }
         rethrow;
@@ -2149,9 +2159,11 @@ class KdbxBloc {
     );
     // Quick unlock is keyed by file source, so it has to follow the move.
     if (_openedFilesQuickUnlock.remove(oldSource)) {
-      _openedFilesQuickUnlock.add(output);
       try {
-        await _updateQuickUnlockStore();
+        await _updateQuickUnlockStore(include: output);
+        if (_openedFileFor(newFile.kdbxFile)?.fileSource == output) {
+          _openedFilesQuickUnlock.add(output);
+        }
       } on AuthException catch (e, stackTrace) {
         if (e.code == AuthExceptionCode.userCanceled) {
           _logger.warning(

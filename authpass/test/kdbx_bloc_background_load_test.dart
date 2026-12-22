@@ -2579,6 +2579,53 @@ void main() {
       expect(bloc.hasQuickUnlockOpen(), isTrue);
     });
 
+    Future<void> enrollAnother() async {
+      final second = _PlainFileSource()
+        ..written = await _format.create(_credentials, 'second').save();
+      await bloc.openFile(second, _credentials, addToQuickUnlock: true).first;
+    }
+
+    for (final cancelRead in [true, false]) {
+      test('a previous UUID never enrolls a changed password on an '
+          'unrelated write (cancel read: $cancelRead)', () async {
+        final first = await openFirst(true);
+        final replacement = Credentials(ProtectedValue.fromString('changed'));
+        final source = _PlainFileSource(uuid: first.fileSource.uuid)
+          ..written = await _format.create(replacement, 'changed').save();
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        store.lastWritten = {source: _credentials};
+        store.cancelRead = cancelRead;
+        expect(await bloc.reopenQuickUnlock(AppLocalizationsEn()), 0);
+        store.writeFailure = AuthExceptionCode.userCanceled;
+        await bloc.openFile(source, replacement, addToQuickUnlock: true).first;
+        expect(store.lastWritten![source], same(_credentials));
+        store.writeFailure = null;
+        await enrollAnother();
+        expect(bloc.openedFilesKdbx, hasLength(2));
+        expect(store.lastWritten!.keys.single.uuid, 'other-source');
+      });
+    }
+
+    test('a successful biometric reopen stays enrolled on rewrite', () async {
+      await openFirst(true);
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(await bloc.reopenQuickUnlock(AppLocalizationsEn()), 1);
+      await enrollAnother();
+      expect(store.lastWritten!.keys, hasLength(2));
+    });
+
+    test('a cancelled password change is not retried on enrollment', () async {
+      final first = await openFirst(true);
+      store.writeFailure = AuthExceptionCode.userCanceled;
+      await bloc.saveFile(
+        first.kdbxFile,
+        updateCredentials: Credentials(ProtectedValue.fromString('changed')),
+      );
+      store.writeFailure = null;
+      await enrollAnother();
+      expect(store.lastWritten!.keys.single.uuid, 'other-source');
+    });
+
     test('other biometric failures are not treated as cancellation', () async {
       final delegate = bloc.delegate = _CountingDelegate();
       store.writeFailure = AuthExceptionCode.lockout;

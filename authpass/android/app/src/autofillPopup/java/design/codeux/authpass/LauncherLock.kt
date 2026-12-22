@@ -20,9 +20,9 @@ internal class LauncherLock(
     private var active = false
     private var lastInput = 0L
     private var generation = 0
-    // Only the next trip to the system key-file picker belongs to this
+    // Only the next trip to the system file picker belongs to this
     // unlock. Screen off and timed expiry always reset the whole attempt.
-    var pickingKey = false
+    var pickingFile = false
     private var authenticating = false
     private var cover: View? = null
     private val expiry = Runnable { checkDeadline() }
@@ -38,7 +38,7 @@ internal class LauncherLock(
         active = open
         locked = false
         authenticating = false
-        pickingKey = false
+        pickingFile = false
         lastInput = SystemClock.elapsedRealtime()
         checkDeadline()
     }
@@ -48,9 +48,9 @@ internal class LauncherLock(
         if (!visible && policy().idle == 0) {
             // Only an already locked reauthentication screen can stay as is.
             // Ordinary pickers must still hide and revoke any open vaults.
-            val picker = pickingKey
-            pickingKey = false
-            if (!locked || !picker) lock(forKeyPicker = picker)
+            val picker = pickingFile
+            pickingFile = false
+            if (!locked || !picker) lock(forFilePicker = picker)
             return
         }
         checkDeadline()
@@ -74,13 +74,13 @@ internal class LauncherLock(
         if (remaining <= 0) lock() else handler.postDelayed(expiry, remaining)
     }
 
-    fun lock(forKeyPicker: Boolean = false) {
+    fun lock(forFilePicker: Boolean = false) {
         if (!ready) return
         // Cover and clear the first password prompt too. There is no vault
         // to resume in that case, so leave Back enabled after the new frame.
         locked = active
         authenticating = false
-        pickingKey = false
+        pickingFile = false
         val token = ++generation
         handler.removeCallbacks(expiry)
         if (active) revoke()
@@ -96,7 +96,7 @@ internal class LauncherLock(
                 requestFocus()
             }
         }
-        val method = if (forKeyPicker) "lockForKeyPicker" else "autoLock"
+        val method = if (forFilePicker) "lockForFilePicker" else "autoLock"
         channel.invokeMethod(method, token, object : MethodChannel.Result {
             override fun success(result: Any?) {
                 if (result != true) return
@@ -114,7 +114,7 @@ internal class LauncherLock(
         if (!visible || !locked || generation != token || !active) return false
         locked = false
         authenticating = false
-        pickingKey = false
+        pickingFile = false
         lastInput = SystemClock.elapsedRealtime()
         checkDeadline()
         return true
