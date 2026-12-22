@@ -149,7 +149,11 @@ private struct Session {
     }
 }
 
-// The isolated preview project links this alongside the app's normal plugins.
+#if AUTHPASS_CHROME_RELEASE && P24_SMOKE
+#error("Simulated authentication must never ship with the registered extension")
+#endif
+
+@available(macOS 15.0, *)
 func registerChromePreview(registry: FlutterPluginRegistry) {
     let messenger = registry.registrar(forPlugin: "ChromeDemo").messenger
     let channel = FlutterMethodChannel(name: "authpass/chrome-demo", binaryMessenger: messenger)
