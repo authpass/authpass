@@ -14,8 +14,14 @@ Widget _app({
 }
 
 /// Reveals the thumb by hovering it (as a mouse user would), then drags
-/// it down.
-Future<void> _dragThumb(WidgetTester tester) async {
+/// it down. The drag uses a mouse pointer (the interaction reported in
+/// #553); the iOS primary-controller test passes
+/// [PointerDeviceKind.touch], since that platform's scrollbar is
+/// touch-driven.
+Future<void> _dragThumb(
+  WidgetTester tester, {
+  PointerDeviceKind dragKind = PointerDeviceKind.mouse,
+}) async {
   final scrollbar = find.byType(Scrollbar);
   expect(scrollbar, findsOneWidget);
   final rect = tester.getRect(scrollbar);
@@ -26,7 +32,7 @@ Future<void> _dragThumb(WidgetTester tester) async {
   await hover.moveTo(thumb);
   await tester.pumpAndSettle();
 
-  final gesture = await tester.startGesture(thumb);
+  final gesture = await tester.startGesture(thumb, kind: dragKind);
   await tester.pumpAndSettle();
   await gesture.moveBy(const Offset(0, 50));
   await tester.pumpAndSettle();
@@ -122,7 +128,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(used, same(primary));
-    await _dragThumb(tester);
+    await _dragThumb(tester, dragKind: PointerDeviceKind.touch);
     expect(primary.offset, greaterThan(50));
   });
 
