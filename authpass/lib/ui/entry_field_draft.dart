@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:authpass/utils/constants.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
@@ -13,6 +15,60 @@ class EntryFieldDraft {
   final Map<KdbxKey, StringValue?> _original;
   final VoidCallback? onChanged;
   final _changes = <KdbxKey, StringValue?>{};
+
+  /// Stored only inside the encrypted recovery KDBX. Keep the edit baseline
+  /// for conflict detection, case-only renames and explicit deletions.
+  List<Object> snapshot(Map<KdbxKey, StringValue> controllers) {
+    final changes = Map.of(_changes);
+    for (final item in controllers.entries) {
+      changes.remove(item.key);
+      changes[item.key] = item.value;
+    }
+    return [_encode(_original), _encode(changes)];
+  }
+
+  static List<Object> _encode(Map<KdbxKey, StringValue?> fields) => [
+    for (final field in fields.entries) ...[
+      [
+        field.key.key,
+        switch (field.value) {
+          null => null,
+          ProtectedValue protected => [
+            true,
+            base64Encode(protected.binaryValue),
+          ],
+          final value => [false, value.getText()],
+        },
+      ],
+    ],
+  ];
+
+  static Map<KdbxKey, StringValue?> _decode(Object? data) {
+    final result = <KdbxKey, StringValue?>{};
+    for (final item in data as List<dynamic>) {
+      final row = item as List<dynamic>;
+      result[KdbxKey(row.first as String)] = switch (row.last) {
+        null => null,
+        [true, final String bytes] => ProtectedValue.fromBinary(
+          base64Decode(bytes),
+        ),
+        [false, final String? text] => PlainValue(text),
+        _ => throw const FormatException(),
+      };
+    }
+    return result;
+  }
+
+  void restore(List<dynamic> data) {
+    final original = _decode(data.first);
+    final changes = _decode(data.last);
+    _original
+      ..clear()
+      ..addAll(original);
+    _changes
+      ..clear()
+      ..addAll(changes);
+  }
 
   String get entryUuid => _entry.uuid.uuid;
 

@@ -26,6 +26,7 @@ import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/widgets/authpass_progress_indicator.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/utils/constants.dart';
@@ -1020,9 +1021,13 @@ class CredentialsScreen extends StatefulWidget {
     super.key,
     required this.kdbxFilePath,
     this.verifyDraft,
+    this.lockNotice,
+    this.verificationError,
   });
 
-  final bool Function(String, Uint8List?)? verifyDraft;
+  final String? verificationError;
+  final Widget? lockNotice;
+  final FutureOr<bool> Function(String, Uint8List?)? verifyDraft;
 
   static Route<void> route(FileSource kdbxFilePath) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: '/credentials'),
@@ -1082,7 +1087,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   bool? _biometricQuickUnlockActivated;
 
   KeyFile? _keyFile;
-  AndroidCredentialLock? _lock;
+  Listenable? _lock;
   int _attempt = 0;
 
   void _resetCredentials() {
@@ -1114,7 +1119,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   @override
   void initState() {
     super.initState();
-    _lock = context.read<AndroidCredentialLock?>();
+    _lock =
+        context.read<LockActivity?>() ?? context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetCredentials);
     if (widget.verifyDraft != null) {
       return;
@@ -1168,11 +1174,15 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(
-                      widget.verifyDraft != null && _kdbxBloc.preserveOnLock
-                          ? loc.unlockDrafts
-                          : loc.credentialLabel,
-                    ),
+                    if (widget.lockNotice case final notice?) ...[
+                      notice,
+                    ] else ...[
+                      Text(
+                        widget.verifyDraft != null && _kdbxBloc.preserveOnLock
+                            ? loc.unlockDrafts
+                            : loc.credentialLabel,
+                      ),
+                    ],
                     Text(
                       widget.kdbxFilePath.displayName,
                       style: theme.textTheme.headlineMedium,
@@ -1198,7 +1208,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                       : AutovalidateMode.onUserInteraction,
                   validator: invalidPasswordValidator(
                     invalidValue: () => _invalidPassword,
-                    message: loc.masterPasswordIncorrectValidator,
+                    message:
+                        widget.verificationError ??
+                        loc.masterPasswordIncorrectValidator,
                   ),
                   onEditingComplete: () async {
                     FocusScope.of(context).unfocus();
@@ -1227,7 +1239,11 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
                       await _pickMobileKeyFile();
                     } else {
+                      final attempt = _attempt;
                       final file = await openFile();
+                      if (!mounted || attempt != _attempt) {
+                        return;
+                      }
                       if (file != null) {
                         setState(() {
                           _keyFile = KeyFileFile(file);
@@ -1297,7 +1313,21 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       }
       final verify = widget.verifyDraft;
       if (verify != null) {
-        if (!verify(pw, keyFileContents)) {
+        if (_loadingFile != null) {
+          return;
+        }
+        final check = verify(pw, keyFileContents);
+        if (check is Future<bool>) {
+          setState(() {
+            _loadingFile = check;
+          });
+        }
+        final valid = await check;
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
+        setState(() => _loadingFile = null);
+        if (!valid) {
           setState(() {
             _invalidPassword = pw;
             _formKey.currentState!.validate();
