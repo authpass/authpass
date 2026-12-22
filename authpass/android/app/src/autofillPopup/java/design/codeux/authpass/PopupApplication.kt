@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
@@ -144,6 +145,23 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     internal fun publish(value: Menu) {
         check(valid(value.id))
         menu = value
+    }
+
+    // Saving invalidates the menu. Only the success bit can return after
+    // invalidation, never credentials or the private search results.
+    internal fun remember(active: Menu) {
+        val failure = active.data["rememberFailed"] as String
+        fun failed() = Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
+        val messenger = channel
+        if (messenger == null || !valid(active.id) || !active.consumed ||
+            active !== menu || active.plan.site != null) return failed()
+        messenger.invokeMethod("remember", mapOf("id" to active.id), object : MethodChannel.Result {
+            override fun success(result: Any?) {
+                if (result != true) failed()
+            }
+            override fun error(code: String, message: String?, details: Any?) = failed()
+            override fun notImplemented() = failed()
+        })
     }
 
     internal fun call(id: Int, method: String, args: Map<String, Any?>, reply: (Map<*, *>?) -> Unit) {

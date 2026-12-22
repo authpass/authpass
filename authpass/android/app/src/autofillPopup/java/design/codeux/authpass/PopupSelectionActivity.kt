@@ -17,6 +17,7 @@ import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -82,7 +83,14 @@ class PopupSelectionActivity : Activity() {
                 text = "${choice.label}\n\n${menu.recipient()}\n\n${data["destination"]}\n" +
                     "${choice.saved}\n\n${data["warning"]}"
             })
+            val remember = if (choice.canRemember) CheckBox(context).apply {
+                text = data["remember"] as String
+                isSaveEnabled = false
+                filterTouchesWhenObscured = true
+            } else null
+            if (remember != null) addView(remember)
             addView(LinearLayout(context).apply {
+                if (remember != null) orientation = LinearLayout.VERTICAL
                 gravity = Gravity.END
                 addView(Button(context).apply {
                     text = data["cancel"] as String
@@ -91,9 +99,13 @@ class PopupSelectionActivity : Activity() {
                 addView(Button(context).apply {
                     text = data["share"] as String
                     filterTouchesWhenObscured = true
+                    remember?.setOnCheckedChangeListener { _, checked ->
+                        text = data[if (checked) "shareAndRemember" else "share"] as String
+                    }
                     setOnClickListener {
                         isEnabled = false
-                        resolve(menu, choice.index, choice.revision)
+                        remember?.isEnabled = false
+                        resolve(menu, choice.index, choice.revision, remember?.isChecked == true)
                     }
                 })
             })
@@ -101,7 +113,7 @@ class PopupSelectionActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
-    private fun resolve(menu: Menu, index: Int, revision: Int? = null) {
+    private fun resolve(menu: Menu, index: Int, revision: Int? = null, remember: Boolean = false) {
         if (!app.valid(menu.id) || menu.consumed || isFinishing) return finish()
         if (revision != null && menu.revision != revision) return finish()
         menu.consumed = true
@@ -111,6 +123,7 @@ class PopupSelectionActivity : Activity() {
         if (revision != null) {
             args["revision"] = revision
             args["confirmed"] = true
+            args["remember"] = remember
         }
         val method = if (revision == null) "resolve" else "resolveSearch"
         app.call(menu.id, method, args) { values ->
@@ -130,6 +143,7 @@ class PopupSelectionActivity : Activity() {
                     .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset.build())
                     .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true))
                 Log.i(TAG, "returned")
+                if (remember) app.remember(menu)
             }
             finish()
         }

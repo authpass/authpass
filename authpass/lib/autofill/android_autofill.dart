@@ -91,6 +91,12 @@ class AndroidAutofillRequest {
     return claim != null && claim.startsWith('https://') ? claim : null;
   }
 
+  /// Never turn a website choice into an association with its browser.
+  @NonNls
+  String? get nativeLink => !_browser && _claims.isEmpty && requester != null
+      ? 'androidapp://$requester'
+      : null;
+
   /// Older Android versions may omit the scheme. A signed browser can
   /// suggest entries for that host, but still needs confirmation to fill.
   @NonNls

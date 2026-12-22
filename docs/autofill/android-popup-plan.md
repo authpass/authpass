@@ -160,7 +160,8 @@ Every manual choice needs **Share once**, even in Chrome. The confirmation
 shows the selected entry's saved destination separately from the recipient.
 Only the selected fields are resolved. Query changes retire old choices.
 Cancel drops private results and preserves a live menu for retry. Session
-expiry dismisses the window. Search never writes a new account association.
+expiry dismisses the window. [Search alone](https://github.com/authpass/authpass/pull/526)
+never writes a new account association.
 
 | A54 check with synthetic data | Result |
 | --- | --- |
@@ -175,10 +176,47 @@ own window. The service now ignores AuthPass requests before invalidating
 the current menu. Keep this check when integrating the plugin.
 
 Locked, expired, unsafe or timed-out requests still have no fallback in
-the trial. Remembering a manually chosen account, the legacy Flutter consent
-issue and a user-facing preview switch remain open. Samsung Pass and
-Chrome's original Google autofill mode were restored. The temporary packages
-were removed and existing installations preserved.
+the trial. The legacy Flutter consent issue and a user-facing preview
+switch remain open. Samsung Pass and Chrome's original Google autofill mode
+were restored. The temporary packages were removed and existing installations
+preserved.
+
+### Remember a manual choice in a native app
+
+The next development branch adds **Remember this app for this login** to
+the confirmation after Search. The box starts unchecked. Selecting it
+changes **Share once** to **Share and remember**. Future suggestions still
+require confirmation. A package name alone cannot prove who signed the app.
+
+The launcher derives the link from the native request. It never accepts a
+destination from search text or a result row. Web requests, existing matches
+and sources that report no write support get no checkbox. A dirty vault,
+pending form, active save or pending reconciliation also suppresses it.
+
+Android sets the fill result first. A separate one-use request rechecks the
+live entry and saves `androidapp://<package>` in the first free `KP2A_URL`
+or numbered alias. The edit syncs with the encrypted vault. To forget the
+app, remove that extra field and save. No website, original URL or existing
+alias changes. Each login can have its own link. Preview limits and ordering
+still apply. Android reports no sign-in outcome.
+
+On a save error AuthPass removes the pending alias from the live entry if
+it is unchanged and warns the user to check the vault. A remote provider
+can lose its response after writing. The trial never retries or resolves
+a storage conflict in the background.
+
+| A54 check with a synthetic vault | Result |
+| --- | --- |
+| Remember Solo in an app with no matches | Both fields filled. After process restart and unlock, Solo appeared above Search. Selecting it required confirmation and filled both fields. |
+| Check Remember for Alpha, then cancel | Both fields stayed empty. The next popup still offered only Solo and Search. |
+| Share Alpha once | Both fields filled. The next popup still offered only Solo and Search. |
+| Remember Alpha too | Both fields filled. A new request offered Alpha, Solo and Search. |
+| Remove write access from the test file and remember Beta | The local source still advertised write support. Android denied the write. Both fields filled and Beta stayed out of the next popup. The transient warning was not independently verified. |
+| Restore access, reopen and remember Beta | Alpha and Solo survived reopening. The next popup showed Alpha, Beta and Solo after both fields filled. |
+
+With three matches, Samsung displayed three rows of a four-row scrollable
+list. **Search AuthPass** fell below the fold. Check discoverability before
+rollout, especially with larger text.
 
 ## What the user sees in the proposed rollout
 

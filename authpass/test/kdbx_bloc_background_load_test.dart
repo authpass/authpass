@@ -192,6 +192,7 @@ class _PlainFileSource extends FileSource {
 
   Uint8List? written;
   bool rejectWrite = false;
+  bool readOnly = false;
 
   @override
   Stream<FileContent> load() async* {
@@ -211,7 +212,7 @@ class _PlainFileSource extends FileSource {
   }
 
   @override
-  bool get supportsWrite => true;
+  bool get supportsWrite => !readOnly;
 
   @override
   FileSourceIcon get displayIcon => FileSourceIcon.hdd;
@@ -595,6 +596,89 @@ void main() {
     final remote = await file.save();
     return (cached: cached, remote: remote);
   }
+
+  group('autofill app links', () {
+    const link = 'androidapp://app.fixture.login';
+    final alias = KdbxKey('KP2A_URL_2');
+    late _PlainFileSource source;
+    late KdbxEntry entry;
+
+    setUp(() async {
+      bloc.dispose();
+      await newBloc(appDataBloc: _FakeAppDataBloc(autofillEnabled: true));
+      final file = _format.create(_credentials, 'test');
+      final root = file.body.rootGroup;
+      root.addEntry(
+        KdbxEntry.create(file, root)
+          ..setString(KdbxKeyCommon.URL, PlainValue('https://example.org'))
+          ..setString(KdbxKey('kp2a_url'), PlainValue('https://other.example'))
+          ..setString(KdbxKey('KP2A_URL_1'), ProtectedValue.fromString('keep')),
+      );
+      source = _PlainFileSource()..written = await file.save();
+      final opened =
+          (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+      entry = opened.kdbxFile.body.rootGroup.getAllEntries().single;
+    });
+
+    test('reopening keeps the website and existing aliases', () async {
+      expect(await bloc.addAutofillLink(entry, 'https://new.example'), isFalse);
+      expect(await bloc.addAutofillLink(entry, link), isTrue);
+      expect(await bloc.addAutofillLink(entry, link), isFalse);
+      final saved = await _format.read(source.written!, _credentials);
+      final result = saved.body.rootGroup.getAllEntries().single;
+      expect(
+        result.getString(KdbxKeyCommon.URL)?.getText(),
+        'https://example.org',
+      );
+      expect(
+        result.getString(KdbxKey('kp2a_url'))?.getText(),
+        'https://other.example',
+      );
+      expect(result.getString(KdbxKey('KP2A_URL_1'))?.getText(), 'keep');
+      expect(result.getString(alias)?.getText(), link);
+    });
+
+    test('cannot submit another edit or write a read-only vault', () async {
+      final original = source.written;
+      source.readOnly = true;
+      expect(await bloc.addAutofillLink(entry, link), isFalse);
+      source.readOnly = false;
+      final release = bloc.holdBackgroundRefresh(entry.file);
+      expect(await bloc.addAutofillLink(entry, link), isFalse);
+      release();
+      entry.setString(_title, PlainValue('User edit'));
+      expect(await bloc.addAutofillLink(entry, link), isFalse);
+      expect(entry.getString(alias), isNull);
+      expect(source.written, same(original));
+    });
+
+    test('an analytics error cannot roll back a confirmed link', () async {
+      bloc.dispose();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        analytics: _FakeAnalytics(throwFromTrackTiming: true),
+      );
+      final opened =
+          (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+      final current = opened.kdbxFile.body.rootGroup.getAllEntries().single;
+
+      final remembered = await bloc.addAutofillLink(current, link);
+      final saved = await _format.read(source.written!, _credentials);
+      final persisted = saved.body.rootGroup.getAllEntries().single;
+      expect(persisted.getString(alias)?.getText(), link);
+      expect(current.getString(alias)?.getText(), link);
+      expect(current.file.isDirty, isFalse);
+      expect(remembered, isTrue);
+    });
+
+    test('a rejected write leaves no active link', () async {
+      final original = source.written;
+      source.rejectWrite = true;
+      expect(await bloc.addAutofillLink(entry, link), isFalse);
+      expect(entry.getString(alias), isNull);
+      expect(source.written, same(original));
+    });
+  });
 
   group('accepted save metadata', () {
     test(
