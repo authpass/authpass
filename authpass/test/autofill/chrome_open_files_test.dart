@@ -11,6 +11,8 @@ import 'package:authpass/browser/pairing.dart';
 import 'package:authpass/browser/presence.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/browser/settings.dart';
+import 'package:authpass/browser/setup.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 // Match the enclosing PreferencesScreen's Material and theme.
 // ignore: deprecated_member_use
@@ -18,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart' as ui;
 
 class _Bloc extends Fake implements KdbxBloc {
   @override
@@ -202,6 +205,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ListTile), findsOneWidget);
     expect(find.byType(TextButton), findsNothing);
+  });
+
+  testWidgets('A missing helper needs explicit confirmation before repair', (
+    tester,
+  ) async {
+    final demo = Demo(
+      'run',
+      'https://login.example.com',
+      OpenFiles(_Bloc()),
+      configured: false,
+    );
+    addTearDown(demo.dispose);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(demoChannel, (call) async {
+      calls.add(call.method);
+      return switch (call.method) {
+        'registerHost' => 'stale',
+        'repairHost' => 'installed',
+        _ => fail('Unexpected method'),
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
+    await tester.pumpWidget(
+      ui.MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: ui.Scaffold(body: Setup(demo)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final register = find.text('Register helper');
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(calls, ['registerHost']);
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(calls, ['registerHost', 'registerHost']);
+    await tester.tap(
+      find.widgetWithText(ui.FilledButton, 'Repair registration'),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, ['registerHost', 'registerHost', 'repairHost']);
+    expect(find.textContaining('Helper registered.'), findsOneWidget);
   });
 
   testWidgets('Keyboard switching works in both directions', (

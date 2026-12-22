@@ -514,6 +514,18 @@ abstract class AppLocalizations {
   /// **'Could not register the helper. Check the installation and remove any previous registration from its original app.'**
   String get chromeRegistrationFailed;
 
+  /// Windows Chrome helper registration repair dialog title and confirmation button
+  ///
+  /// In en, this message translates to:
+  /// **'Repair registration'**
+  String get chromeRepair;
+
+  /// Ask before replacing a missing Windows native messaging helper after moving AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?'**
+  String get chromeRepairDetails;
+
   /// Windows native host registration instructions
   ///
   /// In en, this message translates to:

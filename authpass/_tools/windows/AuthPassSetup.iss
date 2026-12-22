@@ -74,6 +74,7 @@ begin
        (CompareText(Manifest, ExpandConstant('{app}\app.authpass.demo.json')) = 0) then
     begin
       RegDeleteValue(HKCU64, Key, '');
+      RegDeleteValue(HKCU64, Key, 'AuthPassRegisteredPath');
       RegDeleteKeyIfEmpty(HKCU64, Key);
     end;
   end;

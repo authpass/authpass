@@ -19,6 +19,10 @@ removing registration or switching installations.
   MSVC and writes its manifest beside AuthPass. The installer removes
   the current user's registration only if it still points at this install.
   Other users and portable users should remove registration in the app.
+  If you moved a registered portable folder, select **Register helper**
+  at the new location and confirm **Repair registration**. AuthPass checks
+  for its own registration marker and that both old files are missing on
+  a connected local drive. An intact second installation keeps its registration.
   The Microsoft Store (MSIX) build omits Chrome integration pending
   verification of registry access from outside the package. Linux has no host.
 - On Apple Silicon with macOS 15 or later, select or create
@@ -34,6 +38,28 @@ Both platforms use the [registered public key](../../../browser_extensions/autof
 and keep `app.authpass.demo` for compatibility with the extension. The
 release builds set `AUTHPASS_CHROME_BETA=true` and `AUTHPASS_CHROME_TEST=false`.
 Neither ships the unpacked extension, sample databases or launcher.
+
+### Installed TestFlight and Mac App Store check
+
+[Apple re-signs Store downloads](https://developer.apple.com/documentation/technotes/tn3161-inside-code-signing-certificates/).
+The local archive checks verify the upload signature. To check a downloaded
+build without starting it, set `app` to the installed app path and `out`
+to a scratch directory. From `authpass/` run on Apple Silicon with macOS 15+:
+
+```sh
+swiftc -target arm64-apple-macosx15.0 _tools/s1/PeerIdentity.swift \
+  _tools/chrome_fill/CheckInstalled.swift -o "$out/check-installed"
+"$out/check-installed" "$app"
+```
+
+Expect all three signing identifiers to pass. The tool applies the live
+bridge’s identity rule to files on disk. It also accepts Developer ID.
+Record the installation channel and build separately. Then launch the
+downloaded build in a clean macOS test account with Chrome Stable, register
+the helper and follow the [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#desktop-release-test)
+with a synthetic database. Verify discovery, matching pairing codes, scoped
+fill and lock after restart. This exercises the sandbox and the live peer
+checks that the offline tool cannot test.
 
 ## Standalone test kits
 
@@ -251,7 +277,10 @@ The test never grants the Store extension access to simulated authentication.
 For the installer check use [release_scenario.ps1](windows/release_scenario.ps1)
 as the scenario instead. It compiles a release build with the development
 entry point, packages it with Inno Setup and checks installation, Chrome
-discovery, upgrade and removal. The VM clicks **Register helper** after
+discovery with another copy already running, upgrade and removal. It also
+moves a registered portable folder, dismisses the repair prompt, confirms
+on the second attempt and checks Chrome discovery again. The VM clicks
+**Register helper** after
 verifying installation and startup left the registry untouched. Inspect
 `installed.png`, `chrome.png` and `registered.png`. A successful probe does not test Windows
 Hello approval. Repeat pairing on an enrolled machine.

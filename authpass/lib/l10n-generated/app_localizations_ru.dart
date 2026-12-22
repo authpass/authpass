@@ -241,6 +241,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Could not register the helper. Check the installation and remove any previous registration from its original app.';
 
   @override
+  String get chromeRepair => 'Repair registration';
+
+  @override
+  String get chromeRepairDetails =>
+      'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?';
+
+  @override
   String get chromeWindowsHelper =>
       'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.';
 

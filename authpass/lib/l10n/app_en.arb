@@ -308,6 +308,14 @@
   "@chromeRegistrationFailed": {
     "description": "Error when updating the local Chrome native host"
   },
+  "chromeRepair": "Repair registration",
+  "@chromeRepair": {
+    "description": "Windows Chrome helper registration repair dialog title and confirmation button"
+  },
+  "chromeRepairDetails": "Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?",
+  "@chromeRepairDetails": {
+    "description": "Ask before replacing a missing Windows native messaging helper after moving AuthPass"
+  },
   "chromeWindowsHelper": "Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.",
   "@chromeWindowsHelper": {
     "description": "Windows native host registration instructions"

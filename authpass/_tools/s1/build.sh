@@ -12,9 +12,9 @@ registrant=(Installer.swift)
 package=$PWD
 entry=main.dart
 helper=bridge.dart
-sources=(Group.m Peer.m)
+sources=("$out/Peer.o")
 pins=
-launcher=(-framework Security Bridge.m Group.m Peer.m)
+launcher=(-c)
 case ${2:-} in
   --fresh-direct) bundle+=.direct; group+=.direct ;;
   --fresh-store) bundle+=.store; group+=.store ;;
@@ -33,7 +33,6 @@ case ${2:-} in
     fi
     package="$PWD/../.."
     helper=_tools/chrome_fill/bridge.dart
-    sources+=(../chrome_fill/Channel.c)
     ;;
   "") ;;
   *) exit 64 ;;
@@ -94,10 +93,19 @@ print(urllib.parse.unquote(urllib.parse.urlparse(root).path) + "/bin/cache/dart-
 cp "$sdk/bin/dartaotruntime" "$runtime"
 mkdir -p "$host/Contents/Resources"
 cp "$sdk/LICENSE" "$host/Contents/Resources/Dart-LICENSE"
-flags=(-target "$target" -O2 -fobjc-arc -framework Foundation "-DS1_GROUP=\"$group\"")
-clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" "-DS1_RUNNER=\"$bundle\"" "${launcher[@]}" -o "$bridge"
-clang "${flags[@]}" -dynamiclib \
-  -framework Security "${sources[@]}" -o "$lib/group.dylib"
+flags=(-target "$target" -O2 -fobjc-arc "-DS1_GROUP=\"$group\"")
+clang "${flags[@]}" -c Group.m -o "$out/Group.o"
+clang "${flags[@]}" -c Peer.m -o "$out/Peer.o"
+clang "${flags[@]}" "-DS1_RUNNER=\"$bundle\"" "${launcher[@]}" Peer.m -o "$out/LauncherPeer.o"
+clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" "${launcher[@]}" Bridge.m -o "$out/Bridge.o"
+if [[ ${2:-} == --chooser* || ${2:-} == --release-host ]]; then
+  clang -target "$target" -O2 -c ../chrome_fill/Channel.c -o "$out/Channel.o"
+  sources+=("$out/Channel.o")
+fi
+link=(-target "$target" -O -framework Foundation -framework Security -parse-as-library
+      PeerIdentity.swift "$out/Group.o")
+swiftc "${link[@]}" -emit-executable "$out/LauncherPeer.o" "$out/Bridge.o" -o "$bridge"
+swiftc "${link[@]}" -emit-library "${sources[@]}" -o "$lib/group.dylib"
 if [[ ${2:-} != --chooser* && ${2:-} != --release-host ]]; then
   swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
