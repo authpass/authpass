@@ -18,7 +18,6 @@ class Setup extends StatefulWidget {
 
 class _SetupState extends State<Setup> {
   final selected = <Database>{};
-  final passwords = <Database, String>{};
   Frequency frequency = Frequency.recent;
   String? installation;
 
@@ -46,9 +45,7 @@ class _SetupState extends State<Setup> {
     return ListenableBuilder(
       listenable: presence,
       builder: (_, _) {
-        final current = paired || !presence.configured
-            ? presence.frequency
-            : frequency;
+        final current = paired ? presence.frequency : frequency;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -85,11 +82,6 @@ class _SetupState extends State<Setup> {
                       }
                     },
             ),
-            if (!presence.configured) ...[
-              const Text(
-                'No Touch ID or Apple Watch configured. Use only the sample database passwords from the demo guide.',
-              ),
-            ],
             if (current == Frequency.never) ...[
               const Text(neverWarning),
             ] else ...[
@@ -119,18 +111,16 @@ class _SetupState extends State<Setup> {
           padding: const EdgeInsets.all(20),
           children: [
             if (demo.fileError) ...[
-              Text(
-                demo.live
-                    ? 'Reopen and save your paired databases in AuthPass before unlocking Chrome access.'
-                    : 'A sample database is missing or changed. Rebuild the demo to restore the files.',
+              const Text(
+                'Reopen and save your paired databases in AuthPass before unlocking Chrome access.',
               ),
             ],
             if (demo.storageError) ...[
               Text('Pairing unavailable', style: title),
               Text(
-                demo.live
+                Platform.isWindows
                     ? 'Check Windows Hello and your saved pairing. Reset the pairing to connect again.'
-                    : 'The pairing could not be verified. Check Keychain access, Mac authentication and whether the sample files changed. Reset this pairing before quitting.',
+                    : 'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.',
               ),
               FilledButton(
                 key: smokeKey('reset'),
@@ -141,14 +131,14 @@ class _SetupState extends State<Setup> {
               const Text('Disconnecting Chrome…'),
             ] else if (profile == null) ...[
               Text('Connect a Chrome profile', style: title),
-              Text(
-                demo.live
-                    ? 'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this preview.'
-                    : 'This demo remembers the pairing. Sample databases start locked next time.',
+              const Text(
+                'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this preview.',
               ),
-              if (demo.live && !demo.configured) ...[
-                const Text(
-                  'Windows Hello is unavailable. Set it up and restart AuthPass to pair.',
+              if (!demo.configured) ...[
+                Text(
+                  Platform.isWindows
+                      ? 'Windows Hello is unavailable. Set it up and restart AuthPass to pair.'
+                      : 'Set up Touch ID or Apple Watch and restart AuthPass to pair.',
                 ),
               ] else if (demo.available.isEmpty) ...[
                 const Text('Open a database in AuthPass first.'),
@@ -156,8 +146,7 @@ class _SetupState extends State<Setup> {
               const SizedBox(height: 20),
               FilledButton(
                 key: smokeKey('start'),
-                onPressed:
-                    demo.available.isEmpty || (demo.live && !demo.configured)
+                onPressed: demo.available.isEmpty || !demo.configured
                     ? null
                     : demo.start,
                 child: const Text('Pair Chrome'),
@@ -198,36 +187,17 @@ class _SetupState extends State<Setup> {
                         selected.add(database);
                       } else {
                         selected.remove(database);
-                        passwords.remove(database);
                       }
                     }),
                   ),
-                  if (!demo.configured && selected.contains(database)) ...[
-                    TextField(
-                      key: ValueKey(database),
-                      obscureText: true,
-                      decoration: InputDecoration(
-                        labelText: '${database.label} sample password',
-                      ),
-                      onChanged: (value) =>
-                          setState(() => passwords[database] = value),
-                    ),
-                  ],
                 ],
                 settings(profile),
                 const SizedBox(height: 8),
                 FilledButton(
                   key: smokeKey('approve'),
-                  onPressed: !profile.canApprove(selected, passwords)
+                  onPressed: !profile.canApprove(selected)
                       ? null
-                      : () {
-                          profile.approve(
-                            selected,
-                            demo.configured ? frequency : Frequency.never,
-                            passwords,
-                          );
-                          setState(passwords.clear);
-                        },
+                      : () => profile.approve(selected, frequency),
                   child: const Text('Codes match · Pair'),
                 ),
               ] else ...[
@@ -245,7 +215,7 @@ class _SetupState extends State<Setup> {
               ),
             ],
             if (!smoke &&
-                !demo.live &&
+                Platform.isMacOS &&
                 !demo.saving &&
                 !demo.requestedUnlock &&
                 (profile == null || profile.scope.isNotEmpty)) ...[
@@ -281,38 +251,30 @@ class _SetupState extends State<Setup> {
   }
 }
 
-class _Unlock extends StatefulWidget {
+class _Unlock extends StatelessWidget {
   const _Unlock(this.demo, this.profile, {super.key});
 
   final Demo demo;
   final Profile profile;
 
   @override
-  State<_Unlock> createState() => _UnlockState();
-}
-
-class _UnlockState extends State<_Unlock> {
-  final passwords = <Database, String>{};
-
-  @override
   Widget build(BuildContext context) {
-    final demo = widget.demo;
-    final scope = widget.profile.scope;
-    final presence = widget.profile.presence;
+    final scope = profile.scope;
+    final presence = profile.presence;
     return ListenableBuilder(
       listenable: presence,
       builder: (_, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            demo.live ? 'Chrome access locked' : 'Sample databases locked',
+            'Chrome access locked',
             key: smokeKey('locked'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           Text(
             'Paired with Chrome · ${scope.map(demo.label).join(', ')}',
           ),
-          if (demo.live && !demo.available.toSet().containsAll(scope)) ...[
+          if (!demo.available.toSet().containsAll(scope)) ...[
             const Text(
               'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill preview. '
               'If you save changes, request a new fill. If you used the file picker, disconnect and pair again.',
@@ -324,18 +286,6 @@ class _UnlockState extends State<_Unlock> {
               key: smokeKey('requested'),
             ),
           ],
-          if (!demo.configured) ...[
-            const Text('Use only the sample passwords from the demo guide.'),
-            for (final db in scope) ...[
-              TextField(
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: '${db.label} sample password',
-                ),
-                onChanged: (value) => setState(() => passwords[db] = value),
-              ),
-            ],
-          ],
           if (presence.failed) ...[
             const Text('Authentication failed or was cancelled.'),
           ],
@@ -346,12 +296,9 @@ class _UnlockState extends State<_Unlock> {
                 demo.opening ||
                     !demo.available.toSet().containsAll(scope) ||
                     presence.checking ||
-                    (!demo.configured &&
-                        !scope.every(
-                          (db) => passwords[db] == db.samplePassword,
-                        ))
+                    !demo.configured
                 ? null
-                : () => unawaited(demo.unlock(passwords)),
+                : () => unawaited(demo.unlock()),
             child: Text(demo.opening ? 'Opening databases…' : 'Unlock'),
           ),
           if (demo.requestedUnlock || presence.checking || demo.opening) ...[
