@@ -5,10 +5,16 @@ import 'dart:io';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/services.dart';
 
-// Implements the existing v1 protocol only for the disposable Windows build.
-// No key persistence, system authentication or access to non-sample vaults.
-class WindowsSmokeChannel extends MethodChannel {
-  WindowsSmokeChannel() : super('authpass/chrome-demo/windows-test');
+import 'security.dart';
+
+class WindowsChannel extends MethodChannel {
+  WindowsChannel(this.store, {required this.simulated})
+    : super('authpass/chrome-demo/windows');
+
+  final PairingStore store;
+  final bool simulated;
+  int _token = 0;
+  bool _failDelete = false;
 
   final _clock = Stopwatch()..start();
   int _offset = 0;
@@ -16,7 +22,7 @@ class WindowsSmokeChannel extends MethodChannel {
   Completer<bool>? _held;
   String? _app;
   SimplePublicKey? _signing;
-  SecretKey? _replies;
+  SecretKeyData? _replies;
   int _generation = 0;
 
   @override
@@ -27,21 +33,32 @@ class WindowsSmokeChannel extends MethodChannel {
   Future<Object?> _call(String method, Object? args) async {
     switch (method) {
       case 'smoke':
+        return simulated;
       case 'configured':
-        return true;
+        return simulated || await hello(0) == 1;
       case 'restore':
-        return <String, String>{};
+        return _restore();
       case 'forget':
         _generation++;
         _app = null;
         _signing = null;
+        _replies?.destroy();
         _replies = null;
-        return true;
+        final removed = store.clear(failDelete: _failDelete);
+        _failDelete = false;
+        return removed;
       case 'elapsed':
-        return _clock.elapsedMilliseconds + _offset;
+        return simulated ? _clock.elapsedMilliseconds + _offset : elapsed();
       case 'simulate':
+        if (!simulated) {
+          throw const FormatException();
+        }
         if (args == 'expire') {
           _offset += const Duration(minutes: 16).inMilliseconds;
+        } else if (args == 'fail-delete') {
+          _failDelete = true;
+        } else if (args == 'session-lock') {
+          notifyLock();
         } else if (args == 'deny' || args == 'hold') {
           _next = args as String;
         } else {
@@ -49,6 +66,10 @@ class WindowsSmokeChannel extends MethodChannel {
         }
         return null;
       case 'authenticate':
+        if (!simulated) {
+          activate();
+          return await hello(++_token, args! as String) == 1;
+        }
         final next = _next;
         _next = null;
         stdout.writeln('presence');
@@ -58,10 +79,17 @@ class WindowsSmokeChannel extends MethodChannel {
         }
         return next != 'deny';
       case 'cancelAuthentication':
+        if (!simulated) {
+          cancelHello(_token);
+        }
         _held?.complete(false);
         _held = null;
         return null;
       case 'activate':
+        if (!simulated) {
+          activate();
+        }
+        return null;
       case 'dismiss':
         return null;
     }
@@ -76,8 +104,18 @@ class WindowsSmokeChannel extends MethodChannel {
     switch (method) {
       case 'remember':
       case 'update':
-        // Scope stays in the live Profile. A new process starts unpaired.
-        return true;
+        final saved = store.write(
+          jsonEncode({
+            'grant': data,
+            'signing': base64Encode(_signing!.bytes),
+            'replies': base64Encode(_replies!.bytes),
+            'simulated': simulated,
+          }),
+        );
+        if (!saved) {
+          store.clear(failDelete: false);
+        }
+        return saved;
       case 'verify':
         final signature = base64Decode(data['signature']!);
         return signature.length == 64 &&
@@ -95,6 +133,30 @@ class WindowsSmokeChannel extends MethodChannel {
       default:
         throw const FormatException();
     }
+  }
+
+  Map<String, String> _restore() {
+    final record = store.read();
+    if (record == null) {
+      return {};
+    }
+    final data = jsonDecode(record) as Map<String, dynamic>;
+    final grant = (data['grant'] as Map<String, dynamic>)
+        .cast<String, String>();
+    final signing = base64Decode(data['signing'] as String);
+    final replies = base64Decode(data['replies'] as String);
+    if (_app != null ||
+        data['simulated'] != simulated ||
+        signing.length != 32 ||
+        replies.length != 32 ||
+        base64Decode(grant['app']!).length != 32 ||
+        grant['configured'] != 'true') {
+      throw const FormatException();
+    }
+    _app = grant['app'];
+    _signing = SimplePublicKey(signing, type: KeyPairType.ed25519);
+    _replies = SecretKeyData(replies);
+    return grant;
   }
 
   Future<Map<String, String>> _offer(Map<String, String> data) async {
@@ -129,7 +191,7 @@ class WindowsSmokeChannel extends MethodChannel {
           nonce: salt,
           info: utf8.encode(label),
         );
-    final replies = await derive('replies');
+    final replies = await (await derive('replies')).extract();
     final comparison = await (await derive('compare')).extractBytes();
     if (generation != _generation || _app != null) {
       throw const FormatException();

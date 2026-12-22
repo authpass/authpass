@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,7 +47,12 @@ class DemoConnection {
   final void Function() close;
 }
 
-Future<void> startDemo(Future<Stream<DemoConnection>> Function() bind) async {
+Future<void> startDemo(
+  Future<Stream<DemoConnection>> Function() bind, {
+  ChromeFiles? files,
+  void Function(Demo, Widget)? attach,
+  Future<void> Function()? closeSample,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   const origin = 'https://login.example.com:8443';
   // Minted here, not supplied by the launcher. Old signed requests remain
@@ -56,7 +62,7 @@ Future<void> startDemo(Future<Stream<DemoConnection>> Function() bind) async {
   final demo = Demo(
     run,
     origin,
-    SampleFiles.bundled(),
+    files ?? SampleFiles.bundled(),
     configured: await demoChannel.invokeMethod<bool>('configured') != false,
   );
   final Stream<DemoConnection> server;
@@ -75,49 +81,52 @@ Future<void> startDemo(Future<Stream<DemoConnection>> Function() bind) async {
   } else {
     await demo.restore();
   }
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-      home: ListenableBuilder(
-        listenable: demo,
-        builder: (_, _) {
-          final request = demo.pending;
-          return Scaffold(
-            appBar: AppBar(
-              title: Text(
-                smoke
-                    ? 'AuthPass  ·  Simulated authentication'
-                    : 'AuthPass  ·  Chrome demo',
-              ),
-              actions: [
-                if (demo.profile?.scope.isNotEmpty ?? false) ...[
-                  if (!demo.locked) ...[
-                    TextButton(
-                      key: smokeKey('lock'),
-                      onPressed: demo.lock,
-                      child: const Text('Lock'),
-                    ),
-                  ],
+  final panel = MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+    home: ListenableBuilder(
+      listenable: demo,
+      builder: (_, _) {
+        final request = demo.pending;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              smoke
+                  ? 'AuthPass  ·  Simulated authentication'
+                  : 'AuthPass  ·  Chrome preview',
+            ),
+            actions: [
+              if (demo.profile?.scope.isNotEmpty ?? false) ...[
+                if (!demo.locked) ...[
                   TextButton(
-                    key: smokeKey('disconnect'),
-                    onPressed: demo.forget,
-                    child: const Text('Disconnect Chrome'),
+                    key: smokeKey('lock'),
+                    onPressed: demo.lock,
+                    child: Text(demo.live ? 'Lock Chrome access' : 'Lock'),
                   ),
                 ],
+                TextButton(
+                  key: smokeKey('disconnect'),
+                  onPressed: demo.forget,
+                  child: const Text('Disconnect Chrome'),
+                ),
               ],
-            ),
-            body: request == null || demo.locked
-                ? Setup(demo)
-                : Chooser(request, () => demo.cancel(request)),
-          );
-        },
-      ),
+            ],
+          ),
+          body: request == null || demo.locked
+              ? Setup(demo)
+              : Chooser(request, () => demo.cancel(request)),
+        );
+      },
     ),
   );
+  if (attach == null) {
+    runApp(panel);
+  } else {
+    attach(demo, panel);
+  }
 
   if (smoke) {
-    unawaited(startDriver(demo));
+    unawaited(startDriver(demo, closeSample: closeSample));
     stdout.writeln('ready');
   }
   await for (final socket in server) {
@@ -188,6 +197,9 @@ Future<void> handle(DemoConnection socket, Demo demo) async {
     // or profile keys to an unsigned probe, or reserve the chooser for it.
     if (data.length == 1 && data['discover'] == true) {
       await socket.send(Frame.encode({'run': demo.run}));
+      return;
+    }
+    if (!demo.locked && !demo.checkFiles()) {
       return;
     }
     if (profile == null ||
@@ -360,7 +372,27 @@ class _ChooserState extends State<Chooser> {
   Widget build(BuildContext context) {
     final request = widget.request;
     final matcher = HumanAutofillMatcher(frameOrigin: request.origin);
-    final groups = matcher.rank(request.entries);
+    final urls = <KdbxEntry, String>{};
+    final exact = <KdbxEntry>[];
+    final other = <KdbxEntry>[];
+    for (final entry in request.entries) {
+      final url = matchingUrl(matcher, entry);
+      if (url == null) {
+        continue;
+      }
+      final saved = url.trim();
+      final uri = Uri.parse(
+        RegExp('^https?://', caseSensitive: false).hasMatch(saved)
+            ? saved
+            : 'https://$saved',
+      );
+      urls[entry] = uri.authority;
+      if (matcher.matchUrl(url) == CredentialMatchQuality.host) {
+        exact.add(entry);
+      } else {
+        other.add(entry);
+      }
+    }
     final fields = request.step == 'both'
         ? 'username and password'
         : request.step;
@@ -371,7 +403,7 @@ class _ChooserState extends State<Chooser> {
         key: smokeKey(name),
         leading: const Icon(Icons.person_outline),
         title: Text(name),
-        subtitle: Text(entry.getString(KdbxKeyCommon.URL)!.getText()!),
+        subtitle: Text(urls[entry]!),
         trailing: const Icon(Icons.chevron_right),
         onTap: () {
           if (confirm) {
@@ -399,20 +431,23 @@ class _ChooserState extends State<Chooser> {
             if (request.choice.isCompleted) ...[
               const Text('Waiting for AuthPass to finish…'),
             ] else if (selected == null) ...[
-              for (final entry in groups.exactHost) ...[
+              if (urls.isEmpty) ...[
+                const Text('No matching logins in the selected databases.'),
+              ],
+              for (final entry in exact) ...[
                 row(entry),
               ],
-              if (groups.otherLogins.isNotEmpty) ...[
+              if (other.isNotEmpty) ...[
                 const Divider(),
                 Text('Other logins on ${matcher.registrableDomain}'),
-                for (final entry in groups.otherLogins) ...[
+                for (final entry in other) ...[
                   row(entry, confirm: true),
                 ],
               ],
             ] else ...[
               Text(
                 'Use ${selected.getString(KdbxKeyCommon.USER_NAME)!.getText()} '
-                'saved for ${selected.getString(KdbxKeyCommon.URL)!.getText()} here?',
+                'saved for ${urls[selected]} here?',
               ),
               FilledButton(
                 key: smokeKey('once'),

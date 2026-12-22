@@ -89,7 +89,7 @@ async function restore() {
         'Update the AuthPass preview app and extension, then check the connection again.');
     } else {
       show('attention', 'Not connected', 'AuthPass unavailable',
-        'Open AuthPass Chrome Demo on your Mac. For first-time setup, choose Register helper in the app.');
+        'Start the AuthPass preview on your computer. See Connection help below for setup instructions.');
     }
   } finally {
     button.disabled = button.hidden;

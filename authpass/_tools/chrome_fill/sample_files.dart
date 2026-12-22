@@ -2,14 +2,25 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:autofill_shared/credential_matcher.dart';
+import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as p;
 
 import 'database.dart';
 
+abstract class ChromeFiles {
+  List<Database> get available;
+  Database resolve(String name);
+  String identity(Set<Database> scope);
+  Future<KdbxFile?> open(Database db);
+  bool current(Map<Database, KdbxFile> opened);
+  void release(KdbxFile file);
+}
+
 // Each signed build pins the exact encrypted bytes of its two resources.
 // Neither the launcher nor the browser supplies a path or a digest.
-class SampleFiles {
+class SampleFiles implements ChromeFiles {
   SampleFiles(this.directory, this.pins);
 
   factory SampleFiles.bundled() {
@@ -25,8 +36,19 @@ class SampleFiles {
   final Directory directory;
   final Map<Database, String> pins;
 
+  @override
+  List<Database> get available => Database.values;
+
+  @override
+  Database resolve(String name) =>
+      available.singleWhere((db) => db.name == name);
+
+  @override
+  void release(KdbxFile file) => file.dispose();
+
   // A stable extension ID must not extend an existing database grant to
   // freshly generated files in another build.
+  @override
   String identity(Set<Database> scope) =>
       scope.map((db) => '${db.name}=${pins[db]!}').join(',');
 
@@ -53,10 +75,12 @@ class SampleFiles {
     }
   }
 
+  @override
   bool current(Map<Database, KdbxFile> opened) => opened.entries.every(
     (item) => !item.value.isDirty && _read(item.key) != null,
   );
 
+  @override
   Future<KdbxFile?> open(Database db) async {
     final bytes = _read(db);
     if (bytes == null) {
@@ -79,16 +103,13 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
   for (final entry in group.entries) {
     // This prototype has no reference resolver. Never show or release a
     // literal KeePass field reference or assume a field exists.
+    final field = entry.getString(KdbxKeyCommon.USER_NAME);
+    final username = field is PlainValue ? field.getText() : null;
     if (entry.getString(KdbxKeyCommon.PASSWORD) != null &&
-        const [
-          KdbxKeyCommon.USER_NAME,
-          KdbxKeyCommon.URL,
-        ].every((key) {
-          final value = entry.getString(key)?.getText();
-          return value != null &&
-              value.isNotEmpty &&
-              !_reference.hasMatch(value);
-        })) {
+        username != null &&
+        username.isNotEmpty &&
+        !_reference.hasMatch(username) &&
+        entry.unprotectedAutofillUrls.any((url) => !_reference.hasMatch(url))) {
       yield entry;
     }
   }
@@ -98,6 +119,26 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
 }
 
 final _reference = RegExp('{REF:', caseSensitive: false);
+
+// Show the URL that actually matched, including KP2A_URL-only logins.
+// Never display a protected field or a URL's query string in the chooser.
+String? matchingUrl(HumanAutofillMatcher matcher, KdbxEntry entry) {
+  String? related;
+  for (final url in entry.unprotectedAutofillUrls) {
+    if (_reference.hasMatch(url)) {
+      continue;
+    }
+    switch (matcher.matchUrl(url)) {
+      case CredentialMatchQuality.host:
+        return url;
+      case CredentialMatchQuality.registrableDomain:
+        related ??= url;
+      default:
+        break;
+    }
+  }
+  return related;
+}
 
 // Only reveal the chosen password after approval and only when requested.
 String? samplePasswordForFill(KdbxEntry entry) {

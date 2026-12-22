@@ -1,6 +1,6 @@
 # Choose a demo login in AuthPass
 
-This macOS prototype runs an unpacked Chrome extension, the signed
+On macOS this prototype runs an unpacked Chrome extension, the signed
 [S1 bridge](../s1/README.md) and a sandboxed AuthPass Flutter Runner
 against a loopback HTTPS page. The [demo entry point](main.dart) opens
 two encrypted, read-only KDBX 4 files with synthetic entries and uses the
@@ -96,10 +96,63 @@ registration by itself does not revoke a pairing.
 ### Platform scope
 
 The Manifest V3 package uses Chrome's [native messaging API](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
-The interactive preview uses the macOS helper. Windows has an automated
-test build described below. Linux has no native host yet. The local sample
+Windows uses the development AuthPass app with its own Chrome preview
+entry point. Linux has no native host yet. The local sample
 website is the only supported destination. The Store item is an unpublished
 draft.
+
+### Windows preview with open databases
+
+Use an isolated Windows 11 x64 test account with Windows Hello, machine-wide
+Google Chrome Stable, the Flutter SDK, Visual Studio 2022 C++ tools and
+Windows 11 SDK, Node 22+ and OpenSSL on PATH. Use synthetic data only.
+This is an unsigned development build. Run from `authpass/` in PowerShell
+with a fresh absolute scratch directory in `$work`.
+
+```powershell
+flutter pub get --enforce-lockfile
+& .\_tools\chrome_fill\windows\preview.ps1 -Work $work
+```
+
+The [script](windows/preview.ps1) launches a portable development build
+and temporarily registers its native host for the current user. It refuses to
+replace an existing registration. Keep the script running during the test.
+In the dedicated Chrome profile, load the unpacked extension from
+`$work\portable\App\AuthPass\extension`. The interactive build uses the
+registered preview ID. It does not enable Chrome remote debugging.
+
+1. In AuthPass, open `personal.kdbx` and `work.kdbx` from the adjacent
+   `Resources` directory using `sample-personal` and `sample-work`.
+2. Select **Chrome autofill preview**, then **Pair Chrome**. Compare codes
+   in the extension and the app. Select only **Personal** and confirm with
+   Windows Hello. The preview blocks pairing if Hello is unavailable.
+3. Use the field button or **Ctrl+Shift+Y** on the sample site. Verify that
+   only Personal appears. Use **Back to AuthPass** to manage open files.
+   Close the selected file during a request and check the form stays empty.
+4. Restart `authpass.exe` from the same directory while Chrome stays open.
+   Reopen the original vault from recent files. Require a fresh Hello check
+   to unlock Chrome access. **Lock Chrome access** leaves the app's own open
+   files alone. **Disconnect Chrome** revokes the grant. Disconnect before
+   removing the extension and closing the preview browser.
+
+The [open-file adapter](windows/open_files.dart) borrows saved, autofill-enabled
+files from the same KdbxBloc as the rest of the app. A grant binds the source
+UUID and root group UUID. A changed identity needs a new pairing. A closed,
+edited or excluded file invalidates the current selection. The preview
+never unlocks the user's files itself. It uses a separate storage namespace
+with automatic updates, proprietary cloud integrations and website icon
+fetching disabled by default.
+
+The [Windows integration](windows/security.cpp) stores one current-user
+[DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+record under HKCU per extension ID. It contains the scoped grant, the browser's
+public signing key and the reply key. It contains no database password.
+It replaces the grant with an invalid record before deletion. A failed
+deletion then requires reset. DPAPI does not isolate programs running as
+the same user. The desktop
+[verification prompt](https://learn.microsoft.com/en-us/windows/win32/api/userconsentverifierinterop/nf-userconsentverifierinterop-iuserconsentverifierinterop-requestverificationforwindowasync)
+accepts Windows Hello including a PIN. Session lock, disconnection and
+suspend notifications invalidate approvals and pending fills.
 
 ### Windows Chrome test on AWS
 
@@ -119,7 +172,7 @@ AWS_PROFILE=authpass-windows AWS_REGION=eu-north-1 \
 ```
 
 Check the exit status, `DELETE_COMPLETE` in the controller log, `result.json`,
-`run.log` and `driver.log` under `$run/evidence`, and the three captures.
+`run.log`, `driver.log` and `restart.log` under `$run/evidence`, and the three captures.
 The images show the connection screens and the empty form before filling. The
 [scenario](windows/scenario.ps1) checks the machine-installed Chrome
 publisher and a pinned Node download. It builds a separate Flutter target,
@@ -128,25 +181,23 @@ origin into the native host. It registers only that origin under the test
 user's Chrome NativeMessagingHosts key and removes its registration on exit.
 The test never grants the Store extension access to simulated authentication.
 
-The [host](windows/pipe.cpp) expects a direct Chrome Stable parent in the
-same Windows session. The driver requests `LaunchWindowsNativeHostsDirectly`
-for the disposable Chrome process. A policy forcing launch via cmd.exe is
-unsupported.
+The [host](windows/pipe.cpp) checks both standard streams against the same
+Chrome Stable process in this session. It accepts a direct Chrome parent
+or the system command processor launched by that same Chrome process.
+The driver leaves the browser's native messaging launch policy unchanged.
 It checks the argument, limits each message to 1024 payload bytes and
 withdraws requests if Chrome disconnects. The reader and host check the
 local named pipe's peer process against the expected sibling executable.
 These path checks assume an isolated, trusted VM. They do not authenticate
 the unsigned test binaries against a hostile process running as the same
-user. The [test channel](windows/smoke_channel.dart) uses the same signed
-requests and encrypted replies as the Mac preview, with ephemeral app keys.
-The rendered chooser, KDBX reader, scope checks and Chrome field tests are
-shared. Closing the Windows app loses the pairing.
+user. The [channel](windows/channel.dart) uses the same signed requests
+and encrypted replies as the Mac preview. The VM probes Hello availability
+but simulates consent for the two pinned fixtures. It tests a native session
+lock notification, restart, policy restoration, denial, closing and reopening
+an app vault, revocation and failed deletion. Test real Hello approval and
+cancellation on an enrolled Windows device before release.
 
-This target simulates user authentication. It has no Windows Hello,
-persistent key store, signed installer or support for real credentials.
-Do not install it in a personal Windows profile.
-
-## Sample databases
+## Mac sample databases
 
 The [build generator](generate.dart) writes `personal.kdbx` and `work.kdbx`
 under the signed Runner's `Contents/Resources`. It compiles each file's
