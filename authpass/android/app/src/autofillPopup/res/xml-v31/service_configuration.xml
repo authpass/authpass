@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<autofill-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="design.codeux.autofill_service.SettingsActivity">
+    <!-- Mirror the plugin's service_configuration except for stable Firefox.
+         GeckoView supplies the focused form through native autofill. Android's
+         compatibility bridge can request the whole page before Gecko has focus,
+         with all inputs invisible. Keep the plugin defaults for the legacy picker. -->
+    <compatibility-package
+        android:name="com.android.chrome"
+        android:maxLongVersionCode="711900039"/>
+    <compatibility-package
+        android:name="com.chrome.beta"
+        android:maxLongVersionCode="711900039"/>
+    <compatibility-package
+        android:name="com.chrome.dev"
+        android:maxLongVersionCode="711900039"/>
+    <compatibility-package
+        android:name="com.chrome.canary"
+        android:maxLongVersionCode="711900039"/>
+    <compatibility-package
+        android:name="com.microsoft.emmx"
+        android:maxLongVersionCode="10000000000"/>
+    <compatibility-package
+        android:name="com.opera.browser"
+        android:maxLongVersionCode="10000000000"/>
+    <compatibility-package
+        android:name="com.opera.browser.beta"
+        android:maxLongVersionCode="10000000000"/>
+    <compatibility-package
+        android:name="com.opera.mini.native"
+        android:maxLongVersionCode="10000000000"/>
+    <compatibility-package
+        android:name="com.opera.mini.native.beta"
+        android:maxLongVersionCode="10000000000"/>
+    <compatibility-package
+        android:name="com.sec.android.app.sbrowser"
+        android:maxLongVersionCode="10000000000"/>
+    <compatibility-package
+        android:name="com.sec.android.app.sbrowser.beta"
+        android:maxLongVersionCode="10000000000"/>
+    <compatibility-package
+        android:name="org.mozilla.fennec_aurora"
+        android:maxLongVersionCode="10000000000"/>
+    <compatibility-package
+        android:name="org.mozilla.firefox_beta"
+        android:maxLongVersionCode="10000000000"/>
+</autofill-service>
