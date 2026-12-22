@@ -288,16 +288,40 @@ The app never puts this engine in the global Flutter engine cache.
 | Lock the screen at the second form’s Beta confirmation | The keyguard appeared and the picker was released 24 seconds after the first result. On returning, both fields were empty and only Unlock AuthPass appeared. Tapping it required a new fingerprint. |
 | Lock again after biometric retry, with both accounts visible before selection | The picker closed. After device unlock the original form was empty, with the keyboard open and no offer. A fresh form showed only Unlock AuthPass in 22 ms. |
 
-**Retry issue observed once on the A54.** The first request on returning
-from the second lock logged an empty response in 25 ms. Check whether a
-request arrives before the keyguard clears and whether refocusing the
-same form recovers. Keep the device checks in place. The timing alone
-does not establish the cause.
-
 These are individual measurements. Authorization checks use elapsed time
 on each request and immediately before release. Background scheduling can
 delay the cleanup callback. Do not promise destruction at the exact
 deadline.
+
+### Returning to the same form after screen lock
+
+On the Galaxy A54, open the synthetic two-field form, tap Unlock AuthPass,
+authenticate with a fingerprint and turn off the screen with both linked
+accounts visible. Unlock the phone directly from the dark screen. Leave
+the form untouched and check for the generic offer.
+
+Before the fix, the service answered empty in 11 ms on a reproduction.
+Android had resumed the field while the screen was interactive and the
+device was unlocked, but [the keyguard was still showing](https://developer.android.com/reference/android/app/KeyguardManager#isKeyguardLocked()).
+It was still showing 200 ms into the diagnostic checks. Moving focus to
+the password and back did not trigger a new request. Two manual-password
+runs recovered normally, so the failure depended on timing.
+
+The [service](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupService.kt)
+now keeps the original request pending during that transition. It checks
+again every 32 ms for up to one second from the start of the request.
+The first trial using the 300 ms lookup limit still missed the offer.
+Vault lookups keep their original 300 ms limit. Only a fresh generic
+offer is eligible after waiting. Screen off, a locked device or profile,
+cancellation, expiry or a superseding request prevents that offer.
+
+On the revised build the keyguard wait ran and the service returned
+Unlock AuthPass in 265 ms on the original form. The fields stayed empty
+until a new fingerprint and selection filled Alpha. A subsequent form
+offered matches in 48 ms and filled Beta after confirmation.
+Locking again at a subsequent native confirmation released the picker.
+After device unlock the same form showed only Unlock AuthPass with both
+fields empty. The service took 13 ms and did not need to wait that time.
 
 ## What the user sees in the proposed rollout
 

@@ -126,12 +126,20 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         foreground = false
     }
 
-    private fun unlocked(): Boolean {
+    internal fun unlockState(id: Int): UnlockState {
+        if (sequence != id || !getSystemService(PowerManager::class.java).isInteractive) {
+            return UnlockState.BLOCKED
+        }
         val keyguard = getSystemService(KeyguardManager::class.java)
         // A work profile can be locked even while the screen is unlocked.
-        return getSystemService(PowerManager::class.java).isInteractive &&
-            !keyguard.isKeyguardLocked && !keyguard.isDeviceLocked
+        return when {
+            keyguard.isDeviceLocked -> UnlockState.BLOCKED
+            keyguard.isKeyguardLocked -> UnlockState.KEYGUARD
+            else -> UnlockState.READY
+        }
     }
+
+    private fun unlocked() = unlockState(sequence) == UnlockState.READY
 
     private fun available() = open && (picker != null || (launchers.size == 1 && owner.get() != null)) &&
         SystemClock.elapsedRealtime() < deadline && unlocked()
