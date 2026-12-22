@@ -85,7 +85,7 @@ The Galaxy A54 (API 37, Chrome 159.0.8154.109) showed a dropdown on
 **120 of 120 warm requests**. The slowest group had a 68 ms p95 against
 the 200 ms service target. The first Chrome attempt outside those runs
 returned the generic Unlock action at 421 ms, beyond the 300 ms budget.
-The next fresh login offered both accounts. The cause remains open.
+The next fresh login offered both accounts. That run lacked stage timings.
 
 | Client | Entries | Visible | Service median | p95 | Max |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -128,6 +128,47 @@ Preferences once showed Android autofill as off while Android still had
 AuthPass selected. A fresh native form offered matches and filled both
 fields. Preferences showed the correct state on return without changing
 providers. Recheck this first status query separately from matching.
+
+### First request after Android freezes AuthPass
+
+On the same A54, the explicit autocomplete page once showed **Unlock
+AuthPass** even though the vault was still open. Opening the same page
+again without bringing AuthPass to the foreground returned both accounts
+and Search in 11 ms. The first Chrome request after enabling forwarding
+took 19 ms, and the first after restarting AuthPass and manually reopening
+the vault took 11 ms. Neither of those steps alone reproduced the issue.
+
+To reproduce, use the minified development build at `37a409ea` with
+previews, five-minute reuse and the eight-entry vault. Open the test page
+without focusing a field. Keep the screen unlocked and wait until
+`adb shell dumpsys activity processes design.codeux.authpass.dev.debug`
+reports `isFrozen=true` for the test process. Focus the username before
+reuse expires. For the native control, wait on the home screen and then
+launch the login fixture. Let Android freeze the process naturally for
+each trial. Record the service outcome and check the visible rows.
+
+| First request after freeze | Form ready | Call started | Callback | Service outcome |
+| --- | ---: | ---: | ---: | --- |
+| Chrome, explicit autocomplete | 117 ms | 118 ms | 284 ms | Accounts at 290 ms |
+| Chrome, compact login | 15 ms | 17 ms | 84 ms | Accounts at 87 ms |
+| Chrome, explicit autocomplete again | 66 ms | 67 ms | 367 ms | Unlock at 352 ms |
+| Native login | 4 ms | 5 ms | 108 ms | Accounts at 111 ms |
+
+Temporary timers measured cumulative elapsed time from service entry.
+Form preparation includes browser verification. The service outcome
+records response preparation, before Android draws the rows. On the
+failed trial, browser trust took 4 ms. The service dispatched the lookup
+with 233 ms left in its 300 ms budget. The callback arrived after the
+fallback and was ignored. The compact and native warm retries took
+17 and 21 ms respectively.
+
+These four observations suggest a slowdown after a freeze across both
+clients. They cannot establish the cause of the earlier 421 ms result
+or estimate how often users will hit it. The call interval includes
+scheduling, channel transport, session checks and Dart matching. Next,
+time Dart handler entry and exit separately and measure when the native
+timeout actually runs. Compare repeated frozen and warm pairs before
+changing the budget. Preserve expiry, cancellation and late-reply checks.
 
 ## Phase 1 device evidence
 
