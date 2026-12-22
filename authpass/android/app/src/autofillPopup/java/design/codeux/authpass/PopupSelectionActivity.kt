@@ -79,7 +79,9 @@ class PopupSelectionActivity : Activity() {
             search = panel
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-            setContentView(panel)
+            // A long requester and the keyboard can use the whole height
+            // in landscape. Let the input and results scroll together.
+            setContentView(ScrollView(this).apply { addView(panel) })
             return
         }
         if (menu.plan.site != null) return resolve(menu, index)
@@ -102,7 +104,7 @@ class PopupSelectionActivity : Activity() {
                 compoundDrawablePadding = dp(12)
                 setPadding(0, dp(10), 0, dp(10))
             })
-            detail(choice.icon, data["destination"] as String, choice.destinations)
+            detail(choice.icon, data["destination"] as String, menu.destinations(choice))
             recipient(menu)
             addView(caption(data["warning"] as String, 14f, R.color.popup_amber).apply {
                 background = rounded(R.color.popup_warning_surface, 14)

@@ -12,7 +12,6 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 
 internal data class Selection(
@@ -33,7 +32,6 @@ internal class PopupSearch(
     private val app = activity.application as PopupApplication
     private val input = EditText(context)
     private val results = LinearLayout(context)
-    private val scroll = ScrollView(context)
     private val padding = context.dp(16)
     private var disposed = false
     private val search = Runnable { query() }
@@ -71,7 +69,6 @@ internal class PopupSearch(
                     clear.visibility = if (s.isEmpty()) INVISIBLE else VISIBLE
                     menu.revision++
                     results.removeAllViews()
-                    scroll.scrollTo(0, 0)
                     cancelPending()
                     if (s.isNotBlank()) app.handler.postDelayed(search, 150)
                 }
@@ -91,8 +88,7 @@ internal class PopupSearch(
             override fun getIntrinsicHeight() = context.dp(1)
         }
         results.showDividers = SHOW_DIVIDER_MIDDLE
-        scroll.addView(results)
-        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
+        addView(results)
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
@@ -119,7 +115,7 @@ internal class PopupSearch(
                 val label = row["label"] as? String ?: return@call activity.finish()
                 val saved = row["saved"] as? String ?: return@call activity.finish()
                 val choice = Selection(
-                    index, label, saved.ifEmpty { menu.data["unknown"] as String }, revision,
+                    index, label, saved, revision,
                     canRemember = menu.plan.site == null && row["canRemember"] == true
                 )
                 val view = LayoutInflater.from(context).inflate(R.layout.popup_row, results, false)
@@ -130,7 +126,7 @@ internal class PopupSearch(
                     setBackgroundResource(attr.resourceId)
                     findViewById<ImageView>(R.id.popup_icon).setImageResource(choice.icon)
                     findViewById<TextView>(R.id.popup_label).text = label
-                    findViewById<TextView>(R.id.popup_detail).text = choice.destinations
+                    findViewById<TextView>(R.id.popup_detail).text = menu.destinations(choice)
                     filterTouchesWhenObscured = true
                     isFocusable = true
                     setOnClickListener {

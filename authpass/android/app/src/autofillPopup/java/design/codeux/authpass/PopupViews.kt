@@ -70,14 +70,25 @@ internal fun LinearLayout.recipient(menu: Menu) {
     }
 }
 
-// Dart returns sanitized origins or package links. Keep all saved destinations
-// visible in private search and in the final sharing decision.
-internal val Selection.destinations: String
-    get() = saved.lines().joinToString("\n") { it.removePrefix("androidapp://") }
+// A bare website can have exactly the same spelling as an Android package.
+// Distinguish each line in text, including secondary links and TalkBack.
+internal fun Selection.destinations(website: String, unknown: String): String {
+    if (saved.isEmpty()) return unknown
+    return saved.lines().joinToString("\n") {
+        when {
+            it.startsWith("androidapp://") -> it.removePrefix("androidapp://")
+            it.contains("://") -> it
+            else -> "$website · $it"
+        }
+    }
+}
+
+internal fun Menu.destinations(choice: Selection) =
+    choice.destinations(data["website"] as String, data["unknown"] as String)
 
 internal val Selection.icon: Int
     get() = when {
         saved.startsWith("androidapp://") -> R.drawable.popup_app
-        saved.contains("://") -> R.drawable.popup_web
-        else -> R.drawable.ic_logo
+        saved.isEmpty() -> R.drawable.ic_logo
+        else -> R.drawable.popup_web
     }

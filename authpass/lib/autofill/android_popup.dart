@@ -267,6 +267,7 @@ class AndroidPopupSession {
       'empty': loc.autofillSearchEmpty,
       'refine': loc.autofillSearchRefine,
       'claim': loc.autofillClaim,
+      'website': loc.fieldWebsite,
       'unknown': loc.autofillUnknown,
       'title': loc.autofillConfirmTitle,
       'warning': username
