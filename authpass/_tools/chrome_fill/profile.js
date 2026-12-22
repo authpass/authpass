@@ -15,7 +15,9 @@ async function profileStore(value) {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction('profiles', value ? 'readwrite' : 'readonly');
       const store = tx.objectStore('profiles');
-      const request = value ? store.put(value, DEMO_RUN) : store.get(DEMO_RUN);
+      // One human pairing per demo extension and Chrome profile. The run ID
+      // changes on every launch and belongs only in the signed requests.
+      const request = value ? store.put(value, 'human') : store.get('human');
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(new Error('Profile unavailable'));
     });

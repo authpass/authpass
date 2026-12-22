@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,8 +21,14 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late Demo demo;
+  Map<Object?, Object?>? stored;
+  late Future<bool> Function() authenticate;
+  var writable = true;
 
   setUp(() {
+    stored = null;
+    writable = true;
+    authenticate = () async => true;
     // Test the Runner policy here. The signed Chrome smoke tests exercise
     // the actual Web Crypto and CryptoKit operations together.
     messenger.setMockMethodCallHandler(demoChannel, (call) async {
@@ -32,21 +39,38 @@ void main() {
           return (call.arguments as Map<Object?, Object?>)['signature'] ==
               'valid';
         case 'authenticate':
-          return true;
+          return authenticate();
+        case 'cancelAuthentication':
+          return null;
+        case 'configured':
+          return false;
         case 'elapsed':
           return 0;
+        case 'remember':
+        case 'update':
+          if (!writable) {
+            return false;
+          }
+          stored = call.arguments! as Map<Object?, Object?>;
+          return true;
+        case 'restore':
+          return stored ?? {};
         case 'forget':
-          return null;
+          if (!writable) {
+            return false;
+          }
+          stored = null;
+          return true;
         default:
           fail('Unexpected operation');
       }
     });
-    demo = Demo('run', origin, fixtures(8443), configured: true);
+    demo = Demo('run', origin, () => fixtures(8443), configured: true);
   });
 
-  tearDown(() {
+  tearDown(() async {
     if (demo.profile != null) {
-      demo.forget();
+      await demo.forget();
     }
     messenger.setMockMethodCallHandler(demoChannel, null);
     demo.dispose();
@@ -69,7 +93,7 @@ void main() {
       'nonce': await approval,
     });
     expect(await profile.authorize(receipt, 'valid'), 'stored');
-    expect(demo.activate(profile), isTrue);
+    expect(await demo.activate(profile), isTrue);
     expect(await profile.authorize(receipt, 'valid'), isNull);
     return profile;
   }
@@ -93,7 +117,7 @@ void main() {
     final wrong = jsonEncode({...request, 'step': 'stored'});
     expect(await profile.authorize(wrong, 'valid'), isNull);
     expect(await profile.authorize(jsonEncode(request), 'valid'), isNull);
-    expect(demo.activate(profile), isFalse);
+    expect(await demo.activate(profile), isFalse);
     expect(profile.candidates(demo.databases), isEmpty);
     await tester.pump(const Duration(seconds: 91));
     expect(demo.profile, isNull);
@@ -110,7 +134,7 @@ void main() {
       final approval = demo.confirm(profile);
       profile.approve({}, Frequency.recent, {});
       expect(profile.confirmed, isFalse);
-      demo.forget();
+      await demo.forget();
       expect(await approval, isNull);
       expect(profile.scope, isEmpty);
     },
@@ -132,14 +156,130 @@ void main() {
         profile.candidates(demo.databases),
       );
       demo.pending = pending;
-      demo.forget();
+      await demo.forget();
       expect(await pending.choice.future, isNull);
       expect(profile.candidates(demo.databases), isEmpty);
       final next = await pair(Database.work);
       expect(demo.allows(profile, work.first), isFalse);
-      expect(demo.allows(next, work.first), isTrue);
+      expect(demo.allows(next, work.first), isFalse);
+      expect(demo.allows(next, next.candidates(demo.databases).first), isTrue);
     },
   );
+
+  test(
+    'restore only the acknowledged grant and require a fresh unlock',
+    () async {
+      await pair(Database.work);
+      await demo.changeFrequency(Frequency.every);
+      demo.dispose();
+      demo = Demo('again', origin, () => fixtures(8443), configured: true);
+      await demo.restore();
+      final restored = demo.profile!;
+      expect(demo.locked, isTrue);
+      expect(restored.scope, {Database.work});
+      expect(restored.presence.frequency, Frequency.every);
+      expect(restored.candidates(demo.databases), isEmpty);
+      expect(await restored.authorize(jsonEncode(request), 'valid'), isNull);
+      authenticate = () async => false;
+      expect(await demo.unlock({}), isFalse);
+      expect(demo.locked, isTrue);
+      authenticate = () async => true;
+      expect(await demo.unlock({}), isTrue);
+      final entry = restored.candidates(demo.databases).first;
+      expect(demo.allows(restored, entry), isTrue);
+      demo.lock();
+      expect(demo.allows(restored, entry), isFalse);
+      await demo.forget();
+      await demo.restore();
+      expect(demo.profile, isNull);
+    },
+  );
+
+  test(
+    'lock cancels the choice, drops approval and rejects a late unlock',
+    () async {
+      final current = await pair(Database.personal);
+      final pending = Request(
+        origin,
+        'both',
+        current.candidates(demo.databases),
+      );
+      demo.pending = pending;
+      demo.lock();
+      expect(await pending.choice.future, isNull);
+      expect(pending.cancelled, isTrue);
+      final delayed = Completer<bool>();
+      authenticate = () => delayed.future;
+      final request = demo.requestUnlock();
+      final opening = demo.unlock({});
+      demo.lock();
+      delayed.complete(true);
+      expect(await opening, isFalse);
+      expect(await request, isFalse);
+      expect(demo.databases, isEmpty);
+      authenticate = () async => false;
+      expect(await current.presence.fill(origin), isFalse);
+    },
+  );
+
+  test(
+    'Never still requires all selected sample passwords on unlock',
+    () async {
+      demo.dispose();
+      demo = Demo('again', origin, () => fixtures(8443), configured: false);
+      stored = {
+        'app': 'session',
+        'scope': 'personal,work',
+        'configured': 'false',
+        'frequency': 'never',
+      };
+      await demo.restore();
+      expect(
+        await demo.unlock({
+          Database.personal: Database.personal.samplePassword,
+        }),
+        isFalse,
+      );
+      expect(
+        await demo.unlock({
+          for (final db in Database.values) ...{db: db.samplePassword},
+        }),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'unavailable storage blocks access and replacement until reset',
+    () async {
+      await pair(Database.personal);
+      writable = false;
+      await demo.changeFrequency(Frequency.every);
+      expect(demo.storageError, isTrue);
+      expect(demo.locked, isTrue);
+      await demo.forget();
+      demo.start();
+      expect(demo.profile, isNull);
+      writable = true;
+      await demo.forget();
+      expect(demo.storageError, isFalse);
+      expect(stored, isNull);
+    },
+  );
+
+  test('invalid scope and changed presence setup fail closed', () async {
+    await pair(Database.personal);
+    demo.dispose();
+    demo = Demo('again', origin, () => fixtures(8443), configured: true);
+    stored!['scope'] = 'personal,unknown';
+    await demo.restore();
+    expect(demo.storageError, isTrue);
+    expect(demo.profile, isNull);
+    stored!['scope'] = 'personal';
+    stored!['configured'] = 'false';
+    await demo.restore();
+    expect(demo.profile, isNull);
+  });
 
   test('accepts only signed, scoped requests once per nonce', () async {
     final profile = await pair(Database.personal);

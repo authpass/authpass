@@ -20,8 +20,8 @@ enum Database {
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
 class Profile {
-  Profile(this.run, this.origin, bool configured)
-    : presence = MacPresence(configured);
+  Profile(this.run, this.origin, bool configured, {Frequency? restored})
+    : presence = MacPresence(configured, restored: restored);
 
   final MacPresence presence;
   final String run;
@@ -112,7 +112,12 @@ class Profile {
       if (step != 'pair') {
         return null;
       }
-    } else if (!const ['username', 'password', 'both'].contains(step)) {
+    } else if (!const [
+      'username',
+      'password',
+      'both',
+      'status',
+    ].contains(step)) {
       return null;
     }
     _used.add(nonce);
@@ -127,8 +132,20 @@ class Profile {
       });
 
   List<KdbxEntry> candidates(Map<Database, KdbxFile> databases) => scope
-      .expand((database) => databases[database]!.body.rootGroup.entries)
+      .expand(
+        (database) =>
+            databases[database]?.body.rootGroup.entries ?? <KdbxEntry>[],
+      )
       .toList(growable: false);
+
+  Future<bool> save(String method, Set<Database> databases) async =>
+      await demoChannel.invokeMethod<bool>(method, {
+        'app': app,
+        'scope': databases.map((db) => db.name).join(','),
+        'frequency': presence.frequency.name,
+        'configured': presence.configured.toString(),
+      }) ==
+      true;
 }
 
 class Request {
@@ -156,21 +173,121 @@ class Request {
 }
 
 class Demo extends ChangeNotifier {
-  Demo(
-    this.run,
-    this.origin,
-    Map<Database, KdbxFile> files, {
-    required this.configured,
-  }) : databases = Map.unmodifiable(files);
+  Demo(this.run, this.origin, this._open, {required this.configured});
 
   final String run;
   final String origin;
-  final Map<Database, KdbxFile> databases;
+  final Map<Database, KdbxFile> Function() _open;
+  Map<Database, KdbxFile> databases = const {};
   final bool configured;
   Profile? profile;
   Timer? _timeout;
   Request? _pending;
   bool busy = false;
+  bool storageError = false;
+  bool saving = false;
+  int generation = 0;
+  bool get locked => databases.isEmpty;
+  Completer<bool>? _unlock;
+  bool get requestedUnlock => _unlock != null;
+
+  Future<void> restore() async {
+    try {
+      final saved = await demoChannel.invokeMapMethod<String, String>(
+        'restore',
+      );
+      if (saved == null) {
+        throw const FormatException();
+      }
+      if (saved.isEmpty) {
+        return;
+      }
+      final scope = saved['scope']!
+          .split(',')
+          .map(Database.values.byName)
+          .toSet();
+      final frequency = Frequency.values.byName(saved['frequency']!);
+      if (saved.length != 4 ||
+          saved['app']!.isEmpty ||
+          saved['configured'] != configured.toString() ||
+          (!configured && frequency != Frequency.never)) {
+        throw const FormatException();
+      }
+      profile = Profile(run, origin, configured, restored: frequency)
+        ..app = saved['app']
+        .._scope = Set.unmodifiable(scope);
+    } on Object {
+      storageError = true;
+    }
+  }
+
+  void lock() {
+    final current = profile;
+    if (current == null) {
+      return;
+    }
+    if (current.scope.isEmpty) {
+      unawaited(forget());
+      return;
+    }
+    generation++;
+    databases = const {};
+    current.presence.lock();
+    _pending?._cancel();
+    _unlock?.complete(false);
+    _unlock = null;
+    notifyListeners();
+  }
+
+  Future<bool> requestUnlock() {
+    final request = _unlock = Completer<bool>();
+    notifyListeners();
+    return request.future;
+  }
+
+  Future<bool> unlock(Map<Database, String> passwords) async {
+    final current = profile;
+    final before = generation;
+    if (current == null ||
+        current.scope.isEmpty ||
+        !locked ||
+        storageError ||
+        (!configured &&
+            !current.scope.every((db) => passwords[db] == db.samplePassword))) {
+      return false;
+    }
+    if (!await current.presence.unlock() ||
+        profile != current ||
+        generation != before) {
+      return false;
+    }
+    databases = Map.unmodifiable(_open());
+    _unlock?.complete(true);
+    _unlock = null;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> changeFrequency(Frequency next) async {
+    final current = profile;
+    if (current == null || locked || saving || busy) {
+      return;
+    }
+    saving = true;
+    notifyListeners();
+    try {
+      if (await current.presence.change(next) && current == profile) {
+        if (!await current.save('update', current.scope) &&
+            current == profile) {
+          storageError = true;
+          lock();
+        }
+      }
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
 
   Request? get pending => _pending;
   set pending(Request? value) {
@@ -186,7 +303,7 @@ class Demo extends ChangeNotifier {
   }
 
   void start() {
-    if (profile != null) {
+    if (profile != null || saving || storageError) {
       return;
     }
     profile = Profile(run, origin, configured);
@@ -219,13 +336,18 @@ class Demo extends ChangeNotifier {
     return attempt._challenge;
   }
 
-  bool activate(Profile attempt) {
+  Future<bool> activate(Profile attempt) async {
     if (profile != attempt || !attempt._used.contains(attempt._challenge)) {
+      return false;
+    }
+    if (!await attempt.save('remember', attempt._selected) ||
+        profile != attempt) {
       return false;
     }
     _timeout?.cancel();
     attempt._challenge = null;
     attempt._scope = attempt._selected;
+    databases = Map.unmodifiable(_open());
     notifyListeners();
     return true;
   }
@@ -234,8 +356,12 @@ class Demo extends ChangeNotifier {
       profile == session &&
       session.candidates(databases).any((item) => identical(item, entry));
 
-  void forget() {
+  Future<void> forget() async {
     _timeout?.cancel();
+    generation++;
+    databases = const {};
+    _unlock?.complete(false);
+    _unlock = null;
     final attempt = profile;
     profile = null;
     attempt?.presence.revoke();
@@ -245,7 +371,10 @@ class Demo extends ChangeNotifier {
     }
     _pending?._cancel();
     _pending = null;
-    unawaited(demoChannel.invokeMethod<void>('forget'));
+    saving = true;
+    notifyListeners();
+    storageError = await demoChannel.invokeMethod<bool>('forget') != true;
+    saving = false;
     notifyListeners();
   }
 }

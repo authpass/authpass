@@ -35,14 +35,35 @@ async function compare() {
   if ((await openReply(stored, receipt, result)).paired !== true) throw Error();
 }
 
+function connected() {
+  document.querySelector('h1').textContent = 'Chrome connected';
+  button.hidden = true;
+  message.textContent = 'Choose accounts in AuthPass. Unlock there when prompted.';
+  link.href = DEMO_ORIGIN + '/';
+  link.hidden = false;
+}
+
+// A local key alone does not mean the app still authorizes this profile.
+async function restore() {
+  try {
+    const profile = await profileStore();
+    if (!profile) return;
+    const request = await signedRequest(profile, 'status');
+    const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', request);
+    if ((await openReply(profile, request, reply)).paired !== true) throw Error();
+    connected();
+  } catch {
+    message.textContent = 'Connection unavailable. Check AuthPass, then reload or start a new pairing there.';
+  } finally {
+    button.disabled = button.hidden;
+  }
+}
+
 button.onclick = async () => {
   button.disabled = true;
   try {
     await compare();
-    button.hidden = true;
-    message.textContent = 'Paired. Choose accounts in AuthPass. You can disconnect there at any time.';
-    link.href = DEMO_ORIGIN + '/';
-    link.hidden = false;
+    connected();
   } catch {
     message.textContent = 'Pairing did not finish. Cancel or disconnect in AuthPass and start again there.';
     button.disabled = false;
@@ -50,3 +71,4 @@ button.onclick = async () => {
     code.textContent = '';
   }
 };
+void restore();

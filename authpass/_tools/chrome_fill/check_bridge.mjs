@@ -44,8 +44,8 @@ export async function checkUntrustedBrowser(worker, driver, screen, until) {
   console.log('Untrusted browser reached the host and was rejected.');
 }
 
-export async function checkPairing(site, page, worker, driver, screen, until) {
-  await until('setup page', () => site('typeof compare === "function"'));
+export async function checkPairing(site, page, worker, driver, screen, until, persist = false) {
+  await until('setup page', () => site('typeof compare === "function" && !button.disabled'));
   await site('button.click(); true');
   await until('denied unsolicited pairing', () =>
     site('!button.disabled && message.textContent.startsWith("Pairing did not")'));
@@ -68,6 +68,13 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   }
 
   await start();
+  if (persist) {
+    await approve('personal');
+    driver.write('every\nwait-every\n');
+    await until('saved frequency', () => screen() === 'every');
+    console.log('Saved Personal only with a check before every fill');
+    return;
+  }
   driver.write('approve\nstop\nwait-for-reset\n');
   await until('pairing cancellation', () => screen() === 'idle');
   await until('cancelled extension', () => site('!button.disabled && link.hidden'));
@@ -97,7 +104,7 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   await start();
   await approve('personal');
   // Tightening takes effect without a prompt, even inside the fresh window.
-  driver.write('every\nsimulate hold\n');
+  driver.write('every\nwait-every\nsimulate hold\n');
   await until('every fill selected', () => screen() === 'simulated');
   await worker(`(async () => {
     globalThis.oldProfile = await profileStore();
@@ -119,7 +126,7 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   console.log('Required app initiation, matching codes and consent. Scoped to Personal and revoked mid-fill.');
 
   await page('Page.reload');
-  await until('fresh setup page', () => site('typeof button !== "undefined" && !button.hidden'));
+  await until('fresh setup page', () => site('typeof button !== "undefined" && !button.disabled'));
   await start();
   await approve('personal\nwork');
   driver.write('simulate deny\n');

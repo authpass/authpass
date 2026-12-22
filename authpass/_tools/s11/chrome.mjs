@@ -9,13 +9,16 @@ import { observe } from './forms.mjs';
 // Chrome's console and diagnostics. They can include redirect URLs.
 export async function withChrome(executable, scratch, run, options = {}) {
   await access(executable, constants.X_OK);
-  const profile = await mkdtemp(join(scratch, 's11-profile-'));
+  const profile = options.keepProfile ? join(scratch, 'demo-profile') :
+    await mkdtemp(join(scratch, 's11-profile-'));
   try {
     await options.prepare?.(profile);
     await launch(executable, profile, run, options);
   } finally {
     // Chrome child processes can finish writing after the main process exits.
-    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+    if (!options.keepProfile) {
+      await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+    }
   }
 }
 
