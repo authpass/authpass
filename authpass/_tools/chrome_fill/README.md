@@ -96,11 +96,55 @@ registration by itself does not revoke a pairing.
 ### Platform scope
 
 The Manifest V3 package uses Chrome's [native messaging API](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
-Only the macOS helper is implemented. A Windows port needs a registered
-host in the registry and a Linux port needs its native host manifest.
-Both need platform implementations of local IPC, peer verification, key
-storage and user authentication. The test website is the only supported
-destination. This extension has no Chrome Web Store release.
+The interactive preview uses the macOS helper. Windows has an automated
+test build described below. Linux has no native host yet. The local sample
+website is the only supported destination. The Store item is an unpublished
+draft.
+
+### Windows Chrome test on AWS
+
+Use the [disposable Windows GUI controller](../windows/vm/README.md)
+from the repository root with an authorized AWS session. This provisions
+billable resources, signs in once as the VM's limited test user, then
+deletes the stack. Choose a new absolute scratch directory for `run` and
+use a trusted public commit containing the bridge and scenario.
+
+```sh
+revision=$(git rev-parse HEAD)
+AWS_PROFILE=authpass-windows AWS_REGION=eu-north-1 \
+  authpass/_tools/windows/windows-vm-run.sh --allow-desktop "$run" \
+  --revision "$revision" \
+  --scenario "$PWD/authpass/_tools/chrome_fill/windows/scenario.ps1" \
+  > "$run.log" 2>&1
+```
+
+Check the exit status, `DELETE_COMPLETE` in the controller log, `result.json`,
+`run.log` and `driver.log` under `$run/evidence`, and the three captures.
+The images show the connection screens and the empty form before filling. The
+[scenario](windows/scenario.ps1) checks the machine-installed Chrome
+publisher and a pinned Node download. It builds a separate Flutter target,
+generates fresh encrypted KDBX samples and compiles a random test extension
+origin into the native host. It registers only that origin under the test
+user's Chrome NativeMessagingHosts key and removes its registration on exit.
+The test never grants the Store extension access to simulated authentication.
+
+The [host](windows/pipe.cpp) expects a direct Chrome Stable parent in the
+same Windows session. The driver requests `LaunchWindowsNativeHostsDirectly`
+for the disposable Chrome process. A policy forcing launch via cmd.exe is
+unsupported.
+It checks the argument, limits each message to 1024 payload bytes and
+withdraws requests if Chrome disconnects. The reader and host check the
+local named pipe's peer process against the expected sibling executable.
+These path checks assume an isolated, trusted VM. They do not authenticate
+the unsigned test binaries against a hostile process running as the same
+user. The [test channel](windows/smoke_channel.dart) uses the same signed
+requests and encrypted replies as the Mac preview, with ephemeral app keys.
+The rendered chooser, KDBX reader, scope checks and Chrome field tests are
+shared. Closing the Windows app loses the pairing.
+
+This target simulates user authentication. It has no Windows Hello,
+persistent key store, signed installer or support for real credentials.
+Do not install it in a personal Windows profile.
 
 ## Sample databases
 
