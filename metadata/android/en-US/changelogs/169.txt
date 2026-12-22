@@ -1,0 +1,1 @@
+AuthPass now omits the initial route from startup diagnostics. The F-Droid build continues to run without usage statistics.

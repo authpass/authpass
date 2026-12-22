@@ -4,6 +4,20 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
+## 1.10.0
+
+* [android, ios, macos, linux, windows] Turn off Share usage statistics in Preferences. Usage reports exclude vault contents, filenames and error messages.
+* [android, ios] When usage statistics are enabled, AuthPass counts AutoFill outcomes without recording which apps or websites you use.
+* [web] Remove analytics from the web vault.
+
+## 1.9.14
+
+* [android] AutoFill checks which app or browser is requesting a password and asks before filling an unverified destination.
+* Discard entry edits without changing the saved entry. Renaming a protected field keeps its value hidden.
+* Refresh cached vaults without losing drafts. If an entry is deleted elsewhere, you can still copy your edits.
+* Fix password generator character selection and copying one-time codes after editing an entry.
+* [macos] Requires macOS 13 Ventura or later on Intel and Apple silicon.
+
 ## 1.9.13
 
 * Safer local saves and cloud sync, including recovery from interrupted writes.
@@ -14,6 +28,7 @@ release notes. Untagged entries go everywhere.
 * [ios] AutoFill follows a vault after Save As, and the app switcher hides vault contents when screenshots are disabled.
 * [ios] Fill passwords from Safari and other apps using the AuthPass credential provider.
 * [ios, macos] Open the correct App Store review page.
+* [macos] Requires macOS 13 Ventura or later. Supports Apple silicon and Intel Macs.
 * [linux] Open vaults on removable drives from the Snap and install the missing Debian runtime dependency.
 * [windows, linux] Open the platform's store from the review action.
 * [web] Fix a crash when logging in and a failure opening a vault.
