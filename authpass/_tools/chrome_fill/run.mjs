@@ -17,6 +17,10 @@ assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--reject-par
 const smoke = Boolean(mode);
 const headed = !smoke || mode === '--smoke-headed';
 const contents = resolve(build, 'AuthPass Chrome Demo.app/Contents');
+const bundle = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw',
+  join(contents, 'Info.plist')], { encoding: 'utf8' }).trim();
+assert.equal(bundle, 'design.codeux.authpass.s1.chooser' + (smoke ? '.smoke' : ''),
+  'Build a separate --smoke bundle for automated tests only');
 const key = await readFile(join(contents, 'Resources/extension.der'));
 const id = extensionId(key);
 const host = join(contents, 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge');
@@ -79,7 +83,7 @@ try {
   app = spawn(join(contents, 'MacOS/AuthPass'), [], {
     cwd: dir, env: {
       ...process.env, DEMO_PORT: port, DEMO_RUN: run,
-      DEMO_SMOKE: smoke ? '1' : '0', DEMO_HEADED: headed ? '1' : '0',
+      DEMO_HEADED: headed ? '1' : '0',
     },
     stdio: ['pipe', 'pipe', 'ignore'],
   });
@@ -89,7 +93,7 @@ try {
   let screen = 'idle';
   lines.on('line', line => {
     if (line === 'ready') ready.resolve(true);
-    if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped'].includes(line)) screen = line;
+    if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated', 'presence'].includes(line)) screen = line;
   });
   assert(await Promise.race([ready.promise, exited.then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]), 'Demo did not start');
