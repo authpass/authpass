@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-**AuthPass – Password Manager Beta** · English · Productivity
+**AuthPass – Password Manager Beta** · English · Privacy & Security
 
 Use the title and short description from [the manifest](../manifest.json).
 Use the [128 px store icon](../../src/icon128.png) and the screenshots of

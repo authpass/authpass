@@ -16,7 +16,7 @@ Future<void> _run(
     if (Platform.isWindows) {
       await windows.initialize();
     }
-    if (await demoChannel.invokeMethod<bool>('smoke') != smoke) {
+    if (await demoChannel.invokeMethod<bool>(nonNls('smoke')) != smoke) {
       return;
     }
     await _listen(bloc, panel, visible);
@@ -47,7 +47,7 @@ Future<void> _listen(
     for (final db in Database.values) {
       await openSample(db);
     }
-    stdout.writeln('Opened both samples in AuthPass');
+    stdout.writeln('Opened both samples in AuthPass'); // NON-NLS
   }
   await _serve(
     Platform.isWindows ? windows.bind : _bindMac,
@@ -92,7 +92,9 @@ Future<void> _listen(
 class PreviewVisibility extends ValueNotifier<bool> {
   PreviewVisibility(super.value);
 
-  final switchFocus = FocusNode(debugLabel: 'Chrome workspace switch');
+  final switchFocus = FocusNode(
+    debugLabel: 'Chrome workspace switch', // NON-NLS
+  );
 
   @override
   void dispose() {
@@ -106,7 +108,7 @@ class PreviewVisibility extends ValueNotifier<bool> {
     // On Mac, dismiss hides the entire application. A withdrawal or timeout
     // must not interrupt someone who switched back to open their vault.
     if (value) {
-      await demoChannel.invokeMethod<void>('dismiss');
+      await demoChannel.invokeMethod<void>('dismiss'); // NON-NLS
     }
   }
 }

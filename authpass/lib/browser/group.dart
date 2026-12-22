@@ -6,17 +6,19 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 final _library = DynamicLibrary.open(
-  '@executable_path/../Frameworks/group.dylib',
+  '@executable_path/../Frameworks/group.dylib', // NON-NLS
 );
 
 final pingRunner = _library
-    .lookupFunction<Int32 Function(Int32), int Function(int)>('s1Ping');
+    .lookupFunction<Int32 Function(Int32), int Function(int)>(
+      's1Ping', // NON-NLS
+    );
 
 final _checkPeer = _library
     .lookupFunction<
       Bool Function(Pointer<Uint8>, Bool),
       bool Function(Pointer<Uint8>, bool)
-    >('s1CheckPeer');
+    >('s1CheckPeer'); // NON-NLS
 
 bool trustedPeer(Socket client, {required bool runtime}) {
   // Darwin SOL_LOCAL, LOCAL_PEERTOKEN and sizeof(audit_token_t), see Peer.m.
@@ -39,7 +41,7 @@ late final RandomAccessFile _lock;
 Future<ServerSocket> bindGroupSocket() async {
   final address = _groupSocket();
   final path = address.address;
-  _lock = File('$path.lock').openSync(mode: FileMode.append);
+  _lock = File('$path.lock').openSync(mode: FileMode.append); // NON-NLS
   _lock.lockSync(FileLock.exclusive);
   if (FileSystemEntity.typeSync(path, followLinks: false) ==
       FileSystemEntityType.unixDomainSock) {
@@ -60,7 +62,7 @@ Future<bool> acceptLauncher(Socket client) async {
 InternetAddress _groupSocket() {
   final lookup = _library
       .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
-        's1Socket',
+        's1Socket', // NON-NLS
       );
   final path = lookup();
   if (path == nullptr) {

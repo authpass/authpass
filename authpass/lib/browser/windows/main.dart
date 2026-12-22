@@ -36,11 +36,11 @@ Future<void> initialize() async {
       }
     }
     stdout.writeln(
-      'Verified Windows registration, removal and repair',
+      'Verified Windows registration, removal and repair', // NON-NLS
     ); // NON-NLS
     // Test the actual OS availability probe, never prompt the desktop.
     final state = await hello(0);
-    stdout.writeln('Windows Hello availability: $state');
+    stdout.writeln('Windows Hello availability: $state'); // NON-NLS
   }
 }
 
@@ -61,23 +61,27 @@ typedef _CheckDart = int Function(_Handle);
 final _library = library;
 final _listen = _library
     .lookupFunction<_Handle Function(Int32), _Handle Function(int)>(
-      'listenPipe',
+      'listenPipe', // NON-NLS
     );
-final _accept = _library.lookupFunction<_Check, _CheckDart>('acceptPipe');
-final _trusted = _library.lookupFunction<_Check, _CheckDart>('trustedClient');
+final _accept = _library.lookupFunction<_Check, _CheckDart>(
+  'acceptPipe', // NON-NLS
+);
+final _trusted = _library.lookupFunction<_Check, _CheckDart>(
+  'trustedClient', // NON-NLS
+);
 final _read = _library
     .lookupFunction<
       Int32 Function(_Handle, Pointer<Uint8>),
       int Function(_Handle, Pointer<Uint8>)
-    >('readPipe');
+    >('readPipe'); // NON-NLS
 final _reply = _library
     .lookupFunction<
       Int32 Function(_Handle, Pointer<Uint8>, Int32),
       int Function(_Handle, Pointer<Uint8>, int)
-    >('replyPipe');
+    >('replyPipe'); // NON-NLS
 final _close = _library
     .lookupFunction<Void Function(_Handle), void Function(_Handle)>(
-      'closePipe',
+      'closePipe', // NON-NLS
     );
 
 const _tick = Duration(milliseconds: 10);

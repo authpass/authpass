@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
 import 'frame.dart';
@@ -26,7 +27,8 @@ import 'windows/main.dart' as windows;
 
 part 'desktop.dart';
 
-bool get _headed => !smoke || Platform.environment['DEMO_HEADED'] == '1';
+bool get _headed =>
+    !smoke || Platform.environment['DEMO_HEADED'] == '1'; // NON-NLS
 
 // The signed Mac launcher changes identity at exec. Check both identities
 // on the same connection, before and after the first frame.
@@ -63,7 +65,7 @@ Future<void> _serve(
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
 }) async {
-  const origin = 'https://login.example.com:8443';
+  const origin = 'https://login.example.com:8443'; // NON-NLS
   // Minted here, not supplied by the launcher. Old signed requests remain
   // unusable even if a later run reuses the same HTTPS port.
   final run = const Uuid().v4();
@@ -71,7 +73,8 @@ Future<void> _serve(
     run,
     origin,
     files,
-    configured: await demoChannel.invokeMethod<bool>('configured') == true,
+    configured:
+        await demoChannel.invokeMethod<bool>('configured') == true, // NON-NLS
   );
   final Stream<DemoConnection> server;
   try {
@@ -80,11 +83,11 @@ Future<void> _serve(
     return;
   }
   demoChannel.setMethodCallHandler((call) async {
-    if (call.method == 'lock') {
+    if (call.method == nonNls('lock')) {
       demo.lock();
     }
   });
-  if (smoke && Platform.environment['DEMO_RESET'] == '1') {
+  if (smoke && Platform.environment[nonNls('DEMO_RESET')] == nonNls('1')) {
     await demo.forget();
   } else {
     await demo.restore();
@@ -96,28 +99,29 @@ Future<void> _serve(
     theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
     home: ListenableBuilder(
       listenable: demo,
-      builder: (_, _) {
+      builder: (context, _) {
+        final loc = AppLocalizations.of(context);
         final request = demo.pending;
         return Scaffold(
           appBar: AppBar(
             title: Text(
               smoke
-                  ? 'AuthPass  ·  Simulated authentication'
-                  : 'AuthPass  ·  Chrome preview',
+                  ? 'AuthPass  ·  Simulated authentication' // NON-NLS
+                  : loc.chromeAutofill,
             ),
             actions: [
               if (demo.profile?.scope.isNotEmpty ?? false) ...[
                 if (!demo.locked) ...[
                   TextButton(
-                    key: smokeKey('lock'),
+                    key: smokeKey('lock'), // NON-NLS
                     onPressed: demo.lock,
-                    child: const Text('Lock Chrome access'),
+                    child: Text(loc.chromeLock),
                   ),
                 ],
                 TextButton(
-                  key: smokeKey('disconnect'),
+                  key: smokeKey('disconnect'), // NON-NLS
                   onPressed: demo.forget,
-                  child: const Text('Disconnect Chrome'),
+                  child: Text(loc.chromeDisconnect),
                 ),
               ],
             ],
@@ -135,7 +139,7 @@ Future<void> _serve(
     unawaited(
       startDriver(demo, closeSample: closeSample, reopenSample: reopenSample),
     );
-    stdout.writeln('ready');
+    stdout.writeln('ready'); // NON-NLS
   }
   try {
     await for (final socket in server) {
@@ -146,6 +150,7 @@ Future<void> _serve(
   }
 }
 
+@NonNls
 Future<void> handle(
   DemoConnection socket,
   Demo demo,
@@ -414,19 +419,25 @@ class _ChooserState extends State<Chooser> {
       final uri = Uri.parse(
         RegExp('^https?://', caseSensitive: false).hasMatch(saved)
             ? saved
-            : 'https://$saved',
+            : 'https://$saved', // NON-NLS
       );
       final label = request.labels[entry.file];
-      urls[entry] = label == null ? uri.authority : '${uri.authority} · $label';
+      urls[entry] = label == null
+          ? uri.authority
+          : '${uri.authority} · $label'; // NON-NLS
       if (matcher.matchUrl(url) == CredentialMatchQuality.host) {
         exact.add(entry);
       } else {
         other.add(entry);
       }
     }
-    final fields = request.step == 'both'
-        ? 'username and password'
-        : request.step;
+    final loc = AppLocalizations.of(context);
+    final question = switch (request.step) {
+      'both' => loc.chromeFillBoth, // NON-NLS
+      'username' => loc.chromeFillUser, // NON-NLS
+      'password' => loc.chromeFillPassword, // NON-NLS
+      _ => throw StateError(request.step),
+    };
     final selected = related;
     Widget row(KdbxEntry entry, {bool confirm = false}) {
       final name = entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!;
@@ -454,42 +465,44 @@ class _ChooserState extends State<Chooser> {
           padding: const EdgeInsets.all(20),
           children: [
             Text(
-              'Fill $fields in Chrome?',
+              question,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             SelectableText(request.origin),
             const SizedBox(height: 16),
             if (request.choice.isCompleted) ...[
-              const Text('Waiting for AuthPass to finish…'),
+              Text(loc.chromeFinishing),
             ] else if (selected == null) ...[
               if (urls.isEmpty) ...[
-                const Text('No matching logins in the selected databases.'),
+                Text(loc.chromeNoLogins),
               ],
               for (final entry in exact) ...[
                 row(entry),
               ],
               if (other.isNotEmpty) ...[
                 const Divider(),
-                Text('Other logins on ${matcher.registrableDomain}'),
+                Text(loc.chromeOtherLogins(matcher.registrableDomain!)),
                 for (final entry in other) ...[
                   row(entry, confirm: true),
                 ],
               ],
             ] else ...[
               Text(
-                'Use ${selected.getString(KdbxKeyCommon.USER_NAME)!.getText()} '
-                'saved for ${urls[selected]} here?',
+                loc.chromeConfirmRelated(
+                  selected.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
+                  urls[selected]!,
+                ),
               ),
               FilledButton(
-                key: smokeKey('once'),
+                key: smokeKey('once'), // NON-NLS
                 onPressed: () => setState(() => request.choose(selected)),
-                child: const Text('Fill once'),
+                child: Text(loc.chromeOnce),
               ),
             ],
             TextButton(
-              key: smokeKey('cancel'),
+              key: smokeKey('cancel'), // NON-NLS
               onPressed: widget.onCancel,
-              child: const Text('Cancel'),
+              child: Text(loc.cancel),
             ),
           ],
         ),

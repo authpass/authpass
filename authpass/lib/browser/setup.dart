@@ -24,22 +24,23 @@ class _SetupState extends State<Setup> {
 
   Future<void> register({required bool remove}) async {
     final result = await demoChannel.invokeMethod<String>(
-      remove ? 'removeHost' : 'registerHost',
+      remove ? 'removeHost' : 'registerHost', // NON-NLS
     );
     if (mounted) {
+      final loc = AppLocalizations.of(context);
       setState(() {
         installation = switch (result) {
-          'installed' =>
-            'Helper registered. Open the AuthPass extension in Chrome.',
-          'removed' => 'Helper registration removed.',
-          'cancelled' => null,
-          _ => AppLocalizations.of(context).chromeRegistrationFailed,
+          'installed' => loc.chromeInstalled, // NON-NLS
+          'removed' => loc.chromeRemoved, // NON-NLS
+          'cancelled' => null, // NON-NLS
+          _ => loc.chromeRegistrationFailed,
         };
       });
     }
   }
 
   Widget settings(Profile profile) {
+    final loc = AppLocalizations.of(context);
     final presence = profile.presence;
     final paired = profile.scope.isNotEmpty;
     return ListenableBuilder(
@@ -52,10 +53,10 @@ class _SetupState extends State<Setup> {
             const SizedBox(height: 12),
             Text(
               smoke
-                  ? 'Simulate authentication before filling in Chrome'
+                  ? 'Simulate authentication before filling in Chrome' // NON-NLS
                   : Platform.isWindows
-                  ? 'Ask for Windows Hello before filling in Chrome'
-                  : 'Ask for Touch ID or Apple Watch before filling in Chrome',
+                  ? loc.chromeAskWindows
+                  : loc.chromeAskMac,
             ),
             const SizedBox(height: 6),
             SegmentedButton<Frequency>(
@@ -64,7 +65,7 @@ class _SetupState extends State<Setup> {
                 for (final option in Frequency.values) ...[
                   ButtonSegment(
                     value: option,
-                    label: Text(option.label, key: smokeKey(option.name)),
+                    label: Text(option.label(loc), key: smokeKey(option.name)),
                   ),
                 ],
               ],
@@ -83,14 +84,14 @@ class _SetupState extends State<Setup> {
                     },
             ),
             if (current == Frequency.never) ...[
-              const Text(neverWarning),
+              Text(loc.chromeNeverWarning),
             ] else ...[
-              const Text(
-                'Between checks, another program controlling this profile could request a fill.',
+              Text(
+                loc.chromeBetweenChecks,
               ),
             ],
             if (presence.failed && paired) ...[
-              const Text('Authentication failed or was cancelled.'),
+              Text(loc.chromeFailed),
             ],
           ],
         );
@@ -112,56 +113,58 @@ class _SetupState extends State<Setup> {
           padding: const EdgeInsets.all(20),
           children: [
             if (demo.fileError) ...[
-              const Text(
-                'Reopen and save your paired databases in AuthPass before unlocking Chrome access.',
+              Text(
+                loc.chromeReopen,
               ),
             ],
             if (demo.storageError) ...[
-              Text('Pairing unavailable', style: title),
+              Text(loc.chromePairingUnavailable, style: title),
               Text(
                 Platform.isWindows
-                    ? 'Check Windows Hello and your saved pairing. Reset the pairing to connect again.'
-                    : 'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.',
+                    ? loc.chromeResetWindows
+                    : loc.chromeResetMac,
               ),
               FilledButton(
-                key: smokeKey('reset'),
+                key: smokeKey('reset'), // NON-NLS
                 onPressed: demo.saving ? null : demo.forget,
-                child: const Text('Reset pairing'),
+                child: Text(loc.chromeReset),
               ),
             ] else if (profile == null && demo.saving) ...[
-              const Text('Disconnecting Chrome…'),
+              Text(loc.chromeDisconnecting),
             ] else if (profile == null) ...[
-              Text('Connect a Chrome profile', style: title),
-              const Text(
-                'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this preview.',
+              Text(loc.chromeConnect, style: title),
+              Text(
+                loc.chromeChoose,
               ),
               if (!demo.configured) ...[
                 Text(
                   Platform.isWindows
-                      ? 'Windows Hello is unavailable. Set it up and restart AuthPass to pair.'
-                      : 'Set up Touch ID or Apple Watch and restart AuthPass to pair.',
+                      ? loc.chromeHelloUnavailable
+                      : loc.chromeTouchUnavailable,
                 ),
               ] else if (demo.available.isEmpty) ...[
-                const Text('Open a database in AuthPass first.'),
+                Text(loc.chromeOpenFirst),
               ],
               const SizedBox(height: 20),
               FilledButton(
-                key: smokeKey('start'),
+                key: smokeKey('start'), // NON-NLS
                 onPressed: demo.available.isEmpty || !demo.configured
                     ? null
                     : demo.start,
-                child: const Text('Pair Chrome'),
+                child: Text(loc.chromePair),
               ),
             ] else if (profile.scope.isNotEmpty && demo.locked) ...[
               _Unlock(demo, profile, key: ValueKey(demo.generation)),
             ] else if (profile.scope.isNotEmpty) ...[
-              Text('Chrome paired', style: title),
+              Text(loc.chromePaired, style: title),
               Text(
-                'Allowed databases · ${profile.scope.map(demo.label).join(', ')}',
+                loc.chromeAllowed(
+                  profile.scope.map(demo.label).join(', '), // NON-NLS
+                ),
               ),
               const SizedBox(height: 16),
-              const Text('Click a login field in Chrome and choose AuthPass.'),
-              const Text('To change access, disconnect and pair again.'),
+              Text(loc.chromeField),
+              Text(loc.chromeChangeScope),
               if (!smoke) ...[
                 SwitchListTile(
                   title: Text(loc.chromeOtherSites),
@@ -175,18 +178,18 @@ class _SetupState extends State<Setup> {
               settings(profile),
             ] else ...[
               if (profile.awaitingStorage) ...[
-                Text('Waiting for Chrome to save the pairing', style: title),
-                const Text('If Chrome cannot save, cancel and try again.'),
+                Text(loc.chromeWaitingForStorage, style: title),
+                Text(loc.chromeStorageHint),
               ] else if (profile.confirmed) ...[
-                Text('Confirm pairing in AuthPass', style: title),
+                Text(loc.chromeConfirmPairing, style: title),
               ] else if (profile.comparing) ...[
-                Text('Do the codes match?', style: title),
+                Text(loc.chromeCompare, style: title),
                 Text(
                   profile.code!,
-                  key: smokeKey('comparison'),
+                  key: smokeKey('comparison'), // NON-NLS
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                const Text('Choose the databases this profile may use.'),
+                Text(loc.chromeSelectDatabases),
                 for (final database in demo.available) ...[
                   CheckboxListTile(
                     dense: true,
@@ -205,24 +208,24 @@ class _SetupState extends State<Setup> {
                 settings(profile),
                 const SizedBox(height: 8),
                 FilledButton(
-                  key: smokeKey('approve'),
+                  key: smokeKey('approve'), // NON-NLS
                   onPressed: !profile.canApprove(selected)
                       ? null
                       : () => profile.approve(selected, frequency),
-                  child: const Text('Codes match · Pair'),
+                  child: Text(loc.chromeCodesMatch),
                 ),
               ] else ...[
                 Text(
-                  'Waiting for Chrome',
-                  key: smokeKey('waiting'),
+                  loc.chromeWaiting,
+                  key: smokeKey('waiting'), // NON-NLS
                   style: title,
                 ),
-                const Text('Click Compare codes in Chrome within 90 seconds.'),
+                Text(loc.chromeCompareHint),
               ],
               TextButton(
-                key: smokeKey('stop'),
+                key: smokeKey('stop'), // NON-NLS
                 onPressed: demo.forget,
-                child: const Text('Cancel'),
+                child: Text(loc.cancel),
               ),
             ],
             if (!smoke &&
@@ -230,9 +233,9 @@ class _SetupState extends State<Setup> {
                 !demo.requestedUnlock &&
                 (profile == null || profile.scope.isNotEmpty)) ...[
               const Divider(height: 32),
-              const Text(
-                'Chrome setup',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Text(
+                loc.chromeSetupTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               Text(
                 Platform.isWindows
@@ -244,12 +247,12 @@ class _SetupState extends State<Setup> {
                 children: [
                   OutlinedButton(
                     onPressed: () => register(remove: false),
-                    child: const Text('Register helper'),
+                    child: Text(loc.chromeRegister),
                   ),
                   if (profile == null) ...[
                     TextButton(
                       onPressed: () => register(remove: true),
-                      child: const Text('Remove registration'),
+                      child: Text(loc.chromeRemove),
                     ),
                   ],
                 ],
@@ -272,6 +275,7 @@ class _Unlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = profile.scope;
+    final loc = AppLocalizations.of(context);
     final presence = profile.presence;
     return ListenableBuilder(
       listenable: presence,
@@ -279,31 +283,28 @@ class _Unlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Chrome access locked',
-            key: smokeKey('locked'),
+            loc.chromeLocked,
+            key: smokeKey('locked'), // NON-NLS
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           Text(
-            'Paired with Chrome · ${scope.map(demo.label).join(', ')}',
+            loc.chromePairedNames(scope.map(demo.label).join(', ')), // NON-NLS
           ),
           if (!demo.available.toSet().containsAll(scope)) ...[
-            const Text(
-              'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill preview. '
-              'If you save changes, request a new fill. If you used the file picker, disconnect and pair again.',
-            ),
+            Text(loc.chromeRecentHint),
           ],
           if (demo.requestedUnlock) ...[
             Text(
-              'Unlock to choose a login for ${demo.unlockSite}',
-              key: smokeKey('requested'),
+              loc.chromeUnlockFor(demo.unlockSite!),
+              key: smokeKey('requested'), // NON-NLS
             ),
           ],
           if (presence.failed) ...[
-            const Text('Authentication failed or was cancelled.'),
+            Text(loc.chromeFailed),
           ],
           const SizedBox(height: 16),
           FilledButton(
-            key: smokeKey('unlock'),
+            key: smokeKey('unlock'), // NON-NLS
             onPressed:
                 demo.opening ||
                     !demo.available.toSet().containsAll(scope) ||
@@ -311,13 +312,13 @@ class _Unlock extends StatelessWidget {
                     !demo.configured
                 ? null
                 : () => unawaited(demo.unlock()),
-            child: Text(demo.opening ? 'Opening databases…' : 'Unlock'),
+            child: Text(demo.opening ? loc.chromeOpening : loc.chromeUnlock),
           ),
           if (demo.requestedUnlock || presence.checking || demo.opening) ...[
             TextButton(
-              key: smokeKey('cancel-unlock'),
+              key: smokeKey('cancel-unlock'), // NON-NLS
               onPressed: demo.lock,
-              child: const Text('Cancel'),
+              child: Text(loc.cancel),
             ),
           ],
         ],

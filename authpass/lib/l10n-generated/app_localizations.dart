@@ -136,6 +136,366 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// Chrome autofill setup in AuthPass preferences for setup title
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome setup'**
+  String get chromeSetupTitle;
+
+  /// Chrome autofill setup in AuthPass preferences for register
+  ///
+  /// In en, this message translates to:
+  /// **'Register helper'**
+  String get chromeRegister;
+
+  /// Chrome autofill setup in AuthPass preferences for remove
+  ///
+  /// In en, this message translates to:
+  /// **'Remove registration'**
+  String get chromeRemove;
+
+  /// Chrome autofill setup in AuthPass preferences for installed
+  ///
+  /// In en, this message translates to:
+  /// **'Helper registered. Open the AuthPass extension in Chrome.'**
+  String get chromeInstalled;
+
+  /// Chrome autofill setup in AuthPass preferences for removed
+  ///
+  /// In en, this message translates to:
+  /// **'Helper registration removed.'**
+  String get chromeRemoved;
+
+  /// Chrome autofill setup in AuthPass preferences for ask windows
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for Windows Hello before filling in Chrome'**
+  String get chromeAskWindows;
+
+  /// Chrome autofill setup in AuthPass preferences for ask mac
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for Touch ID or Apple Watch before filling in Chrome'**
+  String get chromeAskMac;
+
+  /// Chrome autofill setup in AuthPass preferences for between checks
+  ///
+  /// In en, this message translates to:
+  /// **'Between checks, another program controlling this profile could request a fill.'**
+  String get chromeBetweenChecks;
+
+  /// Chrome autofill setup in AuthPass preferences for failed
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed or was cancelled.'**
+  String get chromeFailed;
+
+  /// Chrome autofill setup in AuthPass preferences for reopen
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen and save your paired databases in AuthPass before unlocking Chrome access.'**
+  String get chromeReopen;
+
+  /// Chrome autofill setup in AuthPass preferences for pairing unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing unavailable'**
+  String get chromePairingUnavailable;
+
+  /// Chrome autofill setup in AuthPass preferences for reset windows
+  ///
+  /// In en, this message translates to:
+  /// **'Check Windows Hello and your saved pairing. Reset the pairing to connect again.'**
+  String get chromeResetWindows;
+
+  /// Chrome autofill setup in AuthPass preferences for reset mac
+  ///
+  /// In en, this message translates to:
+  /// **'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.'**
+  String get chromeResetMac;
+
+  /// Chrome autofill setup in AuthPass preferences for reset
+  ///
+  /// In en, this message translates to:
+  /// **'Reset pairing'**
+  String get chromeReset;
+
+  /// Chrome autofill setup in AuthPass preferences for disconnecting
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnecting Chrome…'**
+  String get chromeDisconnecting;
+
+  /// Chrome autofill setup in AuthPass preferences for connect
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a Chrome profile'**
+  String get chromeConnect;
+
+  /// Chrome autofill setup in AuthPass preferences for choose
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.'**
+  String get chromeChoose;
+
+  /// Chrome autofill setup in AuthPass preferences for hello unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello is unavailable. Set it up and restart AuthPass to pair.'**
+  String get chromeHelloUnavailable;
+
+  /// Chrome autofill setup in AuthPass preferences for touch unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Set up Touch ID or Apple Watch and restart AuthPass to pair.'**
+  String get chromeTouchUnavailable;
+
+  /// Chrome autofill setup in AuthPass preferences for open first
+  ///
+  /// In en, this message translates to:
+  /// **'Open a database in AuthPass first.'**
+  String get chromeOpenFirst;
+
+  /// Chrome autofill setup in AuthPass preferences for pair
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Chrome'**
+  String get chromePair;
+
+  /// Chrome autofill setup in AuthPass preferences for paired
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome paired'**
+  String get chromePaired;
+
+  /// Chrome autofill setup in AuthPass preferences for field
+  ///
+  /// In en, this message translates to:
+  /// **'On the sample page, click AuthPass in an empty login field.'**
+  String get chromeField;
+
+  /// Chrome autofill setup in AuthPass preferences for change scope
+  ///
+  /// In en, this message translates to:
+  /// **'To change access, disconnect and pair again.'**
+  String get chromeChangeScope;
+
+  /// Chrome autofill setup in AuthPass preferences for waiting for storage
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Chrome to save the pairing'**
+  String get chromeWaitingForStorage;
+
+  /// Chrome autofill setup in AuthPass preferences for storage hint
+  ///
+  /// In en, this message translates to:
+  /// **'If Chrome cannot save, cancel and try again.'**
+  String get chromeStorageHint;
+
+  /// Chrome autofill setup in AuthPass preferences for confirm pairing
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm pairing in AuthPass'**
+  String get chromeConfirmPairing;
+
+  /// Chrome autofill setup in AuthPass preferences for compare
+  ///
+  /// In en, this message translates to:
+  /// **'Do the codes match?'**
+  String get chromeCompare;
+
+  /// Chrome autofill setup in AuthPass preferences for select databases
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the databases this profile may use.'**
+  String get chromeSelectDatabases;
+
+  /// Chrome autofill setup in AuthPass preferences for codes match
+  ///
+  /// In en, this message translates to:
+  /// **'Codes match · Pair'**
+  String get chromeCodesMatch;
+
+  /// Chrome autofill setup in AuthPass preferences for waiting
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Chrome'**
+  String get chromeWaiting;
+
+  /// Chrome autofill setup in AuthPass preferences for compare hint
+  ///
+  /// In en, this message translates to:
+  /// **'Click Compare codes in Chrome within 90 seconds.'**
+  String get chromeCompareHint;
+
+  /// Chrome autofill setup in AuthPass preferences for locked
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome access locked'**
+  String get chromeLocked;
+
+  /// Chrome autofill setup in AuthPass preferences for opening
+  ///
+  /// In en, this message translates to:
+  /// **'Opening databases…'**
+  String get chromeOpening;
+
+  /// Chrome autofill setup in AuthPass preferences for unlock
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get chromeUnlock;
+
+  /// Chrome account chooser after a site requests a login for lock
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Chrome access'**
+  String get chromeLock;
+
+  /// Chrome account chooser after a site requests a login for disconnect
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect Chrome'**
+  String get chromeDisconnect;
+
+  /// Chrome account chooser after a site requests a login for finishing
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for AuthPass to finish…'**
+  String get chromeFinishing;
+
+  /// Chrome account chooser after a site requests a login for no logins
+  ///
+  /// In en, this message translates to:
+  /// **'No matching logins in the selected databases.'**
+  String get chromeNoLogins;
+
+  /// Chrome account chooser after a site requests a login for once
+  ///
+  /// In en, this message translates to:
+  /// **'Fill once'**
+  String get chromeOnce;
+
+  /// Device verification for a Chrome fill for every
+  ///
+  /// In en, this message translates to:
+  /// **'Before every fill'**
+  String get chromeEvery;
+
+  /// Device verification for a Chrome fill for recent
+  ///
+  /// In en, this message translates to:
+  /// **'After 15 minutes'**
+  String get chromeRecent;
+
+  /// Device verification for a Chrome fill for never
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get chromeNever;
+
+  /// Device verification for a Chrome fill for never warning
+  ///
+  /// In en, this message translates to:
+  /// **'Any program running as you could then read passwords from the databases this browser may fill from.'**
+  String get chromeNeverWarning;
+
+  /// Device verification for a Chrome fill for unlock reason
+  ///
+  /// In en, this message translates to:
+  /// **'unlock access to the paired databases for Chrome'**
+  String get chromeUnlockReason;
+
+  /// Device verification for a Chrome fill for database
+  ///
+  /// In en, this message translates to:
+  /// **'Database'**
+  String get chromeDatabase;
+
+  /// Chrome autofill setup in AuthPass preferences for allowed
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed databases · {names}'**
+  String chromeAllowed(String names);
+
+  /// Chrome autofill setup in AuthPass preferences for paired names
+  ///
+  /// In en, this message translates to:
+  /// **'Paired with Chrome · {names}'**
+  String chromePairedNames(String names);
+
+  /// Chrome autofill setup in AuthPass preferences for unlock for
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock to choose a login for {origin}'**
+  String chromeUnlockFor(String origin);
+
+  /// Chrome autofill setup in AuthPass preferences for recent hint
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.'**
+  String get chromeRecentHint;
+
+  /// Chrome account chooser after a site requests a login for fill both
+  ///
+  /// In en, this message translates to:
+  /// **'Fill username and password in Chrome?'**
+  String get chromeFillBoth;
+
+  /// Chrome account chooser after a site requests a login for fill user
+  ///
+  /// In en, this message translates to:
+  /// **'Fill username in Chrome?'**
+  String get chromeFillUser;
+
+  /// Chrome account chooser after a site requests a login for fill password
+  ///
+  /// In en, this message translates to:
+  /// **'Fill password in Chrome?'**
+  String get chromeFillPassword;
+
+  /// Chrome account chooser after a site requests a login for other logins
+  ///
+  /// In en, this message translates to:
+  /// **'Other logins on {domain}'**
+  String chromeOtherLogins(String domain);
+
+  /// Chrome account chooser after a site requests a login for confirm related
+  ///
+  /// In en, this message translates to:
+  /// **'Use {username} saved for {site} here?'**
+  String chromeConfirmRelated(String username, String site);
+
+  /// Device verification for a Chrome fill for pair reason
+  ///
+  /// In en, this message translates to:
+  /// **'pair Chrome with {names}. Ask before filling: {frequency}.'**
+  String chromePairReason(String names, String frequency);
+
+  /// Device verification for a Chrome fill for turn off reason
+  ///
+  /// In en, this message translates to:
+  /// **'turn off authentication for Chrome fills. {warning}'**
+  String chromeTurnOffReason(String warning);
+
+  /// Device verification for a Chrome fill for reduce reason
+  ///
+  /// In en, this message translates to:
+  /// **'reduce authentication for Chrome to “{frequency}”'**
+  String chromeReduceReason(String frequency);
+
+  /// Device verification for a Chrome fill for fill reason
+  ///
+  /// In en, this message translates to:
+  /// **'fill a login on {origin}'**
+  String chromeFillReason(String origin);
+
+  /// Paired database label with a short local identifier for closed
+  ///
+  /// In en, this message translates to:
+  /// **'Closed database · {id}'**
+  String chromeClosed(String id);
+
   /// Session-only opt-in for the paired Chrome profile
   ///
   /// In en, this message translates to:

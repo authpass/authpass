@@ -27,6 +27,14 @@ function inspectLogin() {
     (token(f, 'username') || token(f, 'email')));
   if (passwords.length > 1 || users.length > 1 || !(passwords.length || users.length)) return false;
   const [password] = passwords;
+  // A masked field can be a checkout security code. Reject conflicting
+  // purposes even if the form has a separate, valid email field.
+  if (password) {
+    const purpose = password.getAttribute('autocomplete')?.trim() || '';
+    if (purpose && !/^(?:on|off|(?:section-\S+\s+)?current-password(?:\s+webauthn)?)$/i.test(purpose)) {
+      return false;
+    }
+  }
   let [username] = users;
   if (!username && password?.form) {
     const candidates = inputs.filter(field => field.form === password.form &&

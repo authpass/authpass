@@ -458,15 +458,22 @@ void main() {
     'other HTTPS sites require explicit session access and exact ports',
     () async {
       final profile = await pair(Database.personal);
-      Future<String?> authorize(String site, {String step = 'both'}) =>
+      var serial = 0;
+      Future<String?> authorize(String site, {String step = 'both', int? id}) =>
           profile.authorize(
-            jsonEncode({...request, 'origin': site, 'step': step}),
+            jsonEncode({
+              ...request,
+              'origin': site,
+              'step': step,
+              'nonce': (id ?? ++serial).toString().padLeft(36, '0'),
+            }),
             'valid',
             allowSite: demo.allowsSite,
           );
       const site = 'https://accounts.example.com:8443';
-      expect(await authorize(site), isNull);
+      expect(await authorize(site, id: 0), isNull);
       demo.setOtherSites(true);
+      expect(await authorize(site, id: 0), isNull);
       expect(await authorize(site, step: 'status'), isNull);
       for (final invalid in [
         'http://example.com',
@@ -505,7 +512,10 @@ void main() {
     for (final change in [
       {'run': 'stale'},
       {'app': 'stale'},
-      {'origin': 'https://other.example.com'},
+      {
+        'origin': 'https://other.example.com',
+        'nonce': '11111111-2222-4333-8444-666666666666',
+      },
       {'step': 'pair'},
       {'database': 'work'},
       {'nonce': ''},

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
 import 'database.dart';
@@ -47,6 +48,7 @@ class Profile {
     ));
   }
 
+  @NonNls
   Future<String?> offer(Map<String, dynamic> data) async {
     if (app != null ||
         data.length != 3 ||
@@ -66,6 +68,7 @@ class Profile {
 
   // Only process a nonce once. The signature covers the exact serialized
   // request, also used as associated data for its encrypted reply.
+  @NonNls
   Future<String?> authorize(
     String body,
     String signature, {
@@ -96,8 +99,7 @@ class Profile {
     if (site is! String ||
         (site != origin &&
             (scope.isEmpty ||
-                !const ['both', 'username', 'password'].contains(step) ||
-                allowSite?.call(site) != true))) {
+                !const ['both', 'username', 'password'].contains(step)))) {
       return null;
     }
     final nonce = data['nonce'];
@@ -120,10 +122,16 @@ class Profile {
     ].contains(step)) {
       return null;
     }
+    // A verified request denied by the current site preference must not
+    // become usable if the person later enables other sites.
     _used.add(nonce);
+    if (site != origin && allowSite?.call(site) != true) {
+      return null;
+    }
     return step as String;
   }
 
+  @NonNls
   Future<String?> seal(String body, Map<String, Object> reply) =>
       demoChannel.invokeMethod<String>('seal', {
         'app': app,
@@ -139,6 +147,7 @@ class Profile {
     ],
   ];
 
+  @NonNls
   Future<bool> save(
     String method,
     Set<Database> databases,
@@ -235,6 +244,7 @@ class Demo extends ChangeNotifier {
   Completer<bool>? _unlock;
   bool get requestedUnlock => _unlock != null;
 
+  @NonNls
   Future<void> restore() async {
     try {
       final saved = await demoChannel.invokeMapMethod<String, String>(
@@ -427,6 +437,7 @@ class Demo extends ChangeNotifier {
     return true;
   }
 
+  @NonNls
   Future<void> changeFrequency(Frequency next) async {
     final current = profile;
     if (current == null || locked || saving || busy) {
@@ -470,6 +481,7 @@ class Demo extends ChangeNotifier {
     notifyListeners();
   }
 
+  @NonNls
   Future<String?> confirm(Profile attempt) async {
     if (profile != attempt || attempt.code == null || attempt.comparing) {
       return null;
@@ -483,7 +495,7 @@ class Demo extends ChangeNotifier {
     if (!available.toSet().containsAll(selected.scope)) {
       return null;
     }
-    final databases = selected.scope.map(label).join(' and ');
+    final databases = selected.scope.map(label).join(', ');
     if (!await attempt.presence.pair(selected.frequency, databases) ||
         profile != attempt) {
       return null;
@@ -498,6 +510,7 @@ class Demo extends ChangeNotifier {
     return attempt._challenge;
   }
 
+  @NonNls
   Future<bool> activate(Profile attempt) async {
     if (profile != attempt || !attempt._used.contains(attempt._challenge)) {
       return false;
@@ -527,6 +540,7 @@ class Demo extends ChangeNotifier {
           ) !=
           null;
 
+  @NonNls
   Future<void> forget() async {
     _otherSites = false;
     _timeout?.cancel();

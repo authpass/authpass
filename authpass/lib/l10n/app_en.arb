@@ -1,5 +1,301 @@
 {
   "@@locale": "en",
+  "chromeSetupTitle": "Chrome setup",
+  "@chromeSetupTitle": {
+    "description": "Chrome autofill setup in AuthPass preferences for setup title"
+  },
+  "chromeRegister": "Register helper",
+  "@chromeRegister": {
+    "description": "Chrome autofill setup in AuthPass preferences for register"
+  },
+  "chromeRemove": "Remove registration",
+  "@chromeRemove": {
+    "description": "Chrome autofill setup in AuthPass preferences for remove"
+  },
+  "chromeInstalled": "Helper registered. Open the AuthPass extension in Chrome.",
+  "@chromeInstalled": {
+    "description": "Chrome autofill setup in AuthPass preferences for installed"
+  },
+  "chromeRemoved": "Helper registration removed.",
+  "@chromeRemoved": {
+    "description": "Chrome autofill setup in AuthPass preferences for removed"
+  },
+  "chromeAskWindows": "Ask for Windows Hello before filling in Chrome",
+  "@chromeAskWindows": {
+    "description": "Chrome autofill setup in AuthPass preferences for ask windows"
+  },
+  "chromeAskMac": "Ask for Touch ID or Apple Watch before filling in Chrome",
+  "@chromeAskMac": {
+    "description": "Chrome autofill setup in AuthPass preferences for ask mac"
+  },
+  "chromeBetweenChecks": "Between checks, another program controlling this profile could request a fill.",
+  "@chromeBetweenChecks": {
+    "description": "Chrome autofill setup in AuthPass preferences for between checks"
+  },
+  "chromeFailed": "Authentication failed or was cancelled.",
+  "@chromeFailed": {
+    "description": "Chrome autofill setup in AuthPass preferences for failed"
+  },
+  "chromeReopen": "Reopen and save your paired databases in AuthPass before unlocking Chrome access.",
+  "@chromeReopen": {
+    "description": "Chrome autofill setup in AuthPass preferences for reopen"
+  },
+  "chromePairingUnavailable": "Pairing unavailable",
+  "@chromePairingUnavailable": {
+    "description": "Chrome autofill setup in AuthPass preferences for pairing unavailable"
+  },
+  "chromeResetWindows": "Check Windows Hello and your saved pairing. Reset the pairing to connect again.",
+  "@chromeResetWindows": {
+    "description": "Chrome autofill setup in AuthPass preferences for reset windows"
+  },
+  "chromeResetMac": "Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.",
+  "@chromeResetMac": {
+    "description": "Chrome autofill setup in AuthPass preferences for reset mac"
+  },
+  "chromeReset": "Reset pairing",
+  "@chromeReset": {
+    "description": "Chrome autofill setup in AuthPass preferences for reset"
+  },
+  "chromeDisconnecting": "Disconnecting Chrome…",
+  "@chromeDisconnecting": {
+    "description": "Chrome autofill setup in AuthPass preferences for disconnecting"
+  },
+  "chromeConnect": "Connect a Chrome profile",
+  "@chromeConnect": {
+    "description": "Chrome autofill setup in AuthPass preferences for connect"
+  },
+  "chromeChoose": "Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.",
+  "@chromeChoose": {
+    "description": "Chrome autofill setup in AuthPass preferences for choose"
+  },
+  "chromeHelloUnavailable": "Windows Hello is unavailable. Set it up and restart AuthPass to pair.",
+  "@chromeHelloUnavailable": {
+    "description": "Chrome autofill setup in AuthPass preferences for hello unavailable"
+  },
+  "chromeTouchUnavailable": "Set up Touch ID or Apple Watch and restart AuthPass to pair.",
+  "@chromeTouchUnavailable": {
+    "description": "Chrome autofill setup in AuthPass preferences for touch unavailable"
+  },
+  "chromeOpenFirst": "Open a database in AuthPass first.",
+  "@chromeOpenFirst": {
+    "description": "Chrome autofill setup in AuthPass preferences for open first"
+  },
+  "chromePair": "Pair Chrome",
+  "@chromePair": {
+    "description": "Chrome autofill setup in AuthPass preferences for pair"
+  },
+  "chromePaired": "Chrome paired",
+  "@chromePaired": {
+    "description": "Chrome autofill setup in AuthPass preferences for paired"
+  },
+  "chromeField": "On the sample page, click AuthPass in an empty login field.",
+  "@chromeField": {
+    "description": "Chrome autofill setup in AuthPass preferences for field"
+  },
+  "chromeChangeScope": "To change access, disconnect and pair again.",
+  "@chromeChangeScope": {
+    "description": "Chrome autofill setup in AuthPass preferences for change scope"
+  },
+  "chromeWaitingForStorage": "Waiting for Chrome to save the pairing",
+  "@chromeWaitingForStorage": {
+    "description": "Chrome autofill setup in AuthPass preferences for waiting for storage"
+  },
+  "chromeStorageHint": "If Chrome cannot save, cancel and try again.",
+  "@chromeStorageHint": {
+    "description": "Chrome autofill setup in AuthPass preferences for storage hint"
+  },
+  "chromeConfirmPairing": "Confirm pairing in AuthPass",
+  "@chromeConfirmPairing": {
+    "description": "Chrome autofill setup in AuthPass preferences for confirm pairing"
+  },
+  "chromeCompare": "Do the codes match?",
+  "@chromeCompare": {
+    "description": "Chrome autofill setup in AuthPass preferences for compare"
+  },
+  "chromeSelectDatabases": "Choose the databases this profile may use.",
+  "@chromeSelectDatabases": {
+    "description": "Chrome autofill setup in AuthPass preferences for select databases"
+  },
+  "chromeCodesMatch": "Codes match · Pair",
+  "@chromeCodesMatch": {
+    "description": "Chrome autofill setup in AuthPass preferences for codes match"
+  },
+  "chromeWaiting": "Waiting for Chrome",
+  "@chromeWaiting": {
+    "description": "Chrome autofill setup in AuthPass preferences for waiting"
+  },
+  "chromeCompareHint": "Click Compare codes in Chrome within 90 seconds.",
+  "@chromeCompareHint": {
+    "description": "Chrome autofill setup in AuthPass preferences for compare hint"
+  },
+  "chromeLocked": "Chrome access locked",
+  "@chromeLocked": {
+    "description": "Chrome autofill setup in AuthPass preferences for locked"
+  },
+  "chromeOpening": "Opening databases…",
+  "@chromeOpening": {
+    "description": "Chrome autofill setup in AuthPass preferences for opening"
+  },
+  "chromeUnlock": "Unlock",
+  "@chromeUnlock": {
+    "description": "Chrome autofill setup in AuthPass preferences for unlock"
+  },
+  "chromeLock": "Lock Chrome access",
+  "@chromeLock": {
+    "description": "Chrome account chooser after a site requests a login for lock"
+  },
+  "chromeDisconnect": "Disconnect Chrome",
+  "@chromeDisconnect": {
+    "description": "Chrome account chooser after a site requests a login for disconnect"
+  },
+  "chromeFinishing": "Waiting for AuthPass to finish…",
+  "@chromeFinishing": {
+    "description": "Chrome account chooser after a site requests a login for finishing"
+  },
+  "chromeNoLogins": "No matching logins in the selected databases.",
+  "@chromeNoLogins": {
+    "description": "Chrome account chooser after a site requests a login for no logins"
+  },
+  "chromeOnce": "Fill once",
+  "@chromeOnce": {
+    "description": "Chrome account chooser after a site requests a login for once"
+  },
+  "chromeEvery": "Before every fill",
+  "@chromeEvery": {
+    "description": "Device verification for a Chrome fill for every"
+  },
+  "chromeRecent": "After 15 minutes",
+  "@chromeRecent": {
+    "description": "Device verification for a Chrome fill for recent"
+  },
+  "chromeNever": "Never",
+  "@chromeNever": {
+    "description": "Device verification for a Chrome fill for never"
+  },
+  "chromeNeverWarning": "Any program running as you could then read passwords from the databases this browser may fill from.",
+  "@chromeNeverWarning": {
+    "description": "Device verification for a Chrome fill for never warning"
+  },
+  "chromeUnlockReason": "unlock access to the paired databases for Chrome",
+  "@chromeUnlockReason": {
+    "description": "Device verification for a Chrome fill for unlock reason"
+  },
+  "chromeDatabase": "Database",
+  "@chromeDatabase": {
+    "description": "Device verification for a Chrome fill for database"
+  },
+  "chromeAllowed": "Allowed databases · {names}",
+  "@chromeAllowed": {
+    "description": "Chrome autofill setup in AuthPass preferences for allowed",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chromePairedNames": "Paired with Chrome · {names}",
+  "@chromePairedNames": {
+    "description": "Chrome autofill setup in AuthPass preferences for paired names",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeUnlockFor": "Unlock to choose a login for {origin}",
+  "@chromeUnlockFor": {
+    "description": "Chrome autofill setup in AuthPass preferences for unlock for",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeRecentHint": "Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.",
+  "@chromeRecentHint": {
+    "description": "Chrome autofill setup in AuthPass preferences for recent hint"
+  },
+  "chromeFillBoth": "Fill username and password in Chrome?",
+  "@chromeFillBoth": {
+    "description": "Chrome account chooser after a site requests a login for fill both"
+  },
+  "chromeFillUser": "Fill username in Chrome?",
+  "@chromeFillUser": {
+    "description": "Chrome account chooser after a site requests a login for fill user"
+  },
+  "chromeFillPassword": "Fill password in Chrome?",
+  "@chromeFillPassword": {
+    "description": "Chrome account chooser after a site requests a login for fill password"
+  },
+  "chromeOtherLogins": "Other logins on {domain}",
+  "@chromeOtherLogins": {
+    "description": "Chrome account chooser after a site requests a login for other logins",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeConfirmRelated": "Use {username} saved for {site} here?",
+  "@chromeConfirmRelated": {
+    "description": "Chrome account chooser after a site requests a login for confirm related",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "chromePairReason": "pair Chrome with {names}. Ask before filling: {frequency}.",
+  "@chromePairReason": {
+    "description": "Device verification for a Chrome fill for pair reason",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "frequency": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeTurnOffReason": "turn off authentication for Chrome fills. {warning}",
+  "@chromeTurnOffReason": {
+    "description": "Device verification for a Chrome fill for turn off reason",
+    "placeholders": {
+      "warning": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeReduceReason": "reduce authentication for Chrome to “{frequency}”",
+  "@chromeReduceReason": {
+    "description": "Device verification for a Chrome fill for reduce reason",
+    "placeholders": {
+      "frequency": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeFillReason": "fill a login on {origin}",
+  "@chromeFillReason": {
+    "description": "Device verification for a Chrome fill for fill reason",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeClosed": "Closed database · {id}",
+  "@chromeClosed": {
+    "description": "Paired database label with a short local identifier for closed",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "chromeOtherSites": "Allow other HTTPS sites until AuthPass quits",
   "@chromeOtherSites": {
     "description": "Session-only opt-in for the paired Chrome profile"

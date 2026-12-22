@@ -491,7 +491,14 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await begin('/', edit);
     await empty();
   }
-  console.log('Rejected unsafe and ambiguous forms');
+  for (const purpose of ['cc-csc', 'cc-number', 'section-checkout cc-csc', 'tel']) {
+    await begin('/password', 'form.elements[0].setAttribute("autocomplete", ' +
+      JSON.stringify(purpose) + ')');
+    await empty();
+  }
+  await begin('/', 'form.elements[1].autocomplete = "cc-csc"');
+  await empty();
+  console.log('Rejected unsafe and ambiguous forms and masked checkout fields');
 
   // Property assignment need not queue a mutation or an input event.
   await begin('/', 'form.elements[0].removeAttribute("autocomplete"); form.elements[0].name = "login"');

@@ -4,12 +4,13 @@ import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/services.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'security.dart';
 
 class WindowsChannel extends MethodChannel {
   WindowsChannel(this.store, {required this.simulated})
-    : super('authpass/chrome-demo/windows');
+    : super('authpass/chrome-demo/windows'); // NON-NLS
 
   final PairingStore store;
   final bool simulated;
@@ -30,14 +31,15 @@ class WindowsChannel extends MethodChannel {
     return await _call(method, arguments as Object?) as T?;
   }
 
+  @NonNls
   Future<Object?> _call(String method, Object? args) async {
     switch (method) {
       case 'smoke':
         return simulated;
       case 'registerHost':
-        return registerHost(0) == 1 ? 'installed' : 'failed'; // NON-NLS
+        return registerHost(0) == 1 ? 'installed' : 'failed';
       case 'removeHost':
-        return registerHost(1) == 1 ? 'removed' : 'failed'; // NON-NLS
+        return registerHost(1) == 1 ? 'removed' : 'failed';
       case 'configured':
         return simulated || await hello(0) == 1;
       case 'restore':
@@ -139,6 +141,7 @@ class WindowsChannel extends MethodChannel {
     }
   }
 
+  @NonNls
   Map<String, String> _restore() {
     final record = store.read();
     if (record == null) {
@@ -163,6 +166,7 @@ class WindowsChannel extends MethodChannel {
     return grant;
   }
 
+  @NonNls
   Future<Map<String, String>> _offer(Map<String, String> data) async {
     final generation = _generation;
     final signing = base64Decode(data['signing']!);
@@ -196,7 +200,9 @@ class WindowsChannel extends MethodChannel {
           info: utf8.encode(label),
         );
     final replies = await (await derive('replies')).extract();
-    final comparison = await (await derive('compare')).extractBytes();
+    final comparison = await (await derive(
+      'compare',
+    )).extractBytes();
     if (generation != _generation || _app != null) {
       throw const FormatException();
     }

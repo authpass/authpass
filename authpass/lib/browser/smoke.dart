@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'pairing.dart';
 import 'presence.dart';
@@ -26,6 +27,7 @@ Future<RenderBox> _rendered(String name) async {
   exit(2);
 }
 
+@NonNls
 Future<void> startDriver(
   Demo demo, {
   Future<void> Function()? closeSample,
@@ -47,7 +49,10 @@ Future<void> startDriver(
       continue;
     }
     if (command.startsWith('simulate ')) {
-      await demoChannel.invokeMethod<void>('simulate', command.substring(9));
+      await demoChannel.invokeMethod<void>(
+        'simulate',
+        command.substring(9),
+      );
       stdout.writeln('simulated');
       continue;
     }
