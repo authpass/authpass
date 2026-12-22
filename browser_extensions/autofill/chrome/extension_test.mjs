@@ -4,11 +4,12 @@ import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/pro
 import { join } from 'node:path';
 import test from 'node:test';
 import { Script, runInNewContext } from 'node:vm';
-import { extensionId, readManifest } from './extension_key.mjs';
+import { extensionId, readManifest, storeId } from './extension_key.mjs';
+import { release } from './release.mjs';
 
 const expected = [
   'button.js', 'fields.js', 'icon128.png', 'icon16.png', 'icon32.png', 'icon48.png',
-  'manifest.json', 'pair.css', 'pair.html', 'pair.js', 'profile.js', 'site.js', 'worker.js',
+  'manifest.json', 'pair.css', 'pair.html', 'pair.js', 'profile.js', 'site.js', readManifest().background.service_worker,
 ];
 
 test('interactive builds pin the Store origin and isolate simulated authentication', async t => {
@@ -25,7 +26,7 @@ test('interactive builds pin the Store origin and isolate simulated authenticati
     assert.equal(manifest.key, key.toString('base64'));
     assert.equal(origin, 'chrome-extension://' + extensionId(key) + '/');
     assert.deepEqual(manifest.host_permissions, ['https://login.example.com/*']);
-    assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging']);
+    assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging', 'activeTab', 'scripting']);
     const files = await readdir(directory);
     assert.deepEqual(files.sort(), expected);
     return origin;
@@ -54,7 +55,70 @@ test('a different key stops the build before it can configure the native host', 
   assert.deepEqual((await readdir(root)).sort(), ['extension_key.mjs', 'manifest.json']);
 });
 
-test('store archive is reproducible and contains only the preview client', async t => {
+test('release verifies the ZIP and only submits a confirmed upload of this version', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'release-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { version } = readManifest();
+  const name = execFileSync(process.execPath, [join(import.meta.dirname, 'package.mjs'), root],
+    { encoding: 'utf8' }).trim();
+  const path = join(root, name);
+  const bytes = await readFile(path);
+  const env = { CWS_PUBLISHER_ID: 'publisher', CWS_ACCESS_TOKEN: 'synthetic' };
+  const item = { itemId: storeId, name: 'publishers/publisher/items/' + storeId };
+  const base = 'https://chromewebstore.googleapis.com/';
+  const calls = [];
+  let status = {};
+  let upload = { uploadState: 'SUCCEEDED', crxVersion: version };
+  async function send(url, options) {
+    calls.push(url);
+    assert.equal(options.headers.Authorization, 'Bearer synthetic');
+    assert.equal(options.redirect, 'error');
+    if (url === base + 'v2/' + item.name + ':fetchStatus') {
+      assert.equal(options.method, 'GET');
+      return Response.json({ ...item, ...status });
+    }
+    assert.equal(options.method, 'POST');
+    if (url === base + 'upload/v2/' + item.name + ':upload?uploadType=media') {
+      assert.equal(options.headers['Content-Type'], 'application/zip');
+      assert.deepEqual(options.body, bytes);
+      return Response.json({ ...item, ...upload });
+    }
+    assert.equal(url, base + 'v2/' + item.name + ':publish');
+    assert.deepEqual(JSON.parse(options.body), { publishType: 'DEFAULT_PUBLISH' });
+    return Response.json({ ...item, state: 'PENDING_REVIEW' });
+  }
+  const run = (...args) => release(args, env, send);
+  const publish = () => run('publish', path, '--confirm-publish', version);
+  assert.equal((await run('check', path)).version, version);
+  await assert.rejects(run('draft', ''), /Usage/);
+  await assert.rejects(run('publish', '', '--confirm-publish', version), /Usage/);
+  await assert.rejects(run('publish', path), /Usage/);
+  await assert.rejects(run('publish', path, '--confirm-publish', 'wrong'), /Usage/);
+  await assert.rejects(release(['status'], {}, send), /CWS_PUBLISHER_ID/);
+  assert.equal(calls.length, 0);
+  assert.equal((await run('status')).storeId, storeId);
+  assert.equal((await run('draft', path)).draft, true);
+  assert.equal(calls.length, 3);
+  assert.equal((await publish()).state, 'PENDING_REVIEW');
+  assert.equal(calls.length, 6);
+  calls.length = 0;
+  status = { submittedItemRevisionStatus: { state: 'STAGED' } };
+  await assert.rejects(publish(), /pending/);
+  assert.equal(calls.length, 1);
+  status = {};
+  for (upload of [
+    { uploadState: 'IN_PROGRESS' },
+    { uploadState: 'SUCCEEDED', crxVersion: 'wrong' },
+    { uploadState: 'SUCCEEDED', crxVersion: version, itemId: 'different' },
+  ]) await assert.rejects(publish(), /No submission|Unexpected Web Store item/);
+  assert(!calls.some(url => url.endsWith(':publish')));
+  const before = calls.length;
+  await writeFile(path, 'modified');
+  await assert.rejects(publish(), /ZIP differs/);
+  assert.equal(calls.length, before);
+});
+
+test('store archive is reproducible and contains only the beta client', async t => {
   const root = await mkdtemp(join(process.argv[2], 'store-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const manifest = readManifest();
@@ -96,6 +160,50 @@ test('store archive is reproducible and contains only the preview client', async
   }
   assert(read('button.js').includes(read('icon32.png').toString('base64')));
   assert(read('site.js').includes("DEMO_ORIGIN = 'https://login.example.com:8443'"));
+});
+
+test('only a user action can inject into an eligible HTTPS document', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
+  const injections = [];
+  const event = { addListener() {} };
+  const url = 'https://login.example.com:8444/path?test=true';
+  const tab = { id: 8, active: true, url, status: 'complete' };
+  const chrome = {
+    action: { onClicked: event, setBadgeText: async () => {}, setTitle: async () => {} },
+    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event },
+    runtime: { onConnect: event, getManifest: () => ({ action: {} }) },
+    webNavigation: {
+      onBeforeNavigate: event,
+      getFrame: async () => ({ documentId: 'original', documentLifecycle: 'active', url }),
+    },
+    scripting: {
+      async executeScript(args) {
+        injections.push(args);
+        return [{ result: false }];
+      },
+    },
+  };
+  const { siteFor, start } = runInNewContext(source + '\n({siteFor, start})', {
+    chrome, URL, importScripts() {}, setTimeout, clearTimeout,
+  });
+  assert.equal(siteFor(tab), 'https://login.example.com:8444');
+  for (const change of [
+    { active: false }, { incognito: true }, { pendingUrl: url }, { status: 'loading' },
+    ...['http://example.com', 'https://user@example.com', 'https://127.0.0.1',
+      'https://localhost', 'https://xn--bad.com', 'chrome://extensions', 'data:text/plain,x']
+      .map(url => ({ url })),
+  ]) {
+    await start({ ...tab, ...change });
+  }
+  assert.equal(injections.length, 0);
+  await start(tab);
+  assert.equal(injections.length, 2);
+  for (const { target } of injections) {
+    assert.equal(target.tabId, tab.id);
+    assert.deepEqual([...target.documentIds], ['original']);
+  }
+  assert.deepEqual([...injections[0].files], ['fields.js']);
+  assert.equal(injections[1].args[0], url);
 });
 
 test('accept v1 discovery and fail closed on incompatible or malformed hosts', async () => {

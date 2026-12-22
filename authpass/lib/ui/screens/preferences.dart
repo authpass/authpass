@@ -2,6 +2,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/settings.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
@@ -216,6 +217,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
     );
     return Column(
       children: <Widget>[
+        const ChromeSettingsTile(),
         if (AndroidPopupSession.isLauncher) ...[
           const AndroidAutofillSettings(),
           const AndroidTimeouts(),

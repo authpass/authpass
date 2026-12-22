@@ -6,44 +6,52 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import '../frame.dart';
-import '../main.dart' show DemoConnection, startDemo;
+import '../main.dart' show DemoConnection;
+import '../pairing.dart';
 import '../presence.dart';
+import '../smoke.dart' show smoke;
 import 'channel.dart';
 import 'security.dart';
 
-const _smoke = bool.fromEnvironment('WINDOWS_SMOKE');
-
 int _epoch = 0;
 
-Future<void> main() async {
+Future<void> initialize() async {
   if (!Platform.isWindows || startMonitor() != 1) {
-    exit(64);
+    throw const FormatException();
   }
   for (var i = 0; i < 500 && _epoch == 0; i++) {
     await Future<void>.delayed(_tick);
     _epoch = sessionEpoch();
   }
   if (_epoch == 0) {
-    exit(65);
+    throw const FormatException();
   }
-  demoChannel = WindowsChannel(const PairingStore(), simulated: _smoke);
-  if (_smoke) {
+  demoChannel = WindowsChannel(const PairingStore(), simulated: smoke);
+  if (smoke) {
+    // The disposable runner refuses to start with an existing registration.
+    // Test the same registration and removal operations as Preferences.
+    for (final remove in [0, 0, 1, 1, 0]) {
+      if (registerHost(remove) != 1) {
+        exit(66);
+      }
+    }
+    stdout.writeln(
+      'Verified Windows registration, removal and repair', // NON-NLS
+    ); // NON-NLS
     // Test the actual OS availability probe, never prompt the desktop.
     final state = await hello(0);
-    stdout.writeln('Windows Hello availability: $state');
+    stdout.writeln('Windows Hello availability: $state'); // NON-NLS
   }
-  await startDemo(
-    _bind,
-    monitor: (demo) {
-      Timer.periodic(_tick, (_) {
-        final next = sessionEpoch();
-        if (next != _epoch) {
-          demo.lock();
-          _epoch = next;
-        }
-      });
-    },
-  );
+}
+
+void monitor(Demo demo) {
+  Timer.periodic(_tick, (_) {
+    final next = sessionEpoch();
+    if (next != _epoch) {
+      demo.lock();
+      _epoch = next;
+    }
+  });
 }
 
 typedef _Handle = Pointer<Void>;
@@ -53,28 +61,32 @@ typedef _CheckDart = int Function(_Handle);
 final _library = library;
 final _listen = _library
     .lookupFunction<_Handle Function(Int32), _Handle Function(int)>(
-      'listenPipe',
+      'listenPipe', // NON-NLS
     );
-final _accept = _library.lookupFunction<_Check, _CheckDart>('acceptPipe');
-final _trusted = _library.lookupFunction<_Check, _CheckDart>('trustedClient');
+final _accept = _library.lookupFunction<_Check, _CheckDart>(
+  'acceptPipe', // NON-NLS
+);
+final _trusted = _library.lookupFunction<_Check, _CheckDart>(
+  'trustedClient', // NON-NLS
+);
 final _read = _library
     .lookupFunction<
       Int32 Function(_Handle, Pointer<Uint8>),
       int Function(_Handle, Pointer<Uint8>)
-    >('readPipe');
+    >('readPipe'); // NON-NLS
 final _reply = _library
     .lookupFunction<
       Int32 Function(_Handle, Pointer<Uint8>, Int32),
       int Function(_Handle, Pointer<Uint8>, int)
-    >('replyPipe');
+    >('replyPipe'); // NON-NLS
 final _close = _library
     .lookupFunction<Void Function(_Handle), void Function(_Handle)>(
-      'closePipe',
+      'closePipe', // NON-NLS
     );
 
 const _tick = Duration(milliseconds: 10);
 
-Future<Stream<DemoConnection>> _bind() async {
+Future<Stream<DemoConnection>> bind() async {
   var listener = _listen(1);
   if (listener == nullptr) {
     return const Stream.empty();

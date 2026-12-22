@@ -2,9 +2,8 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:authpass/browser/frame.dart';
 import 'package:ffi/ffi.dart';
-
-import 'frame.dart';
 
 final _library = DynamicLibrary.open(
   '@executable_path/../Frameworks/group.dylib',

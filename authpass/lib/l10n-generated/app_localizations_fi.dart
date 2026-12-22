@@ -11,6 +11,258 @@ class AppLocalizationsFi extends AppLocalizations {
   AppLocalizationsFi([String locale = 'fi']) : super(locale);
 
   @override
+  String get chromeSetupTitle => 'Chrome setup';
+
+  @override
+  String get chromeRegister => 'Register helper';
+
+  @override
+  String get chromeRemove => 'Remove registration';
+
+  @override
+  String get chromeInstalled =>
+      'Helper registered. Open the AuthPass extension in Chrome.';
+
+  @override
+  String get chromeRemoved => 'Helper registration removed.';
+
+  @override
+  String get chromeAskWindows =>
+      'Ask for Windows Hello before filling in Chrome';
+
+  @override
+  String get chromeAskMac =>
+      'Ask for Touch ID or Apple Watch before filling in Chrome';
+
+  @override
+  String get chromeBetweenChecks =>
+      'Between checks, another program controlling this profile could request a fill.';
+
+  @override
+  String get chromeFailed => 'Authentication failed or was cancelled.';
+
+  @override
+  String get chromeReopen =>
+      'Reopen and save your paired databases in AuthPass before unlocking Chrome access.';
+
+  @override
+  String get chromePairingUnavailable => 'Pairing unavailable';
+
+  @override
+  String get chromeResetWindows =>
+      'Check Windows Hello and your saved pairing. Reset the pairing to connect again.';
+
+  @override
+  String get chromeResetMac =>
+      'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.';
+
+  @override
+  String get chromeReset => 'Reset pairing';
+
+  @override
+  String get chromeDisconnecting => 'Disconnecting Chrome…';
+
+  @override
+  String get chromeConnect => 'Connect a Chrome profile';
+
+  @override
+  String get chromeChoose =>
+      'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.';
+
+  @override
+  String get chromeHelloUnavailable =>
+      'Windows Hello is unavailable. Set it up and restart AuthPass to pair.';
+
+  @override
+  String get chromeTouchUnavailable =>
+      'Set up Touch ID or Apple Watch and restart AuthPass to pair.';
+
+  @override
+  String get chromeOpenFirst => 'Open a database in AuthPass first.';
+
+  @override
+  String get chromePair => 'Pair Chrome';
+
+  @override
+  String get chromePaired => 'Chrome paired';
+
+  @override
+  String get chromeField =>
+      'On the sample page, click AuthPass in an empty login field.';
+
+  @override
+  String get chromeChangeScope =>
+      'To change access, disconnect and pair again.';
+
+  @override
+  String get chromeWaitingForStorage =>
+      'Waiting for Chrome to save the pairing';
+
+  @override
+  String get chromeStorageHint =>
+      'If Chrome cannot save, cancel and try again.';
+
+  @override
+  String get chromeConfirmPairing => 'Confirm pairing in AuthPass';
+
+  @override
+  String get chromeCompare => 'Do the codes match?';
+
+  @override
+  String get chromeSelectDatabases =>
+      'Choose the databases this profile may use.';
+
+  @override
+  String get chromeCodesMatch => 'Codes match · Pair';
+
+  @override
+  String get chromeWaiting => 'Waiting for Chrome';
+
+  @override
+  String get chromeCompareHint =>
+      'Click Compare codes in Chrome within 90 seconds.';
+
+  @override
+  String get chromeLocked => 'Chrome access locked';
+
+  @override
+  String get chromeOpening => 'Opening databases…';
+
+  @override
+  String get chromeUnlock => 'Unlock';
+
+  @override
+  String get chromeLock => 'Lock Chrome access';
+
+  @override
+  String get chromeDisconnect => 'Disconnect Chrome';
+
+  @override
+  String get chromeFinishing => 'Waiting for AuthPass to finish…';
+
+  @override
+  String get chromeNoLogins => 'No matching logins in the selected databases.';
+
+  @override
+  String get chromeOnce => 'Fill once';
+
+  @override
+  String get chromeEvery => 'Before every fill';
+
+  @override
+  String get chromeRecent => 'After 15 minutes';
+
+  @override
+  String get chromeNever => 'Never';
+
+  @override
+  String get chromeNeverWarning =>
+      'Any program running as you could then read passwords from the databases this browser may fill from.';
+
+  @override
+  String get chromeUnlockReason =>
+      'unlock access to the paired databases for Chrome';
+
+  @override
+  String get chromeDatabase => 'Database';
+
+  @override
+  String chromeAllowed(String names) {
+    return 'Allowed databases · $names';
+  }
+
+  @override
+  String chromePairedNames(String names) {
+    return 'Paired with Chrome · $names';
+  }
+
+  @override
+  String chromeUnlockFor(String origin) {
+    return 'Unlock to choose a login for $origin';
+  }
+
+  @override
+  String get chromeRecentHint =>
+      'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.';
+
+  @override
+  String get chromeFillBoth => 'Fill username and password in Chrome?';
+
+  @override
+  String get chromeFillUser => 'Fill username in Chrome?';
+
+  @override
+  String get chromeFillPassword => 'Fill password in Chrome?';
+
+  @override
+  String chromeOtherLogins(String domain) {
+    return 'Other logins on $domain';
+  }
+
+  @override
+  String chromeConfirmRelated(String username, String site) {
+    return 'Use $username saved for $site here?';
+  }
+
+  @override
+  String chromePairReason(String names, String frequency) {
+    return 'pair Chrome with $names. Ask before filling: $frequency.';
+  }
+
+  @override
+  String chromeTurnOffReason(String warning) {
+    return 'turn off authentication for Chrome fills. $warning';
+  }
+
+  @override
+  String chromeReduceReason(String frequency) {
+    return 'reduce authentication for Chrome to “$frequency”';
+  }
+
+  @override
+  String chromeFillReason(String origin) {
+    return 'fill a login on $origin';
+  }
+
+  @override
+  String chromeClosed(String id) {
+    return 'Closed database · $id';
+  }
+
+  @override
+  String get chromeOtherSites => 'Allow other HTTPS sites until AuthPass quits';
+
+  @override
+  String get chromeOtherSitesInfo =>
+      'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.';
+
+  @override
+  String get chromeRegistrationFailed =>
+      'Could not register the helper. Check the installation and remove any previous registration from its original app.';
+
+  @override
+  String get chromeWindowsHelper =>
+      'Install the extension in your test profile. Register the helper for this Windows user, then pair Chrome.';
+
+  @override
+  String get chromeMacHelper =>
+      'Install the extension in your test profile. Register the helper in demo-profile/NativeMessagingHosts, then pair Chrome.';
+
+  @override
+  String get chromeAutofill => 'Chrome autofill';
+
+  @override
+  String get chromeManage =>
+      'Connect Chrome and choose which open databases it can use.';
+
+  @override
+  String get chromeUnavailable =>
+      'Chrome access is unavailable. Save your changes and restart AuthPass.';
+
+  @override
+  String get chromeBack => 'Back to AuthPass';
+
+  @override
   String get shareUsageStatistics => 'Share usage statistics';
 
   @override
