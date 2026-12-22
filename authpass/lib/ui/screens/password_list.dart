@@ -22,6 +22,7 @@ import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/password_list_drawer.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/backup_warning_banner.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
@@ -1312,8 +1313,10 @@ class _PasswordListContentState extends State<PasswordListContent>
                     _selectEntry(entry, EntrySelectionType.activeOpen);
                   },
                 )
-              : Scrollbar(
-                  child: ListView.builder(
+              : AuthPassScrollbar(
+                  maybePrimary: true,
+                  builder: (context, scrollController) => ListView.builder(
+                    controller: scrollController,
                     itemCount: entries!.length + 1,
                     itemBuilder: (context, index) {
                       // handle [listPrefix]
