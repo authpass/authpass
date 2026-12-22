@@ -1,0 +1,35 @@
+name: Select CI jobs
+
+on:
+  workflow_call:
+    outputs:
+      suites:
+        value: ${{ jobs.changes.outputs.suites }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.select.outputs.suites }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: .github/ci
+          sparse-checkout-cone-mode: false
+      - name: Test selection rules
+        run: python3 .github/ci/test_suites.py
+      - name: Select jobs for this diff
+        id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A push can include more commits than the shallow checkout.
+          if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]] &&
+             ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git fetch --no-tags --filter=blob:none --depth=1 origin "$BASE" || echo "Base unavailable"
+          fi
+          python3 .github/ci/suites.py
