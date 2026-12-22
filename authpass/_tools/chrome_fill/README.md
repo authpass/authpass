@@ -31,12 +31,13 @@ anything, start AuthPass or enable remote debugging.
 
 1. In that Chrome window open `chrome://extensions`, enable **Developer
    mode** and choose **Load unpacked**. Select `$out/demo/extension`.
-   Look for **AuthPass Demo** with ID `gbcoinhcbgjejclfmmoacjciahhbhbcc`.
+   Look for **AuthPass – Password Manager Preview** with ID
+   `gbcoinhcbgjejclfmmoacjciahhbhbcc`.
 2. Click **Register helper** in the standalone AuthPass demo. Select
    `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. No folder bookmark is retained.
-3. Click **AuthPass Demo** in Chrome's Extensions menu outside the sample
+3. Click **AuthPass** in Chrome's Extensions menu outside the sample
    page, or open **Extension options**. Choose **Check connection** after
    starting the app or repairing the registration.
 
@@ -53,9 +54,9 @@ anything, start AuthPass or enable remote debugging.
    chooser. Or focus an empty username or password field. Click **AuthPass** at its
    right edge or move to the button with Tab and press Enter. Escape hides
    the button and returns focus to the field. Typing hides the button and
-   clearing the field brings it back. **AuthPass Demo** in Chrome's
+   clearing the field brings it back. **AuthPass** in Chrome's
    Extensions menu still works. If the shortcut is taken, open
-   `chrome://extensions/shortcuts` and assign a free key to AuthPass Demo.
+   `chrome://extensions/shortcuts` and assign a free key to AuthPass.
 4. In AuthPass, check the destination and choose a login. Personal offers
    **personal**. Work offers **work** and **shared**. The latter requires
    **Fill once** because it belongs to a different host. An unrelated login,
@@ -76,7 +77,10 @@ anything, start AuthPass or enable remote debugging.
    request and revokes access. To change the selection, go back to the
    pairing page in Chrome, reload it and start again from AuthPass.
 
-The [manifest key](manifest.json) keeps the unpacked extension ID stable.
+The [manifest key](../../../browser_extensions/autofill/chrome/manifest.json)
+keeps the unpacked extension ID stable. See the
+[extension release guide](../../../browser_extensions/autofill/README.md)
+for the separate Chrome Web Store package and identity.
 It is public and does not authenticate the browser profile. A fresh app
 build generates new encrypted files. Reset the old pairing and explicitly
 approve those new databases. Use only the dedicated demo profile.
@@ -153,7 +157,7 @@ The launcher rejects a mismatch between the requested mode and build.
 
 ```sh
 bash _tools/chrome_fill/build.sh "$out/smoke" --smoke
-node _tools/chrome_fill/extension_test.mjs "$out"
+node ../browser_extensions/autofill/chrome/extension_test.mjs "$out"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
@@ -215,7 +219,8 @@ agreement keys. The Runner accepts one offer and generates a new X25519 key.
 Both sides use HKDF-SHA256 with the run ID and all three public keys in the
 salt. Separate labels derive the displayed comparison code and the AES-GCM
 reply key. The comparison code never crosses the native messaging bridge.
-The [setup page](pair.js) and [Runner](Demo.swift) use Web Crypto and
+The [setup page](../../../browser_extensions/autofill/src/pair.js)
+and [Runner](Demo.swift) use Web Crypto and
 [CryptoKit](https://developer.apple.com/documentation/cryptokit/curve25519).
 
 The extension signs a pairing request. AuthPass waits for the person to

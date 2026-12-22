@@ -12,7 +12,8 @@ function finish(request, text = '—') {
   chrome.action.setBadgeText({ text, tabId: request.tab.id }).catch(() => {});
   chrome.action.setTitle({
     tabId: request.tab.id,
-    title: text === '!' ? 'Open AuthPass and check the connection in extension options' : '',
+    title: text === '!' ? 'Open AuthPass and check the connection in extension options'
+      : chrome.runtime.getManifest().action.default_title,
   }).catch(() => {});
 }
 

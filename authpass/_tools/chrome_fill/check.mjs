@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
 
@@ -146,7 +148,23 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await untouched();
     return;
   }
+  // Capture only known, empty preview states in the disposable browser.
+  const shots = process.env.AUTHPASS_STORE_SHOTS;
+  async function capture(name) {
+    const { data } = await page('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(shots, name + '.png'), Buffer.from(data, 'base64'), { flag: 'wx' });
+  }
+  if (shots) {
+    await page('Emulation.setDeviceMetricsOverride', {
+      width: 1280, height: 800, deviceScaleFactor: 1, mobile: false,
+    });
+    await until('setup artwork', () => site('typeof state !== "undefined" && state.dataset.state === "setup" && ' +
+      '!code.textContent && [...document.images].every(img => img.naturalWidth)'));
+    await capture('connect');
+  }
   await checkPairing(site, page, worker, driver, screen, until);
+  assert(await site('state.dataset.state === "connected" && !code.textContent && !link.hidden'));
+  if (shots) await capture('connected');
   await checkBridge(worker, driver, screen, until);
 
   async function visit(path, edit = '') {
@@ -247,6 +265,11 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await visit('/');
   await click(firstInput);
   await until('username field button', () => site('Boolean(' + icon + ')'));
+  await until('AuthPass field logo', () => site(icon + '.querySelector("img").naturalWidth === 32'));
+  if (shots) {
+    await untouched();
+    await capture('fill');
+  }
   await press('Escape', 27);
   assert(await site('!' + icon), 'Escape did not dismiss the button');
   await click('document.querySelector("input")');

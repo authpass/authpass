@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { withChrome } from '../s11/chrome.mjs';
 import { check } from './check.mjs';
 import { checkDirectLaunch } from './check_bridge.mjs';
-import { extensionId } from './extension_key.mjs';
+import { extensionId } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 
 const [chrome, build, mode] = process.argv.slice(2);
 assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--smoke-restart', '--reject-parent'].includes(mode),
