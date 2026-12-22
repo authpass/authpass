@@ -459,15 +459,15 @@
   "@autofillSearchRefine": {
     "description": "Android autofill search has more results than can be displayed or some cannot be distinguished safely."
   },
-  "autofillConfirmTitle": "Share this password?",
+  "autofillConfirmTitle": "Share this login?",
   "@autofillConfirmTitle": {
     "description": "Android autofill confirmation after selecting a credential whose destination could not be verified."
   },
-  "autofillWarning": "AuthPass can’t verify that this login belongs here. The requesting app will receive your username and password. Only continue if you trust it.",
+  "autofillWarning": "AuthPass can’t verify this match. Only share your username and password if you trust this app.",
   "@autofillWarning": {
     "description": "Security warning for an unverified app, ambiguous web origin or mismatch with the saved login."
   },
-  "autofillPasswordOnlyWarning": "AuthPass can’t verify that this login belongs here. The requesting app will receive your password. Only continue if you trust it.",
+  "autofillPasswordOnlyWarning": "AuthPass can’t verify this match. Only share your password if you trust this app.",
   "@autofillPasswordOnlyWarning": {
     "description": "Android autofill confirmation when the requesting form has only a password field."
   },
@@ -479,7 +479,7 @@
   "@autofillClaim": {
     "description": "Heading above one or more claimed web origins. The app’s claim may be false."
   },
-  "autofillDestination": "Selected login saved for",
+  "autofillDestination": "Saved for",
   "@autofillDestination": {
     "description": "Heading above the websites or Android packages saved in the selected entry."
   },
@@ -491,9 +491,13 @@
   "@autofillConfirmOnce": {
     "description": "Confirm sending the selected login to the requesting Android app for this request only."
   },
-  "autofillRememberApp": "Remember this app for this login. The app link syncs with your vault. You’ll still confirm each fill.",
+  "autofillRememberApp": "Remember this app for this login",
   "@autofillRememberApp": {
     "description": "Unchecked option in Android autofill to add the requesting app to this login’s saved destinations."
+  },
+  "autofillRememberHint": "The link syncs with your vault. You’ll still confirm each fill.",
+  "@autofillRememberHint": {
+    "description": "Explanation under the Android checkbox for saving an app link. Future fills still need confirmation."
   },
   "autofillShareAndRemember": "Share and remember",
   "@autofillShareAndRemember": {

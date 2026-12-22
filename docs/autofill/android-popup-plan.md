@@ -64,7 +64,7 @@ on a test device. Open a synthetic vault in the launcher with one or two
 entries linked to the client by `androidapp://<package>`. Within 60 seconds
 of leaving AuthPass, focus a login form with explicit username and password
 hints. The [Dart session](../../authpass/lib/autofill/android_popup.dart)
-queries the live bloc and returns up to three labels. Selecting a native
+queries the live bloc and returns up to two labels. Selecting a native
 row opens a protected Android dialog. Only **Share once** requests values.
 No picker engine attached and no file selection or second unlock occurred
 on the successful paths.
@@ -213,9 +213,28 @@ a storage conflict in the background.
 | Remove write access from the test file and remember Beta | The local source still advertised write support. Android denied the write. Both fields filled and Beta stayed out of the next popup. The transient warning was not independently verified. |
 | Restore access, reopen and remember Beta | Alpha and Solo survived reopening. The next popup showed Alpha, Beta and Solo after both fields filled. |
 
-With three matches, Samsung displayed three rows of a four-row scrollable
-list. **Search AuthPass** fell below the fold. Check discoverability before
-rollout, especially with larger text.
+With three matches, Samsung originally displayed three rows of a four-row
+scrollable list. **Search AuthPass** fell below the fold.
+
+#### Compact dropdown and private search on the A54
+
+The dropdown now shows at most two suggestions with the AuthPass key
+and a separate search action. Search uses the same row layout with
+icons for apps and websites. The offline Trail fixture had three linked
+accounts and a fourth login saved for a website. In a disposable build
+that allowed screenshots of the selection dialog, the A54 showed both
+accounts and **Search AuthPass** above the keyboard without scrolling.
+
+- Choosing Work from the second row and confirming filled both fields
+  with the expected values. Searching for the third linked account,
+  Hiking, and confirming also filled the expected pair.
+- Searching for Trail showed Personal, Work and the club website.
+  Checking **Remember** changed the action to **Share and remember**.
+  Cancelling left both fields empty.
+- After stopping the background process, Android offered only **Unlock
+  AuthPass**. No label, package or account count appeared in the row.
+
+Larger font sizes, landscape and other Android skins remain unverified.
 
 ### Locked vault fallback
 
@@ -337,14 +356,18 @@ versions. Verify the offer returns without refocusing and requires a fresh unloc
 
 | State when the login field gets focus | Android popup | After a tap |
 | --- | --- | --- |
-| Open vault, exact saved HTTPS destination in a verified browser | Up to three matching accounts and Search AuthPass | Recheck and fill without opening the Flutter UI |
-| Open vault, explicit native app link | Matching accounts and Search AuthPass | Confirm the recipient in a small native dialog, then fill |
+| Open vault, exact saved HTTPS destination in a verified browser | Up to two matching accounts and Search AuthPass | Recheck and fill without opening the Flutter UI |
+| Open vault, explicit native app link | Up to two matching accounts and Search AuthPass | Confirm the recipient in a small native dialog, then fill |
 | Open vault, no exact match or uncertain destination | Search AuthPass | Search open vaults, review the destination and confirm once |
 | Locked, expired, engine gone or lookup timed out | Unlock or open AuthPass | User-initiated fallback. No names or account count before unlock |
 | Unrelated field or unsafe field assignment | No offer | No credential leaves AuthPass |
 
 Use the system dropdown first. A row shows a short, distinguishable label
-and masked username. Avoid protected titles, full emails, notes and file
+and masked username above the matched package or website. The dropdown
+and private search share the same two-line layout. Only private search
+can display other saved destinations. Reserve the third row for search
+and check the full match set for duplicates, including hidden accounts.
+Avoid protected titles, full emails, notes and file
 paths. If two rows would look identical, offer the private picker instead.
 Keep an option to hide account previews. Android can retain a presentation
 after a lock, so never promise to retract a label already displayed.

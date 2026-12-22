@@ -144,6 +144,7 @@ android {
         probe.manifest.srcFile "src/$experiment/AndroidManifest.xml"
         probe.java.srcDir "src/$experiment/java"
         if (popup) {
+            probe.res.srcDir 'src/autofillPopup/res'
             // The cold provider must have a label before there is a Dart isolate.
             buildFeatures.resValues = true
             def strings = new groovy.json.JsonSlurper().parse(file('../../lib/l10n/app_en.arb'))

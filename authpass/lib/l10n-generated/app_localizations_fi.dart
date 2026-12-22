@@ -434,15 +434,15 @@ class AppLocalizationsFi extends AppLocalizations {
       'Refine your search to narrow the results.';
 
   @override
-  String get autofillConfirmTitle => 'Share this password?';
+  String get autofillConfirmTitle => 'Share this login?';
 
   @override
   String get autofillWarning =>
-      'AuthPass can’t verify that this login belongs here. The requesting app will receive your username and password. Only continue if you trust it.';
+      'AuthPass can’t verify this match. Only share your username and password if you trust this app.';
 
   @override
   String get autofillPasswordOnlyWarning =>
-      'AuthPass can’t verify that this login belongs here. The requesting app will receive your password. Only continue if you trust it.';
+      'AuthPass can’t verify this match. Only share your password if you trust this app.';
 
   @override
   String get autofillRequester => 'Requesting app';
@@ -451,7 +451,7 @@ class AppLocalizationsFi extends AppLocalizations {
   String get autofillClaim => 'Website reported by the app';
 
   @override
-  String get autofillDestination => 'Selected login saved for';
+  String get autofillDestination => 'Saved for';
 
   @override
   String get autofillUnknown => 'Unknown or unavailable';
@@ -460,8 +460,11 @@ class AppLocalizationsFi extends AppLocalizations {
   String get autofillConfirmOnce => 'Share once';
 
   @override
-  String get autofillRememberApp =>
-      'Remember this app for this login. The app link syncs with your vault. You’ll still confirm each fill.';
+  String get autofillRememberApp => 'Remember this app for this login';
+
+  @override
+  String get autofillRememberHint =>
+      'The link syncs with your vault. You’ll still confirm each fill.';
 
   @override
   String get autofillShareAndRemember => 'Share and remember';

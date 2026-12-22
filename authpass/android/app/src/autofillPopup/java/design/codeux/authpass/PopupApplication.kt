@@ -36,7 +36,11 @@ private fun FlutterEngine.popupChannel() =
 private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChannel)
 
 internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>) {
-    val rows = labels.map { "AuthPass · $it" } + (data["search"] as String)
+    // The dropdown may only show the target of this request. Other saved
+    // destinations stay in the private search activity.
+    val rows = labels.map {
+        PopupRow(it, R.drawable.ic_logo, data["target"] as String)
+    } + PopupRow(data["search"] as String, R.drawable.popup_search)
     val tokens = rows.map { "authpass-popup:" + UUID.randomUUID() }
     var revision = 0
     var selecting = false

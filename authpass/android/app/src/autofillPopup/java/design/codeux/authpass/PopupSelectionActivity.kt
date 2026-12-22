@@ -5,6 +5,10 @@ package design.codeux.authpass
 import android.app.Activity
 import android.app.assist.AssistStructure
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.service.autofill.Dataset
@@ -20,7 +24,6 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import java.lang.ref.WeakReference
 
 class PopupSelectionActivity : Activity() {
@@ -33,6 +36,10 @@ class PopupSelectionActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setResult(RESULT_CANCELED, Intent().putExtras(Bundle.EMPTY))
         if (Build.VERSION.SDK_INT < 31) return finish()
+        val width = resources.configuration.screenWidthDp
+        window.setLayout(dp(minOf(328, width - 32)), WindowManager.LayoutParams.WRAP_CONTENT)
+        window.setBackgroundDrawable(rounded(android.R.color.white, 20))
+        window.setDimAmount(0.44f)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         val actual = runCatching {
@@ -72,7 +79,9 @@ class PopupSelectionActivity : Activity() {
             search = panel
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-            setContentView(panel)
+            // A long requester and the keyboard can use the whole height
+            // in landscape. Let the input and results scroll together.
+            setContentView(ScrollView(this).apply { addView(panel) })
             return
         }
         if (menu.plan.site != null) return resolve(menu, index)
@@ -81,34 +90,63 @@ class PopupSelectionActivity : Activity() {
 
     private fun confirm(menu: Menu, choice: Selection) {
         val data = menu.data
-        val padding = (20 * resources.displayMetrics.density).toInt()
+        val padding = dp(18)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(padding, padding, padding, padding)
-            addView(TextView(context).apply {
-                textSize = 20f
-                text = data["title"] as String
+            setPadding(padding, dp(10), padding, padding)
+            heading(data["title"] as String, data["cancel"] as String) { finish() }
+            addView(caption(choice.label, 17f).apply {
+                setTypeface(typeface, Typeface.BOLD)
+                val key = context.getDrawable(R.drawable.ic_logo)?.apply {
+                    setBounds(0, 0, dp(22), dp(22))
+                }
+                setCompoundDrawablesRelative(key, null, null, null)
+                compoundDrawablePadding = dp(12)
+                setPadding(0, dp(10), 0, dp(10))
             })
-            addView(TextView(context).apply {
-                textSize = 16f
-                setPadding(0, padding, 0, padding)
-                text = "${choice.label}\n\n${menu.recipient()}\n\n${data["destination"]}\n" +
-                    "${choice.saved}\n\n${data["warning"]}"
+            detail(choice.icon, data["destination"] as String, menu.destinations(choice))
+            recipient(menu)
+            addView(caption(data["warning"] as String, 14f, R.color.popup_amber).apply {
+                background = rounded(R.color.popup_warning_surface, 14)
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.popup_warning, 0, 0, 0)
+                compoundDrawablePadding = dp(10)
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(10)
             })
             val remember = if (choice.canRemember) CheckBox(context).apply {
                 text = data["remember"] as String
+                textSize = 14f
+                minHeight = dp(48)
+                setTypeface(typeface, Typeface.BOLD)
                 isSaveEnabled = false
                 filterTouchesWhenObscured = true
             } else null
-            if (remember != null) addView(remember)
+            if (remember != null) {
+                addView(remember)
+                addView(caption(data["rememberHint"] as String, 13f, R.color.popup_secondary).apply {
+                    setPaddingRelative(dp(36), 0, 0, dp(10))
+                })
+            }
             addView(LinearLayout(context).apply {
-                if (remember != null) orientation = LinearLayout.VERTICAL
-                gravity = Gravity.END
-                addView(Button(context).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setPadding(0, dp(8), 0, 0)
+                addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+                    isAllCaps = false
+                    setTextColor(getColor(R.color.popup_accent))
                     text = data["cancel"] as String
                     setOnClickListener { finish() }
                 })
                 addView(Button(context).apply {
+                    isAllCaps = false
+                    minHeight = dp(48)
+                    background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
+                        rounded(R.color.popup_accent, 28), null)
+                    setTextColor(Color.WHITE)
+                    setPadding(dp(18), dp(10), dp(18), dp(10))
                     text = data["share"] as String
                     filterTouchesWhenObscured = true
                     remember?.setOnCheckedChangeListener { _, checked ->
@@ -143,8 +181,8 @@ class PopupSelectionActivity : Activity() {
             if (isFinishing || isDestroyed) return@call
             if (!app.valid(menu.id)) return@call finish()
             // A manual result's label belongs only in the private window.
-            val label = if (revision == null) menu.rows[index] else menu.rows.last()
-            val result = fillResult(menu.plan, label, values) ?: return@call finish()
+            val item = if (revision == null) menu.rows[index] else menu.rows.last()
+            val result = fillResult(menu.plan, item, values) ?: return@call finish()
             if (app.valid(menu.id)) {
                 setResult(RESULT_OK, result)
                 Log.i(TAG, "returned")
@@ -163,9 +201,9 @@ class PopupSelectionActivity : Activity() {
     }
 }
 
-internal fun Activity.fillResult(plan: PopupPlan, label: String, values: Map<*, *>?): Intent? {
+internal fun Activity.fillResult(plan: PopupPlan, item: PopupRow, values: Map<*, *>?): Intent? {
     val password = (values?.get("password") as? String)?.takeIf { it.isNotEmpty() } ?: return null
-    val dataset = Dataset.Builder(row(label))
+    val dataset = Dataset.Builder(row(item))
     plan.username?.let {
         val username = (values["username"] as? String)?.takeIf { it.isNotEmpty() } ?: return null
         dataset.setValue(it, AutofillValue.forText(username))

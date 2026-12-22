@@ -79,7 +79,7 @@ class PopupUnlockActivity : MainActivity() {
             when (call.method) {
                 "getRequest" -> result.success(request.plan.arguments(request.id) + ("popupPicker" to true))
                 "fill" -> {
-                    val data = fillResult(request.plan, getString(R.string.autofill_unlock),
+                    val data = fillResult(request.plan, unlockRow(),
                         call.arguments as? Map<*, *>)
                     if (data == null || !hasWindowFocus() || !app.canUnlock(request)) {
                         result.success(false)

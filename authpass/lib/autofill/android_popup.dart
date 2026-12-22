@@ -252,7 +252,8 @@ class AndroidPopupSession {
         _choices.clear();
         break;
       }
-      if (_choices.length < 3) {
+      // Leave the third visible row for Search. Keep scanning for duplicates.
+      if (_choices.length < 2) {
         _choices.add(_Choice(entry, label));
       }
     }
@@ -261,10 +262,12 @@ class AndroidPopupSession {
       'id': id,
       'labels': _choices.map((choice) => choice.label).toList(),
       'search': loc.autofillSearch,
+      'clear': loc.clear,
       'hint': loc.autofillSearchHint,
       'empty': loc.autofillSearchEmpty,
       'refine': loc.autofillSearchRefine,
       'claim': loc.autofillClaim,
+      'website': loc.fieldWebsite,
       'unknown': loc.autofillUnknown,
       'title': loc.autofillConfirmTitle,
       'warning': username
@@ -275,6 +278,7 @@ class AndroidPopupSession {
       'target': target,
       'share': loc.autofillConfirmOnce,
       'remember': loc.autofillRememberApp,
+      'rememberHint': loc.autofillRememberHint,
       'shareAndRemember': loc.autofillShareAndRemember,
       'rememberFailed': loc.autofillRememberFailed,
       'cancel': loc.cancel,
