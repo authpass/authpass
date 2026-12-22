@@ -61,15 +61,6 @@ dependencies:
 
   flutter_async_utils: ^1.0.0+1
   flutter_svg: ^2.0.0
-#  matomo_tracker: ^5.0.0-dev.2
-
-  matomo_tracker: ^6.0.0
-#    git:
-#      url: https://github.com/Floating-Dartists/matomo-tracker.git
-#      ref: ff10c2c52d2e7cc2fd4688ab4e87eebb5d3931ae
-#    git:
-#      url: https://github.com/hpoul/matomo-tracker.git
-#      ref: uuid-dep-update
 #  #usage: ^3.4.1
 #  usage:
 #    git:

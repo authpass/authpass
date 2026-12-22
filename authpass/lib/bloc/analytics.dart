@@ -1,333 +1,319 @@
+import 'dart:async';
+
 import 'package:analytics_event/analytics_event.dart';
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/ui/screens/password_list.dart';
-import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:device_info_plus/device_info_plus.dart';
-import 'package:flutter/material.dart';
+import 'package:authpass/utils/uuid_util.dart';
 import 'package:flutter/services.dart';
-import 'package:logging/logging.dart';
-import 'package:matomo_tracker/matomo_tracker.dart' as matomo;
+import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 part 'analytics.g.dart';
 
-final _logger = Logger('analytics');
-
+/// The build variant describes an artifact. One artifact can ship via several
+/// stores. Never infer a download source from a filename or installer URL.
 @NonNls
-const _propertyMappingPlatform = 'platform';
-@NonNls
-const _propertyMappingBuildNumber = 'buildnumber';
+Map<String, String> releaseDimensions(
+  AppInfo info, {
+  String distribution = const String.fromEnvironment('AUTHPASS_DISTRIBUTION'),
+  String track = const String.fromEnvironment('AUTHPASS_RELEASE_TRACK'),
+  String? installer,
+}) {
+  const variants = {
+    'playstore',
+    'playstoredev',
+    'sideload',
+    'amazon',
+    'samsungapps',
+    'huawei',
+    'ios',
+    'macos',
+    'linux',
+    'windows',
+    'windowsportable',
+    'msix',
+  };
+  final channel = switch (installer) {
+    'com.apple.testflight' => 'ios-sandbox',
+    'com.apple' => 'ios',
+    'com.android.vending' when distribution != 'playstoredev' => 'playstore',
+    'snap' => 'snap',
+    'flatpak' => 'flatpak',
+    'com.sec.android.app.samsungapps' => 'samsungapps',
+    'com.huawei.appmarket' => 'huawei',
+    'com.amazon.venezia' => 'amazon',
+    _ => variants.contains(distribution) ? distribution : 'unknown',
+  };
+  final architecture = RegExp(
+    r'_(arm64|arm|x64|ia32|riscv64)"?$',
+  ).firstMatch(AuthPassPlatform.version)?.group(1);
+  return {
+    'dimension1': AuthPassPlatform.operatingSystem,
+    'dimension2': info.buildNumber.toString(),
+    'dimension3': RegExp(r'^\d+\.\d+\.\d+$').hasMatch(info.version)
+        ? info.version
+        : 'unknown',
+    'dimension4': channel,
+    'dimension5': const {'stable', 'beta', 'development'}.contains(track)
+        ? track
+        : 'unknown',
+    'dimension6': architecture ?? 'unknown',
+  };
+}
 
 class Analytics {
-  Analytics({required this.env}) {
-    _init();
-  }
-
-  @NonNls
-  static void trackError(
-    ErrorSource source,
-    @NonNls String description,
-    bool fatal,
-  ) {
-    final e = matomo.EventInfo(
-      category: 'log',
-      action: source.eventAction,
-      name: description,
-    );
-    _errorMatomo?.trackEvent(eventInfo: e);
+  Analytics({
+    required this.env,
+    http.Client Function()? clientFactory,
+    Future<bool> Function()? isTestLab,
+  }) : _clientFactory = clientFactory ?? http.Client.new,
+       _isTestLab = isTestLab ?? _checkTestLab {
+    // Registration disables analytics_event's unbounded pre-registration queue
+    // even on builds which can never send events.
+    events.registerTracker(_onEvent);
   }
 
   final Env env;
   final AnalyticsEvents events = _$AnalyticsEvents();
+  final http.Client Function() _clientFactory;
+  final Future<bool> Function() _isTestLab;
+  final enabled = ValueNotifier<bool?>(null);
+  http.Client? _client;
+  Map<String, String> _base = {};
+  late Uri _endpoint;
+  int? _startupMs;
+  bool _starting = false;
+  bool? _lastAutofillState;
 
-  matomo.MatomoTracker? _matomo;
-  final List<void Function(matomo.MatomoTracker m)> _gaQ = [];
-  String? _dbg;
-  bool _gaQDisable = false;
-
-  /// global analytics tracker we use for error reporting.
-  static matomo.MatomoTracker? _errorMatomo;
-  static const _gaPropertyMapping = <String, String>{
-    _propertyMappingPlatform: 'cd1', // NON-NLS
-    'userType': 'cd2', // NON-NLS
-    'device': 'cd3', // NON-NLS
-    'systemBrightness': 'cd4', // NON-NLS
-  };
   @NonNls
-  static const _matomoPropertyMapping = <String, String>{
-    _propertyMappingPlatform: 'dimension1',
-    _propertyMappingBuildNumber: 'dimension2',
-  };
+  static Future<bool> _checkTestLab() async {
+    if (!AuthPassPlatform.isAndroid) {
+      return false;
+    }
+    const misc = MethodChannel('app.authpass/misc');
+    return await misc.invokeMethod<bool>('isFirebaseTestLab') ?? true;
+  }
 
-  Future<void> _init() async {
-    final matomoConfig = env.secrets?.analyticsMatomo;
-    if (matomoConfig != null) {
-      if (AuthPassPlatform.isAndroid) {
-        const miscChannel = MethodChannel('app.authpass/misc');
-        @NonNls
-        final isFirebaseTestLab = await miscChannel.invokeMethod<bool>(
-          'isFirebaseTestLab',
-        );
-        if (isFirebaseTestLab != null && isFirebaseTestLab) {
-          _logger.info(
-            'running in firebase test lab. not initializing analytics.',
-          );
+  @NonNls
+  Future<void> start(AppData data) async {
+    final config = env.secrets?.analyticsMatomo;
+    if (AuthPassPlatform.isWeb || env.isDebug || config == null) {
+      return;
+    }
+    try {
+      _starting = data.analyticsEnabled ?? true;
+      _endpoint = Uri.parse(config.url);
+      if (_endpoint.scheme != 'https' || await _isTestLab()) {
+        return;
+      }
+      final info = await env.getAppInfo();
+      String? installer;
+      if (AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS) {
+        installer = (await PackageInfo.fromPlatform()).installerStore;
+        if (installer == 'com.apple.simulator') {
           return;
         }
+      } else if (AuthPassPlatform.isLinux) {
+        if (AuthPassPlatform.environment['SNAP_NAME'] == 'authpass') {
+          installer = 'snap';
+        } else if (AuthPassPlatform.environment['FLATPAK_ID'] ==
+            'app.authpass.AuthPass') {
+          installer = 'flatpak';
+        }
       }
-
-      _dbg = '(ga)'; // NON-NLS
-      final matomoTracker = matomo.MatomoTracker.instance;
-      await matomoTracker.initialize(
-        siteId: matomoConfig.siteId,
-        url: matomoConfig.url,
+      _base = {
+        'idsite': config.siteId,
+        'rec': '1',
+        'apiv': '1',
+        'send_image': '0',
+        'url': 'https://authpass.app/native/',
+        ...releaseDimensions(info, installer: installer),
+      };
+      _setEnabled(data.analyticsEnabled ?? true);
+      final previous = data.lastBuildId;
+      _send(
+        'app',
+        'launch',
+        previous == null
+            ? 'firstRun'
+            : previous < info.buildNumber
+            ? 'upgrade'
+            : previous > info.buildNumber
+            ? 'downgrade'
+            : 'returning',
       );
-      _matomo = matomoTracker;
-      // _ga = await analyticsCreate(
-      //   env.secrets!.analyticsGoogleAnalyticsId!,
-      //   info.appName,
-      //   [info.version, CharConstants.plus, info.buildNumber].join(),
-      //   userAgent: userAgent,
-      // );
-      //      _ga.onSend.listen((event) {
-      //        _logger.finer('analytics send: $event');
-      //      });
-      //       _ga!.setSessionValue(_sessionParamUa, userAgent);
-      _errorMatomo = _matomo;
-      matomoTracker.trackDimensions(
-        dimensions: {
-          _matomoPropertyMapping[_propertyMappingPlatform]!:
-              AuthPassPlatform.operatingSystem,
-        },
-      );
-      for (final cb in _gaQ) {
-        cb(matomoTracker);
+    } catch (_) {
+      // Analytics failures must never enter the application's error reporter.
+      _client?.close();
+      _client = null;
+      enabled.value = null;
+    } finally {
+      _starting = false;
+      final elapsed = _startupMs;
+      _startupMs = null;
+      if (elapsed != null) {
+        trackTiming('startup', elapsed);
       }
-      _gaQ.clear();
-    } else {
-      _gaQDisable = true;
-      _gaQ.clear();
-      _logger.info('No analytics Id defined. Not tracking anything.');
-      // _errorMatomo = _matomo = usage.AnalyticsMock();
-      _dbg = '(noop)'; // NON-NLS
     }
+  }
 
-    _logger.finest(
-      '$_dbg Registering analytics tracker. ${_matomo?.visitor.id}',
-    );
-    events.registerTracker(
-      nonNls((final action, params) {
-        final eventParams = <String, String?>{};
-        int? value;
-        String? category;
-        String? actionOverride;
+  @NonNls
+  void _setEnabled(bool value) {
+    _client?.close();
+    _client = null;
+    if (value) {
+      // A fresh in-memory Matomo visitor per process or re-enable. No disk ID.
+      _base['_id'] = UuidUtil.createUuid().replaceAll('-', '').substring(0, 16);
+      _client = _clientFactory();
+    } else {
+      _lastAutofillState = null;
+      _base.remove('_id');
+    }
+    enabled.value = value;
+  }
 
-        final labelParams = <String>[];
-        for (final entry in params.entries) {
-          final customKey = _gaPropertyMapping[entry.key];
-          //        _logger.fine('entry.key: ${entry.key} = ${entry.value.runtimeType}');
-          if (entry.key == 'value' && entry.value is int) {
-            value = entry.value as int?;
-          } else if (entry.key == 'category' && entry.value is String) {
-            category = entry.value as String?;
-          } else if (entry.key == 'action' && entry.value is String) {
-            actionOverride = entry.value as String;
-          } else if (customKey == null) {
-            labelParams.add('${entry.key}=${entry.value}');
-          } else {
-            eventParams[customKey] = entry.value?.toString();
+  Future<void> setEnabled(bool value, Future<void> Function(bool) save) async {
+    if (enabled.value == null) {
+      return;
+    }
+    _setEnabled(false);
+    await save(value);
+    if (value) {
+      _setEnabled(true);
+    }
+  }
+
+  /// Send only the explicitly reviewed events below. The generated tracker
+  /// accepts arbitrary parameters, including strings supplied by a vault.
+  @NonNls
+  void _onEvent(String action, Map<String, Object?> params) {
+    switch (action) {
+      case 'onboardingNew':
+      case 'onboardingExisting':
+        _send('onboarding', action);
+      case 'openFile':
+      case 'createFile':
+      case 'save':
+        _send('vault', action);
+      case 'saveConflict':
+        _send('vault', action, params['success'] == true ? 'merged' : 'failed');
+      case 'tryUnlock':
+        for (final result in TryUnlockResult.values) {
+          if (params['action'] == result.toString()) {
+            _send('vault', 'unlock', result.name);
+            return;
           }
         }
-        labelParams.sort();
-
-        if (actionOverride != null) {
-          category = actionOverride;
+      case 'quickUnlock':
+        for (final result in QuickUnlockResult.values) {
+          if (params['result'] == result.toString()) {
+            _send('vault', action, result.name);
+            return;
+          }
         }
-
-        final label = labelParams.join(',');
-        //      _amplitude?.logEvent(name: event, properties: params);
-        _sendEvent(
-          category ?? 'track',
-          actionOverride ?? action,
-          label: label,
-          value: value,
-          parameters: eventParams,
+      case 'autofillBanner':
+        if (params['action'] == BannerAction.saved.toString()) {
+          _send('autofill', 'setup', 'requested');
+        } else if (params['action'] == BannerAction.dismissed.toString()) {
+          _send('autofill', 'setup', 'dismissed');
+        }
+      case 'autofillMirror':
+        _send(
+          'autofill',
+          'mirror',
+          params['success'] == true ? 'success' : 'failure',
         );
+      case 'autofillFilter':
+        _send(
+          'autofill',
+          'match',
+          params['matched'] == true ? 'found' : 'none',
+        );
+      case 'autofillSelect':
+        _send('autofill', 'selected');
+    }
+  }
+
+  /// State observed by the main app, independent of the setup prompt result.
+  @NonNls
+  void trackAutofillState(bool? state) {
+    if (_client == null || state == null || state == _lastAutofillState) {
+      return;
+    }
+    _lastAutofillState = state;
+    _send('autofill', 'provider', state ? 'enabled' : 'disabled');
+  }
+
+  @NonNls
+  void trackError(ErrorSource source) => _send('error', source.eventAction);
+
+  @NonNls
+  void trackScreen(String screenName) {
+    if (const {
+      '/onboarding',
+      '/selectFile',
+      '/preferences',
+      '/main',
+    }.contains(screenName)) {
+      _send('screen', screenName);
+    }
+  }
+
+  @NonNls
+  void trackTiming(@NonNls String variableName, int timeMs) {
+    if (_starting && variableName == 'startup') {
+      _startupMs = timeMs;
+      return;
+    }
+    if (const {'startup', 'tryUnlockFile', 'saveFile'}.contains(variableName)) {
+      _send('timing', variableName, switch (timeMs) {
+        < 250 => 'under250ms',
+        < 1000 => '250ms-1s',
+        < 3000 => '1-3s',
+        < 10000 => '3-10s',
+        _ => '10sPlus',
+      });
+    }
+  }
+
+  @NonNls
+  void _send(String category, String action, [String? outcome]) {
+    final client = _client;
+    if (client == null) {
+      return;
+    }
+    unawaited(
+      _post(client, {
+        ..._base,
+        'e_c': category,
+        'e_a': action,
+        if (outcome != null) ...{'e_n': outcome},
       }),
     );
   }
 
-  void trackScreen(@NonNls String screenName) {
-    _requireMatomo((matomo) {
-      matomo.trackPageViewWithName(
-        actionName: screenName,
-        path: screenName,
-      );
-      _logger.finer('$_dbg screen($screenName)');
-    });
-  }
-
-  void trackGenericEvent(
-    @NonNls String category,
-    @NonNls String action, {
-    @NonNls String? label,
-    int? value,
-    @NonNls Map<String, String>? parameters,
-  }) => _sendEvent(
-    category,
-    action,
-    label: label,
-    value: value,
-    parameters: parameters,
-  );
-
   @NonNls
-  void trackTiming(
-    @NonNls String variableName,
-    int timeMs, {
-    @NonNls String? category,
-    @NonNls String? label,
-  }) {
-    _requireMatomo((m) {
-      m.trackEvent(
-        eventInfo: matomo.EventInfo(
-          category: 'timing',
-          action: category ?? '',
-          name: label == null ? variableName : '$variableName.$label',
-          value: timeMs,
-        ),
-      );
-      _logger.finest(
-        '$_dbg timing($variableName, $timeMs, '
-        'category: $category, label: $label)',
-      );
-    });
-  }
-
-  @NonNls
-  void _sendEvent(
-    String category,
-    String action, {
-    String? label,
-    int? value,
-    Map<String, String?>? parameters,
-  }) {
-    _requireMatomo((m) {
-      if (label == null || label == '') {
-        label = 'unknown';
-      }
-      m.trackEvent(
-        eventInfo: matomo.EventInfo(
-          category: category,
-          action: action,
-          name: label,
-          value: value,
-        ),
-      );
-    });
-    _logger.finer(
-      '$_dbg event($category, $action, $label, $value) - parameters: $parameters',
-    );
-  }
-
-  @NonNls
-  void updateSizes({
-    double? viewportSizeWidth,
-    double? viewportSizeHeight,
-    double? displaySizeWidth,
-    double? displaySizeHeight,
-    double? devicePixelRatio,
-  }) {
-    _requireMatomo((m) {
-      m.trackEvent(
-        eventInfo: matomo.EventInfo(
-          category: 'sizes',
-          action: 'viewport',
-          name: '${viewportSizeWidth!.round()}x${viewportSizeHeight!.round()}',
-        ),
-      );
-
-      final sr = [
-        displaySizeWidth,
-        displaySizeHeight,
-      ].map((e) => (e! / devicePixelRatio!).round()).join('x');
-      m.trackEvent(
-        eventInfo: matomo.EventInfo(
-          category: 'sizes',
-          action: 'display',
-          name: sr,
-        ),
-      );
-    });
-  }
-
-  void _requireMatomo(void Function(matomo.MatomoTracker matomo) callback) {
-    if (_gaQDisable) {
-      return;
-    }
-    final m = _matomo;
-    if (m == null) {
-      _gaQ.add((m) {
-        try {
-          callback(m);
-        } catch (e, stackTrace) {
-          _logger.warning('Error during analytics.', e, stackTrace);
-        }
-      });
-    } else {
-      try {
-        callback(m);
-      } catch (e, stackTrace) {
-        _logger.warning('Error during analytics.', e, stackTrace);
-      }
+  Future<void> _post(http.Client client, Map<String, String> fields) async {
+    try {
+      final request = http.Request('POST', _endpoint)
+        ..followRedirects = false
+        ..bodyFields = fields;
+      await client
+          .send(request)
+          .then((response) => response.stream.drain<void>())
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // No retries, persistent queue, request logs or recursive error events.
     }
   }
-}
-
-const _unknown = 'unknown'; // NON-NLS
-
-Future<String> deviceInfo() async {
-  // get information about the current device.
-  if (AuthPassPlatform.isAndroid) {
-    final androidInfo = await DeviceInfoPlugin().androidInfo;
-    return androidInfo.model;
-  }
-  if (AuthPassPlatform.isIOS) {
-    final iosInfo = await DeviceInfoPlugin().iosInfo;
-    return iosInfo.utsname.machine;
-  }
-  return [
-    _unknown,
-    AuthPassPlatform.operatingSystemVersion,
-    AuthPassPlatform.operatingSystem,
-  ].join(CharConstants.space);
 }
 
 abstract class AnalyticsEvents implements AnalyticsEventStubs {
-  void trackLaunch({required Brightness? systemBrightness});
-
-  Future<void> trackInit({
-    required String? userType,
-    required int value,
-  }) async => _trackInit(
-    userType: userType,
-    device: await deviceInfo(),
-    value: value,
-    buildnumber: (await PackageInfo.fromPlatform()).buildNumber,
-    platform: AuthPassPlatform.operatingSystem,
-  );
-
-  void _trackInit({
-    required String? userType,
-    required String device,
-    required String platform,
-    required String buildnumber,
-    required int value,
-  });
-
   void trackOnboardingNew({
     @NonNls String category = 'onboarding', // NON-NLS
     @NonNls String action = 'click', // NON-NLS
@@ -349,18 +335,9 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
 
   void trackCreateFile();
 
-  void trackOpenFile({@NonNls required String type});
-
-  void trackOpenFile2({
-    @NonNls required String generator,
-    @NonNls required String version,
-  });
+  void trackOpenFile();
 
   void trackSelectEntry({EntrySelectionType? type});
-
-  void trackCopyField({@NonNls required String key});
-
-  void trackAddField({@NonNls required String key});
 
   void trackCloseAllFiles({required int count});
 
@@ -373,17 +350,13 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
   /// weird case of empty password list.
   void trackPasswordListEmpty();
 
-  void trackQuickUnlock({int? value});
+  void trackQuickUnlock(QuickUnlockResult result);
 
-  void trackSave({required String type, int? value});
+  void trackSave();
 
-  void trackSaveConflict({
-    required String type,
-    int? value,
-    required bool success,
-  });
+  void trackSaveConflict({required bool success});
 
-  void trackSaveCount({required String? generator, required int value});
+  void trackAutofillMirror({required bool success});
 
   void trackDrawerOpen();
 
@@ -454,27 +427,11 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
     String? category,
   });
 
-  @NonNls
-  void trackAutofillFilter({
-    @NonNls required String filter,
-    String category = 'autofill',
-    String action = 'filter',
-    required int value,
-  });
+  void trackAutofillFilter({required bool matched});
 
-  @NonNls
-  void trackAutofillSelect({
-    String category = 'autofill',
-    String action = 'select',
-  });
+  void trackAutofillSelect();
 
-  @NonNls
-  void trackTryUnlock({
-    required TryUnlockResult action,
-    required String ext,
-    required String source,
-    String category = 'tryUnlock',
-  });
+  void trackTryUnlock({required TryUnlockResult action});
 
   @NonNls
   void trackCopyPassword({
@@ -518,14 +475,7 @@ enum TryUnlockResult {
   invalidFileStructure,
 }
 
-extension TryUnlockResultExt on TryUnlockResult {
-  static const DOT_POS = 16;
-
-  String get name {
-    assert(runtimeType.toString().length == DOT_POS - 1);
-    return toString().substring(DOT_POS);
-  }
-}
+enum QuickUnlockResult { success, empty, partial, canceled, failure }
 
 enum GroupDeleteResult {
   hasSubgroups,
@@ -554,7 +504,8 @@ extension ContextEvents on BuildContext {
 enum ErrorSource {
   flutter('errorFlutter'),
   dart('errorDart'),
-  app('errorApp');
+  app('errorApp'),
+  openLocalFile('openLocalFile');
 
   const ErrorSource(@NonNls this.eventAction);
 
