@@ -40,7 +40,7 @@ class MacPresence extends ChangeNotifier {
     }
     if (configured) {
       if (!await _check(
-        'pair Chrome with $databases (sample data). '
+        'pair Chrome with $databases. '
         'Ask before filling: ${selected.label}.',
       )) {
         return false;
@@ -58,7 +58,7 @@ class MacPresence extends ChangeNotifier {
       return false;
     }
     if (configured) {
-      return _check('unlock the paired sample databases for Chrome');
+      return _check('unlock access to the paired databases for Chrome');
     }
     return await demoChannel.invokeMethod<bool>('configured') == false;
   }
@@ -92,7 +92,7 @@ class MacPresence extends ChangeNotifier {
       return true;
     }
     return _check(
-      'fill a sample login on $origin',
+      'fill a login on $origin',
       reuse: frequency == Frequency.recent,
     );
   }
