@@ -23,6 +23,8 @@ removing registration or switching installations.
   at the new location and confirm **Repair registration**. AuthPass checks
   for its own registration marker and that both old files are missing on
   a connected local drive. An intact second installation keeps its registration.
+  Pair again at the new location. Disconnect before moving when possible
+  because returning to the original path can restore its saved pairing.
   The Microsoft Store (MSIX) build omits Chrome integration pending
   verification of registry access from outside the package. Linux has no host.
 - On Apple Silicon with macOS 15 or later, select or create
@@ -236,8 +238,12 @@ fetching disabled by default.
 
 The [Windows integration](windows/security.cpp) stores one current-user
 [DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
-record under HKCU per extension ID. It contains the scoped grant, the browser's
-public signing key and the reply key. It contains no database password.
+record under HKCU per extension ID and installation directory. Each copy
+uses the resolved directory in both the registry value name and the DPAPI
+binding. Upgrades at the same path retain the pairing. Legacy unscoped
+preview records are ignored and require pairing again. The record contains
+the scoped grant, the browser's public signing key and the reply key.
+It contains no database password.
 It replaces the grant with an invalid record before deletion. A failed
 deletion then requires reset. DPAPI does not isolate programs running as
 the same user. The desktop

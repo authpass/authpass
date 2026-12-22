@@ -79,7 +79,10 @@ try {
     cmd.exe /d /c "$node $source\authpass\_tools\chrome_fill\run.mjs ""$chrome"" $build --smoke-restart > $out\restart.log 2>&1"
     if ($LASTEXITCODE) { throw 'Windows restart test failed' }
     $store = "HKCU:\Software\AuthPass\ChromePreview\$id"
-    if ((Get-Item $store).GetValue('Pairing') -ne $null) { throw 'Pairing survived reset' }
+    if ((Get-Item $store).ValueCount -ne 0) { throw 'Pairing survived reset' }
+    Phase 'Verifying pairing isolation across Windows installations'
+    & "$PSScriptRoot\check_pairings.ps1" -Library "$build\demo_pipe.dll" -Work $work
+    if ((Get-Item $store).ValueCount -ne 0) { throw 'Isolation test left a pairing' }
     Remove-Item $store
 } finally {
     if ((Test-Path $key) -and (Get-Item $key).GetValue('') -eq $manifest) { Remove-Item $key }

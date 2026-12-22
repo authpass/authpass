@@ -21,14 +21,9 @@ std::wstring sibling(const wchar_t* name) {
   return file.substr(0, file.rfind(L'\\') + 1) + name;
 }
 
-// Both executables resolve the same directory. Separate logons and other
-// copies of AuthPass must never contend for the first listener. This name
-// is routing only. Each connection still verifies the live peer below.
-std::wstring pipeName() {
-  TOKEN_STATISTICS stats{};
-  DWORD bytes;
-  if (!GetTokenInformation(GetCurrentProcessToken(), TokenStatistics,
-                           &stats, sizeof(stats), &bytes)) return {};
+// Stable across restarts and upgrades in place. A moved or second copy
+// must not inherit the original installation's pairing.
+std::wstring directoryId() {
   const auto folder = sibling(L".");
   if (folder.empty()) return {};
   HANDLE dir = CreateFileW(folder.c_str(), FILE_READ_ATTRIBUTES,
@@ -42,15 +37,26 @@ std::wstring pipeName() {
   BYTE digest[32];
   if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(path),
                  static_cast<ULONG>(length * sizeof(wchar_t)), digest, sizeof(digest)) != 0) return {};
-  std::wstring name = std::wstring(kPipe) + L"-" +
-      std::to_wstring(stats.AuthenticationId.HighPart) + L"-" +
-      std::to_wstring(stats.AuthenticationId.LowPart) + L"-";
+  std::wstring name;
   constexpr auto hex = L"0123456789abcdef";
   for (BYTE b : digest) {
     name += hex[b >> 4];
     name += hex[b & 15];
   }
   return name;
+}
+
+// Routing only. Each connection still verifies the live peer below.
+std::wstring pipeName() {
+  TOKEN_STATISTICS stats{};
+  DWORD bytes;
+  if (!GetTokenInformation(GetCurrentProcessToken(), TokenStatistics,
+                           &stats, sizeof(stats), &bytes)) return {};
+  const auto id = directoryId();
+  if (id.empty()) return {};
+  return std::wstring(kPipe) + L"-" +
+      std::to_wstring(stats.AuthenticationId.HighPart) + L"-" +
+      std::to_wstring(stats.AuthenticationId.LowPart) + L"-" + id;
 }
 
 // Match a live process in this session. Keep the handle open across the
@@ -81,6 +87,12 @@ bool writeAll(HANDLE pipe, const void* bytes, DWORD size) {
 }  // namespace
 
 #ifdef DEMO_SERVER
+// security.cpp uses the same installation boundary without the logon ID.
+std::wstring pairingValue() {
+  const auto id = directoryId();
+  return id.empty() ? std::wstring{} : L"Pairing-" + id;
+}
+
 // Keep one pending listener. Nonblocking calls let the Flutter isolate
 // observe disconnects during approval without blocking the window thread.
 #define API extern "C" __declspec(dllexport)
