@@ -356,6 +356,34 @@ username prediction or the exact placeholder `username` without a
 conflicting prediction. Explicit competing hints take precedence.
 The same scope and field IDs must pass again on selection.
 
+### Firefox on the Galaxy A54
+
+Play build 2468 returned `unsupported` on Firefox 162.0.2 (API 37).
+Restart Firefox **after** selecting the provider or updating its
+configuration. A running browser initially worked and masked the failure.
+With Android reporting `mCompatMode: true`, an isolated minified build
+received 14 forms on Mozilla's combined page and no eligible login fields.
+Even the standalone login had no eligible fields. Temporary counters
+confirmed the browser signature passed. No field contents were logged.
+
+[GeckoView](https://github.com/mozilla-firefox/firefox/blob/main/mobile/android/geckoview/src/main/java/org/mozilla/geckoview/Autofill.java)
+uses the focused form when available and otherwise supplies the full tree.
+The [API 31+ popup configuration](../../authpass/android/app/src/autofillPopup/res/xml-v31/service_configuration.xml)
+omits stable Firefox from the plugin's compatibility list. After restarting
+Firefox, Android reported `mCompatMode: false`, and the same login request
+contained a single form and one HTTPS origin. Field and origin checks
+are unchanged. API 30 and popup-disabled builds use the plugin resource.
+
+Use two synthetic accounts for `https://mozilla.github.io`, previews on
+and five-minute reuse. Do not submit the forms.
+
+| A54 check | Result |
+| --- | --- |
+| [Combined forms](https://mozilla.github.io/form-fill-examples/password_manager/login_and_pw_change_forms.html), focus the login username | The clean minified development build offered Unlock in 7 ms. Unlocking the test vault and selecting WebAlpha filled the login pair. |
+| Restart Firefox within reuse and focus the login password | Both accounts and Search appeared in 80 ms. Selecting WebBeta filled the expected username and a masked password. Adjacent forms stayed empty. |
+| [Unrelated login](https://the-internet.herokuapp.com/login) during reuse | Only Search appeared (37 ms). |
+| [Explicit autocomplete](https://mozilla.github.io/form-fill-examples/autocomplete-all.html) and registration control | On the diagnostic build, focusing current password offered both accounts and Search. Selecting WebAlpha filled the pair. The combined page's new-password field received no offer. |
+
 ### Search AuthPass in the open vault
 
 The Search branch extends the [popup trial](https://github.com/authpass/authpass/pull/525).
