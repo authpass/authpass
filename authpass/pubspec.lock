@@ -1305,14 +1305,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.11.1"
-  matomo_tracker:
-    dependency: "direct main"
-    description:
-      name: matomo_tracker
-      sha256: "4e74c74bf6c8ba28e55982416bcbe2ce5b237ead087aba377d665d78318fab3e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "6.1.1"
   meta:
     dependency: "direct main"
     description:

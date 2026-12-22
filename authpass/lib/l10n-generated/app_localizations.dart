@@ -136,6 +136,24 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// Preference for sending app statistics to AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Share usage statistics'**
+  String get shareUsageStatistics;
+
+  /// Describes which data the optional app analytics include and exclude
+  ///
+  /// In en, this message translates to:
+  /// **'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.'**
+  String get shareUsageStatisticsDetails;
+
+  /// The analytics switch could not be saved to local storage
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your choice. Statistics are off for this session. Please try again.'**
+  String get usagePreferenceSaveFailed;
+
   /// No description provided for @fieldUserName.
   ///
   /// In en, this message translates to:
@@ -580,10 +598,88 @@ abstract class AppLocalizations {
   /// **'Enable autofill'**
   String get preferenceEnableAutoFill;
 
+  /// Android switch to choose AuthPass as the system autofill provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Use AuthPass for Android autofill'**
+  String get androidAutofillTitle;
+
+  /// Setup instructions while AuthPass is not the selected Android provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose AuthPass in Android settings. Chrome also needs its own setting.'**
+  String get androidAutofillOff;
+
+  /// Android has confirmed AuthPass as the current provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Android is using AuthPass. Tap a login field to get started.'**
+  String get androidAutofillOn;
+
+  /// Retry action after Android cannot report the selected provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t check Android autofill. Tap to try again.'**
+  String get androidAutofillUnknown;
+
+  /// Browser reports that third-party autofill is enabled, independent of the Android provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Set to use Android’s autofill service'**
+  String get androidAutofillBrowserOn;
+
+  /// Hint when no installed Chrome version reports an autofill preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome hasn’t reported its setting. If you use Chrome, select “Autofill using another service” in Chrome settings and restart Chrome. Tap to check again.'**
+  String get androidAutofillBrowserUnknown;
+
+  /// An Android or browser settings shortcut failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open settings. Open them manually to change autofill.'**
+  String get androidAutofillSettingsFailed;
+
+  /// Opt in to account previews in Android’s autofill dropdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Show matching accounts'**
+  String get androidAutofillPreviews;
+
+  /// Android could not change the account preview preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change account previews.'**
+  String get androidAutofillPreviewsFailed;
+
+  /// Explains what Android can display while an unlocked vault is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.'**
+  String get androidAutofillPreviewsHelp;
+
+  /// Per-database Android autofill switch. Applies to suggestions and manual search.
+  ///
+  /// In en, this message translates to:
+  /// **'Include this database in Android autofill suggestions and Search AuthPass.'**
+  String get androidAutofillVault;
+
+  /// An Android autofill picker tried to open a database the user excluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill is off for this database. Open it in AuthPass to change that setting.'**
+  String get autofillExcludedVault;
+
+  /// Opens Android autofill preferences from the password list banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up autofill'**
+  String get androidAutofillSetup;
+
   /// This text will shown as a banner on top of password list
   ///
   /// In en, this message translates to:
-  /// **'You can you can fill field of other application by enabling autofill!'**
+  /// **'Fill logins in other apps with AuthPass.'**
   String get enableAutofillSuggestionBanner;
 
   /// Button that is displayed in autofill suggestion warnings to dismiss the warning

@@ -19,6 +19,11 @@ class AutofillActivity : MainActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        // Legacy requests share vault exclusions with the popup picker but
+        // must never register this engine as an unlocked launcher.
+        MethodChannel(messenger, "app.authpass/popup/v1").setMethodCallHandler { call, result ->
+            if (call.method == "session") result.success("legacy") else result.notImplemented()
+        }
         MethodChannel(messenger, "app.authpass/autofill").setMethodCallHandler { call, result ->
             if (call.method == "getRequest") {
                 result.success(if (isFinishing) null else request())

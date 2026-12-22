@@ -1,4 +1,6 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/env/_base.dart';
 import 'package:flutter/widgets.dart';
 
 /// Main-window commands and credential resets. Never sends input contents.
@@ -10,6 +12,12 @@ class LockActivity extends ChangeNotifier {
     required this.allowCommand,
     required bool Function() canAutofill,
   }) : _canAutofill = canAutofill;
+
+  /// The Android host selects the launcher or detached provider at runtime.
+  static bool enabled(Env env) =>
+      env.featureAutoLock &&
+      !AndroidPopupSession.isLauncher &&
+      !AndroidPopupSession.isAutofill;
 
   final VoidCallback lock;
   final VaultRecovery? recovery;

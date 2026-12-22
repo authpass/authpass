@@ -67,7 +67,9 @@ echo "==> flutter build ios --config-only"
 # The build number lands in FLUTTER_BUILD_NUMBER there, which is where the
 # Info.plist reads it from — and ExportOptions.plist sets
 # manageAppVersionAndBuildNumber false so the export cannot overwrite it.
+source _tools/analytics-flags.sh ios
 flutter build ios --release --config-only -t "$TARGET" \
+  "${analytics_flags[@]}" \
   ${BUILD_NUMBER:+--build-number "$BUILD_NUMBER"}
 
 ARCHIVE="build/ios/authpass.xcarchive"

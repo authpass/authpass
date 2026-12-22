@@ -1,0 +1,171 @@
+import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:autofill_service/autofill_service.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// Android and Chrome have independent switches. Refresh both on return from
+/// Settings, even if Android reports cancellation or Chrome reports nothing.
+class AndroidAutofillSettings extends StatefulWidget {
+  const AndroidAutofillSettings({super.key});
+
+  @override
+  State<AndroidAutofillSettings> createState() =>
+      _AndroidAutofillSettingsState();
+}
+
+class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
+  final _service = AutofillService();
+  late final AppLifecycleListener _lifecycle;
+  int _revision = 0;
+  bool? _enabled;
+  bool? _previews;
+  bool _checking = true;
+  List<BrowserAutofillStatus> _browsers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final revision = ++_revision;
+    bool? enabled;
+    try {
+      enabled = await _service.hasEnabledAutofillServices;
+    } on PlatformException {
+      // Keep the retry visible even if device policy blocks the query.
+    }
+    final previews = await AndroidPopupSession.previews();
+    List<BrowserAutofillStatus> browsers;
+    try {
+      browsers = await _service.getBrowserAutofillStatus();
+    } on PlatformException {
+      browsers = [];
+    }
+    if (!mounted || revision != _revision) {
+      return;
+    }
+    setState(() {
+      _checking = false;
+      _enabled = enabled;
+      _previews = previews;
+      _browsers = browsers;
+    });
+  }
+
+  Future<void> _changeProvider(bool enable) async {
+    try {
+      if (enable) {
+        await _service.requestSetAutofillService();
+      } else {
+        await _service.disableAutofillServices();
+      }
+    } on PlatformException {
+      _settingsFailed();
+    }
+    if (mounted) {
+      await _refresh();
+    }
+  }
+
+  void _settingsFailed() {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).androidAutofillSettingsFailed,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    if (_checking) {
+      return const LinearProgressIndicator();
+    }
+    return Column(
+      children: [
+        if (_enabled case final enabled?) ...[
+          SwitchListTile(
+            secondary: const Icon(Icons.password),
+            title: Text(loc.androidAutofillTitle),
+            subtitle: Text(
+              enabled ? loc.androidAutofillOn : loc.androidAutofillOff,
+            ),
+            value: enabled,
+            onChanged: _changeProvider,
+          ),
+        ] else ...[
+          ListTile(
+            leading: const Icon(Icons.refresh),
+            title: Text(loc.androidAutofillUnknown),
+            onTap: _refresh,
+          ),
+        ],
+        if (_browsers.isEmpty) ...[
+          ListTile(
+            leading: const Icon(Icons.language),
+            title: const Text('Chrome'), // NON-NLS
+            subtitle: Text(loc.androidAutofillBrowserUnknown),
+            trailing: const Icon(Icons.refresh),
+            onTap: _refresh,
+          ),
+        ],
+        for (final browser in _browsers) ...[
+          ListTile(
+            leading: const Icon(Icons.language),
+            title: Text(
+              browser.thirdPartyModeEnabled
+                  ? browser.label
+                  : loc.browserAutofillThirdPartyModeTitle(browser.label),
+            ),
+            subtitle: Text(
+              browser.thirdPartyModeEnabled
+                  ? loc.androidAutofillBrowserOn
+                  : loc.browserAutofillThirdPartyModeSubtitle(browser.label),
+            ),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () async {
+              if (!await _service.openBrowserAutofillSettings(
+                browser.packageName,
+              )) {
+                _settingsFailed();
+              }
+            },
+          ),
+        ],
+        SwitchListTile(
+          secondary: const Icon(Icons.badge_outlined),
+          title: Text(loc.androidAutofillPreviews),
+          subtitle: Text(loc.androidAutofillPreviewsHelp),
+          value: _previews == true,
+          onChanged: (value) async {
+            final saved = await AndroidPopupSession.setPreviews(value);
+            if (!context.mounted) {
+              return;
+            }
+            if (!saved) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(loc.androidAutofillPreviewsFailed)),
+              );
+            }
+            await _refresh();
+          },
+        ),
+      ],
+    );
+  }
+}

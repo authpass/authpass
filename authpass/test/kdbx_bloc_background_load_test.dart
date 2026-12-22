@@ -168,6 +168,24 @@ class _RenamedFileSource extends FileSource {
   FileSource copyWithDatabaseName(String databaseName) => this;
 }
 
+class _MemoryBiometrics extends Fake implements BiometricStorage {
+  String? saved;
+
+  @override
+  Future<String?> read(String name, PromptInfo promptInfo) async => saved;
+
+  @override
+  Future<void> write(String name, String content, PromptInfo promptInfo) async {
+    saved = content;
+  }
+
+  @override
+  Future<bool> delete(String name, PromptInfo promptInfo) async {
+    saved = null;
+    return true;
+  }
+}
+
 /// Records what the bloc hands the quick unlock store, so a test can assert
 /// on what the user actually feels - the credentials that are there on the
 /// next start - rather than on in-memory set membership.
@@ -2552,6 +2570,50 @@ void main() {
       await openIt.cancel();
       return opened;
     }
+
+    test(
+      'an autofill picker cannot replace or clear an excluded saved unlock',
+      () async {
+        final biometric = _MemoryBiometrics();
+        final storage = BiometricStorageFile(
+          biometric,
+          'fixture',
+          PromptInfo.defaultValues,
+        );
+        final env = await TestUtil.createEnv();
+        QuickUnlockStorage host({required bool picker}) => QuickUnlockStorage(
+          autofillOnly: picker,
+          storageFile: storage,
+          cloudStorageBloc: _FakeCloudStorageBloc(),
+          env: env,
+          analytics: _FakeAnalytics(),
+        );
+        final launcher = host(picker: false);
+        final picker = host(picker: true);
+        FileSource source(String id) =>
+            FileSourceUrl(Uri.https('example.invalid', id), uuid: id);
+        final excluded = source('first');
+        final enabled = source('second');
+        final records = _FakeAppDataBloc()
+          ..appData = AppData(
+            (b) => b.previousFiles.addAll([
+              OpenedFile.fromFileSource(
+                excluded,
+                'First',
+                (b) => b.autofillEnabled = false,
+              ),
+              OpenedFile.fromFileSource(enabled, 'Second'),
+            ]),
+          );
+        await launcher.updateQuickUnlockFile({excluded: _credentials});
+        expect(await picker.loadQuickUnlockFile(records), isEmpty);
+        await picker.updateQuickUnlockFile({enabled: _credentials});
+        await picker.updateQuickUnlockFile({});
+        await picker.deleteQuickUnlock();
+        final restored = await launcher.loadQuickUnlockFile(records);
+        expect(restored.keys.single.uuid, excluded.uuid);
+      },
+    );
 
     test('canceling setup keeps the vault open without enrolling it', () async {
       final delegate = bloc.delegate = _CountingDelegate();

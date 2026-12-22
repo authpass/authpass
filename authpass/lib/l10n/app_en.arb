@@ -1,5 +1,17 @@
 {
   "@@locale": "en",
+  "shareUsageStatistics": "Share usage statistics",
+  "@shareUsageStatistics": {
+    "description": "Preference for sending app statistics to AuthPass"
+  },
+  "shareUsageStatisticsDetails": "Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.",
+  "@shareUsageStatisticsDetails": {
+    "description": "Describes which data the optional app analytics include and exclude"
+  },
+  "usagePreferenceSaveFailed": "Could not save your choice. Statistics are off for this session. Please try again.",
+  "@usagePreferenceSaveFailed": {
+    "description": "The analytics switch could not be saved to local storage"
+  },
   "fieldUserName": "User",
   "@fieldUserName": {},
   "fieldPassword": "Password",
@@ -230,7 +242,33 @@
   "@preferenceAllowScreenshots": {},
   "preferenceEnableAutoFill": "Enable autofill",
   "@preferenceEnableAutoFill": {},
-  "enableAutofillSuggestionBanner": "You can you can fill field of other application by enabling autofill!",
+  "androidAutofillTitle": "Use AuthPass for Android autofill",
+  "@androidAutofillTitle": {"description": "Android switch to choose AuthPass as the system autofill provider."},
+  "androidAutofillOff": "Choose AuthPass in Android settings. Chrome also needs its own setting.",
+  "@androidAutofillOff": {"description": "Setup instructions while AuthPass is not the selected Android provider."},
+  "androidAutofillOn": "Android is using AuthPass. Tap a login field to get started.",
+  "@androidAutofillOn": {"description": "Android has confirmed AuthPass as the current provider."},
+  "androidAutofillUnknown": "Couldn’t check Android autofill. Tap to try again.",
+  "@androidAutofillUnknown": {"description": "Retry action after Android cannot report the selected provider."},
+  "androidAutofillBrowserOn": "Set to use Android’s autofill service",
+  "@androidAutofillBrowserOn": {"description": "Browser reports that third-party autofill is enabled, independent of the Android provider."},
+  "androidAutofillBrowserUnknown": "Chrome hasn’t reported its setting. If you use Chrome, select “Autofill using another service” in Chrome settings and restart Chrome. Tap to check again.",
+  "@androidAutofillBrowserUnknown": {"description": "Hint when no installed Chrome version reports an autofill preference."},
+  "androidAutofillSettingsFailed": "Couldn’t open settings. Open them manually to change autofill.",
+  "@androidAutofillSettingsFailed": {"description": "An Android or browser settings shortcut failed."},
+  "androidAutofillPreviews": "Show matching accounts",
+  "androidAutofillPreviewsFailed": "Couldn’t change account previews.",
+  "@androidAutofillPreviewsFailed": {"description": "Android could not change the account preview preference."},
+  "@androidAutofillPreviews": {"description": "Opt in to account previews in Android’s autofill dropdown."},
+  "androidAutofillPreviewsHelp": "Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.",
+  "@androidAutofillPreviewsHelp": {"description": "Explains what Android can display while an unlocked vault is available."},
+  "androidAutofillVault": "Include this database in Android autofill suggestions and Search AuthPass.",
+  "@androidAutofillVault": {"description": "Per-database Android autofill switch. Applies to suggestions and manual search."},
+  "autofillExcludedVault": "Autofill is off for this database. Open it in AuthPass to change that setting.",
+  "@autofillExcludedVault": {"description": "An Android autofill picker tried to open a database the user excluded."},
+  "androidAutofillSetup": "Set up autofill",
+  "@androidAutofillSetup": {"description": "Opens Android autofill preferences from the password list banner."},
+  "enableAutofillSuggestionBanner": "Fill logins in other apps with AuthPass.",
   "@enableAutofillSuggestionBanner": {
     "description": "This text will shown as a banner on top of password list"
   },

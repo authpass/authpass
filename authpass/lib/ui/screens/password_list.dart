@@ -20,6 +20,7 @@ import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/password_list_drawer.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/backup_warning_banner.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -463,11 +464,17 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (entry.isRemovedByMerge) {
       return;
     }
-    final events = context.read<Analytics>().events;
+    final analytics = context.read<Analytics>();
+    final events = analytics.events;
     if (widget.isAutofillSelector && type == EntrySelectionType.activeOpen) {
       final request = _autofillRequest;
       if (request != null &&
-          await request.fill(context, entry, context.read<CommonFields>())) {
+          await request.fill(
+            context,
+            entry,
+            context.read<CommonFields>(),
+            analytics.trackAutofillOutcome,
+          )) {
         events.trackAutofillSelect();
       }
       return;
@@ -530,6 +537,17 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (!mounted) {
       return;
     }
+    if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
+      context.read<Analytics>().trackAutofillState(
+        AuthPassPlatform.isIOS
+            ? _iosAutofillEnabled
+            : switch (_autofillStatus) {
+                AutofillServiceStatus.enabled => true,
+                AutofillServiceStatus.disabled => false,
+                _ => null,
+              },
+      );
+    }
     setState(() {});
   }
 
@@ -557,8 +575,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       _showFilteredEntries(CharConstants.empty, matches);
     }
     context.read<Analytics>().events.trackAutofillFilter(
-      filter: '${request.matchTarget != null}',
-      value: matches.length,
+      matched: matches.isNotEmpty,
     );
   }
 
@@ -568,7 +585,7 @@ class _PasswordListContentState extends State<PasswordListContent>
   void _updateAllEntries() {
     final watch = Stopwatch()..start();
     var entries = _groupFilter.getEntries(widget.openedKdbxFiles);
-    if (_isPopupPicker) {
+    if (widget.isAutofillSelector) {
       final username = _autofillRequest?.popupNeedsUsername;
       final files = AndroidAutofillRequest.eligibleVaults(
         widget.kdbxBloc,
@@ -576,9 +593,13 @@ class _PasswordListContentState extends State<PasswordListContent>
       // A selected group supplies its own entries regardless of the file list.
       entries = entries.where(
         (entry) =>
-            username != null &&
             files.contains(entry.file) &&
-            AndroidAutofillRequest.canSuggest(entry, username: username),
+            (!_isPopupPicker ||
+                (username != null &&
+                    AndroidAutofillRequest.canSuggest(
+                      entry,
+                      username: username,
+                    ))),
       );
     }
     final allEntries = SplayTreeSet<EntryViewModel>.from(
@@ -1217,13 +1238,19 @@ class _PasswordListContentState extends State<PasswordListContent>
                     .read<KdbxBloc>()
                     .autofillIdentities
                     .requestEnable();
+              } else if (AndroidPopupSession.isLauncher) {
+                await Navigator.of(context).push(PreferencesScreen.route());
               } else {
                 await AutofillService().requestSetAutofillService();
               }
               await _updateAutofillPrefs();
               analytics.events.trackAutofillBanner(BannerAction.saved);
             },
-            child: Text(loc.enableAutofillSuggestionBannerButton),
+            child: Text(
+              AndroidPopupSession.isLauncher
+                  ? loc.androidAutofillSetup
+                  : loc.enableAutofillSuggestionBannerButton,
+            ),
           ),
         ],
       ),
@@ -1234,14 +1261,16 @@ class _PasswordListContentState extends State<PasswordListContent>
   Widget build(BuildContext context) {
     final entries = _filteredEntries ?? _allEntries;
     final listPrefix = [
-      ...?[
-        _buildBackupWarningBanners,
-        _buildAutofillSuggestBanners,
-      ].map((e) => e()).whereNotNull().firstOrNull,
+      if (AndroidPopupSession.isLauncher) ...[
+        ...?_buildBackupWarningBanners(),
+        ...?_buildAutofillSuggestBanners(),
+      ] else ...[
+        ...?_buildBackupWarningBanners() ?? _buildAutofillSuggestBanners(),
+      ],
       ...?_buildGroupFilterPrefix(),
       ...?_buildAutofillListPrefix(),
       ...?_buildListPrefix(),
-      if (_isPopupPicker && entries!.isEmpty) ...[
+      if (widget.isAutofillSelector && entries!.isEmpty) ...[
         Text(AppLocalizations.of(context).autofillSearchEmpty),
       ],
     ];
@@ -1275,7 +1304,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         ),
         body: ProgressOverlay(
           task: task,
-          child: _allEntries!.isEmpty && !_isPopupPicker
+          child: _allEntries!.isEmpty && !widget.isAutofillSelector
               ? NoPasswordsEmptyView(
                   listPrefix: listPrefix,
                   onPrimaryButtonPressed: () {

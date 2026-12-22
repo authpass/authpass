@@ -483,6 +483,11 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                         context: context,
                         tiles:
                             appData.previousFiles.reversed
+                                .where(
+                                  (file) =>
+                                      !AndroidPopupSession.isAutofill ||
+                                      file.autofillEnabledOrDefault,
+                                )
                                 .take(5)
                                 .takeIfNotEmpty()
                                 ?.map(
@@ -598,11 +603,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
         e,
         stackTrace,
       );
-      context.read<Analytics>().trackGenericEvent(
-        'error',
-        'openLocalFile',
-        label: e.toString(),
-      );
+      context.read<Analytics>().trackError(ErrorSource.openLocalFile);
     }
     await _openLocalFile(context);
   }
@@ -637,12 +638,24 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     if (!mounted || !picker.isCurrent || selected == null) {
       return;
     }
+    final identifier = selected.info.toJsonString();
+    final existing = context.read<AppData>().recentAndroidDocument(identifier);
+    if (AndroidPopupSession.isAutofill &&
+        existing != null &&
+        !existing.autofillEnabledOrDefault) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).autofillExcludedVault),
+        ),
+      );
+      return;
+    }
     await Navigator.of(context).push(
       CredentialsScreen.route(
         FileSourceLocal(
           FileSourceLocal.localFile(selected.path),
-          uuid: AppDataBloc.createUuid(),
-          filePickerIdentifier: selected.info.toJsonString(),
+          uuid: existing?.uuid ?? AppDataBloc.createUuid(),
+          filePickerIdentifier: identifier,
           initialCachedContent: FileContent(selected.bytes),
         ),
       ),
@@ -1131,7 +1144,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _kdbxBloc = Provider.of<KdbxBloc>(context);
-    if (widget.verifyDraft != null) {
+    if (widget.verifyDraft != null || AndroidPopupSession.isAutofill) {
       return;
     }
     _kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore().then(
@@ -1286,11 +1299,6 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     );
   }
 
-  String _fileExtension() {
-    final filePath = widget.kdbxFilePath.displayPath;
-    return path.extension(filePath);
-  }
-
   Future<void> _tryUnlock() async {
     if (_formKey.currentState!.validate()) {
       final deps = Provider.of<Deps>(context, listen: false);
@@ -1334,7 +1342,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           widget.kdbxFilePath,
           password: pw,
           keyFile: keyFileContents,
-          addToQuickUnlock: _biometricQuickUnlockActivated ?? false,
+          addToQuickUnlock:
+              !AndroidPopupSession.isAutofill &&
+              (_biometricQuickUnlockActivated ?? false),
         );
         // TODO handle subsequent errors.
         final openIt = StreamIterator(openFileStream);
@@ -1350,14 +1360,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         analytics.trackTiming(
           'tryUnlockFile',
           fileResult.unlockStopwatch!.elapsedMilliseconds,
-          category: 'unlock',
-          label: 'successfully unlocked (${fileResult.fileContent!.source})',
         );
-        analytics.events.trackTryUnlock(
-          action: TryUnlockResult.success,
-          ext: _fileExtension(),
-          source: widget.kdbxFilePath.typeDebug,
-        );
+        analytics.events.trackTryUnlock(action: TryUnlockResult.success);
         final fileSource = fileResult.kdbxOpenedFile!.fileSource;
         unawaited(
           kdbxBloc.continueLoadInBackground(
@@ -1377,13 +1381,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         analytics.trackTiming(
           'tryUnlockFile',
           stopWatch.elapsedMilliseconds,
-          category: 'unlock',
-          label: 'invalid credentials',
         );
         analytics.events.trackTryUnlock(
           action: TryUnlockResult.invalidCredential,
-          ext: _fileExtension(),
-          source: widget.kdbxFilePath.typeDebug,
         );
         if (!mounted) {
           _logger.warning(
@@ -1466,14 +1466,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     analytics.trackTiming(
       'tryUnlockFile',
       stopWatch.elapsedMilliseconds,
-      category: 'unlock',
-      label: 'error: $result',
     );
-    analytics.events.trackTryUnlock(
-      action: TryUnlockResult.alreadyOpen,
-      ext: _fileExtension(),
-      source: widget.kdbxFilePath.typeDebug,
-    );
+    analytics.events.trackTryUnlock(action: result);
     await DialogUtils.showErrorDialog(
       context,
       errorTitle,

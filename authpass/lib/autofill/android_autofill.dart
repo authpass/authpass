@@ -13,6 +13,10 @@ import 'package:kdbx/kdbx.dart';
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+/// A submission indicates a handoff to Android. The destination does not
+/// tell AuthPass whether the login succeeded.
+enum AutofillOutcome { submitted, cancelled, unavailable, failed }
+
 /// One private AutofillActivity owns both this request and the result channel.
 /// A route name or a resource package from a view cannot establish identity.
 class AndroidAutofillRequest {
@@ -215,15 +219,15 @@ class AndroidAutofillRequest {
     BuildContext context,
     KdbxEntry entry,
     CommonFields fields,
+    ValueChanged<AutofillOutcome> onOutcome,
   ) async {
     final username = popupNeedsUsername;
-    if (_busyOrSent ||
-        entry.isRemovedByMerge ||
-        (username != null && !_live(context, entry))) {
+    if (_busyOrSent || !_live(context, entry)) {
       return false;
     }
     _busyOrSent = true;
     var sent = false;
+    var outcome = AutofillOutcome.unavailable;
     try {
       final urls = entry.autofillUrls.toList();
       final modified = entry.times.lastModificationTime.get();
@@ -235,14 +239,17 @@ class AndroidAutofillRequest {
             !context.mounted ||
             entry.isRemovedByMerge ||
             !listEquals(urls, entry.autofillUrls.toList())) {
+          if (!approved) {
+            outcome = AutofillOutcome.cancelled;
+          }
           return false;
         }
       }
+      if (!_live(context, entry) ||
+          modified != entry.times.lastModificationTime.get()) {
+        return false;
+      }
       if (username != null) {
-        if (!_live(context, entry) ||
-            modified != entry.times.lastModificationTime.get()) {
-          return false;
-        }
         final password = fields.password.stringValue(entry);
         final user = username ? fields.userName.stringValue(entry) : null;
         if (password == null ||
@@ -264,8 +271,12 @@ class AndroidAutofillRequest {
         password: fields.password.stringValue(entry),
       );
       return sent;
+    } catch (_) {
+      outcome = AutofillOutcome.failed;
+      rethrow;
     } finally {
       _busyOrSent = sent;
+      onOutcome(sent ? AutofillOutcome.submitted : outcome);
     }
   }
 

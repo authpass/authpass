@@ -7,12 +7,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
+import design.codeux.autofill_service.AutofillDelegate
+import design.codeux.autofill_service.AutofillDelegateProvider
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
@@ -30,7 +33,7 @@ internal class PickerGrant(private val generation: Int, val expires: Long) {
         !revoked && generation == current && time < expires && !foreground && launchers <= 1
 }
 
-private fun FlutterEngine.popupChannel() =
+internal fun FlutterEngine.popupChannel() =
     MethodChannel(dartExecutor.binaryMessenger, "app.authpass/popup/v1")
 
 private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChannel)
@@ -49,11 +52,16 @@ internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val l
 
 // All access is on the main looper. The AutofillService can be unbound between
 // offering a row and redeeming it, so it must not own the active menu.
-class PopupApplication : Application(), MainActivity.EngineObserver {
+class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDelegateProvider {
+    private val supported get() = Build.VERSION.SDK_INT >= 31
+    override val autofillDelegate: AutofillDelegate?
+        get() = if (supported) PopupService(this) else null
+
     internal val handler = Handler(Looper.getMainLooper())
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
     private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }
+    internal val previews get() = settings.getBoolean("previews", false)
     private var policy = LockPolicy()
     private val launcherLock get() = launchers[owner.get()]
     private var launcherChannel: MethodChannel? = null
@@ -76,6 +84,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
 
     override fun onCreate() {
         super.onCreate()
+        if (!supported) return
         policy = LockPolicy(
             settings.getInt("idle", policy.idle),
             settings.getInt("reuse", policy.reuse),
@@ -89,10 +98,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     }
 
     override fun attach(engine: FlutterEngine, launcher: Boolean) {
+        if (!supported) return
         Log.i(TAG, if (launcher) "launcher" else "picker")
     }
 
     override fun launcher(engine: FlutterEngine, activity: MainActivity) {
+        if (!supported) return
         revoke()
         val messenger = engine.popupChannel()
         val guard = LauncherLock(activity, messenger, handler, { policy }, ::revoke)
@@ -103,6 +114,15 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         }
         messenger.setMethodCallHandler { call, result ->
             when (call.method) {
+                "session" -> return@setMethodCallHandler result.success("launcher")
+                "previews" -> return@setMethodCallHandler result.success(previews)
+                "setPreviews" -> {
+                    val enabled = call.arguments as? Boolean
+                    if (guard.locked || enabled == null) return@setMethodCallHandler result.success(false)
+                    invalidate()
+                    settings.edit().putBoolean("previews", enabled).apply()
+                    return@setMethodCallHandler result.success(true)
+                }
                 "timeouts" -> return@setMethodCallHandler result.success(
                     mapOf("idle" to policy.idle, "reuse" to policy.reuse,
                         "idleOptions" to LockPolicy.idleOptions, "reuseOptions" to LockPolicy.reuseOptions)

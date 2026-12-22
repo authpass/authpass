@@ -123,11 +123,19 @@ class AutofillRevocationException implements Exception {
 
 class QuickUnlockStorage {
   QuickUnlockStorage({
+    bool autofillOnly = false,
+    @visibleForTesting BiometricStorageFile? storageFile,
     required this.cloudStorageBloc,
     required this.env,
     required this.analytics,
-  });
+  }) : _autofillOnly = autofillOnly {
+    if (storageFile != null) {
+      _storageFileCached = Future.value(storageFile);
+      _supported = true;
+    }
+  }
 
+  final bool _autofillOnly;
   final CloudStorageBloc cloudStorageBloc;
   final Env env;
   final Analytics analytics;
@@ -158,6 +166,9 @@ class QuickUnlockStorage {
       BiometricStorage().getStorage('${env.storageNamespace ?? ''}QuickUnlock');
 
   Future<void> deleteQuickUnlock() async {
+    if (_autofillOnly) {
+      return;
+    }
     final storageFile = await _storageFile();
     await storageFile.delete();
   }
@@ -165,6 +176,11 @@ class QuickUnlockStorage {
   Future<void> updateQuickUnlockFile(
     Map<FileSource, Credentials> fileCredentials,
   ) async {
+    // The picker sees only eligible vaults. Replacing the shared record
+    // from that subset would silently unenroll the others.
+    if (_autofillOnly) {
+      return;
+    }
     if (!(await supportsBiometricKeyStore())) {
       _logger.severe(
         'updateQuickUnlockFile must not be called when biometric store is not supported.',
@@ -205,6 +221,12 @@ class QuickUnlockStorage {
   Future<Map<FileSource, Credentials>> loadQuickUnlockFile(
     AppDataBloc appDataBloc,
   ) async {
+    if (_autofillOnly &&
+        !(await appDataBloc.load()).previousFiles.any(
+          (file) => file.autofillEnabledOrDefault,
+        )) {
+      return {};
+    }
     if (!(await supportsBiometricKeyStore())) {
       _logger.fine('Biometric store not supported. no quickunlock.');
       return {};
@@ -216,11 +238,11 @@ class QuickUnlockStorage {
       return {};
     }
     final map = json.decode(jsonContent) as Map<String, dynamic>;
-    final appData = await appDataBloc.store.load();
+    final appData = await appDataBloc.load();
     return Map.fromEntries(
       map.entries.map((entry) {
         final file = appData.recentFileByUuid(entry.key);
-        if (file == null) {
+        if (file == null || (_autofillOnly && !file.autofillEnabledOrDefault)) {
           return null;
         }
         return MapEntry(
@@ -329,6 +351,7 @@ typedef OpenedFileUpdater = void Function(OpenedFileBuilder b);
 
 class KdbxBloc {
   KdbxBloc({
+    bool autofillOnly = false,
     required this.env,
     required this.appDataBloc,
     required this.analytics,
@@ -341,6 +364,7 @@ class KdbxBloc {
        quickUnlockStorage =
            quickUnlockStorage ??
            QuickUnlockStorage(
+             autofillOnly: autofillOnly,
              cloudStorageBloc: cloudStorageBloc,
              env: env,
              analytics: analytics,
@@ -1098,11 +1122,7 @@ class KdbxBloc {
         file: kdbxOpenedFile,
       }),
     );
-    analytics.events.trackOpenFile(type: file.typeDebug);
-    analytics.events.trackOpenFile2(
-      generator: kdbxFile.body.meta.generator.get() ?? 'NULL',
-      version: '${kdbxFile.header.version}',
-    );
+    analytics.events.trackOpenFile();
 
     try {
       if (addToQuickUnlock) {
@@ -1296,8 +1316,9 @@ class KdbxBloc {
     final wanted = _changeAutofillCopiesToRemove(
       (uuids) => uuids.remove(openedFile.uuid),
     );
+    var mirrored = false;
     try {
-      await autofillMirror.syncFile(
+      mirrored = await autofillMirror.syncFile(
         fileUuid: openedFile.uuid,
         name: openedFile.name,
         credentials: _autofillKeys[bytes],
@@ -1307,6 +1328,7 @@ class KdbxBloc {
       _logger.warning('Unable to update the autofill mirror.', e, stackTrace);
     }
     await wanted;
+    analytics.events.trackAutofillMirror(success: mirrored);
   }
 
   /// Advertises every entry of every enabled vault to iOS.
@@ -1475,6 +1497,7 @@ class KdbxBloc {
         ..clear()
         ..addAll(unlockFiles.keys.map((source) => source.uuid));
       var filesOpened = 0;
+      var failed = false;
       for (final file in unlockFiles.entries.where(
         (entry) => !_isOpen(entry.key),
       )) {
@@ -1508,6 +1531,7 @@ class KdbxBloc {
             ),
           );
         } catch (e, stackTrace) {
+          failed = true;
           _logger.severe(
             'Panic, error while trying to open file from '
             'quick unlock. ignoring file for now. ${file.key}',
@@ -1519,13 +1543,20 @@ class KdbxBloc {
       if (epoch != _unlockEpoch) {
         return 0;
       }
-      analytics.events.trackQuickUnlock(value: filesOpened);
+      analytics.events.trackQuickUnlock(switch ((failed, filesOpened)) {
+        (true, 0) => QuickUnlockResult.failure,
+        (true, _) => QuickUnlockResult.partial,
+        (false, 0) => QuickUnlockResult.empty,
+        (false, _) => QuickUnlockResult.success,
+      });
       return filesOpened;
     } on AuthException catch (e, stackTrace) {
       if (e.code == AuthExceptionCode.userCanceled) {
+        analytics.events.trackQuickUnlock(QuickUnlockResult.canceled);
         _logger.info('User canceled quick unlock.');
         return 0;
       }
+      analytics.events.trackQuickUnlock(QuickUnlockResult.failure);
       _logger.severe('Error during quick unlock.', e, stackTrace);
       return 0;
     }
@@ -1657,7 +1688,6 @@ class KdbxBloc {
     CloudStorageSaveTarget? target,
   }) async {
     final epoch = _unlockEpoch;
-    analytics.events.trackCreateFile();
     assert(!(databaseName.endsWith(AppConstants.kdbxExtension)));
     final credentials = Credentials(ProtectedValue.fromString(password));
     final kdbxFile = kdbxFormat.create(
@@ -1684,6 +1714,7 @@ class KdbxBloc {
       );
       fileSource = entity;
     }
+    analytics.events.trackCreateFile();
     // The upload can finish after a lock. Keep the newly created file,
     // but do not start a fresh unlock with the pre-lock password.
     if (openAfterCreate && epoch == _unlockEpoch) {
@@ -1825,7 +1856,6 @@ class KdbxBloc {
         file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
     final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
     file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
-    analytics.events.trackSaveCount(generator: generator, value: newCounter);
     return await file.saveTo((bytes) async {
       if (_hasAutofillMirror) {
         _autofillKeys[bytes] = file.transformedKeyCredentials;
@@ -1974,21 +2004,15 @@ class KdbxBloc {
       if (updateCredentials != null && (deferred || origin == null)) {
         file.credentials = updateCredentials;
       }
+      final elapsed = Stopwatch()..start();
       final ret = await _saveFileToBytes(
         file,
         (bytes) => write(bytes, mergedOrigin: origin),
       );
+      elapsed.stop();
       await _syncAutofillMirrorAfterSave(file, ret.content);
-      analytics.events.trackSave(
-        type: fileSource.typeDebug,
-        value: ret.content.length,
-      );
-      analytics.trackTiming(
-        'saveFileSize',
-        ret.content.length,
-        category: 'fileSize',
-        label: 'save',
-      );
+      analytics.events.trackSave();
+      analytics.trackTiming('saveFile', elapsed.elapsedMilliseconds);
       await updateQuickUnlock();
       return ret;
     }
@@ -2039,18 +2063,10 @@ class KdbxBloc {
     try {
       final ret = await persist(origin: content);
       delegate?.conflictMerged(fileSource, file, mergeResult);
-      analytics.events.trackSaveConflict(
-        type: fileSource.typeDebug,
-        value: mergeResult.totalChanges(),
-        success: true,
-      );
+      analytics.events.trackSaveConflict(success: true);
       return ret;
     } catch (e) {
-      analytics.events.trackSaveConflict(
-        type: fileSource.typeDebug,
-        value: mergeResult.totalChanges(),
-        success: false,
-      );
+      analytics.events.trackSaveConflict(success: false);
       rethrow;
     }
   }

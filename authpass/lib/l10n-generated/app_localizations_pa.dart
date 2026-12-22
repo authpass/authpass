@@ -11,6 +11,17 @@ class AppLocalizationsPa extends AppLocalizations {
   AppLocalizationsPa([String locale = 'pa']) : super(locale);
 
   @override
+  String get shareUsageStatistics => 'Share usage statistics';
+
+  @override
+  String get shareUsageStatisticsDetails =>
+      'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.';
+
+  @override
+  String get usagePreferenceSaveFailed =>
+      'Could not save your choice. Statistics are off for this session. Please try again.';
+
+  @override
   String get fieldUserName => 'User';
 
   @override
@@ -267,8 +278,57 @@ class AppLocalizationsPa extends AppLocalizations {
   String get preferenceEnableAutoFill => 'Enable autofill';
 
   @override
+  String get androidAutofillTitle => 'Use AuthPass for Android autofill';
+
+  @override
+  String get androidAutofillOff =>
+      'Choose AuthPass in Android settings. Chrome also needs its own setting.';
+
+  @override
+  String get androidAutofillOn =>
+      'Android is using AuthPass. Tap a login field to get started.';
+
+  @override
+  String get androidAutofillUnknown =>
+      'Couldn’t check Android autofill. Tap to try again.';
+
+  @override
+  String get androidAutofillBrowserOn =>
+      'Set to use Android’s autofill service';
+
+  @override
+  String get androidAutofillBrowserUnknown =>
+      'Chrome hasn’t reported its setting. If you use Chrome, select “Autofill using another service” in Chrome settings and restart Chrome. Tap to check again.';
+
+  @override
+  String get androidAutofillSettingsFailed =>
+      'Couldn’t open settings. Open them manually to change autofill.';
+
+  @override
+  String get androidAutofillPreviews => 'Show matching accounts';
+
+  @override
+  String get androidAutofillPreviewsFailed =>
+      'Couldn’t change account previews.';
+
+  @override
+  String get androidAutofillPreviewsHelp =>
+      'Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.';
+
+  @override
+  String get androidAutofillVault =>
+      'Include this database in Android autofill suggestions and Search AuthPass.';
+
+  @override
+  String get autofillExcludedVault =>
+      'Autofill is off for this database. Open it in AuthPass to change that setting.';
+
+  @override
+  String get androidAutofillSetup => 'Set up autofill';
+
+  @override
   String get enableAutofillSuggestionBanner =>
-      'You can you can fill field of other application by enabling autofill!';
+      'Fill logins in other apps with AuthPass.';
 
   @override
   String get dismissAutofillSuggestionBannerButton => 'DISMISS';

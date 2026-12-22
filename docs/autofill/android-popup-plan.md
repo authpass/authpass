@@ -4,6 +4,61 @@ Proposal for the [Galaxy A54 findings](android-usability.md). The first
 milestone is a repeat login while the main AuthPass app still has the
 vault open. The phase 1 experiment is separate from the product.
 
+## Integration status
+
+The normal Android build now keeps the installed
+`design.codeux.autofill_service.FlutterMyAutofillService` component. On API
+31 and later the application supplies a handler before the plugin parses
+the form. An unsupported request ends there, including when locked.
+The host identifies itself to Dart as the launcher or the private picker.
+API 26–30 and builds with `--dart-define=AUTOFILL_POPUP=false` use the
+legacy flow. The development engine probe remains separate.
+
+Open **Preferences** or **Set up autofill** in the login list. Android
+provider selection and Chrome forwarding have separate status indicators.
+Both refresh when returning from settings. If Chrome reports nothing,
+the instructions and a manual recheck remain available.
+
+**Show matching accounts** starts off. Search remains available during
+reuse. Enabling previews allows up to two titles and masked usernames in
+Android's dropdown. Turning them off invalidates active selections.
+Android may still display an old label until it refreshes the form.
+The database's **AutoFill** switch excludes it from direct matches,
+private search and automatic reopening in the picker. The legacy picker
+also checks exclusions, including before handing credentials to Android.
+Both pickers can read existing Quick Unlock credentials for eligible
+databases. Only the main app can enroll or remove them.
+
+The exclusion belongs to the local file record. Selecting the same
+Android document URI again keeps the record's UUID even if the cached
+path changed. Opening a separate copy or removing the recent record can
+give the database a new identity.
+
+### Integrated build on the Galaxy A54
+
+The isolated development package first showed the legacy “Autofill with
+AuthPass” action. An in-place upgrade to a minified release-mode build
+kept the provider and the recent synthetic vault. Both APKs used the
+same local test signing key and package ID. The upgrade used the regular
+development entry point without a popup flag or production secrets.
+
+| Check | Result |
+| --- | --- |
+| Live vault with default settings | Search AuthPass was the only row. Selecting Work and confirming filled both expected fields. |
+| Enable account previews | Two masked accounts and Search appeared. Selecting Personal and confirming filled both expected fields. |
+| Exclude the only open vault | Only Unlock AuthPass appeared. The excluded database was absent from the recent list in the unlock picker. |
+| Include the vault again and switch previews off | Search alone returned on a new form. |
+| Android selected, Chrome forwarding off | Preferences distinguished both states and the Chrome link opened its autofill settings. Chrome stayed off. |
+| Restore Samsung Pass | Preferences refreshed to off. Android's provider chooser opened and backing out left the switch off. The backup warning and setup action were visible together. |
+
+The offline fixture compared field values locally. The popup took 17 ms
+for each successful fill request and 14 ms for the final search-only
+request. These observations are not a latency distribution. The Play and
+F-Droid merged release manifests kept one plugin service with the binding
+permission. The rollback build compiled and its Play release manifest
+omitted the popup application and activities. API 30 and 31 device checks,
+Chrome HTTPS on the integrated build and the large-vault runs remain open.
+
 ## Phase 1 device evidence
 
 **The paused engine answered real autofill requests. One Chrome request
@@ -352,12 +407,13 @@ Before rollout, repeat the dark-screen fingerprint checks at both account
 selection and confirmation on an S24 Ultra, recording Android and One UI
 versions. Verify the offer returns without refocusing and requires a fresh unlock.
 
-## What the user sees in the proposed rollout
+## What the user sees on Android 12 and later
 
 | State when the login field gets focus | Android popup | After a tap |
 | --- | --- | --- |
-| Open vault, exact saved HTTPS destination in a verified browser | Up to two matching accounts and Search AuthPass | Recheck and fill without opening the Flutter UI |
-| Open vault, explicit native app link | Up to two matching accounts and Search AuthPass | Confirm the recipient in a small native dialog, then fill |
+| Open vault, previews off (default) | Search AuthPass | Search privately and confirm the selection |
+| Previews on, exact saved HTTPS destination in a verified browser | Up to two matching accounts and Search AuthPass | Recheck and fill without opening the Flutter UI |
+| Previews on, explicit native app link | Up to two matching accounts and Search AuthPass | Confirm the recipient in a small native dialog, then fill |
 | Open vault, no exact match or uncertain destination | Search AuthPass | Search open vaults, review the destination and confirm once |
 | Locked, expired, engine gone or lookup timed out | Unlock or open AuthPass | User-initiated fallback. No names or account count before unlock |
 | Unrelated field or unsafe field assignment | No offer | No credential leaves AuthPass |
@@ -378,7 +434,7 @@ The [service manifest](../../deps/autofill_service/android/src/main/AndroidManif
 and [app manifest](../../authpass/android/app/src/main/AndroidManifest.xml)
 declare no separate process. Android normally puts these components in
 [one process](https://developer.android.com/guide/components/processes-and-threads).
-Verify the merged manifest for the shipping flavor. Today the service
+The legacy service
 returns a single authentication action. Tapping it launches
 [`AutofillActivity`](../../authpass/android/app/src/main/kotlin/design/codeux/authpass/AutofillActivity.kt),
 which extends `MainActivity` and creates a separate Flutter app with its own
@@ -466,7 +522,7 @@ sequenceDiagram
   a non-default requesting port. Preserve this limitation in tests.
 - Read [KdbxBloc.openedFiles](../../authpass/lib/bloc/kdbx_bloc.dart#L399)
   at call time. Respect vault exclusions. The current per-vault switch
-  is iOS-only. For the trial, make account previews opt-in on Android.
+  is available on iOS and in the new Android launcher. Keep previews opt-in.
   With previews off, offer only Search for a live session. Rank across
   eligible vaults together. Skip recycled, merge-removed, ambiguous duplicate
   and incomplete entries. Start with a measured in-memory scan. If needed,
