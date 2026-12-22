@@ -22,6 +22,16 @@ import java.util.WeakHashMap
 internal const val TAG = "AuthPassPopup"
 private const val WINDOW_MS = 60_000L
 
+// Issued once after setResult. A newer request or revocation before the
+// fragment detaches must not resurrect the previous picker.
+internal class PickerGrant(private val generation: Int, now: Long) {
+    val expires = now + WINDOW_MS
+    fun accepts(current: Int, time: Long, foreground: Boolean, launchers: Int) =
+        generation == current && time < expires && !foreground && launchers <= 1
+}
+
+private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChannel)
+
 internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>) {
     val rows = labels.map { "AuthPass · $it" } + (data["search"] as String)
     val tokens = rows.map { "authpass-popup:" + UUID.randomUUID() }
@@ -36,7 +46,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     internal val handler = Handler(Looper.getMainLooper())
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = WeakHashMap<FlutterEngine, Boolean>()
-    private var channel: MethodChannel? = null
+    private var launcherChannel: MethodChannel? = null
+    private var picker: RetainedPicker? = null
+    private val channel get() = picker?.channel ?: launcherChannel
     private var foreground = false
     private var open = false
     private var deadline = 0L
@@ -47,6 +59,8 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     internal var unlock: UnlockOffer? = null
         private set
     private val expire = Runnable { invalidate() }
+    // Independent of the menu timeout, even when there are no more requests.
+    private val release = Runnable { revoke() }
 
     override fun onCreate() {
         super.onCreate()
@@ -60,14 +74,13 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     override fun attach(engine: FlutterEngine, launcher: Boolean) {
         Log.i(TAG, if (launcher) "launcher" else "picker")
         if (!launcher) return
+        revoke()
         launchers[engine] = true
-        if (launchers.size != 1) {
-            revoke()
-            return
-        }
+        if (launchers.size != 1) return
         owner = WeakReference(engine)
-        channel = MethodChannel(engine.dartExecutor.binaryMessenger, "app.authpass/popup/v1").also {
+        launcherChannel = MethodChannel(engine.dartExecutor.binaryMessenger, "app.authpass/popup/v1").also {
             it.setMethodCallHandler { call, result ->
+                if (picker != null) revoke()
                 when (call.method) {
                     "open" -> {
                         if (call.arguments != true) revoke()
@@ -87,6 +100,10 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     override fun foreground(engine: FlutterEngine?, visible: Boolean) {
         if (engine == null || engine !== owner.get()) return
         foreground = visible
+        if (picker != null) {
+            if (visible) revoke()
+            return
+        }
         if (!open) return
         if (!available()) return revoke()
         deadline = if (visible) Long.MAX_VALUE else SystemClock.elapsedRealtime() + WINDOW_MS
@@ -96,8 +113,8 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         launchers.remove(engine)
         if (owner.get() !== engine) return
         revoke()
-        channel?.setMethodCallHandler(null)
-        channel = null
+        launcherChannel?.setMethodCallHandler(null)
+        launcherChannel = null
         owner.clear()
         foreground = false
     }
@@ -109,12 +126,54 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
             !keyguard.isKeyguardLocked && !keyguard.isDeviceLocked
     }
 
-    private fun available() = open && launchers.size == 1 && owner.get() != null &&
+    private fun available() = open && (picker != null || (launchers.size == 1 && owner.get() != null)) &&
         SystemClock.elapsedRealtime() < deadline && unlocked()
+
+    internal fun finishUnlock(): PickerGrant {
+        revoke()
+        return PickerGrant(sequence, SystemClock.elapsedRealtime())
+    }
+
+    internal fun retain(engine: FlutterEngine, grant: PickerGrant): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (picker != null || !unlocked() ||
+            !grant.accepts(sequence, now, foreground, launchers.size)) return false
+        val messenger = MethodChannel(engine.dartExecutor.binaryMessenger, "app.authpass/popup/v1")
+        val session = RetainedPicker(engine, messenger)
+        picker = session
+        deadline = grant.expires
+        open = true
+        messenger.setMethodCallHandler { call, result ->
+            // A detached picker has no UI to reconcile changes. End reuse
+            // on a file change, close, refresh or edit, and never renew it.
+            if (call.method != "invalidate" && call.method != "open") {
+                return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
+            if (picker === session) revoke()
+        }
+        handler.postDelayed(release, deadline - now)
+        Log.i(TAG, "picker retained")
+        return true
+    }
+
+    private fun releasePicker() {
+        val session = picker ?: return
+        picker = null
+        open = false
+        handler.removeCallbacks(release)
+        session.channel.setMethodCallHandler(null)
+        // Let any platform channel handler finish before destroying its engine.
+        handler.post {
+            session.engine.destroy()
+            Log.i(TAG, "picker released")
+        }
+    }
 
     private fun revoke() {
         open = false
         invalidate()
+        releasePicker()
     }
 
     internal fun invalidate() {
@@ -151,6 +210,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         if (sequence != id || !unlocked() || menu != null) return null
         // A timed-out lookup can still reply. Discard its Dart handles.
         channel?.invokeMethod("cancel", mapOf("id" to id))
+        releasePicker()
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, WINDOW_MS)
         return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS).also { unlock = it }
@@ -178,7 +238,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         val failure = active.data["rememberFailed"] as String
         fun failed() = Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
         val messenger = channel
-        if (messenger == null || !valid(active.id) || !active.consumed ||
+        if (picker != null || messenger == null || !valid(active.id) || !active.consumed ||
             active !== menu || active.plan.site != null) return failed()
         messenger.invokeMethod("remember", mapOf("id" to active.id), object : MethodChannel.Result {
             override fun success(result: Any?) {

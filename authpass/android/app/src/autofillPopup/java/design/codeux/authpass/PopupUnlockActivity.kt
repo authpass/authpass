@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
@@ -14,10 +15,41 @@ internal class UnlockOffer(val id: Int, val plan: PopupPlan, var expires: Long) 
     var started = false
 }
 
-/** A new engine only after a validated tap. It never becomes a warm owner. */
+/** FlutterFragment, not the activity, owns a newly created engine. Decide
+ * whether to transfer ownership only during final fragment teardown. */
+class PopupUnlockFragment : FlutterFragment() {
+    private var transferred = false
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        super.cleanUpFlutterEngine(flutterEngine)
+        transferred = (activity as? PopupUnlockActivity)?.transfer(flutterEngine) == true
+    }
+
+    override fun shouldDestroyEngineWithHost() = !transferred
+}
+
+/** A new engine only after a validated tap. Never attach a second view to it. */
 class PopupUnlockActivity : MainActivity() {
     private val app get() = application as PopupApplication
     private var offer: UnlockOffer? = null
+    private var completed: PickerGrant? = null
+
+    override fun createFlutterFragment(): FlutterFragment =
+        FlutterFragment.NewEngineFragmentBuilder(PopupUnlockFragment::class.java)
+            .initialRoute("/autofill")
+            .shouldDelayFirstAndroidViewDraw(true)
+            .shouldAutomaticallyHandleOnBackPressed(true)
+            .build<PopupUnlockFragment>()
+
+    internal fun transfer(engine: FlutterEngine): Boolean {
+        // The result handler captures this activity. Remove it before the
+        // engine can outlive the window, including on an unsuccessful transfer.
+        MethodChannel(engine.dartExecutor.binaryMessenger, "app.authpass/autofill")
+            .setMethodCallHandler(null)
+        val grant = completed ?: return false
+        completed = null
+        return isFinishing && !isChangingConfigurations && app.retain(engine, grant)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -55,7 +87,7 @@ class PopupUnlockActivity : MainActivity() {
                     }
                     setResult(RESULT_OK, data)
                     result.success(true)
-                    app.invalidate()
+                    completed = app.finishUnlock()
                 }
                 else -> result.notImplemented()
             }

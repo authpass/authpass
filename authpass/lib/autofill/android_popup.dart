@@ -13,7 +13,7 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// The native service holds only display labels and request-scoped row numbers.
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
-  AndroidPopupSession(this._bloc) {
+  AndroidPopupSession(this._bloc, {this.readOnly = false}) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
@@ -33,6 +33,9 @@ class AndroidPopupSession {
   @NonNls
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
   final KdbxBloc _bloc;
+  // A detached picker has no activity for storage prompts and can coexist
+  // with an expired launcher holding a different revision of the same file.
+  final bool readOnly;
   late final StreamSubscription<OpenedKdbxFiles> _files;
   final _edits = <StreamSubscription<Object?>>[];
   AppLocalizations? localizations;
@@ -235,7 +238,8 @@ class AndroidPopupSession {
             label,
             destination: destination,
             link:
-                request.target.nativeLink != null &&
+                !readOnly &&
+                    request.target.nativeLink != null &&
                     !request.target.matchesPreview(entry) &&
                     _bloc.canAddAutofillLink(entry.file)
                 ? request.target.nativeLink
@@ -349,7 +353,7 @@ class AndroidPopupSession {
   // that point would invalidate the menu and could save a cancelled choice.
   Future<bool> _remember(int id) async {
     final pending = _pendingLink;
-    if (pending == null || pending.id != id) {
+    if (readOnly || pending == null || pending.id != id) {
       return false;
     }
     _pendingLink = null;

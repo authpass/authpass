@@ -217,6 +217,29 @@ void main() {
 
     Future<Object?> remember(int id) => invoke('remember', {'id': id});
 
+    testWidgets('reused picker matches and searches without vault writes', (
+      tester,
+    ) async {
+      session.dispose();
+      session = AndroidPopupSession(bloc, readOnly: true)
+        ..localizations = AppLocalizationsEn();
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      add('Existing', link);
+      add('Other');
+      await tester.pump();
+      final matches = await menu(1) as Map<Object?, Object?>;
+      expect(matches['labels'], ['Existing · s•••']);
+      expect(await choose(1, 0), isNotNull);
+      await menu(2);
+      expect(await choose(1, 0), isNull);
+      expect((await search(2, 1, 'other'))!['rows'], [
+        {'label': 'Other · s•••', 'saved': ''},
+      ]);
+      expect(await share(2, 1, remember: true), isNotNull);
+      expect(await remember(2), isFalse);
+      verifyNever(bloc.addAutofillLink(any, any));
+    });
+
     testWidgets('only commit the opted-in manual choice once', (tester) async {
       final entry = add('Solo');
       add('Existing', link);
