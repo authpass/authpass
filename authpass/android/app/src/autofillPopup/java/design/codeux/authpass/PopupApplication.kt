@@ -58,6 +58,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         get() = if (supported) PopupService(this) else null
 
     internal val handler = Handler(Looper.getMainLooper())
+    internal val lookupBudget = LookupBudget()
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
     private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }

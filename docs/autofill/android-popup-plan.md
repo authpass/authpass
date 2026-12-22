@@ -76,8 +76,144 @@ for each successful fill request and 14 ms for the final search-only
 request. These observations are not a latency distribution. The Play and
 F-Droid merged release manifests kept one plugin service with the binding
 permission. The rollback build compiled and its Play release manifest
-omitted the popup application and activities. API 30 and 31 device checks,
-Chrome HTTPS on the integrated build and the large-vault runs remain open.
+omitted the popup application and activities. API 30 and 31 device checks
+remain open.
+
+### Integrated HTTPS and vault size on the A54
+
+The Galaxy A54 (API 37, Chrome 159.0.8154.109) showed a dropdown on
+**120 of 120 warm requests**. The slowest group had a 68 ms p95 against
+the 200 ms service target. The first Chrome attempt outside those runs
+returned the generic Unlock action at 421 ms, beyond the 300 ms budget.
+The next fresh login offered both accounts. That run lacked stage timings.
+
+| Client | Entries | Visible | Service median | p95 | Max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native login | 8 | 30/30 | 9.5 ms | 37 ms | 52 ms |
+| Native login | 2,000 | 30/30 | 14 ms | 32 ms | 50 ms |
+| Chrome HTTPS | 8 | 30/30 | 15 ms | 41 ms | 50 ms |
+| Chrome HTTPS | 2,000 | 30/30 | 36.5 ms | 68 ms | 70 ms |
+
+These are elapsed times from service entry through response preparation,
+with nearest-rank p95. The native form separately measured focus to
+Android's shown callback. The medians were 42 and 45 ms respectively,
+with p95 of 95 ms for both sizes. Chrome visibility was checked by
+window presence. Browser rendering latency was not measured. No new
+launcher or picker attachment, file choice or repeat unlock was observed
+during the four measured runs.
+
+To reproduce, use the minified development build at `613ac048` with the
+normal provider. Enable previews and five-minute reuse. Open only one
+synthetic vault at a time. Both vaults had the same eight entries,
+including two package matches and two exact HTTPS matches. The larger
+vault had 1,992 unrelated logins before those entries. Restart AuthPass
+between sizes. Warm up each client, then recreate the native login
+activity or reload the [Mozilla test page](https://mozilla.github.io/form-fill-examples/password_manager/login_and_pw_change_forms.html)
+and focus the two-field login's username 30 times. Count visible windows
+and service outcomes separately. These runs used one unlocked session
+per vault and a fixed device and test order.
+
+The [explicit autocomplete form](https://mozilla.github.io/form-fill-examples/autocomplete-all.html)
+and the placeholder-based login both offered the two expected accounts
+and Search. The HTTP and different-host controls did not appear. Chrome
+showed the chosen username and a populated, masked password. Registration
+stayed empty. Focusing new-password produced no offer. Selecting a
+different account for the password-only form left the first login intact.
+No forms were submitted. The native fixture verified both values locally.
+Private Search found the last of the 1,992 unrelated entries and cancelling
+left both fields empty.
+
+After force-stopping and reopening the test app to switch vaults,
+Preferences once showed Android autofill as off while Android still had
+AuthPass selected. A fresh native form offered matches and filled both
+fields. Preferences showed the correct state on return without changing
+providers. Recheck this first status query separately from matching.
+
+### First request after Android freezes AuthPass
+
+On the same A54, the explicit autocomplete page once showed **Unlock
+AuthPass** even though the vault was still open. Opening the same page
+again without bringing AuthPass to the foreground returned both accounts
+and Search in 11 ms. The first Chrome request after enabling forwarding
+took 19 ms, and the first after restarting AuthPass and manually reopening
+the vault took 11 ms. Neither of those steps alone reproduced the issue.
+
+To reproduce, use the minified development build at `37a409ea` with
+previews, five-minute reuse and the eight-entry vault. Open the test page
+without focusing a field. Keep the screen unlocked and wait until
+`adb shell dumpsys activity processes design.codeux.authpass.dev.debug`
+reports `isFrozen=true` for the test process. Focus the username before
+reuse expires. For the native control, wait on the home screen and then
+launch the login fixture. Let Android freeze the process naturally for
+each trial. Record the service outcome and check the visible rows.
+
+| First request after freeze | Form ready | Call started | Callback | Service outcome |
+| --- | ---: | ---: | ---: | --- |
+| Chrome, explicit autocomplete | 117 ms | 118 ms | 284 ms | Accounts at 290 ms |
+| Chrome, compact login | 15 ms | 17 ms | 84 ms | Accounts at 87 ms |
+| Chrome, explicit autocomplete again | 66 ms | 67 ms | 367 ms | Unlock at 352 ms |
+| Native login | 4 ms | 5 ms | 108 ms | Accounts at 111 ms |
+
+Temporary timers measured cumulative elapsed time from service entry.
+Form preparation includes browser verification. The service outcome
+records response preparation, before Android draws the rows. On the
+failed trial, browser trust took 4 ms. The service dispatched the lookup
+with 233 ms left in its 300 ms budget. The callback arrived after the
+fallback and was ignored. The compact and native warm retries took
+17 and 21 ms respectively.
+
+These four observations suggest a slowdown after a freeze across both
+clients. They cannot establish the cause of the earlier 421 ms result
+or estimate how often users will hit it.
+
+### Separating Dart matching from dispatch
+
+The same eight-entry vault and a fresh Chrome tab on the explicit form
+reproduced the fallback. Android received the reply at 296 ms, leaving
+4 ms for the remaining checks and row construction. The service returned
+Unlock at 342 ms. Its scheduled timeout had not run when the reply came
+in. The elapsed-time checks also enforce the deadline on the reply path.
+
+| Chrome request | Into Dart | Dart handler (matching) | Back to Android | Service outcome |
+| --- | ---: | ---: | ---: | --- |
+| Before freeze | 12 ms | 1 ms (1 ms) | <1 ms | Accounts at 33 ms |
+| After freeze | 3 ms | 25 ms (21 ms) | 2 ms | Accounts at 70 ms |
+| After freeze | 22 ms | 63 ms (56 ms) | 15 ms | Accounts at 123 ms |
+| After freeze | 62 ms | 174 ms (121 ms) | 32 ms | Unlock at 342 ms |
+| After freeze, revised limit | 125 ms | 125 ms (115 ms) | 5 ms | Accounts at 377 ms |
+
+Temporary test probes compared Android wall time with Dart timestamps
+at handler entry and just before return, to about 1 ms precision. The
+two transit intervals include channel encoding, decoding and scheduling.
+A stopwatch inside the handler measured matching. All are elapsed times,
+so a thread paused during matching also contributes to that column.
+Service time additionally includes form inspection, validation and
+response construction. No credentials or form contents were recorded.
+
+### Lookup deadline after inactivity
+
+The first eligible request in the process and the first after at least
+30 seconds between eligible request starts get 500 ms total. Other
+requests retain 300 ms. The gap is a proxy for possible suspension.
+It allows a slow first response without adding a delay to fast replies.
+The application retains one monotonic timestamp across service bindings.
+Session validity, cancellation, screen lock and the one-second keyguard
+retry remain independent of this limit.
+
+With the revised limit, a natural post-freeze Chrome reply at 354 ms
+showed both accounts and Search. A separate native fixture delayed
+delivery of its reply by 360 ms. The first request offered accounts at
+455 ms. The immediate retry timed out at 300 ms and discarded the 371 ms
+reply. After another gap a 570 ms artificial delay produced Unlock at
+504 ms, and the 575 ms reply was ignored. The delays applied only to
+the native fixtures. All test probes and delays were removed afterwards.
+
+On the clean minified build, the native form offered accounts in 13 ms.
+After Android froze the process, the explicit Chrome form showed both
+accounts and Search with a service time of 354 ms. A subsequent compact
+login took 14 ms. Selecting the first account filled its expected username
+and a masked password, leaving registration and the separate password-only
+form empty. Nothing was submitted.
 
 ## Phase 1 device evidence
 
@@ -317,7 +453,7 @@ Larger font sizes, landscape and other Android skins remain unverified.
 the same development flag. On API 31+
 the [service](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupService.kt)
 first checks the form. A supported request without a usable launcher session,
-including one that misses the 300 ms lookup budget, gets **Unlock AuthPass**.
+including one that misses the [lookup deadline](#lookup-deadline-after-inactivity), gets **Unlock AuthPass**.
 The label is built from the English ARB so the service can display it before
 Flutter starts. Unsupported forms, a locked device or profile, and cancelled
 requests get no offer. A late reply cannot replace the generic row.
@@ -405,7 +541,7 @@ The [service](../../authpass/android/app/src/autofillPopup/java/design/codeux/au
 now keeps the original request pending during that transition. It checks
 again every 32 ms for up to one second from the start of the request.
 The first trial using the 300 ms lookup limit still missed the offer.
-Vault lookups keep their original 300 ms limit. Only a fresh generic
+Vault lookups have a separate, shorter deadline. Only a fresh generic
 offer is eligible after waiting. Screen off, a locked device or profile,
 cancellation, expiry or a superseding request prevents that offer.
 
@@ -507,8 +643,9 @@ sequenceDiagram
    paused](https://api.flutter.dev/flutter/dart-ui/AppLifecycleState.html).
    Measure channel responsiveness in that state before building the UI.
 4. On Android invoke the [MethodChannel](https://api.flutter.dev/javadoc/io/flutter/plugin/common/MethodChannel.html)
-   on the main thread asynchronously. Use a proposed 300 ms total offer
-   budget. Race the callback, timeout, detach and `CancellationSignal`
+   on the main thread asynchronously. Apply the
+   [lookup deadline](#lookup-deadline-after-inactivity) from service entry.
+   Race the callback, timeout, detach and `CancellationSignal`
    through one completion guard. On cancellation drop pending work. On
    timeout return one generic action, ignore late replies and expire any
    handles. Never wait synchronously for Dart or trigger an unlock on focus.
