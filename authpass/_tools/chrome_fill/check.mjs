@@ -311,6 +311,8 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await visit('/');
   await click(firstInput);
   await until('username field button', () => site('Boolean(' + icon + ')'));
+  assert(await site('form.elements.length === 3 && form.elements[1].type === "password"'),
+    'Field button changed the host form control order');
   await until('AuthPass field logo', () => site(icon + '.querySelector("img").naturalWidth === 32'));
   if (shots) {
     await untouched();

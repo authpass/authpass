@@ -23,8 +23,10 @@ extension fills the requested fields without saving or submitting the form.
 
 Other HTTPS sites require a separate opt-in in AuthPass each session.
 Use the toolbar or Shift-Command-Y on Mac or Ctrl-Shift-Y on Windows
-to request a fill on a compatible page. Keep this option off for the
-sample test.
+to request a fill on a compatible page. To show the field button on a
+specific site, add its hostname in the extension options, approve access
+in Chrome and reload the sign-in page. Remove the site in options at any
+time. Keep other sites disabled for the sample test.
 
 ## Privacy practices
 
@@ -35,9 +37,10 @@ the user chooses an account in the paired AuthPass app.
 | --- | --- |
 | `nativeMessaging` | Connect to the local AuthPass app to pair, verify connection status and request the approved fields. |
 | `activeTab` | Temporarily access the current tab when the user invokes the toolbar action or shortcut. |
-| `scripting` | Check and fill the sign-in form in that top-level document after the user invokes the action. |
+| `scripting` | Check and fill the current top-level sign-in form on request and register the field button on hosts the user adds. |
 | `webNavigation` | Identify the active top-level document and cancel an outstanding fill if it navigates. The extension does not record browsing history. |
 | `https://login.example.com/*` | Offer the field button and fill the approved login on the local sample page. The client also checks the exact origin including port 8443. |
+| Optional `https://*/*` | Request access to one exact HTTPS host when the user adds it. Show the login button on that host's standard HTTPS port. The toolbar also works without saving a host grant. |
 | Remote code | None. The extension ships all executable code in its package. |
 
 Use [the privacy notice](PRIVACY.md) for the disclosure review. The client

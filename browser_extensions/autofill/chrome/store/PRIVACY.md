@@ -15,10 +15,16 @@ and when you request a login.
 
 Chrome provides navigation events so the extension can cancel a pending
 fill when the page changes. The extension checks the local sample page
-for empty sign-in fields automatically. On other HTTPS sites the toolbar
-button or shortcut lets the extension inspect the current page for a login
-form, even if AuthPass will decline the request. The extension does not
-keep a record of the sites you visit.
+for empty sign-in fields automatically. You can also add individual HTTPS
+hosts in the extension options. Chrome stores these permissions in your
+profile. They cover all ports on that host. The extension offers the
+button only on its standard HTTPS port, without checking your accounts.
+Remove a host in the options to stop those offers. This setting is
+independent of pairing and stays in Chrome when you disconnect AuthPass.
+
+The toolbar button or shortcut lets the extension inspect the current
+HTTPS page for a login form, even if AuthPass will decline the request.
+The extension does not keep a record of the sites you visit.
 
 When you request a login, the extension sends the page’s origin
 and the types of fields to AuthPass. After you choose an account,

@@ -7,6 +7,8 @@ if (window === top && !chrome.extension.inIncognitoContext &&
   const { signal } = lifetime;
   const button = document.createElement('button');
   button.type = 'button';
+  // Keep the offer in tab order without shifting the site's form.elements.
+  button.setAttribute('form', '');
   const label = document.createTextNode('AuthPass');
   button.append(label);
   button.setAttribute('aria-label', 'Choose a login in AuthPass');
