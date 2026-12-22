@@ -3,15 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:autofill_shared/human_autofill_matcher.dart';
-import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../s1/group.dart';
 import 'frame.dart';
+import 'pairing.dart';
+import 'setup.dart';
 import 'smoke.dart';
 
-const _window = MethodChannel('authpass/chrome-demo');
 final _headed = Platform.environment['DEMO_HEADED'] == '1';
 
 // Only this demo entry point owns a socket. Never open a file or load plugins.
@@ -20,24 +20,31 @@ Future<void> main() async {
   final port = int.parse(Platform.environment['DEMO_PORT']!);
   final origin = 'https://login.example.com:$port';
   final run = Platform.environment['DEMO_RUN']!;
-  final entries = fixtures(port);
-  final pending = ValueNotifier<Request?>(null);
+  final demo = Demo(run, origin, fixtures(port));
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-      home: Scaffold(
-        appBar: AppBar(title: const Text('AuthPass  ·  Chrome demo')),
-        body: ValueListenableBuilder(
-          valueListenable: pending,
-          builder: (_, request, _) => request == null
-              ? const Center(
-                  child: Text(
-                    'Choose AuthPass in Chrome to fill a demo login.',
+      home: ListenableBuilder(
+        listenable: demo,
+        builder: (_, _) {
+          final request = demo.pending;
+          return Scaffold(
+            appBar: AppBar(
+              title: const Text('AuthPass  ·  Chrome demo'),
+              actions: [
+                if (demo.profile?.scope.isNotEmpty ?? false) ...[
+                  TextButton(
+                    key: smokeKey('disconnect'),
+                    onPressed: demo.forget,
+                    child: const Text('Disconnect Chrome'),
                   ),
-                )
-              : Chooser(request, entries),
-        ),
+                ],
+              ],
+            ),
+            body: request == null ? Setup(demo) : Chooser(request),
+          );
+        },
       ),
     ),
   );
@@ -49,34 +56,19 @@ Future<void> main() async {
     exit(1);
   }
   if (smoke) {
-    unawaited(startDriver());
+    unawaited(startDriver(demo));
   }
   stdout.writeln('ready');
   await for (final socket in server) {
-    unawaited(handle(socket, pending, origin, run));
+    unawaited(handle(socket, demo));
   }
 }
 
-class Request {
-  Request(this.origin, this.step);
-
-  final String origin;
-  final String step;
-  final choice = Completer<KdbxEntry?>();
-
-  void choose(KdbxEntry? entry) {
-    if (!choice.isCompleted) {
-      choice.complete(entry);
-    }
-  }
-}
-
-Future<void> handle(
-  Socket socket,
-  ValueNotifier<Request?> pending,
-  String origin,
-  String run,
-) async {
+Future<void> handle(Socket socket, Demo demo) async {
+  final profile = demo.profile;
+  var reserved = false;
+  var pairing = false;
+  var delivered = false;
   Request? active;
   StreamSubscription<List<int>>? subscription;
   final input = Completer<List<int>?>();
@@ -87,6 +79,9 @@ Future<void> handle(
       input.complete(null);
     }
     active?.choose(null);
+    if (pairing && !delivered && demo.profile == profile) {
+      demo.forget();
+    }
   }
 
   try {
@@ -116,51 +111,95 @@ Future<void> handle(
     final raw = await input.future.timeout(const Duration(seconds: 5));
     if (raw == null ||
         closed ||
-        pending.value != null ||
+        profile == null ||
+        demo.profile != profile ||
+        demo.busy ||
         !trustedPeer(socket, runtime: true)) {
       return;
     }
     final data = jsonDecode(utf8.decode(raw.sublist(4)));
-    if (data is! Map<String, dynamic> ||
-        data.length != 3 ||
-        data['run'] != run ||
-        data['origin'] != origin ||
-        !const ['username', 'password', 'both'].contains(data['step'])) {
+    if (data is! Map<String, dynamic>) {
       return;
     }
-    final request = Request(origin, data['step'] as String);
-    active = request;
-    pending.value = request;
-    if (_headed) {
-      await _window.invokeMethod<void>('activate');
-    }
-    if (smoke) {
-      // Announce the rendered chooser, not just the pending state update.
-      await WidgetsBinding.instance.endOfFrame;
-      stdout.writeln('prompt');
-    }
-    final entry = await request.choice.future.timeout(
-      const Duration(seconds: 90),
-    );
-    if (closed) {
+    // Reserve the single session before any asynchronous key operation.
+    reserved = demo.busy = true;
+    if (profile.app == null) {
+      final app = await profile.offer(data);
+      if (app != null && !closed && demo.profile == profile) {
+        socket.add(Frame.encode({'app': app}));
+        await socket.flush();
+      }
       return;
     }
-    socket.add(
-      Frame.encode({
-        if (entry != null && request.step != 'password') ...{
+    final body = data['body'];
+    final signature = data['signature'];
+    if (data.length != 2 || body is! String || signature is! String) {
+      return;
+    }
+    final step = await profile.authorize(body, signature);
+    if (step == null || closed || demo.profile != profile) {
+      return;
+    }
+    final Map<String, Object> reply;
+    if (step == 'pair') {
+      pairing = true;
+      final challenge = await demo.confirm(profile);
+      if (challenge == null) {
+        return;
+      }
+      reply = {'challenge': challenge};
+    } else if (step == 'stored') {
+      if (!demo.activate(profile)) {
+        return;
+      }
+      reply = {'paired': true};
+    } else {
+      final request = Request(
+        demo.origin,
+        step,
+        profile.candidates(demo.databases),
+      );
+      active = request;
+      demo.pending = request;
+      if (_headed) {
+        await demoChannel.invokeMethod<void>('activate');
+      }
+      if (smoke) {
+        await WidgetsBinding.instance.endOfFrame;
+        stdout.writeln('prompt');
+      }
+      final entry = await request.choice.future.timeout(
+        const Duration(seconds: 90),
+      );
+      if (closed ||
+          demo.profile != profile ||
+          (entry != null && !demo.allows(profile, entry))) {
+        return;
+      }
+      reply = {
+        if (entry != null && step != 'password') ...{
           'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
         },
-        if (entry != null && request.step != 'username') ...{
+        if (entry != null && step != 'username') ...{
           'password': entry.getString(KdbxKeyCommon.PASSWORD)!.getText()!,
         },
-      }),
-    );
+      };
+    }
+    final sealed = await profile.seal(body, reply);
+    if (sealed == null || closed || demo.profile != profile) {
+      return;
+    }
+    socket.add(Frame.encode({'sealed': sealed}));
     await socket.flush();
+    delivered = true;
   } on Exception {
     // Drop malformed, timed out and disconnected requests without logging input.
   } finally {
-    if (active != null && pending.value == active) {
-      pending.value = null;
+    if (pairing && !delivered && demo.profile == profile) {
+      demo.forget();
+    }
+    if (active != null && demo.pending == active) {
+      demo.pending = null;
       if (smoke) {
         // Retire the last chooser's controls before the next request can
         // reuse their test keys, even when the window is about to hide.
@@ -168,41 +207,46 @@ Future<void> handle(
         stdout.writeln('idle');
       }
       if (_headed) {
-        await _window.invokeMethod<void>('dismiss');
+        await demoChannel.invokeMethod<void>('dismiss');
       }
+    }
+    if (reserved) {
+      demo.busy = false;
     }
     await subscription?.cancel();
     socket.destroy();
   }
 }
 
-List<KdbxEntry> fixtures(int port) {
-  final file = KdbxFormat().create(
+Map<Database, KdbxFile> fixtures(int port) {
+  KdbxFile database(Database id) => KdbxFormat().create(
     Credentials.composite(ProtectedValue.fromString('demo'), null),
-    'Demo',
+    id.label,
   );
-  KdbxEntry account(String name, String host) =>
-      KdbxEntry.create(file, file.body.rootGroup)
-        ..setString(KdbxKeyCommon.URL, PlainValue('$host:$port'))
-        ..setString(KdbxKeyCommon.USER_NAME, PlainValue('$name@example.com'))
-        ..setString(
-          KdbxKeyCommon.PASSWORD,
-          ProtectedValue.fromString('demo-$name'),
-        );
+  final personal = database(Database.personal);
+  final work = database(Database.work);
+  void account(KdbxFile file, String name, String host) {
+    final entry = KdbxEntry.create(file, file.body.rootGroup)
+      ..setString(KdbxKeyCommon.URL, PlainValue('$host:$port'))
+      ..setString(KdbxKeyCommon.USER_NAME, PlainValue('$name@example.com'))
+      ..setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('demo-$name'),
+      );
+    file.body.rootGroup.addEntry(entry);
+  }
 
-  return [
-    account('shared', 'accounts.example.com'),
-    account('personal', 'login.example.com'),
-    account('elsewhere', 'unrelated.test'),
-    account('work', 'http://login.example.com'),
-  ];
+  account(personal, 'personal', 'login.example.com');
+  account(personal, 'elsewhere', 'unrelated.test');
+  account(work, 'shared', 'accounts.example.com');
+  account(work, 'work', 'http://login.example.com');
+  return {Database.personal: personal, Database.work: work};
 }
 
 class Chooser extends StatefulWidget {
-  Chooser(this.request, this.entries) : super(key: ObjectKey(request));
+  Chooser(this.request) : super(key: ObjectKey(request));
 
   final Request request;
-  final List<KdbxEntry> entries;
 
   @override
   State<Chooser> createState() => _ChooserState();
@@ -215,7 +259,7 @@ class _ChooserState extends State<Chooser> {
   Widget build(BuildContext context) {
     final request = widget.request;
     final matcher = HumanAutofillMatcher(frameOrigin: request.origin);
-    final groups = matcher.rank(widget.entries);
+    final groups = matcher.rank(request.entries);
     final fields = request.step == 'both'
         ? 'username and password'
         : request.step;
