@@ -10,9 +10,34 @@ on:
 
 
 jobs:
+  changes:
+    uses: ./.github/workflows/ci-changes.yml
+
+  chrome_extension:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'chrome')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test Chrome extension packaging
+        run: |
+          test_file=browser_extensions/autofill/chrome/extension_test.mjs
+          # Support the demo layout until the standalone extension lands.
+          if [[ ! -d browser_extensions/autofill ]]; then
+            test_file=authpass/_tools/chrome_fill/extension_test.mjs
+          fi
+          node "$test_file" "$RUNNER_TEMP"
 
   drive_ios:
-
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'ios')
     runs-on: macos-latest
 
     strategy:
@@ -94,7 +119,8 @@ jobs:
   # and beta tracks (1.9.12 build 2168) before a phone found it. Same test,
   # an emulator.
   drive_android:
-
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'android')
     runs-on: ubuntu-latest
 
     steps:
