@@ -1,0 +1,10 @@
+name: authpass_s1
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.0
+dev_dependencies:
+  flutter_lints: ^6.0.0

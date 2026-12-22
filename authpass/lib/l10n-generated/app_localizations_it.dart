@@ -11,6 +11,17 @@ class AppLocalizationsIt extends AppLocalizations {
   AppLocalizationsIt([String locale = 'it']) : super(locale);
 
   @override
+  String get shareUsageStatistics => 'Share usage statistics';
+
+  @override
+  String get shareUsageStatisticsDetails =>
+      'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.';
+
+  @override
+  String get usagePreferenceSaveFailed =>
+      'Could not save your choice. Statistics are off for this session. Please try again.';
+
+  @override
   String get fieldUserName => 'Nome Utente';
 
   @override

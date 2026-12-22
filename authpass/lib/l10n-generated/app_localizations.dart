@@ -136,6 +136,24 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// Preference for sending app statistics to AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Share usage statistics'**
+  String get shareUsageStatistics;
+
+  /// Describes which data the optional app analytics include and exclude
+  ///
+  /// In en, this message translates to:
+  /// **'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.'**
+  String get shareUsageStatisticsDetails;
+
+  /// The analytics switch could not be saved to local storage
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your choice. Statistics are off for this session. Please try again.'**
+  String get usagePreferenceSaveFailed;
+
   /// No description provided for @fieldUserName.
   ///
   /// In en, this message translates to:

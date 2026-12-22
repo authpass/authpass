@@ -1,0 +1,481 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:uuid/uuid.dart';
+
+import 'database.dart';
+import 'presence.dart';
+import 'sample_files.dart';
+
+export 'database.dart' show Database;
+
+// Each instance belongs to one app-initiated attempt. A later pairing gets
+// fresh keys and a new instance, even when it chooses the same databases.
+class Profile {
+  Profile(this.run, this.origin, bool configured, {Frequency? restored})
+    : presence = MacPresence(configured, restored: restored);
+
+  final MacPresence presence;
+  final String run;
+  final String origin;
+  final _used = <String>{};
+  final _confirmation =
+      Completer<({Set<Database> scope, Frequency frequency})?>();
+  bool get confirmed => _confirmation.isCompleted;
+  String? app;
+  String? code;
+  bool comparing = false;
+  String? _challenge;
+  bool get awaitingStorage => _challenge != null;
+  Set<Database> _selected = const {};
+  Set<Database> _scope = const {};
+  Set<Database> get scope => _scope;
+
+  bool canApprove(Set<Database> selected, Map<Database, String> passwords) =>
+      comparing &&
+      !confirmed &&
+      selected.isNotEmpty &&
+      (presence.configured ||
+          selected.every((db) => passwords[db] == db.samplePassword));
+
+  void approve(
+    Set<Database> selected,
+    Frequency frequency,
+    Map<Database, String> passwords,
+  ) {
+    if (!canApprove(selected, passwords)) {
+      return;
+    }
+    _confirmation.complete((
+      scope: Set.unmodifiable(selected),
+      frequency: frequency,
+    ));
+  }
+
+  Future<String?> offer(Map<String, dynamic> data) async {
+    if (app != null ||
+        data.length != 3 ||
+        data['run'] != run ||
+        data['signing'] is! String ||
+        data['box'] is! String) {
+      return null;
+    }
+    final result = await demoChannel.invokeMapMethod<String, String>(
+      'offer',
+      data,
+    );
+    code = result?['code'];
+    app = result?['app'];
+    return app;
+  }
+
+  // Only process a nonce once. The signature covers the exact serialized
+  // request, also used as associated data for its encrypted reply.
+  Future<String?> authorize(String body, String signature) async {
+    if (app == null) {
+      return null;
+    }
+    final verified = await demoChannel.invokeMethod<bool>('verify', {
+      'app': app,
+      'body': body,
+      'signature': signature,
+    });
+    if (verified != true) {
+      return null;
+    }
+    final data = jsonDecode(body);
+    if (data is! Map<String, dynamic> ||
+        data.length != 5 ||
+        data['run'] != run ||
+        data['app'] != app ||
+        data['origin'] != origin) {
+      return null;
+    }
+    final step = data['step'];
+    final nonce = data['nonce'];
+    if (nonce is! String || nonce.length != 36 || _used.contains(nonce)) {
+      return null;
+    }
+    if (awaitingStorage) {
+      if (step != 'stored' || nonce != _challenge) {
+        return null;
+      }
+    } else if (scope.isEmpty) {
+      if (step != 'pair') {
+        return null;
+      }
+    } else if (!const [
+      'username',
+      'password',
+      'both',
+      'status',
+    ].contains(step)) {
+      return null;
+    }
+    _used.add(nonce);
+    return step as String;
+  }
+
+  Future<String?> seal(String body, Map<String, Object> reply) =>
+      demoChannel.invokeMethod<String>('seal', {
+        'app': app,
+        'body': body,
+        'reply': jsonEncode(reply),
+      });
+
+  List<KdbxEntry> candidates(Map<Database, KdbxFile> databases) => [
+    for (final db in scope) ...[
+      if (databases[db] case final file?) ...[
+        ...searchableEntries(file.body.rootGroup),
+      ],
+    ],
+  ];
+
+  Future<bool> save(
+    String method,
+    Set<Database> databases,
+    SampleFiles files,
+  ) async =>
+      await demoChannel.invokeMethod<bool>(method, {
+        'app': app,
+        'files': files.identity(databases),
+        'scope': databases.map((db) => db.name).join(','),
+        'frequency': presence.frequency.name,
+        'configured': presence.configured.toString(),
+      }) ==
+      true;
+}
+
+class Request {
+  Request(this.origin, this.step, this.entries);
+
+  final String origin;
+  final String step;
+  final List<KdbxEntry> entries;
+  final choice = Completer<KdbxEntry?>();
+  bool _cancelled = false;
+  bool get cancelled => _cancelled;
+
+  void choose(KdbxEntry entry) {
+    if (!choice.isCompleted) {
+      choice.complete(entry);
+    }
+  }
+
+  void _cancel() {
+    _cancelled = true;
+    if (!choice.isCompleted) {
+      choice.complete(null);
+    }
+  }
+}
+
+class Demo extends ChangeNotifier {
+  Demo(this.run, this.origin, this._files, {required this.configured});
+
+  final String run;
+  final String origin;
+  final SampleFiles _files;
+  Map<Database, KdbxFile> _databases = const {};
+  Map<Database, KdbxFile> get databases => _databases;
+  Timer? _monitor;
+  bool opening = false;
+  bool fileError = false;
+  final bool configured;
+  Profile? profile;
+  Timer? _timeout;
+  Request? _pending;
+  bool busy = false;
+  bool storageError = false;
+  bool saving = false;
+  int generation = 0;
+  bool get locked => databases.isEmpty;
+  Completer<bool>? _unlock;
+  bool get requestedUnlock => _unlock != null;
+
+  Future<void> restore() async {
+    try {
+      final saved = await demoChannel.invokeMapMethod<String, String>(
+        'restore',
+      );
+      if (saved == null) {
+        throw const FormatException();
+      }
+      if (saved.isEmpty) {
+        return;
+      }
+      final scope = saved['scope']!
+          .split(',')
+          .map(Database.values.byName)
+          .toSet();
+      final frequency = Frequency.values.byName(saved['frequency']!);
+      if (saved.length != 5 ||
+          saved['files'] != _files.identity(scope) ||
+          saved['app']!.isEmpty ||
+          saved['configured'] != configured.toString() ||
+          (!configured && frequency != Frequency.never)) {
+        throw const FormatException();
+      }
+      profile = Profile(run, origin, configured, restored: frequency)
+        ..app = saved['app']
+        .._scope = Set.unmodifiable(scope);
+    } on Object {
+      storageError = true;
+    }
+  }
+
+  // Publish a complete selection only. A close, timeout or disconnect can
+  // occur during decryption, including between two files in the same scope.
+  Future<bool> _open(Set<Database> scope) async {
+    // Two fallback password approvals can finish their configuration check
+    // together. Only the first may start a read or install file listeners.
+    if (opening || !locked || scope.isEmpty) {
+      return false;
+    }
+    final before = generation;
+    final opened = <Database, KdbxFile>{};
+    opening = true;
+    fileError = false;
+    notifyListeners();
+    try {
+      for (final db in scope) {
+        final file = await _files.open(db);
+        if (file == null) {
+          return false;
+        }
+        opened[db] = file;
+        if (generation != before) {
+          return false;
+        }
+      }
+      if (!_files.current(opened)) {
+        return false;
+      }
+      _databases = Map.unmodifiable(opened);
+      opened.clear();
+      _monitor = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => checkFiles(),
+      );
+      void invalidate() {
+        if (before == generation) {
+          lock();
+        }
+      }
+
+      for (final file in databases.values) {
+        file.dirtyObjectsChanged.listen(
+          (_) => invalidate(),
+          onDone: invalidate,
+        );
+      }
+      return true;
+    } finally {
+      for (final file in opened.values) {
+        file.dispose();
+      }
+      if (before == generation) {
+        opening = false;
+        fileError = locked;
+        notifyListeners();
+      }
+    }
+  }
+
+  bool checkFiles() {
+    if (locked) {
+      return false;
+    }
+    if (!_files.current(databases)) {
+      fileError = true;
+      lock();
+      return false;
+    }
+    return true;
+  }
+
+  void _close() {
+    generation++;
+    opening = false;
+    _monitor?.cancel();
+    for (final file in databases.values) {
+      file.dispose();
+    }
+    _databases = const {};
+  }
+
+  @override
+  void dispose() {
+    _timeout?.cancel();
+    _close();
+    super.dispose();
+  }
+
+  void lock() {
+    final current = profile;
+    if (current == null) {
+      return;
+    }
+    if (current.scope.isEmpty) {
+      unawaited(forget());
+      return;
+    }
+    _close();
+    current.presence.lock();
+    _pending?._cancel();
+    _unlock?.complete(false);
+    _unlock = null;
+    notifyListeners();
+  }
+
+  Future<bool> requestUnlock() {
+    final request = _unlock = Completer<bool>();
+    notifyListeners();
+    return request.future;
+  }
+
+  Future<bool> unlock(Map<Database, String> passwords) async {
+    final current = profile;
+    final before = generation;
+    if (current == null ||
+        current.scope.isEmpty ||
+        !locked ||
+        opening ||
+        storageError ||
+        (!configured &&
+            !current.scope.every((db) => passwords[db] == db.samplePassword))) {
+      return false;
+    }
+    if (!await current.presence.unlock() ||
+        profile != current ||
+        generation != before) {
+      return false;
+    }
+    if (!await _open(current.scope) || generation != before) {
+      // Unlike a cancelled presence prompt, retrying cannot fix a broken
+      // bundle. Release Chrome's waiting request and clear the approval.
+      if (generation == before && fileError) {
+        lock();
+      }
+      return false;
+    }
+    _unlock?.complete(true);
+    _unlock = null;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> changeFrequency(Frequency next) async {
+    final current = profile;
+    if (current == null || locked || saving || busy) {
+      return;
+    }
+    saving = true;
+    notifyListeners();
+    try {
+      if (await current.presence.change(next) && current == profile) {
+        if (!await current.save('update', current.scope, _files) &&
+            current == profile) {
+          storageError = true;
+          lock();
+        }
+      }
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
+
+  Request? get pending => _pending;
+  set pending(Request? value) {
+    _pending = value;
+    notifyListeners();
+  }
+
+  void cancel(Request request) {
+    if (_pending == request) {
+      request._cancel();
+      profile?.presence.cancel();
+    }
+  }
+
+  void start() {
+    if (profile != null || saving || storageError) {
+      return;
+    }
+    profile = Profile(run, origin, configured);
+    _timeout = Timer(const Duration(seconds: 90), forget);
+    notifyListeners();
+  }
+
+  Future<String?> confirm(Profile attempt) async {
+    if (profile != attempt || attempt.code == null || attempt.comparing) {
+      return null;
+    }
+    attempt.comparing = true;
+    notifyListeners();
+    final selected = await attempt._confirmation.future;
+    if (profile != attempt || selected == null) {
+      return null;
+    }
+    final databases = selected.scope.map((db) => db.label).join(' and ');
+    if (!await attempt.presence.pair(selected.frequency, databases) ||
+        profile != attempt) {
+      return null;
+    }
+    // Keep the original deadline and no access until Chrome has decrypted
+    // this challenge, stored its keys and signed the completion request.
+    attempt._challenge = const Uuid().v4();
+    attempt._selected = selected.scope;
+    attempt.code = null;
+    attempt.comparing = false;
+    notifyListeners();
+    return attempt._challenge;
+  }
+
+  Future<bool> activate(Profile attempt) async {
+    if (profile != attempt || !attempt._used.contains(attempt._challenge)) {
+      return false;
+    }
+    if (!await _open(attempt._selected) ||
+        profile != attempt ||
+        !await attempt.save('remember', attempt._selected, _files) ||
+        profile != attempt ||
+        !checkFiles()) {
+      return false;
+    }
+    _timeout?.cancel();
+    attempt._challenge = null;
+    attempt._scope = attempt._selected;
+    notifyListeners();
+    return true;
+  }
+
+  bool allows(Profile session, KdbxEntry entry) =>
+      profile == session &&
+      checkFiles() &&
+      session.candidates(databases).any((item) => identical(item, entry));
+
+  Future<void> forget() async {
+    _timeout?.cancel();
+    _close();
+    _unlock?.complete(false);
+    _unlock = null;
+    final attempt = profile;
+    profile = null;
+    attempt?.presence.revoke();
+    attempt?._scope = const {};
+    if (attempt != null && !attempt.confirmed) {
+      attempt._confirmation.complete(null);
+    }
+    _pending?._cancel();
+    _pending = null;
+    saving = true;
+    notifyListeners();
+    storageError = await demoChannel.invokeMethod<bool>('forget') != true;
+    saving = false;
+    notifyListeners();
+  }
+}
