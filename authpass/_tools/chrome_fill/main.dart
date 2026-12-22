@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -371,7 +372,27 @@ class _ChooserState extends State<Chooser> {
   Widget build(BuildContext context) {
     final request = widget.request;
     final matcher = HumanAutofillMatcher(frameOrigin: request.origin);
-    final groups = matcher.rank(request.entries);
+    final urls = <KdbxEntry, String>{};
+    final exact = <KdbxEntry>[];
+    final other = <KdbxEntry>[];
+    for (final entry in request.entries) {
+      final url = matchingUrl(matcher, entry);
+      if (url == null) {
+        continue;
+      }
+      final saved = url.trim();
+      final uri = Uri.parse(
+        RegExp('^https?://', caseSensitive: false).hasMatch(saved)
+            ? saved
+            : 'https://$saved',
+      );
+      urls[entry] = uri.authority;
+      if (matcher.matchUrl(url) == CredentialMatchQuality.host) {
+        exact.add(entry);
+      } else {
+        other.add(entry);
+      }
+    }
     final fields = request.step == 'both'
         ? 'username and password'
         : request.step;
@@ -382,7 +403,7 @@ class _ChooserState extends State<Chooser> {
         key: smokeKey(name),
         leading: const Icon(Icons.person_outline),
         title: Text(name),
-        subtitle: Text(entry.getString(KdbxKeyCommon.URL)!.getText()!),
+        subtitle: Text(urls[entry]!),
         trailing: const Icon(Icons.chevron_right),
         onTap: () {
           if (confirm) {
@@ -410,20 +431,23 @@ class _ChooserState extends State<Chooser> {
             if (request.choice.isCompleted) ...[
               const Text('Waiting for AuthPass to finish…'),
             ] else if (selected == null) ...[
-              for (final entry in groups.exactHost) ...[
+              if (urls.isEmpty) ...[
+                const Text('No matching logins in the selected databases.'),
+              ],
+              for (final entry in exact) ...[
                 row(entry),
               ],
-              if (groups.otherLogins.isNotEmpty) ...[
+              if (other.isNotEmpty) ...[
                 const Divider(),
                 Text('Other logins on ${matcher.registrableDomain}'),
-                for (final entry in groups.otherLogins) ...[
+                for (final entry in other) ...[
                   row(entry, confirm: true),
                 ],
               ],
             ] else ...[
               Text(
                 'Use ${selected.getString(KdbxKeyCommon.USER_NAME)!.getText()} '
-                'saved for ${selected.getString(KdbxKeyCommon.URL)!.getText()} here?',
+                'saved for ${urls[selected]} here?',
               ),
               FilledButton(
                 key: smokeKey('once'),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:uuid/uuid.dart';
@@ -476,7 +477,8 @@ class Demo extends ChangeNotifier {
   bool allows(Profile session, KdbxEntry entry) =>
       profile == session &&
       checkFiles() &&
-      session.candidates(databases).any((item) => identical(item, entry));
+      session.candidates(databases).any((item) => identical(item, entry)) &&
+      matchingUrl(HumanAutofillMatcher(frameOrigin: origin), entry) != null;
 
   Future<void> forget() async {
     _timeout?.cancel();

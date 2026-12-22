@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:autofill_shared/credential_matcher.dart';
+import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as p;
 
@@ -101,16 +103,13 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
   for (final entry in group.entries) {
     // This prototype has no reference resolver. Never show or release a
     // literal KeePass field reference or assume a field exists.
+    final field = entry.getString(KdbxKeyCommon.USER_NAME);
+    final username = field is PlainValue ? field.getText() : null;
     if (entry.getString(KdbxKeyCommon.PASSWORD) != null &&
-        const [
-          KdbxKeyCommon.USER_NAME,
-          KdbxKeyCommon.URL,
-        ].every((key) {
-          final value = entry.getString(key)?.getText();
-          return value != null &&
-              value.isNotEmpty &&
-              !_reference.hasMatch(value);
-        })) {
+        username != null &&
+        username.isNotEmpty &&
+        !_reference.hasMatch(username) &&
+        entry.unprotectedAutofillUrls.any((url) => !_reference.hasMatch(url))) {
       yield entry;
     }
   }
@@ -120,6 +119,26 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
 }
 
 final _reference = RegExp('{REF:', caseSensitive: false);
+
+// Show the URL that actually matched, including KP2A_URL-only logins.
+// Never display a protected field or a URL's query string in the chooser.
+String? matchingUrl(HumanAutofillMatcher matcher, KdbxEntry entry) {
+  String? related;
+  for (final url in entry.unprotectedAutofillUrls) {
+    if (_reference.hasMatch(url)) {
+      continue;
+    }
+    switch (matcher.matchUrl(url)) {
+      case CredentialMatchQuality.host:
+        return url;
+      case CredentialMatchQuality.registrableDomain:
+        related ??= url;
+      default:
+        break;
+    }
+  }
+  return related;
+}
 
 // Only reveal the chosen password after approval and only when requested.
 String? samplePasswordForFill(KdbxEntry entry) {
