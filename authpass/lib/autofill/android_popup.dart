@@ -22,7 +22,9 @@ class AndroidPopupSession {
   final _edits = <StreamSubscription<Object?>>[];
   AppLocalizations? localizations;
   final _choices = <_Choice>[];
-  int? _request;
+  final _results = <_Choice>[];
+  int _revision = 0;
+  ({int id, AndroidAutofillRequest target, bool username})? _request;
   bool? _wasOpen;
 
   @NonNls
@@ -51,10 +53,16 @@ class AndroidPopupSession {
     _edits.clear();
   }
 
-  @NonNls
-  void _invalidate() {
+  void _clear() {
     _request = null;
     _choices.clear();
+    _results.clear();
+    _revision = 0;
+  }
+
+  @NonNls
+  void _invalidate() {
+    _clear();
     unawaited(_channel.invokeMethod<void>('invalidate'));
   }
 
@@ -73,6 +81,24 @@ class AndroidPopupSession {
       switch (call.method) {
         case 'matches':
           return _matches(id, args.cast<String, dynamic>());
+        case 'search':
+          return _search(id, args['revision'] as int, args['query'] as String);
+        case 'cancel':
+          if (id == _request?.id) {
+            final revision = args['revision'] as int?;
+            if (revision == null) {
+              _clear();
+            } else if (revision >= _revision) {
+              _revision = revision;
+              _results.clear();
+            }
+          }
+          return null;
+        case 'resolveSearch':
+          if (args['confirmed'] != true) {
+            return null;
+          }
+          return _resolve(id, args['index'] as int, args['revision'] as int);
         case 'resolve':
           return _resolve(id, args['index'] as int);
       }
@@ -83,17 +109,18 @@ class AndroidPopupSession {
     return null;
   }
 
-  Iterable<KdbxEntry> _eligible(AndroidAutofillRequest request) sync* {
-    for (final opened in _bloc.openedFiles.values) {
-      final file = opened.kdbxFile;
-      if (!opened.openedFile.autofillEnabledOrDefault ||
-          file.duplicateUuidsOnOpen.isNotEmpty) {
-        continue;
-      }
+  Iterable<KdbxFile> get _vaults => _bloc.openedFiles.values
+      .where((opened) => opened.openedFile.autofillEnabledOrDefault)
+      .map((opened) => opened.kdbxFile)
+      .where((file) => file.duplicateUuidsOnOpen.isEmpty);
+
+  Iterable<KdbxEntry> _eligible(bool username) sync* {
+    for (final file in _vaults) {
       for (final entry in file.body.rootGroup.getAllEntries()) {
         if (!entry.isRemovedByMerge &&
             !entry.isInRecycleBin() &&
-            request.matchesPreview(entry)) {
+            _present(entry.getString(KdbxKeyCommon.PASSWORD)) &&
+            (!username || _present(entry.getString(KdbxKeyCommon.USER_NAME)))) {
           yield entry;
         }
       }
@@ -108,19 +135,17 @@ class AndroidPopupSession {
 
   @NonNls
   Map<String, Object>? _matches(int id, Map<String, dynamic> args) {
-    _request = null;
-    _choices.clear();
+    _clear();
     final loc = localizations;
     final request = AndroidAutofillRequest.fromMetadata(args);
     final target = request.matchTarget;
-    if (loc == null || target == null) {
+    if (loc == null || target == null || _vaults.isEmpty) {
       return null;
     }
+    final username = args['username'] == true;
     final labels = <String>{};
-    for (final entry in _eligible(request)) {
-      if (!_present(entry.getString(KdbxKeyCommon.PASSWORD)) ||
-          (args['username'] == true &&
-              !_present(entry.getString(KdbxKeyCommon.USER_NAME)))) {
+    for (final entry in _eligible(username)) {
+      if (!request.matchesPreview(entry)) {
         continue;
       }
       final label = _label(entry);
@@ -129,19 +154,22 @@ class AndroidPopupSession {
       }
       if (!labels.add(label)) {
         _choices.clear();
-        return null;
+        break;
       }
       if (_choices.length < 3) {
-        _choices.add(_Choice(request, entry, label, args['username'] == true));
+        _choices.add(_Choice(entry, label));
       }
     }
-    if (_choices.isEmpty) {
-      return null;
-    }
-    _request = id;
+    _request = (id: id, target: request, username: username);
     return {
       'id': id,
       'labels': _choices.map((choice) => choice.label).toList(),
+      'search': loc.autofillSearch,
+      'hint': loc.autofillSearchHint,
+      'empty': loc.autofillSearchEmpty,
+      'refine': loc.autofillSearchRefine,
+      'claim': loc.autofillClaim,
+      'unknown': loc.autofillUnknown,
       'title': loc.autofillConfirmTitle,
       'warning': loc.autofillWarning,
       'requester': loc.autofillRequester,
@@ -151,6 +179,63 @@ class AndroidPopupSession {
       'cancel': loc.cancel,
     };
   }
+
+  // Only the protected activity can request a search. Never send the query
+  // back, retain it, or put private search results in a system presentation.
+  @NonNls
+  Map<String, Object>? _search(int id, int revision, String query) {
+    final request = _request;
+    if (request == null || request.id != id || revision <= _revision) {
+      return null;
+    }
+    _revision = revision;
+    _results.clear();
+    final term = query.trim().toLowerCase();
+    final unique = <(String, String), _Choice?>{};
+    var refine = false;
+    if (term.isNotEmpty && query.length <= 128) {
+      for (final entry in _eligible(request.username)) {
+        if (!_contains(entry, KdbxKeyCommon.TITLE, term) &&
+            !_contains(entry, KdbxKeyCommon.USER_NAME, term)) {
+          continue;
+        }
+        final label = _label(entry);
+        if (label == null) {
+          continue;
+        }
+        final destination = _saved(entry);
+        final key = (label, destination);
+        if (unique.containsKey(key)) {
+          unique[key] = null;
+          refine = true;
+        } else if (unique.length < 10) {
+          unique[key] = _Choice(entry, label, destination: destination);
+        } else {
+          refine = true;
+        }
+      }
+    }
+    _results.addAll(unique.values.whereType<_Choice>());
+    return {
+      'revision': revision,
+      'refine': refine,
+      'rows': [
+        for (final result in _results) ...[
+          {'label': result.label, 'saved': result.destination!},
+        ],
+      ],
+    };
+  }
+
+  static bool _contains(KdbxEntry entry, KdbxKey key, String term) {
+    final value = entry.getString(key);
+    return value is PlainValue &&
+        (value.text?.toLowerCase().contains(term) ?? false);
+  }
+
+  @NonNls
+  static String _saved(KdbxEntry entry) =>
+      AndroidAutofillRequest.savedDestinations(entry).take(3).join('\n');
 
   @NonNls
   static String? _label(KdbxEntry entry) {
@@ -178,16 +263,24 @@ class AndroidPopupSession {
   }
 
   @NonNls
-  Map<String, String>? _resolve(int id, int index) {
-    if (_request != id || index < 0 || index >= _choices.length) {
+  Map<String, String>? _resolve(int id, int index, [int? revision]) {
+    final request = _request;
+    final choices = revision == null ? _choices : _results;
+    if (request == null ||
+        request.id != id ||
+        (revision != null && revision != _revision) ||
+        index < 0 ||
+        index >= choices.length) {
       return null;
     }
-    final choice = _choices[index];
-    _request = null;
-    _choices.clear();
+    final choice = choices[index];
+    _clear();
     final entry = choice.reference.target;
     if (entry == null ||
-        !_eligible(choice.request).any((item) => identical(item, entry)) ||
+        !_eligible(request.username).any((item) => identical(item, entry)) ||
+        (revision == null
+            ? !request.target.matchesPreview(entry)
+            : choice.destination != _saved(entry)) ||
         _label(entry) != choice.label ||
         entry.times.lastModificationTime.get() != choice.modified) {
       return null;
@@ -196,10 +289,10 @@ class AndroidPopupSession {
     if (password == null || password.isEmpty) {
       return null;
     }
-    final username = choice.username
+    final username = request.username
         ? entry.getString(KdbxKeyCommon.USER_NAME)?.getText()
         : null;
-    if (choice.username && (username == null || username.isEmpty)) {
+    if (request.username && (username == null || username.isEmpty)) {
       return null;
     }
     return {
@@ -210,13 +303,12 @@ class AndroidPopupSession {
 }
 
 class _Choice {
-  _Choice(this.request, KdbxEntry entry, this.label, this.username)
+  _Choice(KdbxEntry entry, this.label, {this.destination})
     : reference = WeakReference(entry),
       modified = entry.times.lastModificationTime.get();
 
   final WeakReference<KdbxEntry> reference;
   final DateTime? modified;
-  final AndroidAutofillRequest request;
   final String label;
-  final bool username;
+  final String? destination;
 }

@@ -410,6 +410,22 @@
   "@autofillPrompt": {
     "description": ""
   },
+  "autofillSearch": "Search AuthPass",
+  "@autofillSearch": {
+    "description": "Android autofill menu action and title of the private search window for open vaults."
+  },
+  "autofillSearchHint": "Title or username",
+  "@autofillSearchHint": {
+    "description": "Placeholder for searching unlocked vaults during Android autofill."
+  },
+  "autofillSearchEmpty": "No matching logins",
+  "@autofillSearchEmpty": {
+    "description": "No eligible entries match the Android autofill search."
+  },
+  "autofillSearchRefine": "Refine your search to narrow the results.",
+  "@autofillSearchRefine": {
+    "description": "Android autofill search has more results than can be displayed or some cannot be distinguished safely."
+  },
   "autofillConfirmTitle": "Share this password?",
   "@autofillConfirmTitle": {
     "description": "Android autofill confirmation after selecting a credential whose destination could not be verified."

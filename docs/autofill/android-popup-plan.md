@@ -140,12 +140,45 @@ username prediction or the exact placeholder `username` without a
 conflicting prediction. Explicit competing hints take precedence.
 The same scope and field IDs must pass again on selection.
 
-This trial exercises live rows and selected fills ahead of plugin integration.
-It does not offer a fallback for locked, expired, ambiguous, unmatched or
-timed-out requests. Search, remembering a manually chosen account, the
-legacy Flutter consent issue and a user-facing preview switch remain open.
-Samsung Pass and Chrome's original Google autofill mode were restored.
-The temporary packages were removed and existing installations preserved.
+### Search AuthPass in the open vault
+
+The Search branch extends the [popup trial](https://github.com/authpass/authpass/pull/525).
+Use the same debug flag. A supported login with a live session now gets
+**Search AuthPass** after any direct matches, even when there are none.
+Only that action opens the [protected search window](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupSearch.kt).
+Search leaves the receiving app and, for browsers, the HTTPS origin visible.
+
+The existing launcher isolate searches eligible open files by unprotected
+title or username. A blank query lists nothing. Results use the same safe
+title and masked username rules as previews. This excludes entries without
+a usable title. The window shows at most ten distinct choices and up to
+three sanitized destinations per entry. It asks for a narrower query when
+results are indistinguishable or exceed the limit. The system dropdown
+never receives the query or manual result labels.
+
+Every manual choice needs **Share once**, even in Chrome. The confirmation
+shows the selected entry's saved destination separately from the recipient.
+Only the selected fields are resolved. Query changes retire old choices.
+Cancel drops private results and preserves a live menu for retry. Session
+expiry dismisses the window. Search never writes a new account association.
+
+| A54 check with synthetic data | Result |
+| --- | --- |
+| No linked login | Only Search appeared. Searching for Solo and approving filled the expected username and password in the native client. |
+| Two linked logins | Search appeared below both previews. A nonexistent query showed an empty state. Cancel left the form empty. |
+| Chrome on the Mozilla HTTPS demo | Search appeared below both exact matches. Choosing Solo, saved for a different site, showed both origins before approval. Chrome displayed the expected username and a masked password. The form was never submitted. |
+| Session expired with two results visible | The window closed and both fields remained empty. |
+
+No second Flutter engine attached during these tests. On the first build,
+focusing the search box triggered an autofill request that dismissed its
+own window. The service now ignores AuthPass requests before invalidating
+the current menu. Keep this check when integrating the plugin.
+
+Locked, expired, unsafe or timed-out requests still have no fallback in
+the trial. Remembering a manually chosen account, the legacy Flutter consent
+issue and a user-facing preview switch remain open. Samsung Pass and
+Chrome's original Google autofill mode were restored. The temporary packages
+were removed and existing installations preserved.
 
 ## What the user sees in the proposed rollout
 

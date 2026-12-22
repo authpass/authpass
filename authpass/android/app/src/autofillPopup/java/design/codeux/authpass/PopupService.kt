@@ -23,7 +23,7 @@ private const val BUDGET_MS = 300L
 
 internal fun Context.row(label: String) =
     RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
-        setTextViewText(android.R.id.text1, "AuthPass · $label")
+        setTextViewText(android.R.id.text1, label)
     }
 
 class PopupService : AutofillService() {
@@ -32,12 +32,16 @@ class PopupService : AutofillService() {
         val start = SystemClock.elapsedRealtime()
         val app = application as PopupApplication
         if (Build.VERSION.SDK_INT < 31) return callback.onSuccess(null)
+        // Samsung may still ask about the search EditText. Do not supersede
+        // the login that launched this private authentication activity.
+        val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
+        if (structure.activityComponent?.packageName == packageName) return callback.onSuccess(null)
         val id = app.begin()
         if (id == null) {
             Log.i(TAG, "unavailable")
             return callback.onSuccess(null)
         }
-        val plan = runCatching { popupPlan(request.fillContexts.last().structure) }.getOrNull()
+        val plan = runCatching { popupPlan(structure) }.getOrNull()
         if (plan == null) {
             Log.i(TAG, "unsupported")
             return callback.onSuccess(null)
@@ -53,7 +57,7 @@ class PopupService : AutofillService() {
             val response = if (data != null && data["id"] == id && app.valid(id) && elapsed() < BUDGET_MS) {
                 runCatching {
                     val labels = (data["labels"] as List<*>).map { it as String }
-                    require(labels.size in 1..3)
+                    require(labels.size <= 3)
                     val menu = Menu(id, plan, data, labels)
                     val result = offer(menu)
                     if (elapsed() < BUDGET_MS && !signal.isCanceled) {
@@ -79,7 +83,7 @@ class PopupService : AutofillService() {
 
     private fun offer(menu: Menu): FillResponse {
         val response = FillResponse.Builder()
-        menu.labels.forEachIndexed { index, label ->
+        menu.rows.forEachIndexed { index, label ->
             val intent = Intent(this, PopupSelectionActivity::class.java)
                 .setAction(Intent.ACTION_VIEW).setData(Uri.parse(menu.tokens[index]))
             val auth = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE)
