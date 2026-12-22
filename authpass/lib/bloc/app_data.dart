@@ -111,9 +111,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
   // Android's document picker deletes the temporary file after each pick.
   // Compare the provider's document URI, including legacy bare identifiers.
   @NonNls
-  String? _documentUri() {
-    final identifier = filePickerIdentifier;
-    if (sourceType != OpenedFilesSourceType.Local || identifier == null) {
+  static String? _documentUri(String? identifier) {
+    if (identifier == null) {
       return null;
     }
     if (identifier.startsWith('content://')) {
@@ -123,9 +122,10 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
       try {
         final info = jsonDecode(identifier);
         if (info is Map<String, dynamic>) {
-          final uri = info['identifier'] ?? info['uri'];
-          if (uri is String && uri.startsWith('content://')) {
-            return uri;
+          for (final uri in [info['identifier'], info['uri']]) {
+            if (uri is String && uri.startsWith('content://')) {
+              return uri;
+            }
           }
         }
       } on FormatException {
@@ -139,8 +139,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     if (sourceType != other.sourceType) {
       return false;
     }
-    final uri = _documentUri();
-    final otherUri = other._documentUri();
+    final uri = _documentUri(filePickerIdentifier);
+    final otherUri = _documentUri(other.filePickerIdentifier);
     if (uri != null && otherUri != null) {
       return uri == otherUri;
     }
@@ -314,6 +314,20 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   OpenedFile? recentFileByUuid(String uuid) {
     return previousFiles.firstWhereOrNull((f) => f.uuid == uuid);
+  }
+
+  /// Quick Unlock credentials are keyed by this record's UUID. Keep it
+  /// when Android supplies a fresh temporary copy of the same document.
+  OpenedFile? recentAndroidDocument(String identifier) {
+    final uri = OpenedFile._documentUri(identifier);
+    if (uri == null) {
+      return null;
+    }
+    return previousFiles.reversed.firstWhereOrNull(
+      (file) =>
+          file.sourceType == OpenedFilesSourceType.Local &&
+          OpenedFile._documentUri(file.filePickerIdentifier) == uri,
+    );
   }
 }
 

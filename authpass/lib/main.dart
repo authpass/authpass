@@ -144,7 +144,7 @@ Future<void> startApp(Env env) async {
   if (AuthPassPlatform.isAndroid) {
     await AndroidPopupSession.initialize();
   }
-  final deps = Deps(env: env, autofillOnly: AndroidPopupSession.isPicker);
+  final deps = Deps(env: env, autofillOnly: AndroidPopupSession.isAutofill);
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
   analytics = deps.analytics;
@@ -331,7 +331,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             .distinct()
             .listen((secureWindowOrDefault) {
               if (AuthPassPlatform.isAndroid) {
-                if (secureWindowOrDefault || AndroidPopupSession.isPicker) {
+                if (secureWindowOrDefault || AndroidPopupSession.isAutofill) {
                   FlutterWindowManager.addFlags(
                     FlutterWindowManager.FLAG_SECURE,
                   );

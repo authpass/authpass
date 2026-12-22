@@ -121,10 +121,16 @@ class AutofillRevocationException implements Exception {
 class QuickUnlockStorage {
   QuickUnlockStorage({
     bool autofillOnly = false,
+    @visibleForTesting BiometricStorageFile? storageFile,
     required this.cloudStorageBloc,
     required this.env,
     required this.analytics,
-  }) : _autofillOnly = autofillOnly;
+  }) : _autofillOnly = autofillOnly {
+    if (storageFile != null) {
+      _storageFileCached = Future.value(storageFile);
+      _supported = true;
+    }
+  }
 
   final bool _autofillOnly;
   final CloudStorageBloc cloudStorageBloc;
@@ -157,6 +163,9 @@ class QuickUnlockStorage {
       BiometricStorage().getStorage('${env.storageNamespace ?? ''}QuickUnlock');
 
   Future<void> deleteQuickUnlock() async {
+    if (_autofillOnly) {
+      return;
+    }
     final storageFile = await _storageFile();
     await storageFile.delete();
   }
@@ -164,6 +173,11 @@ class QuickUnlockStorage {
   Future<void> updateQuickUnlockFile(
     Map<FileSource, Credentials> fileCredentials,
   ) async {
+    // The picker sees only eligible vaults. Replacing the shared record
+    // from that subset would silently unenroll the others.
+    if (_autofillOnly) {
+      return;
+    }
     if (!(await supportsBiometricKeyStore())) {
       _logger.severe(
         'updateQuickUnlockFile must not be called when biometric store is not supported.',
@@ -221,7 +235,7 @@ class QuickUnlockStorage {
       return {};
     }
     final map = json.decode(jsonContent) as Map<String, dynamic>;
-    final appData = await appDataBloc.store.load();
+    final appData = await appDataBloc.load();
     return Map.fromEntries(
       map.entries.map((entry) {
         final file = appData.recentFileByUuid(entry.key);

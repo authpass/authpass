@@ -484,7 +484,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                             appData.previousFiles.reversed
                                 .where(
                                   (file) =>
-                                      !AndroidPopupSession.isPicker ||
+                                      !AndroidPopupSession.isAutofill ||
                                       file.autofillEnabledOrDefault,
                                 )
                                 .take(5)
@@ -637,12 +637,24 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     if (!mounted || !picker.isCurrent || selected == null) {
       return;
     }
+    final identifier = selected.info.toJsonString();
+    final existing = context.read<AppData>().recentAndroidDocument(identifier);
+    if (AndroidPopupSession.isAutofill &&
+        existing != null &&
+        !existing.autofillEnabledOrDefault) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).autofillExcludedVault),
+        ),
+      );
+      return;
+    }
     await Navigator.of(context).push(
       CredentialsScreen.route(
         FileSourceLocal(
           FileSourceLocal.localFile(selected.path),
-          uuid: AppDataBloc.createUuid(),
-          filePickerIdentifier: selected.info.toJsonString(),
+          uuid: existing?.uuid ?? AppDataBloc.createUuid(),
+          filePickerIdentifier: identifier,
           initialCachedContent: FileContent(selected.bytes),
         ),
       ),
@@ -1126,7 +1138,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _kdbxBloc = Provider.of<KdbxBloc>(context);
-    if (widget.verifyDraft != null) {
+    if (widget.verifyDraft != null || AndroidPopupSession.isAutofill) {
       return;
     }
     _kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore().then(
@@ -1300,7 +1312,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           widget.kdbxFilePath,
           password: pw,
           keyFile: keyFileContents,
-          addToQuickUnlock: _biometricQuickUnlockActivated ?? false,
+          addToQuickUnlock:
+              !AndroidPopupSession.isAutofill &&
+              (_biometricQuickUnlockActivated ?? false),
         );
         // TODO handle subsequent errors.
         final openIt = StreamIterator(openFileStream);

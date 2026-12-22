@@ -574,6 +574,12 @@ abstract class AppLocalizations {
   /// **'Include this database in Android autofill suggestions and Search AuthPass.'**
   String get androidAutofillVault;
 
+  /// An Android autofill picker tried to open a database the user excluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill is off for this database. Open it in AuthPass to change that setting.'**
+  String get autofillExcludedVault;
+
   /// Opens Android autofill preferences from the password list banner.
   ///
   /// In en, this message translates to:

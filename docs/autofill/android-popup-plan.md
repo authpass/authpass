@@ -24,9 +24,15 @@ reuse. Enabling previews allows up to two titles and masked usernames in
 Android's dropdown. Turning them off invalidates active selections.
 Android may still display an old label until it refreshes the form.
 The database's **AutoFill** switch excludes it from direct matches,
-private search and automatic reopening in the picker. The exclusion
-belongs to the local file record. Opening a separate copy or removing
-the recent record can give the database a new identity.
+private search and automatic reopening in the picker. The legacy picker
+also checks exclusions, including before handing credentials to Android.
+Both pickers can read existing Quick Unlock credentials for eligible
+databases. Only the main app can enroll or remove them.
+
+The exclusion belongs to the local file record. Selecting the same
+Android document URI again keeps the record's UUID even if the cached
+path changed. Opening a separate copy or removing the recent record can
+give the database a new identity.
 
 ### Integrated build on the Galaxy A54
 

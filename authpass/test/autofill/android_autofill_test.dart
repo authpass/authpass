@@ -1051,6 +1051,42 @@ void main() {
     expect(sent.single.arguments, {'password': 'dummy'});
   });
 
+  testWidgets('legacy picker also enforces exclusion before release', (
+    tester,
+  ) async {
+    request();
+    final entry = add('Excluded', 'https://login.example.com');
+    await picker(tester, enabled: false);
+    expect(find.byType(PasswordEntryTile), findsNothing);
+    final context = tester.element(find.byType(PasswordListContent));
+    final metadata = await AndroidAutofillRequest.load();
+    expect(
+      await metadata!.fill(
+        context,
+        entry,
+        CommonFields(AppLocalizationsEn()),
+        analytics.trackAutofillOutcome,
+      ),
+      isFalse,
+    );
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('the legacy host only enables picker restrictions', (
+    tester,
+  ) async {
+    const channel = MethodChannel('app.authpass/popup/v1');
+    addTearDown(() async {
+      messenger.setMockMethodCallHandler(channel, null);
+      await AndroidPopupSession.initialize();
+    });
+    messenger.setMockMethodCallHandler(channel, (call) async => 'legacy');
+    await AndroidPopupSession.initialize();
+    expect(AndroidPopupSession.isAutofill, isTrue);
+    expect(AndroidPopupSession.isPicker, isFalse);
+    expect(AndroidPopupSession.isLauncher, isFalse);
+  });
+
   testWidgets('unlock picker rejects an ineligible vault', (tester) async {
     lockedRequest();
     add('Account');

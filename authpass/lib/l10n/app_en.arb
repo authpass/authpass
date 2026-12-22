@@ -231,6 +231,8 @@
   "@androidAutofillPreviewsHelp": {"description": "Explains what Android can display while an unlocked vault is available."},
   "androidAutofillVault": "Include this database in Android autofill suggestions and Search AuthPass.",
   "@androidAutofillVault": {"description": "Per-database Android autofill switch. Applies to suggestions and manual search."},
+  "autofillExcludedVault": "Autofill is off for this database. Open it in AuthPass to change that setting.",
+  "@autofillExcludedVault": {"description": "An Android autofill picker tried to open a database the user excluded."},
   "androidAutofillSetup": "Set up autofill",
   "@androidAutofillSetup": {"description": "Opens Android autofill preferences from the password list banner."},
   "enableAutofillSuggestionBanner": "Fill logins in other apps with AuthPass.",

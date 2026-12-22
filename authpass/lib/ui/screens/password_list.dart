@@ -584,7 +584,7 @@ class _PasswordListContentState extends State<PasswordListContent>
   void _updateAllEntries() {
     final watch = Stopwatch()..start();
     var entries = _groupFilter.getEntries(widget.openedKdbxFiles);
-    if (_isPopupPicker) {
+    if (widget.isAutofillSelector) {
       final username = _autofillRequest?.popupNeedsUsername;
       final files = AndroidAutofillRequest.eligibleVaults(
         widget.kdbxBloc,
@@ -592,9 +592,13 @@ class _PasswordListContentState extends State<PasswordListContent>
       // A selected group supplies its own entries regardless of the file list.
       entries = entries.where(
         (entry) =>
-            username != null &&
             files.contains(entry.file) &&
-            AndroidAutofillRequest.canSuggest(entry, username: username),
+            (!_isPopupPicker ||
+                (username != null &&
+                    AndroidAutofillRequest.canSuggest(
+                      entry,
+                      username: username,
+                    ))),
       );
     }
     final allEntries = SplayTreeSet<EntryViewModel>.from(
@@ -1261,7 +1265,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       ...?_buildGroupFilterPrefix(),
       ...?_buildAutofillListPrefix(),
       ...?_buildListPrefix(),
-      if (_isPopupPicker && entries!.isEmpty) ...[
+      if (widget.isAutofillSelector && entries!.isEmpty) ...[
         Text(AppLocalizations.of(context).autofillSearchEmpty),
       ],
     ];
@@ -1295,7 +1299,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         ),
         body: ProgressOverlay(
           task: task,
-          child: _allEntries!.isEmpty && !_isPopupPicker
+          child: _allEntries!.isEmpty && !widget.isAutofillSelector
               ? NoPasswordsEmptyView(
                   listPrefix: listPrefix,
                   onPrimaryButtonPressed: () {

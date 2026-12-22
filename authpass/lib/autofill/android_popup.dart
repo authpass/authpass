@@ -53,7 +53,7 @@ class AndroidPopupSession {
   }
 
   // Only the native host knows the build variant, API level and activity.
-  // A legacy engine or a rollback build has no handler on this channel.
+  // The legacy picker also identifies itself in a rollback build.
   static String? _session;
   @NonNls
   static Future<void> initialize() async {
@@ -61,6 +61,7 @@ class AndroidPopupSession {
   }
 
   static bool get isPicker => _session == 'picker'; // NON-NLS
+  static bool get isAutofill => isPicker || _session == 'legacy'; // NON-NLS
   static bool get isLauncher => _session == 'launcher'; // NON-NLS
 
   @NonNls

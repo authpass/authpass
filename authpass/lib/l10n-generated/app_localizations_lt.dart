@@ -259,6 +259,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'Include this database in Android autofill suggestions and Search AuthPass.';
 
   @override
+  String get autofillExcludedVault =>
+      'Autofill is off for this database. Open it in AuthPass to change that setting.';
+
+  @override
   String get androidAutofillSetup => 'Set up autofill';
 
   @override
