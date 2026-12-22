@@ -252,15 +252,16 @@ available only in the live launcher's native Search window.
 | Chrome, Mozilla HTTPS demo | Unlock showed the two site matches. WebBeta filled its username and a masked password. Adjacent forms stayed unchanged. Nothing was submitted. |
 | Username-only native form | No offer. |
 
-These runs used manual passwords. Biometric Quick Unlock, multiple recent
-vaults, a forced lookup timeout and screen lock during the picker still need
-device coverage. The sole-vault rule, disabled vaults, deletion during
-consent and password-only release have automated coverage.
+These runs used manual passwords. See the reuse tests below for biometric
+Quick Unlock and screen locking. Multiple recent vaults and a forced lookup
+timeout still need device coverage. The sole-vault rule, disabled vaults,
+deletion during consent and password-only release have automated coverage.
 
 ### Reuse after a successful fallback
 
-The reuse branch keeps the picker's Dart isolate available for 60 seconds
-from the first fill result. The picker window closes normally. Its
+[PR #532](https://github.com/authpass/authpass/pull/532) keeps the picker's
+Dart isolate available for 60 seconds from the first fill result.
+The picker window closes normally. Its
 [Flutter fragment](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupUnlockActivity.kt)
 removes the original result handler and transfers the engine to
 [PopupApplication](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupApplication.kt)
@@ -282,12 +283,21 @@ The app never puts this engine in the global Flutter engine cache.
 | Switch from a linked app to an unlinked app | Search appeared in 43 ms. Choosing Solo showed the new requester and saved website. Share once filled both fields. No Remember control appeared. |
 | Start the main app during reuse | The picker engine was released and the main app required its own unlock. |
 | Unlock and back out before choosing an account | A fresh form stayed empty and offered only Unlock AuthPass. |
+| Cold start with biometric Quick Unlock enabled | Unlock AuthPass prompted for a fingerprint. The two linked accounts appeared directly, without a file chooser or master password. Sharing Alpha filled both expected fields. |
+| Reuse after biometric unlock | A new form offered Alpha, Beta and Search in 51 ms without another prompt or engine. |
+| Lock the screen at the second form’s Beta confirmation | The keyguard appeared and the picker was released 24 seconds after the first result. On returning, both fields were empty and only Unlock AuthPass appeared. Tapping it required a new fingerprint. |
+| Lock again after biometric retry, with both accounts visible before selection | The picker closed. After device unlock the original form was empty, with the keyboard open and no offer. A fresh form showed only Unlock AuthPass in 22 ms. |
+
+**Retry issue observed once on the A54.** The first request on returning
+from the second lock logged an empty response in 25 ms. Check whether a
+request arrives before the keyguard clears and whether refocusing the
+same form recovers. Keep the device checks in place. The timing alone
+does not establish the cause.
 
 These are individual measurements. Authorization checks use elapsed time
 on each request and immediately before release. Background scheduling can
 delay the cleanup callback. Do not promise destruction at the exact
-deadline. Screen lock during a second selection and biometric unlock still
-need device coverage.
+deadline.
 
 ## What the user sees in the proposed rollout
 
@@ -473,13 +483,15 @@ deadlines. Separate those deadlines before exposing settings.
 | Lock AuthPass after inactivity ([#14](https://github.com/authpass/authpass/issues/14)) | 5 minutes | Last deliberate interaction in the main app, including time away |
 | Reuse for autofill | 1 minute | When AuthPass goes into the background or the fallback returns its first fill |
 
-Offer immediate lock and an option to disable reuse. Use the earlier of
-the applicable deadlines. For example, with 15 seconds left before the
-app locks, a one-minute preference gives the launcher at most 15 seconds
-of reuse. A cold picker has its own authentication time and can never
-unlock the main app. Focus, searches and further fills extend neither
-deadline. Keep the menu lifetime and the time to enter a password
-independent of these preferences.
+Offer **Immediately** and **Never** alongside the timed inactivity options.
+**Never** disables the inactivity timer only. Manual lock, screen-off
+protection and the separate autofill deadline still apply. Allow turning
+off reuse independently. Use the earlier of the applicable deadlines.
+With 15 seconds left before the app locks, a one-minute preference gives
+the launcher at most 15 seconds of reuse. A cold picker has its own
+authentication time and can never unlock the main app. Focus, searches
+and further fills extend neither deadline. Keep the menu lifetime and
+the time to enter a password independent of these preferences.
 
 On screen off or manual lock, cancel pending selections, revoke both
 sources of autofill access and hide sensitive UI immediately. Check
