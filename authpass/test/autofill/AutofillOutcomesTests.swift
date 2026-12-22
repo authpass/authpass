@@ -5,6 +5,12 @@ import Foundation
 struct AutofillOutcomesTests {
   @MainActor
   static func main() throws {
+    precondition(AutofillOutcomes.canUseSharedCache("design.codeux.authpass.ios"))
+    precondition(AutofillOutcomes.canUseSharedCache("design.codeux.authpass.ios.autofill"))
+    precondition(!AutofillOutcomes.canUseSharedCache("design.codeux.authpass.ios.debug"))
+    precondition(!AutofillOutcomes.canUseSharedCache("design.codeux.authpass.ios.debug.autofill"))
+    precondition(!AutofillOutcomes.canUseSharedCache(nil))
+
     let file = URL(fileURLWithPath: CommandLine.arguments[1])
       .appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }

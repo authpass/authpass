@@ -25,9 +25,17 @@ struct AutofillOutcomes {
     }
   }
 
+  // The debug app and its provider have the same App Group entitlement.
+  // A build number alone cannot isolate their observations.
+  static func canUseSharedCache(_ bundleID: String?) -> Bool {
+    bundleID == "design.codeux.authpass.ios" ||
+      bundleID == "design.codeux.authpass.ios.autofill"
+  }
+
   static var shared: Self? {
-    guard let container = FileManager.default.containerURL(
-      forSecurityApplicationGroupIdentifier: "group.design.codeux.authpass"),
+    guard canUseSharedCache(Bundle.main.bundleIdentifier),
+      let container = FileManager.default.containerURL(
+        forSecurityApplicationGroupIdentifier: "group.design.codeux.authpass"),
       let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
       !build.isEmpty
     else { return nil }

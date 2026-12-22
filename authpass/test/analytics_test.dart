@@ -43,9 +43,10 @@ class _Preference implements AnalyticsPreference {
   bool failNext = false;
   final writes = <bool>[];
   Completer<void>? gate;
+  Completer<bool>? readGate;
 
   @override
-  Future<bool> isEnabled() async => enabled;
+  Future<bool> isEnabled() async => readGate?.future ?? enabled;
 
   @override
   Future<void> save(bool value) async {
@@ -338,6 +339,7 @@ void main() {
         'recordAutofillOutcome',
         'collectAutofillOutcomes',
         'collectAutofillOutcomes',
+        'collectAutofillOutcomes',
       ]);
       expect(calls[1].arguments, {'build': 2385, 'outcome': 'failed'});
       expect(calls.last.arguments, {'build': 2385, 'enabled': false});
@@ -347,6 +349,102 @@ void main() {
       expect(hits.last.bodyFields, containsPair('e_v', '1'));
     },
   );
+
+  test(
+    'a stale picker cannot resume counting after another engine opts out',
+    () async {
+      const channel = MethodChannel('app.authpass/misc');
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      var active = false;
+      final records = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'collectAutofillOutcomes') {
+          active = (call.arguments as Map<Object?, Object?>)['enabled'] == true;
+        } else {
+          records.add(call.arguments);
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final app = create(android: channel);
+      final picker = create(android: channel);
+      await app.start(AppData());
+      await picker.start(AppData());
+      await pumpEventQueue();
+      expect(active, isTrue);
+      // Resume once during the preference write and once after it.
+      final gate = preference.gate = Completer<void>();
+      final saved = app.setEnabled(false);
+      await picker.collectAutofillOutcomes();
+      gate.complete();
+      await saved;
+      expect(active, isFalse);
+      await picker.collectAutofillOutcomes();
+      picker.trackAutofillOutcome(AutofillOutcome.cancelled);
+      await pumpEventQueue();
+      expect(active, isFalse);
+      expect(records, isEmpty);
+      expect(picker.enabled.value, isFalse);
+    },
+  );
+
+  test('a stale picker checks opt-out even without a resume', () async {
+    const channel = MethodChannel('app.authpass/misc');
+    final messenger =
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final picker = create(android: channel);
+    await picker.start(AppData());
+    await pumpEventQueue();
+    await preference.save(false);
+    picker.trackAutofillOutcome(AutofillOutcome.cancelled);
+    await pumpEventQueue();
+    expect(calls, isNot(contains('recordAutofillOutcome')));
+    expect(picker.enabled.value, isFalse);
+  });
+
+  test('an old preference read cannot rearm counters after opt-out', () async {
+    final calls = <bool>[];
+    final a = create(
+      collect: (enabled) async {
+        calls.add(enabled);
+        return {};
+      },
+    );
+    await a.start(AppData());
+    await pumpEventQueue();
+    final gate = preference.readGate = Completer<bool>();
+    final resume = a.collectAutofillOutcomes();
+    await a.setEnabled(false);
+    gate.complete(true);
+    await resume;
+    expect(calls, [true, false]);
+  });
+
+  test('an unreadable opt-out marker disables local counters', () async {
+    final calls = <bool>[];
+    final a = create(
+      collect: (enabled) async {
+        calls.add(enabled);
+        return {};
+      },
+    );
+    await a.start(AppData());
+    await pumpEventQueue();
+    final gate = preference.readGate = Completer<bool>();
+    final resume = a.collectAutofillOutcomes();
+    gate.completeError(const FileSystemException('unreadable'));
+    await resume;
+    expect(calls, [true, false]);
+    expect(a.enabled.value, isFalse);
+    expect(hits.single.bodyFields['e_a'], 'launch');
+  });
 
   test('opt-out clears counters and drops an in-flight iOS batch', () async {
     final pending = Completer<Map<String, Object?>>();

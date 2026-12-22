@@ -245,6 +245,9 @@ class Analytics {
     await _preference.save(value);
     if (value) {
       _setEnabled(true);
+    } else if (_android != null && _client == null) {
+      // A second engine may have resumed while the marker was being saved.
+      await collectAutofillOutcomes();
     }
   }
 
@@ -302,16 +305,37 @@ class Analytics {
   @NonNls
   static const _misc = MethodChannel('app.authpass/misc');
 
-  @NonNls
   void trackAutofillOutcome(AutofillOutcome outcome) {
-    if (_client != null) {
-      unawaited(_recordAndroidOutcome(outcome));
+    final client = _client;
+    if (client != null && _android != null) {
+      unawaited(_recordAndroidOutcome(client, outcome));
     }
   }
 
+  // Check the shared opt-out before local collection as well as transmission.
+  // A picker can outlive a preference change in the launcher engine.
+  Future<bool> _canReport(http.Client client) async {
+    final allowed = await _preference.isEnabled().catchError(
+      (Object _) => false,
+    );
+    if (!identical(_client, client)) {
+      return false;
+    }
+    if (!allowed) {
+      _setEnabled(false);
+    }
+    return allowed;
+  }
+
   @NonNls
-  Future<void> _recordAndroidOutcome(AutofillOutcome outcome) async {
+  Future<void> _recordAndroidOutcome(
+    http.Client client,
+    AutofillOutcome outcome,
+  ) async {
     try {
+      if (!await _canReport(client)) {
+        return;
+      }
       await _android?.invokeMethod<void>('recordAutofillOutcome', {
         'build': _build,
         'outcome': outcome.name,
@@ -332,6 +356,9 @@ class Analytics {
       return;
     }
     try {
+      if (client != null && !await _canReport(client)) {
+        return;
+      }
       final totals = collect != null
           ? await collect(client != null)
           : await android!.invokeMapMethod<String, Object?>(
@@ -419,12 +446,7 @@ class Analytics {
   @NonNls
   Future<void> _post(http.Client client, Map<String, String> fields) async {
     try {
-      final allowed = await _preference.isEnabled();
-      if (!identical(_client, client)) {
-        return;
-      }
-      if (!allowed) {
-        _setEnabled(false);
+      if (!await _canReport(client)) {
         return;
       }
       final request = http.Request('POST', _endpoint)
