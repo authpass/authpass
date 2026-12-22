@@ -31,6 +31,11 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   const worker = evaluate(await attach(target.targetId));
   const site = evaluate(page);
   await until('worker initialization', () => worker('typeof start === "function"'));
+  if (phase && process.env.AUTHPASS_TEST_UPGRADE === '1') {
+    const version = await worker('chrome.runtime.getManifest().version');
+    assert.equal(version, phase === 'pair' ? '0.3.0' : '0.4.0');
+    console.log('Verified extension version ' + version);
+  }
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);

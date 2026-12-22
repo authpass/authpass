@@ -13,5 +13,9 @@ curl.exe --fail --silent --show-error --retry 3 --max-time 120 -o $node https://
 if ($LASTEXITCODE -or (Get-FileHash $node).Hash -ne 'f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825') {
     throw 'Failed Node verification'
 }
+Phase 'Fetching pinned 0.3.0 extension for the upgrade check'
+git.exe -C $source fetch --depth 1 origin d9a673591083055ef7e352694ba0b83414d8fcef
+if ($LASTEXITCODE) { throw 'Failed to fetch the previous client' }
+$env:AUTHPASS_TEST_UPGRADE = '1'
 Phase 'Building Windows AuthPass with Chrome integration'
 & "$source\authpass\_tools\chrome_fill\windows\preview.ps1" -Work $work -SmokeOutput $out

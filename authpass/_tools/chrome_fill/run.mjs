@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -29,6 +29,7 @@ const id = extensionId(key);
 assert.equal(id === storeId, !smoke, 'Rebuild the companion with the correct Chrome extension identity');
 // Exercise actual process restarts with a single disposable smoke profile.
 const phase = mode === '--smoke-restart' ? process.env.DEMO_PHASE : undefined;
+const upgrade = mode === '--smoke-restart' && process.env.AUTHPASS_TEST_UPGRADE === '1';
 if (mode === '--smoke-restart' && !phase) {
   const root = await mkdtemp(resolve(build, 'restart-'));
   try {
@@ -44,8 +45,29 @@ if (mode === '--smoke-restart' && !phase) {
 }
 const host = join(contents, windows ? 'authpass-bridge.exe' : 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge');
 const dir = await mkdtemp(resolve(build, 'run-'));
-const extension = resolve(build, 'extension');
+const current = resolve(build, 'extension');
+const extension = upgrade ? join(process.env.DEMO_ROOT, 'upgrade') : current;
 const source = name => join(import.meta.dirname, name);
+
+// Use the last pre-beta client, substituting only the public key for this
+// isolated smoke identity. Never load an earlier build into a real profile.
+async function installPrevious() {
+  const previous = 'd9a673591083055ef7e352694ba0b83414d8fcef';
+  const file = name => execFileSync('git', ['show', previous + ':browser_extensions/autofill/' + name],
+    { cwd: import.meta.dirname });
+  const manifest = JSON.parse(file('chrome/manifest.json'));
+  assert.equal(manifest.version, '0.3.0');
+  manifest.key = key.toString('base64');
+  await mkdir(extension);
+  for (const name of ['site.js', 'fields.js', 'worker.js', 'profile.js', 'pair.html', 'pair.css',
+    'pair.js', 'icon16.png', 'icon32.png', 'icon48.png', 'icon128.png']) {
+    await writeFile(join(extension, name), file('src/' + name));
+  }
+  const logo = 'data:image/png;base64,' + file('src/icon32.png').toString('base64');
+  await writeFile(join(extension, 'button.js'),
+    'const fieldLogo = ' + JSON.stringify(logo) + ';\n' + file('src/button.js'));
+  await writeFile(join(extension, 'manifest.json'), JSON.stringify(manifest));
+}
 
 let server;
 let app;
@@ -156,16 +178,17 @@ async function automate(origin, args) {
   }
   await launchRunner(first);
   await checkDirectLaunch(host, id, () => screen);
+  if (upgrade && first) await installPrevious();
   await checkBrowser(root, origin, args, phase);
   if (phase === 'pair') {
+    if (upgrade) await cp(current, extension, { recursive: true });
     await checkBrowser(root, origin, args, 'browser-only');
   }
 }
 
 async function checkBrowser(root, origin, args, stage) {
   await withChrome(chrome, root, async (_, product, api) => {
-    // CDP loads an extension for this browser process. Reuse the exact
-    // same package and profile without rewriting the native manifest.
+    // Keep the extension ID, profile and native registration across updates.
     const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
     assert.equal(loaded.id, id, 'Unexpected demo extension');
     const targets = (await api.send('Target.getTargets')).targetInfos;
