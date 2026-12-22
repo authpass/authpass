@@ -60,7 +60,7 @@ mkdir -p "$host/Contents/MacOS" "$host/Contents/Frameworks"
 
 if [[ ${2:-} == --chooser* ]]; then
   # Ship a standalone extension and pin its ID in both executables.
-  origin=$(node ../chrome_fill/extension_key.mjs "$contents/Resources/extension.der" "$out/extension" "$2")
+  origin=$(node ../../../browser_extensions/autofill/chrome/extension_key.mjs "$contents/Resources/extension.der" "$out/extension" "$2")
   mkdir -p "$out/demo-profile/NativeMessagingHosts"
   if [[ $2 == --chooser-smoke ]]; then
     swiftc -target "$target" ../chrome_fill/{Host,check_host}.swift -o "$out/check-host"
