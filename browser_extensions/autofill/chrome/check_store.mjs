@@ -4,9 +4,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { withChrome } from '../../../authpass/_tools/s11/chrome.mjs';
+import { assemble, readManifest, storeId } from './extension_key.mjs';
 
-// This profile has no registered host. Verify the actual upload archive
-// before its first installation under a Chrome Web Store identity.
+// This disposable profile has no native registration. Verify both the
+// unpacked development identity and the keyless upload archive.
 const [chrome, scratch] = process.argv.slice(2);
 const root = await mkdtemp(join(resolve(scratch), 'store-check-'));
 try {
@@ -14,8 +15,13 @@ try {
     { encoding: 'utf8' }).trim();
   const path = join(root, 'extension');
   execFileSync('unzip', ['-q', join(root, name), '-d', path]);
+  const local = join(root, 'local');
+  assemble(local, readManifest());
   await withChrome(chrome, root, async (_, product, api) => {
+    const unpacked = await api.send('Extensions.loadUnpacked', { path: local });
+    assert.equal(unpacked.id, storeId, 'Chrome assigned a different ID to the local build');
     const { id } = await api.send('Extensions.loadUnpacked', { path });
+    assert.notEqual(id, storeId, 'Extracted upload must not carry a local key');
     const { targetInfos } = await api.send('Target.getTargets');
     const page = await api.attach(targetInfos.find(t => t.type === 'page' && t.url === 'about:blank').targetId);
     const url = 'chrome-extension://' + id + '/pair.html';
