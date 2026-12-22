@@ -17,9 +17,21 @@ function finish(request, text = '—') {
   }).catch(() => {});
 }
 
+function siteFor(tab) {
+  if (!tab?.active || tab.incognito || tab.pendingUrl || tab.status !== 'complete') return;
+  try {
+    const url = new URL(tab.url);
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        !url.hostname.includes('.') || url.hostname.endsWith('.') ||
+        /(^|\.)xn--|\.(localhost|\d+)$/.test(url.hostname)) return;
+    return url.origin;
+  } catch {
+    return;
+  }
+}
+
 function eligible(tab) {
-  return tab.active && !tab.pendingUrl && tab.status === 'complete' &&
-    tab.url?.startsWith(DEMO_ORIGIN + '/');
+  return Boolean(siteFor(tab));
 }
 
 function reserve(tab) {
@@ -41,7 +53,22 @@ async function start(tab) {
   try {
     request.document = await currentDocument(tab);
     if (pending !== request || !request.document) return finish(request);
-    const accepted = await chrome.tabs.sendMessage(tab.id, 'toolbar', { documentId: request.document });
+    // activeTab belongs to this user action. Pin both executions to the
+    // original document and never inject into a replacement or a subframe.
+    const target = { tabId: tab.id, documentIds: [request.document] };
+    await chrome.scripting.executeScript({ target, files: ['fields.js'] });
+    if (pending !== request) return;
+    const [{ result: accepted }] = await chrome.scripting.executeScript({
+      target,
+      args: [tab.url],
+      func: expected => {
+        if (window !== top || location.href !== expected) return false;
+        const login = inspectLogin();
+        if (!login) return false;
+        bindLogin(login, false, () => {});
+        return true;
+      },
+    });
     if (!accepted) finish(request, '!');
   } catch {
     finish(request);
@@ -58,7 +85,8 @@ chrome.runtime.onConnect.addListener(async page => {
   const step = field ? page.name.slice(6) : page.name;
   if (!sender.tab || !eligible(sender.tab) ||
       sender.frameId !== 0 || !sender.documentId || sender.documentLifecycle !== 'active' ||
-      sender.origin !== DEMO_ORIGIN || sender.url !== sender.tab.url ||
+      sender.origin !== siteFor(sender.tab) || sender.url !== sender.tab.url ||
+      (field && sender.origin !== DEMO_ORIGIN) ||
       !['both', 'username', 'password'].includes(step)) {
     page.disconnect();
     return;
@@ -72,6 +100,7 @@ chrome.runtime.onConnect.addListener(async page => {
     return page.disconnect();
   }
   const request = field ? reserve(sender.tab) : pending;
+  request.origin = sender.origin;
   request.page = page;
   page.onDisconnect.addListener(() => finish(request));
   page.onMessage.addListener(ok => finish(request, ok === true ? '✓' : '—'));
@@ -88,7 +117,7 @@ async function connect(request, step) {
   const { page } = request;
   const profile = await profileStore();
   if (!profile) return finish(request, '!');
-  const signed = await signedRequest(profile, step, page.sender.origin);
+  const signed = await signedRequest(profile, step, request.origin);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
@@ -104,7 +133,7 @@ async function connect(request, step) {
       const document = await currentDocument(current);
       const expected = step === 'both' ? ['username', 'password'] : [step];
       if (pending !== request || document !== request.document ||
-          !eligible(current) || current.url !== request.tab.url ||
+          siteFor(current) !== request.origin || current.url !== request.tab.url ||
           Object.keys(answer).length !== expected.length ||
           !expected.every(key => typeof answer[key] === 'string')) return finish(request);
       page.postMessage(answer);

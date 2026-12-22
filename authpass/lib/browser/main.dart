@@ -4,47 +4,48 @@ import 'dart:io';
 
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass/env/development.dart';
-import 'package:authpass/main.dart' show startApp;
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
-import '../s1/group.dart';
 import 'frame.dart';
+import 'group.dart';
 import 'open_files.dart';
 import 'pairing.dart';
 import 'presence.dart';
 import 'sample_files.dart';
+import 'settings.dart';
 import 'setup.dart';
 import 'smoke.dart';
+import 'windows/main.dart' as windows;
 
 part 'desktop.dart';
 
-bool get _headed => !smoke || Platform.environment['DEMO_HEADED'] == '1';
+bool get _headed =>
+    !smoke || Platform.environment['DEMO_HEADED'] == '1'; // NON-NLS
 
 // The signed Mac launcher changes identity at exec. Check both identities
 // on the same connection, before and after the first frame.
-Future<void> main() async {
-  await startDemo(() async {
-    final server = await bindGroupSocket();
-    return server.map(
-      (socket) => DemoConnection(
-        socket,
-        () => acceptLauncher(socket),
-        () => trustedPeer(socket, runtime: true),
-        (bytes) async {
-          socket.add(bytes);
-          await socket.flush();
-        },
-        socket.destroy,
-      ),
-    );
-  });
+Future<Stream<DemoConnection>> _bindMac() async {
+  final server = await bindGroupSocket();
+  return server.map(
+    (socket) => DemoConnection(
+      socket,
+      () => acceptLauncher(socket),
+      () => trustedPeer(socket, runtime: true),
+      (bytes) async {
+        socket.add(bytes);
+        await socket.flush();
+      },
+      socket.destroy,
+    ),
+  );
 }
 
 class DemoConnection {
@@ -64,7 +65,7 @@ Future<void> _serve(
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
 }) async {
-  const origin = 'https://login.example.com:8443';
+  const origin = 'https://login.example.com:8443'; // NON-NLS
   // Minted here, not supplied by the launcher. Old signed requests remain
   // unusable even if a later run reuses the same HTTPS port.
   final run = const Uuid().v4();
@@ -72,7 +73,8 @@ Future<void> _serve(
     run,
     origin,
     files,
-    configured: await demoChannel.invokeMethod<bool>('configured') == true,
+    configured:
+        await demoChannel.invokeMethod<bool>('configured') == true, // NON-NLS
   );
   final Stream<DemoConnection> server;
   try {
@@ -81,42 +83,45 @@ Future<void> _serve(
     return;
   }
   demoChannel.setMethodCallHandler((call) async {
-    if (call.method == 'lock') {
+    if (call.method == nonNls('lock')) {
       demo.lock();
     }
   });
-  if (smoke && Platform.environment['DEMO_RESET'] == '1') {
+  if (smoke && Platform.environment[nonNls('DEMO_RESET')] == nonNls('1')) {
     await demo.forget();
   } else {
     await demo.restore();
   }
   final panel = MaterialApp(
     debugShowCheckedModeBanner: false,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
     home: ListenableBuilder(
       listenable: demo,
-      builder: (_, _) {
+      builder: (context, _) {
+        final loc = AppLocalizations.of(context);
         final request = demo.pending;
         return Scaffold(
           appBar: AppBar(
             title: Text(
               smoke
-                  ? 'AuthPass  ·  Simulated authentication'
-                  : 'AuthPass  ·  Chrome preview',
+                  ? 'AuthPass  ·  Simulated authentication' // NON-NLS
+                  : loc.chromeAutofill,
             ),
             actions: [
               if (demo.profile?.scope.isNotEmpty ?? false) ...[
                 if (!demo.locked) ...[
                   TextButton(
-                    key: smokeKey('lock'),
+                    key: smokeKey('lock'), // NON-NLS
                     onPressed: demo.lock,
-                    child: const Text('Lock Chrome access'),
+                    child: Text(loc.chromeLock),
                   ),
                 ],
                 TextButton(
-                  key: smokeKey('disconnect'),
+                  key: smokeKey('disconnect'), // NON-NLS
                   onPressed: demo.forget,
-                  child: const Text('Disconnect Chrome'),
+                  child: Text(loc.chromeDisconnect),
                 ),
               ],
             ],
@@ -134,7 +139,7 @@ Future<void> _serve(
     unawaited(
       startDriver(demo, closeSample: closeSample, reopenSample: reopenSample),
     );
-    stdout.writeln('ready');
+    stdout.writeln('ready'); // NON-NLS
   }
   try {
     await for (final socket in server) {
@@ -145,6 +150,7 @@ Future<void> _serve(
   }
 }
 
+@NonNls
 Future<void> handle(
   DemoConnection socket,
   Demo demo,
@@ -239,7 +245,14 @@ Future<void> handle(
     if (data.length != 2 || body is! String || signature is! String) {
       return;
     }
-    final step = await profile.authorize(body, signature);
+    final step = await profile.authorize(
+      body,
+      signature,
+      // Simulated approvals can exercise only a second port on the fixture.
+      allowSite: (site) =>
+          (!smoke || site == 'https://login.example.com:8444') &&
+          demo.allowsSite(site),
+    );
     if (step == null ||
         (step != 'status' && (profile.presence.checking || demo.opening)) ||
         closed ||
@@ -264,9 +277,11 @@ Future<void> handle(
     } else if (step == 'status') {
       reply = {'paired': true, 'locked': demo.locked};
     } else {
+      final site =
+          (jsonDecode(body) as Map<String, dynamic>)['origin'] as String;
       if (demo.locked) {
         waiting = true;
-        final unlocked = demo.requestUnlock();
+        final unlocked = demo.requestUnlock(site);
         if (_headed) {
           await demoChannel.invokeMethod<void>('activate');
         }
@@ -283,7 +298,7 @@ Future<void> handle(
         return;
       }
       final request = Request(
-        demo.origin,
+        site,
         step,
         profile.candidates(demo.databases),
         labels: {
@@ -368,7 +383,7 @@ Future<void> handle(
       }
     }
     if (reserved) {
-      demo.busy = false;
+      demo.releaseSession();
     }
     await subscription?.cancel();
     socket.close();
@@ -404,19 +419,25 @@ class _ChooserState extends State<Chooser> {
       final uri = Uri.parse(
         RegExp('^https?://', caseSensitive: false).hasMatch(saved)
             ? saved
-            : 'https://$saved',
+            : 'https://$saved', // NON-NLS
       );
       final label = request.labels[entry.file];
-      urls[entry] = label == null ? uri.authority : '${uri.authority} · $label';
+      urls[entry] = label == null
+          ? uri.authority
+          : '${uri.authority} · $label'; // NON-NLS
       if (matcher.matchUrl(url) == CredentialMatchQuality.host) {
         exact.add(entry);
       } else {
         other.add(entry);
       }
     }
-    final fields = request.step == 'both'
-        ? 'username and password'
-        : request.step;
+    final loc = AppLocalizations.of(context);
+    final question = switch (request.step) {
+      'both' => loc.chromeFillBoth, // NON-NLS
+      'username' => loc.chromeFillUser, // NON-NLS
+      'password' => loc.chromeFillPassword, // NON-NLS
+      _ => throw StateError(request.step),
+    };
     final selected = related;
     Widget row(KdbxEntry entry, {bool confirm = false}) {
       final name = entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!;
@@ -444,42 +465,44 @@ class _ChooserState extends State<Chooser> {
           padding: const EdgeInsets.all(20),
           children: [
             Text(
-              'Fill $fields in Chrome?',
+              question,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             SelectableText(request.origin),
             const SizedBox(height: 16),
             if (request.choice.isCompleted) ...[
-              const Text('Waiting for AuthPass to finish…'),
+              Text(loc.chromeFinishing),
             ] else if (selected == null) ...[
               if (urls.isEmpty) ...[
-                const Text('No matching logins in the selected databases.'),
+                Text(loc.chromeNoLogins),
               ],
               for (final entry in exact) ...[
                 row(entry),
               ],
               if (other.isNotEmpty) ...[
                 const Divider(),
-                Text('Other logins on ${matcher.registrableDomain}'),
+                Text(loc.chromeOtherLogins(matcher.registrableDomain!)),
                 for (final entry in other) ...[
                   row(entry, confirm: true),
                 ],
               ],
             ] else ...[
               Text(
-                'Use ${selected.getString(KdbxKeyCommon.USER_NAME)!.getText()} '
-                'saved for ${urls[selected]} here?',
+                loc.chromeConfirmRelated(
+                  selected.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
+                  urls[selected]!,
+                ),
               ),
               FilledButton(
-                key: smokeKey('once'),
+                key: smokeKey('once'), // NON-NLS
                 onPressed: () => setState(() => request.choose(selected)),
-                child: const Text('Fill once'),
+                child: Text(loc.chromeOnce),
               ),
             ],
             TextButton(
-              key: smokeKey('cancel'),
+              key: smokeKey('cancel'), // NON-NLS
               onPressed: widget.onCancel,
-              child: const Text('Cancel'),
+              child: Text(loc.cancel),
             ),
           ],
         ),

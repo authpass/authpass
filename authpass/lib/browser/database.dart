@@ -7,8 +7,8 @@ import 'package:pointycastle/digests/sha256.dart';
 class Database {
   const Database(this.name, this.label);
 
-  static const personal = Database('personal', 'Personal');
-  static const work = Database('work', 'Work');
+  static const personal = Database('personal', 'Personal'); // NON-NLS
+  static const work = Database('work', 'Work'); // NON-NLS
   static const values = [personal, work];
 
   final String name;
@@ -20,8 +20,8 @@ class Database {
   @override
   int get hashCode => name.hashCode;
 
-  String get filename => '$name.kdbx';
-  String get samplePassword => 'sample-$name';
+  String get filename => '$name.kdbx'; // NON-NLS
+  String get samplePassword => 'sample-$name'; // NON-NLS
   Credentials get credentials =>
       Credentials.composite(ProtectedValue.fromString(samplePassword), null);
 }

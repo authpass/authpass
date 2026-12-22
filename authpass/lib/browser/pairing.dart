@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
 import 'database.dart';
@@ -47,6 +48,7 @@ class Profile {
     ));
   }
 
+  @NonNls
   Future<String?> offer(Map<String, dynamic> data) async {
     if (app != null ||
         data.length != 3 ||
@@ -66,7 +68,12 @@ class Profile {
 
   // Only process a nonce once. The signature covers the exact serialized
   // request, also used as associated data for its encrypted reply.
-  Future<String?> authorize(String body, String signature) async {
+  @NonNls
+  Future<String?> authorize(
+    String body,
+    String signature, {
+    bool Function(String)? allowSite,
+  }) async {
     if (app == null) {
       return null;
     }
@@ -82,11 +89,19 @@ class Profile {
     if (data is! Map<String, dynamic> ||
         data.length != 5 ||
         data['run'] != run ||
-        data['app'] != app ||
-        data['origin'] != origin) {
+        data['app'] != app) {
       return null;
     }
     final step = data['step'];
+    final site = data['origin'];
+    // Control traffic always uses the pairing origin. Only a scoped,
+    // signed fill can name a different destination.
+    if (site is! String ||
+        (site != origin &&
+            (scope.isEmpty ||
+                !const ['both', 'username', 'password'].contains(step)))) {
+      return null;
+    }
     final nonce = data['nonce'];
     if (nonce is! String || nonce.length != 36 || _used.contains(nonce)) {
       return null;
@@ -107,10 +122,16 @@ class Profile {
     ].contains(step)) {
       return null;
     }
+    // A verified request denied by the current site preference must not
+    // become usable if the person later enables other sites.
     _used.add(nonce);
+    if (site != origin && allowSite?.call(site) != true) {
+      return null;
+    }
     return step as String;
   }
 
+  @NonNls
   Future<String?> seal(String body, Map<String, Object> reply) =>
       demoChannel.invokeMethod<String>('seal', {
         'app': app,
@@ -126,6 +147,7 @@ class Profile {
     ],
   ];
 
+  @NonNls
   Future<bool> save(
     String method,
     Set<Database> databases,
@@ -172,6 +194,30 @@ class Demo extends ChangeNotifier {
   final String run;
   final String origin;
   final ChromeFiles _files;
+  bool _otherSites = false;
+  bool get otherSites => _otherSites;
+
+  // Additional sites require a fresh opt-in on each launch and pairing.
+  void setOtherSites(bool value) {
+    if (busy || saving || locked || profile?.scope.isNotEmpty != true) {
+      return;
+    }
+    _otherSites = value;
+    notifyListeners();
+  }
+
+  bool allowsSite(String site) {
+    if (site == origin) {
+      return true;
+    }
+    if (!_otherSites ||
+        site.length > 270 ||
+        HumanAutofillMatcher(frameOrigin: site).registrableDomain == null) {
+      return false;
+    }
+    return Uri.parse(site).origin == site;
+  }
+
   List<Database> get available => _files.available;
   String label(Database db) => _files.resolve(db.name).label;
   final _watchers = <StreamSubscription<dynamic>>[];
@@ -185,6 +231,12 @@ class Demo extends ChangeNotifier {
   Timer? _timeout;
   Request? _pending;
   bool busy = false;
+
+  void releaseSession() {
+    busy = false;
+    notifyListeners();
+  }
+
   bool storageError = false;
   bool saving = false;
   int generation = 0;
@@ -192,6 +244,7 @@ class Demo extends ChangeNotifier {
   Completer<bool>? _unlock;
   bool get requestedUnlock => _unlock != null;
 
+  @NonNls
   Future<void> restore() async {
     try {
       final saved = await demoChannel.invokeMapMethod<String, String>(
@@ -345,7 +398,10 @@ class Demo extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> requestUnlock() {
+  String? unlockSite;
+
+  Future<bool> requestUnlock([String? site]) {
+    unlockSite = site ?? origin;
     final request = _unlock = Completer<bool>();
     notifyListeners();
     return request.future;
@@ -381,6 +437,7 @@ class Demo extends ChangeNotifier {
     return true;
   }
 
+  @NonNls
   Future<void> changeFrequency(Frequency next) async {
     final current = profile;
     if (current == null || locked || saving || busy) {
@@ -424,6 +481,7 @@ class Demo extends ChangeNotifier {
     notifyListeners();
   }
 
+  @NonNls
   Future<String?> confirm(Profile attempt) async {
     if (profile != attempt || attempt.code == null || attempt.comparing) {
       return null;
@@ -437,7 +495,7 @@ class Demo extends ChangeNotifier {
     if (!available.toSet().containsAll(selected.scope)) {
       return null;
     }
-    final databases = selected.scope.map(label).join(' and ');
+    final databases = selected.scope.map(label).join(', ');
     if (!await attempt.presence.pair(selected.frequency, databases) ||
         profile != attempt) {
       return null;
@@ -452,6 +510,7 @@ class Demo extends ChangeNotifier {
     return attempt._challenge;
   }
 
+  @NonNls
   Future<bool> activate(Profile attempt) async {
     if (profile != attempt || !attempt._used.contains(attempt._challenge)) {
       return false;
@@ -474,9 +533,16 @@ class Demo extends ChangeNotifier {
       profile == session &&
       checkFiles() &&
       session.candidates(databases).any((item) => identical(item, entry)) &&
-      matchingUrl(HumanAutofillMatcher(frameOrigin: origin), entry) != null;
+      allowsSite(pending?.origin ?? origin) &&
+      matchingUrl(
+            HumanAutofillMatcher(frameOrigin: pending?.origin ?? origin),
+            entry,
+          ) !=
+          null;
 
+  @NonNls
   Future<void> forget() async {
+    _otherSites = false;
     _timeout?.cancel();
     _close();
     _unlock?.complete(false);

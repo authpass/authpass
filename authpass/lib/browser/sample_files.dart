@@ -26,9 +26,11 @@ class SampleFiles implements ChromeFiles {
   factory SampleFiles.bundled() {
     final binary = File(Platform.resolvedExecutable).parent;
     final contents = Platform.isWindows ? binary : binary.parent;
-    final pins = const String.fromEnvironment('DEMO_FILES').split(':');
+    final pins = const String.fromEnvironment(
+      'DEMO_FILES', // NON-NLS
+    ).split(':'); // NON-NLS
     return SampleFiles(
-      Directory(p.join(contents.path, 'Resources')),
+      Directory(p.join(contents.path, 'Resources')), // NON-NLS
       Map.fromIterables(Database.values, pins),
     );
   }
@@ -50,7 +52,7 @@ class SampleFiles implements ChromeFiles {
   // freshly generated files in another build.
   @override
   String identity(Set<Database> scope) =>
-      scope.map((db) => '${db.name}=${pins[db]!}').join(',');
+      scope.map((db) => '${db.name}=${pins[db]!}').join(','); // NON-NLS
 
   // Synchronous so the last check and the socket write share one event turn.
   // The generated files are under 2 KiB. Bound reads even after replacement.

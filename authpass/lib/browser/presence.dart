@@ -1,22 +1,33 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
-// Only the separate Windows test entry point supplies a simulated channel.
+// The native prompt and open file adapter also run outside widget builds.
+AppLocalizations get browserStrings => lookupAppLocalizations(
+  basicLocaleListResolution(
+    WidgetsBinding.instance.platformDispatcher.locales,
+    AppLocalizations.supportedLocales,
+  ),
+);
+
+// Only the Windows smoke build supplies a simulated channel.
 MethodChannel demoChannel = const MethodChannel('authpass/chrome-demo');
 
 enum Frequency {
-  every('Before every fill'),
-  recent('After 15 minutes'),
-  never('Never');
+  every,
+  recent,
+  never;
 
-  const Frequency(this.label);
-  final String label;
+  String label(AppLocalizations loc) => switch (this) {
+    every => loc.chromeEvery,
+    recent => loc.chromeRecent,
+    never => loc.chromeNever,
+  };
 }
 
-const neverWarning =
-    'Any program running as you could then read passwords from the databases this browser may fill from.';
+String get neverWarning => browserStrings.chromeNeverWarning;
 
 // One instance per pairing. Only a successful system check starts a new
 // window. Reading a cached approval never extends it.
@@ -37,10 +48,8 @@ class MacPresence extends ChangeNotifier {
     if (_revoked || checking || !configured) {
       return false;
     }
-    if (!await _check(
-      'pair Chrome with $databases. '
-      'Ask before filling: ${selected.label}.',
-    )) {
+    final loc = browserStrings;
+    if (!await _check(loc.chromePairReason(databases, selected.label(loc)))) {
       return false;
     }
     _frequency = selected;
@@ -51,7 +60,7 @@ class MacPresence extends ChangeNotifier {
     if (_revoked || checking || !configured) {
       return false;
     }
-    return _check('unlock access to the paired databases for Chrome');
+    return _check(browserStrings.chromeUnlockReason);
   }
 
   Future<bool> change(Frequency next) async {
@@ -59,9 +68,10 @@ class MacPresence extends ChangeNotifier {
       return false;
     }
     if (next.index > frequency.index) {
+      final loc = browserStrings;
       final reason = next == Frequency.never
-          ? 'turn off authentication for Chrome fills. $neverWarning'
-          : 'reduce authentication for Chrome to “${next.label}”';
+          ? loc.chromeTurnOffReason(neverWarning)
+          : loc.chromeReduceReason(next.label(loc));
       if (!await _check(reason)) {
         return false;
       }
@@ -83,13 +93,15 @@ class MacPresence extends ChangeNotifier {
       return true;
     }
     return _check(
-      'fill a login on $origin',
+      browserStrings.chromeFillReason(origin),
       reuse: frequency == Frequency.recent,
     );
   }
 
   Future<int> _elapsed() async {
-    final milliseconds = await demoChannel.invokeMethod<int>('elapsed');
+    final milliseconds = await demoChannel.invokeMethod<int>(
+      'elapsed', // NON-NLS
+    );
     if (milliseconds == null || milliseconds < 0) {
       throw const FormatException();
     }
@@ -113,7 +125,7 @@ class MacPresence extends ChangeNotifier {
         }
       }
       final approved = await demoChannel
-          .invokeMethod<bool>('authenticate', reason)
+          .invokeMethod<bool>('authenticate', reason) // NON-NLS
           .timeout(const Duration(seconds: 60));
       if (_operation != operation) {
         return false;
@@ -145,7 +157,9 @@ class MacPresence extends ChangeNotifier {
   void cancel() {
     if (checking) {
       _operation = null;
-      unawaited(demoChannel.invokeMethod<void>('cancelAuthentication'));
+      unawaited(
+        demoChannel.invokeMethod<void>('cancelAuthentication'), // NON-NLS
+      );
       notifyListeners();
     }
   }
