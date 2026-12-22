@@ -9,19 +9,15 @@ if (window === top && window.origin === DEMO_ORIGIN) {
   button.style.cssText = `
     all: initial; position: fixed; z-index: 2147483647;
     display: inline-flex; gap: 5px; align-items: center; cursor: pointer;
-    font: 600 13px/1 system-ui; color: #00574d; background: #d7f4ed;
-    border-radius: 6px; padding: 7px 10px; transform: translate(-100%, -50%);
+    font: 600 13px/1 system-ui; color: #343879; background: #eeefff;
+    border: 1px solid #ced2ff; border-radius: 7px; padding: 5px 9px;
+    transform: translate(-100%, -50%);
   `;
-  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  icon.setAttribute('width', '16');
-  icon.setAttribute('height', '16');
-  icon.setAttribute('aria-hidden', 'true');
-  const key = document.createElementNS(icon.namespaceURI, 'path');
-  key.setAttribute('d', 'M8 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M8 8h7v3m-3-3v2');
-  key.setAttribute('fill', 'none');
-  key.setAttribute('stroke', 'currentColor');
-  key.setAttribute('stroke-width', '1.6');
-  icon.append(key);
+  const icon = document.createElement('img');
+  icon.width = icon.height = 16;
+  icon.alt = '';
+  icon.src = fieldLogo;
+  icon.draggable = false;
   button.prepend(icon);
 
   let field;
@@ -84,7 +80,7 @@ if (window === top && window.origin === DEMO_ORIGIN) {
   button.addEventListener('click', event => {
     if (event.isTrusted && field && button.isConnected) request(field);
   });
-  button.addEventListener('focus', () => { button.style.outline = '2px solid #00695c'; });
+  button.addEventListener('focus', () => { button.style.outline = '2px solid #525abb'; });
   button.addEventListener('blur', () => { button.style.outline = ''; });
   document.addEventListener('focusin', event => offer(event.target), true);
   document.addEventListener('focusout', event => {
