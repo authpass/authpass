@@ -270,8 +270,11 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     if (kDebugMode && AuthPassPlatform.isAndroid) {
       const popup = bool.fromEnvironment('AUTOFILL_POPUP'); // NON-NLS
       const ping = bool.fromEnvironment('AUTOFILL_ENGINE_PROBE'); // NON-NLS
-      if (popup && !AndroidPopupSession.isPicker) {
-        _popup = AndroidPopupSession(_deps.kdbxBloc);
+      if (popup) {
+        _popup = AndroidPopupSession(
+          _deps.kdbxBloc,
+          readOnly: AndroidPopupSession.isPicker,
+        );
       } else if (ping) {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
       }

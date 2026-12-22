@@ -47,8 +47,7 @@ class PopupSelectionActivity : Activity() {
                 // Never pass the AssistStructure or caller extras to Flutter.
                 startActivity(Intent(this, PopupUnlockActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
-                    .putExtra("request", unlock.id)
-                    .putExtra("route", "/autofill"))
+                    .putExtra("request", unlock.id))
             }
             return finish()
         }
