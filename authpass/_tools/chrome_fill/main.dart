@@ -17,8 +17,36 @@ import 'smoke.dart';
 
 bool get _headed => !smoke || Platform.environment['DEMO_HEADED'] == '1';
 
-// Only this demo entry point owns a socket and opens bundled sample files.
+// The signed Mac launcher changes identity at exec. Check both identities
+// on the same connection, before and after the first frame.
 Future<void> main() async {
+  await startDemo(() async {
+    final server = await bindGroupSocket();
+    return server.map(
+      (socket) => DemoConnection(
+        socket,
+        () => acceptLauncher(socket),
+        () => trustedPeer(socket, runtime: true),
+        (bytes) async {
+          socket.add(bytes);
+          await socket.flush();
+        },
+        socket.destroy,
+      ),
+    );
+  });
+}
+
+class DemoConnection {
+  DemoConnection(this.input, this.accept, this.trusted, this.send, this.close);
+  final Stream<List<int>> input;
+  final Future<bool> Function() accept;
+  final bool Function() trusted;
+  final Future<void> Function(List<int>) send;
+  final void Function() close;
+}
+
+Future<void> startDemo(Future<Stream<DemoConnection>> Function() bind) async {
   WidgetsFlutterBinding.ensureInitialized();
   const origin = 'https://login.example.com:8443';
   // Minted here, not supplied by the launcher. Old signed requests remain
@@ -31,9 +59,9 @@ Future<void> main() async {
     SampleFiles.bundled(),
     configured: await demoChannel.invokeMethod<bool>('configured') != false,
   );
-  final ServerSocket server;
+  final Stream<DemoConnection> server;
   try {
-    server = await bindGroupSocket();
+    server = await bind();
   } on Object {
     exit(1);
   }
@@ -97,7 +125,7 @@ Future<void> main() async {
   }
 }
 
-Future<void> handle(Socket socket, Demo demo) async {
+Future<void> handle(DemoConnection socket, Demo demo) async {
   final profile = demo.profile;
   final generation = demo.generation;
   var reserved = false;
@@ -125,11 +153,11 @@ Future<void> handle(Socket socket, Demo demo) async {
   }
 
   try {
-    if (!await acceptLauncher(socket)) {
+    if (!await socket.accept()) {
       return;
     }
     final frame = Frame();
-    subscription = socket.listen(
+    subscription = socket.input.listen(
       (chunk) {
         if (input.isCompleted) {
           withdraw();
@@ -149,7 +177,7 @@ Future<void> handle(Socket socket, Demo demo) async {
       cancelOnError: true,
     );
     final raw = await input.future.timeout(const Duration(seconds: 5));
-    if (raw == null || closed || !trustedPeer(socket, runtime: true)) {
+    if (raw == null || closed || !socket.trusted()) {
       return;
     }
     final data = jsonDecode(utf8.decode(raw.sublist(4)));
@@ -159,8 +187,7 @@ Future<void> handle(Socket socket, Demo demo) async {
     // Public freshness value only. Never return pairing state, lock state
     // or profile keys to an unsigned probe, or reserve the chooser for it.
     if (data.length == 1 && data['discover'] == true) {
-      socket.add(Frame.encode({'run': demo.run}));
-      await socket.flush();
+      await socket.send(Frame.encode({'run': demo.run}));
       return;
     }
     if (profile == null ||
@@ -176,8 +203,7 @@ Future<void> handle(Socket socket, Demo demo) async {
     if (profile.app == null) {
       final app = await profile.offer(data);
       if (app != null && !closed && demo.profile == profile) {
-        socket.add(Frame.encode({'app': app}));
-        await socket.flush();
+        await socket.send(Frame.encode({'app': app}));
       }
       return;
     }
@@ -286,8 +312,7 @@ Future<void> handle(Socket socket, Demo demo) async {
             (active.cancelled || !demo.checkFiles()))) {
       return;
     }
-    socket.add(Frame.encode({'sealed': sealed}));
-    await socket.flush();
+    await socket.send(Frame.encode({'sealed': sealed}));
     delivered = true;
   } on Exception {
     // Drop malformed, timed out and disconnected requests without logging input.
@@ -314,7 +339,7 @@ Future<void> handle(Socket socket, Demo demo) async {
       demo.busy = false;
     }
     await subscription?.cancel();
-    socket.destroy();
+    socket.close();
   }
 }
 
