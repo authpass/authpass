@@ -569,7 +569,8 @@ class _AuthPassAppState extends State<AuthPassApp>
               navigatorKey: widget.navigatorKey,
               timeout: (_appData ?? AppData()).idleTimeout,
               now: _elapsed,
-              nativeSignals: AuthPassPlatform.isMacOS,
+              nativeSignals:
+                  AuthPassPlatform.isMacOS || AuthPassPlatform.isWindows,
               recovery: widget.recovery,
               pending: widget.pending,
               child: ret,

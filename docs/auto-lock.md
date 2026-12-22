@@ -38,6 +38,18 @@ On the [Windows VM](../authpass/_tools/windows/vm/README.md), pass
 `--scenario "$PWD/authpass/_tools/windows/vm/auto-lock.ps1"` with a public
 revision. The scenario runs the test in separate lock and restore processes,
 checks the KDBX header between launches and runs the policy and recovery tests.
+With **Never** selected, it also sends session lock/unlock, remote
+disconnect/reconnect and power messages to its own Win32 window. It checks
+the lock reason, release of the vault, the native cover during suspend
+and a wake without a preceding suspend message.
+
+For a real lock on a dedicated Windows desktop, set
+`$env:AUTHPASS_TEST_RECOVERY_PHASE = 'workstation'` in PowerShell, run the
+desktop integration test and press Win+L within 20 seconds of **Ready for
+Windows workstation lock**. This mode waits for Windows to lock while an
+edit is pending and inactivity is disabled. Run the test again with the
+phase set to `restore` after signing back in. Remove the environment
+variable afterwards. Never lock a shared test desktop during another job.
 
 ## Previous work
 
@@ -63,6 +75,8 @@ The [Flutter host](../authpass/lib/ui/widgets/app_auto_lock.dart) runs on
 Android, iOS, macOS, Windows, Linux and web. macOS adds a
 [sleep-inclusive clock](https://developer.apple.com/documentation/driverkit/mach_continuous_time)
 and a [native shield](../authpass/macos/Runner/MainFlutterWindow.swift).
+The [Windows runner](../authpass/windows/runner/window_auto_lock.cpp) also
+shields the Flutter view while handling session and power events.
 
 - Use **5 minutes** by default. Offer 1, 5, 15, 30 minutes and Never.
   Never disables idle expiry only. Manual lock, detected system lock,
@@ -132,7 +146,7 @@ protects edits at lock time. It does not continuously journal edits.
 The portable implementation checks inactivity on lifecycle changes and
 first input, and covers the Flutter UI while hidden. It cannot guarantee
 an OS lock signal, an immediate lock during suspension or a private first
-native frame. Only macOS currently sends native events to this shared host.
+native frame. macOS and Windows send native events to this shared host.
 The Android experiment has its own integration. Remaining work by platform
 is listed below.
 
@@ -141,7 +155,7 @@ is listed below.
 | Android | Keep the preview's [screen-off signal](https://developer.android.com/reference/android/content/Intent#ACTION_SCREEN_OFF), which also fires on becoming non-interactive. It is stricter than waiting for keyguard. [elapsedRealtime](https://developer.android.com/reference/android/os/SystemClock#elapsedRealtime()) includes deep sleep. | Keep [LauncherLock](../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/LauncherLock.kt) as sole authority. Preserve the native cover until the matching Flutter frame, the picker path and the existing screenshot setting. Test Home, split screen and screen off separately. |
 | iOS | Treat [protected data becoming unavailable](https://developer.apple.com/documentation/uikit/uiapplication/protecteddatawillbecomeunavailablenotification) as a lock signal. It concerns file protection and cannot prove that every lock was observed while suspended. Recheck elapsed time on activation. | [Temporary interruptions](https://developer.apple.com/documentation/uikit/preparing-your-ui-to-run-in-the-background) include system panels. Avoid locking on every inactive transition. The existing [optional snapshot cover](../authpass/ios/Runner/SecureWindowChannel.swift) comes off at foreground entry. Add a separate return barrier before relying on it for expired sessions. Test Face ID, the picker and [switcher snapshots](https://github.com/authpass/authpass/issues/466). |
 | macOS | [Session resignation](https://developer.apple.com/documentation/appkit/nsworkspace/sessiondidresignactivenotification) triggers a lock on user switching. Ordinary screen lock detection uses the undocumented distributed notification `com.apple.screenIsLocked` and is best effort. [Workspace sleep](https://developer.apple.com/documentation/appkit/nsworkspace/willsleepnotification) locks immediately and covers the window until wake. A wake without an observed sleep also locks. | Activation rechecks the deadline. The runner waits for a Flutter frame acknowledgement for the latest event. Verify first-frame privacy, Mission Control thumbnails, fast user switching and accessibility before release. |
-| Windows | Register the runner for its own [WTS session changes](https://learn.microsoft.com/en-us/windows/win32/termserv/wm-wtssession-change). Lock on WTS_SESSION_LOCK and session switch. Use [power broadcasts](https://learn.microsoft.com/en-us/windows/win32/power/wm-powerbroadcast) to lock on suspend and check on resume. | Cover the native window during transition. Test Win+L, wake, taskbar previews and remote session changes separately. Alt+Tab must not reset the deadline. |
+| Windows | [Session notifications](https://learn.microsoft.com/en-us/windows/win32/termserv/wm-wtssession-change) lock on workstation lock and console or remote disconnect. If [registration](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtsregistersessionnotification) fails at startup, detection is unavailable until a retry on activation succeeds. [Power broadcasts](https://learn.microsoft.com/en-us/windows/win32/power/wm-powerbroadcast) lock on suspend or [automatic resume](https://learn.microsoft.com/en-us/windows/win32/power/pbt-apmresumeautomatic) after a missed suspend. | The runner covers the window and disables Flutter input until wake and the latest frame acknowledgement. Activation, reconnect and Windows unlock only recheck the deadline. Test hardware sleep, first-frame privacy, taskbar previews and remote session changes separately. |
 | Linux | Where available use the current [logind session](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html) and PrepareForSleep. LockedHint depends on the desktop reporting it. Test bus access and missing signals in packaged builds. | Keep inactivity working without logind. Verify native window covering and resume on GNOME and KDE under Wayland and X11. Compositor thumbnails need separate testing. |
 | Web | There is no dependable cross-browser system lock signal. [Idle Detection](https://developer.mozilla.org/en-US/docs/Web/API/Idle_Detection_API) requires permission and has limited support. Avoid requesting it by default. | [Hidden tabs throttle timers](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API). Cover the document on hide and recheck on visibility, page restore and first input. Test sleep and back-forward cache restoration. A DOM cover cannot guarantee browser thumbnail redaction. |
 

@@ -10,6 +10,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/test_driver.dart';
 import 'package:authpass/main.dart' show AuthPassApp;
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/app_auto_lock.dart';
@@ -26,6 +27,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:provider/provider.dart';
 
+import 'windows_lock_messages.dart';
+
 class _DesktopTest extends TestDriverEnv {
   @override
   String get storageNamespace => '${Platform.operatingSystem}-auto-lock-test';
@@ -40,6 +43,7 @@ void main() {
     final env = _DesktopTest();
     final phase = Platform.environment['AUTHPASS_TEST_RECOVERY_PHASE'];
     final restart = phase == 'restore';
+    final workstation = Platform.isWindows && phase == 'workstation';
     const password = 'synthetic';
     final credentials = Credentials(ProtectedValue.fromString(password));
     final directory = await PathUtils().getAppDataDirectory();
@@ -73,15 +77,16 @@ void main() {
       final dropdown = tester.widget<DropdownButton<IdleTimeout>>(
         find.byType(DropdownButton<IdleTimeout>),
       );
-      dropdown.onChanged!(IdleTimeout.oneMinute);
+      final selected = workstation ? IdleTimeout.never : IdleTimeout.oneMinute;
+      dropdown.onChanged!(selected);
       IdleTimeout timeout() =>
           tester.widget<AppAutoLock>(find.byType(AppAutoLock)).timeout;
-      for (var i = 0; i < 50 && timeout() != IdleTimeout.oneMinute; i++) {
+      for (var i = 0; i < 50 && timeout() != selected; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.pumpAndSettle();
-      expect((await data.load()).idleTimeout, IdleTimeout.oneMinute);
-      expect(timeout(), IdleTimeout.oneMinute);
+      expect((await data.load()).idleTimeout, selected);
+      expect(timeout(), selected);
 
       opened = (await bloc.openFile(source, credentials).last)
           .kdbxOpenedFile!
@@ -106,7 +111,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(entry.getString(KdbxKeyCommon.TITLE)?.getText(), 'original title');
       expect(bloc.preserveOnLock, isTrue);
-      await tester.pump(const Duration(seconds: 62));
+      if (workstation) {
+        // A dedicated desktop operator can now press Win+L. This test never
+        // locks the host itself.
+        debugPrint('Ready for Windows workstation lock');
+      } else {
+        await tester.pump(const Duration(seconds: 62));
+      }
       for (
         var i = 0;
         i < 100 && find.byType(CredentialsScreen).evaluate().isEmpty;
@@ -116,7 +127,12 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.byType(AutoLockPreference), findsNothing);
-      expect(find.textContaining('1 minute of inactivity'), findsOneWidget);
+      expect(
+        find.textContaining(
+          workstation ? 'Your device was locked' : '1 minute of inactivity',
+        ),
+        findsOneWidget,
+      );
     }
     expect(find.byType(CredentialsScreen), findsOneWidget);
     expect(find.textContaining('encrypted recovery copy'), findsOneWidget);
@@ -134,7 +150,7 @@ void main() {
     );
     expect(original.body.rootGroup.getAllEntries(), isEmpty);
     original.dispose();
-    if (phase == 'lock') {
+    if (phase == 'lock' || workstation) {
       return;
     }
     expect(find.text('Change timeout'), findsNothing);
@@ -197,6 +213,74 @@ void main() {
       'unsubmitted change',
     );
     saved.dispose();
+    if (Platform.isWindows) {
+      await _windowsSignals(tester, navigator, bloc, source, credentials);
+    }
     await source.file.delete();
   }, skip: !Platform.isMacOS && !Platform.isWindows);
+}
+
+Future<void> _windowsSignals(
+  WidgetTester tester,
+  NavigatorState navigator,
+  KdbxBloc bloc,
+  FileSourceLocal source,
+  Credentials credentials,
+) async {
+  final messages = WindowsLockMessages();
+  final data = navigator.context.read<AppDataBloc>();
+  await data.update<void>(
+    (builder, _) => builder.idleLockMinutes = IdleTimeout.never.storedMinutes,
+  );
+  await tester.pumpAndSettle();
+  final host = tester.widget<AppAutoLock>(find.byType(AppAutoLock));
+  expect(host.timeout, IdleTimeout.never);
+  expect(host.nativeSignals, isTrue);
+  expect(bloc.openedFilesKdbx, hasLength(1));
+
+  Future<void> reopen() async {
+    await bloc.openFile(source, credentials).last;
+    unawaited(
+      navigator.pushAndRemoveUntil(MainAppScaffold.route(), (_) => false),
+    );
+    await tester.pumpAndSettle();
+    expect(bloc.openedFilesKdbx, hasLength(1));
+  }
+
+  Future<void> locked(String text, {bool covered = false}) async {
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      if (bloc.openedFilesKdbx.isEmpty &&
+          messages.covered == covered &&
+          find.textContaining(text).evaluate().isNotEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+    expect(bloc.openedFilesKdbx, isEmpty);
+    expect(find.textContaining(text), findsOneWidget);
+    expect(messages.covered, covered);
+  }
+
+  const system = 'Your device was locked';
+  const sleep = 'Your computer went to sleep';
+  messages.lock();
+  messages.unlock();
+  await locked(system);
+  await reopen();
+  messages.disconnect();
+  messages.reconnect();
+  await locked(system);
+  await reopen();
+  messages.suspend();
+  await locked(sleep, covered: true);
+  messages.resume();
+  messages.userPresent();
+  await locked(sleep);
+  await reopen();
+  messages.resume();
+  await locked(sleep);
+  debugPrint(
+    'Verified Windows session, disconnect, suspend, cover and missed suspend with Never',
+  );
 }

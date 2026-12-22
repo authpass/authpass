@@ -42,6 +42,9 @@ try {
     Write-Host "Verified KDBX recovery file after app exit ($($bytes.Length) bytes)"
     $env:AUTHPASS_TEST_RECOVERY_PHASE = 'restore'
     Invoke-FlutterCheck 'restore' $desktop
+    $signals = Select-String -Path "$work\restore.log" -SimpleMatch 'Verified Windows session, disconnect, suspend, cover and missed suspend with Never'
+    if (!$signals) { throw 'Windows native signal checks did not finish' }
+    Write-Host $signals[-1].Line
     if (Test-Path $copy) { throw 'Recovery file survived a successful save' }
     if (Test-Path $fixture) { throw 'Fixture cleanup incomplete' }
     Write-Host 'Fresh process restored pending fields, saved, reopened and verified the original'

@@ -25,11 +25,15 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
-  SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  HWND view = flutter_controller_->view()->GetNativeWindow();
+  SetChildContent(view);
+  auto_lock_ = std::make_unique<WindowAutoLock>(
+      GetHandle(), view, flutter_controller_->engine()->messenger());
   return true;
 }
 
 void FlutterWindow::OnDestroy() {
+  auto_lock_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -41,6 +45,9 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (auto_lock_) {
+    auto_lock_->HandleMessage(message, wparam);
+  }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
