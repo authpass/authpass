@@ -30,6 +30,21 @@ import '../../util/test_util.mocks.dart';
 // The widget only needs a distinct identity. The bloc verifies credentials.
 class _BrowserVault extends Fake implements KdbxFile {}
 
+class _SavingRecovery extends Fake implements VaultRecovery {
+  _SavingRecovery(this.finishSave);
+
+  final VoidCallback finishSave;
+
+  @override
+  bool get discoveryFailed => false;
+
+  @override
+  Future<List<RecoveryCopy>> seal() async {
+    finishSave();
+    return [];
+  }
+}
+
 class _Deps extends Fake implements Deps {
   _Deps(this.kdbxBloc);
 
@@ -85,6 +100,7 @@ void main() {
     Widget home = const Scaffold(body: Text('Editor')),
     Duration Function()? now,
     bool nativeSignals = false,
+    VaultRecovery? recovery,
   }) async {
     final start = tester.binding.clock.now();
     final key = GlobalKey<NavigatorState>();
@@ -101,6 +117,7 @@ void main() {
             navigatorKey: key,
             now: now ?? () => tester.binding.clock.now().difference(start),
             nativeSignals: nativeSignals,
+            recovery: recovery,
             timeout: timeout,
             child: child!,
           ),
@@ -241,6 +258,27 @@ void main() {
     expect(find.text('Change timeout'), findsNothing);
     expect(find.text('Editor', skipOffstage: false), findsNothing);
     verify(bloc.closeAllFiles(clearQuickUnlock: false)).called(1);
+  });
+
+  testWidgets('a save finishing during lock leaves no private snackbar', (
+    tester,
+  ) async {
+    final opened = vault('First');
+    files.add(OpenedKdbxFiles({opened.fileSource: opened}));
+    when(bloc.hasQuickUnlockOpen()).thenReturn(true);
+    late ScaffoldMessengerState scaffold;
+    await host(
+      tester,
+      recovery: _SavingRecovery(() {
+        scaffold.showSnackBar(const SnackBar(content: Text('Private vault')));
+        files.add(OpenedKdbxFiles({}));
+      }),
+    );
+    scaffold = ScaffoldMessenger.of(tester.element(find.text('Editor')));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(LockedScreen), findsOneWidget);
+    expect(find.text('Private vault'), findsNothing);
   });
 
   testWidgets('without Quick Unlock the explanation stays until user action', (

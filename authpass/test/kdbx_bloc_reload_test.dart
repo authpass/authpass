@@ -71,6 +71,16 @@ class _OriginFileSource extends FileSource {
 }
 
 class _FakeAppDataBloc extends Fake implements AppDataBloc {
+  AppData data = AppData();
+
+  @override
+  Future<T> update<T>(T Function(AppDataBuilder, AppData) updater) async {
+    final builder = data.toBuilder();
+    final result = updater(builder, data);
+    data = builder.build();
+    return result;
+  }
+
   @override
   Future<OpenedFile> openedFile(
     FileSource file, {
@@ -232,9 +242,24 @@ void main() {
         await recovery.seal();
         release();
         expect(source.remote, bytes);
-        final data = AppData((b) => b.previousFiles.add(original.openedFile));
+        final recorded = (bloc.appDataBloc as _FakeAppDataBloc).data;
+        expect(recorded.recoveryFiles.single.uuid, source.uuid);
+        final changed = recorded.rebuild((b) {
+          b.recoveryFiles[0] = original.openedFile.rebuild(
+            (b) => b.autofillEnabled = true,
+          );
+          b.previousFiles.add(
+            original.openedFile.rebuild((b) => b.uuid = 'new-id'),
+          );
+        });
+        final data = serializers.deserializeWith(
+          AppData.serializer,
+          changed.toJson(),
+        )!;
         final restarted = VaultRecovery(bloc, store);
         final copies = await restarted.pending(data);
+        expect(copies.single.record.uuid, source.uuid);
+        expect(copies.single.record.autofillEnabledOrDefault, isFalse);
         expect(
           latin1.decode(copies.single.bytes),
           isNot(contains('synthetic hidden password')),
@@ -286,6 +311,10 @@ void main() {
       other();
       await recovery.discardForm(restored);
       expect(await store.read(source.uuid), isNull);
+      expect(
+        (bloc.appDataBloc as _FakeAppDataBloc).data.recoveryFiles,
+        isEmpty,
+      );
       expect(source.remote, bytes);
     });
 
@@ -352,6 +381,30 @@ void main() {
         expect(await attempt.unlock('asdf', null), isTrue);
         attempt.install();
         expect(bloc.openedFilesKdbx, hasLength(2));
+      },
+    );
+
+    test(
+      'only startup allows deferring one unavailable recovery copy',
+      () async {
+        final (first, original, _) = await open();
+        final (second, other, _) = await open(uuid: 'other');
+        original.kdbxFile.body.rootGroup.name.set('first draft');
+        other.kdbxFile.body.rootGroup.name.set('second draft');
+        final copies = await recovery.seal();
+        expect(RecoveryAttempt(recovery, copies).deferCurrent(), isFalse);
+        final attempt = RecoveryAttempt(recovery, copies, startup: true);
+        expect(attempt.next.source, first);
+        expect(await attempt.unlock('asdf', null), isTrue);
+        expect(attempt.next.source, second);
+        expect(attempt.deferCurrent(), isTrue);
+        expect(attempt.complete, isTrue);
+        attempt.install();
+        expect(
+          bloc.openedFilesKdbx.single.body.rootGroup.name.get(),
+          'first draft',
+        );
+        expect(await store.read(second.uuid), isNotNull);
       },
     );
 

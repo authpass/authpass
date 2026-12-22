@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/auto_lock.dart';
-import 'package:authpass/bloc/kdbx/file_content.dart';
-import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/recovery_store.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -19,6 +17,7 @@ import 'package:authpass/ui/widgets/auto_lock_preference.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
+import 'package:authpass/utils/path_utils.dart';
 // Match the app's Material widgets.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -32,31 +31,6 @@ class _DesktopTest extends TestDriverEnv {
   String get storageNamespace => '${Platform.operatingSystem}-auto-lock-test';
 }
 
-class _MemoryVault extends FileSourceUrl {
-  _MemoryVault(this.bytes)
-    : super(Uri.parse('https://example.invalid/fixture.kdbx'), uuid: 'fixture');
-
-  Uint8List bytes;
-
-  @override
-  bool get supportsWrite => true;
-
-  @override
-  Future<Map<String, dynamic>> write(
-    Uint8List content,
-    Map<String, dynamic>? previousMetadata,
-  ) async {
-    bytes = content;
-    return {};
-  }
-
-  @override
-  Stream<FileContent> load() => Stream.value(FileContent(bytes));
-
-  @override
-  FileSource copyWithDatabaseName(String databaseName) => this;
-}
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('desktop releases a dirty vault and restores unsubmitted edits', (
@@ -64,8 +38,21 @@ void main() {
   ) async {
     QuickUnlockStorage.debugForceNoBiometricSupport = true;
     final env = _DesktopTest();
-    // Only the synthetic fixture in this test's isolated namespace.
-    await RecoveryStore().remove('fixture');
+    final phase = Platform.environment['AUTHPASS_TEST_RECOVERY_PHASE'];
+    final restart = phase == 'restore';
+    const password = 'synthetic';
+    final credentials = Credentials(ProtectedValue.fromString(password));
+    final directory = await PathUtils().getAppDataDirectory();
+    final source = FileSourceLocal(
+      directory.childFile('fixture.kdbx'),
+      uuid: 'fixture',
+    );
+    if (!restart) {
+      await RecoveryStore().remove(source.uuid);
+      final file = KdbxFormat(FlutterArgon2()).create(credentials, 'fixture');
+      await source.file.writeAsBytes(await file.save(), flush: true);
+      file.dispose();
+    }
     await env.start();
     await tester.pumpAndSettle();
     // The test window may be inactive behind another window.
@@ -73,70 +60,83 @@ void main() {
     lock.didChangeAppLifecycleState(AppLifecycleState.resumed);
     final navigator = AuthPassApp.currentNavigatorKey!.currentState!;
     final bloc = navigator.context.read<KdbxBloc>();
-    final data = navigator.context.read<AppDataBloc>();
-    await data.update<void>((builder, _) => builder.idleLockMinutes = null);
-    unawaited(navigator.push(PreferencesScreen.route()));
-    await tester.pumpAndSettle();
-    expect(find.byType(AutoLockPreference), findsOneWidget);
-    final dropdown = tester.widget<DropdownButton<IdleTimeout>>(
-      find.byType(DropdownButton<IdleTimeout>),
-    );
-    dropdown.onChanged!(IdleTimeout.oneMinute);
-    IdleTimeout timeout() =>
-        tester.widget<AppAutoLock>(find.byType(AppAutoLock)).timeout;
-    for (var i = 0; i < 50 && timeout() != IdleTimeout.oneMinute; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.pumpAndSettle();
-    expect((await data.load()).idleTimeout, IdleTimeout.oneMinute);
-    expect(timeout(), IdleTimeout.oneMinute);
-
-    const password = 'synthetic';
-    final credentials = Credentials(ProtectedValue.fromString(password));
-    final file = KdbxFormat(FlutterArgon2()).create(credentials, 'fixture');
-    final source = _MemoryVault(await file.save());
-    final opened = (await bloc.openFile(source, credentials).last)
-        .kdbxOpenedFile!
-        .kdbxFile;
-    final root = opened.body.rootGroup;
-    final entry = KdbxEntry.create(opened, root);
-    root.addEntry(entry);
-    entry.setString(KdbxKeyCommon.TITLE, PlainValue('original title'));
-    unawaited(
-      navigator.push<void>(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: '/test-editor'),
-          builder: (_) => KeyboardHandler(
-            systemWideShortcuts: false,
-            child: EntryDetailsScreen(entry: entry),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
     Finder field(String text) => find.byWidgetPredicate(
       (widget) => widget is EditableText && widget.controller.text == text,
     );
-    await tester.enterText(field('original title'), 'unsubmitted change');
-    await tester.pumpAndSettle();
-    expect(entry.getString(KdbxKeyCommon.TITLE)?.getText(), 'original title');
-    expect(bloc.preserveOnLock, isTrue);
-    await tester.pump(const Duration(seconds: 62));
-    for (
-      var i = 0;
-      i < 100 && find.byType(CredentialsScreen).evaluate().isEmpty;
-      i++
-    ) {
-      await tester.pump(const Duration(milliseconds: 200));
+    KdbxFile? opened;
+    if (!restart) {
+      final data = navigator.context.read<AppDataBloc>();
+      await data.update<void>((builder, _) => builder.idleLockMinutes = null);
+      unawaited(navigator.push(PreferencesScreen.route()));
+      await tester.pumpAndSettle();
+      expect(find.byType(AutoLockPreference), findsOneWidget);
+      final dropdown = tester.widget<DropdownButton<IdleTimeout>>(
+        find.byType(DropdownButton<IdleTimeout>),
+      );
+      dropdown.onChanged!(IdleTimeout.oneMinute);
+      IdleTimeout timeout() =>
+          tester.widget<AppAutoLock>(find.byType(AppAutoLock)).timeout;
+      for (var i = 0; i < 50 && timeout() != IdleTimeout.oneMinute; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+      expect((await data.load()).idleTimeout, IdleTimeout.oneMinute);
+      expect(timeout(), IdleTimeout.oneMinute);
+
+      opened = (await bloc.openFile(source, credentials).last)
+          .kdbxOpenedFile!
+          .kdbxFile;
+      final root = opened.body.rootGroup;
+      final entry = KdbxEntry.create(opened, root);
+      root.addEntry(entry);
+      entry.setString(KdbxKeyCommon.TITLE, PlainValue('original title'));
+      unawaited(
+        navigator.push<void>(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/test-editor'),
+            builder: (_) => KeyboardHandler(
+              systemWideShortcuts: false,
+              child: EntryDetailsScreen(entry: entry),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(field('original title'), 'unsubmitted change');
+      await tester.pumpAndSettle();
+      expect(entry.getString(KdbxKeyCommon.TITLE)?.getText(), 'original title');
+      expect(bloc.preserveOnLock, isTrue);
+      await tester.pump(const Duration(seconds: 62));
+      for (
+        var i = 0;
+        i < 100 && find.byType(CredentialsScreen).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(AutoLockPreference), findsNothing);
+      expect(find.textContaining('1 minute of inactivity'), findsOneWidget);
     }
-    await tester.pumpAndSettle();
-    expect(find.byType(AutoLockPreference), findsNothing);
     expect(find.byType(CredentialsScreen), findsOneWidget);
-    expect(find.textContaining('1 minute of inactivity'), findsOneWidget);
     expect(find.textContaining('encrypted recovery copy'), findsOneWidget);
     expect(bloc.openedFilesKdbx, isEmpty);
     expect(find.byType(EntryDetailsScreen, skipOffstage: false), findsNothing);
-    expect(await RecoveryStore().read(source.uuid), isNotNull);
+    final encrypted = await RecoveryStore().read(source.uuid);
+    expect(encrypted, isNotNull);
+    expect(
+      String.fromCharCodes(encrypted!),
+      isNot(contains('unsubmitted change')),
+    );
+    final original = await bloc.kdbxFormat.read(
+      await source.file.readAsBytes(),
+      credentials,
+    );
+    expect(original.body.rootGroup.getAllEntries(), isEmpty);
+    original.dispose();
+    if (phase == 'lock') {
+      return;
+    }
     expect(find.text('Change timeout'), findsNothing);
     expect(navigator.context.read<LockActivity>().allowCommand(), isFalse);
     await tester.binding.handlePopRoute();
@@ -153,7 +153,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(bloc.openedFilesKdbx, hasLength(1));
     final restored = bloc.openedFilesKdbx.single;
-    expect(restored, isNot(same(opened)));
+    if (opened != null) {
+      expect(restored, isNot(same(opened)));
+    }
     expect(restored.isDirty, isTrue);
     expect(field('unsubmitted change'), findsOneWidget);
     expect(
@@ -164,11 +166,13 @@ void main() {
           ?.getText(),
       'original title',
     );
-    await tester.tap(find.text('Change timeout'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AutoLockPreference), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    if (!restart) {
+      await tester.tap(find.text('Change timeout'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AutoLockPreference), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
     expect(field('unsubmitted change'), findsOneWidget);
     final save = find.widgetWithIcon(IconButton, Icons.save).hitTestable();
     expect(save, findsOneWidget);
@@ -180,7 +184,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(restored.isDirty, isFalse);
     expect(await store.read(source.uuid), isNull);
-    final saved = await bloc.kdbxFormat.read(source.bytes, credentials);
+    final saved = await bloc.kdbxFormat.read(
+      await source.file.readAsBytes(),
+      credentials,
+    );
     expect(
       saved.body.rootGroup
           .getAllEntries()
@@ -190,5 +197,6 @@ void main() {
       'unsubmitted change',
     );
     saved.dispose();
+    await source.file.delete();
   }, skip: !Platform.isMacOS && !Platform.isWindows);
 }

@@ -9,11 +9,15 @@ class RecoveryCopy {
   final Uint8List bytes;
   final RecoveryStore store;
 
-  Future<void> remove() async {
+  Future<bool> remove() async {
     final current = await store.read(record.uuid);
-    if (current != null && ByteUtils.eq(current, bytes)) {
+    if (current != null) {
+      if (!ByteUtils.eq(current, bytes)) {
+        return false;
+      }
       await store.remove(record.uuid);
     }
+    return true;
   }
 }
 
@@ -64,10 +68,21 @@ class VaultRecovery {
   Future<List<RecoveryCopy>> pending(AppData data) async {
     final found = <RecoveryCopy>[];
     discoveryFailed = false;
-    for (final record in data.previousFiles) {
+    final records = <String, OpenedFile>{};
+    for (final record in data.previousFiles.followedBy(data.recoveryFiles)) {
+      records[record.uuid] = record;
+    }
+    for (final saved in records.values) {
       try {
-        final bytes = await store.read(record.uuid);
+        final bytes = await store.read(saved.uuid);
         if (bytes != null) {
+          // A later opt-out wins, even if Browse assigned a new UUID.
+          final recent = data.previousFiles.where(saved.isSameFileAs);
+          final record =
+              recent.isEmpty ||
+                  recent.any((item) => !item.autofillEnabledOrDefault)
+              ? saved.rebuild((b) => b.autofillEnabled = false)
+              : saved;
           found.add(
             RecoveryCopy(
               record.toFileSource(bloc.cloudStorageBloc),
@@ -191,6 +206,13 @@ class VaultRecovery {
           throw const FormatException();
         }
         bloc._recovered[file] = copy;
+        // A later Browse can give this path a new UUID and evict its
+        // previousFiles entry. Keep the original descriptor until retirement.
+        await bloc.appDataBloc.update<void>((builder, _) {
+          builder.recoveryFiles
+            ..removeWhere((item) => item.uuid == copy.record.uuid)
+            ..add(copy.record);
+        });
       }
       if (copies.isEmpty || !stable()) {
         throw const FormatException();
@@ -291,14 +313,30 @@ class VaultRecovery {
 
 /// Nothing is published until every vault has been decrypted in this attempt.
 class RecoveryAttempt {
-  RecoveryAttempt(this.recovery, this.copies);
+  RecoveryAttempt(
+    this.recovery,
+    List<RecoveryCopy> copies, {
+    this.startup = false,
+  }) : copies = List.of(copies);
 
   final VaultRecovery recovery;
+  final bool startup;
   final List<RecoveryCopy> copies;
   final _ready = <_Restored>[];
   int _epoch = 0;
   bool get complete => _ready.length == copies.length;
   RecoveryCopy get next => copies[_ready.length];
+
+  /// Stored copies may be from unrelated sessions. A live lock always
+  /// requires all of its vaults, even after interrupting verification.
+  bool deferCurrent() {
+    if (!startup || complete || copies.length == 1) {
+      return false;
+    }
+    _epoch++;
+    copies.removeAt(_ready.length);
+    return true;
+  }
 
   void reset() {
     _epoch++;

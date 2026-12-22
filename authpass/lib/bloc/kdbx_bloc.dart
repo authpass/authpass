@@ -1038,7 +1038,13 @@ class KdbxBloc {
       return;
     }
     try {
-      await copy.remove();
+      if (await copy.remove()) {
+        await appDataBloc.update<void>((builder, _) {
+          builder.recoveryFiles.removeWhere(
+            (item) => item.uuid == copy.record.uuid,
+          );
+        });
+      }
       _recovered[file] = null;
     } on Object {
       // An acknowledged vault write must never be reported as failed.

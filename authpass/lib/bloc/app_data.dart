@@ -253,6 +253,10 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   BuiltList<OpenedFile> get previousFiles;
 
+  /// Deferred copies must remain discoverable if Browse replaces a recent
+  /// file with a new UUID, or if the user clears the recent-file list.
+  BuiltList<OpenedFile> get recoveryFiles;
+
   int? get passwordGeneratorLength;
 
   BuiltSet<String> get passwordGeneratorCharacterSets;

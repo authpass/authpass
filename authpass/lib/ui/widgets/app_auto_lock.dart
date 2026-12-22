@@ -94,7 +94,11 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     if (widget.pending.isNotEmpty) {
-      _attempt = RecoveryAttempt(widget.recovery!, widget.pending);
+      _attempt = RecoveryAttempt(
+        widget.recovery!,
+        widget.pending,
+        startup: true,
+      );
       _verificationKey = GlobalKey<NavigatorState>();
     }
     if (widget.recovery?.discoveryFailed == true) {
@@ -307,6 +311,16 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
           ),
           TextButton(
             onPressed: () {
+              if (token != _generation ||
+                  _attempt != attempt ||
+                  !_idle.interaction()) {
+                return;
+              }
+              if (attempt.deferCurrent()) {
+                _generation++;
+                _advanceRecovery(attempt);
+                return;
+              }
               attempt.reset();
               _generation++;
               _replaceEditor(const SelectFileScreen(skipQuickUnlock: true));
@@ -335,45 +349,49 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
           }
           return false;
         }
-        if (!attempt.complete) {
-          setState(() => _verificationKey = GlobalKey<NavigatorState>());
-          return true;
-        }
-        final editors = attempt.install();
-        _attempt = null;
-        final navigator = widget.navigatorKey.currentState!;
-        unawaited(
-          navigator.pushAndRemoveUntil(MainAppScaffold.route(), (_) => false),
-        );
-        for (final editor in editors) {
-          final object = editor.object;
-          unawaited(
-            navigator.push<void>(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(
-                  name: '/recovered-editor',
-                ), // NON-NLS
-                builder: (_) => KeyboardHandler(
-                  systemWideShortcuts: false,
-                  child: object is KdbxEntry
-                      ? EntryDetailsScreen(
-                          entry: object,
-                          recovered: editor.fields,
-                        )
-                      : GroupEditScreen(
-                          group: object as KdbxGroup,
-                          recovered: true,
-                        ),
-                ),
-              ),
-            ),
-          );
-        }
-        _afterUnlock();
-        setState(() {});
+        _advanceRecovery(attempt);
         return true;
       },
     );
+  }
+
+  void _advanceRecovery(RecoveryAttempt attempt) {
+    if (!attempt.complete) {
+      setState(() => _verificationKey = GlobalKey<NavigatorState>());
+      return;
+    }
+    final editors = attempt.install();
+    _attempt = null;
+    final navigator = widget.navigatorKey.currentState!;
+    unawaited(
+      navigator.pushAndRemoveUntil(MainAppScaffold.route(), (_) => false),
+    );
+    for (final editor in editors) {
+      final object = editor.object;
+      unawaited(
+        navigator.push<void>(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(
+              name: '/recovered-editor',
+            ), // NON-NLS
+            builder: (_) => KeyboardHandler(
+              systemWideShortcuts: false,
+              child: object is KdbxEntry
+                  ? EntryDetailsScreen(
+                      entry: object,
+                      recovered: editor.fields,
+                    )
+                  : GroupEditScreen(
+                      group: object as KdbxGroup,
+                      recovered: true,
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
+    _afterUnlock();
+    setState(() {});
   }
 
   void _afterUnlock() {
@@ -427,7 +445,6 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
 
   Future<void> _close(KdbxBloc bloc) async {
     setState(() {});
-    _clearMessages();
     await bloc.closeAllFiles(clearQuickUnlock: false);
     if (!mounted) {
       return;
@@ -436,6 +453,8 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   }
 
   void _showClosed() {
+    // A save finishing under the cover can enqueue a vault name.
+    _clearMessages();
     final notice = _notice;
     _replaceEditor(
       LockedScreen(

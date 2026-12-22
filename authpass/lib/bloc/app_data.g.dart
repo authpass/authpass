@@ -15,6 +15,10 @@ Serializers _$serializers =
             () => ListBuilder<OpenedFile>(),
           )
           ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(OpenedFile)]),
+            () => ListBuilder<OpenedFile>(),
+          )
+          ..addBuilderFactory(
             const FullType(BuiltSet, const [const FullType(String)]),
             () => SetBuilder<String>(),
           )
@@ -226,6 +230,13 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           const FullType(OpenedFile),
         ]),
       ),
+      'recoveryFiles',
+      serializers.serialize(
+        object.recoveryFiles,
+        specifiedType: const FullType(BuiltList, const [
+          const FullType(OpenedFile),
+        ]),
+      ),
       'passwordGeneratorCharacterSets',
       serializers.serialize(
         object.passwordGeneratorCharacterSets,
@@ -400,6 +411,17 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
       switch (key) {
         case 'previousFiles':
           result.previousFiles.replace(
+            serializers.deserialize(
+                  value,
+                  specifiedType: const FullType(BuiltList, const [
+                    const FullType(OpenedFile),
+                  ]),
+                )!
+                as BuiltList<Object?>,
+          );
+          break;
+        case 'recoveryFiles':
+          result.recoveryFiles.replace(
             serializers.deserialize(
                   value,
                   specifiedType: const FullType(BuiltList, const [
@@ -782,6 +804,8 @@ class _$AppData extends AppData {
   @override
   final BuiltList<OpenedFile> previousFiles;
   @override
+  final BuiltList<OpenedFile> recoveryFiles;
+  @override
   final int? passwordGeneratorLength;
   @override
   final BuiltSet<String> passwordGeneratorCharacterSets;
@@ -825,6 +849,7 @@ class _$AppData extends AppData {
 
   _$AppData._({
     required this.previousFiles,
+    required this.recoveryFiles,
     this.passwordGeneratorLength,
     required this.passwordGeneratorCharacterSets,
     this.manualUserType,
@@ -857,6 +882,7 @@ class _$AppData extends AppData {
     if (identical(other, this)) return true;
     return other is AppData &&
         previousFiles == other.previousFiles &&
+        recoveryFiles == other.recoveryFiles &&
         passwordGeneratorLength == other.passwordGeneratorLength &&
         passwordGeneratorCharacterSets ==
             other.passwordGeneratorCharacterSets &&
@@ -883,6 +909,7 @@ class _$AppData extends AppData {
   int get hashCode {
     var _$hash = 0;
     _$hash = $jc(_$hash, previousFiles.hashCode);
+    _$hash = $jc(_$hash, recoveryFiles.hashCode);
     _$hash = $jc(_$hash, passwordGeneratorLength.hashCode);
     _$hash = $jc(_$hash, passwordGeneratorCharacterSets.hashCode);
     _$hash = $jc(_$hash, manualUserType.hashCode);
@@ -910,6 +937,7 @@ class _$AppData extends AppData {
   String toString() {
     return (newBuiltValueToStringHelper(r'AppData')
           ..add('previousFiles', previousFiles)
+          ..add('recoveryFiles', recoveryFiles)
           ..add('passwordGeneratorLength', passwordGeneratorLength)
           ..add(
             'passwordGeneratorCharacterSets',
@@ -944,6 +972,12 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _$this._previousFiles ??= ListBuilder<OpenedFile>();
   set previousFiles(ListBuilder<OpenedFile>? previousFiles) =>
       _$this._previousFiles = previousFiles;
+
+  ListBuilder<OpenedFile>? _recoveryFiles;
+  ListBuilder<OpenedFile> get recoveryFiles =>
+      _$this._recoveryFiles ??= ListBuilder<OpenedFile>();
+  set recoveryFiles(ListBuilder<OpenedFile>? recoveryFiles) =>
+      _$this._recoveryFiles = recoveryFiles;
 
   int? _passwordGeneratorLength;
   int? get passwordGeneratorLength => _$this._passwordGeneratorLength;
@@ -1048,6 +1082,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
     final $v = _$v;
     if ($v != null) {
       _previousFiles = $v.previousFiles.toBuilder();
+      _recoveryFiles = $v.recoveryFiles.toBuilder();
       _passwordGeneratorLength = $v.passwordGeneratorLength;
       _passwordGeneratorCharacterSets = $v.passwordGeneratorCharacterSets
           .toBuilder();
@@ -1093,6 +1128,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
           _$v ??
           _$AppData._(
             previousFiles: previousFiles.build(),
+            recoveryFiles: recoveryFiles.build(),
             passwordGeneratorLength: passwordGeneratorLength,
             passwordGeneratorCharacterSets: passwordGeneratorCharacterSets
                 .build(),
@@ -1123,6 +1159,8 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       try {
         _$failedField = 'previousFiles';
         previousFiles.build();
+        _$failedField = 'recoveryFiles';
+        recoveryFiles.build();
 
         _$failedField = 'passwordGeneratorCharacterSets';
         passwordGeneratorCharacterSets.build();

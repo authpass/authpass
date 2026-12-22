@@ -34,6 +34,11 @@ minute. Run it with `flutter test -d windows integration_test/desktop_auto_lock_
 or substitute `macos` on a Mac. It exercises inactivity and recovery without
 locking or suspending the host.
 
+On the [Windows VM](../authpass/_tools/windows/vm/README.md), pass
+`--scenario "$PWD/authpass/_tools/windows/vm/auto-lock.ps1"` with a public
+revision. The scenario runs the test in separate lock and restore processes,
+checks the KDBX header between launches and runs the policy and recovery tests.
+
 ## Previous work
 
 The open request [#14](https://github.com/authpass/authpass/issues/14) covers
@@ -99,16 +104,21 @@ use a temporary file and rename in app data. Web uses namespaced browser
 storage, subject to quota and clearing. Clean peers participate in the
 current unlock using encrypted bytes in memory. AuthPass checks decryption,
 reads persisted bytes back and rechecks the live vaults and editors before
-closing them and removing their routes. Releasing references cannot
-guarantee immediate erasure of managed memory.
+closing them and removing their routes. In-flight network operations can
+retain references until they finish. Releasing references cannot guarantee
+immediate erasure of managed memory.
 
-On restart AuthPass checks known recent vault IDs. **Recover later** leaves
-the copies in place for the next launch. Recovery requires the original
+On restart AuthPass checks the saved recovery records and recent vault IDs.
+Recovery records survive clearing recents or browsing to the same file with
+a new ID. **Recover later** leaves the copy in place for the next launch.
+At startup this can skip one unavailable vault and continue with the rest.
+During a live lock the whole session must be verified or deferred together.
+Recovery requires the original
 password and any key file. The editor reopens with its pending fields, and
 the first save checks the current source for conflicts. A successful save
 with no pending edits or an explicit discard of the last form-only change
-retires the matching copy. Removing browser storage or forgetting a source
-can prevent recovery.
+retires the matching copy. Clearing site or application data can prevent
+recovery.
 
 If a save stalls, an edited modal prompt cannot be rebuilt, an editor
 changes during capture or storage fails, keep the live editor hidden behind
