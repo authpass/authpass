@@ -5,6 +5,7 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/cloud/cloud_viewmodel.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/async/retry_future_builder.dart';
+import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -287,8 +288,9 @@ class EmailRead extends StatelessWidget {
         Expanded(
           child: vm.mimeMessage == null
               ? const Center(child: CircularProgressIndicator())
-              : Scrollbar(
-                  child: SingleChildScrollView(
+              : AuthPassScrollbar(
+                  builder: (context, scrollController) => SingleChildScrollView(
+                    controller: scrollController,
                     child:
                         htmlData != null &&
                             (!forcePlainText || textData == null)
