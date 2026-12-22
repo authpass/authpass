@@ -21,7 +21,7 @@ class AndroidAutofillRequest {
     this._browser,
     this._webTargetsCovered,
     this._claims,
-    this._popupUsername,
+    this.popupNeedsUsername,
   );
 
   factory AndroidAutofillRequest.fromMetadata(Map<String, dynamic> data) {
@@ -59,7 +59,7 @@ class AndroidAutofillRequest {
   final bool _webTargetsCovered;
   final List<String?> _claims;
   // Null selects the legacy plugin. Only the private picker supplies a plan.
-  final bool? _popupUsername;
+  final bool? popupNeedsUsername;
   bool _busyOrSent = false;
 
   @NonNls
@@ -186,6 +186,18 @@ class AndroidAutofillRequest {
       .map((opened) => opened.kdbxFile)
       .where((file) => file.duplicateUuidsOnOpen.isEmpty);
 
+  static bool canSuggest(KdbxEntry entry, {required bool username}) =>
+      !entry.isRemovedByMerge &&
+      !entry.isInRecycleBin() &&
+      _present(entry.getString(KdbxKeyCommon.PASSWORD)) &&
+      (!username || _present(entry.getString(KdbxKeyCommon.USER_NAME)));
+
+  static bool _present(StringValue? value) => switch (value) {
+    ProtectedValue() => value.valueLength > 0,
+    PlainValue() => value.text?.isNotEmpty ?? false,
+    _ => false,
+  };
+
   static bool _live(BuildContext context, KdbxEntry entry) =>
       !entry.isRemovedByMerge &&
       !entry.isInRecycleBin() &&
@@ -204,7 +216,7 @@ class AndroidAutofillRequest {
     KdbxEntry entry,
     CommonFields fields,
   ) async {
-    final username = _popupUsername;
+    final username = popupNeedsUsername;
     if (_busyOrSent ||
         entry.isRemovedByMerge ||
         (username != null && !_live(context, entry))) {
@@ -271,7 +283,7 @@ class AndroidAutofillRequest {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              _popupUsername == false
+              popupNeedsUsername == false
                   ? loc.autofillPasswordOnlyWarning
                   : loc.autofillWarning,
             ),

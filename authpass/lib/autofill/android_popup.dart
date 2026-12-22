@@ -142,21 +142,12 @@ class AndroidPopupSession {
   Iterable<KdbxEntry> _eligible(bool username) sync* {
     for (final file in _vaults) {
       for (final entry in file.body.rootGroup.getAllEntries()) {
-        if (!entry.isRemovedByMerge &&
-            !entry.isInRecycleBin() &&
-            _present(entry.getString(KdbxKeyCommon.PASSWORD)) &&
-            (!username || _present(entry.getString(KdbxKeyCommon.USER_NAME)))) {
+        if (AndroidAutofillRequest.canSuggest(entry, username: username)) {
           yield entry;
         }
       }
     }
   }
-
-  static bool _present(StringValue? value) => switch (value) {
-    ProtectedValue() => value.valueLength > 0,
-    PlainValue() => value.text?.isNotEmpty ?? false,
-    _ => false,
-  };
 
   @NonNls
   Map<String, Object>? _matches(int id, Map<String, dynamic> args) {

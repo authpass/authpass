@@ -529,11 +529,27 @@ void main() {
     popupUsername: username,
   );
 
+  testWidgets('unfillable matches cannot hide a usable login after unlock', (
+    tester,
+  ) async {
+    lockedRequest();
+    const link = 'androidapp://app.example.reader';
+    add('No password', link).removeString(KdbxKeyCommon.PASSWORD);
+    add('No username', link).setString(KdbxKeyCommon.USER_NAME, PlainValue(''));
+    add('Manual choice');
+    await picker(tester);
+    expect(find.text('Manual choice'), findsOneWidget);
+    expect(find.byType(PasswordEntryTile), findsOneWidget);
+  });
+
   testWidgets('unlock picker retries consent and sends only the password', (
     tester,
   ) async {
     lockedRequest(username: false);
-    add('Account', 'androidapp://app.example.reader');
+    add(
+      'Account',
+      'androidapp://app.example.reader',
+    ).removeString(KdbxKeyCommon.USER_NAME);
     await picker(tester);
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
@@ -556,9 +572,8 @@ void main() {
     lockedRequest();
     add('Account');
     await picker(tester, enabled: false);
-    await tester.tap(find.text('Account'));
-    await tester.pumpAndSettle();
-    expect(find.text('Share once'), findsNothing);
+    expect(find.byType(PasswordEntryTile), findsNothing);
+    expect(find.text(AppLocalizationsEn().autofillSearchEmpty), findsOneWidget);
     expect(sent, isEmpty);
   });
 
