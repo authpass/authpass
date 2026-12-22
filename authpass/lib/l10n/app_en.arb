@@ -120,6 +120,10 @@
   "@quickUnlockingFiles": {
     "description": "Status shown while we are loading files and trying to unlock them."
   },
+  "quickUnlockSetupCanceled": "Quick Unlock setup was cancelled.",
+  "@quickUnlockSetupCanceled": {
+    "description": "The vault opened, but the user cancelled saving its credentials. An earlier Quick Unlock enrollment may still work."
+  },
   "openFileProgress": "Opening {fileName} … ({current} / {totalCount})",
   "@openFileProgress": {
     "description": "Progress shown while files are loaded during quick unlock.",
@@ -176,6 +180,31 @@
   "@preferenceDefault": {},
   "lockAllFiles": "Lock all open files",
   "@lockAllFiles": {},
+  "idleLockTitle": "Lock AuthPass after inactivity",
+  "@idleLockTitle": {"description": "Android preference for the idle time before locking open vaults."},
+  "idleLockHelp": "Time away from AuthPass counts. Turning off the screen always locks your vaults.",
+  "@idleLockHelp": {"description": "Explains the Android inactivity timer and screen-off rule."},
+  "reuseTitle": "Reuse unlocked vaults for autofill",
+  "@reuseTitle": {"description": "Android preference limiting autofill after switching apps or filling once."},
+  "reuseHelp": "Starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.",
+  "@reuseHelp": {"description": "Explains the fixed autofill window and its interaction with app locking."},
+  "lockImmediately": "Immediately on leaving AuthPass",
+  "@lockImmediately": {"description": "Lock as soon as the Android app goes into the background."},
+  "lockNever": "Never",
+  "@lockNever": {"description": "Disable automatic locking for inactivity."},
+  "reuseDisabled": "Ask every time",
+  "@reuseDisabled": {"description": "Disable reuse of an unlocked session across Android autofill requests."},
+  "timeoutHalfMinute": "30 seconds",
+  "@timeoutHalfMinute": {"description": "Short Android autofill reuse duration."},
+  "timeoutMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@timeoutMinutes": {
+    "description": "Android auto-lock and autofill reuse time in minutes.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "timeoutUpdateFailed": "Couldn’t change the lock settings.",
+  "@timeoutUpdateFailed": {"description": "Android could not update a vault timeout preference."},
+  "unlockDrafts": "Your changes are still open. Unlock each vault to continue.",
+  "@unlockDrafts": {"description": "After Android auto-lock, confirm each open vault before resuming an edit or save."},
   "preferenceAllowScreenshots": "Allow Screenshots of the App",
   "@preferenceAllowScreenshots": {},
   "preferenceEnableAutoFill": "Enable autofill",

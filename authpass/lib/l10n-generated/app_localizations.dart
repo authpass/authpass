@@ -328,6 +328,12 @@ abstract class AppLocalizations {
   /// **'Quick unlocking files …'**
   String get quickUnlockingFiles;
 
+  /// The vault opened, but the user cancelled saving its credentials. An earlier Quick Unlock enrollment may still work.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Unlock setup was cancelled.'**
+  String get quickUnlockSetupCanceled;
+
   /// Progress shown while files are loaded during quick unlock.
   ///
   /// In en, this message translates to:
@@ -423,6 +429,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lock all open files'**
   String get lockAllFiles;
+
+  /// Android preference for the idle time before locking open vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock AuthPass after inactivity'**
+  String get idleLockTitle;
+
+  /// Explains the Android inactivity timer and screen-off rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Time away from AuthPass counts. Turning off the screen always locks your vaults.'**
+  String get idleLockHelp;
+
+  /// Android preference limiting autofill after switching apps or filling once.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse unlocked vaults for autofill'**
+  String get reuseTitle;
+
+  /// Explains the fixed autofill window and its interaction with app locking.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.'**
+  String get reuseHelp;
+
+  /// Lock as soon as the Android app goes into the background.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately on leaving AuthPass'**
+  String get lockImmediately;
+
+  /// Disable automatic locking for inactivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get lockNever;
+
+  /// Disable reuse of an unlocked session across Android autofill requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask every time'**
+  String get reuseDisabled;
+
+  /// Short Android autofill reuse duration.
+  ///
+  /// In en, this message translates to:
+  /// **'30 seconds'**
+  String get timeoutHalfMinute;
+
+  /// Android auto-lock and autofill reuse time in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String timeoutMinutes(int count);
+
+  /// Android could not update a vault timeout preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change the lock settings.'**
+  String get timeoutUpdateFailed;
+
+  /// After Android auto-lock, confirm each open vault before resuming an edit or save.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are still open. Unlock each vault to continue.'**
+  String get unlockDrafts;
 
   /// No description provided for @preferenceAllowScreenshots.
   ///

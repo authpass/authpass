@@ -3,6 +3,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -10,8 +11,13 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/android_timeouts.dart';
+import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/password_input_field.dart';
 // Keep the test host on the same Material library as AuthPassApp.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -38,6 +44,60 @@ class _Analytics extends Fake implements Analytics {
 
   @override
   void trackAutofillOutcome(AutofillOutcome outcome) => outcomes.add(outcome);
+}
+
+class _PromptSource extends Fake implements FileSource {
+  @override
+  String get displayName => 'Second vault';
+
+  @override
+  String get displayPath => 'second.kdbx';
+
+  @override
+  Future<void> contentPreCache() async {}
+}
+
+class _NoBiometrics extends Fake implements QuickUnlockStorage {
+  @override
+  Future<bool> supportsBiometricKeyStore() async => false;
+}
+
+class _DraftBloc extends Fake implements KdbxBloc {
+  _DraftBloc(this.openedFiles, {this.preserveOnLock = true});
+
+  @override
+  final QuickUnlockStorage quickUnlockStorage = _NoBiometrics();
+
+  @override
+  final OpenedKdbxFiles openedFiles;
+
+  @override
+  List<KdbxFile> get openedFilesKdbx =>
+      openedFiles.values.map((vault) => vault.kdbxFile).toList();
+
+  @override
+  final bool preserveOnLock;
+
+  int cancellations = 0;
+
+  @override
+  void cancelPendingUnlocks() {
+    cancellations++;
+  }
+
+  @override
+  bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) =>
+      password == 'synthetic';
+}
+
+class _DraftDeps extends Fake implements Deps {
+  _DraftDeps(this.kdbxBloc);
+
+  @override
+  final KdbxBloc kdbxBloc;
+
+  @override
+  final Analytics analytics = _Analytics();
 }
 
 class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
@@ -223,6 +283,294 @@ void main() {
     });
 
     Future<Object?> remember(int id) => invoke('remember', {'id': id});
+
+    testWidgets('auto-lock retires search and match handles before painting', (
+      tester,
+    ) async {
+      session.dispose();
+      int? token;
+      session = AndroidPopupSession(
+        bloc,
+        onLock: (value, forFilePicker) async {
+          expect(forFilePicker, isFalse);
+          token = value;
+          expect(await choose(1, 0), isNull);
+          expect(await share(1, 1), isNull);
+        },
+      )..localizations = AppLocalizationsEn();
+      add('Alpha', link);
+      await tester.pump();
+      final matches = await menu(1) as Map<Object?, Object?>;
+      expect(matches['labels'], isNotEmpty);
+      expect((await search(1, 1, 'Alpha'))!['rows'], hasLength(1));
+      final response = await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('autoLock', 7)),
+        null,
+      );
+      expect(channel.codec.decodeEnvelope(response!), isTrue);
+      expect(token, 7);
+    });
+
+    Future<GlobalKey<AndroidVaultLockState>> hostLock(
+      WidgetTester tester,
+      _DraftBloc draft,
+      Widget home,
+    ) async {
+      final lock = GlobalKey<AndroidVaultLockState>();
+      final navigator = GlobalKey<NavigatorState>();
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        return call.method == 'resumeDrafts' && call.arguments == 1;
+      });
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<KdbxBloc>.value(value: draft),
+            Provider<Deps>.value(value: _DraftDeps(draft)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            navigatorKey: navigator,
+            builder: (_, child) => AndroidVaultLock(
+              key: lock,
+              navigatorKey: navigator,
+              child: child!,
+            ),
+            home: home,
+          ),
+        ),
+      );
+      return lock;
+    }
+
+    testWidgets('locking the first prompt resets text and reveal mode', (
+      tester,
+    ) async {
+      final empty = _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false);
+      final lock = await hostLock(
+        tester,
+        empty,
+        CredentialsScreen(kdbxFilePath: _PromptSource()),
+      );
+      final field = find.byType(EditableText);
+      await tester.enterText(field, 'synthetic');
+      await tester.tap(find.byTooltip(AppLocalizationsEn().passwordPlainText));
+      await tester.pump();
+      expect(tester.widget<EditableText>(field).obscureText, isFalse);
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(empty.cancellations, 1);
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      expect(tester.widget<EditableText>(field).obscureText, isTrue);
+    });
+
+    testWidgets('locking clears a revealed password before creation', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false),
+        const CreateFile(),
+      );
+      final fields = find.byType(EditableText);
+      final name = tester.widget<EditableText>(fields.first).controller.text;
+      final strength = find.byType(PasswordStrengthDisplay);
+      await tester.enterText(fields.last, 'synthetic');
+      await tester.tap(find.byTooltip(AppLocalizationsEn().passwordPlainText));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(fields.last).obscureText, isFalse);
+      expect(
+        tester.widget<PasswordStrengthDisplay>(strength).strength,
+        isNotNull,
+      );
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(tester.widget<EditableText>(fields.first).controller.text, name);
+      expect(tester.widget<EditableText>(fields.last).controller.text, isEmpty);
+      expect(tester.widget<EditableText>(fields.last).obscureText, isTrue);
+      expect(tester.widget<PasswordStrengthDisplay>(strength).strength, isNull);
+    });
+
+    testWidgets('draft authentication hides current and late snackbars', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(files.value),
+        const Scaffold(body: Text('Editor')),
+      );
+      final messages = ScaffoldMessenger.of(
+        tester.element(find.text('Editor')),
+      );
+      messages.showSnackBar(
+        SnackBar(
+          content: const Text('Private group'),
+          action: SnackBarAction(label: 'Undo move', onPressed: () {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Private group'), findsOneWidget);
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(find.text('Private group'), findsNothing);
+      expect(find.text('Undo move'), findsNothing);
+      messages.removeCurrentSnackBar();
+      messages.showSnackBar(const SnackBar(content: Text('Late message')));
+      await tester.pumpAndSettle();
+      expect(find.text('Late message'), findsNothing);
+    });
+
+    testWidgets('key picker protects a clean vault and resumes the prompt', (
+      tester,
+    ) async {
+      final clean = _DraftBloc(files.value, preserveOnLock: false);
+      final lock = await hostLock(
+        tester,
+        clean,
+        CredentialsScreen(kdbxFilePath: _PromptSource()),
+      );
+      final field = find.byType(EditableText);
+      final credentials = tester.element(field).read<AndroidCredentialLock>();
+      final epoch = credentials.pickerEpoch;
+      await tester.enterText(field, 'discard');
+      final locked = lock.currentState!.lock(1, forFilePicker: true);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(credentials.pickerEpoch, epoch);
+      bool? allowed;
+      final selection = credentials.canUseSelection(epoch).then((value) {
+        allowed = value;
+      });
+      expect(find.text('Second vault'), findsNothing);
+      await tester.enterText(field, 'wrong');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(allowed, isNull);
+      expect(find.text('Second vault'), findsNothing);
+      await tester.enterText(field, 'synthetic');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await selection;
+      expect(allowed, isTrue);
+      expect(find.text('Second vault'), findsOneWidget);
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      final next = lock.currentState!.lock(2, forFilePicker: true);
+      await tester.pumpAndSettle();
+      await next;
+      final interrupted = credentials.canUseSelection(epoch);
+      final screenOff = lock.currentState!.lock(3);
+      await tester.pumpAndSettle();
+      await screenOff;
+      expect(await interrupted, isFalse);
+      expect(credentials.pickerEpoch, isNot(epoch));
+      expect(find.text('Second vault'), findsNothing);
+    });
+
+    testWidgets('a merge dialog can open after resuming a draft', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(files.value),
+        const Scaffold(body: Text('Editor')),
+      );
+      final navigator = lock.currentState!.widget.navigatorKey;
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(find.text('Editor'), findsNothing);
+      await tester.enterText(find.byType(TextFormField), 'synthetic');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editor'), findsOneWidget);
+      final dialog = showDialog<void>(
+        context: navigator.currentState!.overlay!.context,
+        builder: (_) => const AlertDialog(title: Text('Merged')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Merged'), findsOneWidget);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      await dialog;
+    });
+
+    testWidgets('only user input signals activity without sending text', (
+      tester,
+    ) async {
+      final edits = <Object?>[];
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'userEdit') {
+          edits.add(call.arguments);
+        }
+        return null;
+      });
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: PasswordInputField(labelText: 'Test', controller: controller),
+          ),
+        ),
+      );
+      controller.text = 'automatic';
+      await tester.pump();
+      expect(edits, isEmpty);
+      await tester.enterText(find.byType(TextFormField), 'typed');
+      await tester.pump();
+      expect(
+        edits,
+        const bool.fromEnvironment('AUTOFILL_POPUP') ? [null] : isEmpty,
+      );
+    });
+
+    testWidgets('Never and Ask every time are independent', (tester) async {
+      final writes = <Object?>[];
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'timeouts') {
+          return {
+            'idle': 300,
+            'reuse': 60,
+            'idleOptions': [0, 60, 300, 900, 1800, -1],
+            'reuseOptions': [0, 30, 60, 300],
+          };
+        }
+        if (call.method == 'setTimeouts') {
+          writes.add(call.arguments);
+          return true;
+        }
+        return null;
+      });
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(body: AndroidTimeouts()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final (label, choice) in [
+        ('5 minutes', 'Never'),
+        ('1 minute', 'Ask every time'),
+      ]) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(choice));
+        await tester.pumpAndSettle();
+      }
+      expect(writes, [
+        {'idle': -1, 'reuse': 60},
+        {'idle': -1, 'reuse': 0},
+      ]);
+      expect(find.text('Never'), findsOneWidget);
+      expect(find.text('Ask every time'), findsOneWidget);
+    });
 
     testWidgets('reused picker matches and searches without vault writes', (
       tester,

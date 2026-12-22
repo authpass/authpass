@@ -10,10 +10,45 @@ import 'package:flutter/widgets.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+/// A lock invalidates all credentials, including prompts behind other routes.
+/// Only the result of the picker that caused the departure may still arrive.
+class AndroidCredentialLock extends ChangeNotifier {
+  int pickerEpoch = 0;
+  Completer<void>? _resume;
+
+  void reset({required bool forFilePicker, required bool hasVault}) {
+    resume();
+    if (!forFilePicker) {
+      pickerEpoch++;
+    } else if (hasVault) {
+      _resume = Completer<void>();
+    }
+    notifyListeners();
+  }
+
+  /// Don't navigate or attach a document behind the authentication screen.
+  Future<bool> canUseSelection(int epoch) async {
+    await _resume?.future;
+    return epoch == pickerEpoch;
+  }
+
+  void resume() {
+    _resume?.complete();
+    _resume = null;
+  }
+
+  @override
+  void dispose() {
+    pickerEpoch++;
+    resume();
+    super.dispose();
+  }
+}
+
 /// The native service holds only display labels and request-scoped row numbers.
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
-  AndroidPopupSession(this._bloc, {this.readOnly = false}) {
+  AndroidPopupSession(this._bloc, {this.readOnly = false, this.onLock}) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
@@ -32,6 +67,40 @@ class AndroidPopupSession {
 
   @NonNls
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
+  final Future<void> Function(int token, bool forFilePicker)? onLock;
+
+  /// Software keyboard input can bypass Activity.onUserInteraction.
+  /// Call only from user edits. No text or field identity crosses the channel.
+  @NonNls
+  static void userEdit() {
+    if (kDebugMode &&
+        const bool.fromEnvironment('AUTOFILL_POPUP') &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        !isPicker) {
+      unawaited(_channel.invokeMethod<void>('userEdit'));
+    }
+  }
+
+  @NonNls
+  static Future<Map<String, Object>?> timeouts() =>
+      _channel.invokeMapMethod<String, Object>('timeouts');
+
+  @NonNls
+  static Future<bool> setTimeouts(int idle, int reuse) async =>
+      await _channel.invokeMethod<bool>('setTimeouts', {
+        'idle': idle,
+        'reuse': reuse,
+      }) ==
+      true;
+
+  @NonNls
+  static Future<void> pickingFile(bool picking) =>
+      _channel.invokeMethod<void>('pickingFile', picking);
+
+  @NonNls
+  static Future<bool> resumeDrafts(int token) async =>
+      await _channel.invokeMethod<bool>('resumeDrafts', token) == true;
+
   final KdbxBloc _bloc;
   // A detached picker has no activity for storage prompts and can coexist
   // with an expired launcher holding a different revision of the same file.
@@ -96,6 +165,14 @@ class AndroidPopupSession {
   @NonNls
   Future<Object?> _handle(MethodCall call) async {
     try {
+      final forFilePicker = call.method == 'lockForFilePicker';
+      if ((call.method == 'autoLock' || forFilePicker) &&
+          !readOnly &&
+          onLock != null) {
+        _clear();
+        await onLock!(call.arguments as int, forFilePicker);
+        return true;
+      }
       final args = call.arguments as Map<Object?, Object?>;
       final id = args['id'] as int;
       switch (call.method) {

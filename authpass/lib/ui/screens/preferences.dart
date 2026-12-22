@@ -6,6 +6,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/authpassicons.dart';
 import 'package:authpass/utils/constants.dart';
@@ -188,6 +189,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
     }
     final loc = AppLocalizations.of(context);
     final env = Provider.of<Env>(context);
+    const popup = bool.fromEnvironment('AUTOFILL_POPUP'); // NON-NLS
     final commonFields = context.watch<CommonFields>();
     final localeInfo = [
       LocaleInfo(null, loc.preferenceSystemDefault, null),
@@ -213,6 +215,9 @@ class _PreferencesBodyState extends State<PreferencesBody>
     );
     return Column(
       children: <Widget>[
+        if (AuthPassPlatform.isAndroid && popup) ...[
+          const AndroidTimeouts(),
+        ],
         ...?(_autofillStatus == AutofillServiceStatus.unsupported ||
                 _autofillPrefs == null
             ? null

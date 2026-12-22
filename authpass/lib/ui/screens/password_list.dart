@@ -1009,6 +1009,7 @@ class _PasswordListContentState extends State<PasswordListContent>
           focusNode: _filterFocusNode,
           controller: _filterTextEditingController,
           onChanged: (newQuery) async {
+            AndroidPopupSession.userEdit();
             _updateFilterQuery(newQuery);
           },
           autofocus: true,

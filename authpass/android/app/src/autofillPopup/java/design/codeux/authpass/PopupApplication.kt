@@ -17,15 +17,13 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
 import java.util.UUID
-import java.util.WeakHashMap
 
 internal const val TAG = "AuthPassPopup"
 private const val WINDOW_MS = 60_000L
 
 // Issued once after setResult. A newer request or revocation before the
 // fragment detaches must not resurrect the previous picker.
-internal class PickerGrant(private val generation: Int, now: Long) {
-    val expires = now + WINDOW_MS
+internal class PickerGrant(private val generation: Int, val expires: Long) {
     private var revoked = false
     fun revoke() { revoked = true }
     fun accepts(current: Int, time: Long, foreground: Boolean, launchers: Int) =
@@ -50,7 +48,10 @@ internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val l
 class PopupApplication : Application(), MainActivity.EngineObserver {
     internal val handler = Handler(Looper.getMainLooper())
     private var owner = WeakReference<FlutterEngine>(null)
-    private val launchers = WeakHashMap<FlutterEngine, Boolean>()
+    private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
+    private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }
+    private var policy = LockPolicy()
+    private val launcherLock get() = launchers[owner.get()]
     private var launcherChannel: MethodChannel? = null
     private var pendingGrant: PickerGrant? = null
     private var picker: RetainedPicker? = null
@@ -64,63 +65,116 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     internal var selection = WeakReference<Activity>(null)
     internal var unlock: UnlockOffer? = null
         private set
+    private var menuExpiry: MenuExpiry? = null
     private val expire = Runnable { invalidate() }
     // Independent of the menu timeout, even when there are no more requests.
     private val release = Runnable { revoke() }
 
     override fun onCreate() {
         super.onCreate()
+        policy = LockPolicy(
+            settings.getInt("idle", policy.idle),
+            settings.getInt("reuse", policy.reuse),
+        )
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 revoke()
+                launchers.values.forEach { it.lock() }
             }
         }, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }
 
     override fun attach(engine: FlutterEngine, launcher: Boolean) {
         Log.i(TAG, if (launcher) "launcher" else "picker")
-        if (!launcher) return
+    }
+
+    override fun launcher(engine: FlutterEngine, activity: MainActivity) {
         revoke()
-        launchers[engine] = true
-        if (launchers.size != 1) return
-        owner = WeakReference(engine)
-        launcherChannel = engine.popupChannel().also {
-            it.setMethodCallHandler { call, result ->
-                if (picker != null) revoke()
-                when (call.method) {
-                    "open" -> {
-                        if (call.arguments != true) revoke()
-                        else if (foreground && unlocked() && launchers.size == 1) {
-                            open = true
-                            deadline = Long.MAX_VALUE
-                        }
+        val messenger = engine.popupChannel()
+        val guard = LauncherLock(activity, messenger, handler, { policy }, ::revoke)
+        launchers[engine] = guard
+        if (launchers.size == 1) {
+            owner = WeakReference(engine)
+            launcherChannel = messenger
+        }
+        messenger.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "timeouts" -> return@setMethodCallHandler result.success(
+                    mapOf("idle" to policy.idle, "reuse" to policy.reuse,
+                        "idleOptions" to LockPolicy.idleOptions, "reuseOptions" to LockPolicy.reuseOptions)
+                )
+                "setTimeouts" -> {
+                    val idle = call.argument<Int>("idle")
+                    val reuse = call.argument<Int>("reuse")
+                    if (guard.locked || idle == null || reuse == null ||
+                        idle !in LockPolicy.idleOptions || reuse !in LockPolicy.reuseOptions) {
+                        return@setMethodCallHandler result.success(false)
                     }
-                    "invalidate" -> invalidate()
-                    else -> return@setMethodCallHandler result.notImplemented()
+                    revoke()
+                    policy = LockPolicy(idle, reuse)
+                    settings.edit().putInt("idle", idle).putInt("reuse", reuse).apply()
+                    launchers.values.forEach { it.checkDeadline() }
+                    enableLauncher(guard)
+                    return@setMethodCallHandler result.success(true)
                 }
-                result.success(null)
+                "userEdit" -> guard.input()
+                "pickingFile" -> guard.pickingFile = call.arguments == true
+                "resumeDrafts" -> {
+                    val ok = unlocked() && guard.resumeDrafts(call.arguments as? Int)
+                    if (ok) enableLauncher(guard)
+                    return@setMethodCallHandler result.success(ok)
+                }
+                "open" -> {
+                    guard.files(call.arguments == true)
+                    if (call.arguments != true || picker != null) revoke()
+                    if (call.arguments == true) {
+                        if (unlocked()) enableLauncher(guard) else guard.lock()
+                    }
+                }
+                "invalidate" -> if (picker != null) revoke() else invalidate()
+                else -> return@setMethodCallHandler result.notImplemented()
             }
+            result.success(null)
         }
     }
 
+    private fun enableLauncher(guard: LauncherLock) {
+        if (foreground && guard === launcherLock && guard.eligible && unlocked() && launchers.size == 1) {
+            open = policy.allowsReuse
+            deadline = Long.MAX_VALUE
+        }
+    }
+
+    override fun input(engine: FlutterEngine?) {
+        launchers[engine]?.input()
+    }
+
+    override fun blocksBack(engine: FlutterEngine?) = launchers[engine]?.blocksBack == true
+
     override fun foreground(engine: FlutterEngine?, visible: Boolean) {
-        if (engine == null || engine !== owner.get()) return
+        val guard = launchers[engine] ?: return
+        guard.foreground(visible)
+        if (engine !== owner.get()) return
         foreground = visible
-        if (visible) pendingGrant?.revoke()
-        if (picker != null) {
-            if (visible) revoke()
+        if (visible) {
+            pendingGrant?.revoke()
+            if (picker != null) revoke()
+            enableLauncher(guard)
             return
         }
-        if (!open) return
+        if (!open || picker != null) return
         if (!available()) return revoke()
-        deadline = if (visible) Long.MAX_VALUE else SystemClock.elapsedRealtime() + WINDOW_MS
+        deadline = policy.reuseDeadline(SystemClock.elapsedRealtime(), guard.deadline)
+        if (menuExpiry?.shorten(deadline) == true) {
+            handler.removeCallbacks(expire)
+            handler.postDelayed(expire, deadline - SystemClock.elapsedRealtime())
+        }
     }
 
     override fun detach(engine: FlutterEngine) {
-        launchers.remove(engine)
+        launchers.remove(engine)?.dispose()
         if (owner.get() !== engine) return
         revoke()
-        launcherChannel?.setMethodCallHandler(null)
         launcherChannel = null
         owner.clear()
         foreground = false
@@ -141,12 +195,14 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
 
     private fun unlocked() = unlockState(sequence) == UnlockState.READY
 
-    private fun available() = open && (picker != null || (launchers.size == 1 && owner.get() != null)) &&
+    private fun available() = open && (picker != null || (launchers.size == 1 && launcherLock?.eligible == true)) &&
         SystemClock.elapsedRealtime() < deadline && unlocked()
 
     internal fun finishUnlock(engine: FlutterEngine): PickerGrant {
         revoke()
-        val grant = PickerGrant(sequence, SystemClock.elapsedRealtime())
+        val now = SystemClock.elapsedRealtime()
+        val cap = launcherLock?.takeIf { it.eligible }?.deadline ?: Long.MAX_VALUE
+        val grant = PickerGrant(sequence, minOf(policy.pickerDeadline(now), cap))
         pendingGrant = grant
         // Watch from the result onward. File changes during the closing
         // animation must also prevent transfer, even if the vault stays open.
@@ -199,6 +255,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         sequence++
         pendingGrant = null
         menu = null
+        menuExpiry = null
         unlock = null
         handler.removeCallbacks(expire)
         selection.get()?.finish()
@@ -215,12 +272,16 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         }
     }
 
-    internal fun valid(id: Int) = sequence == id && available()
+    internal fun valid(id: Int) = sequence == id && available() &&
+        SystemClock.elapsedRealtime() < (menuExpiry?.expires ?: 0L)
 
     internal fun begin(): Int {
         invalidate()
         if (available()) {
-            handler.postDelayed(expire, minOf(WINDOW_MS, deadline - SystemClock.elapsedRealtime()))
+            val now = SystemClock.elapsedRealtime()
+            val expiry = MenuExpiry(minOf(now + WINDOW_MS, deadline))
+            menuExpiry = expiry
+            handler.postDelayed(expire, expiry.expires - now)
         }
         return sequence
     }
@@ -230,6 +291,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         // A timed-out lookup can still reply. Discard its Dart handles.
         channel?.invokeMethod("cancel", mapOf("id" to id))
         releasePicker()
+        menuExpiry = null
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, WINDOW_MS)
         return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS).also { unlock = it }

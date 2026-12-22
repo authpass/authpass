@@ -323,6 +323,16 @@ Locking again at a subsequent native confirmation released the picker.
 After device unlock the same form showed only Unlock AuthPass with both
 fields empty. The service took 13 ms and did not need to wait that time.
 
+AOSP provides a plausible explanation for the timing. [KeyguardController](https://android.googlesource.com/platform/frameworks/base/+/master/services/core/java/com/android/server/wm/KeyguardController.java#289)
+resumes activities during dismissal and [AutofillClientController](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/autofill/AutofillClientController.java#176)
+can report the focused field on resume. An [empty response](https://android.googlesource.com/platform/frameworks/base/+/master/services/autofill/java/com/android/server/autofill/Session.java#6272)
+can end the session or leave fields to augmented autofill.
+[AutofillManager](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/autofill/AutofillManager.java#1813)
+can then ignore automatic re-entry. The exact Samsung path is unverified.
+Before rollout, repeat the dark-screen fingerprint checks at both account
+selection and confirmation on an S24 Ultra, recording Android and One UI
+versions. Verify the offer returns without refocusing and requires a fresh unlock.
+
 ## What the user sees in the proposed rollout
 
 | State when the login field gets focus | Android popup | After a tap |
@@ -488,43 +498,255 @@ to API 31+ because older dropdowns can cache the populated replacement.
 An open file alone is insufficient. Require a live owner, an unlocked
 device and recent authentication in AuthPass. Require preview consent
 for an account list in the popup.
-For the prototype, expire reuse 60 seconds after leaving the foreground.
+The Android preview defaults to 60 seconds of reuse after leaving the foreground.
 Field focus never extends that deadline. Revoke on screen off, device
 lock, explicit vault lock or close, opt-out, engine detach and process
 death. Require a fresh authenticated session after revocation. Check
 elapsed time and device state again immediately before returning values.
-These limits govern autofill only and are proposed defaults.
 
-#### Proposed settings and app auto-lock
+#### Configurable Android preview
 
-The minute is a starting point for a retry or a second login step. The A54
-tests establish that reuse works within that interval. They do not measure
-how much time people need. The prototype shares one constant for several
-deadlines. Separate those deadlines before exposing settings.
+The two settings in Preferences are local to the Android development
+build with the popup flag. The [policy](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/LockPolicy.kt)
+uses elapsed time and separate deadlines for inactivity, reuse, a single
+menu and password entry.
 
-| Proposed Android setting | Default | When the clock starts |
+| Android setting | Default | When the clock starts |
 | --- | --- | --- |
 | Lock AuthPass after inactivity ([#14](https://github.com/authpass/authpass/issues/14)) | 5 minutes | Last deliberate interaction in the main app, including time away |
 | Reuse for autofill | 1 minute | When AuthPass goes into the background or the fallback returns its first fill |
 
-Offer **Immediately** and **Never** alongside the timed inactivity options.
-**Never** disables the inactivity timer only. Manual lock, screen-off
-protection and the separate autofill deadline still apply. Allow turning
-off reuse independently. Use the earlier of the applicable deadlines.
+Choose 1, 5, 15 or 30 minutes, **Immediately on leaving AuthPass** or
+**Never**. Never disables the inactivity timer only. Manual lock, screen
+off and the separate autofill deadline still apply. Autofill can ask
+every time or reuse for 30 seconds, 1 minute or 5 minutes. Immediate
+locking disables reuse even if Android requests rows before onStop.
+The earlier deadline wins.
 With 15 seconds left before the app locks, a one-minute preference gives
 the launcher at most 15 seconds of reuse. A cold picker has its own
 authentication time and can never unlock the main app. Focus, searches
 and further fills extend neither deadline. Keep the menu lifetime and
 the time to enter a password independent of these preferences.
 
-On screen off or manual lock, cancel pending selections, revoke both
-sources of autofill access and hide sensitive UI immediately. Check
-[elapsed time](https://developer.android.com/reference/android/os/SystemClock#elapsedRealtime())
-before showing content on resume and before returning credentials. A
-delayed timer must never extend access. Keep biometric Quick Unlock
-available for fresh authentication. Before wiring a timer to
-`closeAllFiles(clearQuickUnlock: false)`, handle unsaved edits and
-in-flight saves so an automatic lock cannot silently discard work.
+The [launcher](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/LauncherLock.kt)
+covers the old frame while Flutter locks. Clean vaults normally close,
+preserving Quick Unlock. During a key-file selection under Immediate
+locking, or if any file is dirty, has an active editor hold or is being
+saved, [the app](../../authpass/lib/ui/widgets/android_vault_lock.dart)
+keeps the session in memory behind a lock and requires the master
+credentials of each open vault before resuming. This does not save
+drafts to disk or protect them against process death.
+
+Galaxy A54 checks used a disposable vault. Both settings survived an app
+update and restart. Under Never, a 30-second limit closed Search and a
+new form asked for unlock. Ask every time offered only Unlock AuthPass.
+Immediate locking overrode five-minute reuse during a fast switch and
+after a fallback fill. A one-minute app timeout closed Search during a
+five-minute reuse window and returned the app to file selection. Android
+could still display old labels on the existing form. A wrong password
+kept a draft hidden. Correct credentials restored its unfinished title.
+With Never selected, the screen-off test logged a vault close while the
+phone stayed locked. The post-unlock screen was not checked in that run.
+
+#### Multiple vaults and overlapping saves on the A54
+
+The Android preview ran with two app-private KDBX files, different
+passwords and Immediate locking. A disposable test entry point paused
+local reads and writes at the file source. The app handled locking and
+authentication. Samsung Pass stayed selected throughout these checks.
+
+- Leave via Home with two clean vaults. Both closed. With an unsaved
+  edit in just one, both stayed hidden. The first password alone and an
+  incorrect second password gave no access. Both correct passwords
+  restored the edit.
+- Pause both writes before storage, leave AuthPass, then release them
+  in the background. Both completed and independent reads of the two
+  encrypted files matched the edits. Both passwords were still required.
+- Queue a newer edit and a second save to the same vault while its first
+  write is blocked. Lock, release the write and read both files. The two
+  writes ran in order, the newer edit persisted and the other vault was
+  unchanged.
+- Fail one write before it reaches storage. Its prior revision stayed
+  readable, the other file updated and the failed edit stayed dirty.
+  After authentication a retry brought both disk copies up to date.
+- Leave again after verifying the first vault and typing part of the
+  second password. Initially the second prompt retained the input and
+  the first approval. After the fix the first prompt returned empty.
+- Hold the initial read of the second vault, lock the first, return to the
+  chooser and release the read. Initially one vault reopened in memory.
+  After the fix the read returned no result and the open count stayed zero.
+
+Automatic lock tracks saves through destination registration. Pending
+unlocks from before lock cannot publish a new vault. Immediate locking
+allows a trip to the system key-file picker during draft authentication,
+clearing typed password text first. Screen off resets authentication.
+
+#### Key files, typing and WebDAV on the A54
+
+- Lock two open synthetic vaults with one unsaved change. The first
+  required a password and a key file. The second needed only a key
+  file. Omitting the file failed in each case. Cancelling Android's
+  file picker during the second prompt allowed a retry. Selecting the
+  file and continuing with an empty password restored the draft.
+  Revalidate the form after picking a file so the previous rejection
+  disappears even when the password stays empty.
+- Set a one-minute timeout and edit an entry title with the on-screen
+  keyboard. Initially the app locked while letters were still arriving.
+  Software keyboards can bypass Android's activity input callback.
+  Flutter now reports a user edit with no field name or value for entry
+  fields, group names, search and password input. On retest the editor
+  stayed open for 19 key taps over 79 seconds. It was still visible
+  after 55 idle seconds and locked by 63. Unlock restored all 19 letters.
+- Use the app's WebDAV provider against a disposable loopback HTTP
+  server on the phone. Change a local entry and add a different entry
+  remotely. Reject the stale conditional PUT with HTTP 412 and hold
+  the refresh GET across Immediate lock. The merge saved both changes
+  while the app remained locked. The dialog appeared after authentication.
+- Reject the merged PUT once more. The server retained its revision
+  and the in-memory vault stayed dirty with both edits. On retry after
+  unlock the server accepted the write, but displaying the merge dialog
+  initially triggered a Flutter assertion. Isolating the unlock navigator
+  from the main HeroController fixed it. On retest the dialog opened
+  and dismissed normally. Decrypting the server copy confirmed both edits.
+
+#### Outages and competing edits on the A54
+
+The test entry point used the real save method with a loopback WebDAV
+server, synthetic data and Immediate locking. It stopped the listener or
+closed individual connections without changing the phone's network
+settings. Each trial compared the live vault with an independently
+decrypted copy of the server bytes. The local edit was still behind
+authentication when returning via Home. No hosted account was used.
+
+| Interruption | Before retry | After unlocking and retrying |
+| --- | --- | --- |
+| Server unavailable before save | Connection refused, server unchanged, local edit dirty | One successful write, both copies agreed |
+| PUT interrupted before commit | Server unchanged, local edit dirty | One successful write, both copies agreed |
+| Reply lost after commit | Server already held the edit, local copy still dirty | Conditional PUT got 412, refresh and second write succeeded. One entry, no duplicate history, but a conflict dialog reported zero changes |
+| Refresh GET interrupted after a 412 | Server retained the competing revision, local copy retained the unsaved title | The newer remote title became current, local title survived in history |
+
+**Editor retry.** With the server stopped, tapping Save in the entry
+editor showed an error saving, followed by an unexpected error for the
+same failed connection. The editor catches the client exception, displays
+it and rethrows. The global error handler can then show it again. The
+vault stayed dirty behind the lock. After reconnecting and unlocking,
+Save sent one accepted PUT and cleared the dirty flag. Show the failure
+once and keep the retry action accessible.
+
+For the same entry UUID, separate saves of a changed title kept the
+newer revision current in both edit orders. An equal-time trial kept
+the local version current. All three kept the alternative in history.
+The equal-time result describes this fixture only.
+
+**Recovery gap.** The merge chooses a whole entry. A local title edit
+followed by a remote username edit left the new username and the original
+title current. The local title was recoverable from the encrypted history.
+The success dialog reported one change without identifying the displaced
+edit. Consider showing which entry changed and offering a comparison or
+restore action. A zero-change retry after a lost reply needs different
+feedback.
+
+A separate check paused creation of a second cloud vault across lock.
+The server received a readable new file. After the second review fix,
+the open count stayed at zero when the upload completed.
+
+#### Ordinary password prompts on the A54
+
+The second review found two problems with **Immediately on leaving
+AuthPass**. Retests used synthetic vaults in the isolated preview.
+
+1. Before opening the first vault, type part of a password, press Home
+   and reopen AuthPass. Previously the masked field stayed populated.
+   The same prompt now returns empty. With a key file selected and a
+   partial password entered, turning the screen off and unlocking the
+   phone by fingerprint also cleared both. A widget test covered
+   resetting password visibility.
+2. With a clean vault open, start unlocking another and tap **Use key
+   file**. Previously Android's picker closed the first vault and lost
+   the second prompt. Now the first vault stays in memory behind the
+   lock. Cancelling the picker required the first password. A wrong
+   password kept the second prompt hidden. The correct one restored
+   it for retry. Selecting a file required authentication again and
+   restored the second prompt with that file selected.
+3. Turn the screen off while Android's picker is open. Unlock the
+   phone by fingerprint and select the key file from that interrupted
+   request. After the first vault was verified, the second prompt
+   showed an empty password and no key file. With biometric storage
+   unchecked, a fresh selection and both passwords opened both vaults.
+   Both entries were visible. Home then closed both clean vaults.
+
+Choose the key file before typing the password. Immediate locking
+clears typed input on the trip to Android's picker. Only the pending
+file selection can survive that departure.
+
+#### Cancelling Quick Unlock on the A54
+
+The second-vault test exposed a misleading opening error. AuthPass had
+already opened the vault when Android asked to save credentials. The
+shared vault-opening code now adds the vault to future Quick Unlock
+writes only after storage succeeds. The existing read path is unchanged.
+
+- **Cancel setup.** Open a synthetic local vault with its password and
+  biometric storage checked. Cancel the Android prompt. Both test entries
+  appeared with a cancellation notice. Saving the vault left
+  Quick Unlock off. Home with immediate locking closed the vault and
+  returning showed the file chooser.
+- **Cancel an unlock.** Reopen with the password and approve setup by
+  fingerprint. Leave via Home, return and choose **Unlock Files**.
+  Cancelling the fingerprint prompt returned to the file chooser.
+  The open count stayed at zero. After a process restart, approving
+  the fingerprint prompt reopened the same vault with both entries.
+
+The notice now says “Quick Unlock setup was cancelled.” A regression
+test confirms cancelling a repeat setup can leave an earlier enrollment
+intact. This wording change followed the device run.
+
+#### Further lock review
+
+- On the A54, choose immediate locking and **Create New File** before
+  opening a vault. Type a synthetic password, reveal it, press Home
+  and reopen AuthPass. The password was visible before the fix. The
+  protected build returned to the same form with an empty password.
+  A widget test also verifies the strength result and reveal state reset.
+- A widget test reproduced a private group message on the authentication
+  screen. That screen now uses a separate ScaffoldMessenger. The test
+  checks the previous message, its Undo action and a later message
+  remain hidden. Closing clean vaults clears pending messages and banners.
+
+#### Local files and attachments under Immediate lock
+
+The Android document picker can take AuthPass into the background. Keep
+the originating screen covered and wait for every open vault to be
+verified before using the result. A further lock, including screen off,
+discards it. The attachment must still target the original entry.
+
+- On the A54, open a clean synthetic North vault, then choose another
+  local file. Cancelling Android's picker required North's password and
+  returned to the file chooser. Selecting a second KDBX required North's
+  password first, then showed the selected file's prompt. Both opened.
+- With both vaults open, attach a 22-byte synthetic document to North.
+  The entry had no attachment before authentication or after verifying
+  only North. Verifying the second vault returned to the original entry
+  with the attachment visible and one dirty vault. This checked the
+  in-memory edit. The test did not save it to disk.
+- A widget test holds the result through a wrong password and rejects
+  a pending result on screen off.
+
+#### Quick Unlock after an external password change
+
+On the A54, enroll North by fingerprint, close it via Home and change
+its password on disk with the test harness. Cancel the saved unlock,
+open North manually with its new password and cancel biometric setup.
+Enroll South by fingerprint while North is open. Home closed both.
+Approving **Unlock Files** by fingerprint reopened only South.
+
+Stored file IDs let AuthPass offer Quick Unlock after locking. Only
+successful biometric opens and approved enrollments authorize future
+writes. Cancelling replacement leaves the old record alone. The next
+successful rewrite replaces the whole set, so a vault without current
+approval drops out and needs fresh enrollment. Regression tests also
+cover a stale password rejected on read, a successful biometric reopen
+and cancellation when updating a password in AuthPass.
 
 #### Selection validity and fallback
 

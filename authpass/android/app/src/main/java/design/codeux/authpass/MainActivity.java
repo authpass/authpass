@@ -21,6 +21,24 @@ public class MainActivity extends FlutterFragmentActivity {
         void attach(FlutterEngine engine, boolean launcher);
         void detach(FlutterEngine engine);
         default void foreground(FlutterEngine engine, boolean visible) {}
+        default void launcher(FlutterEngine engine, MainActivity activity) {}
+        default void input(FlutterEngine engine) {}
+        default boolean blocksBack(FlutterEngine engine) { return false; }
+    }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        if (getApplication() instanceof EngineObserver) {
+            ((EngineObserver) getApplication()).input(getFlutterEngine());
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (getApplication() instanceof EngineObserver &&
+                ((EngineObserver) getApplication()).blocksBack(getFlutterEngine())) return;
+        super.onBackPressed();
     }
 
     @Override
@@ -54,7 +72,10 @@ public class MainActivity extends FlutterFragmentActivity {
     public void configureFlutterEngine(@NotNull FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
         if (getApplication() instanceof EngineObserver) {
-            ((EngineObserver) getApplication()).attach(flutterEngine, getClass() == MainActivity.class);
+            EngineObserver observer = (EngineObserver) getApplication();
+            boolean launcher = getClass() == MainActivity.class;
+            observer.attach(flutterEngine, launcher);
+            if (launcher) observer.launcher(flutterEngine, this);
         }
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL).setMethodCallHandler((call, result) -> {
             if ("isFirebaseTestLab".equals(call.method)) {
