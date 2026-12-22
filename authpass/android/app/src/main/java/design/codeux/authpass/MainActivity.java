@@ -35,6 +35,9 @@ public class MainActivity extends FlutterFragmentActivity {
 
     @Override
     public void cleanUpFlutterEngine(@NotNull FlutterEngine flutterEngine) {
+        // The misc handler captures this activity. A picker engine can outlive it.
+        new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
+                .setMethodCallHandler(null);
         if (getApplication() instanceof EngineObserver) {
             ((EngineObserver) getApplication()).detach(flutterEngine);
         }
