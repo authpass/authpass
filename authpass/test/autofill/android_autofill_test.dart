@@ -12,6 +12,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -39,8 +40,27 @@ class _Analytics extends Fake implements Analytics {
   final AnalyticsEvents events = _Events();
 }
 
+class _PromptSource extends Fake implements FileSource {
+  @override
+  String get displayName => 'Second vault';
+
+  @override
+  String get displayPath => 'second.kdbx';
+
+  @override
+  Future<void> contentPreCache() async {}
+}
+
+class _NoBiometrics extends Fake implements QuickUnlockStorage {
+  @override
+  Future<bool> supportsBiometricKeyStore() async => false;
+}
+
 class _DraftBloc extends Fake implements KdbxBloc {
-  _DraftBloc(this.openedFiles);
+  _DraftBloc(this.openedFiles, {this.preserveOnLock = true});
+
+  @override
+  final QuickUnlockStorage quickUnlockStorage = _NoBiometrics();
 
   @override
   final OpenedKdbxFiles openedFiles;
@@ -50,10 +70,14 @@ class _DraftBloc extends Fake implements KdbxBloc {
       openedFiles.values.map((vault) => vault.kdbxFile).toList();
 
   @override
-  bool get preserveOnLock => true;
+  final bool preserveOnLock;
+
+  int cancellations = 0;
 
   @override
-  void cancelPendingUnlocks() {}
+  void cancelPendingUnlocks() {
+    cancellations++;
+  }
 
   @override
   bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) =>
@@ -259,7 +283,8 @@ void main() {
       int? token;
       session = AndroidPopupSession(
         bloc,
-        onLock: (value) async {
+        onLock: (value, forKeyPicker) async {
+          expect(forKeyPicker, isFalse);
           token = value;
           expect(await choose(1, 0), isNull);
           expect(await share(1, 1), isNull);
@@ -279,12 +304,13 @@ void main() {
       expect(token, 7);
     });
 
-    testWidgets('a merge dialog can open after resuming a draft', (
-      tester,
+    Future<GlobalKey<AndroidVaultLockState>> hostLock(
+      WidgetTester tester,
+      _DraftBloc draft,
+      Widget home,
     ) async {
       final lock = GlobalKey<AndroidVaultLockState>();
       final navigator = GlobalKey<NavigatorState>();
-      final draft = _DraftBloc(files.value);
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       messenger.setMockMethodCallHandler(channel, (call) async {
         return call.method == 'resumeDrafts' && call.arguments == 1;
@@ -303,10 +329,81 @@ void main() {
               navigatorKey: navigator,
               child: child!,
             ),
-            home: const Scaffold(body: Text('Editor')),
+            home: home,
           ),
         ),
       );
+      return lock;
+    }
+
+    testWidgets('locking the first prompt resets text and reveal mode', (
+      tester,
+    ) async {
+      final empty = _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false);
+      final lock = await hostLock(
+        tester,
+        empty,
+        CredentialsScreen(kdbxFilePath: _PromptSource()),
+      );
+      final field = find.byType(EditableText);
+      await tester.enterText(field, 'synthetic');
+      await tester.tap(find.byTooltip(AppLocalizationsEn().passwordPlainText));
+      await tester.pump();
+      expect(tester.widget<EditableText>(field).obscureText, isFalse);
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(empty.cancellations, 1);
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      expect(tester.widget<EditableText>(field).obscureText, isTrue);
+    });
+
+    testWidgets('key picker protects a clean vault and resumes the prompt', (
+      tester,
+    ) async {
+      final clean = _DraftBloc(files.value, preserveOnLock: false);
+      final lock = await hostLock(
+        tester,
+        clean,
+        CredentialsScreen(kdbxFilePath: _PromptSource()),
+      );
+      final field = find.byType(EditableText);
+      final credentials = tester.element(field).read<AndroidCredentialLock>();
+      final epoch = credentials.pickerEpoch;
+      await tester.enterText(field, 'discard');
+      final locked = lock.currentState!.lock(1, forKeyPicker: true);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(credentials.pickerEpoch, epoch);
+      expect(find.text('Second vault'), findsNothing);
+      await tester.enterText(field, 'wrong');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Second vault'), findsNothing);
+      await tester.enterText(field, 'synthetic');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Second vault'), findsOneWidget);
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      final next = lock.currentState!.lock(2, forKeyPicker: true);
+      await tester.pumpAndSettle();
+      await next;
+      final screenOff = lock.currentState!.lock(3);
+      await tester.pumpAndSettle();
+      await screenOff;
+      expect(credentials.pickerEpoch, isNot(epoch));
+      expect(find.text('Second vault'), findsNothing);
+    });
+
+    testWidgets('a merge dialog can open after resuming a draft', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(files.value),
+        const Scaffold(body: Text('Editor')),
+      );
+      final navigator = lock.currentState!.widget.navigatorKey;
       final locked = lock.currentState!.lock(1);
       await tester.pumpAndSettle();
       await locked;

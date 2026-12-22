@@ -277,7 +277,14 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         _popup = AndroidPopupSession(
           _deps.kdbxBloc,
           readOnly: AndroidPopupSession.isPicker,
-          onLock: (token) => _vaultLock.currentState!.lock(token),
+          onLock: (token, forKeyPicker) async {
+            final lock = _vaultLock.currentState;
+            if (lock == null) {
+              _deps.kdbxBloc.cancelPendingUnlocks();
+              return;
+            }
+            await lock.lock(token, forKeyPicker: forKeyPicker);
+          },
         );
       } else if (ping) {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);

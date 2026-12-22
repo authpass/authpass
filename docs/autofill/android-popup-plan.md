@@ -529,8 +529,9 @@ and further fills extend neither deadline. Keep the menu lifetime and
 the time to enter a password independent of these preferences.
 
 The [launcher](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/LauncherLock.kt)
-covers the old frame while Flutter locks. Clean vaults close, preserving
-Quick Unlock. If any file is dirty, has an active editor hold or is being
+covers the old frame while Flutter locks. Clean vaults normally close,
+preserving Quick Unlock. During a key-file selection under Immediate
+locking, or if any file is dirty, has an active editor hold or is being
 saved, [the app](../../authpass/lib/ui/widgets/android_vault_lock.dart)
 keeps the session in memory behind a lock and requires the master
 credentials of each open vault before resuming. This does not save
@@ -649,22 +650,41 @@ A separate check paused creation of a second cloud vault across lock.
 The server received a readable new file. After the second review fix,
 the open count stayed at zero when the upload completed.
 
-#### Open issues from the second review
+#### Ordinary password prompts on the A54
 
-The A54 reproduced two problems with **Immediately on leaving AuthPass**
-on the ordinary credentials screen. These paths are separate from draft
-reauthentication.
+The second review found two problems with **Immediately on leaving
+AuthPass**. Retests used synthetic vaults in the isolated preview.
 
-1. With zero vaults open, type part of a synthetic password, press Home
-   and reopen AuthPass. The masked field was still populated. Screen-off
-   handling also leaves the controls intact in code. The device check
-   used Home only. Clear sensitive input and cancel pending reads on
-   departure even before a vault opens.
-2. With a clean vault open, start unlocking a second vault and tap
-   **Use key file**. While Android's document picker was open, the open
-   count went from one to zero. Cancelling returned to the file list
-   and lost the second prompt. Preserve the pending picker operation
-   without granting access to the first vault after a lock.
+1. Before opening the first vault, type part of a password, press Home
+   and reopen AuthPass. Previously the masked field stayed populated.
+   The same prompt now returns empty. With a key file selected and a
+   partial password entered, turning the screen off and unlocking the
+   phone by fingerprint also cleared both. A widget test covered
+   resetting password visibility.
+2. With a clean vault open, start unlocking another and tap **Use key
+   file**. Previously Android's picker closed the first vault and lost
+   the second prompt. Now the first vault stays in memory behind the
+   lock. Cancelling the picker required the first password. A wrong
+   password kept the second prompt hidden. The correct one restored
+   it for retry. Selecting a file required authentication again and
+   restored the second prompt with that file selected.
+3. Turn the screen off while Android's picker is open. Unlock the
+   phone by fingerprint and select the key file from that interrupted
+   request. After the first vault was verified, the second prompt
+   showed an empty password and no key file. With biometric storage
+   unchecked, a fresh selection and both passwords opened both vaults.
+   Both entries were visible. Home then closed both clean vaults.
+
+Choose the key file before typing the password. Immediate locking
+clears typed input on the trip to Android's picker. Only the pending
+file selection can survive that departure.
+
+**Separate Quick Unlock issue.** With biometric storage checked,
+entering the second password brought the open count to two. Cancelling
+the system prompt for saving credentials then showed an opening error.
+`KdbxBloc` registers the vault before writing to Quick Unlock storage.
+The error should distinguish failure to save credentials from failure
+to open the vault.
 
 #### Selection validity and fallback
 

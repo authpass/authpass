@@ -1065,27 +1065,47 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   bool? _biometricQuickUnlockActivated;
 
   KeyFile? _keyFile;
+  AndroidCredentialLock? _lock;
+  int _attempt = 0;
+
+  void _resetCredentials() {
+    setState(() {
+      _attempt++;
+      _invalidPassword = null;
+      _keyFile = null;
+      _loadingFile = null;
+      _controller.clear();
+    });
+  }
 
   Future<void> _pickMobileKeyFile() async {
-    final resuming = widget.verifyDraft != null;
-    if (resuming) {
+    final epoch = _lock?.pickerEpoch;
+    final notify = _lock != null || widget.verifyDraft != null;
+    if (widget.verifyDraft != null) {
       _controller.clear();
+    }
+    if (notify) {
       await AndroidPopupSession.pickingKey(true);
     }
     try {
-      if (!mounted) {
+      if (!mounted || epoch != _lock?.pickerEpoch) {
         return;
       }
       KeyFileInfo? selected;
       final result = await FilePickerWritable().openFile((info, file) async {
-        selected = KeyFileInfo(fileInfo: info, bytes: await file.readAsBytes());
+        if (mounted && epoch == _lock?.pickerEpoch) {
+          selected = KeyFileInfo(
+            fileInfo: info,
+            bytes: await file.readAsBytes(),
+          );
+        }
         return info;
       });
-      if (mounted) {
+      if (mounted && epoch == _lock?.pickerEpoch) {
         setState(() => _keyFile = result == null ? null : selected);
       }
     } finally {
-      if (resuming) {
+      if (notify) {
         await AndroidPopupSession.pickingKey(false);
       }
     }
@@ -1094,6 +1114,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   @override
   void initState() {
     super.initState();
+    _lock = context.read<AndroidCredentialLock?>();
+    _lock?.addListener(_resetCredentials);
     if (widget.verifyDraft != null) {
       return;
     }
@@ -1103,6 +1125,13 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         await widget.kdbxFilePath.contentPreCache();
       })(),
     );
+  }
+
+  @override
+  void dispose() {
+    _lock?.removeListener(_resetCredentials);
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -1140,9 +1169,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
-                      widget.verifyDraft == null
-                          ? loc.credentialLabel
-                          : loc.unlockDrafts,
+                      widget.verifyDraft != null && _kdbxBloc.preserveOnLock
+                          ? loc.unlockDrafts
+                          : loc.credentialLabel,
                     ),
                     Text(
                       widget.kdbxFilePath.displayName,
@@ -1161,6 +1190,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                 padding: const EdgeInsets.only(top: 32, right: 32, left: 32),
                 //              constraints: BoxConstraints.expand(),
                 child: PasswordInputField(
+                  key: ValueKey(_attempt),
                   controller: _controller,
                   labelText: loc.masterPasswordInputLabel,
                   autovalidateMode: _invalidPassword != null
@@ -1264,9 +1294,10 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       final loc = AppLocalizations.of(context);
       final analytics = deps.analytics;
       final kdbxBloc = deps.kdbxBloc;
+      final attempt = _attempt;
       final pw = _controller.text;
       final keyFileContents = await _keyFile?.readAsBytes();
-      if (!mounted) {
+      if (!mounted || attempt != _attempt) {
         return;
       }
       final verify = widget.verifyDraft;
@@ -1293,7 +1324,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         _loadingFile = openIt.moveNext();
         setState(() {});
         final result = await _loadingFile;
-        if (result != true || !mounted) {
+        if (result != true || !mounted || attempt != _attempt) {
           await openIt.cancel();
           return;
         }
@@ -1322,6 +1353,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           context,
         ).pushAndRemoveUntil(MainAppScaffold.route(), (route) => false);
       } on KdbxInvalidKeyException catch (e, stackTrace) {
+        if (attempt != _attempt) {
+          return;
+        }
         _logger.fine('Invalid credentials.', e, stackTrace);
         analytics.trackTiming(
           'tryUnlockFile',
@@ -1345,6 +1379,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           _formKey.currentState!.validate();
         });
       } on FileAlreadyOpenException catch (e, stackTrace) {
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
         _logger.fine('File already open.', e, stackTrace);
         await _handleOpenError(
           analytics: analytics,
@@ -1358,6 +1395,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           stopWatch: stopWatch,
         );
       } on KdbxInvalidFileStructure catch (e, stackTrace) {
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
         _logger.fine(
           'Invalid file structore for file ${widget.kdbxFilePath}',
           e,
@@ -1373,6 +1413,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           stopWatch: stopWatch,
         );
       } catch (e, stackTrace) {
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
         _logger.fine('Unable to open kdbx file. ', e, stackTrace);
         await _handleOpenError(
           analytics: analytics,
@@ -1382,7 +1425,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           stopWatch: stopWatch,
         );
       } finally {
-        if (mounted) {
+        if (mounted && attempt == _attempt) {
           setState(() {
             _loadingFile = null;
           });

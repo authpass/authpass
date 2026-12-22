@@ -16,6 +16,7 @@ internal class LauncherLock(
     private val revoke: () -> Unit,
 ) {
     private var visible = false
+    private var ready = false
     private var active = false
     private var lastInput = 0L
     private var generation = 0
@@ -32,6 +33,7 @@ internal class LauncherLock(
     val eligible get() = active && !locked && SystemClock.elapsedRealtime() < deadline
 
     fun files(open: Boolean) {
+        ready = true
         if (open == active) return
         active = open
         locked = false
@@ -43,42 +45,45 @@ internal class LauncherLock(
 
     fun foreground(value: Boolean) {
         visible = value
-        if (locked && !visible && policy().idle == 0) {
-            if (!pickingKey) lock()
+        if (!visible && policy().idle == 0) {
+            // Only an already locked reauthentication screen can stay as is.
+            // Ordinary pickers must still hide and revoke any open vaults.
+            val picker = pickingKey
             pickingKey = false
+            if (!locked || !picker) lock(forKeyPicker = picker)
             return
         }
         checkDeadline()
     }
 
     fun input() {
-        if (!visible || !active) return
+        if (!visible || !ready) return
         val now = SystemClock.elapsedRealtime()
-        if ((!locked || authenticating) && now >= deadline) return lock()
-        authenticating = locked
+        if (tracking && now >= deadline) return lock()
+        authenticating = !active || locked
         lastInput = now
         checkDeadline()
     }
 
+    private val tracking get() = (active && !locked) || authenticating
+
     fun checkDeadline() {
         handler.removeCallbacks(expiry)
-        if (!active || (locked && !authenticating) || deadline == Long.MAX_VALUE) return
+        if (!tracking || deadline == Long.MAX_VALUE) return
         val remaining = deadline - SystemClock.elapsedRealtime()
         if (remaining <= 0) lock() else handler.postDelayed(expiry, remaining)
     }
 
-    fun lock() {
-        if (!active) {
-            // Screen off while the first vault is still being opened.
-            channel.invokeMethod("cancelUnlocks", null)
-            return
-        }
-        locked = true
+    fun lock(forKeyPicker: Boolean = false) {
+        if (!ready) return
+        // Cover and clear the first password prompt too. There is no vault
+        // to resume in that case, so leave Back enabled after the new frame.
+        locked = active
         authenticating = false
         pickingKey = false
         val token = ++generation
         handler.removeCallbacks(expiry)
-        revoke()
+        if (active) revoke()
         // Flutter can be paused. Keep the previous frame covered until the
         // new locked UI has painted, including the first frame after resume.
         if (cover == null) {
@@ -91,7 +96,8 @@ internal class LauncherLock(
                 requestFocus()
             }
         }
-        channel.invokeMethod("autoLock", token, object : MethodChannel.Result {
+        val method = if (forKeyPicker) "lockForKeyPicker" else "autoLock"
+        channel.invokeMethod(method, token, object : MethodChannel.Result {
             override fun success(result: Any?) {
                 if (result != true) return
                 cover?.postOnAnimation {

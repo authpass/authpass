@@ -26,15 +26,29 @@ class AndroidVaultLock extends StatefulWidget {
 }
 
 class AndroidVaultLockState extends State<AndroidVaultLock> {
+  final _credentials = AndroidCredentialLock();
   int? _token;
 
-  Future<void> lock(int token) async {
-    FocusManager.instance.primaryFocus?.unfocus();
+  @override
+  void dispose() {
+    _credentials.dispose();
+    super.dispose();
+  }
+
+  Future<void> lock(int token, {bool forKeyPicker = false}) async {
     final bloc = context.read<KdbxBloc>();
-    if (_token != null || bloc.preserveOnLock) {
+    _credentials.reset(forKeyPicker: forKeyPicker);
+    if (bloc.openedFilesKdbx.isEmpty) {
+      // Keep the first prompt, but discard input and in-flight reads.
       bloc.cancelPendingUnlocks();
-      // A save may finish during authentication. Keep the existing editor
-      // and reset any partial authentication on a second screen lock.
+      await WidgetsBinding.instance.endOfFrame;
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_token != null || bloc.preserveOnLock || forKeyPicker) {
+      bloc.cancelPendingUnlocks();
+      // Preserve the editor or suspended picker behind reauthentication
+      // for every open vault, even when all of them are clean.
       setState(() => _token = token);
     } else {
       await bloc.closeAllFiles(clearQuickUnlock: false);
@@ -64,7 +78,13 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
       children: [
         ExcludeFocus(
           excluding: token != null,
-          child: Offstage(offstage: token != null, child: widget.child),
+          child: Offstage(
+            offstage: token != null,
+            child: ListenableProvider.value(
+              value: _credentials,
+              child: widget.child,
+            ),
+          ),
         ),
         if (token != null) ...[
           // A sibling navigator must not take the app's HeroController.

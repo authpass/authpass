@@ -10,6 +10,19 @@ import 'package:flutter/widgets.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+/// A lock invalidates all credentials, including prompts behind other routes.
+/// Only the result of the picker that caused the departure may still arrive.
+class AndroidCredentialLock extends ChangeNotifier {
+  int pickerEpoch = 0;
+
+  void reset({required bool forKeyPicker}) {
+    if (!forKeyPicker) {
+      pickerEpoch++;
+    }
+    notifyListeners();
+  }
+}
+
 /// The native service holds only display labels and request-scoped row numbers.
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
@@ -32,7 +45,7 @@ class AndroidPopupSession {
 
   @NonNls
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
-  final Future<void> Function(int)? onLock;
+  final Future<void> Function(int token, bool forKeyPicker)? onLock;
 
   /// Software keyboard input can bypass Activity.onUserInteraction.
   /// Call only from user edits. No text or field identity crosses the channel.
@@ -130,13 +143,12 @@ class AndroidPopupSession {
   @NonNls
   Future<Object?> _handle(MethodCall call) async {
     try {
-      if (call.method == 'cancelUnlocks' && !readOnly) {
-        _bloc.cancelPendingUnlocks();
-        return true;
-      }
-      if (call.method == 'autoLock' && !readOnly && onLock != null) {
+      final forKeyPicker = call.method == 'lockForKeyPicker';
+      if ((call.method == 'autoLock' || forKeyPicker) &&
+          !readOnly &&
+          onLock != null) {
         _clear();
-        await onLock!(call.arguments as int);
+        await onLock!(call.arguments as int, forKeyPicker);
         return true;
       }
       final args = call.arguments as Map<Object?, Object?>;
