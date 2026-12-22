@@ -1,10 +1,14 @@
 // Only Chrome launches the EXE. The DLL runs in AuthPass.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <bcrypt.h>
 #include <tlhelp32.h>
 #include <string>
 #include <cstring>
 #include "identity.h"
+
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "bcrypt.lib")
 
 namespace {
 constexpr DWORD kMax = 1024 + 4;
@@ -15,6 +19,38 @@ std::wstring sibling(const wchar_t* name) {
   if (!n || n >= MAX_PATH) return {};
   std::wstring file(path);
   return file.substr(0, file.rfind(L'\\') + 1) + name;
+}
+
+// Both executables resolve the same directory. Separate logons and other
+// copies of AuthPass must never contend for the first listener. This name
+// is routing only. Each connection still verifies the live peer below.
+std::wstring pipeName() {
+  TOKEN_STATISTICS stats{};
+  DWORD bytes;
+  if (!GetTokenInformation(GetCurrentProcessToken(), TokenStatistics,
+                           &stats, sizeof(stats), &bytes)) return {};
+  const auto folder = sibling(L".");
+  if (folder.empty()) return {};
+  HANDLE dir = CreateFileW(folder.c_str(), FILE_READ_ATTRIBUTES,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+  if (dir == INVALID_HANDLE_VALUE) return {};
+  wchar_t path[MAX_PATH + 8];
+  DWORD length = GetFinalPathNameByHandleW(dir, path, ARRAYSIZE(path), 0);
+  CloseHandle(dir);
+  if (!length || length >= ARRAYSIZE(path)) return {};
+  BYTE digest[32];
+  if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(path),
+                 static_cast<ULONG>(length * sizeof(wchar_t)), digest, sizeof(digest)) != 0) return {};
+  std::wstring name = std::wstring(kPipe) + L"-" +
+      std::to_wstring(stats.AuthenticationId.HighPart) + L"-" +
+      std::to_wstring(stats.AuthenticationId.LowPart) + L"-";
+  constexpr auto hex = L"0123456789abcdef";
+  for (BYTE b : digest) {
+    name += hex[b >> 4];
+    name += hex[b & 15];
+  }
+  return name;
 }
 
 // Match a live process in this session. Keep the handle open across the
@@ -48,9 +84,65 @@ bool writeAll(HANDLE pipe, const void* bytes, DWORD size) {
 // Keep one pending listener. Nonblocking calls let the Flutter isolate
 // observe disconnects during approval without blocking the window thread.
 #define API extern "C" __declspec(dllexport)
-// Only the current user's default value belongs to us. Never replace a
-// different installation or delete its settings, even during removal.
-API int registerHost(int remove) {
+namespace {
+constexpr auto owner = L"AuthPassRegisteredPath";
+
+bool readPath(HKEY key, const wchar_t* name, std::wstring& result) {
+  wchar_t buffer[MAX_PATH]{};
+  DWORD size = sizeof(buffer), type;
+  const auto status = RegQueryValueExW(key, name, nullptr, &type,
+                                      reinterpret_cast<BYTE*>(buffer), &size);
+  if (status == ERROR_FILE_NOT_FOUND) return true;
+  if (status != ERROR_SUCCESS || type != REG_SZ || size < 2 * sizeof(wchar_t) ||
+      size % sizeof(wchar_t) || buffer[size / sizeof(wchar_t) - 1] != 0 ||
+      size != (wcslen(buffer) + 1) * sizeof(wchar_t)) return false;
+  result = buffer;
+  return true;
+}
+
+bool missing(const std::wstring& path) {
+  if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return false;
+  const DWORD error = GetLastError();
+  return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+}
+
+bool stale(HKEY key, const std::wstring& old) {
+  std::wstring recorded;
+  if (!readPath(key, owner, recorded) || recorded != old ||
+      old.size() < 4 || old.substr(1, 2) != L":\\" ||
+      old.substr(old.rfind(L'\\') + 1) != L"app.authpass.demo.json") return false;
+  const UINT drive = GetDriveTypeW(old.substr(0, 3).c_str());
+  if (drive != DRIVE_FIXED && drive != DRIVE_REMOVABLE) return false;
+  return missing(old) && missing(old.substr(0, old.rfind(L'\\') + 1) + L"authpass-bridge.exe");
+}
+
+int updateHost(HKEY key, const std::wstring& file, int operation) {
+  std::wstring previous;
+  if (!readPath(key, nullptr, previous)) return 0;
+  if (operation == 1) {
+    if (previous.empty()) return 1;
+    if (previous != file || RegDeleteValueW(key, L"") != ERROR_SUCCESS) return 0;
+    RegDeleteValueW(key, owner);
+    return 1;
+  }
+  if (!previous.empty() && previous != file) {
+    // Recheck the marker and both files after the user confirms repair.
+    if (!stale(key, previous)) return 0;
+    if (operation != 2) return 2;
+  } else if (operation == 2) {
+    return 0;
+  }
+  const auto data = reinterpret_cast<const BYTE*>(file.c_str());
+  const auto size = static_cast<DWORD>((file.size() + 1) * sizeof(wchar_t));
+  if (RegSetValueExW(key, nullptr, 0, REG_SZ, data, size) != ERROR_SUCCESS) return 0;
+  return RegSetValueExW(key, owner, 0, REG_SZ, data, size) == ERROR_SUCCESS ? 1 : 0;
+}
+}  // namespace
+
+// 0 registers, 1 removes only this copy, 2 confirms a stale registration.
+API int registerHost(int operation) {
+  if (operation < 0 || operation > 2) return 0;
+  const bool remove = operation == 1;
   constexpr auto path = LR"(Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo)";
   const auto file = sibling(L"app.authpass.demo.json");
   if (file.empty() || (!remove &&
@@ -69,25 +161,15 @@ API int registerHost(int remove) {
                              nullptr, &key, &disposition) != ERROR_SUCCESS) {
     return 0;
   }
-  wchar_t previous[MAX_PATH]{};
-  DWORD size = sizeof(previous);
-  const auto status = RegGetValueW(key, nullptr, nullptr, RRF_RT_REG_SZ,
-                                   nullptr, previous, &size);
-  bool ok = false;
-  if (status == ERROR_FILE_NOT_FOUND) {
-    ok = remove || RegSetValueExW(key, nullptr, 0, REG_SZ,
-        reinterpret_cast<const BYTE*>(file.c_str()),
-        static_cast<DWORD>((file.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
-  } else if (status == ERROR_SUCCESS && size == (file.size() + 1) * sizeof(wchar_t)
-             && file == previous) {
-    ok = !remove || RegDeleteValueW(key, L"") == ERROR_SUCCESS;
-  }
+  const int result = updateHost(key, file, operation);
   RegCloseKey(key);
-  return ok ? 1 : 0;
+  return result;
 }
 
 API HANDLE listenPipe(int first) {
-  HANDLE pipe = CreateNamedPipeW(kPipe,
+  static const auto name = pipeName();
+  if (name.empty()) return nullptr;
+  HANDLE pipe = CreateNamedPipeW(name.c_str(),
       PIPE_ACCESS_DUPLEX | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
       PIPE_TYPE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
       8, 4096, 4096, 0, nullptr);
@@ -219,7 +301,9 @@ int wmain(int argc, wchar_t** argv) {
   BYTE frame[kMax];
   DWORD request = readFrame(input, frame, 3000);
   if (!request) return 1;
-  HANDLE pipe = CreateFileW(kPipe, GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+  const auto name = pipeName();
+  if (name.empty()) return 1;
+  HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
       OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
   if (pipe == INVALID_HANDLE_VALUE) return 1;
   ULONG server;

@@ -37,7 +37,13 @@ class WindowsChannel extends MethodChannel {
       case 'smoke':
         return simulated;
       case 'registerHost':
-        return registerHost(0) == 1 ? 'installed' : 'failed';
+        return switch (registerHost(0)) {
+          1 => 'installed',
+          2 => 'stale',
+          _ => 'failed',
+        };
+      case 'repairHost':
+        return registerHost(2) == 1 ? 'installed' : 'failed';
       case 'removeHost':
         return registerHost(1) == 1 ? 'removed' : 'failed';
       case 'configured':

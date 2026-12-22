@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <title>Try Chrome autofill · AuthPass</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; padding: 8vh 20px; font: 16px/1.5 system-ui, sans-serif; color: #202441; background: #f5f7fc }
+    main { max-width: 430px; margin: auto }
+    header { color: #4a50aa; font-weight: 700 }
+    h1 { margin: 6px 0 16px; font-size: 30px; letter-spacing: -.035em }
+    form { background: white; margin: 24px 0; padding: 28px; border: 1px solid #dfe2f0; border-radius: 18px; box-shadow: 0 12px 40px #33387d0a }
+    label { display: block; font-weight: 600 }
+    input, button { width: 100%; padding: 12px; border-radius: 9px; font: inherit }
+    input { display: block; margin: 6px 0 20px; border: 1px solid #8289a4; font-weight: 400 }
+    button { border: none; background: #ebedfc; color: #333a92; font-weight: 600; cursor: pointer }
+    button:hover { background: #dce0fb }
+    :focus-visible { outline: 3px solid #545bba; outline-offset: 2px }
+    footer { color: #505673; font-size: 14px }
+  </style>
+</head>
+<body>
+  <main>
+    <header>AuthPass</header>
+    <h1>Try Chrome autofill</h1>
+    <p>Use a test login only. Click AuthPass in the Chrome toolbar, check the website in the desktop app and choose your test login.</p>
+    <form method="post">
+      <label>Username<input autocomplete="username"></label>
+      <label>Password<input type="password" autocomplete="current-password"></label>
+      <button type="reset">Clear fields</button>
+    </form>
+    <footer>This page has no sign-in service. It never submits your entries. Clear the fields to try again.</footer>
+  </main>
+</body>
+</html>

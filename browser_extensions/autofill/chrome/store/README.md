@@ -22,7 +22,7 @@ Your KeePass files stay where they are. There’s no need to import them
 into Chrome or sign up for another service.
 
 This private beta requires the AuthPass desktop beta for Mac or Windows.
-Please use the supplied sample accounts and test browser profile.
+Please use test logins and a separate Chrome profile.
 
 ## Privacy practices
 
@@ -46,6 +46,37 @@ Verify the dashboard definitions and certifications for this exact build.
 
 ## Reviewer instructions
 
+### Desktop release test
+
+After the beta ships, give the reviewer the verified versioned Windows
+`AuthPass-setup-<version>_<build>.exe` or notarized Mac download link
+alongside these steps. Check that the [test page](../../../../authpass/web/autofill-test.html)
+is live at `https://web.authpass.app/autofill-test.html` first. The web
+release deploys it separately. The test needs no AuthPass account,
+command-line tools or real passwords.
+
+1. Use a separate test user with Google Chrome Stable and the review
+   extension. Install the linked desktop beta. Use Windows 11 x64 with
+   machine-installed Chrome and Windows Hello, or Apple Silicon with
+   macOS 15+ and Touch ID or a paired Apple Watch.
+2. Create and save an empty KeePass database in AuthPass. Add one entry
+   for `https://web.authpass.app/autofill-test.html`, with username
+   `sam@example.invalid` and a made-up password. Save and leave it open.
+3. In **Preferences → Chrome autofill**, choose **Register helper**. On
+   Mac, select or create `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`.
+   Choose **Pair Chrome**, then **Compare codes** in extension options.
+   If both codes match, select just the test database and approve with
+   device authentication.
+4. Turn on **Allow other HTTPS sites until AuthPass quits**. Navigate
+   directly to the test page above. The extension's **Open sample sign-in**
+   link is for the local kit below. Click AuthPass in the Chrome toolbar,
+   verify `https://web.authpass.app` and choose the test entry. Check that
+   both fields fill and the page stays open. Click **Clear fields**.
+5. In AuthPass, disconnect Chrome and remove the registration. On Mac
+   select the same folder again. Remove the extension and the test file.
+
+### Local test kit
+
 1. Follow the [kit guide](../../../../authpass/_tools/chrome_fill/BETA.md).
    Start `node sample.mjs` and install the review item in the dedicated
    Chrome profile instead of loading the unpacked copy. Open the supplied
@@ -64,8 +95,9 @@ Verify the dashboard definitions and certifications for this exact build.
 
 - Use the [registered item](../../README.md#registered-identity). Keep the
   beta in draft until both platforms pass with real device authentication.
-  Provide download links for the tested desktop kits and launchers pinned
-  to the Store ID so reviewers can install them without building from source.
+  Provide the tested desktop release links and matching instructions.
+  Use the local kit steps only when supplying a kit with its launcher.
+  Check all links from a signed-out browser.
 - Verify that the [privacy notice](PRIVACY.md) is publicly readable at
   the URL entered in the dashboard. Include the
   [support page](https://github.com/authpass/authpass/issues).
