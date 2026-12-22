@@ -26,6 +26,7 @@ test('interactive builds pin the Store origin and isolate simulated authenticati
     assert.equal(manifest.key, key.toString('base64'));
     assert.equal(origin, 'chrome-extension://' + extensionId(key) + '/');
     assert.deepEqual(manifest.host_permissions, ['https://login.example.com/*']);
+    assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
     assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging', 'activeTab', 'scripting']);
     const files = await readdir(directory);
     assert.deepEqual(files.sort(), expected);
@@ -162,30 +163,98 @@ test('store archive is reproducible and contains only the beta client', async t 
   assert(read('site.js').includes("DEMO_ORIGIN = 'https://login.example.com:8443'"));
 });
 
-test('only a user action can inject into an eligible HTTPS document', async () => {
+test('only exact HTTPS host grants register top-level field buttons and revocation cancels delivery', async () => {
+  const { fieldPattern, syncFields, fieldAllowed, reserve, active, revoke, scripts, grant } = await testWorker();
+  const origin = 'https://accounts.example.com';
+  const pattern = origin + '/*';
+  assert.equal(fieldPattern(' Accounts.Example.COM '), pattern);
+  assert.equal(fieldPattern(origin + '/'), pattern);
+  for (const host of ['http://example.org', 'foo', '*.example.org', 'example.org/*', 'a@b.org',
+    'https://foo.org:8443', 'foo.org#x', 'foo.org?u=1', 'foo.org/sign-in', '127.0.0.1',
+    'xn--bad.org', 'local.localhost', 'login.example.com', 'foo..com', 'foo.org.', 'https://*/*']) {
+    assert.equal(fieldPattern(host), undefined, host);
+  }
+  grant('https://*/*', 'https://*.example.com/*', 'https://login.example.com/*');
+  await syncFields();
+  assert.equal(scripts.size, 0);
+  assert.equal(await fieldAllowed(origin), false);
+  await grant(pattern);
+  const [script] = scripts.values();
+  assert.deepEqual([...script.matches], [pattern]);
+  assert.equal(script.allFrames, false);
+  assert.equal(await fieldAllowed(origin), true);
+  assert.equal(await fieldAllowed(origin + ':8444'), false);
+  assert.equal(await fieldAllowed('https://sub.accounts.example.com'), false);
+  const second = 'https://signin.example.org/*';
+  await grant(second);
+  assert.deepEqual([...scripts.get(script.id).matches], [pattern, second]);
+  const request = reserve({ id: 8 });
+  request.field = true;
+  request.origin = origin;
+  await revoke(pattern);
+  assert(!active());
+  assert.deepEqual([...scripts.get(script.id).matches], [second]);
+  assert.equal(await fieldAllowed(origin), false);
+  await revoke(second);
+  assert.equal(scripts.size, 0);
+});
+
+async function testWorker() {
   const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
+  const common = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8');
   const injections = [];
   const event = { addListener() {} };
+  const scripts = new Map();
+  const origins = new Set();
+  let added, removed;
   const url = 'https://login.example.com:8444/path?test=true';
   const tab = { id: 8, active: true, url, status: 'complete' };
   const chrome = {
     action: { onClicked: event, setBadgeText: async () => {}, setTitle: async () => {} },
-    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event },
-    runtime: { onConnect: event, getManifest: () => ({ action: {} }) },
+    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [] },
+    runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: readManifest },
+    permissions: {
+      getAll: async () => ({ origins: [...origins] }),
+      onAdded: { addListener(callback) { added = callback; } },
+      onRemoved: { addListener(callback) { removed = callback; } },
+    },
     webNavigation: {
       onBeforeNavigate: event,
       getFrame: async () => ({ documentId: 'original', documentLifecycle: 'active', url }),
     },
     scripting: {
+      getRegisteredContentScripts: async () => [...scripts.values()],
+      registerContentScripts: async ([script]) => scripts.set(script.id, script),
+      updateContentScripts: async ([script]) => {
+        assert(scripts.has(script.id));
+        scripts.set(script.id, script);
+      },
+      unregisterContentScripts: async ({ ids }) => scripts.delete(ids[0]),
       async executeScript(args) {
         injections.push(args);
         return [{ result: false }];
       },
     },
   };
-  const { siteFor, start } = runInNewContext(source + '\n({siteFor, start})', {
+  const worker = runInNewContext(common + '\n' + source +
+    '\n({siteFor, start, fieldPattern, syncFields, fieldAllowed, reserve, active: () => pending})', {
     chrome, URL, importScripts() {}, setTimeout, clearTimeout,
   });
+  return {
+    ...worker, scripts, injections, tab, url,
+    grant: (...patterns) => {
+      patterns.forEach(pattern => origins.add(pattern));
+      return added({ origins: patterns });
+    },
+    revoke: pattern => {
+      origins.delete(pattern);
+      return removed({ origins: [pattern] });
+    },
+  };
+}
+
+test('a toolbar action only injects into an eligible HTTPS document', async () => {
+  const { siteFor, start, injections, tab, url } = await testWorker();
   assert.equal(siteFor(tab), 'https://login.example.com:8444');
   for (const change of [
     { active: false }, { incognito: true }, { pendingUrl: url }, { status: 'loading' },

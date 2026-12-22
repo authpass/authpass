@@ -39,8 +39,8 @@ the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
 ## Registered identity
 
 Use the existing [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
-item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. The initial
-0.3.0 upload is an unpublished draft. The [manifest](chrome/manifest.json)
+item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. Version 0.4.0
+is an unpublished draft. The [manifest](chrome/manifest.json)
 contains its [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
 The [build](chrome/extension_key.mjs) verifies that the key yields the
 registered ID before emitting the origin compiled into the native launcher
@@ -54,6 +54,22 @@ the app, reset any stale pairing and approve the new synthetic databases.
 See the [submission checklist](chrome/store/README.md#before-submission)
 before requesting review. Keep the beta private. An unlisted link can be
 shared with anyone.
+
+## Test site access
+
+For a headed Chrome check using a fresh profile and no paired app, run
+`node authpass/_tools/chrome_fill/check_sites.mjs "$chrome" "$out"`.
+Approve the single `accounts.example.com` prompt in the test window.
+The launcher maps that host and a subdomain to a loopback fixture. The
+test checks the default state, the approved host, another port, a subdomain,
+and removal on an open page and after reloading. No login is requested.
+
+The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
+uses synthetic KDBX files. It exercises separate approvals for consecutive
+username and password steps, delayed form rendering and pages that combine
+login, registration and newsletter forms. When two login forms are visible,
+the extension declines the request. A standalone email field needs an
+explicit `autocomplete="username"` marker.
 
 ## Release cycle
 

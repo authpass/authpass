@@ -47,21 +47,22 @@ const dir = await mkdtemp(resolve(build, 'run-'));
 const current = resolve(build, 'extension');
 const extension = upgrade ? join(process.env.DEMO_ROOT, 'upgrade') : current;
 
-// Use the last pre-beta client, substituting only the public key for this
+// Use the last beta client, substituting only the public key for this
 // isolated smoke identity. Never load an earlier build into a real profile.
 async function installPrevious() {
-  const previous = 'd9a673591083055ef7e352694ba0b83414d8fcef';
+  const previous = '0366ccb7911916de34a95de2104a08ae0752475f';
   const file = name => execFileSync('git', ['show', previous + ':browser_extensions/autofill/' + name],
     { cwd: import.meta.dirname });
   const manifest = JSON.parse(file('chrome/manifest.json'));
-  assert.equal(manifest.version, '0.3.0');
+  assert.equal(manifest.version, '0.4.0');
   manifest.key = key.toString('base64');
   await mkdir(extension);
-  for (const name of ['site.js', 'fields.js', 'worker.js', 'profile.js', 'pair.html', 'pair.css',
+  for (const name of ['site.js', 'fields.js', 'profile.js', 'pair.html', 'pair.css',
     'pair.js', 'icon16.png', 'icon32.png', 'icon48.png', 'icon128.png']) {
     await writeFile(join(extension, name), file('src/' + name));
   }
   const logo = 'data:image/png;base64,' + file('src/icon32.png').toString('base64');
+  await writeFile(join(extension, manifest.background.service_worker), file('src/worker.js'));
   await writeFile(join(extension, 'button.js'),
     'const fieldLogo = ' + JSON.stringify(logo) + ';\n' + file('src/button.js'));
   await writeFile(join(extension, 'manifest.json'), JSON.stringify(manifest));

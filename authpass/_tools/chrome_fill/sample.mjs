@@ -32,7 +32,9 @@ export async function withSample(build, test, run) {
     const port = String(server.address().port);
     await run('https://login.example.com:8443', [
       '--host-resolver-rules=MAP login.example.com:8443 127.0.0.1:' + port +
-        (test ? ', MAP login.example.com:8444 127.0.0.1:' + port : ''),
+        (test ? ', MAP login.example.com:8444 127.0.0.1:' + port +
+          ', MAP accounts.example.com 127.0.0.1:' + port +
+          ', MAP sub.accounts.example.com 127.0.0.1:' + port : ''),
       '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
     ]);
   } finally {

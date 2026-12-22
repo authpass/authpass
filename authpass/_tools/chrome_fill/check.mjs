@@ -29,7 +29,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   const upgrading = phase && process.env.AUTHPASS_TEST_UPGRADE === '1';
   const previous = upgrading && phase === 'pair';
   const manifest = readManifest();
-  const script = previous ? 'worker.js' : manifest.background.service_worker;
+  const script = previous ? 'worker-0.4.0.js' : manifest.background.service_worker;
   const target = await until('extension', async () =>
     (await send('Target.getTargets')).targetInfos.find(t =>
       t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/' + script));
@@ -38,7 +38,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await until('worker initialization', () => worker('typeof start === "function"'));
   if (upgrading) {
     const version = await worker('chrome.runtime.getManifest().version');
-    assert.equal(version, previous ? '0.3.0' : manifest.version);
+    assert.equal(version, previous ? '0.4.0' : manifest.version);
     console.log('Verified extension version ' + version);
   }
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
@@ -291,6 +291,19 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   console.log('Verified opt-in, toolbar injection and cancellation on a second sample origin');
 
   const firstInput = 'document.querySelector("input")';
+  await visit('/username', `
+    form.innerHTML = '<input autocomplete="username">';
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = 'input:not(:last-child) {height:20px; padding:0}'`);
+  await site('form.elements[0].focus(); true');
+  assert(await site('!' + icon), 'Unstable layout repeatedly inserted the button');
+  await visit('/username');
+  await click(firstInput);
+  assert(await site('Boolean(' + icon + ')'));
+  await site(icon + '.remove(); true');
+  assert(await site('!' + icon), 'Reinserted a button removed by the site');
+  console.log('Respected host layout changes and external button removal');
+
   await visit('/username');
   await click(firstInput);
   await press('Tab', 9);
@@ -311,6 +324,8 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await visit('/');
   await click(firstInput);
   await until('username field button', () => site('Boolean(' + icon + ')'));
+  assert(await site('form.elements.length === 3 && form.elements[1].type === "password"'),
+    'Field button changed the host form control order');
   await until('AuthPass field logo', () => site(icon + '.querySelector("img").naturalWidth === 32'));
   if (shots) {
     await untouched();
@@ -352,6 +367,52 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   assert(await site('inputs === 2 && changes === 2 && !search.value && ' +
     'form.elements[0].value === "personal@example.com" && form.elements[1].value === "demo-personal"'));
   console.log('Kept the original form through unrelated live updates');
+
+  await begin('/', `document.body.insertAdjacentHTML('beforeend',
+    '<form><input type="email" autocomplete="email"></form>' +
+    '<form><input autocomplete="username"><input type="password" autocomplete="new-password"></form>' +
+    '<form><input autocomplete="one-time-code"></form>')`);
+  await prompt();
+  driver.write('personal@example.com\n');
+  await finished();
+  assert(await site('inputs === 2 && changes === 2 && form.elements[0].value === "personal@example.com"' +
+    ' && form.elements[1].value === "demo-personal" && ' +
+    '[...document.querySelectorAll("input")].every(f => f.form === form || !f.value)'));
+  await begin('/username', 'form.elements[0].autocomplete = "email"');
+  await empty();
+  await begin('/', 'document.body.append(form.cloneNode(true))');
+  await empty();
+  await begin('/', 'form.insertAdjacentHTML("beforeend", \'<input autocomplete="one-time-code">\')');
+  await empty();
+  console.log('Isolated login from sign-up, newsletter and code forms and declined ambiguous targets');
+
+  // One document, two explicitly requested steps. The new password field
+  // must not inherit the previous choice or fill automatically.
+  await visit('/username', 'form.elements[0].removeAttribute("autocomplete")');
+  await click(firstInput);
+  assert(await site('!' + icon));
+  await site('form.elements[0].autocomplete = "username"; true');
+  await until('late username marker', () => site('Boolean(' + icon + ')'));
+  await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+  await click(icon);
+  await prompt();
+  driver.write('personal@example.com\n');
+  await finished();
+  assert(await site('inputs === 1 && form.elements[0].value === "personal@example.com"'));
+  await site(`form.querySelector('label').innerHTML =
+    'Password<input type="password" autocomplete="current-password">';
+    inputs = changes = 0;
+    form.elements[0].focus(); true`);
+  await until('new step button', () => site('Boolean(' + icon + ')'));
+  await untouched();
+  assert(await worker('!pending'));
+  await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+  await click(icon);
+  await prompt();
+  driver.write('personal@example.com\n');
+  await finished();
+  assert(await site('inputs === 1 && changes === 1 && form.elements[0].value === "demo-personal"'));
+  console.log('Filled two dynamic sign-in steps with separate approvals and no submission');
 
   for (const edit of [
     'user.type = "email"',
