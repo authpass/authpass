@@ -77,7 +77,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await until('reset required after failed removal', () => screen() === 'reset');
     driver.write('reset\nwait-for-reset\n');
     await until('successful reset', () => screen() === 'idle');
-    console.log('Blocked stale Keychain access across restart until reset');
+    console.log('Blocked stale pairing across restart until reset');
     return;
   }
   if (phase === 'revoked') {
@@ -125,7 +125,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await until('restored scope', () => screen() === 'scoped');
     driver.write('simulate hold\npersonal@example.com\n');
     await until('fill needs fresh check', () => screen() === 'presence');
-    driver.write('lock\n');
+    driver.write(process.platform === 'win32' ? 'simulate session-lock\n' : 'lock\n');
     await empty();
     await lockedRequest();
     driver.write('unlock\n');
@@ -133,6 +133,11 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     driver.write('close-sample\n');
     await empty();
     await lockedRequest();
+    if (process.platform === 'win32') {
+      driver.write('reopen-sample\n');
+      await until('reopened during the same request', () => screen() === 'reopened');
+      await untouched();
+    }
     driver.write('unlock\n');
     await prompt();
     driver.write('personal@example.com\n');

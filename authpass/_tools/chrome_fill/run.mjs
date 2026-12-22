@@ -15,12 +15,10 @@ const [chrome, build, mode] = process.argv.slice(2);
 assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--smoke-restart', '--reject-parent'].includes(mode),
   'run.mjs CHROME BUILD [--smoke|--smoke-headed|--smoke-restart|--reject-parent]');
 const smoke = Boolean(mode);
-const headed = !smoke || mode === '--smoke-headed';
 const windows = process.platform === 'win32';
+const headed = windows || !smoke || mode === '--smoke-headed';
 const contents = windows ? resolve(build) : resolve(build, 'AuthPass Chrome Demo.app/Contents');
-if (windows) {
-  assert.equal(mode, '--smoke-headed', 'Windows supports only the disposable GUI test build');
-} else {
+if (!windows) {
   const bundle = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw',
     join(contents, 'Info.plist')], { encoding: 'utf8' }).trim();
   assert.equal(bundle, 'design.codeux.authpass.s1.chooser' + (smoke ? '.smoke' : ''),
@@ -63,9 +61,11 @@ async function launchRunner(reset) {
   const lines = createInterface({ input: app.stdout });
   const ready = Promise.withResolvers();
   lines.on('line', line => {
+    if (/^Windows Hello availability: (-1|0|1)$/.test(line) ||
+        line === 'Opened both samples in AuthPass') console.log(line);
     if (line === 'ready') ready.resolve(true);
     if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated',
-      'presence', 'locked', 'requested', 'every', 'reset'].includes(line)) screen = line;
+      'presence', 'locked', 'requested', 'reopened', 'every', 'reset'].includes(line)) screen = line;
   });
   assert(await Promise.race([ready.promise, once(app, 'exit').then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), windows ? 45000 : 12000).unref())]), 'Demo did not start');
@@ -88,7 +88,8 @@ async function visitSample(args) {
     ...args, 'chrome://extensions/',
   ], { stdio: 'ignore' });
   console.log('Load unpacked from ' + extension);
-  console.log('Open the demo app separately and register its helper.');
+  console.log(windows ? 'Open the installed AuthPass Chrome Demo.' :
+    'Open the demo app separately and register its helper.');
   const stop = () => child.kill();
   process.once('SIGINT', stop);
   try {
@@ -181,9 +182,6 @@ async function checkBrowser(root, origin, args, stage) {
     // macOS switches apps. Keep test Chrome narrower than the 800px Runner.
     windowSize: smoke && headed ? '640,850' : undefined,
     args: [
-      // The helper rejects cmd.exe as a parent. Opt this test browser
-      // into Chrome's direct launch path without changing machine policy.
-      ...(windows ? ['--enable-features=LaunchWindowsNativeHostsDirectly'] : []),
       ...(smoke && headed ? ['--window-position=0,0'] : []),
       ...args,
       '--enable-unsafe-extension-debugging',
