@@ -113,6 +113,10 @@ jobs:
       run: |
         javac --release 17 -d "$RUNNER_TEMP/autofill-test" authpass/android/app/src/main/java/design/codeux/authpass/AutofillOutcomes.java authpass/test/autofill/AutofillOutcomesTests.java
         java -ea -cp "$RUNNER_TEMP/autofill-test" design.codeux.authpass.AutofillOutcomesTests "$RUNNER_TEMP"
+    # Reuse the APK workflow's Gradle cache on a cold start. Maven Central
+    # has rate-limited the Kotlin plugin download before tests could start.
+    - name: Cache Gradle dependencies
+      uses: gradle/actions/setup-gradle@v4
     - name: ci-install-deps
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
