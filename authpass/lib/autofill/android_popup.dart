@@ -47,6 +47,10 @@ class AndroidPopupSession {
       true;
 
   @NonNls
+  static Future<void> pickingKey(bool picking) =>
+      _channel.invokeMethod<void>('pickingKey', picking);
+
+  @NonNls
   static Future<bool> resumeDrafts(int token) async =>
       await _channel.invokeMethod<bool>('resumeDrafts', token) == true;
 
@@ -114,6 +118,10 @@ class AndroidPopupSession {
   @NonNls
   Future<Object?> _handle(MethodCall call) async {
     try {
+      if (call.method == 'cancelUnlocks' && !readOnly) {
+        _bloc.cancelPendingUnlocks();
+        return true;
+      }
       if (call.method == 'autoLock' && !readOnly && onLock != null) {
         _clear();
         await onLock!(call.arguments as int);

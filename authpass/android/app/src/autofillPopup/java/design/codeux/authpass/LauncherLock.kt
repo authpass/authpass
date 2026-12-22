@@ -19,6 +19,10 @@ internal class LauncherLock(
     private var active = false
     private var lastInput = 0L
     private var generation = 0
+    // Only the next trip to the system key-file picker belongs to this
+    // unlock. Screen off and timed expiry always reset the whole attempt.
+    var pickingKey = false
+    private var authenticating = false
     private var cover: View? = null
     private val expiry = Runnable { checkDeadline() }
     var locked = false
@@ -31,33 +35,47 @@ internal class LauncherLock(
         if (open == active) return
         active = open
         locked = false
+        authenticating = false
+        pickingKey = false
         lastInput = SystemClock.elapsedRealtime()
         checkDeadline()
     }
 
     fun foreground(value: Boolean) {
         visible = value
+        if (locked && !visible && policy().idle == 0) {
+            if (!pickingKey) lock()
+            pickingKey = false
+            return
+        }
         checkDeadline()
     }
 
     fun input() {
-        if (!visible || !active || locked) return
+        if (!visible || !active) return
         val now = SystemClock.elapsedRealtime()
-        if (now >= deadline) return lock()
+        if ((!locked || authenticating) && now >= deadline) return lock()
+        authenticating = locked
         lastInput = now
         checkDeadline()
     }
 
     fun checkDeadline() {
         handler.removeCallbacks(expiry)
-        if (!active || locked || deadline == Long.MAX_VALUE) return
+        if (!active || (locked && !authenticating) || deadline == Long.MAX_VALUE) return
         val remaining = deadline - SystemClock.elapsedRealtime()
         if (remaining <= 0) lock() else handler.postDelayed(expiry, remaining)
     }
 
     fun lock() {
-        if (!active) return
+        if (!active) {
+            // Screen off while the first vault is still being opened.
+            channel.invokeMethod("cancelUnlocks", null)
+            return
+        }
         locked = true
+        authenticating = false
+        pickingKey = false
         val token = ++generation
         handler.removeCallbacks(expiry)
         revoke()
@@ -86,8 +104,11 @@ internal class LauncherLock(
     }
 
     fun resumeDrafts(token: Int?): Boolean {
+        checkDeadline()
         if (!visible || !locked || generation != token || !active) return false
         locked = false
+        authenticating = false
+        pickingKey = false
         lastInput = SystemClock.elapsedRealtime()
         checkDeadline()
         return true

@@ -117,6 +117,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
                     enableLauncher(guard)
                     return@setMethodCallHandler result.success(true)
                 }
+                "pickingKey" -> guard.pickingKey = guard.locked && call.arguments == true
                 "resumeDrafts" -> {
                     val ok = unlocked() && guard.resumeDrafts(call.arguments as? Int)
                     if (ok) enableLauncher(guard)
@@ -125,7 +126,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
                 "open" -> {
                     guard.files(call.arguments == true)
                     if (call.arguments != true || picker != null) revoke()
-                    if (call.arguments == true) enableLauncher(guard)
+                    if (call.arguments == true) {
+                        if (unlocked()) enableLauncher(guard) else guard.lock()
+                    }
                 }
                 "invalidate" -> if (picker != null) revoke() else invalidate()
                 else -> return@setMethodCallHandler result.notImplemented()

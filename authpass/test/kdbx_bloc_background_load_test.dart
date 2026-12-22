@@ -597,6 +597,31 @@ void main() {
     return (cached: cached, remote: remote);
   }
 
+  for (final retain in [false, true]) {
+    test('lock cancels a late second vault (retain: $retain)', () async {
+      final appData = _GatedAppDataBloc();
+      bloc.dispose();
+      await newBloc(appDataBloc: appData);
+      final first = _PlainFileSource()
+        ..written = await _format.create(_credentials, 'first').save();
+      final second = _PlainFileSource(uuid: 'second')
+        ..written = await _format.create(_credentials, 'second').save();
+      await bloc.openFile(first, _credentials).last;
+      final loading = bloc.openFile(second, _credentials).toList();
+      await appData.reopenStarted.future;
+      if (retain) {
+        bloc.cancelPendingUnlocks();
+      } else {
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+      }
+      appData.gate.complete();
+      expect(await loading, isEmpty);
+      expect(bloc.openedFilesKdbx, hasLength(retain ? 1 : 0));
+      await bloc.openFile(second, _credentials).last;
+      expect(bloc.openedFilesKdbx, hasLength(retain ? 2 : 1));
+    });
+  }
+
   group('autofill app links', () {
     const link = 'androidapp://app.fixture.login';
     final alias = KdbxKey('KP2A_URL_2');

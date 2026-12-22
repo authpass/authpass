@@ -1066,6 +1066,31 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
 
   KeyFile? _keyFile;
 
+  Future<void> _pickMobileKeyFile() async {
+    final resuming = widget.verifyDraft != null;
+    if (resuming) {
+      _controller.clear();
+      await AndroidPopupSession.pickingKey(true);
+    }
+    try {
+      if (!mounted) {
+        return;
+      }
+      KeyFileInfo? selected;
+      final result = await FilePickerWritable().openFile((info, file) async {
+        selected = KeyFileInfo(fileInfo: info, bytes: await file.readAsBytes());
+        return info;
+      });
+      if (mounted) {
+        setState(() => _keyFile = result == null ? null : selected);
+      }
+    } finally {
+      if (resuming) {
+        await AndroidPopupSession.pickingKey(false);
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1170,23 +1195,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                   onPressed: () async {
                     _invalidPassword = null;
                     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-                      final fileInfo = await FilePickerWritable().openFile((
-                        fileInfo,
-                        file,
-                      ) async {
-                        final keyFile = KeyFileInfo(
-                          fileInfo: fileInfo,
-                          bytes: await file.readAsBytes(),
-                        );
-                        setState(() {
-                          //                          writeTe
-                          _keyFile = keyFile;
-                        });
-                        return fileInfo;
-                      });
-                      if (fileInfo == null) {
-                        setState(() => _keyFile = null);
-                      }
+                      await _pickMobileKeyFile();
                     } else {
                       final file = await openFile();
                       if (file != null) {
@@ -1279,6 +1288,10 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         _loadingFile = openIt.moveNext();
         setState(() {});
         final result = await _loadingFile;
+        if (result != true || !mounted) {
+          await openIt.cancel();
+          return;
+        }
         _logger.info('waited for file $result');
         final fileResult = openIt.current;
         analytics.trackTiming(

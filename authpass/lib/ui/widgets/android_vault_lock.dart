@@ -32,6 +32,7 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
     FocusManager.instance.primaryFocus?.unfocus();
     final bloc = context.read<KdbxBloc>();
     if (_token != null || bloc.preserveOnLock) {
+      bloc.cancelPendingUnlocks();
       // A save may finish during authentication. Keep the existing editor
       // and reset any partial authentication on a second screen lock.
       setState(() => _token = token);

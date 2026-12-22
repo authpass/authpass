@@ -406,6 +406,12 @@ class KdbxBloc {
   ValueStream<OpenedKdbxFiles> get openedFilesChanged => _openedFiles.stream;
 
   Future<int>? _quickUnlockCheckRunning;
+  int _unlockEpoch = 0;
+
+  /// A lock also revokes credentials submitted before the first read finishes.
+  void cancelPendingUnlocks() {
+    _unlockEpoch++;
+  }
 
   void dispose() {
     _openedFiles.close();
@@ -692,8 +698,12 @@ class KdbxBloc {
     Uint8List? keyFile,
     bool addToQuickUnlock = false,
   }) async* {
+    final epoch = _unlockEpoch;
     final attempts = _passwordAttempts(password, keyFile);
     for (final credentials in attempts) {
+      if (epoch != _unlockEpoch) {
+        return;
+      }
       var yielded = false;
       try {
         await for (final result in openFile(
@@ -723,8 +733,12 @@ class KdbxBloc {
     Credentials credentials, {
     bool addToQuickUnlock = false,
   }) async* {
+    final epoch = _unlockEpoch;
     KdbxOpenedFile? installed;
     await for (final fileContent in file.content()) {
+      if (epoch != _unlockEpoch) {
+        return;
+      }
       _logger.finer('$file got from ${fileContent.source}');
       final loadStopwatch = Stopwatch()..start();
       final wasInstalled = installed;
@@ -760,9 +774,11 @@ class KdbxBloc {
               credentials,
               fileContent,
               addToQuickUnlock,
+              epoch,
             )
           : await _refreshFromOrigin(file, wasInstalled, fileContent);
-      if (openedFile == null ||
+      if (epoch != _unlockEpoch ||
+          openedFile == null ||
           (wasInstalled != null && !_isCurrentLoad(file, openedFile))) {
         // A save can also overtake the mirror or recent-file update after
         // publication. Cancel the download before it writes the disk cache.
@@ -969,11 +985,12 @@ class KdbxBloc {
   }
 
   /// Install the first snapshot. Subsequent yields use [_refreshFromOrigin].
-  Future<KdbxOpenedFile> _openFileContent(
+  Future<KdbxOpenedFile?> _openFileContent(
     FileSource file,
     Credentials credentials,
     FileContent fileContent,
     bool addToQuickUnlock,
+    int epoch,
   ) async {
     final readArgs = KdbxReadArgs(fileContent.content, credentials);
     //    final kdbxReadFile = await compute(
@@ -993,6 +1010,10 @@ class KdbxBloc {
       throw kdbxReadFileException;
     }
     final kdbxFile = kdbxReadFile.file!;
+    if (epoch != _unlockEpoch) {
+      kdbxFile.dispose();
+      return null;
+    }
 
     // make sure kdbxFile is not already opened with another FileSource.
     final openedUuid = kdbxFile.body.rootGroup.uuid;
@@ -1013,6 +1034,10 @@ class KdbxBloc {
       name: kdbxFile.body.meta.databaseName.get(),
       defaultColor: _defaultNextColor(),
     );
+    if (epoch != _unlockEpoch) {
+      kdbxFile.dispose();
+      return null;
+    }
     clearEntryByUuidLookup();
     final kdbxOpenedFile = KdbxOpenedFile(
       fileSource: file,
@@ -1387,6 +1412,7 @@ class KdbxBloc {
     AppLocalizations loc, [
     TaskProgress? progress,
   ]) => _quickUnlockCheckRunning ??= (() async {
+    final epoch = _unlockEpoch;
     try {
       _logger.finer('Checking quick unlock.');
       final unlockFiles = await quickUnlockStorage.loadQuickUnlockFile(
@@ -1396,6 +1422,9 @@ class KdbxBloc {
       for (final file in unlockFiles.entries.where(
         (entry) => !_isOpen(entry.key),
       )) {
+        if (epoch != _unlockEpoch) {
+          return 0;
+        }
         try {
           //              progress.progressLabel = 'Loading $fileLabel';
           //              await file.key.contentPreCache();
@@ -1405,7 +1434,9 @@ class KdbxBloc {
             unlockFiles.length,
           );
           final open = StreamIterator(openFile(file.key, file.value));
-          await open.moveNext();
+          if (!await open.moveNext()) {
+            continue;
+          }
           filesOpened++;
           unawaited(
             continueLoadInBackground(
@@ -1423,6 +1454,9 @@ class KdbxBloc {
             stackTrace,
           );
         }
+      }
+      if (epoch != _unlockEpoch) {
+        return 0;
       }
       analytics.events.trackQuickUnlock(value: filesOpened);
       _openedFilesQuickUnlock.clear();
@@ -1480,6 +1514,7 @@ class KdbxBloc {
   }
 
   Future<void> closeAllFiles({required bool clearQuickUnlock}) async {
+    cancelPendingUnlocks();
     _logger.finer('Closing all files, clearing quick unlock.');
     final files = _openedFiles.value;
     clearEntryByUuidLookup();
