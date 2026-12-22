@@ -461,6 +461,37 @@ death. Require a fresh authenticated session after revocation. Check
 elapsed time and device state again immediately before returning values.
 These limits govern autofill only and are proposed defaults.
 
+#### Proposed settings and app auto-lock
+
+The minute is a starting point for a retry or a second login step. The A54
+tests establish that reuse works within that interval. They do not measure
+how much time people need. The prototype shares one constant for several
+deadlines. Separate those deadlines before exposing settings.
+
+| Proposed Android setting | Default | When the clock starts |
+| --- | --- | --- |
+| Lock AuthPass after inactivity ([#14](https://github.com/authpass/authpass/issues/14)) | 5 minutes | Last deliberate interaction in the main app, including time away |
+| Reuse for autofill | 1 minute | When AuthPass goes into the background or the fallback returns its first fill |
+
+Offer immediate lock and an option to disable reuse. Use the earlier of
+the applicable deadlines. For example, with 15 seconds left before the
+app locks, a one-minute preference gives the launcher at most 15 seconds
+of reuse. A cold picker has its own authentication time and can never
+unlock the main app. Focus, searches and further fills extend neither
+deadline. Keep the menu lifetime and the time to enter a password
+independent of these preferences.
+
+On screen off or manual lock, cancel pending selections, revoke both
+sources of autofill access and hide sensitive UI immediately. Check
+[elapsed time](https://developer.android.com/reference/android/os/SystemClock#elapsedRealtime())
+before showing content on resume and before returning credentials. A
+delayed timer must never extend access. Keep biometric Quick Unlock
+available for fresh authentication. Before wiring a timer to
+`closeAllFiles(clearQuickUnlock: false)`, handle unsaved edits and
+in-flight saves so an automatic lock cannot silently discard work.
+
+#### Selection validity and fallback
+
 Advance the generation synchronously when closing or locking files,
 before awaiting storage work. Invalidate affected rows on edit, reload,
 merge or deletion. Observe `openedFilesChanged` and `dirtyObjectsChanged`
