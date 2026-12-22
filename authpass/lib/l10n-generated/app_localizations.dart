@@ -523,7 +523,7 @@ abstract class AppLocalizations {
   /// macOS native host folder picker instructions
   ///
   /// In en, this message translates to:
-  /// **'Install the extension in your test profile. Register the helper in demo-profile/NativeMessagingHosts, then pair Chrome.'**
+  /// **'Install the extension, register the helper for Google Chrome or the test profile, then pair Chrome. Use the test profile for the sample page.'**
   String get chromeMacHelper;
 
   /// Desktop preference that opens Chrome autofill settings

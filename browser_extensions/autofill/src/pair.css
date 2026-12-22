@@ -33,11 +33,24 @@ button:disabled { opacity: .65; cursor: wait }
 .actions:has(:is(#pair, a):not([hidden])) #retry { background: transparent; color: #444c99 }
 #retry:hover { text-decoration: underline }
 ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; list-style: none; padding: 0; margin: 30px 0 0 }
-li { color: #515875; font-size: 15px; counter-increment: step }
-li::before { content: counter(step); float: left; text-align: center; width: 24px; line-height: 24px;
+ol li { color: #515875; font-size: 15px; counter-increment: step }
+ol li::before { content: counter(step); float: left; text-align: center; width: 24px; line-height: 24px;
   color: #474fa7; background: #edefff; border-radius: 50%; font-weight: 650; margin-right: 9px }
 li b { display: block; font-size: 16px; color: #202441; margin-bottom: 8px }
 kbd { font: 600 14px system-ui; white-space: nowrap }
+.sites { border-top: 1px solid #dfe2f0 }
+.sites p { max-width: 76ch }
+#add-site { margin: 20px 0 12px }
+#add-site label { font-size: 14px; font-weight: 600 }
+#add-site .actions { margin-top: 5px }
+#site { padding: 11px 14px; font: inherit; color: inherit; min-width: 0; width: min(100%, 360px);
+  border: 1px solid #949ab5; border-radius: 10px }
+#site-status { color: #434a9f }
+#sites { list-style: none; padding: 0 }
+#sites li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere;
+  justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #e6e8fa }
+#sites button { padding: 8px 12px; background: #edefff; color: #434a9f }
+#sites button:hover { background: #dfe2f0 }
 footer { margin-top: 18px; font-size: 14px; color: #464d85 }
 details { padding: 6px 12px; display: inline-block; vertical-align: top }
 details[open] { display: block }

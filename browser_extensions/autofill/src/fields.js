@@ -19,9 +19,23 @@ function inspectLogin() {
     !field.closest('[inert]') && field.offsetWidth && field.offsetHeight &&
     field.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 
-  const inputs = [...document.querySelectorAll('input')].filter(usable);
+  // Classify each form separately. A newsletter, sign-up or verification
+  // widget elsewhere on the page must not become part of this login.
+  const groups = new Map();
+  for (const field of document.querySelectorAll('input')) {
+    if (!usable(field)) continue;
+    if (!groups.has(field.form)) groups.set(field.form, []);
+    groups.get(field.form).push(field);
+  }
   const token = (field, name) => field.autocomplete.toLowerCase().split(/\s+/).includes(name);
-  if (inputs.some(f => token(f, 'new-password') || token(f, 'one-time-code'))) return false;
+  const candidates = [...groups.values()].filter(group =>
+    !group.some(f => token(f, 'new-password') || token(f, 'one-time-code')) &&
+    group.some(f => f.type === 'password' ||
+      (['email', 'text', 'tel'].includes(f.type) && token(f, 'username'))));
+  // Keep the toolbar and the field button consistent. Do not guess which
+  // of two sign-in forms to fill. Email on its own can be a subscription.
+  if (candidates.length !== 1) return false;
+  const [inputs] = candidates;
   const passwords = inputs.filter(f => f.type === 'password');
   const users = inputs.filter(f => ['email', 'text', 'tel'].includes(f.type) &&
     (token(f, 'username') || token(f, 'email')));
@@ -37,15 +51,13 @@ function inspectLogin() {
   }
   let [username] = users;
   if (!username && password?.form) {
-    const candidates = inputs.filter(field => field.form === password.form &&
-      ['text', 'email', 'tel'].includes(field.type));
-    if (candidates.some(usernameHint)) {
-      if (candidates.length !== 1) return false;
-      [username] = candidates;
+    const identifiers = inputs.filter(field => ['text', 'email', 'tel'].includes(field.type));
+    if (identifiers.some(usernameHint)) {
+      if (identifiers.length !== 1) return false;
+      [username] = identifiers;
     }
   }
   if (username?.value || password?.value) return false;
-  if (username && password && username.form !== password.form) return false;
   const form = (password ?? username).form;
   const step = password ? username ? 'both' : 'password' : 'username';
 

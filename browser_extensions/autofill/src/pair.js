@@ -122,3 +122,58 @@ chrome.commands.getAll().then(commands => {
   }
 });
 void restore();
+
+const siteList = document.querySelector('#sites');
+const siteInput = document.querySelector('#site');
+const siteStatus = document.querySelector('#site-status');
+const siteForm = document.querySelector('#add-site');
+
+async function showSites() {
+  const sites = await fieldSites();
+  siteList.replaceChildren(...sites.map(pattern => {
+    const item = document.createElement('li');
+    const host = new URL(pattern).hostname;
+    const remove = document.createElement('button');
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + host);
+    remove.onclick = () => changeSite(pattern, false);
+    item.append(host, remove);
+    return item;
+  }));
+}
+
+async function changeSite(pattern, add) {
+  siteStatus.textContent = '';
+  const access = { origins: [pattern] };
+  try {
+    // Request directly from the submit gesture, before any async work.
+    if (add && !await chrome.permissions.request(access)) {
+      siteStatus.textContent = 'Site access was not granted.';
+      return;
+    }
+    if (!add) await chrome.permissions.remove(access);
+    if (!await chrome.runtime.sendMessage('sync-fields')) throw Error();
+    const granted = (await fieldSites()).includes(pattern);
+    if (granted !== add) throw Error();
+    siteInput.value = '';
+    siteStatus.textContent = add ? 'Site added. Reload its sign-in page to see the button.'
+      : 'Site removed. You can still use the toolbar.';
+  } catch {
+    siteStatus.textContent = 'Could not update the button. Check site access in Chrome and try again.';
+  } finally {
+    await showSites();
+  }
+}
+
+siteForm.onsubmit = event => {
+  event.preventDefault();
+  const pattern = fieldPattern(siteInput.value);
+  if (!pattern) {
+    siteStatus.textContent = 'Enter a single HTTPS hostname without a port, path or wildcard.';
+    return;
+  }
+  void changeSite(pattern, true);
+};
+chrome.permissions.onRemoved.addListener(showSites);
+chrome.permissions.onAdded.addListener(showSites);
+void showSites();

@@ -1,9 +1,16 @@
 // The page can see and imitate this control. It contains no account data
 // and can only ask the separate AuthPass window to show the chooser.
-if (window === top && window.origin === DEMO_ORIGIN) {
+if (window === top && !chrome.extension.inIncognitoContext &&
+    eligibleOrigin(location.href) === window.origin &&
+    (window.origin === DEMO_ORIGIN || fieldPattern(window.origin))) {
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = 'AuthPass';
+  // Keep the offer in tab order without shifting the site's form.elements.
+  button.setAttribute('form', '');
+  const label = document.createTextNode('AuthPass');
+  button.append(label);
   button.setAttribute('aria-label', 'Choose a login in AuthPass');
   button.title = 'Choose a login in AuthPass';
   button.style.cssText = `
@@ -25,6 +32,9 @@ if (window === top && window.origin === DEMO_ORIGIN) {
   function hide() {
     // Removing a focused button synchronously fires another focusout.
     if (!field) return;
+    // Inserting the button can itself change a :last-child rule or make
+    // the site remove it. Never reinsert in response to that removal.
+    changes.disconnect();
     field = undefined;
     button.remove();
   }
@@ -46,24 +56,30 @@ if (window === top && window.origin === DEMO_ORIGIN) {
   function position() {
     if (!field) return;
     const rect = field.getBoundingClientRect();
-    if (rect.width < 180 || rect.height < 32) return hide();
-    button.style.left = rect.right - 7 + 'px';
+    const compact = window.origin !== DEMO_ORIGIN || rect.width < 230;
+    if (rect.width < 120 || rect.height < 28) return hide();
+    // Leave room for password visibility controls on unfamiliar layouts.
+    label.data = compact ? '' : 'AuthPass';
+    button.style.padding = compact ? '4px' : '5px 9px';
+    button.style.left = rect.right - (compact && field.type === 'password' ? 40 : 7) + 'px';
     button.style.top = rect.top + rect.height / 2 + 'px';
   }
   function offer(target) {
-    if (busy || target === button) return;
-    hide();
-    if (!(target instanceof HTMLInputElement)) return;
+    if (busy || signal.aborted || target === button) return;
+    if (!(target instanceof HTMLInputElement)) return hide();
     const login = inspectLogin();
-    if (!login || (target !== login.username && target !== login.password)) return;
+    if (!login || (target !== login.username && target !== login.password)) return hide();
+    if (field === target && button.isConnected) return position();
+    hide();
     field = target;
+    position();
+    if (!field) return;
     // Keep Tab order and avoid nesting a second control inside a label.
     (field.closest('label') ?? field).after(button);
-    position();
   }
 
   function request(target) {
-    if (busy) return false;
+    if (busy || signal.aborted) return false;
     dismiss();
     const login = inspectLogin();
     if (!login || (target && target !== login.username && target !== login.password)) return false;
@@ -82,27 +98,61 @@ if (window === top && window.origin === DEMO_ORIGIN) {
   });
   button.addEventListener('focus', () => { button.style.outline = '2px solid #525abb'; });
   button.addEventListener('blur', () => { button.style.outline = ''; });
-  document.addEventListener('focusin', event => offer(event.target), true);
+  // A framework may finish mounting a form after auto-focusing its first
+  // input. Only watch while an empty field has focus. Escape stops the
+  // observer too, so background rendering cannot reopen a dismissed offer.
+  const changes = new MutationObserver(() => {
+    if (field && !button.isConnected) return hide();
+    if (document.activeElement instanceof HTMLInputElement) offer(document.activeElement);
+  });
+  function focus(target) {
+    changes.disconnect();
+    if (target instanceof HTMLInputElement && ['text', 'email', 'tel', 'password'].includes(target.type) &&
+        !target.value && !busy) {
+      changes.observe(document, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['autocomplete', 'disabled', 'readonly', 'type', 'name', 'hidden', 'form', 'method', 'action'],
+      });
+    }
+    offer(target);
+  }
+  const capture = { capture: true, signal };
+  document.addEventListener('focusin', event => focus(event.target), capture);
   document.addEventListener('focusout', event => {
+    changes.disconnect();
     if (event.relatedTarget !== button) hide();
-  }, true);
+  }, capture);
   document.addEventListener('click', event => {
     if (!field && event.target instanceof HTMLInputElement &&
-        event.target === document.activeElement) offer(event.target);
-  }, true);
+        event.target === document.activeElement) focus(event.target);
+  }, capture);
   document.addEventListener('input', event => {
     const target = event.target;
     if (target === document.activeElement && target instanceof HTMLInputElement && !target.value) {
-      offer(target);
+      focus(target);
     } else {
+      changes.disconnect();
       hide();
     }
-  }, true);
+  }, capture);
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && field) dismiss();
-  }, true);
-  addEventListener('resize', position);
-  addEventListener('scroll', position, true);
-  addEventListener('pagehide', hide);
-  offer(document.activeElement);
+    if (event.key === 'Escape' && field) {
+      changes.disconnect();
+      dismiss();
+    }
+  }, capture);
+  addEventListener('resize', position, { signal });
+  addEventListener('scroll', position, capture);
+  addEventListener('pagehide', () => {
+    changes.disconnect();
+    hide();
+  }, { signal });
+  chrome.runtime.onMessage.addListener(message => {
+    if (message.removed?.includes(window.origin + '/*')) {
+      lifetime.abort();
+      changes.disconnect();
+      hide();
+    }
+  });
+  focus(document.activeElement);
 }

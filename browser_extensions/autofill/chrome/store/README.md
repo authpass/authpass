@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-**AuthPass – Password Manager Beta** · English · Privacy & Security
+**AuthPass – KeePass Autofill (Beta)** · English · Privacy & Security
 
 Use the title and short description from [the manifest](../manifest.json).
 Use the [128 px store icon](../../src/icon128.png) and the screenshots of
@@ -8,23 +8,21 @@ Use the [128 px store icon](../../src/icon128.png) and the screenshots of
 
 ## Detailed description
 
-Try filling logins in Chrome with the AuthPass desktop beta. You need
-the private test kit for Apple Silicon with macOS 15 or later and Touch ID
-or a paired Apple Watch, or Windows 11 x64 with Windows Hello. The sample
-launcher requires Node.js 22 or later and OpenSSL.
+Use your KeePass logins in Chrome without copying and pasting passwords.
 
-Use the supplied sample files and local sign-in page for this test. Pair
-Chrome by comparing the codes in both windows. Choose which open databases
-Chrome can use. Lock access or disconnect at any time in AuthPass.
+Click AuthPass in the Chrome toolbar and choose a login in the desktop
+app. AuthPass shows you which site is asking, then fills in your
+username and password. You decide when to sign in.
 
-Click AuthPass in an empty field on the sample page or use the toolbar
-button. Check the destination and choose a login in AuthPass. The
-extension fills the requested fields without saving or submitting the form.
+Two accounts on the same site? Pick the right one each time. You can
+also keep work and personal logins separate by choosing which databases
+your paired Chrome profile can use.
 
-Other HTTPS sites require a separate opt-in in AuthPass each session.
-Use the toolbar or Shift-Command-Y on Mac or Ctrl-Shift-Y on Windows
-to request a fill on a compatible page. Keep this option off for the
-sample test.
+Your KeePass files stay where they are. There’s no need to import them
+into Chrome or sign up for another service.
+
+This private beta requires the AuthPass desktop beta for Mac or Windows.
+Please use the supplied sample accounts and test browser profile.
 
 ## Privacy practices
 
@@ -35,9 +33,10 @@ the user chooses an account in the paired AuthPass app.
 | --- | --- |
 | `nativeMessaging` | Connect to the local AuthPass app to pair, verify connection status and request the approved fields. |
 | `activeTab` | Temporarily access the current tab when the user invokes the toolbar action or shortcut. |
-| `scripting` | Check and fill the sign-in form in that top-level document after the user invokes the action. |
+| `scripting` | Check and fill the current top-level sign-in form on request and register the field button on hosts the user adds. |
 | `webNavigation` | Identify the active top-level document and cancel an outstanding fill if it navigates. The extension does not record browsing history. |
 | `https://login.example.com/*` | Offer the field button and fill the approved login on the local sample page. The client also checks the exact origin including port 8443. |
+| Optional `https://*/*` | Request access to one exact HTTPS host when the user adds it. Show the login button on that host's standard HTTPS port. The toolbar also works without saving a host grant. |
 | Remote code | None. The extension ships all executable code in its package. |
 
 Use [the privacy notice](PRIVACY.md) for the disclosure review. The client
@@ -51,8 +50,8 @@ Verify the dashboard definitions and certifications for this exact build.
    Start `node sample.mjs` and install the review item in the dedicated
    Chrome profile instead of loading the unpacked copy. Open the supplied
    `personal.kdbx` with `sample-personal` in AuthPass. Choose **Preferences →
-   Chrome autofill → Register helper**. On Mac select the profile’s
-   `demo-profile/NativeMessagingHosts` folder. On Windows use an isolated
+   Chrome autofill → Register helper**. On Mac choose **Test profile** and select
+   the `demo-profile/NativeMessagingHosts` folder. On Windows use an isolated
    test user because registration applies to all of that user's profiles.
 2. Open the extension options. Choose **Pair Chrome** in AuthPass and
    **Compare codes** in Chrome. If the codes agree, select Personal and
