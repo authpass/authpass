@@ -30,11 +30,13 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
    Touch ID or Apple Watch. Then click **Open sample sign-in** in Chrome.
    If neither is configured, the demo asks for each selected sample database's
    password (`sample-personal` and `sample-work`). Never enter a real password.
-3. Focus an empty username or password field. Click **AuthPass** at its
+3. Press **⇧⌘Y** (Shift-Command-Y) on the sample page to open the AuthPass
+   chooser. Or focus an empty username or password field. Click **AuthPass** at its
    right edge or move to the button with Tab and press Enter. Escape hides
    the button and returns focus to the field. Typing hides the button and
    clearing the field brings it back. **AuthPass Demo** in Chrome's
-   Extensions menu still works.
+   Extensions menu still works. If the shortcut is taken, open
+   `chrome://extensions/shortcuts` and assign a free key to AuthPass Demo.
 4. In AuthPass, check the destination and choose a login. Personal contains
    **personal** and an unrelated entry that never matches. Work contains
    **work** and **shared**. The latter requires **Fill once** because it
@@ -42,6 +44,9 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 5. Check the filled fields. The extension never submits. The page blocks
    submissions as well. Reload to try another account, or follow the
    username-only and password-only links and make a fresh choice on each.
+   Try **Dynamic sign-in** and leave the chooser open for a few seconds.
+   The username has no autocomplete marker and the page updates every second.
+   Both fields should still fill when you choose an account.
 6. Try **Disconnect Chrome** while the chooser is open. This cancels the
    request and revokes access. To change the selection, go back to the
    pairing page in Chrome, reload it and start again from AuthPass.
@@ -116,7 +121,10 @@ events. For a related account, the checks wait for the rendered **Fill once**
 button, verify that Chrome has no reply and the fields are still empty,
 then exercise approval and cancellation in separate requests.
 The headed run also exercises showing and hiding the chooser.
-The manual path above covers clicking the Chrome menu itself.
+The tests check the shortcut that Chrome assigned with `commands.getAll()`.
+The [action command](https://developer.chrome.com/docs/extensions/reference/api/commands#action_commands)
+invokes the toolbar action without a page key listener. The manual path
+above covers the actual keystroke and clicking the Chrome menu.
 
 ## Pairing and database scope
 
@@ -180,14 +188,20 @@ Only one demo Runner can own the listener at a time.
   The page can see or imitate it. A trusted click (including a browser
   automation click) can request the chooser, so the worker rate-limits
   requests. The person still chooses an account in the AuthPass window.
-  Button positioning is designed for the static fixture.
+  Button positioning is designed for the sample layout.
 - The extension checks Chrome's top-level origin, document ID, lifecycle
   and active tab. It holds the original fields and submission controls
-  across the choice. Navigation, hiding the page, editing a field, any
-  observed DOM mutation, a disconnect or a 90-second timeout cancels it.
-  That mutation rule is deliberately strict for this static fixture.
-- For an explicit username or email and a single password input, only
-  the requested fields of one chosen entry cross the socket. The demo
+  across the choice. It checks them again after DOM updates and immediately
+  before writing. Unrelated updates can continue. Detaching a bound element,
+  editing a bound input, changing the destination, hiding the page,
+  navigation, a disconnect or a 90-second timeout cancels the request.
+- Prefer explicit username and email autocomplete tokens. Following
+  [S11](../s11/README.md), infer a username only alongside a password in
+  the same form. The only usable text, email or telephone field must be
+  an email input or a text input with a login-like name or ID, such as
+  `user_login`. A conflicting autocomplete purpose rules out inference.
+  A username-only page still needs an explicit token.
+- Only the requested fields of one chosen entry cross the socket. The demo
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
   account list, clipboard, saving, submission or multi-page approval.

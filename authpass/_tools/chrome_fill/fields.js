@@ -1,5 +1,16 @@
 // Inspection runs locally in the isolated world. No connection or lookup
-// until a toolbar action or a click on the generic field button.
+// until a toolbar action, shortcut or click on the generic field button.
+function usernameHint(field) {
+  // Only infer a missing marker. Don't reinterpret an address, code or
+  // other explicitly classified input as a username.
+  const purpose = field.getAttribute('autocomplete')?.trim().toLowerCase();
+  if (purpose && purpose !== 'on' && purpose !== 'off') return false;
+  if (field.type === 'email') return true;
+  const login = /^(?:user(?:name|id|login|email)?|login(?:name|id|email)?|email(?:address)?)$/i;
+  return field.type === 'text' && [field.name, field.id].some(value =>
+    login.test(value.replace(/[-_.\[\]]/g, '')));
+}
+
 function inspectLogin() {
   if (window !== top || window.origin !== DEMO_ORIGIN ||
       document.hidden || document.prerendering) return false;
@@ -16,7 +27,15 @@ function inspectLogin() {
     (token(f, 'username') || token(f, 'email')));
   if (passwords.length > 1 || users.length > 1 || !(passwords.length || users.length)) return false;
   const [password] = passwords;
-  const [username] = users;
+  let [username] = users;
+  if (!username && password?.form) {
+    const candidates = inputs.filter(field => field.form === password.form &&
+      ['text', 'email', 'tel'].includes(field.type));
+    if (candidates.some(usernameHint)) {
+      if (candidates.length !== 1) return false;
+      [username] = candidates;
+    }
+  }
   if (username?.value || password?.value) return false;
   if (username && password && username.form !== password.form) return false;
   const form = (password ?? username).form;
@@ -44,44 +63,80 @@ function inspectLogin() {
   } catch {
     return false;
   }
-  return { username, password, form, step, url, routes, original, usable };
+  return { username, password, form, step, url, original };
+}
+
+// Preserve the original binding even if a page reverts changes before the
+// observer runs. A matching final snapshot alone cannot detect those edits.
+function watchLogin({ username, password, form, url, original }) {
+  const bound = [username, password, form, ...original.map(r => r.button)].filter(Boolean);
+  const containsBound = parent => bound.some(node => Node.prototype.contains.call(parent, node));
+  const sensitive = new Set([
+    'id', 'name', 'type', 'autocomplete', 'value', 'readonly', 'disabled', 'hidden', 'inert',
+    'form', 'method', 'action', 'enctype', 'target', 'formmethod', 'formaction', 'formenctype',
+    'formtarget',
+  ]);
+  function invalidates(record) {
+    const { target, attributeName } = record;
+    if (record.type === 'attributes') {
+      if (target instanceof HTMLBaseElement) return true;
+      if (bound.includes(target) && sensitive.has(attributeName)) return true;
+      return ['inert', 'hidden', 'disabled'].includes(attributeName) && containsBound(target);
+    }
+    if ([...record.removedNodes].some(containsBound)) return true;
+    // A temporary base URL can change every relative form destination.
+    for (const node of [...record.addedNodes, ...record.removedNodes]) {
+      if (node instanceof HTMLBaseElement ||
+          (node instanceof Element && Element.prototype.querySelector.call(node, 'base'))) return true;
+    }
+    return false;
+  }
+  return records => {
+    if (records.some(invalidates)) return false;
+    const current = inspectLogin();
+    return current && current.url === url && current.form === form &&
+      current.username === username && current.password === password &&
+      current.original.length === original.length &&
+      current.original.every(({ button, method, url }, i) =>
+        button === original[i].button && method === original[i].method && url === original[i].url);
+  };
 }
 
 function bindLogin(login, fromField, onEnd) {
-  const { username, password, form, step, url, routes, original, usable } = login;
+  const { username, password, step } = login;
+  const fields = [username, password].filter(Boolean);
+  const stillBound = watchLogin(login);
   const port = chrome.runtime.connect({ name: fromField ? 'field:' + step : step });
   let active = true;
-  const observer = new MutationObserver(cancel);
+  const observer = new MutationObserver(records => {
+    if (!stillBound(records)) cancel();
+  });
+  function edited(event) {
+    if (fields.includes(event.target)) cancel();
+  }
   function cancel() {
     if (!active) return;
     active = false;
     observer.disconnect();
     removeEventListener('pagehide', cancel, true);
     removeEventListener('visibilitychange', cancel, true);
-    removeEventListener('input', cancel, true);
+    removeEventListener('input', edited, true);
     port.disconnect();
     onEnd();
   }
   port.onDisconnect.addListener(cancel);
-  // A deliberately conservative rule for the static fixture. Even a temporary
-  // detach, route edit or replacement that gets undone invalidates the prompt.
   observer.observe(document, { subtree: true, childList: true, attributes: true });
-  for (const event of ['pagehide', 'visibilitychange', 'input']) {
-    addEventListener(event, cancel, true);
-  }
+  addEventListener('pagehide', cancel, true);
+  addEventListener('visibilitychange', cancel, true);
+  addEventListener('input', edited, true);
   port.onMessage.addListener(answer => {
     if (!active) return;
     try {
-      const current = routes();
-      const fields = [username, password].filter(Boolean);
-      if (document.hidden || location.href !== url || observer.takeRecords().length ||
-          fields.some(f => !usable(f) || f.form !== form || f.value !== '') ||
-          current.length !== original.length || current.some(({ button, method, url }, i) =>
-            button !== original[i].button || method !== original[i].method || url !== original[i].url) ||
+      if (!stillBound(observer.takeRecords()) ||
           Boolean(username) !== (typeof answer.username === 'string') ||
           Boolean(password) !== (typeof answer.password === 'string')) return;
       // Set both before dispatching any page code. Never submit.
-      removeEventListener('input', cancel, true);
+      removeEventListener('input', edited, true);
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
       if (username) set.call(username, answer.username);
       if (password) set.call(password, answer.password);
