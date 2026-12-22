@@ -456,11 +456,17 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (entry.isRemovedByMerge) {
       return;
     }
-    final events = context.read<Analytics>().events;
+    final analytics = context.read<Analytics>();
+    final events = analytics.events;
     if (widget.isAutofillSelector && type == EntrySelectionType.activeOpen) {
       final request = _autofillRequest;
       if (request != null &&
-          await request.fill(context, entry, context.read<CommonFields>())) {
+          await request.fill(
+            context,
+            entry,
+            context.read<CommonFields>(),
+            analytics.trackAutofillOutcome,
+          )) {
         events.trackAutofillSelect();
       }
       return;

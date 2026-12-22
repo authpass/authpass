@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show File, PathNotFoundException;
 
 import 'package:analytics_event/analytics_event.dart';
+import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/env/_base.dart';
@@ -106,10 +107,6 @@ class AnalyticsPreference {
     }
   }
 }
-
-/// Fixed wire names shared with the iOS provider. A submission only means
-/// AuthPass handed a credential to the OS.
-enum AutofillOutcome { submitted, cancelled, unavailable, noMatch, failed }
 
 typedef AutofillCollector =
     Future<Map<String, Object?>?> Function(bool enabled);
@@ -344,10 +341,15 @@ class Analytics {
       if (client == null || !identical(client, _client)) {
         return;
       }
-      for (final outcome in AutofillOutcome.values) {
-        final count = totals?[outcome.name];
+      final names = [
+        for (final outcome in AutofillOutcome.values) ...[outcome.name],
+        // iOS also reports a picker with no matching entries.
+        if (collect != null) ...['noMatch'],
+      ];
+      for (final name in names) {
+        final count = totals?[name];
         if (count is int && count > 0 && count <= 255) {
-          _send('autofill', 'handoff', outcome.name, count);
+          _send('autofill', 'handoff', name, count);
         }
       }
     } catch (_) {

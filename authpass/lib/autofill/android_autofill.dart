@@ -1,4 +1,3 @@
-import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/utils/format_utils.dart';
@@ -8,8 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+/// A submission indicates a handoff to Android. The destination does not
+/// tell AuthPass whether the login succeeded.
+enum AutofillOutcome { submitted, cancelled, unavailable, failed }
 
 /// One private AutofillActivity owns both this request and the result channel.
 /// A route name or a resource package from a view cannot establish identity.
@@ -149,13 +151,13 @@ class AndroidAutofillRequest {
     BuildContext context,
     KdbxEntry entry,
     CommonFields fields,
+    ValueChanged<AutofillOutcome> onOutcome,
   ) async {
     if (_busyOrSent || entry.isRemovedByMerge) {
       return false;
     }
     _busyOrSent = true;
     var sent = false;
-    final analytics = context.read<Analytics>();
     var outcome = AutofillOutcome.unavailable;
     try {
       final urls = entry.autofillUrls.toList();
@@ -184,9 +186,7 @@ class AndroidAutofillRequest {
       rethrow;
     } finally {
       _busyOrSent = sent;
-      analytics.trackAutofillOutcome(
-        sent ? AutofillOutcome.submitted : outcome,
-      );
+      onOutcome(sent ? AutofillOutcome.submitted : outcome);
     }
   }
 
