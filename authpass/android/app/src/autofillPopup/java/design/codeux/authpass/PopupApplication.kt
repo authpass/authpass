@@ -65,6 +65,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     internal var selection = WeakReference<Activity>(null)
     internal var unlock: UnlockOffer? = null
         private set
+    private var menuExpiry: MenuExpiry? = null
     private val expire = Runnable { invalidate() }
     // Independent of the menu timeout, even when there are no more requests.
     private val release = Runnable { revoke() }
@@ -160,6 +161,10 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         if (!open || picker != null) return
         if (!available()) return revoke()
         deadline = policy.reuseDeadline(SystemClock.elapsedRealtime(), guard.deadline)
+        if (menuExpiry?.shorten(deadline) == true) {
+            handler.removeCallbacks(expire)
+            handler.postDelayed(expire, deadline - SystemClock.elapsedRealtime())
+        }
     }
 
     override fun detach(engine: FlutterEngine) {
@@ -246,6 +251,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         sequence++
         pendingGrant = null
         menu = null
+        menuExpiry = null
         unlock = null
         handler.removeCallbacks(expire)
         selection.get()?.finish()
@@ -262,12 +268,16 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         }
     }
 
-    internal fun valid(id: Int) = sequence == id && available()
+    internal fun valid(id: Int) = sequence == id && available() &&
+        SystemClock.elapsedRealtime() < (menuExpiry?.expires ?: 0L)
 
     internal fun begin(): Int {
         invalidate()
         if (available()) {
-            handler.postDelayed(expire, minOf(WINDOW_MS, deadline - SystemClock.elapsedRealtime()))
+            val now = SystemClock.elapsedRealtime()
+            val expiry = MenuExpiry(minOf(now + WINDOW_MS, deadline))
+            menuExpiry = expiry
+            handler.postDelayed(expire, expiry.expires - now)
         }
         return sequence
     }
@@ -277,6 +287,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         // A timed-out lookup can still reply. Discard its Dart handles.
         channel?.invokeMethod("cancel", mapOf("id" to id))
         releasePicker()
+        menuExpiry = null
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, WINDOW_MS)
         return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS).also { unlock = it }

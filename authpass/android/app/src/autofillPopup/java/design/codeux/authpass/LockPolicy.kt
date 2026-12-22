@@ -25,3 +25,16 @@ internal data class LockPolicy(val idle: Int = 300, val reuse: Int = 60) {
     // A cold picker has no activity once the fill result has been delivered.
     fun pickerDeadline(now: Long) = reuseDeadline(now, idleDeadline(now, visible = false))
 }
+
+// A request can begin before onStop gives the launcher a reuse deadline.
+// Later foreground transitions must never extend an existing menu.
+internal class MenuExpiry(limit: Long) {
+    var expires = limit
+        private set
+
+    fun shorten(deadline: Long): Boolean {
+        if (deadline >= expires) return false
+        expires = deadline
+        return true
+    }
+}

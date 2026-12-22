@@ -37,4 +37,14 @@ class LockPolicyTest {
         assertEquals(20L, LockPolicy(reuse = 0).pickerDeadline(20))
         assertEquals(60020L, LockPolicy(60, 300).pickerDeadline(20))
     }
+
+    @Test
+    fun fastSwitchShortensAnExistingMenuWithoutExtendingItOnReturn() {
+        val menu = MenuExpiry(60000)
+        val policy = LockPolicy(-1, 30)
+        assertEquals(true, menu.shorten(policy.reuseDeadline(200, Long.MAX_VALUE)))
+        assertEquals(30200L, menu.expires)
+        assertEquals(false, menu.shorten(policy.reuseDeadline(5000, Long.MAX_VALUE)))
+        assertEquals(30200L, menu.expires)
+    }
 }
