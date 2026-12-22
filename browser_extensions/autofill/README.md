@@ -21,35 +21,38 @@ node browser_extensions/autofill/chrome/package.mjs "$out/release"
 node browser_extensions/autofill/chrome/check_store.mjs "$chrome" "$out"
 ```
 
-The last check needs the Chrome executable in `chrome`. It loads a fresh
-copy of the upload ZIP in a temporary profile with no native registration.
-It checks the missing-app flow at three widths. For local autofill, follow
+The last check needs the Chrome executable in `chrome`. It verifies the
+interactive build's ID in Chrome and loads the extracted upload ZIP in
+a temporary profile with no native registration. It checks the missing-app
+flow at three widths. For local autofill, follow
 the [signed sample setup](../../authpass/_tools/chrome_fill/README.md#install-the-demo).
-Only the companion build produces an unpacked directory with the matching
-development identity. Loading `src/` or unzipping the store package by hand
-won't pair with that build.
+Use the companion build's unpacked directory. The store ZIP omits the
+manifest key because Google supplies the identity when signing the package.
+Extracting it by hand produces an unrelated ID. The ZIP writer uses a
+seekable file so each stored entry has its size in the local header.
 
 The ZIP contains only the allowlisted client files with a root manifest.
 Run `bash browser_extensions/autofill/icons.sh` with librsvg after changing
 the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
 
-## First registration
+## Registered identity
 
-1. Upload `authpass-autofill-chrome-0.3.0.zip` to a new **draft** in the
-   [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole).
-   Stop before submitting for review. The upload omits the development key.
-2. Record the assigned item ID and [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
-   Replace the local `key` in [manifest.json](chrome/manifest.json) with the
-   public key body only. Update the expected ID in [the packaging test](chrome/extension_test.mjs)
-   and the companion guide in the same PR. The current unpacked ID is
-   `gbcoinhcbgjejclfmmoacjciahhbhbcc`. It is not a reserved store ID.
-3. Rebuild the signed companion. Its launcher, Dart bridge and registration
-   must all pin the assigned ID. Smoke builds retain a separate random ID.
-   Use a fresh preview profile, or disconnect and remove the old helper
-   registration with the old app first. Pair again with the new identity.
-4. Verify the [submission checklist](chrome/store/README.md#before-submission).
-   The planned initial distribution is unlisted. Anyone with the URL can
-   install an unlisted item. Use private distribution for restricted tests.
+Use the existing [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
+item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. The initial
+0.3.0 upload is an unpublished draft. The [manifest](chrome/manifest.json)
+contains its [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
+The [build](chrome/extension_key.mjs) verifies that the key yields the
+registered ID before emitting the origin compiled into the native launcher
+and Dart bridge. The signed companion uses the same key to register exactly
+one allowed origin. Each build with simulated authentication gets a fresh,
+unrelated ID. The public ID alone cannot authenticate a browser profile.
+
+For an older development install, disconnect and remove its registration
+using the old app first, or start with a fresh preview profile. Rebuild
+the app, reset any stale pairing and approve the new synthetic databases.
+See the [submission checklist](chrome/store/README.md#before-submission)
+before requesting review. The planned initial distribution is unlisted.
+Anyone with the URL can install an unlisted item.
 
 ## Release cycle
 

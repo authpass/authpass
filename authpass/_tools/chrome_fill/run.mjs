@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { withChrome } from '../s11/chrome.mjs';
 import { check } from './check.mjs';
 import { checkDirectLaunch } from './check_bridge.mjs';
-import { extensionId } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
+import { extensionId, storeId } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 
 const [chrome, build, mode] = process.argv.slice(2);
 assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--smoke-restart', '--reject-parent'].includes(mode),
@@ -23,6 +23,7 @@ assert.equal(bundle, 'design.codeux.authpass.s1.chooser' + (smoke ? '.smoke' : '
   'Build a separate --smoke bundle for automated tests only');
 const key = await readFile(join(contents, 'Resources/extension.der'));
 const id = extensionId(key);
+assert.equal(id === storeId, !smoke, 'Rebuild the companion with the correct Chrome extension identity');
 // Exercise actual process restarts with a single disposable smoke profile.
 const phase = mode === '--smoke-restart' ? process.env.DEMO_PHASE : undefined;
 if (mode === '--smoke-restart' && !phase) {
@@ -137,6 +138,9 @@ async function automate(origin, args) {
     execFileSync(resolve(build, 'check-host'), [
       resolve(contents, '..'), join(root, 'demo-profile'),
     ], { stdio: 'inherit' });
+    const registration = JSON.parse(await readFile(
+      join(root, 'demo-profile/NativeMessagingHosts/app.authpass.demo.json'), 'utf8'));
+    assert.deepEqual(registration.allowed_origins, ['chrome-extension://' + id + '/']);
   }
   await launchRunner(first);
   await checkDirectLaunch(host, id, () => screen);

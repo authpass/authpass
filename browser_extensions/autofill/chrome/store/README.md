@@ -58,10 +58,11 @@ Verify the dashboard definitions and certifications for this exact build.
 
 ## Before submission
 
-- Complete [first registration](../../README.md#first-registration). Supply
-  a tested, downloadable companion and launcher pinned to the store ID.
-  Include their links in the listing and reviewer instructions. A source
-  checkout and a signing identity are not a reviewer installation path.
+- Use the [registered item](../../README.md#registered-identity). Keep the
+  preview in draft until both macOS and Windows pass end-to-end testing.
+  Update the Mac-only preview copy and instructions for both platforms.
+  Provide download links for the tested companions and launchers pinned
+  to the Store ID so reviewers can install them without building from source.
 - Verify that the [privacy notice](PRIVACY.md) is publicly readable at
   the URL entered in the dashboard. Include the
   [support page](https://github.com/authpass/authpass/issues).

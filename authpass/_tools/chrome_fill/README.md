@@ -32,7 +32,7 @@ anything, start AuthPass or enable remote debugging.
 1. In that Chrome window open `chrome://extensions`, enable **Developer
    mode** and choose **Load unpacked**. Select `$out/demo/extension`.
    Look for **AuthPass – Password Manager Preview** with ID
-   `gbcoinhcbgjejclfmmoacjciahhbhbcc`.
+   `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Click **Register helper** in the standalone AuthPass demo. Select
    `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
@@ -78,12 +78,15 @@ anything, start AuthPass or enable remote debugging.
    pairing page in Chrome, reload it and start again from AuthPass.
 
 The [manifest key](../../../browser_extensions/autofill/chrome/manifest.json)
-keeps the unpacked extension ID stable. See the
-[extension release guide](../../../browser_extensions/autofill/README.md)
-for the separate Chrome Web Store package and identity.
-It is public and does not authenticate the browser profile. A fresh app
-build generates new encrypted files. Reset the old pairing and explicitly
-approve those new databases. Use only the dedicated demo profile.
+gives the interactive unpacked build the registered Chrome Web Store ID.
+This public key does not authenticate a browser profile or prove the
+extension came from the Store. Use only a dedicated demo profile.
+When moving from the old development ID, disconnect and remove its
+registration with the old app, remove the old extension, then rebuild
+and pair again. Alternatively use a fresh demo profile and reset the
+previous pairing in the app. Each new build creates new encrypted files
+that require explicit approval. See the
+[extension release guide](../../../browser_extensions/autofill/README.md).
 
 To uninstall, **Disconnect Chrome** in AuthPass to revoke the pairing,
 then click **Remove registration** and select the same folder. Remove

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Script, runInNewContext } from 'node:vm';
@@ -11,7 +11,7 @@ const expected = [
   'manifest.json', 'pair.css', 'pair.html', 'pair.js', 'profile.js', 'site.js', 'worker.js',
 ];
 
-test('independent builds share one demo identity and isolate simulated authentication', async t => {
+test('interactive builds pin the Store origin and isolate simulated authentication', async t => {
   const root = await mkdtemp(join(process.argv[2], 'pack-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   async function pack(name, mode) {
@@ -31,9 +31,27 @@ test('independent builds share one demo identity and isolate simulated authentic
     return origin;
   }
   const first = await pack('one', '--chooser');
-  assert.equal(first, 'chrome-extension://gbcoinhcbgjejclfmmoacjciahhbhbcc/');
+  assert.equal(first, 'chrome-extension://ihihmaghjcnhlgihikkiopeikigoicli/');
   assert.equal(await pack('two', '--chooser'), first);
-  assert.notEqual(await pack('smoke', '--chooser-smoke'), first);
+  const smoke = await pack('smoke', '--chooser-smoke');
+  assert.notEqual(smoke, first);
+  assert.notEqual(await pack('another-smoke', '--chooser-smoke'), smoke);
+});
+
+test('a different key stops the build before it can configure the native host', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'mismatch-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = join(root, 'extension_key.mjs');
+  await copyFile(join(import.meta.dirname, 'extension_key.mjs'), script);
+  const manifest = readManifest();
+  const other = Buffer.from(manifest.key, 'base64');
+  other[other.length - 8] ^= 1;
+  manifest.key = other.toString('base64');
+  await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+  assert.throws(() => execFileSync(process.execPath, [
+    script, join(root, 'extension.der'), join(root, 'extension'), '--chooser',
+  ], { stdio: 'pipe' }), /Manifest key does not match/);
+  assert.deepEqual((await readdir(root)).sort(), ['extension_key.mjs', 'manifest.json']);
 });
 
 test('store archive is reproducible and contains only the preview client', async t => {
