@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:path/path.dart' as p;
 
-import '../../_tools/chrome_fill/main.dart' show fixtures;
+import '../../_tools/chrome_fill/generate.dart' show generateSamples;
 import '../../_tools/chrome_fill/pairing.dart';
 import '../../_tools/chrome_fill/presence.dart';
+import '../../_tools/chrome_fill/sample_files.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,10 +26,22 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late Demo demo;
+  late SampleFiles files;
+  late Directory directory;
+  File resource(Database db) => File(p.join(directory.path, db.filename));
   Map<Object?, Object?>? stored;
   late Future<bool> Function() authenticate;
   var writable = true;
   var resetRequired = false;
+
+  setUpAll(() async {
+    directory = await Directory.systemTemp.createTemp('chrome-kdbx');
+    files = SampleFiles(directory, await generateSamples(directory));
+  });
+
+  tearDownAll(() async {
+    await directory.delete(recursive: true);
+  });
 
   setUp(() {
     stored = null;
@@ -70,7 +87,7 @@ void main() {
           fail('Unexpected operation');
       }
     });
-    demo = Demo('run', origin, () => fixtures(8443), configured: true);
+    demo = Demo('run', origin, files, configured: true);
   });
 
   tearDown(() async {
@@ -149,12 +166,20 @@ void main() {
     'scope limits candidates and release, including after re-pairing',
     () async {
       final profile = await pair(Database.work);
-      final work = demo.databases[Database.work]!.body.rootGroup.entries;
-      final personal =
-          demo.databases[Database.personal]!.body.rootGroup.entries;
-      expect(profile.candidates(demo.databases), orderedEquals(work));
+      expect(demo.databases.keys, [Database.work]);
+      final work = profile.candidates(demo.databases);
+      expect(work, hasLength(2));
+      final personal = (await files.open(Database.personal))!;
+      addTearDown(personal.dispose);
+      expect(
+        profile.candidates({...demo.databases, Database.personal: personal}),
+        orderedEquals(work),
+      );
       expect(demo.allows(profile, work.first), isTrue);
-      expect(demo.allows(profile, personal.first), isFalse);
+      expect(
+        demo.allows(profile, personal.body.rootGroup.entries.first),
+        isFalse,
+      );
       final pending = Request(
         origin,
         'both',
@@ -177,7 +202,7 @@ void main() {
       await pair(Database.work);
       await demo.changeFrequency(Frequency.every);
       demo.dispose();
-      demo = Demo('again', origin, () => fixtures(8443), configured: true);
+      demo = Demo('again', origin, files, configured: true);
       await demo.restore();
       final restored = demo.profile!;
       expect(demo.locked, isTrue);
@@ -231,7 +256,7 @@ void main() {
     'Never still requires all selected sample passwords on unlock',
     () async {
       demo.dispose();
-      demo = Demo('again', origin, () => fixtures(8443), configured: false);
+      demo = Demo('again', origin, files, configured: false);
       stored = {
         'app': 'session',
         'scope': 'personal,work',
@@ -245,12 +270,15 @@ void main() {
         }),
         isFalse,
       );
-      expect(
-        await demo.unlock({
-          for (final db in Database.values) ...{db: db.samplePassword},
-        }),
-        isTrue,
-      );
+      final passwords = {
+        for (final db in Database.values) ...{db: db.samplePassword},
+      };
+      final results = await Future.wait([
+        demo.unlock(passwords),
+        demo.unlock(passwords),
+      ]);
+      expect(results, unorderedEquals([true, false]));
+      expect(demo.databases, hasLength(2));
     },
   );
 
@@ -268,7 +296,7 @@ void main() {
       writable = true;
       expect(stored, isNotNull);
       demo.dispose();
-      demo = Demo('again', origin, () => fixtures(8443), configured: true);
+      demo = Demo('again', origin, files, configured: true);
       await demo.restore();
       expect(demo.storageError, isTrue);
       expect(demo.profile, isNull);
@@ -281,7 +309,7 @@ void main() {
   test('invalid scope and changed presence setup fail closed', () async {
     await pair(Database.personal);
     demo.dispose();
-    demo = Demo('again', origin, () => fixtures(8443), configured: true);
+    demo = Demo('again', origin, files, configured: true);
     stored!['scope'] = 'personal,unknown';
     await demo.restore();
     expect(demo.storageError, isTrue);
@@ -291,6 +319,134 @@ void main() {
     await demo.restore();
     expect(demo.profile, isNull);
   });
+
+  test(
+    'encrypted resources require the right key and retain nested groups',
+    () async {
+      final personal = await resource(Database.personal).readAsBytes();
+      await expectLater(
+        KdbxFormat().read(personal, Database.work.credentials),
+        throwsA(isA<KdbxInvalidKeyException>()),
+      );
+      stored = {
+        'app': 'session',
+        'scope': 'personal,work',
+        'configured': 'true',
+        'frequency': 'every',
+      };
+      await demo.restore();
+      expect(await demo.unlock({}), isTrue);
+      final profile = demo.profile!;
+      final entries = profile.candidates(demo.databases);
+      final all = demo.databases.values.expand(
+        (f) => f.body.rootGroup.getAllEntries(),
+      );
+      expect(all, hasLength(6));
+      expect(entries, hasLength(4));
+      expect(all.where((entry) => entry.isInRecycleBin()), hasLength(1));
+      for (final entry in all.where((entry) => !entries.contains(entry))) {
+        expect(demo.allows(profile, entry), isFalse);
+      }
+      final matches = HumanAutofillMatcher(frameOrigin: origin).rank(entries);
+      expect(matches.exactHost, hasLength(2));
+      expect(matches.otherLogins, hasLength(1));
+      for (final entry in matches.exactHost) {
+        expect(entry.parent?.parent, isNotNull);
+        expect(
+          entry.getString(KdbxKeyCommon.PASSWORD) is ProtectedValue,
+          isTrue,
+        );
+      }
+      final original = demo.databases[Database.personal]!;
+      demo.lock();
+      expect(await demo.unlock({}), isTrue);
+      final reopened = demo.databases[Database.personal]!;
+      expect(identical(original, reopened), isFalse);
+      expect(original.body.rootGroup.uuid, reopened.body.rootGroup.uuid);
+      expect(demo.allows(profile, matches.exactHost.first), isFalse);
+    },
+  );
+
+  test(
+    'a substituted file cancels selection and blocks partial reopen',
+    () async {
+      stored = {
+        'app': 'session',
+        'scope': 'personal,work',
+        'configured': 'true',
+        'frequency': 'every',
+      };
+      await demo.restore();
+      expect(await demo.unlock({}), isTrue);
+      final profile = demo.profile!;
+      final pending = Request(
+        origin,
+        'both',
+        profile.candidates(demo.databases),
+      );
+      demo.pending = pending;
+      final target = resource(Database.work);
+      final original = await target.readAsBytes();
+      addTearDown(() => target.writeAsBytes(original));
+      await resource(Database.personal).copy(target.path);
+      expect(demo.allows(profile, pending.entries.first), isFalse);
+      expect(await pending.choice.future, isNull);
+      expect(demo.locked, isTrue);
+      expect(await demo.unlock({}), isFalse);
+      expect(demo.databases, isEmpty);
+      expect(demo.fileError, isTrue);
+      await target.delete();
+      final waiting = demo.requestUnlock();
+      expect(await demo.unlock({}), isFalse);
+      expect(demo.requestedUnlock, isFalse);
+      expect(await waiting, isFalse);
+      expect(demo.databases, isEmpty);
+    },
+  );
+
+  test('a lock during decryption invalidates the opening session', () async {
+    final profile = await pair(Database.personal);
+    demo.lock();
+    final started = Completer<void>();
+    demo.addListener(() {
+      if (demo.opening && !started.isCompleted) {
+        started.complete();
+      }
+    });
+    final unlock = demo.unlock({});
+    await started.future;
+    demo.lock();
+    expect(await unlock, isFalse);
+    expect(profile.candidates(demo.databases), isEmpty);
+  });
+
+  test('a closed file cancels an outstanding request', () async {
+    final profile = await pair(Database.personal);
+    final pending = Request(origin, 'both', profile.candidates(demo.databases));
+    demo.pending = pending;
+    demo.databases.values.single.dispose();
+    expect(await pending.choice.future, isNull);
+    expect(demo.locked, isTrue);
+  });
+
+  test(
+    'refuse literal field references and invalidate edits after selection',
+    () async {
+      final profile = await pair(Database.personal);
+      final entry = profile.candidates(demo.databases).first;
+      final pending = Request(origin, 'both', [entry])..choose(entry);
+      demo.pending = pending;
+      entry.setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromString('prefix{ref:P@I:abc}'),
+      );
+      expect(samplePasswordForFill(entry) == null, isTrue);
+      entry.setString(KdbxKeyCommon.USER_NAME, PlainValue('{REF:U@I:abc}'));
+      expect(profile.candidates(demo.databases).contains(entry), isFalse);
+      expect(demo.allows(profile, entry), isFalse);
+      expect(pending.cancelled, isTrue);
+    },
+  );
 
   test('accepts only signed, scoped requests once per nonce', () async {
     final profile = await pair(Database.personal);

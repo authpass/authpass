@@ -96,11 +96,16 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await lockedRequest();
     driver.write('unlock\n');
     await prompt();
+    driver.write('close-sample\n');
+    await empty();
+    await lockedRequest();
+    driver.write('unlock\n');
+    await prompt();
     driver.write('personal@example.com\n');
     await finished();
     assert(await site('inputs === 2 && form.elements[0].value === "personal@example.com"' +
       ' && form.elements[1].value === "demo-personal"'));
-    console.log('Restored locked, denied and cancelled unlock, locked during approval, then filled');
+    console.log('Restored locked, denied and cancelled unlock, locked during approval, closed a file, then reopened and filled');
     driver.write('lock\nwait-locked\n');
     await until('relocked', () => screen() === 'locked');
     await lockedRequest();

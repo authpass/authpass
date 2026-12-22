@@ -2,10 +2,10 @@
 
 This macOS prototype runs an unpacked Chrome extension, the signed
 [S1 bridge](../s1/README.md) and a sandboxed AuthPass Flutter Runner
-against a loopback HTTPS page. The [demo entry point](main.dart) builds
-two in-memory KeePass databases with four synthetic entries, uses the
-[human matcher](../../../autofill_shared/lib/human_autofill_matcher.dart)
-and never opens a vault file or registers vault plugins.
+against a loopback HTTPS page. The [demo entry point](main.dart) opens
+two encrypted, read-only KDBX 4 files with synthetic entries and uses the
+[human matcher](../../../autofill_shared/lib/human_autofill_matcher.dart).
+It accepts no external database paths and registers no vault plugins.
 
 ## Try it
 
@@ -37,10 +37,10 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
    clearing the field brings it back. **AuthPass Demo** in Chrome's
    Extensions menu still works. If the shortcut is taken, open
    `chrome://extensions/shortcuts` and assign a free key to AuthPass Demo.
-4. In AuthPass, check the destination and choose a login. Personal contains
-   **personal** and an unrelated entry that never matches. Work contains
-   **work** and **shared**. The latter requires **Fill once** because it
-   belongs to a different host.
+4. In AuthPass, check the destination and choose a login. Personal offers
+   **personal**. Work offers **work** and **shared**. The latter requires
+   **Fill once** because it belongs to a different host. An unrelated login,
+   a deleted login and one in a search-disabled group should never appear.
 5. Check the filled fields. The extension never submits. The page blocks
    submissions as well. Reload to try another account, or follow the
    username-only and password-only links and make a fresh choice on each.
@@ -60,6 +60,27 @@ the build directory. Use it only with this demo. For cleanup, disconnect in
 AuthPass first to remove the demo Keychain record, then quit and remove the
 demo build directory. A rebuild has a different extension identity and
 requires fresh pairing. Your usual Chrome profile is never used.
+
+## Sample databases
+
+The [build generator](generate.dart) writes `personal.kdbx` and `work.kdbx`
+under the signed Runner's `Contents/Resources`. It compiles each file's
+SHA-256 digest into the Runner. The sample passwords are public and built in.
+Never put personal data in these files.
+
+After authentication the [reader](sample_files.dart) verifies the selected
+files and decrypts them through `KdbxBloc.readKdbxFile`. It opens the whole
+selection together. It leaves AuthPass's recent files, quick unlock and
+AutoFill mirrors alone. Matching descends into nested groups, skips the
+recycle bin and stops at groups that disable searching. The demo refuses
+literal field references. Only the chosen password is read for a request
+that needs it, after approval.
+
+Closing or editing an open sample locks both databases and cancels pending
+requests. While unlocked, the Runner checks the small files every second.
+It also verifies them before showing the chooser, around authentication and
+immediately before sending a fill. A missing or replaced file blocks the
+selection. Restore the original bundle or rebuild and pair again.
 
 ## Mac presence (P24)
 
@@ -107,7 +128,8 @@ flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_t
 The restart test launches the signed Runner and Chrome four times using a
 single disposable profile. It checks persistence of Personal-only scope and
 the every-fill setting, denial and withdrawal during unlock, locking during
-approval and a successful fill. It simulates a failed Keychain deletion,
+approval, closing a KDBX file with the chooser open and a successful fill
+after reopening it. It simulates a failed Keychain deletion,
 checks that the next launch requires a reset, and verifies that the old
 Chrome keys still fail after another restart. The smoke build has its own Keychain record. The tests
 reset it on a fresh run and disconnect after the final fill.
@@ -185,10 +207,10 @@ If the marker itself cannot be written, the change fails. Keep the demo
 open and reset the pairing before quitting if AuthPass reports an error.
 
 The Runner generates a fresh run ID on startup. The launcher binds this
-run to a new worker script and loopback origin. Chrome checks the connection
+run to a new worker script. Chrome checks the connection
 using a signed status request and an encrypted acknowledgement. This never
-unlocks the databases. Each restart begins locked. The app creates its
-in-memory sample databases only after pairing or explicit unlock. Even
+unlocks the databases. Each restart begins locked. The app reopens the
+same files only after pairing or explicit unlock. Even
 **Never** requires an unlock. A successful Mac unlock starts a fresh
 15-minute window. **Before every fill** still asks again at selection.
 
@@ -225,9 +247,10 @@ Only one demo Runner can own the listener at a time.
 
 ## Boundaries
 
-- Each launch creates a new run ID, HTTPS port and
-  short-lived certificate. Only the child browser maps `login.example.com`
-  to loopback and accepts that certificate's public key. The host manifest
+- Each launch creates a new run ID, loopback port and
+  short-lived certificate. Only the child browser maps the saved
+  `login.example.com:8443` to that port on loopback and accepts that
+  certificate's public key. The host manifest
   lives in that browser's demo profile.
 - The field button depends only on the form. It contains no account data.
   The page can see or imitate it. A trusted click (including a browser

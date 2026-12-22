@@ -98,10 +98,12 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const port = String(server.address().port);
-  const origin = 'https://login.example.com:' + port;
+  // Keep the saved KDBX origins stable across restarts. Only this browser
+  // maps the sample host and port to the ephemeral loopback listener.
+  const origin = 'https://login.example.com:8443';
   app = spawn(join(contents, 'MacOS/AuthPass'), [], {
     cwd: dir, env: {
-      ...process.env, DEMO_PORT: port,
+      ...process.env,
       DEMO_RESET: smoke && (!phase || phase === 'pair') ? '1' : '0',
       DEMO_HEADED: headed ? '1' : '0',
     },
@@ -148,7 +150,7 @@ try {
     windowSize: smoke && headed ? '640,850' : undefined,
     args: [
       ...(smoke && headed ? ['--window-position=0,0'] : []),
-      '--host-resolver-rules=MAP login.example.com 127.0.0.1',
+      '--host-resolver-rules=MAP login.example.com:8443 127.0.0.1:' + port,
       '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
       '--enable-unsafe-extension-debugging',
     ],

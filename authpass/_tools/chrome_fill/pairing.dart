@@ -5,17 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:uuid/uuid.dart';
 
+import 'database.dart';
 import 'presence.dart';
+import 'sample_files.dart';
 
-enum Database {
-  personal('Personal'),
-  work('Work');
-
-  const Database(this.label);
-  final String label;
-
-  String get samplePassword => 'sample-$name';
-}
+export 'database.dart' show Database;
 
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
@@ -131,12 +125,13 @@ class Profile {
         'reply': jsonEncode(reply),
       });
 
-  List<KdbxEntry> candidates(Map<Database, KdbxFile> databases) => scope
-      .expand(
-        (database) =>
-            databases[database]?.body.rootGroup.entries ?? <KdbxEntry>[],
-      )
-      .toList(growable: false);
+  List<KdbxEntry> candidates(Map<Database, KdbxFile> databases) => [
+    for (final db in scope) ...[
+      if (databases[db] case final file?) ...[
+        ...searchableEntries(file.body.rootGroup),
+      ],
+    ],
+  ];
 
   Future<bool> save(String method, Set<Database> databases) async =>
       await demoChannel.invokeMethod<bool>(method, {
@@ -173,12 +168,16 @@ class Request {
 }
 
 class Demo extends ChangeNotifier {
-  Demo(this.run, this.origin, this._open, {required this.configured});
+  Demo(this.run, this.origin, this._files, {required this.configured});
 
   final String run;
   final String origin;
-  final Map<Database, KdbxFile> Function() _open;
-  Map<Database, KdbxFile> databases = const {};
+  final SampleFiles _files;
+  Map<Database, KdbxFile> _databases = const {};
+  Map<Database, KdbxFile> get databases => _databases;
+  Timer? _monitor;
+  bool opening = false;
+  bool fileError = false;
   final bool configured;
   Profile? profile;
   Timer? _timeout;
@@ -221,6 +220,93 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  // Publish a complete selection only. A close, timeout or disconnect can
+  // occur during decryption, including between two files in the same scope.
+  Future<bool> _open(Set<Database> scope) async {
+    // Two fallback password approvals can finish their configuration check
+    // together. Only the first may start a read or install file listeners.
+    if (opening || !locked || scope.isEmpty) {
+      return false;
+    }
+    final before = generation;
+    final opened = <Database, KdbxFile>{};
+    opening = true;
+    fileError = false;
+    notifyListeners();
+    try {
+      for (final db in scope) {
+        final file = await _files.open(db);
+        if (file == null) {
+          return false;
+        }
+        opened[db] = file;
+        if (generation != before) {
+          return false;
+        }
+      }
+      if (!_files.current(opened)) {
+        return false;
+      }
+      _databases = Map.unmodifiable(opened);
+      opened.clear();
+      _monitor = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => checkFiles(),
+      );
+      void invalidate() {
+        if (before == generation) {
+          lock();
+        }
+      }
+
+      for (final file in databases.values) {
+        file.dirtyObjectsChanged.listen(
+          (_) => invalidate(),
+          onDone: invalidate,
+        );
+      }
+      return true;
+    } finally {
+      for (final file in opened.values) {
+        file.dispose();
+      }
+      if (before == generation) {
+        opening = false;
+        fileError = locked;
+        notifyListeners();
+      }
+    }
+  }
+
+  bool checkFiles() {
+    if (locked) {
+      return false;
+    }
+    if (!_files.current(databases)) {
+      fileError = true;
+      lock();
+      return false;
+    }
+    return true;
+  }
+
+  void _close() {
+    generation++;
+    opening = false;
+    _monitor?.cancel();
+    for (final file in databases.values) {
+      file.dispose();
+    }
+    _databases = const {};
+  }
+
+  @override
+  void dispose() {
+    _timeout?.cancel();
+    _close();
+    super.dispose();
+  }
+
   void lock() {
     final current = profile;
     if (current == null) {
@@ -230,8 +316,7 @@ class Demo extends ChangeNotifier {
       unawaited(forget());
       return;
     }
-    generation++;
-    databases = const {};
+    _close();
     current.presence.lock();
     _pending?._cancel();
     _unlock?.complete(false);
@@ -251,6 +336,7 @@ class Demo extends ChangeNotifier {
     if (current == null ||
         current.scope.isEmpty ||
         !locked ||
+        opening ||
         storageError ||
         (!configured &&
             !current.scope.every((db) => passwords[db] == db.samplePassword))) {
@@ -261,7 +347,14 @@ class Demo extends ChangeNotifier {
         generation != before) {
       return false;
     }
-    databases = Map.unmodifiable(_open());
+    if (!await _open(current.scope) || generation != before) {
+      // Unlike a cancelled presence prompt, retrying cannot fix a broken
+      // bundle. Release Chrome's waiting request and clear the approval.
+      if (generation == before && fileError) {
+        lock();
+      }
+      return false;
+    }
     _unlock?.complete(true);
     _unlock = null;
     notifyListeners();
@@ -340,26 +433,28 @@ class Demo extends ChangeNotifier {
     if (profile != attempt || !attempt._used.contains(attempt._challenge)) {
       return false;
     }
-    if (!await attempt.save('remember', attempt._selected) ||
-        profile != attempt) {
+    if (!await _open(attempt._selected) ||
+        profile != attempt ||
+        !await attempt.save('remember', attempt._selected) ||
+        profile != attempt ||
+        !checkFiles()) {
       return false;
     }
     _timeout?.cancel();
     attempt._challenge = null;
     attempt._scope = attempt._selected;
-    databases = Map.unmodifiable(_open());
     notifyListeners();
     return true;
   }
 
   bool allows(Profile session, KdbxEntry entry) =>
       profile == session &&
+      checkFiles() &&
       session.candidates(databases).any((item) => identical(item, entry));
 
   Future<void> forget() async {
     _timeout?.cancel();
-    generation++;
-    databases = const {};
+    _close();
     _unlock?.complete(false);
     _unlock = null;
     final attempt = profile;
