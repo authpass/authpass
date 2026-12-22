@@ -21,6 +21,9 @@ import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+// Only the fixture needs to bypass the duplicate check in addEntry.
+// ignore: implementation_imports
+import 'package:kdbx/src/kdbx_object.dart' show KdbxObjectInternal;
 
 import 'util/test_util.dart';
 
@@ -1022,6 +1025,143 @@ void main() {
 
       expect(source.writtenMetadata.single, {'revision': 'opened'});
     });
+  });
+
+  group('duplicate entries during background refresh', () {
+    late _GatedFileSource source;
+    late KdbxUuid id;
+
+    setUp(() async {
+      final file = _format.create(_credentials, 'test');
+      final root = file.body.rootGroup;
+      final original = KdbxEntry.create(file, root)..label = 'original';
+      root.addEntry(original);
+      id = original.uuid;
+      final cached = await file.save();
+      final duplicate = KdbxEntry.create(file, root)..label = 'duplicate';
+      root.addEntry(duplicate);
+      duplicate.forceSetUuid(id);
+      source = _GatedFileSource(cached: cached, remote: await file.save())
+        ..remoteMetadata = {'revision': 1};
+      file.dispose();
+    });
+
+    Future<KdbxFile> refresh({bool edit = false}) async {
+      final open = StreamIterator(bloc.openFile(source, _credentials));
+      expect(await open.moveNext(), isTrue);
+      final file = open.current.kdbxOpenedFile!.kdbxFile;
+      if (edit) {
+        bloc.createEntry(file: file).label = 'mine';
+      }
+      source.gate.complete();
+      expect(await open.moveNext(), isFalse);
+      expect(bloc.takePendingDuplicateUuidReport(), same(source));
+      expect(bloc.takePendingDuplicateUuidReport(), isNull);
+      expect(bloc.duplicateUuidsForRepair(file), {id});
+      expect(source.writtenBytes, isEmpty);
+      return file;
+    }
+
+    for (final edit in [false, true]) {
+      test(
+        'repairs incoming entries and keeps history (edit: $edit)',
+        () async {
+          final file = await refresh(edit: edit);
+          expect(file.findDuplicateUuidObjects(), isEmpty);
+          final held = file.body.rootGroup.entries.first;
+          source.remoteMetadata = {'revision': 2};
+          expect(await bloc.repairDuplicateUuidEntries(file), [id]);
+          expect(source.writtenMetadata.single, {'revision': 2});
+          expect(bloc.duplicateUuidsForRepair(file), isEmpty);
+          expect(file.body.rootGroup.entries, contains(same(held)));
+          final saved = await _format.read(source.remote, _credentials);
+          expect(saved.duplicateUuidsOnOpen, isEmpty);
+          final entries = saved.body.rootGroup.entries;
+          final entry = entries.singleWhere((entry) => entry.uuid == id);
+          expect(
+            [entry, ...entry.history].map((e) => e.label),
+            containsAll(['original', 'duplicate']),
+          );
+          if (edit) {
+            expect(entries.map((e) => e.label), contains('mine'));
+          }
+        },
+      );
+    }
+
+    test(
+      'a failed upload leaves the repaired history ready to retry',
+      () async {
+        final file = await refresh();
+        source.throwAfterWrite = true;
+        await expectLater(
+          bloc.repairDuplicateUuidEntries(file),
+          throwsA(isA<DuplicateUuidRepairNotSavedException>()),
+        );
+        expect(file.isDirty, isTrue);
+        expect(bloc.duplicateUuidsForRepair(file), isEmpty);
+        source.throwAfterWrite = false;
+        await bloc.saveFile(file);
+        final saved = await _format.read(source.remote, _credentials);
+        expect(saved.duplicateUuidsOnOpen, isEmpty);
+        expect(saved.body.rootGroup.entries.single.history, isNotEmpty);
+      },
+    );
+
+    test('an editor opened during repair blocks the write', () async {
+      final file = await refresh();
+      final repair = bloc.repairDuplicateUuidEntries(file);
+      final release = bloc.holdBackgroundRefresh(file);
+      await expectLater(repair, throwsA(isA<StorageConflictException>()));
+      release();
+      expect(source.writtenBytes, isEmpty);
+      expect(bloc.duplicateUuidsForRepair(file), {id});
+      expect(_titleOf(file), 'original');
+    });
+
+    test('a declined repair cannot discard the extra copy on save', () async {
+      final file = await refresh();
+      bloc.createEntry(file: file).label = 'edit';
+      await expectLater(
+        bloc.saveFile(file),
+        throwsA(isA<StorageConflictException>()),
+      );
+      expect(source.writtenBytes, isEmpty);
+      expect(bloc.takePendingDuplicateUuidReport(), isNull);
+      expect(file.isDirty, isTrue);
+    });
+
+    test(
+      'another device repaired the file while the dialog was open',
+      () async {
+        final file = await refresh();
+        final remote = await _format.read(source.remote, _credentials);
+        remote.mergeDuplicateUuidEntries();
+        remote.body.rootGroup.entries.single.label = 'fixed elsewhere';
+        source.remote = await remote.save();
+        expect(await bloc.repairDuplicateUuidEntries(file), isEmpty);
+        expect(_titleOf(file), 'fixed elsewhere');
+        expect(bloc.duplicateUuidsForRepair(file), isEmpty);
+        expect(source.writtenBytes, isEmpty);
+      },
+    );
+
+    test(
+      'the same duplicate on both sides is reported and repaired once',
+      () async {
+        final remote = await _format.read(source.remote, _credentials);
+        source = _GatedFileSource(
+          cached: source.remote,
+          remote: await remote.save(),
+        );
+        final file = await refresh();
+        expect(await bloc.repairDuplicateUuidEntries(file), [id]);
+        expect(source.writtenBytes, hasLength(1));
+        final saved = await _format.read(source.remote, _credentials);
+        expect(saved.duplicateUuidsOnOpen, isEmpty);
+        expect(saved.body.rootGroup.entries.single.history, isNotEmpty);
+      },
+    );
   });
 
   group('background reconciliation', () {
