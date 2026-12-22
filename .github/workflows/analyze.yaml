@@ -8,12 +8,16 @@ on:
     branches:
       - main
 jobs:
-  build:
+  changes:
+    uses: ./.github/workflows/ci-changes.yml
 
+  build:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'analyze')
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           submodules: true
       - name: ci-install-deps

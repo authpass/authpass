@@ -1,0 +1,58 @@
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from suites import ALL, APP, changed_suites, select
+
+
+class SuiteTests(unittest.TestCase):
+    def test_scoped_changes(self):
+        examples = [
+            (["README.md", "docs/autofill/plan.md", "_docs/icon.svg"], set()),
+            (["browser_extensions/autofill/src/worker.js"], {"chrome"}),
+            (["browser_extensions/autofill/chrome/manifest.json"], {"chrome"}),
+            (["authpass/_tools/chrome_fill/pair.js", "CLAUDE.md"], {"chrome"}),
+            (["authpass/_tools/s1/analysis_options.yaml"], {"chrome", "analyze", "unit"}),
+            (["authpass/_tools/s1/pubspec.yaml"], {"chrome", "analyze", "unit"}),
+            (["authpass/_tools/s1/build.sh", "authpass/test/autofill/chrome_pairing_test.dart"],
+             {"chrome", "analyze", "unit"}),
+            (["authpass/android/app/build.gradle.kts"], {"android", "apk"}),
+            (["authpass/test/autofill/AutofillOutcomesTests.java"], {"android"}),
+            (["authpass/test/autofill/AutofillOutcomesTests.swift"], {"ios"}),
+            (["authpass/ios/Runner/AppDelegate.swift"], {"ios"}),
+            (["authpass/test/entry_details_test.dart"], {"unit", "analyze"}),
+            (["authpass/_tools/windows/vm/bootstrap.ps1", "CLAUDE.md"], {"windows_vm"}),
+            (["authpass/_tools/windows/vm/test_vm.py"], {"windows_vm"}),
+            (["authpass/_tools/windows/windows-vm-run.sh"], {"windows_vm"}),
+            (["authpass/_tools/windows/vm/README.md"], set()),
+            (["authpass/_tools/windows/create_release.sh"], set()),
+            (["authpass/_tools/_flutter_version.sh"], APP | {"windows_vm"}),
+            (["authpass/_tools/windows/vm/stack.yml", "authpass/lib/main.dart"], APP | {"windows_vm"}),
+            (["authpass/assets/help.md"], APP),
+            (["unknown", "README.md"], APP),
+            (["authpass/pubspec.lock"], APP),
+            (["deps/kdbx.dart"], APP),
+            (["authpass/lib/main.dart", "browser_extensions/autofill/chrome/manifest.json"], APP | {"chrome"}),
+            ([".github/workflows/integration_test.yml"], ALL),
+        ]
+        for paths, expected in examples:
+            with self.subTest(paths=paths):
+                self.assertEqual(select(paths), expected)
+
+    @patch("subprocess.check_output")
+    def test_large_move_includes_deleted_source(self, git):
+        git.return_value = b"docs/guide.md\0" * 301 + b"docs/moved.md\0authpass/lib/old.dart\0"
+        self.assertEqual(changed_suites("base"), APP)
+        self.assertIn("--no-renames", git.call_args.args[0])
+
+    @patch("subprocess.check_output", side_effect=subprocess.CalledProcessError(1, "git"))
+    def test_unavailable_base_runs_everything(self, git):
+        self.assertEqual(changed_suites("0" * 40), ALL)
+        git.assert_not_called()
+        with patch("builtins.print") as warning:
+            self.assertEqual(changed_suites("missing"), ALL)
+            warning.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
