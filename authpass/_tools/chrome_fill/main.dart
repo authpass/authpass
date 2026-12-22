@@ -2,19 +2,28 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/env/development.dart';
+import 'package:authpass/main.dart' show startApp;
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../s1/group.dart';
 import 'frame.dart';
+import 'open_files.dart';
 import 'pairing.dart';
 import 'presence.dart';
 import 'sample_files.dart';
 import 'setup.dart';
 import 'smoke.dart';
+
+part 'desktop.dart';
 
 bool get _headed => !smoke || Platform.environment['DEMO_HEADED'] == '1';
 
@@ -47,33 +56,29 @@ class DemoConnection {
   final void Function() close;
 }
 
-Future<void> startDemo(
+Future<void> _serve(
   Future<Stream<DemoConnection>> Function() bind, {
-  ChromeFiles? files,
-  void Function(Demo, Widget)? attach,
+  required OpenFiles files,
+  required PreviewVisibility visible,
+  required void Function(Demo, Widget) attach,
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
 }) async {
-  WidgetsFlutterBinding.ensureInitialized();
   const origin = 'https://login.example.com:8443';
   // Minted here, not supplied by the launcher. Old signed requests remain
   // unusable even if a later run reuses the same HTTPS port.
   final run = const Uuid().v4();
-  smoke = await demoChannel.invokeMethod<bool>('smoke') == true;
   final demo = Demo(
     run,
     origin,
-    files ?? SampleFiles.bundled(),
-    configured: await demoChannel.invokeMethod<bool>('configured') != false,
+    files,
+    configured: await demoChannel.invokeMethod<bool>('configured') == true,
   );
   final Stream<DemoConnection> server;
   try {
     server = await bind();
   } on Object {
-    if (attach != null) {
-      return;
-    }
-    exit(1);
+    return;
   }
   demoChannel.setMethodCallHandler((call) async {
     if (call.method == 'lock') {
@@ -105,7 +110,7 @@ Future<void> startDemo(
                   TextButton(
                     key: smokeKey('lock'),
                     onPressed: demo.lock,
-                    child: Text(demo.live ? 'Lock Chrome access' : 'Lock'),
+                    child: const Text('Lock Chrome access'),
                   ),
                 ],
                 TextButton(
@@ -123,11 +128,7 @@ Future<void> startDemo(
       },
     ),
   );
-  if (attach == null) {
-    runApp(panel);
-  } else {
-    attach(demo, panel);
-  }
+  attach(demo, panel);
 
   if (smoke) {
     unawaited(
@@ -137,14 +138,18 @@ Future<void> startDemo(
   }
   try {
     await for (final socket in server) {
-      unawaited(handle(socket, demo));
+      unawaited(handle(socket, demo, visible));
     }
   } finally {
     demo.lock();
   }
 }
 
-Future<void> handle(DemoConnection socket, Demo demo) async {
+Future<void> handle(
+  DemoConnection socket,
+  Demo demo,
+  PreviewVisibility visible,
+) async {
   final profile = demo.profile;
   final generation = demo.generation;
   var reserved = false;
@@ -282,10 +287,8 @@ Future<void> handle(DemoConnection socket, Demo demo) async {
         step,
         profile.candidates(demo.databases),
         labels: {
-          if (demo.live) ...{
-            for (final db in demo.databases.entries) ...{
-              db.value: demo.label(db.key),
-            },
+          for (final db in demo.databases.entries) ...{
+            db.value: demo.label(db.key),
           },
         },
       );
@@ -361,7 +364,7 @@ Future<void> handle(DemoConnection socket, Demo demo) async {
         stdout.writeln('idle');
       }
       if (_headed && demo.profile == profile && !demo.storageError) {
-        await demoChannel.invokeMethod<void>('dismiss');
+        await visible.dismissIfShown();
       }
     }
     if (reserved) {

@@ -136,21 +136,16 @@ void main() {
   });
 
   test(
-    'without either method each sample database needs its password',
+    'without device authentication even Never cannot pair, unlock or fill',
     () async {
-      final profile = Profile('run', origin, false)..comparing = true;
-      final selected = Database.values.toSet();
-      profile.approve(selected, Frequency.never, {
-        Database.work: Database.work.samplePassword,
-      });
+      final profile = Profile('run', origin, false, restored: Frequency.never)
+        ..comparing = true;
+      profile.approve(Database.values.toSet(), Frequency.never);
       expect(profile.confirmed, isFalse);
-      profile.approve(selected, Frequency.never, {
-        for (final db in selected) ...{db: db.samplePassword},
-      });
-      expect(profile.confirmed, isTrue);
-      expect(await profile.presence.pair(Frequency.never, 'Both'), isTrue);
+      expect(await profile.presence.pair(Frequency.never, 'Both'), isFalse);
+      expect(await profile.presence.unlock(), isFalse);
       expect(await profile.presence.change(Frequency.every), isFalse);
-      expect(await profile.presence.fill(origin), isTrue);
+      expect(await profile.presence.fill(origin), isFalse);
       expect(prompts, 0);
     },
   );

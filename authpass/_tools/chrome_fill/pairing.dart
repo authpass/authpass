@@ -34,19 +34,11 @@ class Profile {
   Set<Database> _scope = const {};
   Set<Database> get scope => _scope;
 
-  bool canApprove(Set<Database> selected, Map<Database, String> passwords) =>
-      comparing &&
-      !confirmed &&
-      selected.isNotEmpty &&
-      (presence.configured ||
-          selected.every((db) => passwords[db] == db.samplePassword));
+  bool canApprove(Set<Database> selected) =>
+      comparing && !confirmed && selected.isNotEmpty && presence.configured;
 
-  void approve(
-    Set<Database> selected,
-    Frequency frequency,
-    Map<Database, String> passwords,
-  ) {
-    if (!canApprove(selected, passwords)) {
+  void approve(Set<Database> selected, Frequency frequency) {
+    if (!canApprove(selected)) {
       return;
     }
     _confirmation.complete((
@@ -181,7 +173,6 @@ class Demo extends ChangeNotifier {
   final String origin;
   final ChromeFiles _files;
   List<Database> get available => _files.available;
-  bool get live => _files is! SampleFiles;
   String label(Database db) => _files.resolve(db.name).label;
   final _watchers = <StreamSubscription<dynamic>>[];
   Map<Database, KdbxFile> _databases = const {};
@@ -212,13 +203,15 @@ class Demo extends ChangeNotifier {
       if (saved.isEmpty) {
         return;
       }
+      if (!configured) {
+        throw const FormatException();
+      }
       final scope = saved['scope']!.split(',').map(_files.resolve).toSet();
       final frequency = Frequency.values.byName(saved['frequency']!);
       if (saved.length != 5 ||
           saved['files'] != _files.identity(scope) ||
           saved['app']!.isEmpty ||
-          saved['configured'] != configured.toString() ||
-          (!configured && frequency != Frequency.never)) {
+          saved['configured'] != 'true') {
         throw const FormatException();
       }
       profile = Profile(run, origin, configured, restored: frequency)
@@ -232,8 +225,6 @@ class Demo extends ChangeNotifier {
   // Publish a complete selection only. A close, timeout or disconnect can
   // occur during decryption, including between two files in the same scope.
   Future<bool> _open(Set<Database> scope) async {
-    // Two fallback password approvals can finish their configuration check
-    // together. Only the first may start a read or install file listeners.
     if (opening || !locked || scope.isEmpty) {
       return false;
     }
@@ -360,7 +351,7 @@ class Demo extends ChangeNotifier {
     return request.future;
   }
 
-  Future<bool> unlock(Map<Database, String> passwords) async {
+  Future<bool> unlock() async {
     final current = profile;
     final before = generation;
     if (current == null ||
@@ -368,8 +359,7 @@ class Demo extends ChangeNotifier {
         !locked ||
         opening ||
         storageError ||
-        (!configured &&
-            !current.scope.every((db) => passwords[db] == db.samplePassword))) {
+        !configured) {
       return false;
     }
     if (!await current.presence.unlock() ||
@@ -426,7 +416,7 @@ class Demo extends ChangeNotifier {
   }
 
   void start() {
-    if (profile != null || saving || storageError || (live && !configured)) {
+    if (profile != null || saving || storageError || !configured) {
       return;
     }
     profile = Profile(run, origin, configured);

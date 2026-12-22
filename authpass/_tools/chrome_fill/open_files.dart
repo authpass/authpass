@@ -4,8 +4,8 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:kdbx/kdbx.dart';
 
-import '../database.dart';
-import '../sample_files.dart';
+import 'database.dart';
+import 'sample_files.dart';
 
 // Borrow only files AuthPass already unlocked. Pairings bind a source AND
 // its root UUID, never a row number, display name, path or browser input.
