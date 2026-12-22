@@ -163,7 +163,43 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopIdleLockHelp =>
-      'Time away from AuthPass counts. Never turns off the timer. AuthPass still locks when it detects a system lock.';
+      'Time away from AuthPass counts. Even with Never selected, AuthPass locks when it detects a system lock or sleep.';
+
+  @override
+  String get idleLockTimerHelp =>
+      'Time away from AuthPass counts. Choose Never to turn off the inactivity timer.';
+
+  @override
+  String get autoLockedTitle => 'AuthPass locked automatically';
+
+  @override
+  String autoLockedIdle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'AuthPass locked after $count minutes of inactivity.',
+      one: 'AuthPass locked after 1 minute of inactivity.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoLockedPreferences =>
+      'You can change the timeout in Preferences.';
+
+  @override
+  String get autoLockedSleep => 'Your computer went to sleep.';
+
+  @override
+  String get autoLockedSystem =>
+      'Your device was locked or you switched users.';
+
+  @override
+  String get autoLockedChanges =>
+      'Your changes are still open. Unlock each vault to continue editing.';
+
+  @override
+  String get changeLockTimeout => 'Change timeout';
 
   @override
   String get reuseTitle => 'Reuse unlocked vaults for autofill';

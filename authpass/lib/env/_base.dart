@@ -93,8 +93,12 @@ abstract class Env {
 
   bool get isDebug => type == EnvType.development;
 
-  /// Preview the shared main-window lock in macOS development builds.
-  bool get featureAutoLock => isDebug && AuthPassPlatform.isMacOS;
+  /// The experimental Android launcher owns its timer and detached picker.
+  @NonNls
+  bool get featureAutoLock =>
+      !AuthPassPlatform.isAndroid ||
+      !(const bool.fromEnvironment('AUTOFILL_POPUP') ||
+          const bool.fromEnvironment('AUTOFILL_ENGINE_PROBE'));
 
   String get name => runtimeType.toString();
 

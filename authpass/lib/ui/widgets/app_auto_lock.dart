@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/lock_activity.dart';
 // Match the app's navigator and scaffold messenger.
@@ -20,19 +22,21 @@ class AppAutoLock extends StatefulWidget {
     required this.navigatorKey,
     required this.timeout,
     required this.now,
+    this.nativeSignals = false,
     required this.child,
   });
 
   final GlobalKey<NavigatorState> navigatorKey;
   final IdleTimeout timeout;
   final Duration Function() now;
+  final bool nativeSignals;
   final Widget child;
 
   @override
-  State<AppAutoLock> createState() => _AppAutoLockState();
+  AppAutoLockState createState() => AppAutoLockState();
 }
 
-class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
+class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   @NonNls
   static const _channel = MethodChannel('app.authpass/auto_lock');
   final _session = VaultLockSession<KdbxFile>();
@@ -42,36 +46,70 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
     timeout: widget.timeout,
   );
   late final _activity = LockActivity(
-    lock: _idle.systemLock,
+    lock: _idle.manualLock,
     userEdit: _idle.interaction,
-    allowCommand: () {
-      _idle.checkDeadline();
-      return !_blocked;
-    },
+    allowCommand: () => !blocksNavigation,
+    canAutofill: () =>
+        mounted &&
+        !blocksNavigation &&
+        context.read<KdbxBloc>().openedFilesKdbx.isNotEmpty,
   );
   late final StreamSubscription<bool> _files;
+  GlobalKey<NavigatorState>? _verificationKey;
+  AutoLockNotice? _notice;
   int _generation = 0;
+  bool _hidden = false;
   bool _closing = false;
   bool get _blocked => _closing || _session.token != null;
+
+  bool get blocksNavigation {
+    _idle.checkDeadline();
+    return _blocked || _hidden;
+  }
+
+  bool handleBack() {
+    if (!blocksNavigation) {
+      return false;
+    }
+    final navigator = _verificationKey?.currentState;
+    if (navigator != null && navigator.canPop()) {
+      unawaited(navigator.maybePop());
+    }
+    return true;
+  }
 
   @override
   @NonNls
   void initState() {
     super.initState();
     final bloc = context.read<KdbxBloc>();
-    _idle.vaultsChanged(open: bloc.openedFilesKdbx.isNotEmpty);
+    var wasOpen = bloc.openedFilesKdbx.isNotEmpty;
+    _idle.vaultsChanged(open: wasOpen);
     _files = bloc.openedFilesChanged
         .map((files) => files.length > 0)
         .distinct()
-        .listen((open) => _idle.vaultsChanged(open: open));
+        .listen((open) {
+          if (open == wasOpen) {
+            return;
+          }
+          wasOpen = open;
+          _idle.vaultsChanged(open: open);
+          if (open && !_blocked) {
+            _afterUnlock();
+          } else if (!open && !_closing) {
+            _activity.invalidate();
+          }
+        });
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle != null) {
       didChangeAppLifecycleState(lifecycle);
     }
     FocusManager.instance.addEarlyKeyEventHandler(_key);
-    _channel.setMethodCallHandler(_platformEvent);
-    unawaited(_channel.invokeMethod<void>('start'));
+    if (widget.nativeSignals) {
+      _channel.setMethodCallHandler(_platformEvent);
+      unawaited(_channel.invokeMethod<void>('start'));
+    }
   }
 
   @override
@@ -90,6 +128,14 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _idle.setForeground(state == AppLifecycleState.resumed);
+    // Keep visible desktop windows readable on ordinary focus loss.
+    final hidden =
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached;
+    if (_hidden != hidden) {
+      setState(() => _hidden = hidden);
+    }
   }
 
   @NonNls
@@ -97,6 +143,8 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
     switch (call.method) {
       case 'lock':
         _idle.systemLock();
+      case 'sleep':
+        _idle.sleep();
       case 'check':
         _idle.checkDeadline();
       default:
@@ -114,12 +162,12 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
     return KeyEventResult.ignored;
   }
 
-  void _lock() {
+  void _lock(LockReason reason) {
     final bloc = context.read<KdbxBloc>();
     final token = ++_generation;
-    _activity.resetCredentials();
     bloc.cancelPendingUnlocks();
     if (_closing) {
+      _activity.invalidate();
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -128,18 +176,70 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
       hasVault: bloc.openedFilesKdbx.isNotEmpty,
       preserve: bloc.preserveOnLock,
     );
+    if (action == VaultLockAction.close) {
+      _closing = true;
+    }
+    _activity.invalidate();
+    if (action != VaultLockAction.resetPrompt) {
+      _notice ??= AutoLockNotice(
+        reason: reason,
+        timeout: _idle.timeout,
+        retained: action == VaultLockAction.reauthenticate,
+      );
+    }
     switch (action) {
       case VaultLockAction.resetPrompt:
         return;
       case VaultLockAction.close:
         unawaited(_close(bloc));
       case VaultLockAction.reauthenticate:
-        setState(() {});
+        setState(() => _verificationKey = GlobalKey<NavigatorState>());
     }
   }
 
+  void _afterUnlock() {
+    final notice = _notice;
+    _notice = null;
+    _verificationKey = null;
+    if (notice == null || notice.reason != LockReason.inactivity) {
+      return;
+    }
+    final token = _generation;
+    bool current() =>
+        mounted &&
+        !blocksNavigation &&
+        token == _generation &&
+        context.read<KdbxBloc>().openedFilesKdbx.isNotEmpty;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!current()) {
+        return;
+      }
+      final loc = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(loc.autoLockedIdle(notice.timeout.storedMinutes)),
+          action: SnackBarAction(
+            label: loc.changeLockTimeout,
+            onPressed: () {
+              if (current()) {
+                unawaited(
+                  widget.navigatorKey.currentState?.push(
+                    PreferencesScreen.route(),
+                  ),
+                );
+              }
+            },
+          ),
+        ),
+      );
+    });
+    // Reopening a clean vault may emit between frames without a rebuild.
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   Future<void> _close(KdbxBloc bloc) async {
-    setState(() => _closing = true);
+    setState(() {});
+    final notice = _notice;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..removeCurrentSnackBar()
@@ -154,7 +254,9 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
         PageRouteBuilder<void>(
           settings: const RouteSettings(name: '/lock'), // NON-NLS
           transitionDuration: Duration.zero,
-          pageBuilder: (_, _, _) => LockedScreen(),
+          pageBuilder: (_, _, _) => LockedScreen(
+            notice: notice?.reason == LockReason.manual ? null : notice,
+          ),
         ),
         (_) => false,
       ),
@@ -174,6 +276,7 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
     return CredentialsScreen(
       key: ObjectKey(file),
       kdbxFilePath: next.fileSource,
+      lockNotice: _notice,
       verifyDraft: (password, keyFile) {
         if (token != _session.token ||
             !bloc.verifyForResume(file, password, keyFile)) {
@@ -185,6 +288,7 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
             () => _session.resume(token, bloc.openedFilesKdbx),
           );
           if (resumed) {
+            _afterUnlock();
             setState(() {});
           } else {
             _session.restart(token);
@@ -219,7 +323,10 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
           children: [
             ExcludeFocus(
               excluding: _blocked,
-              child: Offstage(offstage: _blocked, child: widget.child),
+              child: Offstage(
+                offstage: _blocked || _hidden,
+                child: widget.child,
+              ),
             ),
             if (_closing) ...[
               const ColoredBox(color: Colors.black),
@@ -229,7 +336,7 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
               ScaffoldMessenger(
                 child: HeroControllerScope.none(
                   child: Navigator(
-                    key: ValueKey(token),
+                    key: _verificationKey,
                     onGenerateRoute: (_) => MaterialPageRoute<void>(
                       builder: (_) => StatefulBuilder(
                         builder: (context, refresh) =>
@@ -240,6 +347,9 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
                 ),
               ),
             ],
+            if (_hidden) ...[
+              const ModalBarrier(dismissible: false, color: Colors.black),
+            ],
           ],
         ),
       ),
@@ -249,8 +359,10 @@ class _AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   @override
   @NonNls
   void dispose() {
-    _channel.setMethodCallHandler(null);
-    unawaited(_channel.invokeMethod<void>('stop'));
+    if (widget.nativeSignals) {
+      _channel.setMethodCallHandler(null);
+      unawaited(_channel.invokeMethod<void>('stop'));
+    }
     FocusManager.instance.removeEarlyKeyEventHandler(_key);
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_files.cancel());

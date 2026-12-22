@@ -6,11 +6,24 @@ class LockActivity extends ChangeNotifier {
     required this.lock,
     required this.userEdit,
     required this.allowCommand,
-  });
+    required bool Function() canAutofill,
+  }) : _canAutofill = canAutofill;
 
   final VoidCallback lock;
   final VoidCallback userEdit;
   final bool Function() allowCommand;
 
-  void resetCredentials() => notifyListeners();
+  final bool Function() _canAutofill;
+  Object _epoch = Object();
+  Object get epoch => _epoch;
+
+  /// Main-app availability only. A bridge must still authorize each fill,
+  /// cancel on notification, and recheck identity before returning a result.
+  /// Reading this never counts as an interaction.
+  Object? get autofillSession => _canAutofill() ? _epoch : null;
+
+  void invalidate() {
+    _epoch = Object();
+    notifyListeners();
+  }
 }

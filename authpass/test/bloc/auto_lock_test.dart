@@ -3,7 +3,35 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('portable clock counts suspension and keeps advancing on rollback', () {
+    var wall = DateTime.utc(2026);
+    var running = Duration.zero;
+    final clock = PortableLockClock(elapsed: () => running, wall: () => wall);
+    expect(clock.now(), Duration.zero);
+    wall = wall.add(const Duration(minutes: 5));
+    expect(clock.now(), const Duration(minutes: 5));
+    wall = wall.subtract(const Duration(hours: 1));
+    running += const Duration(minutes: 1);
+    expect(clock.now(), const Duration(minutes: 6));
+    wall = wall.add(const Duration(minutes: 3));
+    expect(clock.now(), const Duration(minutes: 9));
+  });
+
   group('Main app inactivity', () {
+    test('Never only disables inactivity and preserves other reasons', () {
+      final reasons = <LockReason>[];
+      final idle = InactivityLock(
+        now: () => Duration.zero,
+        onLock: reasons.add,
+        timeout: IdleTimeout.never,
+      );
+      idle.vaultsChanged(open: true);
+      idle.sleep();
+      idle.systemLock();
+      idle.manualLock();
+      expect(reasons, [LockReason.sleep, LockReason.system, LockReason.manual]);
+    });
+
     test('offers the shared timeouts and defaults to five minutes', () {
       expect(
         IdleTimeout.values.map((option) => option.duration?.inMinutes),
@@ -13,7 +41,7 @@ void main() {
         var locks = 0;
         final idle = InactivityLock(
           now: () => time.elapsed,
-          onLock: () => locks++,
+          onLock: (_) => locks++,
         );
         idle.vaultsChanged(open: true);
         time.elapse(const Duration(minutes: 4));
@@ -32,7 +60,7 @@ void main() {
         var locks = 0;
         final idle = InactivityLock(
           now: () => time.elapsed,
-          onLock: () => locks++,
+          onLock: (_) => locks++,
         );
         idle.vaultsChanged(open: true);
         time.elapse(const Duration(minutes: 3));
@@ -53,7 +81,7 @@ void main() {
         var locks = 0;
         final idle = InactivityLock(
           now: () => elapsed,
-          onLock: () => locks++,
+          onLock: (_) => locks++,
           timeout: IdleTimeout.oneMinute,
         );
         idle.vaultsChanged(open: true);
@@ -75,7 +103,7 @@ void main() {
         var locks = 0;
         final idle = InactivityLock(
           now: () => time.elapsed,
-          onLock: () => locks++,
+          onLock: (_) => locks++,
           timeout: IdleTimeout.never,
         );
         idle.vaultsChanged(open: true);
@@ -94,7 +122,7 @@ void main() {
         var locks = 0;
         final idle = InactivityLock(
           now: () => time.elapsed,
-          onLock: () => locks++,
+          onLock: (_) => locks++,
         );
         time.elapse(const Duration(minutes: 5));
         expect(locks, 0);
@@ -121,7 +149,7 @@ void main() {
         var elapsed = Duration.zero;
         final idle = InactivityLock(
           now: () => elapsed,
-          onLock: () => locks++,
+          onLock: (_) => locks++,
         );
         idle.vaultsChanged(open: true);
         idle.systemLock();
@@ -145,7 +173,7 @@ void main() {
         var locks = 0;
         final idle = InactivityLock(
           now: () => time.elapsed,
-          onLock: () => locks++,
+          onLock: (_) => locks++,
         );
         idle.vaultsChanged(open: true);
         time.elapse(const Duration(minutes: 2));
@@ -171,7 +199,7 @@ void main() {
         var token = 0;
         final idle = InactivityLock(
           now: () => time.elapsed,
-          onLock: () {
+          onLock: (_) {
             session.lock(++token, hasVault: true, preserve: true);
           },
         );

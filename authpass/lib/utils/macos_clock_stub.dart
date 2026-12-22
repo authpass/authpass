@@ -1,2 +1,2 @@
-/// The macOS development target is never enabled in a browser.
+/// Browser builds use the portable lock clock.
 Duration macOSElapsed() => throw UnsupportedError('macOS clock'); // NON-NLS

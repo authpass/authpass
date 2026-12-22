@@ -1008,8 +1008,10 @@ class CredentialsScreen extends StatefulWidget {
     super.key,
     required this.kdbxFilePath,
     this.verifyDraft,
+    this.lockNotice,
   });
 
+  final Widget? lockNotice;
   final bool Function(String, Uint8List?)? verifyDraft;
 
   static Route<void> route(FileSource kdbxFilePath) => MaterialPageRoute<void>(
@@ -1157,11 +1159,15 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(
-                      widget.verifyDraft != null && _kdbxBloc.preserveOnLock
-                          ? loc.unlockDrafts
-                          : loc.credentialLabel,
-                    ),
+                    if (widget.lockNotice case final notice?) ...[
+                      notice,
+                    ] else ...[
+                      Text(
+                        widget.verifyDraft != null && _kdbxBloc.preserveOnLock
+                            ? loc.unlockDrafts
+                            : loc.credentialLabel,
+                      ),
+                    ],
                     Text(
                       widget.kdbxFilePath.displayName,
                       style: theme.textTheme.headlineMedium,

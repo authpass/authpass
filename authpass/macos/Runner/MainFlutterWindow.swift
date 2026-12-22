@@ -29,7 +29,7 @@ class MainFlutterWindow: NSWindow {
   }
 }
 
-/// Dormant until the development app installs its Dart handler.
+/// Dormant until the main app installs its Dart handler.
 private final class WindowAutoLock {
   private weak var window: NSWindow?
   private let channel: FlutterMethodChannel
@@ -84,12 +84,13 @@ private final class WindowAutoLock {
 
   @objc private func sleep(_ note: Notification) {
     sleeping = true
-    shield("check")
+    shield("sleep")
   }
 
   @objc private func wake(_ note: Notification) {
+    let missedSleep = !sleeping
     sleeping = false
-    shield("check")
+    shield(missedSleep ? "sleep" : "check")
   }
 
   private func shield(_ method: String) {

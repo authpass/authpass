@@ -412,7 +412,7 @@ abstract class AppLocalizations {
   /// **'Lock all open files'**
   String get lockAllFiles;
 
-  /// Android preference for the idle time before locking open vaults.
+  /// Preference for the idle time before locking open vaults.
   ///
   /// In en, this message translates to:
   /// **'Lock AuthPass after inactivity'**
@@ -424,11 +424,59 @@ abstract class AppLocalizations {
   /// **'Time away from AuthPass counts. Turning off the screen always locks your vaults.'**
   String get idleLockHelp;
 
-  /// Explains desktop inactivity, including time asleep or in other apps, and the separate system lock signal.
+  /// Explains the timer on systems where AuthPass can detect lock and sleep.
   ///
   /// In en, this message translates to:
-  /// **'Time away from AuthPass counts. Never turns off the timer. AuthPass still locks when it detects a system lock.'**
+  /// **'Time away from AuthPass counts. Even with Never selected, AuthPass locks when it detects a system lock or sleep.'**
   String get desktopIdleLockHelp;
+
+  /// Help for systems with inactivity checks only.
+  ///
+  /// In en, this message translates to:
+  /// **'Time away from AuthPass counts. Choose Never to turn off the inactivity timer.'**
+  String get idleLockTimerHelp;
+
+  /// Heading when the app locked without a manual lock command.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass locked automatically'**
+  String get autoLockedTitle;
+
+  /// Explain the actual timeout that caused this lock.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{AuthPass locked after 1 minute of inactivity.} other{AuthPass locked after {count} minutes of inactivity.}}'**
+  String autoLockedIdle(int count);
+
+  /// Shown with the inactivity explanation before unlocking.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change the timeout in Preferences.'**
+  String get autoLockedPreferences;
+
+  /// The computer going to sleep caused the lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer went to sleep.'**
+  String get autoLockedSleep;
+
+  /// A device lock or operating system user switch caused the lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Your device was locked or you switched users.'**
+  String get autoLockedSystem;
+
+  /// Edits and pending saves are retained in memory until the user verifies each vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are still open. Unlock each vault to continue editing.'**
+  String get autoLockedChanges;
+
+  /// Opens Preferences after successfully unlocking following inactivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Change timeout'**
+  String get changeLockTimeout;
 
   /// Android preference limiting autofill after switching apps or filling once.
   ///

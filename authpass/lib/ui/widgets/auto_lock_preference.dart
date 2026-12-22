@@ -1,6 +1,7 @@
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/utils/platform.dart';
 // Match the Material library used by PreferencesScreen.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -20,7 +21,11 @@ class AutoLockPreference extends StatelessWidget {
     return ListTile(
       leading: const Icon(Icons.lock_clock),
       title: Text(loc.idleLockTitle),
-      subtitle: Text(loc.desktopIdleLockHelp),
+      subtitle: Text(
+        AuthPassPlatform.isMacOS
+            ? loc.desktopIdleLockHelp
+            : loc.idleLockTimerHelp,
+      ),
       trailing: DropdownButton<IdleTimeout>(
         value: timeout,
         items: [

@@ -7,6 +7,7 @@ import 'package:authpass/autofill/engine_probe.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -47,6 +48,7 @@ import 'package:file/local.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_store_listing/flutter_store_listing.dart';
 import 'package:flutter_windowmanager/flutter_windowmanager.dart';
@@ -263,7 +265,8 @@ class AuthPassApp extends StatefulWidget {
   }
 }
 
-class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
+class _AuthPassAppState extends State<AuthPassApp>
+    with StreamSubscriberMixin, WidgetsBindingObserver {
   late final Deps _deps = widget.deps;
   AppData? _appData;
   late final FilePickerState _filePickerState = _initFilePickerState();
@@ -273,12 +276,30 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   AndroidPopupSession? _popup;
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
   // Keep the lock session when a font-size change inserts a MediaQuery.
-  final _autoLockKey = GlobalKey();
+  final _autoLockKey = GlobalKey<AppAutoLockState>();
+  late final _elapsed = AuthPassPlatform.isMacOS
+      ? macOSElapsed
+      : PortableLockClock().now;
+
+  // Register before MaterialApp so system Back cannot pop the hidden editor.
+  @override
+  Future<bool> didPopRoute() async =>
+      _autoLockKey.currentState?.handleBack() ?? false;
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) =>
+      _autoLockKey.currentState?.blocksNavigation ?? false;
+
+  @override
+  void handleCommitBackGesture() {
+    _autoLockKey.currentState?.handleBack();
+  }
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _popup?.dispose();
     _engineProbe?.dispose();
     _lifecycleListener.dispose();
@@ -288,6 +309,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   @override
   void initState() {
     super.initState();
+    if (widget.env.featureAutoLock) {
+      WidgetsBinding.instance.addObserver(this);
+    }
     PathUtils.runAppFinished.complete(true);
     if (kDebugMode && AuthPassPlatform.isAndroid) {
       const popup = bool.fromEnvironment('AUTOFILL_POPUP'); // NON-NLS
@@ -546,7 +570,8 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
               key: _autoLockKey,
               navigatorKey: widget.navigatorKey,
               timeout: (_appData ?? AppData()).idleTimeout,
-              now: macOSElapsed,
+              now: _elapsed,
+              nativeSignals: AuthPassPlatform.isMacOS,
               child: ret,
             );
           }

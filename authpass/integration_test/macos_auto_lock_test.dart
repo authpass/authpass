@@ -27,9 +27,6 @@ import 'package:provider/provider.dart';
 class _MacTest extends TestDriverEnv {
   @override
   String get storageNamespace => 'macos-auto-lock-test';
-
-  @override
-  bool get featureAutoLock => true;
 }
 
 class _MemoryVault extends FileSourceUrl {
@@ -90,12 +87,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AutoLockPreference), findsNothing);
     expect(find.byType(CredentialsScreen), findsOneWidget);
+    expect(find.textContaining('1 minute of inactivity'), findsOneWidget);
+    expect(find.textContaining('changes are still open'), findsOneWidget);
+    expect(find.text('Change timeout'), findsNothing);
     expect(navigator.context.read<LockActivity>().allowCommand(), isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CredentialsScreen), findsOneWidget);
     await tester.enterText(find.byType(PasswordInputField), password);
+    await tester.ensureVisible(find.byKey(const ValueKey('continue')));
     await tester.tap(find.byKey(const ValueKey('continue')));
     await tester.pumpAndSettle();
     expect(find.byType(AutoLockPreference), findsOneWidget);
     expect(bloc.openedFilesKdbx.single, same(opened));
     expect(opened.isDirty, isTrue);
+    await tester.tap(find.text('Change timeout'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AutoLockPreference), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(AutoLockPreference), findsOneWidget);
   }, skip: !Platform.isMacOS);
 }

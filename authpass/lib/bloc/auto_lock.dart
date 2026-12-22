@@ -20,20 +20,57 @@ enum IdleTimeout {
   );
 }
 
+enum LockReason { inactivity, system, sleep, manual }
+
+/// Stopwatch protects against wall-clock rollback. Wall time counts time
+/// suspended on platforms whose stopwatch stops in sleep. A forward clock
+/// adjustment can lock early, so prefer a continuous native clock when available.
+class PortableLockClock {
+  PortableLockClock({Duration Function()? elapsed, DateTime Function()? wall})
+    : _elapsed = elapsed ?? _stopwatch(),
+      _wall = wall ?? DateTime.now;
+
+  static Duration Function() _stopwatch() {
+    final watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
+
+  final Duration Function() _elapsed;
+  final DateTime Function() _wall;
+  Duration _offset = Duration.zero;
+  DateTime? _origin;
+
+  Duration now() {
+    final elapsed = _elapsed() + _offset;
+    final wall = _wall();
+    final difference = wall.difference(_origin ??= wall.subtract(elapsed));
+    if (difference > elapsed) {
+      _offset += difference - elapsed;
+      return difference;
+    }
+    // Rebase after rollback without accumulating clock rounding on each read.
+    if (elapsed - difference > const Duration(seconds: 1)) {
+      _origin = wall.subtract(elapsed);
+    }
+    return elapsed;
+  }
+}
+
 /// One main app session. Supply elapsed time including suspension and sleep.
 /// A timer is only a wake-up request. Check again before revealing the UI.
 class InactivityLock {
   InactivityLock({
     required Duration Function() now,
-    required void Function() onLock,
+    required void Function(LockReason) onLock,
     IdleTimeout timeout = IdleTimeout.fiveMinutes,
   }) : _now = now,
        _onLock = onLock,
        _timeout = timeout;
 
   final Duration Function() _now;
-  final void Function() _onLock;
+  final void Function(LockReason) _onLock;
   IdleTimeout _timeout;
+  IdleTimeout get timeout => _timeout;
   bool _foreground = true;
   bool _open = false;
   Duration? _lastInput;
@@ -57,12 +94,10 @@ class InactivityLock {
 
   void setTimeout(IdleTimeout timeout) {
     // Applying a longer preference cannot revive an expired session.
-    final expired = _expired(_now());
-    _timeout = timeout;
-    if (expired) {
+    if (_expired(_now())) {
       _lock();
-      return;
     }
+    _timeout = timeout;
     checkDeadline();
   }
 
@@ -130,13 +165,15 @@ class InactivityLock {
   }
 
   /// Independent of the idle preference, even during reauthentication.
-  void systemLock() => _lock();
+  void systemLock() => _lock(LockReason.system);
+  void sleep() => _lock(LockReason.sleep);
+  void manualLock() => _lock(LockReason.manual);
 
-  void _lock() {
+  void _lock([LockReason reason = LockReason.inactivity]) {
     _timer?.cancel();
     _timer = null;
     _lastInput = null;
-    _onLock();
+    _onLock(reason);
   }
 
   void dispose() {

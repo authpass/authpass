@@ -11,17 +11,24 @@ import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/app_auto_lock.dart';
 import 'package:authpass/ui/widgets/lock_activity.dart';
+import 'package:authpass/ui/widgets/mobile_file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 // Match the app's Material widgets.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart' show KdbxFile;
 import 'package:mockito/mockito.dart' show verify, verifyNever, when;
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
 import '../../util/test_util.dart';
 import '../../util/test_util.mocks.dart';
+
+// The JavaScript test runner lacks ByteData.setUint64 for creating KDBX4.
+// The widget only needs a distinct identity. The bloc verifies credentials.
+class _BrowserVault extends Fake implements KdbxFile {}
 
 class _Deps extends Fake implements Deps {
   _Deps(this.kdbxBloc);
@@ -62,7 +69,7 @@ void main() {
       Uri.parse('https://example.invalid/$name.kdbx'),
       uuid: name,
     );
-    final file = TestUtil().createFile();
+    final file = kIsWeb ? _BrowserVault() : TestUtil().createFile();
     when(bloc.verifyForResume(file, name, null)).thenReturn(true);
     return KdbxOpenedFile(
       fileSource: source,
@@ -77,6 +84,7 @@ void main() {
     IdleTimeout timeout = IdleTimeout.oneMinute,
     Widget home = const Scaffold(body: Text('Editor')),
     Duration Function()? now,
+    bool nativeSignals = false,
   }) async {
     final start = tester.binding.clock.now();
     final key = GlobalKey<NavigatorState>();
@@ -92,6 +100,7 @@ void main() {
           builder: (_, child) => AppAutoLock(
             navigatorKey: key,
             now: now ?? () => tester.binding.clock.now().difference(start),
+            nativeSignals: nativeSignals,
             timeout: timeout,
             child: child!,
           ),
@@ -114,6 +123,7 @@ void main() {
 
   Future<void> submit(WidgetTester tester, String password) async {
     await tester.enterText(find.byType(EditableText), password);
+    await tester.ensureVisible(find.byKey(const ValueKey('continue')));
     await tester.tap(find.byKey(const ValueKey('continue')));
     await tester.pumpAndSettle();
   }
@@ -179,11 +189,12 @@ void main() {
     final a = vault('First');
     final b = vault('Second');
     files.add(OpenedKdbxFiles({a.fileSource: a, b.fileSource: b}));
-    await host(tester, timeout: IdleTimeout.never);
+    await host(tester, timeout: IdleTimeout.never, nativeSignals: true);
     final activity = tester.element(find.text('Editor')).read<LockActivity>();
     await tester.pump(const Duration(hours: 1));
     expect(activity.allowCommand(), isTrue);
     await platformEvent(tester, 'lock');
+    expect(find.textContaining('switched users'), findsOneWidget);
     expect(activity.allowCommand(), isFalse);
     await submit(tester, 'First');
     expect(find.text('Second'), findsOneWidget);
@@ -203,7 +214,7 @@ void main() {
     final opened = vault('First');
     files.add(OpenedKdbxFiles({opened.fileSource: opened}));
     var elapsed = Duration.zero;
-    await host(tester, now: () => elapsed);
+    await host(tester, now: () => elapsed, nativeSignals: true);
     elapsed = const Duration(seconds: 45);
     await platformEvent(tester, 'check');
     expect(find.text('Editor'), findsOneWidget);
@@ -225,8 +236,111 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
     expect(find.byType(LockedScreen), findsOneWidget);
+    expect(find.textContaining('1 minute of inactivity'), findsOneWidget);
+    expect(find.textContaining('in Preferences.'), findsOneWidget);
+    expect(find.text('Change timeout'), findsNothing);
     expect(find.text('Editor', skipOffstage: false), findsNothing);
     verify(bloc.closeAllFiles(clearQuickUnlock: false)).called(1);
+  });
+
+  testWidgets('without Quick Unlock the explanation stays until user action', (
+    tester,
+  ) async {
+    final opened = vault('First');
+    files.add(OpenedKdbxFiles({opened.fileSource: opened}));
+    when(bloc.preserveOnLock).thenReturn(false);
+    when(bloc.hasQuickUnlockOpen()).thenReturn(false);
+    when(bloc.closeAllFiles(clearQuickUnlock: false)).thenAnswer((_) async {
+      files.add(OpenedKdbxFiles({}));
+    });
+    await host(tester);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 minute of inactivity'), findsOneWidget);
+    expect(find.text('Change timeout'), findsNothing);
+    files.add(OpenedKdbxFiles({opened.fileSource: opened}));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Change timeout'), findsOneWidget);
+  });
+
+  testWidgets('sleep under Never cancels access without losing a draft', (
+    tester,
+  ) async {
+    final opened = vault('First');
+    files.add(OpenedKdbxFiles({opened.fileSource: opened}));
+    await host(tester, timeout: IdleTimeout.never, nativeSignals: true);
+    final context = tester.element(find.text('Editor'));
+    final picker = MobileFilePicker(context);
+    final activity = context.read<LockActivity>();
+    final session = activity.autofillSession;
+    expect(session, isNotNull);
+    expect(picker.isCurrent, isTrue);
+    var cancelled = false;
+    activity.addListener(() => cancelled = activity.autofillSession == null);
+    await platformEvent(tester, 'sleep');
+    expect(cancelled, isTrue);
+    expect(activity.autofillSession, isNull);
+    expect(picker.isCurrent, isFalse);
+    await platformEvent(tester, 'check');
+    expect(find.textContaining('went to sleep'), findsOneWidget);
+    expect(find.textContaining('changes are still open'), findsOneWidget);
+    expect(find.textContaining('inactivity'), findsNothing);
+    await submit(tester, 'First');
+    expect(activity.autofillSession, isNotNull);
+    expect(activity.autofillSession, isNot(same(session)));
+    expect(find.text('Change timeout'), findsNothing);
+  });
+
+  testWidgets('Flutter alone covers a hidden app and checks on return', (
+    tester,
+  ) async {
+    final opened = vault('First');
+    files.add(OpenedKdbxFiles({opened.fileSource: opened}));
+    var elapsed = Duration.zero;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    await host(tester, now: () => elapsed, timeout: IdleTimeout.fiveMinutes);
+    final state = tester.state<AppAutoLockState>(find.byType(AppAutoLock));
+    final activity = tester.element(find.text('Editor')).read<LockActivity>();
+    state.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(find.text('Editor'), findsOneWidget);
+    elapsed = const Duration(minutes: 4);
+    expect(activity.autofillSession, isNotNull);
+    state.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    await tester.pump();
+    expect(find.text('Editor'), findsNothing);
+    expect(activity.allowCommand(), isFalse);
+    elapsed = const Duration(minutes: 5);
+    state.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(state.handleBack(), isTrue);
+    expect(find.text('AuthPass locked automatically'), findsOneWidget);
+    expect(find.textContaining('5 minutes of inactivity'), findsOneWidget);
+    expect(find.text('Change timeout'), findsNothing);
+    await submit(tester, 'First');
+    expect(state.handleBack(), isFalse);
+    expect(find.text('Editor'), findsOneWidget);
+    expect(find.text('Change timeout'), findsOneWidget);
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('manual lock is not described as an automatic lock', (
+    tester,
+  ) async {
+    final opened = vault('First');
+    files.add(OpenedKdbxFiles({opened.fileSource: opened}));
+    await host(tester);
+    tester.element(find.text('Editor')).read<LockActivity>().lock();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('changes are still open'), findsOneWidget);
+    expect(find.text('AuthPass locked automatically'), findsNothing);
+    await submit(tester, 'First');
+    expect(find.text('Change timeout'), findsNothing);
   });
 
   testWidgets('user text alone starts expiry on the first prompt', (
