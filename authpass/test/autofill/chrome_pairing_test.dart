@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../_tools/chrome_fill/main.dart' show fixtures;
 import '../../_tools/chrome_fill/pairing.dart';
+import '../../_tools/chrome_fill/presence.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,13 +31,17 @@ void main() {
         case 'verify':
           return (call.arguments as Map<Object?, Object?>)['signature'] ==
               'valid';
+        case 'authenticate':
+          return true;
+        case 'elapsed':
+          return 0;
         case 'forget':
           return null;
         default:
           fail('Unexpected operation');
       }
     });
-    demo = Demo('run', origin, fixtures(8443));
+    demo = Demo('run', origin, fixtures(8443), configured: true);
   });
 
   tearDown(() {
@@ -57,7 +62,7 @@ void main() {
   Future<Profile> pair(Database database) async {
     final profile = await start();
     final approval = demo.confirm(profile);
-    profile.confirmation.complete({database});
+    profile.approve({database}, Frequency.recent, {});
     final receipt = jsonEncode({
       ...request,
       'step': 'stored',
@@ -83,7 +88,7 @@ void main() {
   ) async {
     final profile = await start();
     final approval = demo.confirm(profile);
-    profile.confirmation.complete({Database.personal});
+    profile.approve({Database.personal}, Frequency.recent, {});
     expect(await approval, isNotNull);
     final wrong = jsonEncode({...request, 'step': 'stored'});
     expect(await profile.authorize(wrong, 'valid'), isNull);
@@ -103,7 +108,9 @@ void main() {
       final proof = jsonEncode({...request, 'step': 'pair'});
       expect(await profile.authorize(proof, 'valid'), 'pair');
       final approval = demo.confirm(profile);
-      profile.confirmation.complete({});
+      profile.approve({}, Frequency.recent, {});
+      expect(profile.confirmed, isFalse);
+      demo.forget();
       expect(await approval, isNull);
       expect(profile.scope, isEmpty);
     },

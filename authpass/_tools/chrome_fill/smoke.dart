@@ -4,10 +4,11 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 
 import 'pairing.dart';
+import 'presence.dart';
 
 // Only the isolated synthetic test build runs this driver. Exercise the
 // rendered controls through Flutter's pointer hit testing, including Cancel.
-final smoke = Platform.environment['DEMO_SMOKE'] == '1';
+late final bool smoke;
 final _keys = <String, GlobalKey>{};
 
 Key? smokeKey(String name) =>
@@ -29,6 +30,11 @@ Future<void> startDriver(Demo demo) async {
   var pointer = 0;
   final commands = utf8.decoder.bind(stdin).transform(const LineSplitter());
   await for (final command in commands) {
+    if (command.startsWith('simulate ')) {
+      await demoChannel.invokeMethod<void>('simulate', command.substring(9));
+      stdout.writeln('simulated');
+      continue;
+    }
     if (command == 'wait-for-chrome') {
       await _rendered('waiting');
       stdout.writeln('waiting');
