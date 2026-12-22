@@ -1,0 +1,110 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+
+import 'pairing.dart';
+import 'presence.dart';
+
+// Only the isolated synthetic test build runs this driver. Exercise the
+// rendered controls through Flutter's pointer hit testing, including Cancel.
+late final bool smoke;
+final _keys = <String, GlobalKey>{};
+
+Key? smokeKey(String name) =>
+    smoke ? _keys.putIfAbsent(name, () => GlobalKey()) : null;
+
+Future<RenderBox> _rendered(String name) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await WidgetsBinding.instance.endOfFrame;
+    final box = _keys[name]?.currentContext?.findRenderObject();
+    if (box is RenderBox && box.attached && box.hasSize && !box.size.isEmpty) {
+      return box;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+  }
+  exit(2);
+}
+
+Future<void> startDriver(Demo demo) async {
+  var pointer = 0;
+  final commands = utf8.decoder.bind(stdin).transform(const LineSplitter());
+  await for (final command in commands) {
+    if (command.startsWith('simulate ')) {
+      await demoChannel.invokeMethod<void>('simulate', command.substring(9));
+      stdout.writeln('simulated');
+      continue;
+    }
+    if (command == 'wait-for-chrome') {
+      await _rendered('waiting');
+      stdout.writeln('waiting');
+      continue;
+    }
+    if (command.startsWith('compare ')) {
+      await _rendered('comparison');
+      final label = _keys['comparison']!.currentWidget! as Text;
+      if (label.data != command.substring(8)) {
+        exit(3);
+      }
+      stdout.writeln('matched');
+      continue;
+    }
+    if (command == 'check-personal') {
+      await _rendered('personal@example.com');
+      if (demo.databases.keys.single != Database.personal ||
+          _keys['work@example.com']?.currentContext != null ||
+          _keys['shared@example.com']?.currentContext != null ||
+          demo.pending!.entries.length != 2) {
+        exit(4);
+      }
+      stdout.writeln('scoped');
+      continue;
+    }
+    if (command == 'close-sample') {
+      demo.databases.values.single.dispose();
+      continue;
+    }
+    if (command == 'wait-for-reset') {
+      await _rendered('start');
+      stdout.writeln('idle');
+      continue;
+    }
+    if (command == 'wait-locked' ||
+        command == 'wait-requested' ||
+        command == 'wait-reset') {
+      final state = command.substring(5);
+      await _rendered(state);
+      if (!demo.locked || demo.pending != null || demo.databases.isNotEmpty) {
+        exit(5);
+      }
+      stdout.writeln(state);
+      continue;
+    }
+    if (command == 'wait-every') {
+      for (var i = 0; i < 100 && demo.saving; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      if (demo.saving ||
+          demo.storageError ||
+          demo.profile?.presence.frequency != Frequency.every) {
+        exit(6);
+      }
+      stdout.writeln('every');
+      continue;
+    }
+    if (command == 'wait-for-confirmation') {
+      await _rendered('once');
+      stdout.writeln('confirm');
+      continue;
+    }
+    final box = await _rendered(command);
+    final center = box.localToGlobal(box.size.center(Offset.zero));
+    final binding = WidgetsBinding.instance;
+    binding.handlePointerEvent(
+      PointerDownEvent(pointer: ++pointer, position: center),
+    );
+    binding.handlePointerEvent(
+      PointerUpEvent(pointer: pointer, position: center),
+    );
+  }
+}
