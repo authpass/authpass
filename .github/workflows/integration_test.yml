@@ -12,6 +12,8 @@ on:
 jobs:
   changes:
     uses: ./.github/workflows/ci-changes.yml
+    with:
+      check_windows_vm: true
 
   chrome_extension:
     needs: changes

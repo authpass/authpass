@@ -6,7 +6,7 @@ import subprocess
 
 DART = {"analyze", "unit"}
 APP = DART | {"ios", "android", "apk"}
-ALL = APP | {"chrome"}
+ALL = APP | {"chrome", "windows_vm"}
 
 
 def suites_for(path):
@@ -33,6 +33,11 @@ def suites_for(path):
         if path.endswith((".java", ".kt")):
             return {"android"}
         return DART
+    if path == "authpass/_tools/_flutter_version.sh":
+        # The VM bootstrap template also reads the Windows SDK pin.
+        return APP | {"windows_vm"}
+    if path.startswith(("authpass/_tools/windows/vm/", "authpass/_tools/windows/windows-vm-")):
+        return {"windows_vm"}
     if path.startswith("authpass/_tools/windows/"):
         return DART if path.endswith(".dart") else set()
     if path.startswith((".github/ci/", ".github/workflows/")):

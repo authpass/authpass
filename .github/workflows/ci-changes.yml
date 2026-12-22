@@ -2,6 +2,10 @@ name: Select CI jobs
 
 on:
   workflow_call:
+    inputs:
+      check_windows_vm:
+        type: boolean
+        default: false
     outputs:
       suites:
         value: ${{ jobs.changes.outputs.suites }}
@@ -33,3 +37,15 @@ jobs:
             git fetch --no-tags --filter=blob:none --depth=1 origin "$BASE" || echo "Base unavailable"
           fi
           python3 .github/ci/suites.py
+      # Only the integration workflow opts in, so the four callers run this once.
+      - name: Test Windows VM scripts offline
+        if: inputs.check_windows_vm && contains(fromJSON(steps.select.outputs.suites), 'windows_vm')
+        run: |
+          git sparse-checkout add \
+            /authpass/_tools/_flutter_version.sh \
+            /authpass/_tools/windows/vm/ \
+            '/authpass/_tools/windows/windows-vm-*.sh'
+          cd authpass/_tools/windows
+          shellcheck windows-vm-{create,destroy,run,test}.sh
+          cd vm
+          python3 -B -m unittest -v test_vm
