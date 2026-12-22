@@ -15,27 +15,6 @@ class _$AnalyticsEvents extends AnalyticsEvents with AnalyticsEventStubsImpl {
   }
 
   @override
-  void trackLaunch({required Brightness? systemBrightness}) => trackEvent(
-    'launch',
-    <String, Object?>{'systemBrightness': systemBrightness.toString()},
-  );
-
-  @override
-  void _trackInit({
-    required String? userType,
-    required String device,
-    required String platform,
-    required String buildnumber,
-    required int value,
-  }) => trackEvent('init', <String, Object?>{
-    'userType': userType,
-    'device': device,
-    'platform': platform,
-    'buildnumber': buildnumber,
-    'value': value,
-  });
-
-  @override
   void trackOnboardingNew({
     String category = 'onboarding',
     String action = 'click',
@@ -74,27 +53,11 @@ class _$AnalyticsEvents extends AnalyticsEvents with AnalyticsEventStubsImpl {
   void trackCreateFile() => trackEvent('createFile', <String, Object?>{});
 
   @override
-  void trackOpenFile({required String type}) =>
-      trackEvent('openFile', <String, Object?>{'type': type});
-
-  @override
-  void trackOpenFile2({required String generator, required String version}) =>
-      trackEvent('openFile2', <String, Object?>{
-        'generator': generator,
-        'version': version,
-      });
+  void trackOpenFile() => trackEvent('openFile', <String, Object?>{});
 
   @override
   void trackSelectEntry({EntrySelectionType? type}) =>
       trackEvent('selectEntry', <String, Object?>{'type': type.toString()});
-
-  @override
-  void trackCopyField({required String key}) =>
-      trackEvent('copyField', <String, Object?>{'key': key});
-
-  @override
-  void trackAddField({required String key}) =>
-      trackEvent('addField', <String, Object?>{'key': key});
 
   @override
   void trackCloseAllFiles({required int count}) =>
@@ -116,30 +79,19 @@ class _$AnalyticsEvents extends AnalyticsEvents with AnalyticsEventStubsImpl {
       trackEvent('passwordListEmpty', <String, Object?>{});
 
   @override
-  void trackQuickUnlock({int? value}) =>
-      trackEvent('quickUnlock', <String, Object?>{'value': value});
+  void trackQuickUnlock(QuickUnlockResult result) =>
+      trackEvent('quickUnlock', <String, Object?>{'result': result.toString()});
 
   @override
-  void trackSave({required String type, int? value}) =>
-      trackEvent('save', <String, Object?>{'type': type, 'value': value});
+  void trackSave() => trackEvent('save', <String, Object?>{});
 
   @override
-  void trackSaveConflict({
-    required String type,
-    int? value,
-    required bool success,
-  }) => trackEvent('saveConflict', <String, Object?>{
-    'type': type,
-    'value': value,
-    'success': success,
-  });
+  void trackSaveConflict({required bool success}) =>
+      trackEvent('saveConflict', <String, Object?>{'success': success});
 
   @override
-  void trackSaveCount({required String? generator, required int value}) =>
-      trackEvent('saveCount', <String, Object?>{
-        'generator': generator,
-        'value': value,
-      });
+  void trackAutofillMirror({required bool success}) =>
+      trackEvent('autofillMirror', <String, Object?>{'success': success});
 
   @override
   void trackDrawerOpen() => trackEvent('drawerOpen', <String, Object?>{});
@@ -244,39 +196,16 @@ class _$AnalyticsEvents extends AnalyticsEvents with AnalyticsEventStubsImpl {
   });
 
   @override
-  void trackAutofillFilter({
-    required String filter,
-    String category = 'autofill',
-    String action = 'filter',
-    required int value,
-  }) => trackEvent('autofillFilter', <String, Object?>{
-    'filter': filter,
-    'category': category,
-    'action': action,
-    'value': value,
-  });
+  void trackAutofillFilter({required bool matched}) =>
+      trackEvent('autofillFilter', <String, Object?>{'matched': matched});
 
   @override
-  void trackAutofillSelect({
-    String category = 'autofill',
-    String action = 'select',
-  }) => trackEvent('autofillSelect', <String, Object?>{
-    'category': category,
-    'action': action,
-  });
+  void trackAutofillSelect() =>
+      trackEvent('autofillSelect', <String, Object?>{});
 
   @override
-  void trackTryUnlock({
-    required TryUnlockResult action,
-    required String ext,
-    required String source,
-    String category = 'tryUnlock',
-  }) => trackEvent('tryUnlock', <String, Object?>{
-    'action': action.toString(),
-    'ext': ext,
-    'source': source,
-    'category': category,
-  });
+  void trackTryUnlock({required TryUnlockResult action}) =>
+      trackEvent('tryUnlock', <String, Object?>{'action': action.toString()});
 
   @override
   void trackCopyPassword({

@@ -1,0 +1,29 @@
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { assemble, readManifest } from './extension_key.mjs';
+
+if (process.argv.length !== 3) throw Error('Usage: node package.mjs OUTPUT_DIRECTORY');
+const output = resolve(process.argv[2]);
+const manifest = readManifest();
+// Chrome Web Store signs its own package. Never ship a local identity.
+delete manifest.key;
+const name = 'authpass-autofill-chrome-' + manifest.version + '.zip';
+mkdirSync(output, { recursive: true });
+const staging = mkdtempSync(join(output, 'package-'));
+try {
+  const cwd = join(staging, 'extension');
+  assemble(cwd, manifest);
+  // Stable order, permissions and UTC timestamps, no extra attributes.
+  const files = readdirSync(cwd).sort();
+  for (const file of files) {
+    chmodSync(join(cwd, file), 0o644);
+    utimesSync(join(cwd, file), 946684800, 946684800);
+  }
+  const bytes = execFileSync('zip', ['-X', '-0', '-q', '-', ...files],
+    { cwd, env: { PATH: process.env.PATH, TZ: 'UTC' } });
+  writeFileSync(join(output, name), bytes, { flag: 'wx' });
+  console.log(name);
+} finally {
+  rmSync(staging, { recursive: true, force: true });
+}

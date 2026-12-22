@@ -25,6 +25,11 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+    - name: Test AutoFill outcome counters
+      run: |
+        xcrun swiftc -parse-as-library authpass/ios/Runner/AutofillOutcomes.swift \
+          authpass/test/autofill/AutofillOutcomesTests.swift -o "$RUNNER_TEMP/autofill-outcomes-test"
+        "$RUNNER_TEMP/autofill-outcomes-test" "$RUNNER_TEMP"
     - name: Checkout submodules
       shell: bash
       run: |
@@ -104,6 +109,10 @@ jobs:
       with:
         distribution: temurin
         java-version: 17
+    - name: Test AutoFill outcome counters
+      run: |
+        javac --release 17 -d "$RUNNER_TEMP/autofill-test" authpass/android/app/src/main/java/design/codeux/authpass/AutofillOutcomes.java authpass/test/autofill/AutofillOutcomesTests.java
+        java -ea -cp "$RUNNER_TEMP/autofill-test" design.codeux.authpass.AutofillOutcomesTests "$RUNNER_TEMP"
     - name: ci-install-deps
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
