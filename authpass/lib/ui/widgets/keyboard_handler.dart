@@ -1,4 +1,5 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/utils/constants.dart';
@@ -94,6 +95,10 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
       HotKeyManager.instance.register(
         _hotKey,
         keyDownHandler: (hotKey) {
+          if (!mounted ||
+              this.context.read<LockActivity?>()?.allowCommand() == false) {
+            return;
+          }
           _logger.fine('received global hotkey $hotKey');
           WindowManager.instance.show();
           final context = _actionsKey.currentContext;

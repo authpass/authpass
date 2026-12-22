@@ -1,7 +1,9 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:provider/provider.dart';
 
 /// Validator which reports [message] for the value which was just rejected as
 /// the master password ([invalidValue]).
@@ -87,6 +89,7 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
       onEditingComplete: widget.onEditingComplete,
       onChanged: (value) {
         AndroidPopupSession.userEdit();
+        context.read<LockActivity?>()?.userEdit();
         widget.onChanged?.call(value);
       },
     );
