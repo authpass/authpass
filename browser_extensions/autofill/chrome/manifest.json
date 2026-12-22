@@ -2,18 +2,19 @@
   "manifest_version": 3,
   "name": "AuthPass – Password Manager Beta",
   "short_name": "AuthPass",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Fill logins from the AuthPass beta on macOS or Windows. Choose an account in AuthPass before anything is filled.",
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs4OexABYdnoZ2TxLKOotHtkExfQq28CQ1ZGHwLSFYyMANb8fEtO8jK1wTu/RWcaxcMxvE6uJl1zBe8jhC5BuL+dA50ziDen9nItH/M2jeaQsrPRuiy0vO2Oa/2nPoSC1CoSRCIXrg63RWSK66h0U/YnAeA4Cnb3uikNop4l5GRJH4oqteNdvlG5wVTTBe6kuwv1HgIhOIp4e6uaFObNScy7w5Y2DV5A3EMKW5ZqMaJtFDahHuiM46+0s/BoRYJcOmzZPGbol/IiF4PGj/ikmQarNP+IqYKpAj6EyWhQrzzD8A6u8hcq0HeTAeHiWNzVA+5qSzyi5BUYenl4xNaQiAwIDAQAB",
   "permissions": ["webNavigation", "nativeMessaging", "activeTab", "scripting"],
   "host_permissions": ["https://login.example.com/*"],
+  "optional_host_permissions": ["https://*/*"],
   "content_scripts": [{
     "matches": ["https://login.example.com/*"],
     "js": ["site.js", "fields.js", "button.js"],
     "run_at": "document_end"
   }],
-  "background": { "service_worker": "worker-0.4.0.js" },
+  "background": { "service_worker": "worker-0.5.0.js" },
   "options_page": "pair.html",
   "action": {
     "default_title": "AuthPass · Fill a login or open settings",

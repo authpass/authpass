@@ -19,16 +19,54 @@ function finish(request, text = '—') {
 
 function siteFor(tab) {
   if (!tab?.active || tab.incognito || tab.pendingUrl || tab.status !== 'complete') return;
-  try {
-    const url = new URL(tab.url);
-    if (url.protocol !== 'https:' || url.username || url.password ||
-        !url.hostname.includes('.') || url.hostname.endsWith('.') ||
-        /(^|\.)xn--|\.(localhost|\d+)$/.test(url.hostname)) return;
-    return url.origin;
-  } catch {
-    return;
-  }
+  return eligibleOrigin(tab.url);
 }
+
+// Chrome owns the list of grants. Never persist URLs from browsing or
+// turn an activeTab gesture into continuing permission.
+const scriptId = 'field-buttons';
+let updating = Promise.resolve();
+function syncFields() {
+  updating = updating.catch(() => {}).then(async () => {
+    const matches = await fieldSites();
+    const ids = [scriptId];
+    const [existing] = await chrome.scripting.getRegisteredContentScripts({ ids });
+    if (!matches.length) {
+      if (existing) await chrome.scripting.unregisterContentScripts({ ids });
+      return;
+    }
+    const script = {
+      id: scriptId, matches, runAt: 'document_end', allFrames: false,
+      js: chrome.runtime.getManifest().content_scripts[0].js,
+    };
+    if (existing) await chrome.scripting.updateContentScripts([script]);
+    else await chrome.scripting.registerContentScripts([script]);
+  });
+  return updating;
+}
+chrome.runtime.onInstalled.addListener(syncFields);
+chrome.runtime.onStartup.addListener(syncFields);
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (sender.url !== chrome.runtime.getURL('pair.html') || message !== 'sync-fields') return;
+  syncFields().then(() => reply(true), () => reply(false));
+  return true;
+});
+
+async function fieldAllowed(origin) {
+  return origin === DEMO_ORIGIN || (await fieldSites()).includes(origin + '/*');
+}
+
+chrome.permissions.onRemoved.addListener(async ({ origins }) => {
+  if (!origins?.length) return;
+  if (pending?.field && origins.includes(pending.origin + '/*')) finish(pending);
+  // Unregistering cannot remove scripts already loaded. Notify the top
+  // frames by tab ID even when Chrome no longer exposes the tab's URL.
+  const sync = syncFields();
+  for (const { id } of await chrome.tabs.query({})) {
+    chrome.tabs.sendMessage(id, { removed: origins }, { frameId: 0 }).catch(() => {});
+  }
+  await sync;
+});
 
 function eligible(tab) {
   return Boolean(siteFor(tab));
@@ -86,7 +124,6 @@ chrome.runtime.onConnect.addListener(async page => {
   if (!sender.tab || !eligible(sender.tab) ||
       sender.frameId !== 0 || !sender.documentId || sender.documentLifecycle !== 'active' ||
       sender.origin !== siteFor(sender.tab) || sender.url !== sender.tab.url ||
-      (field && sender.origin !== DEMO_ORIGIN) ||
       !['both', 'username', 'password'].includes(step)) {
     page.disconnect();
     return;
@@ -100,12 +137,16 @@ chrome.runtime.onConnect.addListener(async page => {
     return page.disconnect();
   }
   const request = field ? reserve(sender.tab) : pending;
+  request.field = field;
   request.origin = sender.origin;
   request.page = page;
   page.onDisconnect.addListener(() => finish(request));
   page.onMessage.addListener(ok => finish(request, ok === true ? '✓' : '—'));
   try {
-    if (field) request.document = await currentDocument(sender.tab);
+    if (field) {
+      if (!await fieldAllowed(sender.origin)) return finish(request);
+      request.document = await currentDocument(sender.tab);
+    }
     if (pending !== request || request.document !== sender.documentId) return finish(request);
     await connect(request, step);
   } catch {
@@ -129,6 +170,7 @@ async function connect(request, step) {
     request.answered = true;
     try {
       const answer = await openReply(profile, signed, reply);
+      if (request.field && !await fieldAllowed(request.origin)) return finish(request);
       const current = await chrome.tabs.get(request.tab.id);
       const document = await currentDocument(current);
       const expected = step === 'both' ? ['username', 'password'] : [step];
