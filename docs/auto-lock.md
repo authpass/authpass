@@ -1,0 +1,123 @@
+# Main app auto-lock
+
+## Plan
+
+1. Specify the deadline and vault transitions in deterministic Dart tests. Include
+   delayed callbacks, background time, repeated locks and saves finishing while locked.
+2. Extract those transitions from the Android preview. Share the vault decision
+   and verification logic with its launcher. Leave the existing Android clock,
+   cover, picker protocol and autofill deadlines in charge on that platform.
+3. Before enabling another target, connect one main-window controller to
+   deliberate input, vault state, the platform clock and the native cover.
+   Prove that a suspended app resumes safely before enabling the preference.
+4. Roll out per platform after testing multi-vault edits and saves, interruption
+   during authentication, accessibility, and the first visible frame on return.
+
+## Previous work
+
+The open request [#14](https://github.com/authpass/authpass/issues/14) covers
+all platforms. Android [#261](https://github.com/authpass/authpass/issues/261)
+was closed as a duplicate. [#277](https://github.com/authpass/authpass/pull/277)
+proposed closing files 30 seconds after pause and was closed unmerged.
+The [split-screen report](https://github.com/authpass/authpass/issues/401)
+and [#451](https://github.com/authpass/authpass/pull/451) give a regression
+case for resizing a window while a vault is open.
+
+[#532](https://github.com/authpass/authpass/pull/532) separates autofill reuse
+from inactivity. [#537](https://github.com/authpass/authpass/pull/537) implements
+the [Android preview](autofill/android-popup-plan.md#configurable-android-preview).
+[#546](https://github.com/authpass/authpass/pull/546) builds on it and changes
+the suggestion UI. This project targets only the main app.
+
+## Shared behavior
+
+The [Dart policy](../authpass/lib/bloc/auto_lock.dart) has two parts. The
+Android preview uses the vault transitions and keeps its native timer. The
+Dart inactivity timer has tests only until a host supplies the clock, input
+and cover described below. No release setting changes in this step.
+
+- Use **5 minutes** by default. Offer 1, 5, 15, 30 minutes and Never.
+  Never disables idle expiry only. Manual lock and a detected system lock
+  still apply. Keep Android's existing Immediate option and its document
+  picker exception local to the preview.
+- Start on the first vault open. During a password prompt, start on the
+  first deliberate input even if there are no open vaults. Count taps,
+  clicks, active scrolling, keystrokes, accessibility actions and user edits
+  through the software keyboard. Pass no text or field identifiers.
+  Ignore hover, rebuilds, programmatic edits, saves, focus changes, additional
+  open-file notifications and activity in other apps or autofill sessions.
+- Use a monotonic elapsed clock that includes sleep. Check the original
+  deadline before accepting input, on visibility changes, on wake and before
+  resuming verification. Time away counts. Discard input at or after expiry.
+  [Flutter lifecycle callbacks](https://api.flutter.dev/flutter/dart-ui/AppLifecycleState.html)
+  can be skipped. A timer alone cannot guarantee locking during suspension.
+- On lock, block input, invalidate pending opens and clear credential prompts.
+  With no open vault, keep the cleared prompt. Normally close clean vaults
+  with Quick Unlock intact. Consult [KdbxBloc.preserveOnLock](../authpass/lib/bloc/kdbx_bloc.dart)
+  synchronously before closing. A dirty file, pending form, held save lock or
+  queued or active save including Save As keeps **all** vaults in memory.
+  Let writes finish. A failed write must remain retryable after verification.
+  Process death can still lose in-memory work.
+- Keep the whole editor, dialogs and messages hidden. Verify each current
+  vault by object identity with its master credentials. Recheck the live set
+  after platform approval. A second lock invalidates the first attempt, even
+  after a save finishes. Never let a delayed acknowledgement release a newer
+  cover. An OS unlock alone gives no access.
+
+## Platform assessment
+
+These are adapter requirements and test cases. Only the Android preview has
+the end-to-end lock flow. A snapshot preference protects a different moment
+from the temporary cover needed while checking access on return.
+
+| Target | System lock and sleep | Visibility, return and privacy |
+| --- | --- | --- |
+| Android | Keep the preview's [screen-off signal](https://developer.android.com/reference/android/content/Intent#ACTION_SCREEN_OFF), which also fires on becoming non-interactive. It is stricter than waiting for keyguard. [elapsedRealtime](https://developer.android.com/reference/android/os/SystemClock#elapsedRealtime()) includes deep sleep. | Keep [LauncherLock](../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/LauncherLock.kt) as sole authority. Preserve the native cover until the matching Flutter frame, the picker path and the existing screenshot setting. Test Home, split screen and screen off separately. |
+| iOS | Treat [protected data becoming unavailable](https://developer.apple.com/documentation/uikit/uiapplication/protecteddatawillbecomeunavailablenotification) as a lock signal. It concerns file protection and cannot prove that every lock was observed while suspended. Recheck elapsed time on activation. | [Temporary interruptions](https://developer.apple.com/documentation/uikit/preparing-your-ui-to-run-in-the-background) include system panels. Avoid locking on every inactive transition. The existing [optional snapshot cover](../authpass/ios/Runner/SecureWindowChannel.swift) comes off at foreground entry. Add a separate return barrier before relying on it for expired sessions. Test Face ID, the picker and [switcher snapshots](https://github.com/authpass/authpass/issues/466). |
+| macOS | [Session resignation](https://developer.apple.com/documentation/appkit/nsworkspace/sessiondidresignactivenotification) covers user switching. Test ordinary screen lock separately before promising detection. Use [workspace sleep](https://developer.apple.com/documentation/appkit/nsworkspace/willsleepnotification) and wake to cover and recheck. | Avoid treating app deactivation, minimizing or display sleep as a system lock. Shield every vault window during a pending check. Test fast user switching, Mission Control, menus and keyboard shortcuts. |
+| Windows | Register the runner for its own [WTS session changes](https://learn.microsoft.com/en-us/windows/win32/termserv/wm-wtssession-change). Lock on WTS_SESSION_LOCK. Use [power broadcasts](https://learn.microsoft.com/en-us/windows/win32/power/wm-powerbroadcast) to recheck after sleep, including automatic resume. | Cover the native window during transition. Test Win+L, wake, taskbar previews and remote session changes separately. Alt+Tab must not reset the deadline. |
+| Linux | Where available use the current [logind session](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html) and PrepareForSleep. LockedHint depends on the desktop reporting it. Test bus access and missing signals in packaged builds. | Keep inactivity working without logind. Verify native window covering and resume on GNOME and KDE under Wayland and X11. Compositor thumbnails need separate testing. |
+| Web | There is no dependable cross-browser system lock signal. [Idle Detection](https://developer.mozilla.org/en-US/docs/Web/API/Idle_Detection_API) requires permission and has limited support. Avoid requesting it by default. | [Hidden tabs throttle timers](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API). Cover the document on hide and recheck on visibility, page restore and first input. Test sleep and back-forward cache restoration. A DOM cover cannot guarantee browser thumbnail redaction. |
+
+## Next integration checks
+
+- In [AuthPassApp](../authpass/lib/main.dart), keep detached autofill pickers
+  out of the main session. Subscribe to the initial open-file state and later
+  empty/nonempty transitions. Feed foreground changes into the timer without
+  synthesizing input. Run the lock callback synchronously through credential
+  invalidation and the retain-or-close decision before awaiting any UI work.
+- Separate [credential resets](../authpass/lib/autofill/android_popup.dart)
+  from Android's picker channel before reusing the widget on another host.
+  [MobileFilePicker](../authpass/lib/ui/widgets/mobile_file_picker.dart)
+  currently uses the presence of that provider to signal Android.
+- Gate the [global search hotkey](../authpass/lib/ui/widgets/keyboard_handler.dart)
+  before it shows the window and invokes search. The
+  [platform menu](../authpass/lib/ui/widgets/platform_menu_bar.dart) can push
+  Preferences from outside the covered navigator. Test both while locked,
+  alongside deep links, dialogs and late save messages.
+
+Run from `authpass/` to check the policy and save paths without a device.
+Repeat the first command with `--dart-define=AUTOFILL_POPUP=true` to exercise
+the preview configuration.
+
+```sh
+flutter test test/bloc/auto_lock_test.dart test/autofill/android_autofill_test.dart test/kdbx_bloc_reload_test.dart test/kdbx_bloc_background_load_test.dart
+flutter test --platform chrome test/bloc/auto_lock_test.dart
+```
+
+## Decisions before rollout
+
+1. **Upgrades.** Decide whether existing installations adopt five minutes
+   immediately or get a migration prompt. Preserve explicit choices, including
+   Android Immediate, without silently converting them to Never.
+2. **Sleep and incomplete detection.** Proposed default is to count sleep
+   toward inactivity and force a lock on a confirmed lock signal. Decide
+   whether to force verification on sleep or session switch even under Never,
+   and what to do if elapsed time across sleep cannot be established.
+3. **Privacy.** Decide whether to change snapshot defaults independently.
+   Require a safe first visible frame and blocked input during the return
+   check either way. Test delayed Flutter frames, stale callbacks, screen
+   readers and platform menus before rollout.
+4. **Ownership.** Keep one timer per app session. Before migrating Android,
+   prove parity for screen off, Immediate, key-file selection and revocation
+   of provider access. Each provider owns its own reuse policy.
