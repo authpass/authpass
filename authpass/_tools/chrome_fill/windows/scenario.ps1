@@ -28,13 +28,18 @@ $encoded = & dart.bat _tools/chrome_fill/generate.dart $assets
 if ($LASTEXITCODE) { throw 'Failed to generate synthetic KDBX files' }
 $define = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded))
 if ($define -notmatch '^DEMO_FILES=[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$') { throw 'Invalid sample digests' }
-cmd.exe /d /c "flutter build windows --debug --no-pub --dart-define=WINDOWS_SMOKE=true --dart-define=$define -t _tools/chrome_fill/windows/main.dart > $work\chooser.log 2>&1"
+# The controller replays runner\Debug in later jobs. Build the chooser
+# separately so even an interrupted build cannot replace that app.
+$development = 'build\windows\x64\runner\Debug\data\flutter_assets\kernel_blob.bin'
+$before = (Get-FileHash $development).Hash
+cmd.exe /d /c "flutter build windows --profile --no-pub --dart-define=WINDOWS_SMOKE=true --dart-define=$define -t _tools/chrome_fill/windows/main.dart > $work\chooser.log 2>&1"
 if ($LASTEXITCODE) {
     Get-Content "$work\chooser.log" -Tail 18
     throw 'Chooser build failed'
 }
+if ((Get-FileHash $development).Hash -ne $before) { throw 'Development app changed' }
 $build = "$work\demo"
-Copy-Item 'build\windows\x64\runner\Debug' $build -Recurse
+Copy-Item 'build\windows\x64\runner\Profile' $build -Recurse
 Move-Item $assets "$build\Resources"
 $origin = & $node ..\browser_extensions\autofill\chrome\extension_key.mjs "$build\Resources\extension.der" "$build\extension" --chooser-smoke
 if ($LASTEXITCODE -or !($origin -cmatch '^chrome-extension://([a-p]{32})/$')) {

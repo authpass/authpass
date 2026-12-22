@@ -136,23 +136,26 @@ export async function checkPairing(site, page, worker, driver, screen, until, pe
 }
 
 export async function checkBridge(worker, driver, screen, until) {
-  const failure = await worker(`(async () => {
-    const profile = await profileStore();
-    const valid = await signedRequest(profile, 'both');
-    const invalid = {
-      discovery: { discover: true, extra: true },
-      unsigned: { origin: DEMO_ORIGIN, run: JSON.parse(valid.body).run, step: 'both' },
-      revoked: await signedRequest(oldProfile, 'both'),
-      signature: await signedRequest({ ...profile, signing: oldProfile.signing }, 'both'),
-      origin: await signedRequest(profile, 'both', 'https://other.example.com'),
-      step: await signedRequest(profile, 'other'),
-      modified: { ...valid, body: valid.body.replace('both', 'username') },
-      extra: { ...valid, extra: true },
-      oversized: { ...valid, body: 'x'.repeat(1025) },
-    };
-    for (const [name, message] of Object.entries(invalid)) {
+  // Give each probe its own CDP timeout. Keep signed data inside Chrome
+  // and return only a fixed diagnostic, never the message or its reply.
+  const cases = {
+    discovery: '{ discover: true, extra: true }',
+    unsigned: "{ origin: DEMO_ORIGIN, run: await discoverRun(), step: 'both' }",
+    revoked: "await signedRequest(oldProfile, 'both')",
+    signature: "await signedRequest({ ...profile, signing: oldProfile.signing }, 'both')",
+    origin: "await signedRequest(profile, 'both', 'https://other.example.com')",
+    step: "await signedRequest(profile, 'other')",
+    modified: "await valid().then(r => ({ ...r, body: r.body.replace('both', 'username') }))",
+    extra: '{ ...await valid(), extra: true }',
+    oversized: "{ ...await valid(), body: 'x'.repeat(1025) }",
+  };
+  for (const [name, expression] of Object.entries(cases)) {
+    const failure = await worker(`(async () => {
+      const profile = await profileStore();
+      const valid = () => signedRequest(profile, 'both');
+      const message = ${expression};
       const port = chrome.runtime.connectNative('app.authpass.demo');
-      const result = new Promise(resolve => {
+      return new Promise(resolve => {
         port.onMessage.addListener(() => resolve('unexpected reply'));
         port.onDisconnect.addListener(() => {
           const error = chrome.runtime.lastError?.message;
@@ -160,14 +163,13 @@ export async function checkBridge(worker, driver, screen, until) {
           resolve(error === 'Error when communicating with the native messaging host.'
             ? 'transport error' : 'unexpected disconnect');
         });
+        port.postMessage(message);
       });
-      port.postMessage(message);
-      const problem = await result;
-      if (problem) return name + ' ' + problem;
-    }
-    return null;
-  })()`);
-  assert.equal(failure, null, 'Expected a host exit without a reply to each invalid request');
+    })()`).catch(error => {
+      throw new Error('Failed invalid request probe: ' + name, { cause: error });
+    });
+    assert.equal(failure, null, 'Expected host exit for ' + name);
+  }
   assert.equal(screen(), 'presence', 'Unexpected chooser');
   await worker(`(async () => {
     globalThis.recorded = await signedRequest(await profileStore(), 'both');
