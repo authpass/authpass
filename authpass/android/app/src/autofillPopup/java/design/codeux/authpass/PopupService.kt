@@ -18,9 +18,26 @@ import android.view.View
 import android.widget.RemoteViews
 import design.codeux.autofill_service.AutofillDelegate
 
-private const val BUDGET_MS = 300L
+private const val WARM_BUDGET_MS = 300L
+private const val IDLE_BUDGET_MS = 500L
+private const val IDLE_INTERVAL_MS = 30_000L
 private const val KEYGUARD_BUDGET_MS = 1_000L
 private const val RECHECK_MS = 32L
+
+// Android can freeze a cached process between requests. Allow one slower
+// lookup after a gap, without changing how long the vault stays eligible.
+// The application keeps this timestamp across service rebindings.
+internal class LookupBudget {
+    private var lastLookup: Long? = null
+
+    fun begin(now: Long): Long {
+        val previous = lastLookup
+        lastLookup = now
+        return if (previous == null || now - previous >= IDLE_INTERVAL_MS) {
+            IDLE_BUDGET_MS
+        } else WARM_BUDGET_MS
+    }
+}
 
 internal enum class UnlockState { BLOCKED, KEYGUARD, READY }
 
@@ -77,6 +94,8 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             return callback.onSuccess(null)
         }
 
+        val eligible = app.valid(id)
+        val budget = if (eligible) app.lookupBudget.begin(start) else WARM_BUDGET_MS
         var done = false
         fun elapsed() = SystemClock.elapsedRealtime() - start
         fun complete(data: Map<*, *>?) {
@@ -84,13 +103,13 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             done = true
             signal.setOnCancelListener(null)
             if (signal.isCanceled) return
-            val response = if (data != null && data["id"] == id && app.valid(id) && elapsed() < BUDGET_MS) {
+            val response = if (data != null && data["id"] == id && app.valid(id) && elapsed() < budget) {
                 runCatching {
                     val labels = (data["labels"] as List<*>).map { it as String }
                     require(labels.size <= 2 && (app.previews || labels.isEmpty()))
                     val menu = Menu(id, plan, data, labels)
                     val result = offer(menu)
-                    if (elapsed() < BUDGET_MS && !signal.isCanceled) {
+                    if (elapsed() < budget && !signal.isCanceled) {
                         app.publish(menu)
                         result
                     } else null
@@ -106,14 +125,14 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             val outcome = when {
                 response != null -> "offered"
                 fallback != null -> "unlock"
-                elapsed() >= BUDGET_MS -> "timeout"
+                elapsed() >= budget -> "timeout"
                 else -> "empty"
             }
             Log.i(TAG, "$outcome ${elapsed()}ms")
             if (!signal.isCanceled) callback.onSuccess(response ?: fallback)
         }
 
-        if (!app.valid(id)) {
+        if (!eligible) {
             // Only a new generic offer may survive this wait. Never look up
             // account rows or resume a selection from before screen off.
             var waited = false
@@ -138,8 +157,9 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             }
         }
         signal.setOnCancelListener { app.handler.post { complete(null) } }
-        if (elapsed() >= BUDGET_MS) return complete(null)
-        app.handler.postDelayed({ complete(null) }, BUDGET_MS - elapsed())
+        val remaining = budget - elapsed()
+        if (remaining <= 0) return complete(null)
+        app.handler.postDelayed({ complete(null) }, remaining)
         app.call(id, "matches", plan.arguments(id) + ("previews" to app.previews), ::complete)
     }
 

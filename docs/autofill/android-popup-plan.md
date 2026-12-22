@@ -164,11 +164,56 @@ fallback and was ignored. The compact and native warm retries took
 
 These four observations suggest a slowdown after a freeze across both
 clients. They cannot establish the cause of the earlier 421 ms result
-or estimate how often users will hit it. The call interval includes
-scheduling, channel transport, session checks and Dart matching. Next,
-time Dart handler entry and exit separately and measure when the native
-timeout actually runs. Compare repeated frozen and warm pairs before
-changing the budget. Preserve expiry, cancellation and late-reply checks.
+or estimate how often users will hit it.
+
+### Separating Dart matching from dispatch
+
+The same eight-entry vault and a fresh Chrome tab on the explicit form
+reproduced the fallback. Android received the reply at 296 ms, leaving
+4 ms for the remaining checks and row construction. The service returned
+Unlock at 342 ms. Its scheduled timeout had not run when the reply came
+in. The elapsed-time checks also enforce the deadline on the reply path.
+
+| Chrome request | Into Dart | Dart handler (matching) | Back to Android | Service outcome |
+| --- | ---: | ---: | ---: | --- |
+| Before freeze | 12 ms | 1 ms (1 ms) | <1 ms | Accounts at 33 ms |
+| After freeze | 3 ms | 25 ms (21 ms) | 2 ms | Accounts at 70 ms |
+| After freeze | 22 ms | 63 ms (56 ms) | 15 ms | Accounts at 123 ms |
+| After freeze | 62 ms | 174 ms (121 ms) | 32 ms | Unlock at 342 ms |
+| After freeze, revised limit | 125 ms | 125 ms (115 ms) | 5 ms | Accounts at 377 ms |
+
+Temporary test probes compared Android wall time with Dart timestamps
+at handler entry and just before return, to about 1 ms precision. The
+two transit intervals include channel encoding, decoding and scheduling.
+A stopwatch inside the handler measured matching. All are elapsed times,
+so a thread paused during matching also contributes to that column.
+Service time additionally includes form inspection, validation and
+response construction. No credentials or form contents were recorded.
+
+### Lookup deadline after inactivity
+
+The first eligible request in the process and the first after at least
+30 seconds between eligible request starts get 500 ms total. Other
+requests retain 300 ms. The gap is a proxy for possible suspension.
+It allows a slow first response without adding a delay to fast replies.
+The application retains one monotonic timestamp across service bindings.
+Session validity, cancellation, screen lock and the one-second keyguard
+retry remain independent of this limit.
+
+With the revised limit, a natural post-freeze Chrome reply at 354 ms
+showed both accounts and Search. A separate native fixture delayed
+delivery of its reply by 360 ms. The first request offered accounts at
+455 ms. The immediate retry timed out at 300 ms and discarded the 371 ms
+reply. After another gap a 570 ms artificial delay produced Unlock at
+504 ms, and the 575 ms reply was ignored. The delays applied only to
+the native fixtures. All test probes and delays were removed afterwards.
+
+On the clean minified build, the native form offered accounts in 13 ms.
+After Android froze the process, the explicit Chrome form showed both
+accounts and Search with a service time of 354 ms. A subsequent compact
+login took 14 ms. Selecting the first account filled its expected username
+and a masked password, leaving registration and the separate password-only
+form empty. Nothing was submitted.
 
 ## Phase 1 device evidence
 
@@ -408,7 +453,7 @@ Larger font sizes, landscape and other Android skins remain unverified.
 the same development flag. On API 31+
 the [service](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupService.kt)
 first checks the form. A supported request without a usable launcher session,
-including one that misses the 300 ms lookup budget, gets **Unlock AuthPass**.
+including one that misses the [lookup deadline](#lookup-deadline-after-inactivity), gets **Unlock AuthPass**.
 The label is built from the English ARB so the service can display it before
 Flutter starts. Unsupported forms, a locked device or profile, and cancelled
 requests get no offer. A late reply cannot replace the generic row.
@@ -496,7 +541,7 @@ The [service](../../authpass/android/app/src/autofillPopup/java/design/codeux/au
 now keeps the original request pending during that transition. It checks
 again every 32 ms for up to one second from the start of the request.
 The first trial using the 300 ms lookup limit still missed the offer.
-Vault lookups keep their original 300 ms limit. Only a fresh generic
+Vault lookups have a separate, shorter deadline. Only a fresh generic
 offer is eligible after waiting. Screen off, a locked device or profile,
 cancellation, expiry or a superseding request prevents that offer.
 
@@ -598,8 +643,9 @@ sequenceDiagram
    paused](https://api.flutter.dev/flutter/dart-ui/AppLifecycleState.html).
    Measure channel responsiveness in that state before building the UI.
 4. On Android invoke the [MethodChannel](https://api.flutter.dev/javadoc/io/flutter/plugin/common/MethodChannel.html)
-   on the main thread asynchronously. Use a proposed 300 ms total offer
-   budget. Race the callback, timeout, detach and `CancellationSignal`
+   on the main thread asynchronously. Apply the
+   [lookup deadline](#lookup-deadline-after-inactivity) from service entry.
+   Race the callback, timeout, detach and `CancellationSignal`
    through one completion guard. On cancellation drop pending work. On
    timeout return one generic action, ignore late replies and expire any
    handles. Never wait synchronously for Dart or trigger an unlock on focus.
