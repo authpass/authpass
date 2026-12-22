@@ -1314,6 +1314,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                   },
                 )
               : AuthPassScrollbar(
+                  maybePrimary: true,
                   builder: (context, scrollController) => ListView.builder(
                     controller: scrollController,
                     itemCount: entries!.length + 1,

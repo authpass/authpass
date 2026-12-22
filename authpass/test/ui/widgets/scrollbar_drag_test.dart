@@ -3,9 +3,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _app({required Widget child}) {
+Widget _app({
+  required Widget child,
+  TargetPlatform platform = TargetPlatform.windows,
+}) {
   return MaterialApp(
-    theme: ThemeData(platform: TargetPlatform.windows),
+    theme: ThemeData(platform: platform),
     home: Scaffold(body: child),
   );
 }
@@ -88,5 +91,71 @@ void main() {
     await _dragThumb(tester);
 
     expect(controller!.offset, greaterThan(50));
+  });
+
+  testWidgets('maybePrimary uses the route primary controller on iOS', (
+    tester,
+  ) async {
+    final primary = ScrollController();
+    addTearDown(primary.dispose);
+    ScrollController? used;
+    await tester.pumpWidget(
+      _app(
+        platform: TargetPlatform.iOS,
+        child: PrimaryScrollController(
+          controller: primary,
+          child: AuthPassScrollbar(
+            maybePrimary: true,
+            builder: (context, scrollController) {
+              used = scrollController;
+              return ListView.builder(
+                controller: scrollController,
+                itemCount: 100,
+                itemBuilder: (context, index) =>
+                    SizedBox(height: 50, child: Text('item $index')),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(used, same(primary));
+    await _dragThumb(tester);
+    expect(primary.offset, greaterThan(50));
+  });
+
+  testWidgets('maybePrimary falls back to its own controller on Windows', (
+    tester,
+  ) async {
+    final primary = ScrollController();
+    addTearDown(primary.dispose);
+    ScrollController? used;
+    await tester.pumpWidget(
+      _app(
+        child: PrimaryScrollController(
+          controller: primary,
+          child: AuthPassScrollbar(
+            maybePrimary: true,
+            builder: (context, scrollController) {
+              used = scrollController;
+              return ListView.builder(
+                controller: scrollController,
+                itemCount: 100,
+                itemBuilder: (context, index) =>
+                    SizedBox(height: 50, child: Text('item $index')),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(used, isNot(same(primary)));
+    await _dragThumb(tester);
+    expect(used!.offset, greaterThan(50));
+    expect(primary.hasClients, isFalse);
   });
 }
