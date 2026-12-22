@@ -52,7 +52,7 @@ async function compare() {
 function connected(locked = false) {
   button.hidden = true;
   show('connected', 'Connected to AuthPass', locked ? 'AuthPass locked' : 'Ready to fill',
-    locked ? 'Request a login on the sample page, then unlock your sample databases in AuthPass.'
+    locked ? 'Unlock Chrome access in AuthPass, then request a login on the sample page.'
       : 'This Chrome profile is paired. Choose a login in AuthPass each time you want to fill the form.');
   link.href = DEMO_ORIGIN + '/';
   link.hidden = false;
@@ -89,7 +89,7 @@ async function restore() {
         'Update the AuthPass preview app and extension, then check the connection again.');
     } else {
       show('attention', 'Not connected', 'AuthPass unavailable',
-        'Open AuthPass Chrome Demo on your Mac. For first-time setup, choose Register helper in the app.');
+        'Start the AuthPass preview on your computer. See Connection help below for setup instructions.');
     }
   } finally {
     button.disabled = button.hidden;

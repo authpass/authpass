@@ -3,7 +3,7 @@
   "name": "AuthPass – Password Manager Preview",
   "short_name": "AuthPass",
   "version": "0.3.0",
-  "description": "Try password autofill with sample accounts on a local sign-in page. Requires the AuthPass preview app for Mac.",
+  "description": "Try password autofill with sample accounts on a local sign-in page. Requires the AuthPass preview on macOS or Windows.",
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs4OexABYdnoZ2TxLKOotHtkExfQq28CQ1ZGHwLSFYyMANb8fEtO8jK1wTu/RWcaxcMxvE6uJl1zBe8jhC5BuL+dA50ziDen9nItH/M2jeaQsrPRuiy0vO2Oa/2nPoSC1CoSRCIXrg63RWSK66h0U/YnAeA4Cnb3uikNop4l5GRJH4oqteNdvlG5wVTTBe6kuwv1HgIhOIp4e6uaFObNScy7w5Y2DV5A3EMKW5ZqMaJtFDahHuiM46+0s/BoRYJcOmzZPGbol/IiF4PGj/ikmQarNP+IqYKpAj6EyWhQrzzD8A6u8hcq0HeTAeHiWNzVA+5qSzyi5BUYenl4xNaQiAwIDAQAB",
   "permissions": ["webNavigation", "nativeMessaging"],

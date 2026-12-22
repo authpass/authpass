@@ -64,7 +64,10 @@ void main() => throw Exception('Run some env/*.dart');
 
 final startupStopwatch = Stopwatch();
 
-Future<void> startApp(Env env) async {
+Future<void> startApp(
+  Env env, {
+  Widget Function(Deps deps, Widget app)? wrap,
+}) async {
   startupStopwatch
     ..start()
     ..reset();
@@ -149,14 +152,13 @@ Future<void> startApp(Env env) async {
   final appData = await deps.appDataBloc.store.load();
   analytics = deps.analytics;
   unawaited(deps.analytics.start(appData));
-  runApp(
-    AuthPassApp(
-      env: env,
-      deps: deps,
-      navigatorKey: navigatorKey,
-      isFirstRun: appData.previousFiles.isEmpty,
-    ),
+  final app = AuthPassApp(
+    env: env,
+    deps: deps,
+    navigatorKey: navigatorKey,
+    isFirstRun: appData.previousFiles.isEmpty,
   );
+  runApp(wrap?.call(deps, app) ?? app);
 }
 
 class KdbxBlocDelegateHandler extends KdbxBlocDelegate {
