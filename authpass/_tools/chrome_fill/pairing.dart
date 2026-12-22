@@ -348,6 +348,11 @@ class Demo extends ChangeNotifier {
       return false;
     }
     if (!await _open(current.scope) || generation != before) {
+      // Unlike a cancelled presence prompt, retrying cannot fix a broken
+      // bundle. Release Chrome's waiting request and clear the approval.
+      if (generation == before && fileError) {
+        lock();
+      }
       return false;
     }
     _unlock?.complete(true);

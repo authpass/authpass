@@ -396,7 +396,10 @@ void main() {
       expect(demo.databases, isEmpty);
       expect(demo.fileError, isTrue);
       await target.delete();
+      final waiting = demo.requestUnlock();
       expect(await demo.unlock({}), isFalse);
+      expect(demo.requestedUnlock, isFalse);
+      expect(await waiting, isFalse);
       expect(demo.databases, isEmpty);
     },
   );
