@@ -1364,15 +1364,23 @@ class KdbxBloc {
         throw StorageConflictException('Cannot repair database'); // NON-NLS
       }
       final remoteRepairs = remote.mergeDuplicateUuidEntries();
-      repaired.addAll(file.mergeDuplicateUuidEntries());
-      final exact = !file.isDirty && repaired.isEmpty;
+      final exact = !file.isDirty;
       if (exact) {
         // A clean cache must reflect removals even without deletion records.
-        // Only the repaired snapshot can be indexed for in-place refresh.
         final bytes = remoteRepairs.isEmpty
             ? origin.content
             : await remote.save();
         checkCurrent();
+        if (file.isDirty) {
+          throw StorageConflictException('Edit during repair'); // NON-NLS
+        }
+        // Both trees must be indexable for in-place refresh. Folding a
+        // duplicate in a clean cache is preparation for replacement, not a
+        // user edit to merge back into an already repaired origin.
+        if (file.mergeDuplicateUuidEntries().isNotEmpty) {
+          file.markClean(file.dirtyObjects);
+          _invalidateEditors(file);
+        }
         final refresh = await file.prepareRefresh(bytes);
         checkCurrent();
         if (refresh.apply() == null) {
@@ -1383,7 +1391,12 @@ class KdbxBloc {
           _autofillKeys[bytes] = file.transformedKeyCredentials;
         }
       } else {
-        file.merge(remote);
+        repaired.addAll(file.mergeDuplicateUuidEntries());
+        if (remoteRepairs.isEmpty) {
+          file.merge(remote);
+        } else {
+          _mergeRepairedOrigin(file, remote);
+        }
       }
       repaired.addAll(remoteRepairs);
       if (repaired.isEmpty) {
@@ -1405,6 +1418,31 @@ class KdbxBloc {
       databaseName: file.body.meta.databaseName.get(),
     );
     await _saveFile(file);
+  }
+
+  /// kdbx protects locally rescued revisions until their first save, but
+  /// prunes incoming history during merge. Defer that pruning for this one
+  /// synchronous merge so the only copy of a rescued password reaches disk.
+  void _mergeRepairedOrigin(KdbxFile file, KdbxFile remote) {
+    final meta = file.body.meta;
+    final items = meta.historyMaxItems.get();
+    final size = meta.historyMaxSize.get();
+    try {
+      if (items != null && items >= 0) {
+        meta.historyMaxItems.set(-1);
+      }
+      if (size != null && size >= 0) {
+        meta.historyMaxSize.set(-1);
+      }
+      file.merge(remote);
+    } finally {
+      if (items != null && items >= 0) {
+        meta.historyMaxItems.set(items);
+      }
+      if (size != null && size >= 0) {
+        meta.historyMaxSize.set(size);
+      }
+    }
   }
 
   /// Refreshes this database's copy in the app group container.

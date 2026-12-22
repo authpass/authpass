@@ -1073,6 +1073,42 @@ void main() {
       );
     }
 
+    test('a clean duplicate cache cannot resurrect removed entries', () async {
+      final cloud = await _format.read(source.remote, _credentials);
+      cloud.mergeDuplicateUuidEntries();
+      cloud.deletePermanently(cloud.body.rootGroup.entries.single);
+      cloud.body.deletedObjects.clear();
+      source = _GatedFileSource(
+        cached: source.remote,
+        remote: await cloud.save(),
+      );
+      final file = await refresh();
+      expect(await bloc.repairDuplicateUuidEntries(file), isEmpty);
+      expect(file.body.rootGroup.entries, isEmpty);
+      expect(file.isDirty, isFalse);
+      expect(bloc.duplicateUuidsForRepair(file), isEmpty);
+      expect(source.writtenBytes, isEmpty);
+    });
+
+    test('a merge keeps rescued copies through the first save', () async {
+      final file = await refresh(edit: true);
+      // Ordinary incoming revisions are pruned on merge. A rescued copy
+      // must survive the repair even in a vault that disables history.
+      file.body.meta.historyMaxItems.set(0);
+      file.body.meta.historyMaxSize.set(1);
+      expect(await bloc.repairDuplicateUuidEntries(file), [id]);
+      final saved = await _format.read(source.remote, _credentials);
+      expect(saved.body.meta.historyMaxItems.get(), 0);
+      expect(saved.body.meta.historyMaxSize.get(), 1);
+      final entry = saved.body.rootGroup.entries.singleWhere(
+        (e) => e.uuid == id,
+      );
+      expect(
+        [entry, ...entry.history].map((e) => e.label),
+        containsAll(['original', 'duplicate']),
+      );
+    });
+
     test(
       'a failed upload leaves the repaired history ready to retry',
       () async {
