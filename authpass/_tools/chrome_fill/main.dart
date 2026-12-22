@@ -8,6 +8,7 @@ import 'package:authpass/env/development.dart';
 import 'package:authpass/main.dart' show startApp;
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -58,6 +59,7 @@ class DemoConnection {
 Future<void> _serve(
   Future<Stream<DemoConnection>> Function() bind, {
   required OpenFiles files,
+  required PreviewVisibility visible,
   required void Function(Demo, Widget) attach,
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
@@ -136,14 +138,18 @@ Future<void> _serve(
   }
   try {
     await for (final socket in server) {
-      unawaited(handle(socket, demo));
+      unawaited(handle(socket, demo, visible));
     }
   } finally {
     demo.lock();
   }
 }
 
-Future<void> handle(DemoConnection socket, Demo demo) async {
+Future<void> handle(
+  DemoConnection socket,
+  Demo demo,
+  PreviewVisibility visible,
+) async {
   final profile = demo.profile;
   final generation = demo.generation;
   var reserved = false;
@@ -358,7 +364,7 @@ Future<void> handle(DemoConnection socket, Demo demo) async {
         stdout.writeln('idle');
       }
       if (_headed && demo.profile == profile && !demo.storageError) {
-        await demoChannel.invokeMethod<void>('dismiss');
+        await visible.dismissIfShown();
       }
     }
     if (reserved) {

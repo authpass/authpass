@@ -39,6 +39,8 @@ anything, start AuthPass or enable remote debugging.
    Select `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. No folder bookmark is retained.
+   In AuthPass, use **⇧⌘Y** to switch between the vault and Chrome preview.
+   **F6** focuses the switch. Press Enter or Space to activate it.
 3. Click **AuthPass** in Chrome's Extensions menu outside the sample
    page, or open **Extension options**. Choose **Check connection** after
    starting the app or repairing the registration.
@@ -131,7 +133,8 @@ registered preview ID. It does not enable Chrome remote debugging.
    in the extension and the app. Select only **Personal** and confirm with
    Windows Hello. The preview blocks pairing if Hello is unavailable.
 3. Use the field button or **Ctrl+Shift+Y** on the sample site. Verify that
-   only Personal appears. Use **Back to AuthPass** to manage open files.
+   only Personal appears. Use **Back to AuthPass** or **Ctrl+Shift+Y**
+   in AuthPass to manage open files.
    Close the selected file during a request and check the form stays empty.
 4. Restart `authpass.exe` from the same directory while Chrome stays open.
    Request a login while locked, then reopen the original vault from Recent.

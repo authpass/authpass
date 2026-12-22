@@ -1,11 +1,17 @@
+import 'dart:io';
+
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../_tools/chrome_fill/main.dart'
+    show ChromeWorkspace, PreviewVisibility;
 import '../../_tools/chrome_fill/open_files.dart';
 import '../../_tools/chrome_fill/pairing.dart';
 import '../../_tools/chrome_fill/presence.dart';
@@ -170,6 +176,68 @@ void main() {
       expect(demo.locked, isTrue);
       expect(await demo.unlock(), isFalse);
       expect(demo.profile!.scope, {grant});
+    },
+  );
+
+  testWidgets('Keyboard switching works in both directions', (
+    tester,
+  ) async {
+    final visible = PreviewVisibility(false);
+    final panel = ValueNotifier<Widget?>(const MaterialApp(home: Text('Pair')));
+    addTearDown(visible.dispose);
+    addTearDown(panel.dispose);
+    await tester.pumpWidget(
+      ChromeWorkspace(
+        const MaterialApp(home: Text('Vault')),
+        panel,
+        visible,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Vault'), findsOneWidget);
+    final modifier = Platform.isMacOS
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+    await tester.pumpAndSettle();
+    expect(find.text('Pair'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(modifier);
+    await tester.pumpAndSettle();
+    expect(find.text('Vault'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+    await tester.pumpAndSettle();
+    expect(visible.switchFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Pair'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(find.text('Vault'), findsOneWidget);
+  });
+
+  test(
+    'withdrawal leaves AuthPass visible after returning to a vault',
+    () async {
+      final visible = PreviewVisibility(true);
+      addTearDown(visible.dispose);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(demoChannel, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
+      visible.toggle();
+      await visible.dismissIfShown();
+      expect(calls, isEmpty);
+      visible.toggle();
+      await visible.dismissIfShown();
+      expect(calls, ['dismiss']);
     },
   );
 
