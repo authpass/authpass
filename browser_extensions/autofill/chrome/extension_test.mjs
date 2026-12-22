@@ -90,6 +90,8 @@ test('release verifies the ZIP and only submits a confirmed upload of this versi
   const run = (...args) => release(args, env, send);
   const publish = () => run('publish', path, '--confirm-publish', version);
   assert.equal((await run('check', path)).version, version);
+  await assert.rejects(run('draft', ''), /Usage/);
+  await assert.rejects(run('publish', '', '--confirm-publish', version), /Usage/);
   await assert.rejects(run('publish', path), /Usage/);
   await assert.rejects(run('publish', path, '--confirm-publish', 'wrong'), /Usage/);
   await assert.rejects(release(['status'], {}, send), /CWS_PUBLISHER_ID/);

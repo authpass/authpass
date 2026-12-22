@@ -36,7 +36,8 @@ export async function release(args, env = process.env, send = fetch) {
       !['check', 'draft'].includes(action) || args.length !== 2) {
     throw Error(usage);
   }
-  const zip = path && checkedPackage(path);
+  if (action !== 'status' && !path?.trim()) throw Error(usage);
+  const zip = action === 'status' ? undefined : checkedPackage(path);
   if (action === 'check') {
     return { storeId, version, sha256: createHash('sha256').update(zip).digest('hex') };
   }
