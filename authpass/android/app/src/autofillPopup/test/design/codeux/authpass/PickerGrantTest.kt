@@ -19,6 +19,13 @@ class PickerGrantTest {
     }
 
     @Test
+    fun aFileChangeOrLauncherVisitDuringTeardownPermanentlyRevokesTheGrant() {
+        assertTrue(grant.accepts(4, 1001, foreground = false, launchers = 1))
+        grant.revoke()
+        assertFalse(grant.accepts(4, 1002, foreground = false, launchers = 1))
+    }
+
+    @Test
     fun permitsOneBackgroundLauncherButNeverCompetingOwners() {
         assertTrue(grant.accepts(4, 1001, foreground = false, launchers = 1))
         assertFalse(grant.accepts(4, 1001, foreground = true, launchers = 1))

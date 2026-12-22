@@ -26,9 +26,14 @@ private const val WINDOW_MS = 60_000L
 // fragment detaches must not resurrect the previous picker.
 internal class PickerGrant(private val generation: Int, now: Long) {
     val expires = now + WINDOW_MS
+    private var revoked = false
+    fun revoke() { revoked = true }
     fun accepts(current: Int, time: Long, foreground: Boolean, launchers: Int) =
-        generation == current && time < expires && !foreground && launchers <= 1
+        !revoked && generation == current && time < expires && !foreground && launchers <= 1
 }
+
+private fun FlutterEngine.popupChannel() =
+    MethodChannel(dartExecutor.binaryMessenger, "app.authpass/popup/v1")
 
 private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChannel)
 
@@ -47,6 +52,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = WeakHashMap<FlutterEngine, Boolean>()
     private var launcherChannel: MethodChannel? = null
+    private var pendingGrant: PickerGrant? = null
     private var picker: RetainedPicker? = null
     private val channel get() = picker?.channel ?: launcherChannel
     private var foreground = false
@@ -78,7 +84,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         launchers[engine] = true
         if (launchers.size != 1) return
         owner = WeakReference(engine)
-        launcherChannel = MethodChannel(engine.dartExecutor.binaryMessenger, "app.authpass/popup/v1").also {
+        launcherChannel = engine.popupChannel().also {
             it.setMethodCallHandler { call, result ->
                 if (picker != null) revoke()
                 when (call.method) {
@@ -100,6 +106,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     override fun foreground(engine: FlutterEngine?, visible: Boolean) {
         if (engine == null || engine !== owner.get()) return
         foreground = visible
+        if (visible) pendingGrant?.revoke()
         if (picker != null) {
             if (visible) revoke()
             return
@@ -129,29 +136,32 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     private fun available() = open && (picker != null || (launchers.size == 1 && owner.get() != null)) &&
         SystemClock.elapsedRealtime() < deadline && unlocked()
 
-    internal fun finishUnlock(): PickerGrant {
+    internal fun finishUnlock(engine: FlutterEngine): PickerGrant {
         revoke()
-        return PickerGrant(sequence, SystemClock.elapsedRealtime())
-    }
-
-    internal fun retain(engine: FlutterEngine, grant: PickerGrant): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        if (picker != null || !unlocked() ||
-            !grant.accepts(sequence, now, foreground, launchers.size)) return false
-        val messenger = MethodChannel(engine.dartExecutor.binaryMessenger, "app.authpass/popup/v1")
-        val session = RetainedPicker(engine, messenger)
-        picker = session
-        deadline = grant.expires
-        open = true
-        messenger.setMethodCallHandler { call, result ->
-            // A detached picker has no UI to reconcile changes. End reuse
-            // on a file change, close, refresh or edit, and never renew it.
+        val grant = PickerGrant(sequence, SystemClock.elapsedRealtime())
+        pendingGrant = grant
+        // Watch from the result onward. File changes during the closing
+        // animation must also prevent transfer, even if the vault stays open.
+        engine.popupChannel().setMethodCallHandler { call, result ->
             if (call.method != "invalidate" && call.method != "open") {
                 return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
-            if (picker === session) revoke()
+            grant.revoke()
+            if (picker?.engine === engine) revoke()
         }
+        return grant
+    }
+
+    internal fun retain(engine: FlutterEngine, grant: PickerGrant): Boolean {
+        if (pendingGrant !== grant) return false
+        pendingGrant = null
+        val now = SystemClock.elapsedRealtime()
+        if (picker != null || !unlocked() ||
+            !grant.accepts(sequence, now, foreground, launchers.size)) return false
+        picker = RetainedPicker(engine, engine.popupChannel())
+        deadline = grant.expires
+        open = true
         handler.postDelayed(release, deadline - now)
         Log.i(TAG, "picker retained")
         return true
@@ -179,6 +189,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     internal fun invalidate() {
         menu?.let { channel?.invokeMethod("cancel", mapOf("id" to it.id)) }
         sequence++
+        pendingGrant = null
         menu = null
         unlock = null
         handler.removeCallbacks(expire)

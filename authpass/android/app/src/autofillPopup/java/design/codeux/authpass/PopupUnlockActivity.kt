@@ -87,7 +87,7 @@ class PopupUnlockActivity : MainActivity() {
                     }
                     setResult(RESULT_OK, data)
                     result.success(true)
-                    completed = app.finishUnlock()
+                    completed = app.finishUnlock(flutterEngine)
                 }
                 else -> result.notImplemented()
             }
