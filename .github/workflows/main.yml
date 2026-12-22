@@ -13,8 +13,16 @@ on:
       - main
 
 jobs:
-  build:
+  changes:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci-changes.yml
 
+  build:
+    needs: changes
+    # Release branches and tags bypass change detection entirely.
+    if: >-
+      !cancelled() && (needs.changes.result == 'skipped' ||
+      contains(fromJSON(needs.changes.outputs.suites || '[]'), 'apk'))
     runs-on: ubuntu-latest
 
     strategy:
@@ -38,7 +46,7 @@ jobs:
       fail-fast: true
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
     - name: Checkout submodules
       shell: bash
       run: |
@@ -59,7 +67,7 @@ jobs:
       uses: gradle/actions/setup-gradle@v4
     - name: install ndk
 #      run: 'yes | sdkmanager "ndk;21.0.6113669"'
-      run: echo "y" | sudo ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --install "ndk;21.0.6113669" --sdk_root=${ANDROID_SDK_ROOT}
+      run: echo "y" | sudo "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;21.0.6113669" --sdk_root="${ANDROID_SDK_ROOT}"
     - name: ci-install-deps
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}

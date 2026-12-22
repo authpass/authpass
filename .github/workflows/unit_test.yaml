@@ -9,7 +9,12 @@ on:
       - main
 
 jobs:
+  changes:
+    uses: ./.github/workflows/ci-changes.yml
+
   unit_test:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'unit')
     runs-on: ubuntu-latest
 
     # Service containers to run with `container-job`
@@ -26,7 +31,7 @@ jobs:
           PASSWORD: authpa55
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           submodules: true
       # `flutter test` builds native assets, and one of the transitive
