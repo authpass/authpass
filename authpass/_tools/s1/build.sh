@@ -8,7 +8,7 @@ bundle=design.codeux.authpass.s1
 group=64ZPC769JY.authpass.s1
 app="$out/S1 Test/AuthPass.app"
 origin=chrome-extension://hemoldkfafeobimnghkipdlfgbkpnpcj/
-registrant=Installer.swift
+registrant=(Installer.swift)
 package=$PWD
 entry=main.dart
 helper=bridge.dart
@@ -17,11 +17,16 @@ launcher=(-framework Security Bridge.m Group.m Peer.m)
 case ${2:-} in
   --fresh-direct) bundle+=.direct; group+=.direct ;;
   --fresh-store) bundle+=.store; group+=.store ;;
-  --chooser)
+  --chooser|--chooser-smoke)
     bundle+=.chooser
     group+=.chooser
     app="$out/AuthPass Chrome Demo.app"
-    registrant=../chrome_fill/Demo.swift
+    registrant=(../chrome_fill/Demo.swift ../chrome_fill/Presence.swift)
+    if [[ $2 == --chooser-smoke ]]; then
+      bundle+=.smoke
+      group+=.smoke
+      registrant+=(-D P24_SMOKE)
+    fi
     package="$PWD/../.."
     entry=_tools/chrome_fill/main.dart
     helper=_tools/chrome_fill/bridge.dart
@@ -52,7 +57,7 @@ runner=../../macos/Runner
 mkdir -p "$bin" "$lib" "$contents/Resources"
 mkdir -p "$host/Contents/MacOS" "$host/Contents/Frameworks"
 
-if [[ ${2:-} == --chooser ]]; then
+if [[ ${2:-} == --chooser* ]]; then
   # Only the public key is retained. Pin the build's extension in both
   # executables before signing, independent of the run-specific page ID.
   origin=$(node ../chrome_fill/extension_key.mjs "$contents/Resources/extension.der")
@@ -83,7 +88,7 @@ clang "${flags[@]}" -dynamiclib \
   -framework Security "${sources[@]}" -o "$lib/group.dylib"
 swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-  "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" "$registrant" -o "$bin/AuthPass"
+  "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" "${registrant[@]}" -o "$bin/AuthPass"
 ibtool --compile "$contents/Resources/MainMenu.nib" "$runner/Base.lproj/MainMenu.xib"
 plutil -create xml1 "$contents/Info.plist"
 plutil -insert CFBundleIdentifier -string "$bundle" "$contents/Info.plist"

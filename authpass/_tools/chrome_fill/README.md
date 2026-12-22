@@ -26,7 +26,10 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 1. In AuthPass, click **Pair Chrome**. In the new Chrome window, click
    **Compare codes** within 90 seconds. Cancel if the codes differ.
 2. Select **Personal**, **Work** or both in AuthPass. Neither is preselected.
-   Click **Codes match · Pair**, then **Open sample sign-in** in Chrome.
+   Choose when to authenticate. Click **Codes match · Pair** and confirm with
+   Touch ID or Apple Watch. Then click **Open sample sign-in** in Chrome.
+   If neither is configured, the demo asks for each selected sample database's
+   password (`sample-personal` and `sample-work`). Never enter a real password.
 3. Focus an empty username or password field. Click **AuthPass** at its
    right edge or move to the button with Tab and press Enter. Escape hides
    the button and returns focus to the field. Typing hides the button and
@@ -44,22 +47,57 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
    pairing page in Chrome, reload it and start again from AuthPass.
    Quit either app to end the run and remove the test profile.
 
+## Mac presence (P24)
+
+The [interactive Runner](Presence.swift) uses a fresh LocalAuthentication
+context for pairing, for reducing how often it asks, and when a fill requires
+a check. It uses Touch ID alone or Apple's
+[biometrics or companion policy](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthenticationwithbiometricsorcompanion)
+when the paired companion type is Apple Watch. It never requests the Mac
+login password. A failed or cancelled prompt denies the operation.
+
+The choice applies to this pairing. You can change it in the connected
+AuthPass window. Tightening takes effect immediately.
+
+- **After 15 minutes** is the default. Pairing counts as a successful check.
+  The first fill at or beyond 15 minutes since the last successful check
+  prompts again. Fills inside the window do not extend it. A continuous
+  clock counts time asleep.
+- **Before every fill** asks after choosing the login, including after a
+  **Fill once** confirmation for a related host.
+- **Never** skips fill authentication. Anyone controlling this profile and
+  the desktop could request and approve fills. This is the only setting on
+  Macs without enrolled biometrics or a paired Watch. The sample passwords
+  model the per-database fallback only for this synthetic demo.
+
+To check the real prompt, pair and choose **Before every fill**. Cancel a
+fill and verify both fields remain empty. Try changing to **Never**, cancel,
+and verify **Before every fill** remains selected. On a Watch-equipped Mac,
+follow the system prompt on the Watch. Hardware approval requires a person.
+
 ## Repeat the checks
 
+Automated tests use a second signed build with its own bundle identifier
+and App Group (`.chooser.smoke`). It compiles in simulated authentication and
+a controllable clock. The interactive build excludes that implementation.
+The launcher rejects a mismatch between the requested mode and build.
+
 ```sh
-node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke
-node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke-headed
-flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart
+bash _tools/chrome_fill/build.sh "$out/smoke" --smoke
+node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
+node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
+flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart
 ```
 
 Both smoke modes first check that direct launches fail even with the pinned
 extension ID. They compare the two displayed codes without logging them,
 cancel a pairing, simulate a failed key write, check Personal-only access,
 disconnect mid-fill, and pair again with both databases. They exercise
-invalid signatures, obsolete keys,
-wrong origins, extra fields, oversized messages, replay, response binding
-and withdrawal on port close. The Dart tests cover pairing expiry, database
-scope, stale runs, request policy and frame parsing.
+authentication denial, revocation and navigation during authentication,
+invalid signatures, obsolete keys, wrong origins, extra fields, oversized
+messages, replay, response binding and withdrawal on port close. The Dart
+tests cover the time window, setting changes, late approvals, pairing
+expiry, database scope, stale runs, request policy and frame parsing.
 
 For the negative browser check, set `cft` to the ad hoc signed
 [Chrome for Testing executable from S11](../s11/README.md#reproduce).
@@ -67,7 +105,7 @@ Use the same build that passed the smoke tests. The browser must reach the
 host and disconnect without opening the chooser or receiving a reply.
 
 ```sh
-node _tools/chrome_fill/run.mjs "$cft" "$out/demo" --reject-parent
+node _tools/chrome_fill/run.mjs "$cft" "$out/smoke" --reject-parent
 ```
 
 The browser tests use Chrome's private debugging pipe to click the field button,
@@ -153,10 +191,9 @@ Only one demo Runner can own the listener at a time.
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
   account list, clipboard, saving, submission or multi-page approval.
-- This is a local Developer ID build with synthetic accounts. It uses
-  manual code comparison and confirmation. There is no Touch ID, Watch
-  or master-password check. A process controlling the paired profile or
-  desktop could request fills or confirm prompts. The protocol is a
+- This is a local Developer ID build with synthetic accounts. Between
+  checks, a process controlling the paired profile and desktop could
+  request fills and choose an account. The protocol is a
   prototype. Keep it isolated from real credentials. See the
   [Phase 1 plan](../../../docs/agent-access/design.md#phases) and
   [human fill policy](../../../docs/agent-access/autofill-and-save.md#what-a-persons-fill-checks-p23).

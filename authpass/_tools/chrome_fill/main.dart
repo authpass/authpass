@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../s1/group.dart';
 import 'frame.dart';
 import 'pairing.dart';
+import 'presence.dart';
 import 'setup.dart';
 import 'smoke.dart';
 
@@ -20,7 +21,13 @@ Future<void> main() async {
   final port = int.parse(Platform.environment['DEMO_PORT']!);
   final origin = 'https://login.example.com:$port';
   final run = Platform.environment['DEMO_RUN']!;
-  final demo = Demo(run, origin, fixtures(port));
+  smoke = await demoChannel.invokeMethod<bool>('smoke') == true;
+  final demo = Demo(
+    run,
+    origin,
+    fixtures(port),
+    configured: await demoChannel.invokeMethod<bool>('configured') != false,
+  );
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -31,7 +38,11 @@ Future<void> main() async {
           final request = demo.pending;
           return Scaffold(
             appBar: AppBar(
-              title: const Text('AuthPass  ·  Chrome demo'),
+              title: Text(
+                smoke
+                    ? 'AuthPass  ·  Simulated authentication'
+                    : 'AuthPass  ·  Chrome demo',
+              ),
               actions: [
                 if (demo.profile?.scope.isNotEmpty ?? false) ...[
                   TextButton(
@@ -79,6 +90,9 @@ Future<void> handle(Socket socket, Demo demo) async {
       input.complete(null);
     }
     active?.choose(null);
+    if (active != null && demo.pending == active) {
+      profile?.presence.cancel();
+    }
     if (pairing && !delivered && demo.profile == profile) {
       demo.forget();
     }
@@ -113,6 +127,7 @@ Future<void> handle(Socket socket, Demo demo) async {
         closed ||
         profile == null ||
         demo.profile != profile ||
+        profile.presence.checking ||
         demo.busy ||
         !trustedPeer(socket, runtime: true)) {
       return;
@@ -171,10 +186,17 @@ Future<void> handle(Socket socket, Demo demo) async {
       final entry = await request.choice.future.timeout(
         const Duration(seconds: 90),
       );
-      if (closed ||
-          demo.profile != profile ||
-          (entry != null && !demo.allows(profile, entry))) {
+      if (closed || demo.profile != profile) {
         return;
+      }
+      if (entry != null) {
+        if (!demo.allows(profile, entry) ||
+            !await profile.presence.fill(request.origin) ||
+            closed ||
+            demo.pending != request ||
+            !demo.allows(profile, entry)) {
+          return;
+        }
       }
       reply = {
         if (entry != null && step != 'password') ...{
@@ -220,7 +242,7 @@ Future<void> handle(Socket socket, Demo demo) async {
 
 Map<Database, KdbxFile> fixtures(int port) {
   KdbxFile database(Database id) => KdbxFormat().create(
-    Credentials.composite(ProtectedValue.fromString('demo'), null),
+    Credentials.composite(ProtectedValue.fromString(id.samplePassword), null),
     id.label,
   );
   final personal = database(Database.personal);
