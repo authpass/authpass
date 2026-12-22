@@ -20,12 +20,13 @@ export async function withSample(build, test, run) {
       type: 'spki', format: 'der',
     })).digest('base64');
     const html = await readFile(join(import.meta.dirname, 'fixture.html'));
+    const reviewer = test && await readFile(join(import.meta.dirname, '../../web/autofill-test.html'));
     server = createServer({ cert, key: await readFile(join(dir, 'key.pem')) }, (req, res) => {
       res.writeHead(200, {
         'Content-Type': 'text/html', 'Cache-Control': 'no-store',
         'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'",
       });
-      res.end(html);
+      res.end(reviewer && req.url === '/autofill-test.html' ? reviewer : html);
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');

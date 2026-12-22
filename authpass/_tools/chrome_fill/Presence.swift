@@ -29,6 +29,7 @@ final class Presence {
 #else
 // Inspect enrollment separately from current availability. A lockout or
 // temporarily unreachable Watch must never turn a failed prompt into consent.
+@available(macOS 15.0, *)
 final class Presence {
     private var active: LAContext?
     private let start = ContinuousClock.now

@@ -91,6 +91,13 @@ struct ChromeHost {
 
     static func chooseFolder(remove: Bool) -> String {
         let bundle = Bundle.main.bundleURL
+#if AUTHPASS_CHROME_RELEASE
+        guard let home = accountHome() else { return "failed" }
+        let destination = Destination.chrome(home: home)
+        let message = remove
+            ? "Select Google Chrome’s NativeMessagingHosts folder to remove the helper for all profiles of this Mac user. Disconnect Chrome in AuthPass to revoke pairing."
+            : "Select or create NativeMessagingHosts inside Library/Application Support/Google/Chrome. This registers the helper for all profiles of this Mac user. Only a paired profile can request logins."
+#else
         var destination = Destination.demo(beside: bundle.deletingLastPathComponent())
         var message = "Select the test profile’s NativeMessagingHosts folder."
 #if !P24_SMOKE
@@ -112,6 +119,7 @@ struct ChromeHost {
         default:
             return "cancelled"
         }
+#endif
 #endif
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true

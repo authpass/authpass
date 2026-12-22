@@ -194,9 +194,14 @@ void main() {
     expect(tester.widget<ListTile>(find.byType(ListTile)).enabled, isFalse);
     panel.value = const Text('Browser settings');
     await tester.pumpAndSettle();
+    expect(find.byType(TextButton), findsNothing);
     await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
     expect(find.text('Browser settings'), findsOneWidget);
+    await tester.tap(find.text('Back to AuthPass'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.byType(TextButton), findsNothing);
   });
 
   testWidgets('Keyboard switching works in both directions', (
@@ -211,6 +216,7 @@ void main() {
         const MaterialApp(home: Text('Vault')),
         panel,
         visible,
+        showPreviewSwitch: true,
       ),
     );
     await tester.pumpAndSettle();

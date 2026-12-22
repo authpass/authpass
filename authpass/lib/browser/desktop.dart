@@ -4,7 +4,13 @@ Widget attach(KdbxBloc bloc, Widget app) {
   final panel = ValueNotifier<Widget?>(null);
   final visible = PreviewVisibility(smoke);
   unawaited(_run(bloc, panel, visible));
-  return ChromeWorkspace(app, panel, visible);
+  return ChromeWorkspace(
+    app,
+    panel,
+    visible,
+    // Only the standalone test kits include the sample database pins.
+    showPreviewSwitch: const bool.hasEnvironment('DEMO_FILES'), // NON-NLS
+  );
 }
 
 Future<void> _run(
@@ -115,7 +121,14 @@ class PreviewVisibility extends ValueNotifier<bool> {
 
 // Keep the app's Navigator mounted while Chrome shows the chooser.
 class ChromeWorkspace extends StatelessWidget {
-  const ChromeWorkspace(this.app, this.panel, this.visible, {super.key});
+  const ChromeWorkspace(
+    this.app,
+    this.panel,
+    this.visible, {
+    this.showPreviewSwitch = false,
+    super.key,
+  });
+  final bool showPreviewSwitch;
   final Widget app;
   final ValueNotifier<Widget?> panel;
   final PreviewVisibility visible;
@@ -129,14 +142,17 @@ class ChromeWorkspace extends StatelessWidget {
       listenable: Listenable.merge([panel, visible]),
       builder: (context, _) {
         final shown = visible.value && panel.value != null;
+        final showSwitch = shown || (showPreviewSwitch && panel.value != null);
         return BrowserSettings(
           open: panel.value == null ? null : () => visible.value = true,
           child: CallbackShortcuts(
             bindings: {
-              if (panel.value != null) ...{
+              if (showSwitch) ...{
                 // Each nested navigator keeps Tab within its current route.
                 const SingleActivator(LogicalKeyboardKey.f6): () =>
                     visible.switchFocus.requestFocus(),
+              },
+              if (panel.value != null) ...{
                 SingleActivator(
                   LogicalKeyboardKey.keyY,
                   shift: true,
@@ -151,7 +167,7 @@ class ChromeWorkspace extends StatelessWidget {
             child: FocusScope(
               child: Column(
                 children: [
-                  if (panel.value != null) ...[
+                  if (showSwitch) ...[
                     SizedBox(
                       height: 40,
                       width: double.infinity,
