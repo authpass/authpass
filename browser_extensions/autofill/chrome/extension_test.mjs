@@ -178,21 +178,25 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
   await syncFields();
   assert.equal(scripts.size, 0);
   assert.equal(await fieldAllowed(origin), false);
-  grant(pattern);
-  await syncFields();
+  await grant(pattern);
   const [script] = scripts.values();
   assert.deepEqual([...script.matches], [pattern]);
   assert.equal(script.allFrames, false);
   assert.equal(await fieldAllowed(origin), true);
   assert.equal(await fieldAllowed(origin + ':8444'), false);
   assert.equal(await fieldAllowed('https://sub.accounts.example.com'), false);
+  const second = 'https://signin.example.org/*';
+  await grant(second);
+  assert.deepEqual([...scripts.get(script.id).matches], [pattern, second]);
   const request = reserve({ id: 8 });
   request.field = true;
   request.origin = origin;
   await revoke(pattern);
   assert(!active());
-  assert.equal(scripts.size, 0);
+  assert.deepEqual([...scripts.get(script.id).matches], [second]);
   assert.equal(await fieldAllowed(origin), false);
+  await revoke(second);
+  assert.equal(scripts.size, 0);
 });
 
 async function testWorker() {
@@ -202,7 +206,7 @@ async function testWorker() {
   const event = { addListener() {} };
   const scripts = new Map();
   const origins = new Set();
-  let removed;
+  let added, removed;
   const url = 'https://login.example.com:8444/path?test=true';
   const tab = { id: 8, active: true, url, status: 'complete' };
   const chrome = {
@@ -211,6 +215,7 @@ async function testWorker() {
     runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: readManifest },
     permissions: {
       getAll: async () => ({ origins: [...origins] }),
+      onAdded: { addListener(callback) { added = callback; } },
       onRemoved: { addListener(callback) { removed = callback; } },
     },
     webNavigation: {
@@ -220,6 +225,10 @@ async function testWorker() {
     scripting: {
       getRegisteredContentScripts: async () => [...scripts.values()],
       registerContentScripts: async ([script]) => scripts.set(script.id, script),
+      updateContentScripts: async ([script]) => {
+        assert(scripts.has(script.id));
+        scripts.set(script.id, script);
+      },
       unregisterContentScripts: async ({ ids }) => scripts.delete(ids[0]),
       async executeScript(args) {
         injections.push(args);
@@ -233,7 +242,10 @@ async function testWorker() {
   });
   return {
     ...worker, scripts, injections, tab, url,
-    grant: (...patterns) => patterns.forEach(pattern => origins.add(pattern)),
+    grant: (...patterns) => {
+      patterns.forEach(pattern => origins.add(pattern));
+      return added({ origins: patterns });
+    },
     revoke: pattern => {
       origins.delete(pattern);
       return removed({ origins: [pattern] });

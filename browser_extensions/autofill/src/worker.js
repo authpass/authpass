@@ -46,6 +46,9 @@ function syncFields() {
 }
 chrome.runtime.onInstalled.addListener(syncFields);
 chrome.runtime.onStartup.addListener(syncFields);
+// The options tab can close during a prompt, or Chrome may restore a
+// withheld grant directly. Reconcile independently of the options UI.
+chrome.permissions.onAdded.addListener(syncFields);
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.url !== chrome.runtime.getURL('pair.html') || message !== 'sync-fields') return;
   syncFields().then(() => reply(true), () => reply(false));

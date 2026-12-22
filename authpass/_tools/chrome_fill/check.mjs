@@ -291,6 +291,19 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   console.log('Verified opt-in, toolbar injection and cancellation on a second sample origin');
 
   const firstInput = 'document.querySelector("input")';
+  await visit('/username', `
+    form.innerHTML = '<input autocomplete="username">';
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = 'input:not(:last-child) {height:20px; padding:0}'`);
+  await site('form.elements[0].focus(); true');
+  assert(await site('!' + icon), 'Unstable layout repeatedly inserted the button');
+  await visit('/username');
+  await click(firstInput);
+  assert(await site('Boolean(' + icon + ')'));
+  await site(icon + '.remove(); true');
+  assert(await site('!' + icon), 'Reinserted a button removed by the site');
+  console.log('Respected host layout changes and external button removal');
+
   await visit('/username');
   await click(firstInput);
   await press('Tab', 9);

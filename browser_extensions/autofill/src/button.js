@@ -32,6 +32,9 @@ if (window === top && !chrome.extension.inIncognitoContext &&
   function hide() {
     // Removing a focused button synchronously fires another focusout.
     if (!field) return;
+    // Inserting the button can itself change a :last-child rule or make
+    // the site remove it. Never reinsert in response to that removal.
+    changes.disconnect();
     field = undefined;
     button.remove();
   }
@@ -99,6 +102,7 @@ if (window === top && !chrome.extension.inIncognitoContext &&
   // input. Only watch while an empty field has focus. Escape stops the
   // observer too, so background rendering cannot reopen a dismissed offer.
   const changes = new MutationObserver(() => {
+    if (field && !button.isConnected) return hide();
     if (document.activeElement instanceof HTMLInputElement) offer(document.activeElement);
   });
   function focus(target) {
