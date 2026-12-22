@@ -22,18 +22,71 @@ function evaluate(session) {
   };
 }
 
-export async function check({ send, attach }, page, id, origin, driver, screen, rejectParent) {
+export async function check({ send, attach }, page, id, origin, driver, screen, rejectParent, phase, run) {
   const target = await until('extension', async () =>
     (await send('Target.getTargets')).targetInfos.find(t =>
-      t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/worker.js'));
+      t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/start-' + run + '.js'));
   const worker = evaluate(await attach(target.targetId));
   const site = evaluate(page);
   await until('worker initialization', () => worker('typeof start === "function"'));
+  assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && DEMO_RUN === ' + JSON.stringify(run)),
+    'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
   assert(await worker(`chrome.commands.getAll().then(commands =>
     commands.some(c => c.name === '_execute_action' && c.shortcut === '⇧⌘Y'))`),
     'Missing Chrome action shortcut');
   console.log('Chrome registered the action shortcut');
+  if (phase === 'pair') return checkPairing(site, page, worker, driver, screen, until, true);
+  if (phase === 'revoked') {
+    await until('revoked pairing', () => site('typeof button !== "undefined" && !button.disabled && link.hidden'));
+    assert(await worker('profileStore().then(p => Boolean(p))'), 'Missing old browser keys');
+    await begin('/');
+    await empty();
+    console.log('Old Chrome keys cannot restore access after disconnect');
+    return;
+  }
+  if (phase === 'restore') {
+    await until('signed reconnection', () => site('typeof link !== "undefined" && !link.hidden'));
+    driver.write('wait-locked\nwait-every\n');
+    await until('restored policy', () => screen() === 'every');
+    async function lockedRequest() {
+      await begin('/');
+      driver.write('wait-requested\n');
+      await until('locked request', () => screen() === 'requested');
+      await untouched();
+    }
+    await lockedRequest();
+    driver.write('simulate deny\nunlock\n');
+    await until('denied unlock', () => screen() === 'presence');
+    driver.write('wait-locked\ncancel-unlock\n');
+    await empty();
+    await lockedRequest();
+    driver.write('simulate hold\nunlock\n');
+    await until('unlock pending', () => screen() === 'presence');
+    await page('Page.navigate', { url: origin + '/password' });
+    await until('replacement after unlock', () =>
+      site('location.pathname === "/password" && document.readyState === "complete"'));
+    await empty();
+    await lockedRequest();
+    driver.write('unlock\n');
+    await prompt();
+    driver.write('check-personal\n');
+    await until('restored scope', () => screen() === 'scoped');
+    driver.write('simulate hold\npersonal@example.com\n');
+    await until('fill needs fresh check', () => screen() === 'presence');
+    driver.write('lock\n');
+    await empty();
+    await lockedRequest();
+    driver.write('unlock\n');
+    await prompt();
+    driver.write('personal@example.com\n');
+    await finished();
+    assert(await site('inputs === 2 && form.elements[0].value === "personal@example.com"' +
+      ' && form.elements[1].value === "demo-personal"'));
+    console.log('Restored locked, denied and cancelled unlock, locked during approval, then filled');
+    await disconnect();
+    return;
+  }
   await checkPairing(site, page, worker, driver, screen, until);
   await checkBridge(worker, driver, screen, until);
 
@@ -85,6 +138,13 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   async function empty() {
     await finished();
     await untouched();
+  }
+
+  async function disconnect() {
+    await begin('/');
+    await prompt();
+    driver.write('disconnect\nwait-for-reset\n');
+    await empty();
   }
 
   const icon = 'document.querySelector("button[aria-label]")';
@@ -345,4 +405,5 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await empty();
   await send('Target.closeTarget', { targetId: second.targetId });
   console.log('Invalidated changed forms, navigation and tab switch');
+  await disconnect();
 }

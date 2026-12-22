@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash, randomUUID, X509Certificate } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
@@ -12,8 +12,8 @@ import { checkDirectLaunch } from './check_bridge.mjs';
 import { extensionId } from './extension_key.mjs';
 
 const [chrome, build, mode] = process.argv.slice(2);
-assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--reject-parent'].includes(mode),
-  'run.mjs CHROME BUILD [--smoke|--smoke-headed|--reject-parent]');
+assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--smoke-restart', '--reject-parent'].includes(mode),
+  'run.mjs CHROME BUILD [--smoke|--smoke-headed|--smoke-restart|--reject-parent]');
 const smoke = Boolean(mode);
 const headed = !smoke || mode === '--smoke-headed';
 const contents = resolve(build, 'AuthPass Chrome Demo.app/Contents');
@@ -23,10 +23,24 @@ assert.equal(bundle, 'design.codeux.authpass.s1.chooser' + (smoke ? '.smoke' : '
   'Build a separate --smoke bundle for automated tests only');
 const key = await readFile(join(contents, 'Resources/extension.der'));
 const id = extensionId(key);
+// Exercise actual process restarts with a single disposable smoke profile.
+const phase = mode === '--smoke-restart' ? process.env.DEMO_PHASE : undefined;
+if (mode === '--smoke-restart' && !phase) {
+  const root = await mkdtemp(resolve(build, 'restart-'));
+  try {
+    for (const stage of ['pair', 'restore', 'revoked']) {
+      execFileSync(process.execPath, process.argv.slice(1), {
+        stdio: 'inherit', env: { ...process.env, DEMO_PHASE: stage, DEMO_ROOT: root },
+      });
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+  process.exit(0);
+}
 const host = join(contents, 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge');
 const dir = await mkdtemp(resolve(build, 'run-'));
 const extension = join(dir, 'extension');
-const run = randomUUID();
 const source = name => join(import.meta.dirname, name);
 
 async function prepare(profile) {
@@ -38,13 +52,17 @@ async function prepare(profile) {
   }));
 }
 
-async function setup(origin) {
+async function setup(origin, run) {
   await mkdir(extension);
   for (const name of ['fields.js', 'button.js', 'worker.js', 'profile.js', 'pair.html', 'pair.js']) {
     await copyFile(source(name), join(extension, name));
   }
   await writeFile(join(extension, 'site.js'), 'const DEMO_ORIGIN = ' + JSON.stringify(origin) + ';');
   await writeFile(join(extension, 'config.js'), 'const DEMO_RUN = ' + JSON.stringify(run) + ';');
+  // Chrome can reuse a previous registration and its imported scripts when
+  // the profile survives. Give this launch a distinct worker entry point.
+  const worker = 'start-' + run + '.js';
+  await writeFile(join(extension, worker), "importScripts('worker.js');");
   await writeFile(join(extension, 'manifest.json'), JSON.stringify({
     manifest_version: 3, name: 'AuthPass Demo', version: '0.1', key: key.toString('base64'),
     permissions: ['tabs', 'webNavigation', 'nativeMessaging'],
@@ -52,7 +70,7 @@ async function setup(origin) {
       matches: ['https://login.example.com/*'], js: ['site.js', 'fields.js', 'button.js'],
       run_at: 'document_end',
     }],
-    background: { service_worker: 'worker.js' },
+    background: { service_worker: worker },
     action: { default_title: 'Fill with AuthPass Demo' },
     // Let Chrome invoke the same action as the toolbar. No page key listener.
     commands: { _execute_action: { suggested_key: { mac: 'Command+Shift+Y' } } },
@@ -81,10 +99,10 @@ try {
   await once(server, 'listening');
   const port = String(server.address().port);
   const origin = 'https://login.example.com:' + port;
-  await setup(origin);
   app = spawn(join(contents, 'MacOS/AuthPass'), [], {
     cwd: dir, env: {
-      ...process.env, DEMO_PORT: port, DEMO_RUN: run,
+      ...process.env, DEMO_PORT: port,
+      DEMO_RESET: smoke && (!phase || phase === 'pair') ? '1' : '0',
       DEMO_HEADED: headed ? '1' : '0',
     },
     stdio: ['pipe', 'pipe', 'ignore'],
@@ -94,14 +112,18 @@ try {
   const ready = Promise.withResolvers();
   let screen = 'idle';
   lines.on('line', line => {
-    if (line === 'ready') ready.resolve(true);
-    if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated', 'presence'].includes(line)) screen = line;
+    if (/^ready [0-9a-f-]{36}$/.test(line)) ready.resolve(line.slice(6));
+    if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated',
+      'presence', 'locked', 'requested', 'every'].includes(line)) screen = line;
   });
-  assert(await Promise.race([ready.promise, exited.then(() => false),
-    new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]), 'Demo did not start');
+  const run = await Promise.race([ready.promise, exited.then(() => false),
+    new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]);
+  assert(run, 'Demo did not start');
+  await setup(origin, run);
   console.log('AuthPass ready');
   if (smoke) await checkDirectLaunch(host, id, () => screen);
-  await withChrome(chrome, dir, async (_, product, api) => {
+  const root = phase ? process.env.DEMO_ROOT : smoke ? dir : resolve(build);
+  await withChrome(chrome, root, async (_, product, api) => {
     const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
     assert.equal(loaded.id, id, 'Unexpected demo extension');
     const targets = (await api.send('Target.getTargets')).targetInfos;
@@ -114,13 +136,13 @@ try {
       assert(!navigation.errorText, 'Pairing page unavailable');
     }
     if (smoke) {
-      await check(api, page, id, origin, app.stdin, () => screen, mode === '--reject-parent');
+      await check(api, page, id, origin, app.stdin, () => screen, mode === '--reject-parent', phase, run);
     } else {
-      console.log('Start pairing in AuthPass. Quit either app to finish.');
+      console.log('Pair or unlock in AuthPass. Quit either app to finish.');
       await Promise.race([exited, api.closed, once(process, 'SIGINT')]);
     }
   }, {
-    prepare, headed,
+    prepare, headed, keepProfile: !smoke || Boolean(phase),
     // A fully occluded Flutter window can stop producing frames while
     // macOS switches apps. Keep test Chrome narrower than the 800px Runner.
     windowSize: smoke && headed ? '640,850' : undefined,

@@ -1,14 +1,81 @@
 import Cocoa
 import CryptoKit
 import FlutterMacOS
+import Security
 
-// One ephemeral session per demo Runner. Keep the private key material on
-// this side of the native messaging bridge, including during pairing.
+// Only the approved profile survives a restart. No code, pending offer,
+// login data, per-launch nonce or presence timestamp goes into the record.
+private struct Grant: Codable {
+    let app: String
+    let signer: Data
+    let replies: Data
+    let settings: [String: String]
+}
+
+// Each signed build pins a fresh extension public key. Smoke and interactive
+// builds have different bundle identifiers as well as different keys.
+private struct GrantStore {
+    private let query: [String: Any]
+
+    init?() {
+        guard let id = Bundle.main.bundleIdentifier,
+              let file = Bundle.main.url(forResource: "extension", withExtension: "der"),
+              let key = try? Data(contentsOf: file) else { return nil }
+        query = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: id + ".demo-pairing.v1",
+            kSecAttrAccount as String: Data(SHA256.hash(data: key)).base64EncodedString()
+        ]
+    }
+
+    func restore() throws -> Grant? {
+        var lookup = query
+        lookup[kSecReturnData as String] = true
+        var value: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &value)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = value as? Data else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        return try JSONDecoder().decode(Grant.self, from: data)
+    }
+
+    func save(_ grant: Grant, update: Bool) -> Bool {
+        guard let data = try? JSONEncoder().encode(grant) else { return false }
+        let values = [kSecValueData as String: data]
+        if update {
+            return SecItemUpdate(query as CFDictionary, values as CFDictionary) == errSecSuccess
+        }
+        let item = query.merging(values) { _, value in value }
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    }
+
+    func remove() -> Bool {
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
+}
+
 private struct Session {
     let app: String
     let code: String
     let signer: Curve25519.Signing.PublicKey
     let replies: SymmetricKey
+
+    init(restoring grant: Grant) throws {
+        guard grant.replies.count == 32, Data(base64Encoded: grant.app)?.count == 32 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        app = grant.app
+        code = ""
+        signer = try Curve25519.Signing.PublicKey(rawRepresentation: grant.signer)
+        replies = SymmetricKey(data: grant.replies)
+    }
+
+    func grant(_ settings: [String: String]) -> Grant {
+        Grant(app: app, signer: signer.rawRepresentation, replies: replies.withUnsafeBytes { Data($0) },
+              settings: settings)
+    }
 
     init?(_ args: [String: String]) throws {
         guard let run = args["run"], let signing = args["signing"], let box = args["box"],
@@ -44,12 +111,20 @@ private struct Session {
     }
 }
 
-// Dedicated demo Runner. No vault, keychain, analytics or cloud plugins.
+// Dedicated demo Runner. No vault, analytics or cloud plugins.
 func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
     let messenger = registry.registrar(forPlugin: "ChromeDemo").messenger
     let channel = FlutterMethodChannel(name: "authpass/chrome-demo", binaryMessenger: messenger)
     var session: Session?
     let presence = Presence()
+    let store = GrantStore()
+    for event in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification,
+                  NSWorkspace.screensDidSleepNotification] {
+        NSWorkspace.shared.notificationCenter.addObserver(forName: event, object: nil, queue: .main) { _ in
+            presence.cancel()
+            channel.invokeMethod("lock", arguments: nil)
+        }
+    }
     channel.setMethodCallHandler { call, result in
         let args = call.arguments as? [String: String] ?? [:]
         switch call.method {
@@ -93,6 +168,25 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
             session = try? Session(args)
             result(session.map { ["app": $0.app, "code": $0.code] })
             return
+        case "restore":
+            guard let store else { result(nil); return }
+            do {
+                guard let grant = try store.restore() else { result([String: String]()); return }
+                session = try Session(restoring: grant)
+                var settings = grant.settings
+                settings["app"] = grant.app
+                result(settings)
+            } catch {
+                result(nil)
+            }
+            return
+        case "remember", "update":
+            guard let session, let store, args["app"] == session.app else {
+                result(false)
+                return
+            }
+            result(store.save(session.grant(args), update: call.method == "update"))
+            return
         case "verify":
             result(session?.verify(args) ?? false)
             return
@@ -101,6 +195,8 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
             return
         case "forget":
             session = nil
+            result(store?.remove() == true)
+            return
         default:
             break
         }
