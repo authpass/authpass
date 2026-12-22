@@ -125,6 +125,14 @@ class _FakeKdbxBloc extends Fake implements KdbxBloc {
   @override
   ValueStream<OpenedKdbxFiles> get openedFilesChanged => _openedFiles.stream;
 
+  final remoteDuplicates = <KdbxUuid>{};
+
+  @override
+  Set<KdbxUuid> duplicateUuidsForRepair(KdbxFile file) => {
+    ...file.findDuplicateUuidObjects().keys,
+    ...remoteDuplicates,
+  };
+
   @override
   Future<List<KdbxUuid>> repairDuplicateUuidEntries(KdbxFile file) {
     repairCalls.add(file);
@@ -319,6 +327,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(loc.duplicateEntriesDialogTitle), findsOneWidget);
+  });
+
+  testWidgets('offers repair for a download while the cache stays clean', (
+    tester,
+  ) async {
+    file.duplicates = 0;
+    bloc.open(source, file, duplicates: false);
+    await _unlockThenMainApp(tester, bloc);
+    expect(find.text(loc.duplicateEntriesDialogTitle), findsNothing);
+
+    bloc.remoteDuplicates.add(KdbxUuid.random());
+    bloc.open(source, file);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(loc.duplicateEntriesDialogMessage('Test.kdbx', 1)),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(loc.duplicateEntriesRepairAction));
+    await tester.pumpAndSettle();
+    expect(bloc.repairCalls, [file]);
+    expect(find.text(loc.duplicateEntriesRepairedMessage(1)), findsOneWidget);
+    await _dismiss(tester);
   });
 
   testWidgets('asks about several files one after another', (tester) async {
