@@ -40,6 +40,23 @@ class KeyguardRetryTest {
     }
 
     @Test
+    fun slowFormInspectionDoesNotSuppressAnImmediatelyAvailableFallback() {
+        elapsed = 1100
+        current = UnlockState.READY
+        start()
+        assertEquals(listOf(true), replies)
+        assertTrue(next == null)
+    }
+
+    @Test
+    fun slowFormInspectionDoesNotStartANewKeyguardBudget() {
+        elapsed = 1100
+        start()
+        assertEquals(listOf(false), replies)
+        assertTrue(next == null)
+    }
+
+    @Test
     fun a54ResumesTheFormBeforeTheKeyguardDisappears() {
         start()
         while (elapsed < 220) tick()

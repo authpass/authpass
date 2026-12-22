@@ -34,18 +34,22 @@ internal fun awaitKeyguard(
     schedule: (Long, Runnable) -> Unit,
     finish: (Boolean) -> Unit,
 ) {
-    fun check() {
+    fun check(retrying: Boolean) {
         if (cancelled()) return
         val current = state()
         val remaining = KEYGUARD_BUDGET_MS - elapsed()
-        if (remaining <= 0) return finish(false)
         when (current) {
             UnlockState.BLOCKED -> finish(false)
-            UnlockState.READY -> finish(true)
-            UnlockState.KEYGUARD -> schedule(minOf(RECHECK_MS, remaining), Runnable { check() })
+            // A slow form inspection alone must not suppress the ordinary
+            // generic fallback. The deadline bounds only a keyguard wait.
+            UnlockState.READY -> finish(!retrying || remaining > 0)
+            UnlockState.KEYGUARD -> {
+                if (remaining <= 0) return finish(false)
+                schedule(minOf(RECHECK_MS, remaining), Runnable { check(retrying = true) })
+            }
         }
     }
-    check()
+    check(retrying = false)
 }
 
 internal fun Context.row(label: String) =
