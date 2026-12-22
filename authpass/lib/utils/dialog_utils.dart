@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
@@ -399,24 +400,43 @@ class _SimplePromptDialogState extends State<SimplePromptDialog>
   TextEditingController? _controller;
   AppLifecycleState? _previousState;
   String? _previousClipboard;
+  VoidCallback? _releasePrompt;
+
+  void _trackPrompt() {
+    if (_controller!.text != widget.initialValue) {
+      _releasePrompt ??= context.read<LockActivity?>()?.recovery?.holdPrompt();
+    } else {
+      _releasePrompt?.call();
+      _releasePrompt = null;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.initialValue);
+    _controller = TextEditingController(text: widget.initialValue)
+      ..addListener(_trackPrompt);
     WidgetsBinding.instance.addObserver(this);
     _readClipboard();
   }
 
   @override
   void dispose() {
+    _controller!.removeListener(_trackPrompt);
+    _releasePrompt?.call();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   Future<void> _readClipboard({bool setIfChanged = false}) async {
     final text = await getClipboardText();
-    if (setIfChanged && text != _previousClipboard && text != null) {
+    if (!mounted || context.read<LockActivity?>()?.allowCommand() == false) {
+      return;
+    }
+    if (setIfChanged &&
+        _releasePrompt == null &&
+        text != _previousClipboard &&
+        text != null) {
       _controller!.text = text;
       _controller!.selection = TextSelection(
         baseOffset: 0,
@@ -457,6 +477,7 @@ class _SimplePromptDialogState extends State<SimplePromptDialog>
             Expanded(
               child: TextField(
                 controller: _controller,
+                onChanged: (_) => context.read<LockActivity?>()?.userEdit(),
                 decoration: InputDecoration(
                   labelText: widget.labelText,
                   helperText: widget.helperText ?? loc.promptDialogPasteHint,

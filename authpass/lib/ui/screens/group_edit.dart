@@ -5,6 +5,7 @@ import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +14,13 @@ import 'package:kdbx/kdbx.dart';
 import 'package:provider/provider.dart';
 
 class GroupEditScreen extends StatefulWidget {
-  const GroupEditScreen({super.key, required this.group});
+  const GroupEditScreen({
+    super.key,
+    required this.group,
+    this.recovered = false,
+  });
+
+  final bool recovered;
 
   static MaterialPageRoute<void> route(KdbxGroup group) =>
       MaterialPageRoute<void>(
@@ -41,6 +48,14 @@ class _GroupEditScreenState extends State<GroupEditScreen>
 
   @override
   KdbxGroup get kdbxObject => widget.group;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.recovered) {
+      onFormChanged();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +226,7 @@ class _GroupEditState extends State<GroupEdit> {
               },
               onChanged: (value) {
                 AndroidPopupSession.userEdit();
+                context.read<LockActivity?>()?.userEdit();
                 widget.group.name.set(value);
               },
             ),

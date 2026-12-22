@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -252,6 +253,10 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   BuiltList<OpenedFile> get previousFiles;
 
+  /// Deferred copies must remain discoverable if Browse replaces a recent
+  /// file with a new UUID, or if the user clears the recent-file list.
+  BuiltList<OpenedFile> get recoveryFiles;
+
   int? get passwordGeneratorLength;
 
   BuiltSet<String> get passwordGeneratorCharacterSets;
@@ -281,6 +286,11 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   /// Android only: disable screenshots, etc. (FLAG_SECURE)
   bool? get secureWindow;
   bool get secureWindowOrDefault => secureWindow ?? false;
+
+  /// Minutes of inactivity in the main app. Only an explicit -1 means Never.
+  int? get idleLockMinutes;
+
+  IdleTimeout get idleTimeout => IdleTimeout.fromMinutes(idleLockMinutes);
 
   /// allows overriding system locale to a specific language.
   String? get localeOverride;
