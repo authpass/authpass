@@ -1596,6 +1596,7 @@ class KdbxBloc {
     bool openAfterCreate = false,
     CloudStorageSaveTarget? target,
   }) async {
+    final epoch = _unlockEpoch;
     analytics.events.trackCreateFile();
     assert(!(databaseName.endsWith(AppConstants.kdbxExtension)));
     final credentials = Credentials(ProtectedValue.fromString(password));
@@ -1623,8 +1624,10 @@ class KdbxBloc {
       );
       fileSource = entity;
     }
-    if (openAfterCreate) {
-      await openFile(fileSource, credentials).last;
+    // The upload can finish after a lock. Keep the newly created file,
+    // but do not start a fresh unlock with the pre-lock password.
+    if (openAfterCreate && epoch == _unlockEpoch) {
+      await openFile(fileSource, credentials).drain<void>();
     }
     return fileSource;
   }

@@ -504,6 +504,8 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
 class _CreatingCloudStorageProvider extends Fake
     implements CloudStorageProvider {
   final output = _PlainFileSource(uuid: 'cloud-destination');
+  final createStarted = Completer<void>();
+  Completer<void>? createGate;
 
   @override
   Future<FileSource> createEntity(
@@ -511,6 +513,8 @@ class _CreatingCloudStorageProvider extends Fake
     Uint8List bytes,
   ) async {
     await output.contentWrite(bytes, metadata: const <String, dynamic>{});
+    createStarted.complete();
+    await createGate?.future;
     return output;
   }
 }
@@ -596,6 +600,24 @@ void main() {
     final remote = await file.save();
     return (cached: cached, remote: remote);
   }
+
+  test('a cloud create finishing after lock still needs an unlock', () async {
+    final provider = _CreatingCloudStorageProvider()
+      ..createGate = Completer<void>();
+    final creating = bloc.createFile(
+      password: 'asdf',
+      databaseName: 'new',
+      openAfterCreate: true,
+      target: CloudStorageSaveTarget(provider: provider),
+    );
+    await provider.createStarted.future;
+    await bloc.closeAllFiles(clearQuickUnlock: false);
+    provider.createGate!.complete();
+    final created = await creating;
+    expect(bloc.openedFilesKdbx, isEmpty);
+    await bloc.openFile(created, _credentials).last;
+    expect(bloc.openedFilesKdbx, hasLength(1));
+  });
 
   for (final retain in [false, true]) {
     test('lock cancels a late second vault (retain: $retain)', () async {
