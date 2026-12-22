@@ -772,6 +772,26 @@ void main() {
       expect(await choose(3, 0), {'password': 'dummy'});
     });
 
+    testWidgets('two suggestions leave room for search and keep checking '
+        'for ambiguous labels outside the menu', (tester) async {
+      add('Alpha', link);
+      add('Beta', link);
+      add('Gamma', link);
+      await tester.pump();
+      final preview = await menu(1) as Map<Object?, Object?>;
+      expect(preview['labels'], ['Alpha · s•••', 'Beta · s•••']);
+      expect(preview['search'], isNotEmpty);
+      expect(await choose(1, 2), isNull);
+      await menu(2);
+      final results = await search(2, 1, 'gamma');
+      expect(results!['rows'], [
+        {'label': 'Gamma · s•••', 'saved': link},
+      ]);
+      add('Alpha', link);
+      await tester.pump();
+      expect((await menu(3) as Map<Object?, Object?>)['labels'], isEmpty);
+    });
+
     testWidgets('edit, close, exclusion and indistinguishable labels', (
       tester,
     ) async {

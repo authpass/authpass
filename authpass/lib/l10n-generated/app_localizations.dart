@@ -862,19 +862,19 @@ abstract class AppLocalizations {
   /// Android autofill confirmation after selecting a credential whose destination could not be verified.
   ///
   /// In en, this message translates to:
-  /// **'Share this password?'**
+  /// **'Share this login?'**
   String get autofillConfirmTitle;
 
   /// Security warning for an unverified app, ambiguous web origin or mismatch with the saved login.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass can’t verify that this login belongs here. The requesting app will receive your username and password. Only continue if you trust it.'**
+  /// **'AuthPass can’t verify this match. Only share your username and password if you trust this app.'**
   String get autofillWarning;
 
   /// Android autofill confirmation when the requesting form has only a password field.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass can’t verify that this login belongs here. The requesting app will receive your password. Only continue if you trust it.'**
+  /// **'AuthPass can’t verify this match. Only share your password if you trust this app.'**
   String get autofillPasswordOnlyWarning;
 
   /// Heading above the Android package that will receive the login.
@@ -892,7 +892,7 @@ abstract class AppLocalizations {
   /// Heading above the websites or Android packages saved in the selected entry.
   ///
   /// In en, this message translates to:
-  /// **'Selected login saved for'**
+  /// **'Saved for'**
   String get autofillDestination;
 
   /// Replaces missing or invalid app, website or saved destination details in the Android autofill warning.
@@ -910,8 +910,14 @@ abstract class AppLocalizations {
   /// Unchecked option in Android autofill to add the requesting app to this login’s saved destinations.
   ///
   /// In en, this message translates to:
-  /// **'Remember this app for this login. The app link syncs with your vault. You’ll still confirm each fill.'**
+  /// **'Remember this app for this login'**
   String get autofillRememberApp;
+
+  /// Explanation under the Android checkbox for saving an app link. Future fills still need confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'The link syncs with your vault. You’ll still confirm each fill.'**
+  String get autofillRememberHint;
 
   /// Button to fill once and save the app link for future suggestions.
   ///

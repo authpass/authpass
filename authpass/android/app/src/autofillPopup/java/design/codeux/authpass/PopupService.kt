@@ -17,6 +17,7 @@ import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
 import android.util.Log
+import android.view.View
 import android.widget.RemoteViews
 
 private const val BUDGET_MS = 300L
@@ -52,10 +53,16 @@ internal fun awaitKeyguard(
     check(retrying = false)
 }
 
-internal fun Context.row(label: String) =
-    RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
-        setTextViewText(android.R.id.text1, label)
-    }
+internal class PopupRow(val label: String, val icon: Int, val detail: String? = null)
+
+internal fun Context.unlockRow() = PopupRow(getString(R.string.autofill_unlock), R.drawable.popup_lock)
+
+internal fun Context.row(item: PopupRow) = RemoteViews(packageName, R.layout.popup_row).apply {
+    setImageViewResource(R.id.popup_icon, item.icon)
+    setTextViewText(R.id.popup_label, item.label)
+    setViewVisibility(R.id.popup_detail, if (item.detail == null) View.GONE else View.VISIBLE)
+    setTextViewText(R.id.popup_detail, item.detail)
+}
 
 class PopupService : AutofillService() {
     override fun onFillRequest(request: FillRequest, signal: CancellationSignal, callback: FillCallback) {
@@ -84,7 +91,7 @@ class PopupService : AutofillService() {
             val response = if (data != null && data["id"] == id && app.valid(id) && elapsed() < BUDGET_MS) {
                 runCatching {
                     val labels = (data["labels"] as List<*>).map { it as String }
-                    require(labels.size <= 3)
+                    require(labels.size <= 2)
                     val menu = Menu(id, plan, data, labels)
                     val result = offer(menu)
                     if (elapsed() < BUDGET_MS && !signal.isCanceled) {
@@ -96,7 +103,7 @@ class PopupService : AutofillService() {
             val fallback = if (response == null && !signal.isCanceled) {
                 app.offerUnlock(id, plan)?.let { offer ->
                     FillResponse.Builder().addDataset(
-                        authenticated(plan, getString(R.string.autofill_unlock), offer.token)
+                        authenticated(plan, unlockRow(), offer.token)
                     ).build()
                 }
             } else null
@@ -142,17 +149,17 @@ class PopupService : AutofillService() {
 
     private fun offer(menu: Menu): FillResponse {
         val response = FillResponse.Builder()
-        menu.rows.forEachIndexed { index, label ->
-            response.addDataset(authenticated(menu.plan, label, menu.tokens[index]))
+        menu.rows.forEachIndexed { index, item ->
+            response.addDataset(authenticated(menu.plan, item, menu.tokens[index]))
         }
         return response.build()
     }
 
-    private fun authenticated(plan: PopupPlan, label: String, token: String): Dataset {
+    private fun authenticated(plan: PopupPlan, item: PopupRow, token: String): Dataset {
         val intent = Intent(this, PopupSelectionActivity::class.java)
             .setAction(Intent.ACTION_VIEW).setData(Uri.parse(token))
         val auth = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE)
-        val dataset = Dataset.Builder(row(label)).setAuthentication(auth.intentSender)
+        val dataset = Dataset.Builder(row(item)).setAuthentication(auth.intentSender)
         plan.username?.let { dataset.setValue(it, null) }
         dataset.setValue(plan.password, null)
         return dataset.build()

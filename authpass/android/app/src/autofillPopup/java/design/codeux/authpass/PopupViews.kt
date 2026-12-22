@@ -1,0 +1,83 @@
+package design.codeux.authpass
+
+import android.content.Context
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.LinearLayout.LayoutParams
+import android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+import android.widget.TextView
+import kotlin.math.roundToInt
+
+internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+
+internal fun Context.rounded(color: Int, radius: Int) = GradientDrawable().apply {
+    setColor(getColor(color))
+    cornerRadius = dp(radius).toFloat()
+}
+
+internal fun Context.caption(value: String, size: Float, color: Int = R.color.popup_text) =
+    TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(context.getColor(color))
+    }
+
+internal fun Context.dismissIcon(description: String, action: () -> Unit) =
+    ImageButton(this).apply {
+        contentDescription = description
+        setImageResource(R.drawable.popup_close)
+        val attr = android.util.TypedValue()
+        context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, attr, true)
+        setBackgroundResource(attr.resourceId)
+        setOnClickListener { action() }
+        layoutParams = LayoutParams(context.dp(48), context.dp(48))
+    }
+
+internal fun LinearLayout.heading(title: String, cancel: String, close: () -> Unit) {
+    addView(LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(context.caption(title, 21f).apply {
+            setTypeface(typeface, Typeface.BOLD)
+            isAccessibilityHeading = true
+        }, LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(context.dismissIcon(cancel, close))
+    })
+}
+
+internal fun LinearLayout.detail(icon: Int, title: String, value: String) {
+    addView(LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, context.dp(6), 0, context.dp(8))
+        addView(ImageView(context).apply { setImageResource(icon) },
+            LayoutParams(context.dp(22), context.dp(22)).apply { marginEnd = context.dp(12) })
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(context.caption(title, 13f, R.color.popup_secondary))
+            addView(context.caption(value, 15f).apply { textDirection = View.TEXT_DIRECTION_LTR })
+        })
+    })
+}
+
+internal fun LinearLayout.recipient(menu: Menu) {
+    detail(R.drawable.popup_app, menu.data["requester"] as String, menu.plan.activity.packageName)
+    if (menu.plan.site != null) {
+        detail(R.drawable.popup_web, menu.data["claim"] as String, menu.data["target"] as String)
+    }
+}
+
+// Dart returns sanitized origins or package links. Keep all saved destinations
+// visible in private search and in the final sharing decision.
+internal val Selection.destinations: String
+    get() = saved.lines().joinToString("\n") { it.removePrefix("androidapp://") }
+
+internal val Selection.icon: Int
+    get() = when {
+        saved.startsWith("androidapp://") -> R.drawable.popup_app
+        saved.contains("://") -> R.drawable.popup_web
+        else -> R.drawable.ic_logo
+    }

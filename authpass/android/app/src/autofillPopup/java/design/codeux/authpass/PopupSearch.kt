@@ -1,14 +1,16 @@
 package design.codeux.authpass
 
 import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.inputmethod.EditorInfo
-import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -21,11 +23,6 @@ internal data class Selection(
     val canRemember: Boolean = false
 )
 
-internal fun Menu.recipient(): String {
-    val requester = "${data["requester"]}\n${plan.activity.packageName}"
-    return if (plan.site == null) requester else "$requester\n${data["claim"]}\n${data["target"]}"
-}
-
 /** Search stays in the authenticated activity. Never use Android's searchable
  * history or the recipient's text as a query. */
 internal class PopupSearch(
@@ -37,23 +34,27 @@ internal class PopupSearch(
     private val input = EditText(context)
     private val results = LinearLayout(context)
     private val scroll = ScrollView(context)
-    private val padding = (16 * resources.displayMetrics.density).toInt()
+    private val padding = context.dp(16)
     private var disposed = false
     private val search = Runnable { query() }
     private val timeout = Runnable { activity.finish() }
 
     init {
         orientation = VERTICAL
-        setPadding(padding, padding, padding, padding)
-        addView(TextView(context).apply {
-            text = menu.data["search"] as String
-            textSize = 20f
-        })
-        addView(TextView(context).apply {
-            text = menu.recipient()
-            setPadding(0, padding / 2, 0, padding / 2)
-        })
+        setPadding(padding, padding / 2, padding, padding)
+        heading(menu.data["search"] as String, menu.data["cancel"] as String) { activity.finish() }
+        recipient(menu)
+        val clear = context.dismissIcon(menu.data["clear"] as String) {
+            input.text.clear()
+            input.requestFocus()
+            input.windowInsetsController?.show(android.view.WindowInsets.Type.ime())
+        }.apply { visibility = INVISIBLE }
         input.apply {
+            background = null
+            setPaddingRelative(context.dp(14), 0, 0, 0)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.popup_search, 0, 0, 0)
+            compoundDrawablePadding = context.dp(10)
+            textSize = 16f
             hint = menu.data["hint"] as String
             isSingleLine = true
             isSaveEnabled = false
@@ -67,6 +68,7 @@ internal class PopupSearch(
                 override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable) {
                     if (disposed) return
+                    clear.visibility = if (s.isEmpty()) INVISIBLE else VISIBLE
                     menu.revision++
                     results.removeAllViews()
                     scroll.scrollTo(0, 0)
@@ -75,16 +77,22 @@ internal class PopupSearch(
                 }
             })
         }
-        addView(input)
+        addView(LinearLayout(context).apply {
+            background = context.rounded(R.color.popup_surface, 14)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(input, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(clear)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            topMargin = context.dp(6)
+            bottomMargin = context.dp(8)
+        })
         results.orientation = VERTICAL
+        results.dividerDrawable = object : ColorDrawable(context.getColor(R.color.popup_surface)) {
+            override fun getIntrinsicHeight() = context.dp(1)
+        }
+        results.showDividers = SHOW_DIVIDER_MIDDLE
         scroll.addView(results)
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
-        addView(Button(context).apply {
-            text = menu.data["cancel"] as String
-            setOnClickListener { activity.finish() }
-        }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-            gravity = Gravity.END
-        })
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
@@ -114,11 +122,17 @@ internal class PopupSearch(
                     index, label, saved.ifEmpty { menu.data["unknown"] as String }, revision,
                     canRemember = menu.plan.site == null && row["canRemember"] == true
                 )
-                results.addView(Button(context).apply {
-                    isAllCaps = false
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                val view = LayoutInflater.from(context).inflate(R.layout.popup_row, results, false)
+                results.addView(view.apply {
+                    setPaddingRelative(0, paddingTop, 0, paddingBottom)
+                    val attr = android.util.TypedValue()
+                    context.theme.resolveAttribute(android.R.attr.selectableItemBackground, attr, true)
+                    setBackgroundResource(attr.resourceId)
+                    findViewById<ImageView>(R.id.popup_icon).setImageResource(choice.icon)
+                    findViewById<TextView>(R.id.popup_label).text = label
+                    findViewById<TextView>(R.id.popup_detail).text = choice.destinations
                     filterTouchesWhenObscured = true
-                    text = "$label\n${choice.saved}"
+                    isFocusable = true
                     setOnClickListener {
                         if (!disposed && !activity.isFinishing && revision == menu.revision) choose(choice)
                     }
