@@ -94,6 +94,11 @@ class _SetupState extends State<Setup> {
           shrinkWrap: true,
           padding: const EdgeInsets.all(20),
           children: [
+            if (demo.fileError) ...[
+              const Text(
+                'A sample database is missing or changed. Rebuild the demo to restore the files.',
+              ),
+            ],
             if (demo.storageError) ...[
               Text('Pairing unavailable', style: title),
               const Text(
@@ -262,16 +267,17 @@ class _UnlockState extends State<_Unlock> {
           FilledButton(
             key: smokeKey('unlock'),
             onPressed:
-                presence.checking ||
+                demo.opening ||
+                    presence.checking ||
                     (!demo.configured &&
                         !scope.every(
                           (db) => passwords[db] == db.samplePassword,
                         ))
                 ? null
                 : () => unawaited(demo.unlock(passwords)),
-            child: const Text('Unlock'),
+            child: Text(demo.opening ? 'Opening databases…' : 'Unlock'),
           ),
-          if (demo.requestedUnlock || presence.checking) ...[
+          if (demo.requestedUnlock || presence.checking || demo.opening) ...[
             TextButton(
               key: smokeKey('cancel-unlock'),
               onPressed: demo.lock,

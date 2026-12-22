@@ -11,16 +11,16 @@ import '../s1/group.dart';
 import 'frame.dart';
 import 'pairing.dart';
 import 'presence.dart';
+import 'sample_files.dart';
 import 'setup.dart';
 import 'smoke.dart';
 
 final _headed = Platform.environment['DEMO_HEADED'] == '1';
 
-// Only this demo entry point owns a socket. Never open a vault file.
+// Only this demo entry point owns a socket and opens bundled sample files.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final port = int.parse(Platform.environment['DEMO_PORT']!);
-  final origin = 'https://login.example.com:$port';
+  const origin = 'https://login.example.com:8443';
   // Minted here, not supplied by the launcher. Old signed requests remain
   // unusable even if a later run reuses the same HTTPS port.
   final run = const Uuid().v4();
@@ -28,7 +28,7 @@ Future<void> main() async {
   final demo = Demo(
     run,
     origin,
-    () => fixtures(port),
+    SampleFiles.bundled(),
     configured: await demoChannel.invokeMethod<bool>('configured') != false,
   );
   final ServerSocket server;
@@ -181,7 +181,7 @@ Future<void> handle(Socket socket, Demo demo) async {
     }
     final step = await profile.authorize(body, signature);
     if (step == null ||
-        (step != 'status' && profile.presence.checking) ||
+        (step != 'status' && (profile.presence.checking || demo.opening)) ||
         closed ||
         demo.profile != profile ||
         generation != demo.generation) {
@@ -219,6 +219,9 @@ Future<void> handle(Socket socket, Demo demo) async {
         }
         waiting = false;
       }
+      if (!demo.checkFiles()) {
+        return;
+      }
       final request = Request(
         demo.origin,
         step,
@@ -250,12 +253,18 @@ Future<void> handle(Socket socket, Demo demo) async {
           return;
         }
       }
+      final password = entry != null && step != 'username'
+          ? samplePasswordForFill(entry)
+          : null;
+      if (entry != null && step != 'username' && password == null) {
+        return;
+      }
       reply = {
         if (entry != null && step != 'password') ...{
           'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
         },
-        if (entry != null && step != 'username') ...{
-          'password': entry.getString(KdbxKeyCommon.PASSWORD)!.getText()!,
+        if (password != null) ...{
+          'password': password,
         },
       };
     }
@@ -265,7 +274,9 @@ Future<void> handle(Socket socket, Demo demo) async {
         closed ||
         demo.profile != profile ||
         generation != demo.generation ||
-        (active?.cancelled == true && reply.isNotEmpty)) {
+        (active != null &&
+            reply.isNotEmpty &&
+            (active.cancelled || !demo.checkFiles()))) {
       return;
     }
     socket.add(Frame.encode({'sealed': sealed}));
@@ -298,31 +309,6 @@ Future<void> handle(Socket socket, Demo demo) async {
     await subscription?.cancel();
     socket.destroy();
   }
-}
-
-Map<Database, KdbxFile> fixtures(int port) {
-  KdbxFile database(Database id) => KdbxFormat().create(
-    Credentials.composite(ProtectedValue.fromString(id.samplePassword), null),
-    id.label,
-  );
-  final personal = database(Database.personal);
-  final work = database(Database.work);
-  void account(KdbxFile file, String name, String host) {
-    final entry = KdbxEntry.create(file, file.body.rootGroup)
-      ..setString(KdbxKeyCommon.URL, PlainValue('$host:$port'))
-      ..setString(KdbxKeyCommon.USER_NAME, PlainValue('$name@example.com'))
-      ..setString(
-        KdbxKeyCommon.PASSWORD,
-        ProtectedValue.fromString('demo-$name'),
-      );
-    file.body.rootGroup.addEntry(entry);
-  }
-
-  account(personal, 'personal', 'login.example.com');
-  account(personal, 'elsewhere', 'unrelated.test');
-  account(work, 'shared', 'accounts.example.com');
-  account(work, 'work', 'http://login.example.com');
-  return {Database.personal: personal, Database.work: work};
 }
 
 class Chooser extends StatefulWidget {
