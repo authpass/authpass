@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-**AuthPass – Password Manager Beta** · English · Privacy & Security
+**AuthPass – KeePass Autofill (Beta)** · English · Privacy & Security
 
 Use the title and short description from [the manifest](../manifest.json).
 Use the [128 px store icon](../../src/icon128.png) and the screenshots of
@@ -8,25 +8,21 @@ Use the [128 px store icon](../../src/icon128.png) and the screenshots of
 
 ## Detailed description
 
-Try filling logins in Chrome with the AuthPass desktop beta. You need
-the private test kit for Apple Silicon with macOS 15 or later and Touch ID
-or a paired Apple Watch, or Windows 11 x64 with Windows Hello. The sample
-launcher requires Node.js 22 or later and OpenSSL.
+Use your KeePass logins in Chrome without copying and pasting passwords.
 
-Use the supplied sample files and local sign-in page for this test. Pair
-Chrome by comparing the codes in both windows. Choose which open databases
-Chrome can use. Lock access or disconnect at any time in AuthPass.
+Click AuthPass in the Chrome toolbar and choose a login in the desktop
+app. AuthPass shows you which site is asking, then fills in your
+username and password. You decide when to sign in.
 
-Click AuthPass in an empty field on the sample page or use the toolbar
-button. Check the destination and choose a login in AuthPass. The
-extension fills the requested fields without saving or submitting the form.
+Two accounts on the same site? Pick the right one each time. You can
+also keep work and personal logins separate by choosing which databases
+your paired Chrome profile can use.
 
-Other HTTPS sites require a separate opt-in in AuthPass each session.
-Use the toolbar or Shift-Command-Y on Mac or Ctrl-Shift-Y on Windows
-to request a fill on a compatible page. To show the field button on a
-specific site, add its hostname in the extension options, approve access
-in Chrome and reload the sign-in page. Remove the site in options at any
-time. Keep other sites disabled for the sample test.
+Your KeePass files stay where they are. There’s no need to import them
+into Chrome or sign up for another service.
+
+This private beta requires the AuthPass desktop beta for Mac or Windows.
+Please use the supplied sample accounts and test browser profile.
 
 ## Privacy practices
 

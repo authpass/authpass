@@ -35,7 +35,7 @@ anything, start AuthPass or enable remote debugging.
 
 1. In that Chrome window open `chrome://extensions`, enable **Developer
    mode** and choose **Load unpacked**. Select `$out/demo/extension`.
-   Look for **AuthPass – Password Manager Beta** with ID
+   Look for **AuthPass – KeePass Autofill (Beta)** with ID
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and

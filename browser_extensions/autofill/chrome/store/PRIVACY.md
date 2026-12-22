@@ -1,4 +1,4 @@
-# Privacy in AuthPass – Password Manager Beta
+# Privacy in AuthPass – KeePass Autofill (Beta)
 
 This Chrome extension lets you try autofill with sample accounts on a
 local sign-in page. Use only the supplied sample accounts. On macOS and

@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "AuthPass – Password Manager Beta",
+  "name": "AuthPass – KeePass Autofill (Beta)",
   "short_name": "AuthPass",
   "version": "0.5.0",
-  "description": "Fill logins from the AuthPass beta on macOS or Windows. Choose an account in AuthPass before anything is filled.",
+  "description": "Fill logins in Chrome from your KeePass database. Pick an account in AuthPass for Mac or Windows and skip the clipboard.",
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs4OexABYdnoZ2TxLKOotHtkExfQq28CQ1ZGHwLSFYyMANb8fEtO8jK1wTu/RWcaxcMxvE6uJl1zBe8jhC5BuL+dA50ziDen9nItH/M2jeaQsrPRuiy0vO2Oa/2nPoSC1CoSRCIXrg63RWSK66h0U/YnAeA4Cnb3uikNop4l5GRJH4oqteNdvlG5wVTTBe6kuwv1HgIhOIp4e6uaFObNScy7w5Y2DV5A3EMKW5ZqMaJtFDahHuiM46+0s/BoRYJcOmzZPGbol/IiF4PGj/ikmQarNP+IqYKpAj6EyWhQrzzD8A6u8hcq0HeTAeHiWNzVA+5qSzyi5BUYenl4xNaQiAwIDAQAB",
   "permissions": ["webNavigation", "nativeMessaging", "activeTab", "scripting"],
