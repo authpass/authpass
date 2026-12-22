@@ -29,7 +29,11 @@ jobs:
       matrix:
         flavor: ['playstore', 'playstoredev', 'samsungapps', 'sideload', 'huawei', 'amazon']
         shouldRelease:
-          - ${{ contains(github.ref, 'stable') || startsWith(github.ref, 'refs/heads/v') }}
+          - ${{ github.ref == 'refs/heads/stable' }}
+        # Version tags also upload the regular app to Play internal testing.
+        # Keep the other store APKs exclusive to the stable branch.
+        isPlayTag:
+          - ${{ startsWith(github.ref, 'refs/tags/v') }}
         isMain:
           - ${{ contains(github.ref, 'main') }}
         exclude:
@@ -40,6 +44,7 @@ jobs:
           - shouldRelease: false
             flavor: samsungapps
           - shouldRelease: false
+            isPlayTag: false
             flavor: playstore
 
 
