@@ -133,6 +133,11 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     driver.write('close-sample\n');
     await empty();
     await lockedRequest();
+    if (process.platform === 'win32') {
+      driver.write('reopen-sample\n');
+      await until('reopened during the same request', () => screen() === 'reopened');
+      await untouched();
+    }
     driver.write('unlock\n');
     await prompt();
     driver.write('personal@example.com\n');

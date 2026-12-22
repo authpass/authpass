@@ -150,11 +150,12 @@ class Profile {
 }
 
 class Request {
-  Request(this.origin, this.step, this.entries);
+  Request(this.origin, this.step, this.entries, {this.labels = const {}});
 
   final String origin;
   final String step;
   final List<KdbxEntry> entries;
+  final Map<KdbxFile, String> labels;
   final choice = Completer<KdbxEntry?>();
   bool _cancelled = false;
   bool get cancelled => _cancelled;
@@ -286,7 +287,7 @@ class Demo extends ChangeNotifier {
     }
   }
 
-  void filesChanged() {
+  void filesChanged({bool onlyAdded = false}) {
     if (profile != null && (profile!.scope.isEmpty || opening)) {
       lock();
       return;
@@ -294,8 +295,13 @@ class Demo extends ChangeNotifier {
     if (!locked && !checkFiles()) {
       return;
     }
-    if (locked && (requestedUnlock || (profile?.presence.checking ?? false))) {
+    // Reopening a missing vault can satisfy a waiting request. Once
+    // approval starts, any change must invalidate it.
+    if (locked &&
+        ((requestedUnlock && !onlyAdded) ||
+            (profile?.presence.checking ?? false))) {
       lock();
+      return;
     }
     notifyListeners();
   }

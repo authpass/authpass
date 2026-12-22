@@ -130,15 +130,20 @@ registered preview ID. It does not enable Chrome remote debugging.
    only Personal appears. Use **Back to AuthPass** to manage open files.
    Close the selected file during a request and check the form stays empty.
 4. Restart `authpass.exe` from the same directory while Chrome stays open.
-   Reopen the original vault from recent files. Require a fresh Hello check
-   to unlock Chrome access. **Lock Chrome access** leaves the app's own open
+   Request a login while locked, then reopen the original vault from Recent.
+   The file picker creates a new source identity and requires pairing again.
+   Return to **Chrome autofill preview** and require a fresh Hello check
+   to unlock the waiting request. **Lock Chrome access** leaves the app's own open
    files alone. **Disconnect Chrome** revokes the grant. Disconnect before
    removing the extension and closing the preview browser.
 
 The [open-file adapter](windows/open_files.dart) borrows saved, autofill-enabled
 files from the same KdbxBloc as the rest of the app. A grant binds the source
 UUID and root group UUID. A changed identity needs a new pairing. A closed,
-edited or excluded file invalidates the current selection. The preview
+edited or excluded file invalidates the current selection. The chooser
+shows the database name, local filename and a short identifier to distinguish
+copies. If the native listener stops, Chrome access locks and the app stays
+open so you can save your changes before restarting. The preview
 never unlocks the user's files itself. It uses a separate storage namespace
 with automatic updates, proprietary cloud integrations and website icon
 fetching disabled by default.

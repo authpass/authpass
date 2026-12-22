@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -15,6 +16,10 @@ class OpenFiles implements ChromeFiles {
   // The automated target additionally restricts access to pinned fixtures.
   final SampleFiles? samples;
 
+  static bool onlyAdded(OpenedKdbxFiles before, OpenedKdbxFiles after) =>
+      after.length > before.length &&
+      before.entries.every((e) => identical(after[e.key], e.value));
+
   Map<Database, KdbxFile> get _current {
     final files = <Database, KdbxFile>{};
     for (final item in bloc.openedFiles.values) {
@@ -26,8 +31,7 @@ class OpenFiles implements ChromeFiles {
       final id = fingerprint(
         utf8.encode(jsonEncode([uuid, file.body.rootGroup.uuid.uuid])),
       );
-      final label =
-          file.body.meta.databaseName.get() ?? item.fileSource.displayName;
+      final String label;
       if (samples case final pinned?) {
         final sample = pinned.available
             .where((db) => db.name == uuid)
@@ -36,6 +40,18 @@ class OpenFiles implements ChromeFiles {
             fingerprint(item.kdbxFileContent.content) != pinned.pins[sample]) {
           continue;
         }
+        label = sample.label;
+      } else {
+        final source = item.fileSource;
+        final title = file.body.meta.databaseName.get()?.trim() ?? '';
+        final basename = source is FileSourceLocal ? source.file.basename : '';
+        // Even separate copies with the same title and basename need a
+        // stable distinction. Never put full paths in the Hello prompt.
+        label = [
+          title.isEmpty ? 'Database' : title,
+          if (basename.isNotEmpty && basename != title) ...[basename],
+          id.substring(0, 6),
+        ].join(' · ');
       }
       files[Database(id, label)] = file;
     }
@@ -51,7 +67,7 @@ class OpenFiles implements ChromeFiles {
       throw const FormatException();
     }
     return available.where((db) => db.name == name).singleOrNull ??
-        Database(name, 'Closed database');
+        Database(name, 'Closed database · ${name.substring(0, 6)}');
   }
 
   @override

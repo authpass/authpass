@@ -52,6 +52,7 @@ Future<void> startDemo(
   ChromeFiles? files,
   void Function(Demo, Widget)? attach,
   Future<void> Function()? closeSample,
+  Future<void> Function()? reopenSample,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   const origin = 'https://login.example.com:8443';
@@ -69,6 +70,9 @@ Future<void> startDemo(
   try {
     server = await bind();
   } on Object {
+    if (attach != null) {
+      return;
+    }
     exit(1);
   }
   demoChannel.setMethodCallHandler((call) async {
@@ -126,11 +130,17 @@ Future<void> startDemo(
   }
 
   if (smoke) {
-    unawaited(startDriver(demo, closeSample: closeSample));
+    unawaited(
+      startDriver(demo, closeSample: closeSample, reopenSample: reopenSample),
+    );
     stdout.writeln('ready');
   }
-  await for (final socket in server) {
-    unawaited(handle(socket, demo));
+  try {
+    await for (final socket in server) {
+      unawaited(handle(socket, demo));
+    }
+  } finally {
+    demo.lock();
   }
 }
 
@@ -271,6 +281,13 @@ Future<void> handle(DemoConnection socket, Demo demo) async {
         demo.origin,
         step,
         profile.candidates(demo.databases),
+        labels: {
+          if (demo.live) ...{
+            for (final db in demo.databases.entries) ...{
+              db.value: demo.label(db.key),
+            },
+          },
+        },
       );
       active = request;
       demo.pending = request;
@@ -372,7 +389,7 @@ class _ChooserState extends State<Chooser> {
   Widget build(BuildContext context) {
     final request = widget.request;
     final matcher = HumanAutofillMatcher(frameOrigin: request.origin);
-    final urls = <KdbxEntry, String>{};
+    final urls = Map<KdbxEntry, String>.identity();
     final exact = <KdbxEntry>[];
     final other = <KdbxEntry>[];
     for (final entry in request.entries) {
@@ -386,7 +403,8 @@ class _ChooserState extends State<Chooser> {
             ? saved
             : 'https://$saved',
       );
-      urls[entry] = uri.authority;
+      final label = request.labels[entry.file];
+      urls[entry] = label == null ? uri.authority : '${uri.authority} · $label';
       if (matcher.matchUrl(url) == CredentialMatchQuality.host) {
         exact.add(entry);
       } else {

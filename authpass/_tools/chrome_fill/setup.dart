@@ -314,7 +314,8 @@ class _UnlockState extends State<_Unlock> {
           ),
           if (demo.live && !demo.available.toSet().containsAll(scope)) ...[
             const Text(
-              'Open all paired databases in AuthPass and save any changes first.',
+              'Go back to AuthPass, reopen all paired databases from Recent and save any changes. '
+              'Then return to Chrome autofill preview. If you used the file picker, disconnect and pair again.',
             ),
           ],
           if (demo.requestedUnlock) ...[

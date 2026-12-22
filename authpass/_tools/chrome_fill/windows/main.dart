@@ -91,18 +91,25 @@ Future<void> main() async {
                   )
                   .kdbxFile,
             );
-            await openSample(Database.personal);
           }
         : null,
+    reopenSample: _smoke ? () => openSample(Database.personal) : null,
     attach: (demo, widget) {
       panel.value = widget;
+      var prompting = false;
       demo.addListener(() {
-        if (demo.pending != null || demo.requestedUnlock) {
+        final next = demo.pending != null || demo.requestedUnlock;
+        if (next && !prompting) {
           visible.value = true;
         }
+        prompting = next;
       });
-      bloc.openedFilesChanged.listen((_) {
-        demo.filesChanged();
+      var previous = bloc.openedFiles;
+      bloc.openedFilesChanged.listen((current) {
+        if (!identical(previous, current)) {
+          demo.filesChanged(onlyAdded: OpenFiles.onlyAdded(previous, current));
+          previous = current;
+        }
       });
       Timer.periodic(_tick, (_) {
         final next = sessionEpoch();
@@ -112,6 +119,16 @@ Future<void> main() async {
         }
       });
     },
+  );
+  // Loss of the pipe must never terminate a vault with unsaved edits.
+  panel.value = const MaterialApp(
+    home: Scaffold(
+      body: Center(
+        child: Text(
+          'Chrome access stopped. Save your changes and restart AuthPass to reconnect.',
+        ),
+      ),
+    ),
   );
 }
 
@@ -203,25 +220,25 @@ const _tick = Duration(milliseconds: 10);
 Future<Stream<DemoConnection>> _bind() async {
   var listener = _listen(1);
   if (listener == nullptr) {
-    throw const SocketException('Demo pipe unavailable');
+    return const Stream.empty();
   }
   return Stream.periodic(_tick, (_) {
-    final pipe = listener;
-    final result = _accept(pipe);
-    if (result == 0) {
-      return null;
-    }
-    // Always retain a handle to the name while rotating the listener.
-    listener = _listen(0);
-    if (listener == nullptr) {
-      exit(1);
-    }
-    if (result < 0) {
-      _close(pipe);
-      return null;
-    }
-    return _connection(pipe);
-  }).where((connection) => connection != null).cast<DemoConnection>();
+        final pipe = listener;
+        final result = _accept(pipe);
+        if (result == 0) {
+          return null;
+        }
+        // Always retain a handle to the name while rotating the listener.
+        listener = _listen(0);
+        if (listener == nullptr || result < 0) {
+          _close(pipe);
+          return null;
+        }
+        return _connection(pipe);
+      })
+      .takeWhile((_) => listener != nullptr)
+      .where((connection) => connection != null)
+      .cast<DemoConnection>();
 }
 
 DemoConnection _connection(_Handle pipe) {

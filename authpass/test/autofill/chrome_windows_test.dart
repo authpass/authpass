@@ -115,7 +115,8 @@ void main() {
     await bloc.publish(original, uuid: 'other');
     expect(await files.open(grant), isNull);
     await bloc.publish(sample());
-    expect(files.available.single.label, grant.label);
+    expect(grant.label, startsWith('Same name · sample.kdbx · '));
+    expect(files.available.single.label, isNot(grant.label));
     expect(await files.open(grant), isNull);
     await bloc.publish(original, enabled: false);
     expect(files.available, isEmpty);
@@ -164,10 +165,24 @@ void main() {
         configured: true,
       );
       addTearDown(demo.dispose);
+      final opened = bloc.openedFiles;
+      final empty = OpenedKdbxFiles({});
+      bloc.openedFiles = empty;
       await demo.restore();
       expect(demo.locked, isTrue);
+      expect(demo.available, isEmpty);
+      final waiting = demo.requestUnlock();
+      bloc.openedFiles = opened;
+      demo.filesChanged(onlyAdded: OpenFiles.onlyAdded(empty, opened));
+      expect(demo.requestedUnlock, isTrue);
       expect(await demo.unlock({}), isTrue);
+      expect(await waiting, isTrue);
       demo.lock();
+      final cancelled = demo.requestUnlock();
+      bloc.openedFiles = empty;
+      demo.filesChanged(onlyAdded: OpenFiles.onlyAdded(opened, empty));
+      expect(await cancelled, isFalse);
+      bloc.openedFiles = opened;
       expect(await files.open(grant), same(file));
       expect(await demo.unlock({}), isTrue);
       final request = Request(demo.origin, 'both', []);

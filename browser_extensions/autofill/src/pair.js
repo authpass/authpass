@@ -52,7 +52,7 @@ async function compare() {
 function connected(locked = false) {
   button.hidden = true;
   show('connected', 'Connected to AuthPass', locked ? 'AuthPass locked' : 'Ready to fill',
-    locked ? 'Request a login on the sample page, then unlock your sample databases in AuthPass.'
+    locked ? 'Unlock Chrome access in AuthPass, then request a login on the sample page.'
       : 'This Chrome profile is paired. Choose a login in AuthPass each time you want to fill the form.');
   link.href = DEMO_ORIGIN + '/';
   link.hidden = false;
