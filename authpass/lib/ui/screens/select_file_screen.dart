@@ -597,11 +597,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
         e,
         stackTrace,
       );
-      context.read<Analytics>().trackGenericEvent(
-        'error',
-        'openLocalFile',
-        label: e.toString(),
-      );
+      context.read<Analytics>().trackError(ErrorSource.openLocalFile);
     }
     await _openLocalFile(context);
   }
@@ -1270,11 +1266,6 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     );
   }
 
-  String _fileExtension() {
-    final filePath = widget.kdbxFilePath.displayPath;
-    return path.extension(filePath);
-  }
-
   Future<void> _tryUnlock() async {
     if (_formKey.currentState!.validate()) {
       final deps = Provider.of<Deps>(context, listen: false);
@@ -1320,14 +1311,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         analytics.trackTiming(
           'tryUnlockFile',
           fileResult.unlockStopwatch!.elapsedMilliseconds,
-          category: 'unlock',
-          label: 'successfully unlocked (${fileResult.fileContent!.source})',
         );
-        analytics.events.trackTryUnlock(
-          action: TryUnlockResult.success,
-          ext: _fileExtension(),
-          source: widget.kdbxFilePath.typeDebug,
-        );
+        analytics.events.trackTryUnlock(action: TryUnlockResult.success);
         final fileSource = fileResult.kdbxOpenedFile!.fileSource;
         unawaited(
           kdbxBloc.continueLoadInBackground(
@@ -1347,13 +1332,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         analytics.trackTiming(
           'tryUnlockFile',
           stopWatch.elapsedMilliseconds,
-          category: 'unlock',
-          label: 'invalid credentials',
         );
         analytics.events.trackTryUnlock(
           action: TryUnlockResult.invalidCredential,
-          ext: _fileExtension(),
-          source: widget.kdbxFilePath.typeDebug,
         );
         if (!mounted) {
           _logger.warning(
@@ -1436,14 +1417,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     analytics.trackTiming(
       'tryUnlockFile',
       stopWatch.elapsedMilliseconds,
-      category: 'unlock',
-      label: 'error: $result',
     );
-    analytics.events.trackTryUnlock(
-      action: TryUnlockResult.alreadyOpen,
-      ext: _fileExtension(),
-      source: widget.kdbxFilePath.typeDebug,
-    );
+    analytics.events.trackTryUnlock(action: result);
     await DialogUtils.showErrorDialog(
       context,
       errorTitle,

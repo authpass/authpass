@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import test from 'node:test';
+import { Script, runInNewContext } from 'node:vm';
+import { extensionId, readManifest } from './extension_key.mjs';
+
+const expected = [
+  'button.js', 'fields.js', 'icon128.png', 'icon16.png', 'icon32.png', 'icon48.png',
+  'manifest.json', 'pair.css', 'pair.html', 'pair.js', 'profile.js', 'site.js', 'worker.js',
+];
+
+test('independent builds share one demo identity and isolate simulated authentication', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'pack-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  async function pack(name, mode) {
+    const directory = join(root, name);
+    const resource = directory + '.der';
+    const origin = execFileSync(process.execPath, [
+      join(import.meta.dirname, 'extension_key.mjs'), resource, directory, mode,
+    ], { encoding: 'utf8' }).trim();
+    const manifest = JSON.parse(await readFile(join(directory, 'manifest.json')));
+    const key = await readFile(resource);
+    assert.equal(manifest.key, key.toString('base64'));
+    assert.equal(origin, 'chrome-extension://' + extensionId(key) + '/');
+    assert.deepEqual(manifest.host_permissions, ['https://login.example.com/*']);
+    assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging']);
+    const files = await readdir(directory);
+    assert.deepEqual(files.sort(), expected);
+    return origin;
+  }
+  const first = await pack('one', '--chooser');
+  assert.equal(first, 'chrome-extension://gbcoinhcbgjejclfmmoacjciahhbhbcc/');
+  assert.equal(await pack('two', '--chooser'), first);
+  assert.notEqual(await pack('smoke', '--chooser-smoke'), first);
+});
+
+test('store archive is reproducible and contains only the preview client', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'store-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const manifest = readManifest();
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+  assert(manifest.description.length <= 132 && manifest.name.length <= 75);
+  assert.deepEqual(manifest.content_scripts[0].matches, manifest.host_permissions);
+  delete manifest.key;
+  function build(name) {
+    const output = join(root, name);
+    execFileSync(process.execPath, [join(import.meta.dirname, 'package.mjs'), output]);
+    return join(output, 'authpass-autofill-chrome-' + manifest.version + '.zip');
+  }
+  const archive = build('one');
+  assert.deepEqual(await readFile(archive), await readFile(build('two')));
+  const unzip = (...args) => execFileSync('unzip', args);
+  assert.deepEqual(unzip('-Z1', archive).toString().trim().split('\n'), expected);
+  const read = name => unzip('-p', archive, name);
+  assert.deepEqual(JSON.parse(read('manifest.json')), manifest);
+  for (const [size, file] of Object.entries(manifest.icons)) {
+    const png = read(file);
+    assert.equal(png.toString('ascii', 1, 4), 'PNG');
+    assert.equal(png.readUInt32BE(16), Number(size));
+    assert.equal(png.readUInt32BE(20), Number(size));
+  }
+  for (const file of expected.filter(file => file.endsWith('.js'))) {
+    new Script(read(file).toString(), { filename: file });
+  }
+  assert(read('button.js').includes(read('icon32.png').toString('base64')));
+  assert(read('site.js').includes("DEMO_ORIGIN = 'https://login.example.com:8443'"));
+});
+
+test('accept v1 discovery and fail closed on incompatible or malformed hosts', async () => {
+  const run = '01234567-89ab-4567-89ab-0123456789ab';
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const probe = reply => runInNewContext(source + '\ndiscoverRun()', {
+    TextEncoder, chrome: { runtime: { sendNativeMessage: async () => reply } },
+  });
+  assert.equal(await probe({ run }), run);
+  assert.equal(await probe({ run, protocol: 1 }), run);
+  for (const protocol of [0, 2, null, '1']) await assert.rejects(probe({ run, protocol }));
+  await assert.rejects(probe({ run, extra: true }));
+  await assert.rejects(probe({ run: 'invalid' }));
+});

@@ -1015,7 +1015,7 @@ are those in *Phases* above.
 | S8 | macOS save flows | open | autofill-and-save.md | macOS saving |
 | S9 | Popup identity | open | autofill-and-save.md | phase 1 |
 | S10 | Exclusive handoff | open, external | design.md | nothing (P19) |
-| S11 | Login forms in the wild | open | design.md | phase 1 rules |
+| S11 | Login forms in the wild | [first screens measured](../../authpass/_tools/s11/README.md), script behavior open | design.md | phase 1 rules |
 | S12 | Username-to-password chaining | open | design.md | one approval per login |
 | S13 | Approver phone | open | design.md | P22 |
 | S14 | Passkey interception | open | autofill-and-save.md | passkeys |
@@ -1316,9 +1316,13 @@ are those in *Phases* above.
 
 - **S1. macOS sandbox** (A, and human autofill): the native messaging host
   manifest, and a Chrome-launched helper reaching the app's socket through
-  an app group. Work on it is under way (branch `codex/s1-macos-sandbox`:
-  native messaging through an app group, and a signed Dart AOT helper
-  without Flutter); its result is folded in here when it reports. Passes
+  an app group. The [S1 fixture](../../authpass/_tools/s1/README.md)
+  reached the sandboxed Runner in two Chrome for Testing profiles with
+  each local Xcode export, using separate test containers for the Store
+  and Developer ID runs. The Runner rejected other group members and
+  verified both sides of the launcher's handoff to Dart AOT. Switching
+  signing channels with the same container stalled at startup. Explicit
+  permission revocation and installed production builds remain open. Passes
   when, **in the release configuration** (`Release.entitlements`, which has
   no app group and no `network.server` today, unlike `DebugProfile`, so a
   debug run can prove the wrong thing):
@@ -1366,12 +1370,14 @@ are those in *Phases* above.
   credentials, and a check with each agent platform whether its runtime can
   provide the other side. A passing test controller shows AuthPass behaves; it
   does not certify any platform.
-- **S11. Login forms in the wild** (A): how many real logins the first
-  release's rules would refuse: `GET`-by-default forms that script
-  intercepts, logins submitted by script with `fetch`, identity providers that
-  post to another origin, and login forms inside frames. Measured before the
-  rules harden. Whatever is refused, AuthPass tells you why, in the audit log
-  and, while you are at the Mac, in a notification ("not filled: this form
+- **S11. Login forms in the wild** (people and Mode A). The
+  [Chrome probe](../../authpass/_tools/s11/README.md) recognized 12 first
+  screens in 20 visits. Five had a username without a password. P23 would
+  allow all 12 through the form checks. Mode A would refuse one for an
+  omitted method. None of the 12 required a cross-origin or embedded form.
+  Eight visits were inconclusive. Script interception, `fetch` and later
+  steps remain unmeasured. Whatever is refused, AuthPass tells you why, in
+  the audit log and, while you are at the Mac, in a notification ("not filled: this form
   sends the password to another site"), so a refusal is not a puzzling
   `not_filled`.
 - **S12. Username-to-password chaining** (A, P3): can the extension prove
