@@ -51,7 +51,7 @@ async function compare() {
 
 function connected(locked = false) {
   button.hidden = true;
-  show('connected', 'Connected to this Mac', locked ? 'AuthPass locked' : 'Ready to fill',
+  show('connected', 'Connected to AuthPass', locked ? 'AuthPass locked' : 'Ready to fill',
     locked ? 'Request a login on the sample page, then unlock your sample databases in AuthPass.'
       : 'This Chrome profile is paired. Choose a login in AuthPass each time you want to fill the form.');
   link.href = DEMO_ORIGIN + '/';
@@ -80,7 +80,7 @@ async function restore() {
       }
     } else {
       show('setup', 'Set up autofill', 'Connect to AuthPass',
-        'Choose Pair Chrome in the Mac app. Then select Compare codes here to link this Chrome profile.');
+        'Choose Pair Chrome in AuthPass. Then select Compare codes here to link this Chrome profile.');
     }
     button.hidden = false;
   } catch (error) {

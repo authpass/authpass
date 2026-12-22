@@ -261,6 +261,8 @@ dependencies:
       ref: remove-web
 
 dev_dependencies:
+  # Windows Chrome demo only. The macOS demo uses CryptoKit.
+  cryptography: ^2.7.0
   integration_test:
     sdk: flutter
   flutter_test:

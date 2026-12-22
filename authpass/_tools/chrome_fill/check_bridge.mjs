@@ -136,31 +136,40 @@ export async function checkPairing(site, page, worker, driver, screen, until, pe
 }
 
 export async function checkBridge(worker, driver, screen, until) {
-  assert(await worker(`(async () => {
-    const profile = await profileStore();
-    const valid = await signedRequest(profile, 'both');
-    for (const invalid of [
-      { discover: true, extra: true },
-      { origin: DEMO_ORIGIN, run: JSON.parse(valid.body).run, step: 'both' },
-      await signedRequest(oldProfile, 'both'),
-      await signedRequest({ ...profile, signing: oldProfile.signing }, 'both'),
-      await signedRequest(profile, 'both', 'https://other.example.com'),
-      await signedRequest(profile, 'other'),
-      { ...valid, body: valid.body.replace('both', 'username') },
-      { ...valid, extra: true }, { ...valid, body: 'x'.repeat(1025) },
-    ]) {
+  // Give each probe its own CDP timeout. Keep signed data inside Chrome
+  // and return only a fixed diagnostic, never the message or its reply.
+  const cases = {
+    discovery: '{ discover: true, extra: true }',
+    unsigned: "{ origin: DEMO_ORIGIN, run: await discoverRun(), step: 'both' }",
+    revoked: "await signedRequest(oldProfile, 'both')",
+    signature: "await signedRequest({ ...profile, signing: oldProfile.signing }, 'both')",
+    origin: "await signedRequest(profile, 'both', 'https://other.example.com')",
+    step: "await signedRequest(profile, 'other')",
+    modified: "await valid().then(r => ({ ...r, body: r.body.replace('both', 'username') }))",
+    extra: '{ ...await valid(), extra: true }',
+    oversized: "{ ...await valid(), body: 'x'.repeat(1025) }",
+  };
+  for (const [name, expression] of Object.entries(cases)) {
+    const failure = await worker(`(async () => {
+      const profile = await profileStore();
+      const valid = () => signedRequest(profile, 'both');
+      const message = ${expression};
       const port = chrome.runtime.connectNative('app.authpass.demo');
-      const rejected = new Promise(resolve => {
-        port.onMessage.addListener(() => resolve(false));
+      return new Promise(resolve => {
+        port.onMessage.addListener(() => resolve('unexpected reply'));
         port.onDisconnect.addListener(() => {
-          resolve(chrome.runtime.lastError?.message === 'Native host has exited.');
+          const error = chrome.runtime.lastError?.message;
+          if (error === 'Native host has exited.') return resolve(null);
+          resolve(error === 'Error when communicating with the native messaging host.'
+            ? 'transport error' : 'unexpected disconnect');
         });
+        port.postMessage(message);
       });
-      port.postMessage(invalid);
-      if (!await rejected) return false;
-    }
-    return true;
-  })()`), 'Expected the native host to exit without replying to an invalid request');
+    })()`).catch(error => {
+      throw new Error('Failed invalid request probe: ' + name, { cause: error });
+    });
+    assert.equal(failure, null, 'Expected host exit for ' + name);
+  }
   assert.equal(screen(), 'presence', 'Unexpected chooser');
   await worker(`(async () => {
     globalThis.recorded = await signedRequest(await profileStore(), 'both');
