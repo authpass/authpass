@@ -65,7 +65,7 @@ async function launchRunner(reset) {
         line === 'Opened both samples in AuthPass') console.log(line);
     if (line === 'ready') ready.resolve(true);
     if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated',
-      'presence', 'locked', 'requested', 'every', 'reset'].includes(line)) screen = line;
+      'presence', 'locked', 'requested', 'reopened', 'every', 'reset'].includes(line)) screen = line;
   });
   assert(await Promise.race([ready.promise, once(app, 'exit').then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), windows ? 45000 : 12000).unref())]), 'Demo did not start');
