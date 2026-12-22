@@ -38,8 +38,10 @@ alone cannot pass them.
 This proves only the Runner's side of the S1 ping. It does not authenticate
 the server to the helper, verify Chrome as parent (P24), authenticate a
 browser profile, or bind a fill request to its initiating document. The
-signed socket still carries only a one-byte ping and reply after the
-handshake. The [synthetic chooser](../chrome_fill/README.md) is separate.
+ping fixture still carries only a one-byte ping and reply after the
+handshake. The [synthetic chooser](../chrome_fill/README.md) uses the
+same signed launcher and peer checks with a separate App Group, extension
+ID, entry point and framed messages.
 
 ## Support decision
 

@@ -66,7 +66,7 @@ check_binary(host / "Frameworks/bridge.dylib")
 subprocess.run(["codesign", "--verify", "--deep", "--strict", args.bundle], check=True)
 bundle = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
 base = "design.codeux.authpass.s1"
-if bundle not in (base, base + ".direct", base + ".store"):
+if bundle not in (base, base + ".direct", base + ".store", base + ".chooser"):
     sys.exit("Expected an S1 test bundle")
 suffix = bundle[len(base):]
 group = {

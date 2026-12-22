@@ -1,39 +1,35 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash, generateKeyPairSync, randomUUID, X509Certificate } from 'node:crypto';
+import { createHash, randomUUID, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { withChrome } from '../s11/chrome.mjs';
 import { check } from './check.mjs';
+import { checkBridge } from './check_bridge.mjs';
+import { extensionId } from './extension_key.mjs';
 
 const [chrome, build, mode] = process.argv.slice(2);
 assert(chrome && build && [undefined, '--smoke', '--smoke-headed'].includes(mode),
   'run.mjs CHROME BUILD [--smoke|--smoke-headed]');
 const smoke = Boolean(mode);
 const headed = mode !== '--smoke';
+const contents = resolve(build, 'AuthPass Chrome Demo.app/Contents');
+const key = await readFile(join(contents, 'Resources/extension.der'));
+const id = extensionId(key);
+const host = join(contents, 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge');
 const dir = await mkdtemp(resolve(build, 'run-'));
 const extension = join(dir, 'extension');
 const run = randomUUID();
 const source = name => join(import.meta.dirname, name);
-const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const key = publicKey.export({ type: 'spki', format: 'der' });
-const id = createHash('sha256').update(key).digest('hex').slice(0, 32)
-  .replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
 
 async function prepare(profile) {
   const hosts = join(profile, 'NativeMessagingHosts');
   await mkdir(hosts, { recursive: true });
-  // A shebang cannot quote an interpreter path containing spaces. Keep the
-  // exact Node executable and resolve it relative to Chrome's absolute host path.
-  await symlink(process.execPath, join(dir, 'node'));
-  await copyFile(source('host.mjs'), join(dir, 'host.mjs'));
-  const path = join(dir, 'host');
-  await writeFile(path, '#!/bin/sh\nexec "${0%/*}/node" "${0%/*}/host.mjs" "$@"\n', { mode: 0o700 });
   await writeFile(join(hosts, 'app.authpass.demo.json'), JSON.stringify({
-    name: 'app.authpass.demo', description: 'AuthPass demo', path, type: 'stdio',
+    name: 'app.authpass.demo', description: 'AuthPass demo', path: host, type: 'stdio',
     allowed_origins: ['chrome-extension://' + id + '/'],
   }));
 }
@@ -80,7 +76,7 @@ try {
   const port = String(server.address().port);
   const origin = 'https://login.example.com:' + port;
   await setup(origin);
-  app = spawn(resolve(build, 'AuthPass Chrome Demo.app/Contents/MacOS/AuthPass'), [], {
+  app = spawn(join(contents, 'MacOS/AuthPass'), [], {
     cwd: dir, env: {
       ...process.env, DEMO_PORT: port, DEMO_RUN: run,
       DEMO_SMOKE: smoke ? '1' : '0', DEMO_HEADED: headed ? '1' : '0',
@@ -98,6 +94,7 @@ try {
   assert(await Promise.race([ready.promise, exited.then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]), 'Demo did not start');
   console.log('AuthPass ready');
+  if (smoke) await checkBridge(host, id, origin, run, () => screen);
   await withChrome(chrome, dir, async (_, product, api) => {
     const targets = (await api.send('Target.getTargets')).targetInfos;
     const target = targets.find(t => t.type === 'page' && t.url === 'about:blank');

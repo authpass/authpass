@@ -35,7 +35,7 @@ static int openChannel(void) {
 // Replace this process so Chrome retains its pipes, PID and termination control.
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if (argc < 2 || strcmp(argv[1], "chrome-extension://hemoldkfafeobimnghkipdlfgbkpnpcj/")) {
+        if (argc < 2 || strcmp(argv[1], S1_ORIGIN)) {
             return 64;
         }
         // Chrome executes the binary directly, bypassing Launch Services.
