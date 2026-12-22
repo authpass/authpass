@@ -22,6 +22,7 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -253,6 +254,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final AppLifecycleListener _lifecycleListener;
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
+  final _vaultLock = GlobalKey<AndroidVaultLockState>();
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
@@ -275,6 +277,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         _popup = AndroidPopupSession(
           _deps.kdbxBloc,
           readOnly: AndroidPopupSession.isPicker,
+          onLock: (token) => _vaultLock.currentState!.lock(token),
         );
       } else if (ping) {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
@@ -495,7 +498,13 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             ],
             child: PlatformMenuBarWrapper(
               navigatorKey: _navigatorKey!,
-              child: child ?? Container(),
+              child: _popup != null && !_popup!.readOnly
+                  ? AndroidVaultLock(
+                      key: _vaultLock,
+                      navigatorKey: widget.navigatorKey,
+                      child: child ?? const SizedBox.shrink(),
+                    )
+                  : child ?? Container(),
             ),
           );
           if (_appData?.themeFontSizeFactor != null) {

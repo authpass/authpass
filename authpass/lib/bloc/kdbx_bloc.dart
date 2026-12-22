@@ -36,6 +36,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+// Pointy Castle exposes the constant-time comparison in this utility library.
+// ignore: implementation_imports
+import 'package:pointycastle/src/utils.dart' show constantTimeAreEqual;
 import 'package:rxdart/rxdart.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:synchronized/synchronized.dart';
@@ -638,6 +641,43 @@ class KdbxBloc {
     return newFile;
   }
 
+  static List<Credentials> _passwordAttempts(
+    String password,
+    Uint8List? keyFile,
+  ) => [
+    Credentials.composite(
+      password.isEmpty ? null : ProtectedValue.fromString(password),
+      keyFile,
+    ),
+    if (password.isEmpty) ...[
+      Credentials.composite(ProtectedValue.fromString(password), keyFile),
+    ],
+  ];
+
+  /// Closing a vault in these states could discard an edit or race a write.
+  bool get preserveOnLock => openedFilesKdbx.any(
+    (file) =>
+        file.isDirty ||
+        file.saveLock.locked ||
+        _pendingForms[file]?.isNotEmpty == true,
+  );
+
+  /// Reauthenticate a retained editor without reading or overwriting storage.
+  bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) {
+    if (_openedFileFor(file) == null) {
+      return false;
+    }
+    try {
+      final expected = file.credentials.getHash();
+      return _passwordAttempts(password, keyFile).any(
+        (attempt) => constantTimeAreEqual(expected, attempt.getHash()),
+      );
+    } catch (_) {
+      // Unsupported credentials or a malformed key file must stay private.
+      return false;
+    }
+  }
+
   /// Like [openFile], for a password typed in by the user.
   ///
   /// A kdbx file can be locked with an *empty password* (the password is part
@@ -651,14 +691,7 @@ class KdbxBloc {
     Uint8List? keyFile,
     bool addToQuickUnlock = false,
   }) async* {
-    final attempts = <Credentials>[
-      Credentials.composite(
-        password.isEmpty ? null : ProtectedValue.fromString(password),
-        keyFile,
-      ),
-      if (password.isEmpty)
-        Credentials.composite(ProtectedValue.fromString(password), keyFile),
-    ];
+    final attempts = _passwordAttempts(password, keyFile);
     for (final credentials in attempts) {
       var yielded = false;
       try {

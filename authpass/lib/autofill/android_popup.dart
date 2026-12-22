@@ -13,7 +13,7 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// The native service holds only display labels and request-scoped row numbers.
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
-  AndroidPopupSession(this._bloc, {this.readOnly = false}) {
+  AndroidPopupSession(this._bloc, {this.readOnly = false, this.onLock}) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
@@ -32,6 +32,24 @@ class AndroidPopupSession {
 
   @NonNls
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
+  final Future<void> Function(int)? onLock;
+
+  @NonNls
+  static Future<Map<String, Object>?> timeouts() =>
+      _channel.invokeMapMethod<String, Object>('timeouts');
+
+  @NonNls
+  static Future<bool> setTimeouts(int idle, int reuse) async =>
+      await _channel.invokeMethod<bool>('setTimeouts', {
+        'idle': idle,
+        'reuse': reuse,
+      }) ==
+      true;
+
+  @NonNls
+  static Future<bool> resumeDrafts(int token) async =>
+      await _channel.invokeMethod<bool>('resumeDrafts', token) == true;
+
   final KdbxBloc _bloc;
   // A detached picker has no activity for storage prompts and can coexist
   // with an expired launcher holding a different revision of the same file.
@@ -96,6 +114,11 @@ class AndroidPopupSession {
   @NonNls
   Future<Object?> _handle(MethodCall call) async {
     try {
+      if (call.method == 'autoLock' && !readOnly && onLock != null) {
+        _clear();
+        await onLock!(call.arguments as int);
+        return true;
+      }
       final args = call.arguments as Map<Object?, Object?>;
       final id = args['id'] as int;
       switch (call.method) {

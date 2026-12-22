@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PickerGrantTest {
-    private val grant = PickerGrant(generation = 4, now = 1000)
+    private val grant = PickerGrant(generation = 4, expires = LockPolicy().pickerDeadline(1000))
 
     @Test
     fun usesTheOriginalFillTimeEvenWhenTeardownIsDelayed() {

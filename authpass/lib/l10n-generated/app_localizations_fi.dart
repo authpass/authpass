@@ -151,6 +151,50 @@ class AppLocalizationsFi extends AppLocalizations {
   String get lockAllFiles => 'Lukitse kaikki avoimet tiedostot';
 
   @override
+  String get idleLockTitle => 'Lock AuthPass after inactivity';
+
+  @override
+  String get idleLockHelp =>
+      'Time away from AuthPass counts. Turning off the screen always locks your vaults.';
+
+  @override
+  String get reuseTitle => 'Reuse unlocked vaults for autofill';
+
+  @override
+  String get reuseHelp =>
+      'Starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.';
+
+  @override
+  String get lockImmediately => 'Immediately on leaving AuthPass';
+
+  @override
+  String get lockNever => 'Never';
+
+  @override
+  String get reuseDisabled => 'Ask every time';
+
+  @override
+  String get timeoutHalfMinute => '30 seconds';
+
+  @override
+  String timeoutMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timeoutUpdateFailed => 'Couldn’t change the lock settings.';
+
+  @override
+  String get unlockDrafts =>
+      'Your changes are still open. Unlock each vault to continue.';
+
+  @override
   String get preferenceAllowScreenshots => 'Salli sovelluksen kuvakaappaukset';
 
   @override

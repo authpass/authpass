@@ -11,6 +11,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 // Keep the test host on the same Material library as AuthPassApp.
 // ignore: deprecated_member_use
@@ -216,6 +217,75 @@ void main() {
     });
 
     Future<Object?> remember(int id) => invoke('remember', {'id': id});
+
+    testWidgets('auto-lock retires search and match handles before painting', (
+      tester,
+    ) async {
+      session.dispose();
+      int? token;
+      session = AndroidPopupSession(
+        bloc,
+        onLock: (value) async {
+          token = value;
+          expect(await choose(1, 0), isNull);
+          expect(await share(1, 1), isNull);
+        },
+      )..localizations = AppLocalizationsEn();
+      add('Alpha', link);
+      await tester.pump();
+      final matches = await menu(1) as Map<Object?, Object?>;
+      expect(matches['labels'], isNotEmpty);
+      expect((await search(1, 1, 'Alpha'))!['rows'], hasLength(1));
+      final response = await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('autoLock', 7)),
+        null,
+      );
+      expect(channel.codec.decodeEnvelope(response!), isTrue);
+      expect(token, 7);
+    });
+
+    testWidgets('Never and Ask every time are independent', (tester) async {
+      final writes = <Object?>[];
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'timeouts') {
+          return {
+            'idle': 300,
+            'reuse': 60,
+            'idleOptions': [0, 60, 300, 900, 1800, -1],
+            'reuseOptions': [0, 30, 60, 300],
+          };
+        }
+        if (call.method == 'setTimeouts') {
+          writes.add(call.arguments);
+          return true;
+        }
+        return null;
+      });
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(body: AndroidTimeouts()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final (label, choice) in [
+        ('5 minutes', 'Never'),
+        ('1 minute', 'Ask every time'),
+      ]) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(choice));
+        await tester.pumpAndSettle();
+      }
+      expect(writes, [
+        {'idle': -1, 'reuse': 60},
+        {'idle': -1, 'reuse': 0},
+      ]);
+      expect(find.text('Never'), findsOneWidget);
+      expect(find.text('Ask every time'), findsOneWidget);
+    });
 
     testWidgets('reused picker matches and searches without vault writes', (
       tester,

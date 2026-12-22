@@ -323,6 +323,16 @@ Locking again at a subsequent native confirmation released the picker.
 After device unlock the same form showed only Unlock AuthPass with both
 fields empty. The service took 13 ms and did not need to wait that time.
 
+AOSP provides a plausible explanation for the timing. [KeyguardController](https://android.googlesource.com/platform/frameworks/base/+/master/services/core/java/com/android/server/wm/KeyguardController.java#289)
+resumes activities during dismissal and [AutofillClientController](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/autofill/AutofillClientController.java#176)
+can report the focused field on resume. An [empty response](https://android.googlesource.com/platform/frameworks/base/+/master/services/autofill/java/com/android/server/autofill/Session.java#6272)
+can end the session or leave fields to augmented autofill.
+[AutofillManager](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/autofill/AutofillManager.java#1813)
+can then ignore automatic re-entry. The exact Samsung path is unverified.
+Before rollout, repeat the dark-screen fingerprint checks at both account
+selection and confirmation on an S24 Ultra, recording Android and One UI
+versions. Verify the offer returns without refocusing and requires a fresh unlock.
+
 ## What the user sees in the proposed rollout
 
 | State when the login field gets focus | Android popup | After a tap |
@@ -488,43 +498,57 @@ to API 31+ because older dropdowns can cache the populated replacement.
 An open file alone is insufficient. Require a live owner, an unlocked
 device and recent authentication in AuthPass. Require preview consent
 for an account list in the popup.
-For the prototype, expire reuse 60 seconds after leaving the foreground.
+The Android preview defaults to 60 seconds of reuse after leaving the foreground.
 Field focus never extends that deadline. Revoke on screen off, device
 lock, explicit vault lock or close, opt-out, engine detach and process
 death. Require a fresh authenticated session after revocation. Check
 elapsed time and device state again immediately before returning values.
-These limits govern autofill only and are proposed defaults.
 
-#### Proposed settings and app auto-lock
+#### Configurable Android preview
 
-The minute is a starting point for a retry or a second login step. The A54
-tests establish that reuse works within that interval. They do not measure
-how much time people need. The prototype shares one constant for several
-deadlines. Separate those deadlines before exposing settings.
+The two settings in Preferences are local to the Android development
+build with the popup flag. The [policy](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/LockPolicy.kt)
+uses elapsed time and separate deadlines for inactivity, reuse, a single
+menu and password entry.
 
-| Proposed Android setting | Default | When the clock starts |
+| Android setting | Default | When the clock starts |
 | --- | --- | --- |
 | Lock AuthPass after inactivity ([#14](https://github.com/authpass/authpass/issues/14)) | 5 minutes | Last deliberate interaction in the main app, including time away |
 | Reuse for autofill | 1 minute | When AuthPass goes into the background or the fallback returns its first fill |
 
-Offer **Immediately** and **Never** alongside the timed inactivity options.
-**Never** disables the inactivity timer only. Manual lock, screen-off
-protection and the separate autofill deadline still apply. Allow turning
-off reuse independently. Use the earlier of the applicable deadlines.
+Choose 1, 5, 15 or 30 minutes, **Immediately on leaving AuthPass** or
+**Never**. Never disables the inactivity timer only. Manual lock, screen
+off and the separate autofill deadline still apply. Autofill can ask
+every time or reuse for 30 seconds, 1 minute or 5 minutes. Immediate
+locking disables reuse even if Android requests rows before onStop.
+The earlier deadline wins.
 With 15 seconds left before the app locks, a one-minute preference gives
 the launcher at most 15 seconds of reuse. A cold picker has its own
 authentication time and can never unlock the main app. Focus, searches
 and further fills extend neither deadline. Keep the menu lifetime and
 the time to enter a password independent of these preferences.
 
-On screen off or manual lock, cancel pending selections, revoke both
-sources of autofill access and hide sensitive UI immediately. Check
-[elapsed time](https://developer.android.com/reference/android/os/SystemClock#elapsedRealtime())
-before showing content on resume and before returning credentials. A
-delayed timer must never extend access. Keep biometric Quick Unlock
-available for fresh authentication. Before wiring a timer to
-`closeAllFiles(clearQuickUnlock: false)`, handle unsaved edits and
-in-flight saves so an automatic lock cannot silently discard work.
+The [launcher](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/LauncherLock.kt)
+covers the old frame while Flutter locks. Clean vaults close, preserving
+Quick Unlock. If any file is dirty, has an active editor hold or is being
+saved, [the app](../../authpass/lib/ui/widgets/android_vault_lock.dart)
+keeps the session in memory behind a lock and requires the master
+credentials of each open vault before resuming. This does not save
+drafts to disk or protect them against process death.
+
+Galaxy A54 checks used a disposable vault. Both settings survived an app
+update and restart. Under Never, a 30-second limit closed Search and a
+new form asked for unlock. Ask every time offered only Unlock AuthPass.
+Immediate locking overrode five-minute reuse during a fast switch and
+after a fallback fill. A one-minute app timeout closed Search during a
+five-minute reuse window and returned the app to file selection. Android
+could still display old labels on the existing form. A wrong password
+kept a draft hidden. Correct credentials restored its unfinished title.
+With Never selected, the screen-off test logged a vault close while the
+phone stayed locked. The post-unlock screen was not checked in that run.
+The tests cover the Android preview only. Check longer edits using a
+software keyboard, multiple open vaults and concurrent saves on devices
+before enabling the feature in release builds.
 
 #### Selection validity and fallback
 

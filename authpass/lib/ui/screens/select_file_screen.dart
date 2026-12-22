@@ -999,7 +999,13 @@ class _SelectUrlDialogState extends State<SelectUrlDialog> {
 }
 
 class CredentialsScreen extends StatefulWidget {
-  const CredentialsScreen({super.key, required this.kdbxFilePath});
+  const CredentialsScreen({
+    super.key,
+    required this.kdbxFilePath,
+    this.verifyDraft,
+  });
+
+  final bool Function(String, Uint8List?)? verifyDraft;
 
   static Route<void> route(FileSource kdbxFilePath) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: '/credentials'),
@@ -1063,6 +1069,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.verifyDraft != null) {
+      return;
+    }
     unawaited(
       (() async {
         _logger.finest('Precaching...');
@@ -1075,6 +1084,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _kdbxBloc = Provider.of<KdbxBloc>(context);
+    if (widget.verifyDraft != null) {
+      return;
+    }
     _kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore().then(
       (biometricQuickUnlock) => setState(() {
         _biometricQuickUnlockSupported = biometricQuickUnlock;
@@ -1102,7 +1114,11 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(loc.credentialLabel),
+                    Text(
+                      widget.verifyDraft == null
+                          ? loc.credentialLabel
+                          : loc.unlockDrafts,
+                    ),
                     Text(
                       widget.kdbxFilePath.displayName,
                       style: theme.textTheme.headlineMedium,
@@ -1236,6 +1252,19 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       final kdbxBloc = deps.kdbxBloc;
       final pw = _controller.text;
       final keyFileContents = await _keyFile?.readAsBytes();
+      if (!mounted) {
+        return;
+      }
+      final verify = widget.verifyDraft;
+      if (verify != null) {
+        if (!verify(pw, keyFileContents)) {
+          setState(() {
+            _invalidPassword = pw;
+            _formKey.currentState!.validate();
+          });
+        }
+        return;
+      }
       final stopWatch = Stopwatch();
       try {
         stopWatch.start();
