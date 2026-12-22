@@ -1,2 +1,2 @@
-// Only the synthetic HTTPS fixture is eligible, including its non-default port.
+// Only this exact sample origin gets the automatic field button.
 const DEMO_ORIGIN = 'https://login.example.com:8443';
