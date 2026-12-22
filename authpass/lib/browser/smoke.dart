@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'pairing.dart';
 import 'presence.dart';
 
 // Only the isolated synthetic test build runs this driver. Exercise the
 // rendered controls through Flutter's pointer hit testing, including Cancel.
-late final bool smoke;
+const smoke = bool.fromEnvironment('AUTHPASS_CHROME_TEST'); // NON-NLS
 final _keys = <String, GlobalKey>{};
 
 Key? smokeKey(String name) =>
@@ -26,6 +27,7 @@ Future<RenderBox> _rendered(String name) async {
   exit(2);
 }
 
+@NonNls
 Future<void> startDriver(
   Demo demo, {
   Future<void> Function()? closeSample,
@@ -34,8 +36,23 @@ Future<void> startDriver(
   var pointer = 0;
   final commands = utf8.decoder.bind(stdin).transform(const LineSplitter());
   await for (final command in commands) {
+    if (command == 'enable-fixture' || command == 'disable-fixture') {
+      final enabled = command == 'enable-fixture';
+      for (var i = 0; i < 100 && demo.busy; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      demo.setOtherSites(enabled);
+      if (demo.otherSites != enabled) {
+        exit(8);
+      }
+      stdout.writeln(command);
+      continue;
+    }
     if (command.startsWith('simulate ')) {
-      await demoChannel.invokeMethod<void>('simulate', command.substring(9));
+      await demoChannel.invokeMethod<void>(
+        'simulate',
+        command.substring(9),
+      );
       stdout.writeln('simulated');
       continue;
     }

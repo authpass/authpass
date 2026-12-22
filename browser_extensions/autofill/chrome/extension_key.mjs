@@ -26,9 +26,16 @@ export function readManifest() {
 // Embed the field icon so no extension resources are exposed to websites.
 export function assemble(directory, manifest) {
   mkdirSync(directory);
-  const files = ['site.js', 'fields.js', 'worker.js', 'profile.js', 'pair.html', 'pair.css',
+  const files = ['site.js', 'fields.js', 'profile.js', 'pair.html', 'pair.css',
     'pair.js', 'icon16.png', 'icon32.png', 'icon48.png', 'icon128.png'];
   for (const name of files) writeFileSync(join(directory, name), source(name));
+  // An unpacked upgrade can start a cached worker against the new manifest.
+  // Give each release a distinct script URL, keeping the same profile ID.
+  const worker = 'worker-' + manifest.version + '.js';
+  if (!/^\d+\.\d+\.\d+$/.test(manifest.version) || manifest.background.service_worker !== worker) {
+    throw Error('Update the Chrome worker URL with the manifest version');
+  }
+  writeFileSync(join(directory, worker), source('worker.js'));
   const logo = 'data:image/png;base64,' + source('icon32.png').toString('base64');
   writeFileSync(join(directory, 'button.js'),
     'const fieldLogo = ' + JSON.stringify(logo) + ';\n' + source('button.js'));

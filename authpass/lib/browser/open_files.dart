@@ -5,6 +5,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:kdbx/kdbx.dart';
 
 import 'database.dart';
+import 'presence.dart' show browserStrings;
 import 'sample_files.dart';
 
 // Borrow only files AuthPass already unlocked. Pairings bind a source AND
@@ -43,15 +44,18 @@ class OpenFiles implements ChromeFiles {
         label = sample.label;
       } else {
         final source = item.fileSource;
-        final title = file.body.meta.databaseName.get()?.trim() ?? '';
-        final basename = source is FileSourceLocal ? source.file.basename : '';
+        final title =
+            file.body.meta.databaseName.get()?.trim() ?? ''; // NON-NLS
+        final basename = source is FileSourceLocal
+            ? source.file.basename
+            : ''; // NON-NLS
         // Even separate copies with the same title and basename need a
         // stable distinction. Never put full paths in the Hello prompt.
         label = [
-          title.isEmpty ? 'Database' : title,
+          title.isEmpty ? browserStrings.chromeDatabase : title,
           if (basename.isNotEmpty && basename != title) ...[basename],
           id.substring(0, 6),
-        ].join(' · ');
+        ].join(' · '); // NON-NLS
       }
       files[Database(id, label)] = file;
     }
@@ -67,7 +71,7 @@ class OpenFiles implements ChromeFiles {
       throw const FormatException();
     }
     return available.where((db) => db.name == name).singleOrNull ??
-        Database(name, 'Closed database · ${name.substring(0, 6)}');
+        Database(name, browserStrings.chromeClosed(name.substring(0, 6)));
   }
 
   @override
