@@ -4,7 +4,8 @@ import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/pro
 import { join } from 'node:path';
 import test from 'node:test';
 import { Script, runInNewContext } from 'node:vm';
-import { extensionId, readManifest } from './extension_key.mjs';
+import { extensionId, readManifest, storeId } from './extension_key.mjs';
+import { release } from './release.mjs';
 
 const expected = [
   'button.js', 'fields.js', 'icon128.png', 'icon16.png', 'icon32.png', 'icon48.png',
@@ -54,7 +55,68 @@ test('a different key stops the build before it can configure the native host', 
   assert.deepEqual((await readdir(root)).sort(), ['extension_key.mjs', 'manifest.json']);
 });
 
-test('store archive is reproducible and contains only the preview client', async t => {
+test('release verifies the ZIP and only submits a confirmed upload of this version', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'release-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { version } = readManifest();
+  const name = execFileSync(process.execPath, [join(import.meta.dirname, 'package.mjs'), root],
+    { encoding: 'utf8' }).trim();
+  const path = join(root, name);
+  const bytes = await readFile(path);
+  const env = { CWS_PUBLISHER_ID: 'publisher', CWS_ACCESS_TOKEN: 'synthetic' };
+  const item = { itemId: storeId, name: 'publishers/publisher/items/' + storeId };
+  const base = 'https://chromewebstore.googleapis.com/';
+  const calls = [];
+  let status = {};
+  let upload = { uploadState: 'SUCCEEDED', crxVersion: version };
+  async function send(url, options) {
+    calls.push(url);
+    assert.equal(options.headers.Authorization, 'Bearer synthetic');
+    assert.equal(options.redirect, 'error');
+    if (url === base + 'v2/' + item.name + ':fetchStatus') {
+      assert.equal(options.method, 'GET');
+      return Response.json({ ...item, ...status });
+    }
+    assert.equal(options.method, 'POST');
+    if (url === base + 'upload/v2/' + item.name + ':upload?uploadType=media') {
+      assert.equal(options.headers['Content-Type'], 'application/zip');
+      assert.deepEqual(options.body, bytes);
+      return Response.json({ ...item, ...upload });
+    }
+    assert.equal(url, base + 'v2/' + item.name + ':publish');
+    assert.deepEqual(JSON.parse(options.body), { publishType: 'DEFAULT_PUBLISH' });
+    return Response.json({ ...item, state: 'PENDING_REVIEW' });
+  }
+  const run = (...args) => release(args, env, send);
+  const publish = () => run('publish', path, '--confirm-publish', version);
+  assert.equal((await run('check', path)).version, version);
+  await assert.rejects(run('publish', path), /Usage/);
+  await assert.rejects(run('publish', path, '--confirm-publish', 'wrong'), /Usage/);
+  await assert.rejects(release(['status'], {}, send), /CWS_PUBLISHER_ID/);
+  assert.equal(calls.length, 0);
+  assert.equal((await run('status')).storeId, storeId);
+  assert.equal((await run('draft', path)).draft, true);
+  assert.equal(calls.length, 3);
+  assert.equal((await publish()).state, 'PENDING_REVIEW');
+  assert.equal(calls.length, 6);
+  calls.length = 0;
+  status = { submittedItemRevisionStatus: { state: 'STAGED' } };
+  await assert.rejects(publish(), /pending/);
+  assert.equal(calls.length, 1);
+  status = {};
+  for (upload of [
+    { uploadState: 'IN_PROGRESS' },
+    { uploadState: 'SUCCEEDED', crxVersion: 'wrong' },
+    { uploadState: 'SUCCEEDED', crxVersion: version, itemId: 'different' },
+  ]) await assert.rejects(publish(), /No submission|Unexpected Web Store item/);
+  assert(!calls.some(url => url.endsWith(':publish')));
+  const before = calls.length;
+  await writeFile(path, 'modified');
+  await assert.rejects(publish(), /ZIP differs/);
+  assert.equal(calls.length, before);
+});
+
+test('store archive is reproducible and contains only the beta client', async t => {
   const root = await mkdtemp(join(process.argv[2], 'store-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const manifest = readManifest();
