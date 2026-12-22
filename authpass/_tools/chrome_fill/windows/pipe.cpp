@@ -123,8 +123,18 @@ DWORD readFrame(HANDLE from, BYTE* bytes, DWORD timeout, HANDLE watch = nullptr)
   while (GetTickCount64() < deadline) {
     DWORD available;
     if ((watch && !empty(watch)) ||
-        !PeekNamedPipe(from, nullptr, 0, nullptr, &available, nullptr) ||
-        available > kMax - used) return 0;
+        !PeekNamedPipe(from, nullptr, 0, nullptr, &available, nullptr)) return 0;
+    if (available > kMax - used) {
+      // On Windows a close with an outstanding Chrome write can surface
+      // as a transport failure instead of EOF. Discard a single, bounded
+      // buffered write before exiting. Never wait for more or forward it.
+      BYTE discard[4096];
+      DWORD ignored;
+      if (!watch && available <= sizeof(discard)) {
+        ReadFile(from, discard, available, &ignored, nullptr);
+      }
+      return 0;
+    }
     if (!available) {
       Sleep(5);
       continue;
