@@ -182,6 +182,11 @@ abstract class Env {
     return null;
   }
 
+  /// Enabled only by desktop builds that bundle the native Chrome host.
+  bool get featureChromeAutofill =>
+      const bool.fromEnvironment('AUTHPASS_CHROME_BETA') && // NON-NLS
+      (AuthPassPlatform.isMacOS || AuthPassPlatform.isWindows);
+
   /// allow disabling of "onboarding".
   bool get featureOnboarding => true;
 

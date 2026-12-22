@@ -104,8 +104,5 @@ if (window === top && window.origin === DEMO_ORIGIN) {
   addEventListener('resize', position);
   addEventListener('scroll', position, true);
   addEventListener('pagehide', hide);
-  chrome.runtime.onMessage.addListener((message, sender, reply) => {
-    if (message === 'toolbar' && sender.id === chrome.runtime.id && !sender.tab) reply(request());
-  });
   offer(document.activeElement);
 }

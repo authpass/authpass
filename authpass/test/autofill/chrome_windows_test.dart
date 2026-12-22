@@ -1,12 +1,11 @@
 import 'dart:convert';
 
+import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/presence.dart';
+import 'package:authpass/browser/windows/channel.dart';
+import 'package:authpass/browser/windows/security.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import '../../_tools/chrome_fill/pairing.dart';
-import '../../_tools/chrome_fill/presence.dart';
-import '../../_tools/chrome_fill/windows/channel.dart';
-import '../../_tools/chrome_fill/windows/security.dart';
 
 class _MemoryStore implements PairingStore {
   String? record;

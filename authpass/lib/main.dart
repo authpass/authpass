@@ -12,6 +12,9 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/stub.dart'
+    if (dart.library.io) 'package:authpass/browser/main.dart'
+    as chrome;
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
@@ -64,10 +67,7 @@ void main() => throw Exception('Run some env/*.dart');
 
 final startupStopwatch = Stopwatch();
 
-Future<void> startApp(
-  Env env, {
-  Widget Function(Deps deps, Widget app)? wrap,
-}) async {
+Future<void> startApp(Env env) async {
   startupStopwatch
     ..start()
     ..reset();
@@ -158,7 +158,9 @@ Future<void> startApp(
     navigatorKey: navigatorKey,
     isFirstRun: appData.previousFiles.isEmpty,
   );
-  runApp(wrap?.call(deps, app) ?? app);
+  runApp(
+    env.featureChromeAutofill ? chrome.attach(deps.kdbxBloc, app) : app,
+  );
 }
 
 class KdbxBlocDelegateHandler extends KdbxBlocDelegate {

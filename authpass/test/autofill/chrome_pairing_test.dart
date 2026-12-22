@@ -2,15 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/presence.dart';
+import 'package:authpass/browser/sample_files.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as p;
 
 import '../../_tools/chrome_fill/generate.dart' show generateSamples;
-import '../../_tools/chrome_fill/pairing.dart';
-import '../../_tools/chrome_fill/presence.dart';
-import '../../_tools/chrome_fill/sample_files.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -454,6 +454,57 @@ void main() {
     },
   );
 
+  test(
+    'other HTTPS sites require explicit session access and exact ports',
+    () async {
+      final profile = await pair(Database.personal);
+      var serial = 0;
+      Future<String?> authorize(String site, {String step = 'both', int? id}) =>
+          profile.authorize(
+            jsonEncode({
+              ...request,
+              'origin': site,
+              'step': step,
+              'nonce': (id ?? ++serial).toString().padLeft(36, '0'),
+            }),
+            'valid',
+            allowSite: demo.allowsSite,
+          );
+      const site = 'https://accounts.example.com:8443';
+      expect(await authorize(site, id: 0), isNull);
+      demo.setOtherSites(true);
+      expect(await authorize(site, id: 0), isNull);
+      expect(await authorize(site, step: 'status'), isNull);
+      for (final invalid in [
+        'http://example.com',
+        'https://localhost',
+        'https://127.0.0.1',
+        'https://example.com/',
+        'https://example.com:443',
+        'https://example.com@other.example.com',
+        'https://xn--bad.com',
+        'https://example.com/path',
+        'https://example.com:99999',
+      ]) {
+        expect(await authorize(invalid), isNull, reason: invalid);
+      }
+      expect(await authorize(site), 'both');
+      final entries = profile.candidates(demo.databases);
+      final entry = entries.singleWhere(
+        (e) =>
+            e.getString(KdbxKeyCommon.USER_NAME)?.getText() ==
+            'personal@example.com',
+      );
+      demo.pending = Request(site, 'both', entries);
+      expect(demo.allows(profile, entry), isTrue);
+      demo.pending = Request('https://accounts.example.com', 'both', entries);
+      expect(demo.allows(profile, entry), isFalse);
+      demo.pending = null;
+      await demo.forget();
+      expect(demo.allowsSite(site), isFalse);
+    },
+  );
+
   test('accepts only signed, scoped requests once per nonce', () async {
     final profile = await pair(Database.personal);
     final body = jsonEncode(request);
@@ -461,7 +512,10 @@ void main() {
     for (final change in [
       {'run': 'stale'},
       {'app': 'stale'},
-      {'origin': 'https://other.example.com'},
+      {
+        'origin': 'https://other.example.com',
+        'nonce': '11111111-2222-4333-8444-666666666666',
+      },
       {'step': 'pair'},
       {'database': 'work'},
       {'nonce': ''},

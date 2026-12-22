@@ -5,8 +5,9 @@ app in this repository. [src](src) contains the UI, artwork and JavaScript.
 It currently uses Chrome APIs. [chrome](chrome) owns the manifest, packaging,
 tests and [store materials](chrome/store/README.md). Add sibling browser
 directories when another target exists. Put a different extension alongside
-`autofill/`. The signed Mac host and local website remain in the
-[companion project](../../authpass/_tools/chrome_fill/README.md).
+`autofill/`. The [desktop integration](../../authpass/lib/browser)
+ships in opt-in builds of AuthPass for macOS and Windows. See the
+[beta build and sample site](../../authpass/_tools/chrome_fill/README.md).
 
 ## Build a Chrome upload
 
@@ -26,7 +27,7 @@ interactive build's ID in Chrome and loads the extracted upload ZIP in
 a temporary profile with no native registration. It checks the missing-app
 flow at three widths. For local autofill, follow
 the [signed sample setup](../../authpass/_tools/chrome_fill/README.md#install-the-demo).
-Use the companion build's unpacked directory. The store ZIP omits the
+Use the desktop kit's unpacked directory. The store ZIP omits the
 manifest key because Google supplies the identity when signing the package.
 Extracting it by hand produces an unrelated ID. The ZIP writer uses a
 seekable file so each stored entry has its size in the local header.
@@ -51,15 +52,18 @@ For an older development install, disconnect and remove its registration
 using the old app first, or start with a fresh preview profile. Rebuild
 the app, reset any stale pairing and approve the new synthetic databases.
 See the [submission checklist](chrome/store/README.md#before-submission)
-before requesting review. The planned initial distribution is unlisted.
-Anyone with the URL can install an unlisted item.
+before requesting review. Keep the beta private. An unlisted link can be
+shared with anyone.
 
 ## Release cycle
 
 [Chrome's version](https://developer.chrome.com/docs/extensions/reference/manifest/version)
 is independent of the Flutter app version and build number. Increment
 `chrome/manifest.json` for every upload to the same item. Use three numeric
-components. The options page and ZIP filename read this version directly.
+components. Change the manifest's service worker to `worker-<version>.js`
+in the same commit. The packager reads `src/worker.js` and emits that
+filename so reloading an unpacked build cannot reuse the old worker URL.
+The options page and ZIP filename read this version directly.
 Record the extension version, source commit, tested companion builds and
 bridge protocol together. The build never uploads or publishes anything.
 
@@ -74,4 +78,4 @@ bridge protocol together. The build never uploads or publishes anything.
   tag. Discovery grants no access.
 - **Recovery** uses a higher extension version containing the last working
   code. Recheck permissions, privacy disclosures and screenshots for each
-  release. Never widen the preview origin to compensate for version skew.
+  release. Keep the same origin and database checks on rollback.

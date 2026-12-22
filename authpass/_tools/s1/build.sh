@@ -21,7 +21,7 @@ case ${2:-} in
   --chooser|--chooser-smoke)
     bundle+=.chooser
     group+=.chooser
-    app="$out/AuthPass Chrome Demo.app"
+    app="$out/AuthPass.app"
     if [[ $2 == --chooser-smoke ]]; then
       bundle+=.smoke
       group+=.smoke

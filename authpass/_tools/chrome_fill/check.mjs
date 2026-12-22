@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
 
 async function until(label, probe) {
@@ -25,12 +26,21 @@ function evaluate(session) {
 }
 
 export async function check({ send, attach }, page, id, origin, driver, screen, rejectParent, phase, restart) {
+  const upgrading = phase && process.env.AUTHPASS_TEST_UPGRADE === '1';
+  const previous = upgrading && phase === 'pair';
+  const manifest = readManifest();
+  const script = previous ? 'worker.js' : manifest.background.service_worker;
   const target = await until('extension', async () =>
     (await send('Target.getTargets')).targetInfos.find(t =>
-      t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/worker.js'));
+      t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/' + script));
   const worker = evaluate(await attach(target.targetId));
   const site = evaluate(page);
   await until('worker initialization', () => worker('typeof start === "function"'));
+  if (upgrading) {
+    const version = await worker('chrome.runtime.getManifest().version');
+    assert.equal(version, previous ? '0.3.0' : manifest.version);
+    console.log('Verified extension version ' + version);
+  }
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
@@ -59,9 +69,19 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   if (phase === 'browser-only') {
     await until('Chrome-only restart', () =>
       site('typeof link !== "undefined" && !link.hidden && title.textContent === "AuthPass locked"'));
+    assert(await worker("typeof chrome.scripting?.executeScript === 'function'"),
+      'Scripting permission missing after upgrade');
+    assert(await worker("typeof siteFor === 'function'"), 'Previous worker still running');
     await begin('/');
+    await until('native request after browser restart', async () => {
+      assert(await worker('Boolean(pending)'), 'Request ended before unlock');
+      return worker('Boolean(pending.host)');
+    });
     driver.write('wait-requested\n');
-    await until('locked after Chrome restart', () => screen() === 'requested');
+    await until('locked after Chrome restart', async () => {
+      assert(await worker('Boolean(pending?.host)'), 'Host disconnected before unlock');
+      return screen() === 'requested';
+    });
     driver.write('unlock\n');
     await prompt();
     driver.write('personal@example.com\n');
@@ -247,6 +267,28 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
       });
     }
   }
+
+  // Same loopback fixture on another origin. There are no matching logins
+  // on this port. Neither the inline button nor an unapproved fill may run.
+  const alternate = 'https://login.example.com:8444/';
+  await page('Page.navigate', { url: alternate });
+  await until('second fixture port', () => site('location.href === ' + JSON.stringify(alternate) +
+    ' && document.readyState === "complete" && typeof submissions === "number"'));
+  await click('document.querySelector("input")');
+  assert(await site('!' + icon));
+  const toolbar = 'chrome.tabs.query({active:true}).then(([tab]) => start(tab))';
+  await worker(toolbar);
+  await empty();
+  assert.equal(screen(), 'idle');
+  driver.write('enable-fixture\n');
+  await until('site opt-in', () => screen() === 'enable-fixture');
+  await worker(toolbar);
+  await prompt();
+  driver.write('cancel\n');
+  await empty();
+  driver.write('disable-fixture\n');
+  await until('site opt-out', () => screen() === 'disable-fixture');
+  console.log('Verified opt-in, toolbar injection and cancellation on a second sample origin');
 
   const firstInput = 'document.querySelector("input")';
   await visit('/username');
@@ -449,7 +491,14 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await begin('/', edit);
     await empty();
   }
-  console.log('Rejected unsafe and ambiguous forms');
+  for (const purpose of ['cc-csc', 'cc-number', 'section-checkout cc-csc', 'tel']) {
+    await begin('/password', 'form.elements[0].setAttribute("autocomplete", ' +
+      JSON.stringify(purpose) + ')');
+    await empty();
+  }
+  await begin('/', 'form.elements[1].autocomplete = "cc-csc"');
+  await empty();
+  console.log('Rejected unsafe and ambiguous forms and masked checkout fields');
 
   // Property assignment need not queue a mutation or an input event.
   await begin('/', 'form.elements[0].removeAttribute("autocomplete"); form.elements[0].name = "login"');
