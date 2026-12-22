@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -452,6 +453,11 @@ class _PasswordListContentState extends State<PasswordListContent>
 
   AndroidAutofillRequest? _autofillRequest;
 
+  bool get _isPopupPicker =>
+      widget.isAutofillSelector &&
+      (AndroidPopupSession.isPicker ||
+          _autofillRequest?.popupNeedsUsername != null);
+
   Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
     if (entry.isRemovedByMerge) {
       return;
@@ -552,6 +558,10 @@ class _PasswordListContentState extends State<PasswordListContent>
       return;
     }
     _autofillRequest = request;
+    if (_isPopupPicker) {
+      // Only now do we know which fields the recipient needs.
+      _updateAllEntries();
+    }
     // Never seed a text search from a request, or replace a manual search
     // that started while Android was resolving the caller.
     if (_filteredEntries != null) {
@@ -572,10 +582,22 @@ class _PasswordListContentState extends State<PasswordListContent>
 
   void _updateAllEntries() {
     final watch = Stopwatch()..start();
+    var entries = _groupFilter.getEntries(widget.openedKdbxFiles);
+    if (_isPopupPicker) {
+      final username = _autofillRequest?.popupNeedsUsername;
+      final files = AndroidAutofillRequest.eligibleVaults(
+        widget.kdbxBloc,
+      ).toSet();
+      // A selected group supplies its own entries regardless of the file list.
+      entries = entries.where(
+        (entry) =>
+            username != null &&
+            files.contains(entry.file) &&
+            AndroidAutofillRequest.canSuggest(entry, username: username),
+      );
+    }
     final allEntries = SplayTreeSet<EntryViewModel>.from(
-      _groupFilter
-          .getEntries(widget.openedKdbxFiles)
-          .map<EntryViewModel>((e) => EntryViewModel(e, widget.kdbxBloc)),
+      entries.map<EntryViewModel>((e) => EntryViewModel(e, widget.kdbxBloc)),
       (EntryViewModel a, EntryViewModel b) => a.compareTo(b),
     );
     //    final allEntries = _groupFilter
@@ -1229,6 +1251,9 @@ class _PasswordListContentState extends State<PasswordListContent>
       ...?_buildGroupFilterPrefix(),
       ...?_buildAutofillListPrefix(),
       ...?_buildListPrefix(),
+      if (_isPopupPicker && entries!.isEmpty) ...[
+        Text(AppLocalizations.of(context).autofillSearchEmpty),
+      ],
     ];
     if (listPrefix.isEmpty) {
       listPrefix.add(
@@ -1260,7 +1285,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         ),
         body: ProgressOverlay(
           task: task,
-          child: _allEntries!.isEmpty
+          child: _allEntries!.isEmpty && !_isPopupPicker
               ? NoPasswordsEmptyView(
                   listPrefix: listPrefix,
                   onPrimaryButtonPressed: () {

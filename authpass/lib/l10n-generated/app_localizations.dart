@@ -775,6 +775,12 @@ abstract class AppLocalizations {
   /// **'Select password entry for autofill.'**
   String get autofillPrompt;
 
+  /// Android autofill action that opens AuthPass when no unlocked vault session is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock AuthPass'**
+  String get autofillUnlock;
+
   /// Android autofill menu action and title of the private search window for open vaults.
   ///
   /// In en, this message translates to:
@@ -810,6 +816,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AuthPass can’t verify that this login belongs here. The requesting app will receive your username and password. Only continue if you trust it.'**
   String get autofillWarning;
+
+  /// Android autofill confirmation when the requesting form has only a password field.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t verify that this login belongs here. The requesting app will receive your password. Only continue if you trust it.'**
+  String get autofillPasswordOnlyWarning;
 
   /// Heading above the Android package that will receive the login.
   ///

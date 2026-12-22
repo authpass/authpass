@@ -37,10 +37,6 @@ class PopupService : AutofillService() {
         val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
         if (structure.activityComponent?.packageName == packageName) return callback.onSuccess(null)
         val id = app.begin()
-        if (id == null) {
-            Log.i(TAG, "unavailable")
-            return callback.onSuccess(null)
-        }
         val plan = runCatching { popupPlan(structure) }.getOrNull()
         if (plan == null) {
             Log.i(TAG, "unsupported")
@@ -66,17 +62,25 @@ class PopupService : AutofillService() {
                     } else null
                 }.getOrNull()
             } else null
+            val fallback = if (response == null && !signal.isCanceled) {
+                app.offerUnlock(id, plan)?.let { offer ->
+                    FillResponse.Builder().addDataset(
+                        authenticated(plan, getString(R.string.autofill_unlock), offer.token)
+                    ).build()
+                }
+            } else null
             val outcome = when {
                 response != null -> "offered"
+                fallback != null -> "unlock"
                 elapsed() >= BUDGET_MS -> "timeout"
                 else -> "empty"
             }
             Log.i(TAG, "$outcome ${elapsed()}ms")
-            if (!signal.isCanceled) callback.onSuccess(response)
+            if (!signal.isCanceled) callback.onSuccess(response ?: fallback)
         }
 
         signal.setOnCancelListener { app.handler.post { complete(null) } }
-        if (elapsed() >= BUDGET_MS) return complete(null)
+        if (!app.valid(id) || elapsed() >= BUDGET_MS) return complete(null)
         app.handler.postDelayed({ complete(null) }, BUDGET_MS - elapsed())
         app.call(id, "matches", plan.arguments(id), ::complete)
     }
@@ -84,15 +88,19 @@ class PopupService : AutofillService() {
     private fun offer(menu: Menu): FillResponse {
         val response = FillResponse.Builder()
         menu.rows.forEachIndexed { index, label ->
-            val intent = Intent(this, PopupSelectionActivity::class.java)
-                .setAction(Intent.ACTION_VIEW).setData(Uri.parse(menu.tokens[index]))
-            val auth = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE)
-            val dataset = Dataset.Builder(row(label)).setAuthentication(auth.intentSender)
-            menu.plan.username?.let { dataset.setValue(it, null) }
-            dataset.setValue(menu.plan.password, null)
-            response.addDataset(dataset.build())
+            response.addDataset(authenticated(menu.plan, label, menu.tokens[index]))
         }
         return response.build()
+    }
+
+    private fun authenticated(plan: PopupPlan, label: String, token: String): Dataset {
+        val intent = Intent(this, PopupSelectionActivity::class.java)
+            .setAction(Intent.ACTION_VIEW).setData(Uri.parse(token))
+        val auth = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE)
+        val dataset = Dataset.Builder(row(label)).setAuthentication(auth.intentSender)
+        plan.username?.let { dataset.setValue(it, null) }
+        dataset.setValue(plan.password, null)
+        return dataset.build()
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) = callback.onSuccess()

@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -14,6 +17,18 @@ class AndroidPopupSession {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
+
+  // Routing can change the UI but never supplies the recipient or field IDs.
+  @NonNls
+  static bool get isPicker =>
+      kDebugMode &&
+      const bool.fromEnvironment('AUTOFILL_POPUP') &&
+      WidgetsBinding.instance.platformDispatcher.defaultRouteName ==
+          '/autofill';
+
+  static OpenedFile? soleVault(AppData data) => data.previousFiles
+      .where((file) => file.autofillEnabledOrDefault)
+      .singleOrNull;
 
   @NonNls
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
@@ -121,29 +136,18 @@ class AndroidPopupSession {
     return null;
   }
 
-  Iterable<KdbxFile> get _vaults => _bloc.openedFiles.values
-      .where((opened) => opened.openedFile.autofillEnabledOrDefault)
-      .map((opened) => opened.kdbxFile)
-      .where((file) => file.duplicateUuidsOnOpen.isEmpty);
+  Iterable<KdbxFile> get _vaults =>
+      AndroidAutofillRequest.eligibleVaults(_bloc);
 
   Iterable<KdbxEntry> _eligible(bool username) sync* {
     for (final file in _vaults) {
       for (final entry in file.body.rootGroup.getAllEntries()) {
-        if (!entry.isRemovedByMerge &&
-            !entry.isInRecycleBin() &&
-            _present(entry.getString(KdbxKeyCommon.PASSWORD)) &&
-            (!username || _present(entry.getString(KdbxKeyCommon.USER_NAME)))) {
+        if (AndroidAutofillRequest.canSuggest(entry, username: username)) {
           yield entry;
         }
       }
     }
   }
-
-  static bool _present(StringValue? value) => switch (value) {
-    ProtectedValue() => value.valueLength > 0,
-    PlainValue() => value.text?.isNotEmpty ?? false,
-    _ => false,
-  };
 
   @NonNls
   Map<String, Object>? _matches(int id, Map<String, dynamic> args) {
@@ -183,7 +187,9 @@ class AndroidPopupSession {
       'claim': loc.autofillClaim,
       'unknown': loc.autofillUnknown,
       'title': loc.autofillConfirmTitle,
-      'warning': loc.autofillWarning,
+      'warning': username
+          ? loc.autofillWarning
+          : loc.autofillPasswordOnlyWarning,
       'requester': loc.autofillRequester,
       'destination': loc.autofillDestination,
       'target': target,

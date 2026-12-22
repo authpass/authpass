@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:io' as io;
 
+import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/deps.dart';
@@ -282,6 +284,29 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
         'opening quick unlock. ${++counter} $_quickUnlockAttempted $mounted',
       );
       final opened = await kdbxBloc.reopenQuickUnlock(loc, progress);
+      if (!mounted) {
+        return;
+      }
+      // Quick Unlock can succeed for only excluded vaults. Keep the chooser
+      // available instead of replacing it with a picker that cannot fill.
+      if (AndroidPopupSession.isPicker &&
+          AndroidAutofillRequest.eligibleVaults(kdbxBloc).isEmpty) {
+        if (ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        final recent = AndroidPopupSession.soleVault(context.read<AppData>());
+        if (recent != null &&
+            !kdbxBloc.openedFiles.values.any(
+              (file) => file.openedFile.uuid == recent.uuid,
+            )) {
+          final source = recent.toFileSource(context.read<CloudStorageBloc>());
+          // Leave the chooser underneath for Back and switching files.
+          unawaited(
+            Navigator.of(context).push(CredentialsScreen.route(source)),
+          );
+        }
+        return;
+      }
       _logger.info(
         'opened $opened files with quick unlock. ${kdbxBloc.openedFilesKdbx.isNotEmpty}',
       );

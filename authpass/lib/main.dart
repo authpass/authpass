@@ -270,7 +270,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     if (kDebugMode && AuthPassPlatform.isAndroid) {
       const popup = bool.fromEnvironment('AUTOFILL_POPUP'); // NON-NLS
       const ping = bool.fromEnvironment('AUTOFILL_ENGINE_PROBE'); // NON-NLS
-      if (popup) {
+      if (popup && !AndroidPopupSession.isPicker) {
         _popup = AndroidPopupSession(_deps.kdbxBloc);
       } else if (ping) {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
@@ -303,7 +303,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             .distinct()
             .listen((secureWindowOrDefault) {
               if (AuthPassPlatform.isAndroid) {
-                if (secureWindowOrDefault) {
+                if (secureWindowOrDefault || AndroidPopupSession.isPicker) {
                   FlutterWindowManager.addFlags(
                     FlutterWindowManager.FLAG_SECURE,
                   );
@@ -510,6 +510,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
               'startup',
               startupStopwatch.elapsedMilliseconds,
             );
+          }
+          if (AndroidPopupSession.isPicker) {
+            return [SelectFileScreen.route()];
           }
           if (initialRoute.startsWith(AppConstants.routeOpenFile)) {
             final uri = Uri.parse(initialRoute);

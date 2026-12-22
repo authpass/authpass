@@ -1,5 +1,6 @@
 package design.codeux.authpass
 
+import android.app.Activity
 import android.app.Application
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -42,7 +43,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
     private var sequence = 0
     internal var menu: Menu? = null
         private set
-    internal var selection = WeakReference<PopupSelectionActivity>(null)
+    internal var selection = WeakReference<Activity>(null)
+    internal var unlock: UnlockOffer? = null
+        private set
     private val expire = Runnable { invalidate() }
 
     override fun onCreate() {
@@ -118,6 +121,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
         menu?.let { channel?.invokeMethod("cancel", mapOf("id" to it.id)) }
         sequence++
         menu = null
+        unlock = null
         handler.removeCallbacks(expire)
         selection.get()?.finish()
         selection.clear()
@@ -135,11 +139,32 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
 
     internal fun valid(id: Int) = sequence == id && available()
 
-    internal fun begin(): Int? {
+    internal fun begin(): Int {
         invalidate()
-        if (!available()) return null
-        handler.postDelayed(expire, minOf(WINDOW_MS, deadline - SystemClock.elapsedRealtime()))
+        if (available()) {
+            handler.postDelayed(expire, minOf(WINDOW_MS, deadline - SystemClock.elapsedRealtime()))
+        }
         return sequence
+    }
+
+    internal fun offerUnlock(id: Int, plan: PopupPlan): UnlockOffer? {
+        if (sequence != id || !unlocked() || menu != null) return null
+        // A timed-out lookup can still reply. Discard its Dart handles.
+        channel?.invokeMethod("cancel", mapOf("id" to id))
+        handler.removeCallbacks(expire)
+        handler.postDelayed(expire, WINDOW_MS)
+        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS).also { unlock = it }
+    }
+
+    internal fun canUnlock(offer: UnlockOffer) = unlock === offer && unlocked() &&
+        SystemClock.elapsedRealtime() < offer.expires
+
+    internal fun startUnlock(offer: UnlockOffer) {
+        offer.started = true
+        // Allow time to enter the master password without extending reuse.
+        offer.expires = SystemClock.elapsedRealtime() + 2 * WINDOW_MS
+        handler.removeCallbacks(expire)
+        handler.postDelayed(expire, 2 * WINDOW_MS)
     }
 
     internal fun publish(value: Menu) {
