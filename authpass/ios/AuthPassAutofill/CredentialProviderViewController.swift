@@ -39,13 +39,18 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
   }
 
   private func showPicker(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+    let attempt = AutofillOutcomes.Attempt()
     let list = CredentialListViewController(
+      attempt: attempt,
       engine: engine,
       serviceIdentifiers: serviceIdentifiers,
       onPick: { [weak self] credential in
-        self?.extensionContext.completeRequest(withSelectedCredential: credential)
+        guard let self else { return }
+        self.extensionContext.completeRequest(withSelectedCredential: credential)
+        attempt.finish(.submitted)
       },
       onCancel: { [weak self] in
+        attempt.finish(.cancelled)
         self?.cancel()
       }
     )

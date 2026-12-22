@@ -33,6 +33,8 @@ enum AutofillIdentityChannel {
 
     channel.setMethodCallHandler { call, result in
       switch call.method {
+      case "collectOutcomes":
+        result(AutofillOutcomes.shared?.collect(enabled: call.arguments as? Bool == true) ?? [:])
       case "isSupported":
         result(isSupported())
       case "state":

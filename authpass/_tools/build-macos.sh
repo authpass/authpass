@@ -69,7 +69,9 @@ mkdir -p "$(dirname "$BUILD_FACTS")"
 } > "$BUILD_FACTS"
 
 echo "==> flutter build macos --config-only"
+source _tools/analytics-flags.sh macos
 flutter build macos --release --config-only -t "$TARGET" \
+  "${analytics_flags[@]}" \
   ${BUILD_NUMBER:+--build-number "$BUILD_NUMBER"}
 
 rm -rf "$ARCHIVE" "$OUTPUT"
