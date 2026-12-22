@@ -117,6 +117,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver {
                     enableLauncher(guard)
                     return@setMethodCallHandler result.success(true)
                 }
+                "userEdit" -> guard.input()
                 "pickingKey" -> guard.pickingKey = guard.locked && call.arguments == true
                 "resumeDrafts" -> {
                     val ok = unlocked() && guard.resumeDrafts(call.arguments as? Int)

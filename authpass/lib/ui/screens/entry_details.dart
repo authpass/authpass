@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io' as io;
 import 'dart:ui' as ui;
 
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -2318,6 +2319,7 @@ class StringEntryFieldEditor extends StatelessWidget {
           textCapitalization:
               commonField?.textCapitalization ?? TextCapitalization.sentences,
           controller: controller,
+          onChanged: (_) => AndroidPopupSession.userEdit(),
           onSaved: onSaved,
         ),
         ValueListenableBuilder<TextEditingValue>(

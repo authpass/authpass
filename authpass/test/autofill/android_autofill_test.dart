@@ -3,6 +3,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -12,7 +13,9 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
+import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/password_input_field.dart';
 // Keep the test host on the same Material library as AuthPassApp.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -34,6 +37,37 @@ class _Events extends Fake implements AnalyticsEvents {
 class _Analytics extends Fake implements Analytics {
   @override
   final AnalyticsEvents events = _Events();
+}
+
+class _DraftBloc extends Fake implements KdbxBloc {
+  _DraftBloc(this.openedFiles);
+
+  @override
+  final OpenedKdbxFiles openedFiles;
+
+  @override
+  List<KdbxFile> get openedFilesKdbx =>
+      openedFiles.values.map((vault) => vault.kdbxFile).toList();
+
+  @override
+  bool get preserveOnLock => true;
+
+  @override
+  void cancelPendingUnlocks() {}
+
+  @override
+  bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) =>
+      password == 'synthetic';
+}
+
+class _DraftDeps extends Fake implements Deps {
+  _DraftDeps(this.kdbxBloc);
+
+  @override
+  final KdbxBloc kdbxBloc;
+
+  @override
+  final Analytics analytics = _Analytics();
 }
 
 class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
@@ -243,6 +277,85 @@ void main() {
       );
       expect(channel.codec.decodeEnvelope(response!), isTrue);
       expect(token, 7);
+    });
+
+    testWidgets('a merge dialog can open after resuming a draft', (
+      tester,
+    ) async {
+      final lock = GlobalKey<AndroidVaultLockState>();
+      final navigator = GlobalKey<NavigatorState>();
+      final draft = _DraftBloc(files.value);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        return call.method == 'resumeDrafts' && call.arguments == 1;
+      });
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<KdbxBloc>.value(value: draft),
+            Provider<Deps>.value(value: _DraftDeps(draft)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            navigatorKey: navigator,
+            builder: (_, child) => AndroidVaultLock(
+              key: lock,
+              navigatorKey: navigator,
+              child: child!,
+            ),
+            home: const Scaffold(body: Text('Editor')),
+          ),
+        ),
+      );
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(find.text('Editor'), findsNothing);
+      await tester.enterText(find.byType(TextFormField), 'synthetic');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editor'), findsOneWidget);
+      final dialog = showDialog<void>(
+        context: navigator.currentState!.overlay!.context,
+        builder: (_) => const AlertDialog(title: Text('Merged')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Merged'), findsOneWidget);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      await dialog;
+    });
+
+    testWidgets('only user input signals activity without sending text', (
+      tester,
+    ) async {
+      final edits = <Object?>[];
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'userEdit') {
+          edits.add(call.arguments);
+        }
+        return null;
+      });
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: PasswordInputField(labelText: 'Test', controller: controller),
+          ),
+        ),
+      );
+      controller.text = 'automatic';
+      await tester.pump();
+      expect(edits, isEmpty);
+      await tester.enterText(find.byType(TextFormField), 'typed');
+      await tester.pump();
+      expect(
+        edits,
+        const bool.fromEnvironment('AUTOFILL_POPUP') ? [null] : isEmpty,
+      );
     });
 
     testWidgets('Never and Ask every time are independent', (tester) async {

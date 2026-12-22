@@ -67,16 +67,20 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
           child: Offstage(offstage: token != null, child: widget.child),
         ),
         if (token != null) ...[
-          Navigator(
-            key: ValueKey(token),
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) => _ResumeDrafts(
-                token: token,
-                resume: () {
-                  if (mounted && _token == token) {
-                    setState(() => _token = null);
-                  }
-                },
+          // A sibling navigator must not take the app's HeroController.
+          // Disposing it on resume would break the next dialog or route.
+          HeroControllerScope.none(
+            child: Navigator(
+              key: ValueKey(token),
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => _ResumeDrafts(
+                  token: token,
+                  resume: () {
+                    if (mounted && _token == token) {
+                      setState(() => _token = null);
+                    }
+                  },
+                ),
               ),
             ),
           ),

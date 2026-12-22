@@ -579,8 +579,38 @@ Automatic lock tracks saves through destination registration. Pending
 unlocks from before lock cannot publish a new vault. Immediate locking
 allows a trip to the system key-file picker during draft authentication,
 clearing typed password text first. Screen off resets authentication.
-Before rollout, check key-file picking, longer software keyboard edits
-and cloud conflicts on devices.
+
+#### Key files, typing and WebDAV on the A54
+
+- Lock two open synthetic vaults with one unsaved change. The first
+  required a password and a key file. The second needed only a key
+  file. Omitting the file failed in each case. Cancelling Android's
+  file picker during the second prompt allowed a retry. Selecting the
+  file and continuing with an empty password restored the draft.
+  Revalidate the form after picking a file so the previous rejection
+  disappears even when the password stays empty.
+- Set a one-minute timeout and edit an entry title with the on-screen
+  keyboard. Initially the app locked while letters were still arriving.
+  Software keyboards can bypass Android's activity input callback.
+  Flutter now reports a user edit with no field name or value for entry
+  fields, group names, search and password input. On retest the editor
+  stayed open for 19 key taps over 79 seconds. It was still visible
+  after 55 idle seconds and locked by 63. Unlock restored all 19 letters.
+- Use the app's WebDAV provider against a disposable loopback HTTP
+  server on the phone. Change a local entry and add a different entry
+  remotely. Reject the stale conditional PUT with HTTP 412 and hold
+  the refresh GET across Immediate lock. The merge saved both changes
+  while the app remained locked. The dialog appeared after authentication.
+- Reject the merged PUT once more. The server retained its revision
+  and the in-memory vault stayed dirty with both edits. On retry after
+  unlock the server accepted the write, but displaying the merge dialog
+  initially triggered a Flutter assertion. Isolating the unlock navigator
+  from the main HeroController fixed it. On retest the dialog opened
+  and dismissed normally. Decrypting the server copy confirmed both edits.
+
+The test entry point controlled timing and called the real save method.
+These checks do not cover a hosted provider, network outages or competing
+edits to the same entry.
 
 #### Selection validity and fallback
 

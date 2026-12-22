@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
@@ -209,6 +210,7 @@ class _GroupEditState extends State<GroupEdit> {
                 widget.group.name.set(value);
               },
               onChanged: (value) {
+                AndroidPopupSession.userEdit();
                 widget.group.name.set(value);
               },
             ),

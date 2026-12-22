@@ -34,6 +34,18 @@ class AndroidPopupSession {
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
   final Future<void> Function(int)? onLock;
 
+  /// Software keyboard input can bypass Activity.onUserInteraction.
+  /// Call only from user edits. No text or field identity crosses the channel.
+  @NonNls
+  static void userEdit() {
+    if (kDebugMode &&
+        const bool.fromEnvironment('AUTOFILL_POPUP') &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        !isPicker) {
+      unawaited(_channel.invokeMethod<void>('userEdit'));
+    }
+  }
+
   @NonNls
   static Future<Map<String, Object>?> timeouts() =>
       _channel.invokeMapMethod<String, Object>('timeouts');

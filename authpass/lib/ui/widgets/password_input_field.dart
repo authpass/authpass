@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -84,7 +85,10 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
       obscureText: _obscureText,
       validator: widget.validator,
       onEditingComplete: widget.onEditingComplete,
-      onChanged: widget.onChanged,
+      onChanged: (value) {
+        AndroidPopupSession.userEdit();
+        widget.onChanged?.call(value);
+      },
     );
   }
 }

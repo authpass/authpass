@@ -1208,6 +1208,11 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                         });
                       }
                     }
+                    // A key-file change can make the same password valid,
+                    // including an empty field with a key file alone.
+                    if (mounted) {
+                      _formKey.currentState?.validate();
+                    }
                   },
                 ),
               ),
