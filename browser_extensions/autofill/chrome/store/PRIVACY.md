@@ -40,8 +40,9 @@ servers, use analytics, or share or sell your information to third parties.
 Choose **Disconnect Chrome** in AuthPass to revoke access. This can
 leave unusable pairing keys in the Chrome profile. Choose **Remove registration**
 in AuthPass to remove the helper's registration. On Mac use the same
-profile folder. On Windows registration applies to all Chrome profiles
-under your Windows user account.
+profile folder. Registering with regular Google Chrome on Mac or
+Windows makes the helper available to all Chrome profiles for that
+computer user. Only the paired profile can request a login.
 Remove the extension in Chrome to clear its local storage.
 Close the sample page to discard the filled form.
 

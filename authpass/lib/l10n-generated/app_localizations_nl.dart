@@ -246,7 +246,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get chromeMacHelper =>
-      'Install the extension in your test profile. Register the helper in demo-profile/NativeMessagingHosts, then pair Chrome.';
+      'Install the extension, register the helper for Google Chrome or the test profile, then pair Chrome. Use the test profile for the sample page.';
 
   @override
   String get chromeAutofill => 'Chrome autofill';

@@ -50,8 +50,8 @@ Verify the dashboard definitions and certifications for this exact build.
    Start `node sample.mjs` and install the review item in the dedicated
    Chrome profile instead of loading the unpacked copy. Open the supplied
    `personal.kdbx` with `sample-personal` in AuthPass. Choose **Preferences →
-   Chrome autofill → Register helper**. On Mac select the profile’s
-   `demo-profile/NativeMessagingHosts` folder. On Windows use an isolated
+   Chrome autofill → Register helper**. On Mac choose **Test profile** and select
+   the `demo-profile/NativeMessagingHosts` folder. On Windows use an isolated
    test user because registration applies to all of that user's profiles.
 2. Open the extension options. Choose **Pair Chrome** in AuthPass and
    **Compare codes** in Chrome. If the codes agree, select Personal and

@@ -40,7 +40,7 @@ anything, start AuthPass or enable remote debugging.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
    `sample-work`. Choose **Preferences → Chrome autofill → Register helper**.
-   Select `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
+   Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. No folder bookmark is retained.
    In AuthPass, use **⇧⌘Y** to switch between the vault and Chrome preview.
@@ -89,7 +89,13 @@ anything, start AuthPass or enable remote debugging.
 The [manifest key](../../../browser_extensions/autofill/chrome/manifest.json)
 gives the interactive unpacked build the registered Chrome Web Store ID.
 This public key does not authenticate a browser profile or prove the
-extension came from the Store. Use only a dedicated demo profile.
+extension came from the Store. Use the dedicated test profile for the
+sample launcher. The interactive Mac build also offers
+[regular Google Chrome](BETA.md#use-regular-google-chrome-on-mac).
+The user must select the exact per-user Google Chrome native messaging
+folder. Registration makes the helper available across that user's
+Chrome profiles. Pairing and approval still apply to just one profile.
+The simulated presence build only offers the test profile.
 When moving from the old development ID, disconnect and remove its
 registration with the old app, remove the old extension, then rebuild
 and pair again. Alternatively use a fresh demo profile and reset the

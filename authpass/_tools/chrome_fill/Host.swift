@@ -22,16 +22,30 @@ struct ChromeHost {
         origin = "chrome-extension://" + String(id) + "/"
     }
 
-    func register(in folder: URL, remove: Bool) throws {
-        let folder = folder.resolvingSymlinksInPath()
-        guard folder.lastPathComponent == "NativeMessagingHosts",
-              folder.deletingLastPathComponent().lastPathComponent == "demo-profile",
+    enum Destination {
+        case demo(beside: URL)
+        case chrome(home: URL)
+
+        var folder: URL {
+            switch self {
+            case .demo(let root):
+                return root.appendingPathComponent("demo-profile/NativeMessagingHosts", isDirectory: true)
+            case .chrome(let home):
+                return home.appendingPathComponent(
+                    "Library/Application Support/Google/Chrome/NativeMessagingHosts", isDirectory: true)
+            }
+        }
+    }
+
+    func register(in folder: URL, destination: Destination, remove: Bool) throws {
+        let expected = destination.folder.path
+        guard folder.path == expected, folder.resolvingSymlinksInPath().path == expected,
               try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
             throw CocoaError(.fileWriteNoPermission)
         }
         let target = folder.appendingPathComponent(Self.name + ".json")
         let manifest: [String: Any] = [
-            "name": Self.name, "description": "AuthPass demo", "type": "stdio",
+            "name": Self.name, "description": "AuthPass Chrome autofill", "type": "stdio",
             "path": helper.path, "allowed_origins": [origin]
         ]
         let manager = FileManager.default
@@ -47,7 +61,10 @@ struct ChromeHost {
                   let previous = try JSONSerialization.jsonObject(with: Data(contentsOf: target))
                     as? [String: Any],
                   previous["name"] as? String == Self.name,
-                  previous["allowed_origins"] as? [String] == [origin] else {
+                  previous["allowed_origins"] as? [String] == [origin],
+                  previous["type"] as? String == "stdio",
+                  let previousPath = previous["path"] as? String,
+                  !remove || previousPath == helper.path else {
                 throw CocoaError(.fileWriteFileExists)
             }
         }
@@ -59,19 +76,53 @@ struct ChromeHost {
         }
     }
 
+    // The sandbox redirects NSHomeDirectory to the app container. Use the
+    // account's actual home to constrain the picker, never to grant access.
+    private static func accountHome() -> URL? {
+        var entry = passwd()
+        var result: UnsafeMutablePointer<passwd>?
+        var buffer = [CChar](repeating: 0, count: 16384)
+        return buffer.withUnsafeMutableBufferPointer { bytes in
+            guard getpwuid_r(getuid(), &entry, bytes.baseAddress, bytes.count, &result) == 0,
+                  result != nil, let directory = entry.pw_dir else { return nil }
+            return URL(fileURLWithPath: String(cString: directory), isDirectory: true)
+        }
+    }
+
     static func chooseFolder(remove: Bool) -> String {
         let bundle = Bundle.main.bundleURL
+        var destination = Destination.demo(beside: bundle.deletingLastPathComponent())
+        var message = "Select the test profile’s NativeMessagingHosts folder."
+#if !P24_SMOKE
+        let alert = NSAlert()
+        alert.messageText = remove ? "Where should AuthPass remove the helper?" : "Which Chrome do you want to connect?"
+        alert.informativeText = remove
+            ? "Removing the helper from Google Chrome affects all Chrome profiles for this Mac user. Disconnect Chrome in AuthPass to revoke pairing."
+            : "Google Chrome makes the helper available to all Chrome profiles for this Mac user. Only a paired profile can request logins. Use the test profile for the sample page."
+        alert.addButton(withTitle: "Test profile")
+        alert.addButton(withTitle: "Google Chrome")
+        alert.addButton(withTitle: "Cancel")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            break
+        case .alertSecondButtonReturn:
+            guard let home = accountHome() else { return "failed" }
+            destination = .chrome(home: home)
+            message = "Select NativeMessagingHosts in Library/Application Support/Google/Chrome. If missing, create that folder inside Chrome."
+        default:
+            return "cancelled"
+        }
+#endif
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.directoryURL = bundle.deletingLastPathComponent()
-            .appendingPathComponent("demo-profile/NativeMessagingHosts", isDirectory: true)
-        panel.message = "Select the demo profile’s NativeMessagingHosts folder to update only app.authpass.demo.json."
+        panel.canCreateDirectories = !remove
+        panel.directoryURL = destination.folder
+        panel.message = message
         panel.prompt = remove ? "Remove registration" : "Register helper"
         guard panel.runModal() == .OK, let folder = panel.url else { return "cancelled" }
         do {
-            try ChromeHost(bundle: bundle).register(in: folder, remove: remove)
+            try ChromeHost(bundle: bundle).register(in: folder, destination: destination, remove: remove)
             return remove ? "removed" : "installed"
         } catch {
             return "failed"
