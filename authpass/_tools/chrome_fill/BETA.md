@@ -19,8 +19,9 @@ folder. Keep the app, launcher and extension together.
    `sample-work` in AuthPass. On Mac they are in `samples`. On Windows
    they are in `App/AuthPass/Resources`.
 5. In **Preferences → Chrome autofill**, choose **Register helper**. On
-   Mac, select `demo-profile/NativeMessagingHosts`. On Windows this registers
-   the helper for your Windows user across Chrome profiles. Use a test user.
+   Mac, choose **Test profile** and select `demo-profile/NativeMessagingHosts`.
+   On Windows this registers the helper for all Chrome profiles under
+   your Windows account. Use a test user.
 6. Choose **Pair Chrome**. Open the extension options and choose **Compare
    codes**. If the codes differ, cancel. Otherwise select **Personal** in
    AuthPass, confirm the match and approve the system prompt. Keep other
@@ -30,6 +31,27 @@ folder. Keep the app, launcher and extension together.
    Windows. Verify the destination is `https://login.example.com:8443`
    and choose the personal login. Work accounts should be absent. The
    extension leaves the form on screen without submitting it.
+
+## Use regular Google Chrome on Mac
+
+The sample launcher uses its own profile. To connect regular Chrome instead,
+skip the launcher. Keep using test accounts. If you already paired the test
+profile, disconnect it in AuthPass before pairing a different profile.
+
+1. Keep the extracted folder in a stable location. Open the beta app and a
+   sample database. Load the `extension` folder in regular Chrome as in step 3.
+2. In **Preferences → Chrome autofill → Register helper**, choose
+   **Google Chrome**. Press Shift-Command-G in the picker and enter
+   `~/Library/Application Support/Google/Chrome`. Select `NativeMessagingHosts`,
+   creating that folder there if necessary. Registration covers all regular
+   Chrome profiles for this Mac user. Only the paired profile can request logins.
+3. Pair as in step 6. To test a compatible HTTPS sign-in page you control,
+   add a matching test entry in the paired sample file. Enable other HTTPS
+   sites in AuthPass for this session and click AuthPass in the Chrome toolbar.
+   The local sample page works only in the launcher's test profile.
+4. To undo, disconnect in AuthPass, choose **Remove registration → Google
+   Chrome** and select the same folder. Remove the extension in Chrome.
+   Removing the helper alone leaves the pairing intact.
 
 ## Restart and update
 

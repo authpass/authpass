@@ -35,12 +35,12 @@ anything, start AuthPass or enable remote debugging.
 
 1. In that Chrome window open `chrome://extensions`, enable **Developer
    mode** and choose **Load unpacked**. Select `$out/demo/extension`.
-   Look for **AuthPass – Password Manager Beta** with ID
+   Look for **AuthPass – KeePass Autofill (Beta)** with ID
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
    `sample-work`. Choose **Preferences → Chrome autofill → Register helper**.
-   Select `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
+   Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. No folder bookmark is retained.
    In AuthPass, use **⇧⌘Y** to switch between the vault and Chrome preview.
@@ -89,7 +89,13 @@ anything, start AuthPass or enable remote debugging.
 The [manifest key](../../../browser_extensions/autofill/chrome/manifest.json)
 gives the interactive unpacked build the registered Chrome Web Store ID.
 This public key does not authenticate a browser profile or prove the
-extension came from the Store. Use only a dedicated demo profile.
+extension came from the Store. Use the dedicated test profile for the
+sample launcher. The interactive Mac build also offers
+[regular Google Chrome](BETA.md#use-regular-google-chrome-on-mac).
+The user must select the exact per-user Google Chrome native messaging
+folder. Registration makes the helper available across that user's
+Chrome profiles. Pairing and approval still apply to just one profile.
+The simulated presence build only offers the test profile.
 When moving from the old development ID, disconnect and remove its
 registration with the old app, remove the old extension, then rebuild
 and pair again. Alternatively use a fresh demo profile and reset the
@@ -105,8 +111,11 @@ registration by itself does not revoke a pairing.
 ### Platform scope
 
 The Manifest V3 package uses Chrome's [native messaging API](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
-Both platforms default to the sample origin. Only this origin gets an
-automatic field button. On other eligible HTTPS sites the toolbar action
+Both platforms default to the sample origin. The extension's **Add site**
+control requests optional access for one HTTPS hostname at a time. Chrome's
+grant covers all ports. The client limits the extra field button to port
+443 on that exact hostname. Reload the page after granting access. Removing
+access cancels any in-flight field request. The toolbar action
 uses [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)
 and `scripting` to check the current document. AuthPass rejects these
 requests unless the user opts in after pairing and unlocking. Quitting or
@@ -279,8 +288,8 @@ AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" -
 flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_windows_test.dart
 ```
 
-The upgrade check requires commit `d9a673591083055ef7e352694ba0b83414d8fcef`
-in local Git history for the 0.3.0 client. The test pairs that client and
+The upgrade check requires commit `0366ccb7911916de34a95de2104a08ae0752475f`
+in local Git history for the 0.4.0 client. The test pairs that client and
 loads the current extension at the same path with the same test key,
 checking the running worker version. Omit the variable to use the current
 client throughout. The test uses a single disposable profile. It restarts AuthPass
@@ -417,14 +426,17 @@ Only one demo Runner can own the listener at a time.
 
 - Each site launch creates a new loopback port and short-lived
   certificate. Only the child browser maps `login.example.com:8443`
-  (also port 8444 during automation) to that port on loopback and
+  (also port 8444, `accounts.example.com` and `sub.accounts.example.com`
+  during automation) to that port on loopback and
   accepts the certificate's public key. Mac registration lives in
   that browser's profile. Windows uses a per-user registry entry.
 - The field button depends only on the form. It contains no account data.
   The page can see or imitate it. A trusted click (including a browser
   automation click) can request the chooser, so the worker rate-limits
   requests. The person still chooses an account in the AuthPass window.
-  Button positioning is designed for the sample layout.
+  The compact icon on other sites leaves room for password visibility
+  controls. Unusual layouts can still overlap the icon. Use the toolbar
+  for those forms.
 - The extension checks Chrome's top-level origin, document ID, lifecycle
   and active tab. It holds the original fields and submission controls
   across the choice. It checks them again after DOM updates and immediately
@@ -436,7 +448,9 @@ Only one demo Runner can own the listener at a time.
   the same form. The only usable text, email or telephone field must be
   an email input or a text input with a login-like name or ID, such as
   `user_login`. A conflicting autocomplete purpose rules out inference.
-  A username-only page still needs an explicit token.
+  A username-only page needs an explicit `username` token. An email
+  field by itself could be a newsletter subscription. Each step needs
+  its own user request and account selection.
 - Only the requested fields of one chosen entry cross the socket. The demo
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
