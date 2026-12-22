@@ -18,7 +18,10 @@ def suites_for(path):
         return {"chrome"}
     if path.startswith(("authpass/_tools/chrome_fill/", "authpass/_tools/s1/",
                         "authpass/_tools/s11/", "authpass/test/autofill/chrome_")):
-        return {"chrome"} | (DART if path.endswith(".dart") else set())
+        # The S1 bridge has its own analyzer rules and package manifest.
+        dart_input = path.endswith((".dart", "/analysis_options.yaml", "/pubspec.yaml",
+                                    "/pubspec.lock", "/pubspec_overrides.yaml"))
+        return {"chrome"} | (DART if dart_input else set())
     if path.startswith(("authpass/ios/", "authpass/test_driver/", "autofill_module/")):
         return {"ios"} | (DART if path.endswith(".dart") else set())
     if path.startswith("authpass/android/"):

@@ -9,8 +9,11 @@ class SuiteTests(unittest.TestCase):
     def test_scoped_changes(self):
         examples = [
             (["README.md", "docs/autofill/plan.md", "_docs/icon.svg"], set()),
-            (["browser_extensions/autofill/chrome/src/worker.js"], {"chrome"}),
+            (["browser_extensions/autofill/src/worker.js"], {"chrome"}),
+            (["browser_extensions/autofill/chrome/manifest.json"], {"chrome"}),
             (["authpass/_tools/chrome_fill/pair.js", "CLAUDE.md"], {"chrome"}),
+            (["authpass/_tools/s1/analysis_options.yaml"], {"chrome", "analyze", "unit"}),
+            (["authpass/_tools/s1/pubspec.yaml"], {"chrome", "analyze", "unit"}),
             (["authpass/_tools/s1/build.sh", "authpass/test/autofill/chrome_pairing_test.dart"],
              {"chrome", "analyze", "unit"}),
             (["authpass/android/app/build.gradle.kts"], {"android", "apk"}),
@@ -23,7 +26,7 @@ class SuiteTests(unittest.TestCase):
             (["unknown", "README.md"], APP),
             (["authpass/pubspec.lock"], APP),
             (["deps/kdbx.dart"], APP),
-            (["authpass/lib/main.dart", "browser_extensions/autofill/manifest.json"], ALL),
+            (["authpass/lib/main.dart", "browser_extensions/autofill/chrome/manifest.json"], ALL),
             ([".github/workflows/integration_test.yml"], ALL),
         ]
         for paths, expected in examples:
