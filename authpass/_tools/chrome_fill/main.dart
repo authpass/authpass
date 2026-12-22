@@ -143,7 +143,13 @@ Future<void> handle(Socket socket, Demo demo) async {
     final Map<String, Object> reply;
     if (step == 'pair') {
       pairing = true;
-      if (!await demo.confirm(profile)) {
+      final challenge = await demo.confirm(profile);
+      if (challenge == null) {
+        return;
+      }
+      reply = {'challenge': challenge};
+    } else if (step == 'stored') {
+      if (!demo.activate(profile)) {
         return;
       }
       reply = {'paired': true};

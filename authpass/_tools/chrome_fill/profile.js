@@ -24,9 +24,9 @@ async function profileStore(value) {
   }
 }
 
-async function signedRequest(profile, step, origin = DEMO_ORIGIN) {
+async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID()) {
   const body = JSON.stringify({
-    run: DEMO_RUN, app: profile.app, origin, step, nonce: crypto.randomUUID(),
+    run: DEMO_RUN, app: profile.app, origin, step, nonce,
   });
   const signature = await crypto.subtle.sign('Ed25519', profile.signing, bytes(body));
   return { body, signature: encode(signature) };

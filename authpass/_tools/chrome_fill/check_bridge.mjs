@@ -70,6 +70,23 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   driver.write('approve\nstop\nwait-for-reset\n');
   await until('pairing cancellation', () => screen() === 'idle');
   await until('cancelled extension', () => site('!button.disabled && link.hidden'));
+  // Simulate an IndexedDB failure after the person approves. The original
+  // profile keys still cannot open a chooser without the storage receipt.
+  await start();
+  await site(`globalThis.store = profileStore;
+    profileStore = async profile => { globalThis.unsaved = profile; throw Error(); }; true`);
+  driver.write('personal\napprove\n');
+  await until('failed storage', () => site('!button.disabled && link.hidden && !!globalThis.unsaved'));
+  assert(await site(`(async () => {
+    profileStore = store;
+    const request = await signedRequest(unsaved, 'both');
+    delete globalThis.unsaved;
+    return chrome.runtime.sendNativeMessage('app.authpass.demo', request)
+      .then(() => false, error => error.message === 'Native host has exited.');
+  })()`), 'Unstored profile received a reply');
+  driver.write('stop\nwait-for-reset\n');
+  await until('reset after failed storage', () => screen() === 'idle');
+  console.log('Blocked access after profile storage failed.');
   await start();
   await approve('personal');
   await worker(`(async () => {

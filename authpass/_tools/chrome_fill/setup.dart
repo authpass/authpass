@@ -45,7 +45,10 @@ class _SetupState extends State<Setup> {
               const Text('Click a login field in Chrome and choose AuthPass.'),
               const Text('To change access, disconnect and pair again.'),
             ] else ...[
-              if (profile.comparing) ...[
+              if (profile.awaitingStorage) ...[
+                Text('Waiting for Chrome to save the pairing', style: title),
+                const Text('If Chrome cannot save, cancel and try again.'),
+              ] else if (profile.comparing) ...[
                 Text('Do the codes match?', style: title),
                 Text(
                   profile.code!,

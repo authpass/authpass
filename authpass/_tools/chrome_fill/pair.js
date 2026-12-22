@@ -26,8 +26,13 @@ async function compare() {
   const profile = { app, replies, signing: signing.privateKey };
   const proof = await signedRequest(profile, 'pair');
   const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', proof);
-  if ((await openReply(profile, proof, reply)).paired !== true) throw Error();
+  const { challenge } = await openReply(profile, proof, reply);
+  if (typeof challenge !== 'string') throw Error();
   await profileStore(profile);
+  const stored = await profileStore();
+  const receipt = await signedRequest(stored, 'stored', DEMO_ORIGIN, challenge);
+  const result = await chrome.runtime.sendNativeMessage('app.authpass.demo', receipt);
+  if ((await openReply(stored, receipt, result)).paired !== true) throw Error();
 }
 
 button.onclick = async () => {
@@ -39,7 +44,7 @@ button.onclick = async () => {
     link.href = DEMO_ORIGIN + '/';
     link.hidden = false;
   } catch {
-    message.textContent = 'Pairing did not finish. Check AuthPass and start pairing there first.';
+    message.textContent = 'Pairing did not finish. Cancel or disconnect in AuthPass and start again there.';
     button.disabled = false;
   } finally {
     code.textContent = '';

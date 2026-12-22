@@ -54,8 +54,9 @@ flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_t
 
 Both smoke modes first check that direct launches fail even with the pinned
 extension ID. They compare the two displayed codes without logging them,
-cancel a pairing, check Personal-only access, disconnect mid-fill, and pair
-again with both databases. They exercise invalid signatures, obsolete keys,
+cancel a pairing, simulate a failed key write, check Personal-only access,
+disconnect mid-fill, and pair again with both databases. They exercise
+invalid signatures, obsolete keys,
 wrong origins, extra fields, oversized messages, replay, response binding
 and withdrawal on port close. The Dart tests cover pairing expiry, database
 scope, stale runs, request policy and frame parsing.
@@ -91,9 +92,11 @@ The [setup page](pair.js) and [Runner](Demo.swift) use Web Crypto and
 [CryptoKit](https://developer.apple.com/documentation/cryptokit/curve25519).
 
 The extension signs a pairing request. AuthPass waits for the person to
-compare codes and approve a nonempty selection before acknowledging it.
-The extension stores its non-exportable signing and reply keys in the
-disposable profile's IndexedDB. The [Runner](pairing.dart) keeps the grant
+compare codes and approve a nonempty selection before sending an encrypted
+challenge. The extension stores its non-exportable signing and reply keys in
+the disposable profile's IndexedDB, reads them back and signs the challenge.
+Access starts only after this receipt. Otherwise the attempt expires under
+the same 90-second deadline. The [Runner](pairing.dart) keeps the grant
 in memory, selects entries only from the allowed files before matching, and
 checks membership again before release. Database names, account lists and
 scope choices stay in AuthPass. Changing scope requires a new pairing.

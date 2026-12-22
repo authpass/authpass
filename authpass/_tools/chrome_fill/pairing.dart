@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:uuid/uuid.dart';
 
 const demoChannel = MethodChannel('authpass/chrome-demo');
 
@@ -27,6 +28,9 @@ class Profile {
   String? app;
   String? code;
   bool comparing = false;
+  String? _challenge;
+  bool get awaitingStorage => _challenge != null;
+  Set<Database> _selected = const {};
   Set<Database> _scope = const {};
   Set<Database> get scope => _scope;
 
@@ -71,14 +75,21 @@ class Profile {
     }
     final step = data['step'];
     final nonce = data['nonce'];
-    if (nonce is! String ||
-        nonce.length != 36 ||
-        (scope.isEmpty
-            ? step != 'pair'
-            : !const ['username', 'password', 'both'].contains(step)) ||
-        !_used.add(nonce)) {
+    if (nonce is! String || nonce.length != 36 || _used.contains(nonce)) {
       return null;
     }
+    if (awaitingStorage) {
+      if (step != 'stored' || nonce != _challenge) {
+        return null;
+      }
+    } else if (scope.isEmpty) {
+      if (step != 'pair') {
+        return null;
+      }
+    } else if (!const ['username', 'password', 'both'].contains(step)) {
+      return null;
+    }
+    _used.add(nonce);
     return step as String;
   }
 
@@ -136,20 +147,33 @@ class Demo extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> confirm(Profile attempt) async {
+  Future<String?> confirm(Profile attempt) async {
     if (profile != attempt || attempt.code == null || attempt.comparing) {
-      return false;
+      return null;
     }
     attempt.comparing = true;
     notifyListeners();
     final selected = await attempt.confirmation.future;
     if (profile != attempt || selected == null || selected.isEmpty) {
+      return null;
+    }
+    // Keep the original deadline and no access until Chrome has decrypted
+    // this challenge, stored its keys and signed the completion request.
+    attempt._challenge = const Uuid().v4();
+    attempt._selected = Set.unmodifiable(selected);
+    attempt.code = null;
+    attempt.comparing = false;
+    notifyListeners();
+    return attempt._challenge;
+  }
+
+  bool activate(Profile attempt) {
+    if (profile != attempt || !attempt._used.contains(attempt._challenge)) {
       return false;
     }
     _timeout?.cancel();
-    attempt._scope = Set.unmodifiable(selected);
-    attempt.code = null;
-    attempt.comparing = false;
+    attempt._challenge = null;
+    attempt._scope = attempt._selected;
     notifyListeners();
     return true;
   }
