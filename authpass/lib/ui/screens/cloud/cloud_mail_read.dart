@@ -289,6 +289,7 @@ class EmailRead extends StatelessWidget {
           child: vm.mimeMessage == null
               ? const Center(child: CircularProgressIndicator())
               : AuthPassScrollbar(
+                  maybePrimary: true,
                   builder: (context, scrollController) => SingleChildScrollView(
                     controller: scrollController,
                     child:

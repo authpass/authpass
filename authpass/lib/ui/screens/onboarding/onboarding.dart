@@ -22,6 +22,7 @@ class OnboardingScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       body: AuthPassScrollbar(
+        maybePrimary: true,
         builder: (context, scrollController) => ExpandToFitScreen(
           scrollController: scrollController,
           child: SafeArea(

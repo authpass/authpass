@@ -551,6 +551,7 @@ class _GroupListFlatContentState extends State<GroupListFlatContent> {
         ],
       ),
       body: GroupListFlatList(
+        maybePrimary: true,
         groupFilter: _groupFilter,
         groups: widget.groups,
         groupListMode: widget.groupListMode,
@@ -611,6 +612,7 @@ class GroupListFlatList extends StatelessWidget {
     required this.groupListMode,
     required this.onChanged,
     required this.onChangedAll,
+    this.maybePrimary = false,
   });
 
   final GroupFilter groupFilter;
@@ -619,12 +621,18 @@ class GroupListFlatList extends StatelessWidget {
   final void Function(_GroupViewModel group, bool selected) onChanged;
   final void Function(bool selected) onChangedAll;
 
+  /// Forwarded to [AuthPassScrollbar.maybePrimary]. Set only where this
+  /// list is the route's main scroll view; inside the password list's
+  /// drawer it must stay false (the entry list owns the primary there).
+  final bool maybePrimary;
+
   bool get _allSelected => groupFilter.groupFilter.length == groups!.length;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final child = AuthPassScrollbar(
+      maybePrimary: maybePrimary,
       builder: (context, scrollController) => ListView.builder(
         controller: scrollController,
         itemBuilder: (context, index) {

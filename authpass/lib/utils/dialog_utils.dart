@@ -204,6 +204,7 @@ class LogViewerDialog extends StatelessWidget {
       insetPadding: const EdgeInsets.all(4),
       contentPadding: const EdgeInsets.all(4),
       content: AuthPassScrollbar(
+        maybePrimary: true,
         builder: (context, scrollController) => SingleChildScrollView(
           controller: scrollController,
           child: AnimatedBuilder(

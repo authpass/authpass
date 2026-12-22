@@ -41,6 +41,7 @@ class PreferencesScreen extends StatelessWidget {
         actions: [PreferencesOverflowMenuAction()],
       ),
       body: AuthPassScrollbar(
+        maybePrimary: true,
         builder: (context, scrollController) => SingleChildScrollView(
           controller: scrollController,
           child: PreferencesBody(),
@@ -509,6 +510,7 @@ class SelectLanguageDialog extends StatelessWidget {
     return AlertDialog(
       title: Text(loc.preferenceSelectLanguage),
       content: AuthPassScrollbar(
+        maybePrimary: true,
         trackVisibility: true,
         thumbVisibility: true,
         builder: (context, scrollController) => SingleChildScrollView(
