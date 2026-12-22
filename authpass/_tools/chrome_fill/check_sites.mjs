@@ -67,7 +67,7 @@ try {
   const origin = execFileSync(process.execPath, [
     resolve(import.meta.dirname, '../../../browser_extensions/autofill/chrome/extension_key.mjs'),
     join(root, 'public.der'), extension, '--chooser-smoke',
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8' }).trim();
   assert.match(origin, /^chrome-extension:\/\/[a-p]{32}\/$/);
   await withSample(root, true, (_, args) => withChrome(chrome, root, exercise, {
     headed: true, args: [...args, '--enable-unsafe-extension-debugging'],
