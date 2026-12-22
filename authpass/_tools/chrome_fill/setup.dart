@@ -56,6 +56,8 @@ class _SetupState extends State<Setup> {
             Text(
               smoke
                   ? 'Simulate authentication before filling in Chrome'
+                  : Platform.isWindows
+                  ? 'Ask for Windows Hello before filling in Chrome'
                   : 'Ask for Touch ID or Apple Watch before filling in Chrome',
             ),
             const SizedBox(height: 6),
@@ -117,14 +119,18 @@ class _SetupState extends State<Setup> {
           padding: const EdgeInsets.all(20),
           children: [
             if (demo.fileError) ...[
-              const Text(
-                'A sample database is missing or changed. Rebuild the demo to restore the files.',
+              Text(
+                demo.live
+                    ? 'Reopen and save your paired databases in AuthPass before unlocking Chrome access.'
+                    : 'A sample database is missing or changed. Rebuild the demo to restore the files.',
               ),
             ],
             if (demo.storageError) ...[
               Text('Pairing unavailable', style: title),
-              const Text(
-                'The pairing could not be verified. Check Keychain access, Mac authentication and whether the sample files changed. Reset this pairing before quitting.',
+              Text(
+                demo.live
+                    ? 'Check Windows Hello and your saved pairing. Reset the pairing to connect again.'
+                    : 'The pairing could not be verified. Check Keychain access, Mac authentication and whether the sample files changed. Reset this pairing before quitting.',
               ),
               FilledButton(
                 key: smokeKey('reset'),
@@ -136,14 +142,24 @@ class _SetupState extends State<Setup> {
             ] else if (profile == null) ...[
               Text('Connect a Chrome profile', style: title),
               Text(
-                Platform.isWindows
-                    ? 'This test pairing ends when you close AuthPass.'
+                demo.live
+                    ? 'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this preview.'
                     : 'This demo remembers the pairing. Sample databases start locked next time.',
               ),
+              if (demo.live && !demo.configured) ...[
+                const Text(
+                  'Windows Hello is unavailable. Set it up and restart AuthPass to pair.',
+                ),
+              ] else if (demo.available.isEmpty) ...[
+                const Text('Open a database in AuthPass first.'),
+              ],
               const SizedBox(height: 20),
               FilledButton(
                 key: smokeKey('start'),
-                onPressed: demo.start,
+                onPressed:
+                    demo.available.isEmpty || (demo.live && !demo.configured)
+                    ? null
+                    : demo.start,
                 child: const Text('Pair Chrome'),
               ),
             ] else if (profile.scope.isNotEmpty && demo.locked) ...[
@@ -151,7 +167,7 @@ class _SetupState extends State<Setup> {
             ] else if (profile.scope.isNotEmpty) ...[
               Text('Chrome paired', style: title),
               Text(
-                'Allowed databases · ${profile.scope.map((d) => d.label).join(', ')}',
+                'Allowed databases · ${profile.scope.map(demo.label).join(', ')}',
               ),
               const SizedBox(height: 16),
               const Text('Click a login field in Chrome and choose AuthPass.'),
@@ -170,11 +186,11 @@ class _SetupState extends State<Setup> {
                   key: smokeKey('comparison'),
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                const Text('Choose the sample databases this profile may use.'),
-                for (final database in Database.values) ...[
+                const Text('Choose the databases this profile may use.'),
+                for (final database in demo.available) ...[
                   CheckboxListTile(
                     dense: true,
-                    key: smokeKey(database.name),
+                    key: smokeKey(database.label.toLowerCase()),
                     title: Text(database.label),
                     value: selected.contains(database),
                     onChanged: (value) => setState(() {
@@ -229,6 +245,7 @@ class _SetupState extends State<Setup> {
               ),
             ],
             if (!smoke &&
+                !demo.live &&
                 !demo.saving &&
                 !demo.requestedUnlock &&
                 (profile == null || profile.scope.isNotEmpty)) ...[
@@ -288,13 +305,19 @@ class _UnlockState extends State<_Unlock> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Sample databases locked',
+            demo.live ? 'Chrome access locked' : 'Sample databases locked',
             key: smokeKey('locked'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           Text(
-            'Paired with Chrome · ${scope.map((db) => db.label).join(', ')}',
+            'Paired with Chrome · ${scope.map(demo.label).join(', ')}',
           ),
+          if (demo.live && !demo.available.toSet().containsAll(scope)) ...[
+            const Text(
+              'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill preview. '
+              'If you save changes, request a new fill. If you used the file picker, disconnect and pair again.',
+            ),
+          ],
           if (demo.requestedUnlock) ...[
             Text(
               'Unlock to choose a login for ${demo.origin}',
@@ -321,6 +344,7 @@ class _UnlockState extends State<_Unlock> {
             key: smokeKey('unlock'),
             onPressed:
                 demo.opening ||
+                    !demo.available.toSet().containsAll(scope) ||
                     presence.checking ||
                     (!demo.configured &&
                         !scope.every(

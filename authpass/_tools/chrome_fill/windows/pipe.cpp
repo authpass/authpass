@@ -92,7 +92,7 @@ API void closePipe(HANDLE pipe) { CloseHandle(pipe); }
 
 #else
 namespace {
-DWORD parentId() {
+DWORD parentId(DWORD pid) {
   HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (snapshot == INVALID_HANDLE_VALUE) return 0;
   DWORD parent = 0;
@@ -100,7 +100,7 @@ DWORD parentId() {
   entry.dwSize = sizeof(entry);
   if (Process32FirstW(snapshot, &entry)) {
     do {
-      if (entry.th32ProcessID == GetCurrentProcessId()) {
+      if (entry.th32ProcessID == pid) {
         parent = entry.th32ParentProcessID;
         break;
       }
@@ -108,6 +108,22 @@ DWORD parentId() {
   }
   CloseHandle(snapshot);
   return parent;
+}
+
+// Chrome owns both named pipe servers even when its launch policy uses
+// the system command processor. A shell alone is never a trusted caller.
+bool browserPipes(HANDLE input, HANDLE output) {
+  ULONG browser, writer;
+  if (!GetNamedPipeServerProcessId(input, &browser) ||
+      !GetNamedPipeServerProcessId(output, &writer) || browser != writer ||
+      !matches(browser, kChrome, true)) return false;
+  const DWORD parent = parentId(GetCurrentProcessId());
+  if (parent == browser) return true;
+  wchar_t directory[MAX_PATH];
+  const UINT n = GetSystemDirectoryW(directory, MAX_PATH);
+  return n && n < MAX_PATH &&
+      matches(parent, std::wstring(directory) + L"\\cmd.exe", true) &&
+      parentId(parent) == browser;
 }
 
 bool empty(HANDLE input) {
@@ -160,13 +176,9 @@ int wmain(int argc, wchar_t** argv) {
     if (arg.rfind(prefix, 0) != 0 || arg.size() == prefix.size() ||
         arg.find_first_not_of(L"0123456789", prefix.size()) != std::wstring::npos) return 64;
   }
-  // The VM installs Google-signed Chrome Stable machine-wide. Never
-  // accept a shell, a user-supplied executable path or an executable basename.
-  const DWORD parent = parentId();
-  if (!matches(parent, kChrome, true)) return 77;
   HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
   HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
-  if (GetFileType(input) != FILE_TYPE_PIPE || GetFileType(output) != FILE_TYPE_PIPE) return 1;
+  if (!browserPipes(input, output)) return 77;
   BYTE frame[kMax];
   DWORD request = readFrame(input, frame, 3000);
   if (!request) return 1;
@@ -175,9 +187,10 @@ int wmain(int argc, wchar_t** argv) {
   if (pipe == INVALID_HANDLE_VALUE) return 1;
   ULONG server;
   if (!GetNamedPipeServerProcessId(pipe, &server) ||
-      !matches(server, sibling(L"authpass.exe")) || !matches(parent, kChrome, true) ||
+      !matches(server, sibling(L"authpass.exe")) || !browserPipes(input, output) ||
       !empty(input) || !writeAll(pipe, frame, request)) return 1;
   DWORD reply = readFrame(pipe, frame, 95000, input);
-  return reply && empty(input) && writeAll(output, frame, reply) ? 0 : 1;
+  return reply && empty(input) && browserPipes(input, output) &&
+      writeAll(output, frame, reply) ? 0 : 1;
 }
 #endif
