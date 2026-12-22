@@ -13,6 +13,7 @@ package=$PWD
 entry=main.dart
 helper=bridge.dart
 sources=(Group.m Peer.m)
+pins=
 launcher=(-framework Security Bridge.m Group.m Peer.m)
 case ${2:-} in
   --fresh-direct) bundle+=.direct; group+=.direct ;;
@@ -61,6 +62,7 @@ if [[ ${2:-} == --chooser* ]]; then
   # Only the public key is retained. Pin the build's extension in both
   # executables before signing, independent of the run-specific page ID.
   origin=$(node ../chrome_fill/extension_key.mjs "$contents/Resources/extension.der")
+  pins=$(cd "$package" && dart _tools/chrome_fill/generate.dart "$contents/Resources")
 else
   # Only the standalone ping fixture allows direct launches.
   launcher+=(-DS1_PING_ONLY)
@@ -68,6 +70,7 @@ else
   flutter pub get --offline
 fi
 (cd "$package" && flutter assemble --output="$out/engine" \
+  ${pins:+"-dDartDefines=$pins"} \
   -dTargetPlatform=darwin -dDarwinArchs=arm64 -dBuildMode=release \
   -dTargetFile="$entry" release_macos_bundle_flutter_assets)
 for framework in App FlutterMacOS; do
