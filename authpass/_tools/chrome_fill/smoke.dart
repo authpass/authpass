@@ -51,12 +51,17 @@ Future<void> startDriver(Demo demo) async {
     }
     if (command == 'check-personal') {
       await _rendered('personal@example.com');
-      if (_keys['work@example.com']?.currentContext != null ||
+      if (demo.databases.keys.single != Database.personal ||
+          _keys['work@example.com']?.currentContext != null ||
           _keys['shared@example.com']?.currentContext != null ||
           demo.pending!.entries.length != 2) {
         exit(4);
       }
       stdout.writeln('scoped');
+      continue;
+    }
+    if (command == 'close-sample') {
+      demo.databases.values.single.dispose();
       continue;
     }
     if (command == 'wait-for-reset') {
