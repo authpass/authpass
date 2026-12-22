@@ -14,6 +14,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
+import 'package:authpass/bloc/kdbx/recovery_store.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
@@ -44,6 +45,8 @@ import 'package:pointycastle/src/utils.dart' show constantTimeAreEqual;
 import 'package:rxdart/rxdart.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:synchronized/synchronized.dart';
+
+part 'kdbx/vault_recovery.dart';
 
 final _logger = Logger('kdbx_bloc');
 
@@ -1107,15 +1110,46 @@ class KdbxBloc {
   // and recording a Save As destination can also race an automatic close.
   // Count overlapping calls separately from the sticky background-load mark.
   final _activeSaves = Expando<int>();
+  final _saveDrained = Expando<Completer<void>>();
+  final _recovered = Expando<RecoveryCopy>();
 
   /// Marks [file] before [save] runs, and leaves the mark in place afterwards.
   Future<T> _markedSave<T>(KdbxFile file, Future<T> Function() save) async {
     _markSaveAttempted(file);
+    _saveDrained[file] ??= Completer<void>();
     _activeSaves[file] = (_activeSaves[file] ?? 0) + 1;
     try {
-      return await save();
+      final result = await save();
+      if (!file.isDirty && _pendingForms[file]?.isNotEmpty != true) {
+        await _retireRecovery(file);
+      }
+      return result;
     } finally {
       _activeSaves[file] = _activeSaves[file]! - 1;
+      if (_activeSaves[file] == 0) {
+        _saveDrained[file]!.complete();
+        _saveDrained[file] = null;
+      }
+    }
+  }
+
+  Future<void> _retireRecovery(KdbxFile file) async {
+    final copy = _recovered[file];
+    if (copy == null) {
+      return;
+    }
+    try {
+      if (await copy.remove()) {
+        await appDataBloc.update<void>((builder, _) {
+          builder.recoveryFiles.removeWhere(
+            (item) => item.uuid == copy.record.uuid,
+          );
+        });
+      }
+      _recovered[file] = null;
+    } on Object {
+      // An acknowledged vault write must never be reported as failed.
+      _logger.warning('Unable to remove a recovery copy.'); // NON-NLS
     }
   }
 
@@ -1834,6 +1868,7 @@ class KdbxBloc {
         _newEntries.removeWhere((_, created) => identical(created.file, file));
         _duplicateUuidsPending.remove(current.fileSource);
         _duplicateUuidsAnswered.remove(current.fileSource);
+        await _retireRecovery(file);
         await _publishAutofillIdentities();
         if (!revoked) {
           await _reportAutofillCopiesLeft({uuid});

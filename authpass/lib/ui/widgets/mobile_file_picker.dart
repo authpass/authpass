@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -11,19 +12,25 @@ typedef PickedDocument = ({FileInfo info, String path, Uint8List bytes});
 /// preserve this selection. Screen off or a second lock invalidates it.
 class MobileFilePicker {
   MobileFilePicker(BuildContext context)
-    : _lock = context.read<AndroidCredentialLock?>();
+    : _lock = context.read<AndroidCredentialLock?>(),
+      _activity = context.read<LockActivity?>() {
+    _session = _activity?.epoch;
+  }
 
   final AndroidCredentialLock? _lock;
+  final LockActivity? _activity;
+  late final Object? _session;
   late final int? _epoch = _lock?.pickerEpoch;
 
-  bool get isCurrent => _epoch == _lock?.pickerEpoch;
+  bool get isCurrent =>
+      _epoch == _lock?.pickerEpoch && _session == _activity?.epoch;
 
   Future<PickedDocument?> pick(
     BuildContext context, {
     bool verifyingDraft = false,
   }) async {
     final epoch = _epoch;
-    final notify = epoch != null || verifyingDraft;
+    final notify = epoch != null || (verifyingDraft && _activity == null);
     if (notify) {
       await AndroidPopupSession.pickingFile(true);
     }

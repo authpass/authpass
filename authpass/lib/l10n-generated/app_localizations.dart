@@ -430,7 +430,7 @@ abstract class AppLocalizations {
   /// **'Lock all open files'**
   String get lockAllFiles;
 
-  /// Android preference for the idle time before locking open vaults.
+  /// Preference for the idle time before locking open vaults.
   ///
   /// In en, this message translates to:
   /// **'Lock AuthPass after inactivity'**
@@ -441,6 +441,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time away from AuthPass counts. Turning off the screen always locks your vaults.'**
   String get idleLockHelp;
+
+  /// Explains the timer on systems where AuthPass can detect lock and sleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Time away from AuthPass counts. Even with Never selected, AuthPass locks when it detects a system lock or sleep.'**
+  String get desktopIdleLockHelp;
+
+  /// Help for systems with inactivity checks only.
+  ///
+  /// In en, this message translates to:
+  /// **'Time away from AuthPass counts. Choose Never to turn off the inactivity timer.'**
+  String get idleLockTimerHelp;
+
+  /// Heading when the app locked without a manual lock command.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass locked automatically'**
+  String get autoLockedTitle;
+
+  /// Explain the actual timeout that caused this lock.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{AuthPass locked after 1 minute of inactivity.} other{AuthPass locked after {count} minutes of inactivity.}}'**
+  String autoLockedIdle(int count);
+
+  /// Shown with the inactivity explanation before unlocking.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change the timeout in Preferences.'**
+  String get autoLockedPreferences;
+
+  /// The computer going to sleep caused the lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer went to sleep.'**
+  String get autoLockedSleep;
+
+  /// A device lock or operating system user switch caused the lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Your device was locked or you switched users.'**
+  String get autoLockedSystem;
+
+  /// Reauthentication is required to continue editing.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are still open. Unlock each vault to continue editing.'**
+  String get autoLockedChanges;
+
+  /// The original vault has not been overwritten. Show when opening encrypted recovery files.
+  ///
+  /// In en, this message translates to:
+  /// **'Your unsaved changes are in an encrypted recovery copy. Unlock each vault to restore them.'**
+  String get lockRecoveryReady;
+
+  /// An editor or a pending save could not be securely checkpointed. Quitting may lose changes.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t create a verified recovery copy. Your edits are still in memory. Unlock and save before quitting.'**
+  String get lockRecoveryFallback;
+
+  /// The app is blocked while saves finish and recovery files are verified.
+  ///
+  /// In en, this message translates to:
+  /// **'Locking AuthPass and protecting your changes…'**
+  String get lockRecoveryProgress;
+
+  /// Leave the encrypted recovery files intact and go to the file chooser.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover later'**
+  String get lockRecoveryLater;
+
+  /// Reading an encrypted recovery file or locating its original provider failed at startup.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t check all recovery copies. Check your storage and restart to try again.'**
+  String get lockRecoveryUnavailable;
+
+  /// Recovery decryption failed. Never include the submitted credentials or the underlying exception.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the recovery copy. Check your password and key file. The copy has been kept.'**
+  String get lockRecoveryError;
+
+  /// Opens Preferences after successfully unlocking following inactivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Change timeout'**
+  String get changeLockTimeout;
 
   /// Android preference limiting autofill after switching apps or filling once.
   ///

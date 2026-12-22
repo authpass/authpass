@@ -5,6 +5,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/constants.dart';
@@ -47,13 +48,14 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   final FocusNode _passwordFocus = FocusNode();
 
   Result? _strength;
-  AndroidCredentialLock? _lock;
+  Listenable? _lock;
   int _passwordGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    _lock = context.read<AndroidCredentialLock?>();
+    _lock =
+        context.read<LockActivity?>() ?? context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetPassword);
   }
 

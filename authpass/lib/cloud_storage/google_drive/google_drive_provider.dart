@@ -56,7 +56,11 @@ class GoogleSignInWrapper {
   }
 
   void _init() {
-    ensureInitialized();
+    // The Windows plugin has no initialize implementation. Opening a local
+    // vault or recovering one must not start a Google sign-in request.
+    if (!AuthPassPlatform.isWindows) {
+      unawaited(ensureInitialized());
+    }
     GoogleSignIn.instance.authenticationEvents.listen((event) {
       switch (event) {
         case GoogleSignInAuthenticationEventSignIn():

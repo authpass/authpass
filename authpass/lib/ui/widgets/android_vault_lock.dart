@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
@@ -27,7 +28,7 @@ class AndroidVaultLock extends StatefulWidget {
 
 class AndroidVaultLockState extends State<AndroidVaultLock> {
   final _credentials = AndroidCredentialLock();
-  int? _token;
+  final _session = VaultLockSession<KdbxFile>();
 
   @override
   void dispose() {
@@ -39,18 +40,24 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
     final bloc = context.read<KdbxBloc>();
     final hasVault = bloc.openedFilesKdbx.isNotEmpty;
     _credentials.reset(forFilePicker: forFilePicker, hasVault: hasVault);
-    if (!hasVault) {
+    if (hasVault) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+    final action = _session.lock(
+      token,
+      hasVault: hasVault,
+      preserve: hasVault && bloc.preserveOnLock,
+      forFilePicker: forFilePicker,
+    );
+    if (action == VaultLockAction.resetPrompt) {
       // Keep the first prompt, but discard input and in-flight reads.
       bloc.cancelPendingUnlocks();
       await WidgetsBinding.instance.endOfFrame;
       return;
     }
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (_token != null || bloc.preserveOnLock || forFilePicker) {
+    if (action == VaultLockAction.reauthenticate) {
       bloc.cancelPendingUnlocks();
-      // Preserve the editor or suspended picker behind reauthentication
-      // for every open vault, even when all of them are clean.
-      setState(() => _token = token);
+      setState(() {});
     } else {
       // The chooser shares the original navigator. Discard its private
       // messages and actions without waiting for an exit animation.
@@ -80,7 +87,7 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
 
   @override
   Widget build(BuildContext context) {
-    final token = _token;
+    final token = _session.token;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -106,9 +113,10 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
                 onGenerateRoute: (_) => MaterialPageRoute<void>(
                   builder: (_) => _ResumeDrafts(
                     token: token,
+                    session: _session,
                     resume: () {
-                      if (mounted && _token == token) {
-                        setState(() => _token = null);
+                      if (mounted) {
+                        setState(() {});
                         _credentials.resume();
                       }
                     },
@@ -124,9 +132,14 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
 }
 
 class _ResumeDrafts extends StatefulWidget {
-  const _ResumeDrafts({required this.token, required this.resume});
+  const _ResumeDrafts({
+    required this.token,
+    required this.session,
+    required this.resume,
+  });
 
   final int token;
+  final VaultLockSession<KdbxFile> session;
   final VoidCallback resume;
 
   @override
@@ -134,7 +147,6 @@ class _ResumeDrafts extends StatefulWidget {
 }
 
 class _ResumeDraftsState extends State<_ResumeDrafts> {
-  final _verified = Set<KdbxFile>.identity();
   bool _busy = false;
 
   Future<void> _resume(KdbxBloc bloc) async {
@@ -147,10 +159,10 @@ class _ResumeDraftsState extends State<_ResumeDrafts> {
       return;
     }
     _busy = false;
-    if (ok && bloc.openedFilesKdbx.every(_verified.contains)) {
+    if (ok && widget.session.resume(widget.token, bloc.openedFilesKdbx)) {
       widget.resume();
     } else {
-      setState(_verified.clear);
+      setState(() => widget.session.restart(widget.token));
     }
   }
 
@@ -158,7 +170,7 @@ class _ResumeDraftsState extends State<_ResumeDrafts> {
   Widget build(BuildContext context) {
     final bloc = context.watch<KdbxBloc>();
     final next = bloc.openedFiles.values
-        .where((entry) => !_verified.contains(entry.kdbxFile))
+        .where((entry) => !widget.session.isVerified(entry.kdbxFile))
         .firstOrNull;
     if (next == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -171,8 +183,8 @@ class _ResumeDraftsState extends State<_ResumeDrafts> {
         if (!bloc.verifyForResume(file, password, keyFile)) {
           return false;
         }
-        setState(() => _verified.add(file));
-        if (bloc.openedFilesKdbx.every(_verified.contains)) {
+        setState(() => widget.session.verify(widget.token, file));
+        if (bloc.openedFilesKdbx.every(widget.session.isVerified)) {
           unawaited(_resume(bloc));
         }
         return true;

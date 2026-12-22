@@ -6,6 +6,7 @@ import 'dart:ui' show Color;
 import 'package:authpass/autofill/autofill_mirror.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
@@ -2655,6 +2656,36 @@ void main() {
       expect(mirror.removed, [opened.openedFile.uuid, output.uuid]);
       expect(mirror.mirroredUuids, isEmpty);
       expect(bloc.openedFiles.values, isEmpty);
+    });
+
+    test('auto-lock retains a pending Save As through verification', () async {
+      final output = _GatedFileSource(
+        cached: opened.kdbxFileContent.content,
+        remote: opened.kdbxFileContent.content,
+      )..writeGate = Completer<void>();
+      final session = VaultLockSession<KdbxFile>();
+      VaultLockAction lock(int token) => session.lock(
+        token,
+        hasVault: bloc.openedFilesKdbx.isNotEmpty,
+        preserve: bloc.preserveOnLock,
+      );
+
+      final moving = bloc.saveAs(opened, output);
+      await output.writeStarted.future;
+      try {
+        expect(lock(1), VaultLockAction.reauthenticate);
+        bloc.cancelPendingUnlocks();
+      } finally {
+        output.writeGate!.complete();
+      }
+      final moved = await moving;
+      expect(bloc.preserveOnLock, isFalse);
+      expect(lock(2), VaultLockAction.reauthenticate);
+      expect(session.resume(1, bloc.openedFilesKdbx), isFalse);
+      expect(bloc.openedFilesKdbx.single, same(moved.kdbxFile));
+      session.verify(2, moved.kdbxFile);
+      expect(session.resume(2, bloc.openedFilesKdbx), isTrue);
+      expect(lock(3), VaultLockAction.close);
     });
 
     test('Close All can detach a vault while its destination writes', () async {

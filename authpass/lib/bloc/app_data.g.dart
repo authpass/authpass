@@ -15,6 +15,10 @@ Serializers _$serializers =
             () => ListBuilder<OpenedFile>(),
           )
           ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(OpenedFile)]),
+            () => ListBuilder<OpenedFile>(),
+          )
+          ..addBuilderFactory(
             const FullType(BuiltSet, const [const FullType(String)]),
             () => SetBuilder<String>(),
           )
@@ -226,6 +230,13 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           const FullType(OpenedFile),
         ]),
       ),
+      'recoveryFiles',
+      serializers.serialize(
+        object.recoveryFiles,
+        specifiedType: const FullType(BuiltList, const [
+          const FullType(OpenedFile),
+        ]),
+      ),
       'passwordGeneratorCharacterSets',
       serializers.serialize(
         object.passwordGeneratorCharacterSets,
@@ -330,6 +341,12 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(bool)),
         );
     }
+    value = object.idleLockMinutes;
+    if (value != null) {
+      result
+        ..add('idleLockMinutes')
+        ..add(serializers.serialize(value, specifiedType: const FullType(int)));
+    }
     value = object.localeOverride;
     if (value != null) {
       result
@@ -394,6 +411,17 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
       switch (key) {
         case 'previousFiles':
           result.previousFiles.replace(
+            serializers.deserialize(
+                  value,
+                  specifiedType: const FullType(BuiltList, const [
+                    const FullType(OpenedFile),
+                  ]),
+                )!
+                as BuiltList<Object?>,
+          );
+          break;
+        case 'recoveryFiles':
+          result.recoveryFiles.replace(
             serializers.deserialize(
                   value,
                   specifiedType: const FullType(BuiltList, const [
@@ -498,6 +526,11 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
                     specifiedType: const FullType(bool),
                   )
                   as bool?;
+          break;
+        case 'idleLockMinutes':
+          result.idleLockMinutes =
+              serializers.deserialize(value, specifiedType: const FullType(int))
+                  as int?;
           break;
         case 'localeOverride':
           result.localeOverride =
@@ -771,6 +804,8 @@ class _$AppData extends AppData {
   @override
   final BuiltList<OpenedFile> previousFiles;
   @override
+  final BuiltList<OpenedFile> recoveryFiles;
+  @override
   final int? passwordGeneratorLength;
   @override
   final BuiltSet<String> passwordGeneratorCharacterSets;
@@ -795,6 +830,8 @@ class _$AppData extends AppData {
   @override
   final bool? secureWindow;
   @override
+  final int? idleLockMinutes;
+  @override
   final String? localeOverride;
   @override
   final bool? fetchWebsiteIcons;
@@ -812,6 +849,7 @@ class _$AppData extends AppData {
 
   _$AppData._({
     required this.previousFiles,
+    required this.recoveryFiles,
     this.passwordGeneratorLength,
     required this.passwordGeneratorCharacterSets,
     this.manualUserType,
@@ -824,6 +862,7 @@ class _$AppData extends AppData {
     this.diacOptIn,
     this.lastBuildId,
     this.secureWindow,
+    this.idleLockMinutes,
     this.localeOverride,
     this.fetchWebsiteIcons,
     this.authPassCloudAttachments,
@@ -843,6 +882,7 @@ class _$AppData extends AppData {
     if (identical(other, this)) return true;
     return other is AppData &&
         previousFiles == other.previousFiles &&
+        recoveryFiles == other.recoveryFiles &&
         passwordGeneratorLength == other.passwordGeneratorLength &&
         passwordGeneratorCharacterSets ==
             other.passwordGeneratorCharacterSets &&
@@ -856,6 +896,7 @@ class _$AppData extends AppData {
         diacOptIn == other.diacOptIn &&
         lastBuildId == other.lastBuildId &&
         secureWindow == other.secureWindow &&
+        idleLockMinutes == other.idleLockMinutes &&
         localeOverride == other.localeOverride &&
         fetchWebsiteIcons == other.fetchWebsiteIcons &&
         authPassCloudAttachments == other.authPassCloudAttachments &&
@@ -868,6 +909,7 @@ class _$AppData extends AppData {
   int get hashCode {
     var _$hash = 0;
     _$hash = $jc(_$hash, previousFiles.hashCode);
+    _$hash = $jc(_$hash, recoveryFiles.hashCode);
     _$hash = $jc(_$hash, passwordGeneratorLength.hashCode);
     _$hash = $jc(_$hash, passwordGeneratorCharacterSets.hashCode);
     _$hash = $jc(_$hash, manualUserType.hashCode);
@@ -880,6 +922,7 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, diacOptIn.hashCode);
     _$hash = $jc(_$hash, lastBuildId.hashCode);
     _$hash = $jc(_$hash, secureWindow.hashCode);
+    _$hash = $jc(_$hash, idleLockMinutes.hashCode);
     _$hash = $jc(_$hash, localeOverride.hashCode);
     _$hash = $jc(_$hash, fetchWebsiteIcons.hashCode);
     _$hash = $jc(_$hash, authPassCloudAttachments.hashCode);
@@ -894,6 +937,7 @@ class _$AppData extends AppData {
   String toString() {
     return (newBuiltValueToStringHelper(r'AppData')
           ..add('previousFiles', previousFiles)
+          ..add('recoveryFiles', recoveryFiles)
           ..add('passwordGeneratorLength', passwordGeneratorLength)
           ..add(
             'passwordGeneratorCharacterSets',
@@ -909,6 +953,7 @@ class _$AppData extends AppData {
           ..add('diacOptIn', diacOptIn)
           ..add('lastBuildId', lastBuildId)
           ..add('secureWindow', secureWindow)
+          ..add('idleLockMinutes', idleLockMinutes)
           ..add('localeOverride', localeOverride)
           ..add('fetchWebsiteIcons', fetchWebsiteIcons)
           ..add('authPassCloudAttachments', authPassCloudAttachments)
@@ -927,6 +972,12 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _$this._previousFiles ??= ListBuilder<OpenedFile>();
   set previousFiles(ListBuilder<OpenedFile>? previousFiles) =>
       _$this._previousFiles = previousFiles;
+
+  ListBuilder<OpenedFile>? _recoveryFiles;
+  ListBuilder<OpenedFile> get recoveryFiles =>
+      _$this._recoveryFiles ??= ListBuilder<OpenedFile>();
+  set recoveryFiles(ListBuilder<OpenedFile>? recoveryFiles) =>
+      _$this._recoveryFiles = recoveryFiles;
 
   int? _passwordGeneratorLength;
   int? get passwordGeneratorLength => _$this._passwordGeneratorLength;
@@ -988,6 +1039,11 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   bool? get secureWindow => _$this._secureWindow;
   set secureWindow(bool? secureWindow) => _$this._secureWindow = secureWindow;
 
+  int? _idleLockMinutes;
+  int? get idleLockMinutes => _$this._idleLockMinutes;
+  set idleLockMinutes(int? idleLockMinutes) =>
+      _$this._idleLockMinutes = idleLockMinutes;
+
   String? _localeOverride;
   String? get localeOverride => _$this._localeOverride;
   set localeOverride(String? localeOverride) =>
@@ -1026,6 +1082,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
     final $v = _$v;
     if ($v != null) {
       _previousFiles = $v.previousFiles.toBuilder();
+      _recoveryFiles = $v.recoveryFiles.toBuilder();
       _passwordGeneratorLength = $v.passwordGeneratorLength;
       _passwordGeneratorCharacterSets = $v.passwordGeneratorCharacterSets
           .toBuilder();
@@ -1039,6 +1096,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _diacOptIn = $v.diacOptIn;
       _lastBuildId = $v.lastBuildId;
       _secureWindow = $v.secureWindow;
+      _idleLockMinutes = $v.idleLockMinutes;
       _localeOverride = $v.localeOverride;
       _fetchWebsiteIcons = $v.fetchWebsiteIcons;
       _authPassCloudAttachments = $v.authPassCloudAttachments;
@@ -1070,6 +1128,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
           _$v ??
           _$AppData._(
             previousFiles: previousFiles.build(),
+            recoveryFiles: recoveryFiles.build(),
             passwordGeneratorLength: passwordGeneratorLength,
             passwordGeneratorCharacterSets: passwordGeneratorCharacterSets
                 .build(),
@@ -1083,6 +1142,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
             diacOptIn: diacOptIn,
             lastBuildId: lastBuildId,
             secureWindow: secureWindow,
+            idleLockMinutes: idleLockMinutes,
             localeOverride: localeOverride,
             fetchWebsiteIcons: fetchWebsiteIcons,
             authPassCloudAttachments: authPassCloudAttachments,
@@ -1099,6 +1159,8 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       try {
         _$failedField = 'previousFiles';
         previousFiles.build();
+        _$failedField = 'recoveryFiles';
+        recoveryFiles.build();
 
         _$failedField = 'passwordGeneratorCharacterSets';
         passwordGeneratorCharacterSets.build();
