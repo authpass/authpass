@@ -54,6 +54,8 @@ async function setup(origin) {
     }],
     background: { service_worker: 'worker.js' },
     action: { default_title: 'Fill with AuthPass Demo' },
+    // Let Chrome invoke the same action as the toolbar. No page key listener.
+    commands: { _execute_action: { suggested_key: { mac: 'Command+Shift+Y' } } },
   }));
 }
 

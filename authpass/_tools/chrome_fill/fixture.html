@@ -10,7 +10,8 @@
   a { color: #00695c; margin-right: 12px }
 </style>
 <h1>Sign in</h1>
-<p>Click a login field and choose <b>AuthPass</b>, then pick a sample account in the app.</p>
+<p>Press <kbd>⇧⌘Y</kbd> or click <b>AuthPass</b> in a login field.
+  Then pick a sample account in the app.</p>
 <form method="post">
   <label>Username<input autocomplete="username"></label>
   <label>Password<input type="password" autocomplete="current-password"></label>
@@ -18,6 +19,7 @@
 </form>
 <p id="status">Local demo only. No data will be submitted.</p>
 <a href="/">Both fields</a><a href="/username">Username only</a><a href="/password">Password only</a>
+<a href="/dynamic">Dynamic sign-in</a>
 <script>
   const form = document.querySelector('form');
   if (location.pathname === '/username') {
@@ -25,6 +27,16 @@
     form.removeAttribute('method');
   }
   if (location.pathname === '/password') form.firstElementChild.remove();
+  if (location.pathname === '/dynamic') {
+    const user = form.querySelector('input');
+    user.removeAttribute('autocomplete');
+    user.name = 'user_login';
+    const status = document.querySelector('#status');
+    let seconds = 0;
+    setInterval(() => {
+      status.textContent = 'Local demo · ' + ++seconds + 's · Nothing is submitted.';
+    }, 1000);
+  }
   let submissions = 0;
   let inputs = 0;
   let changes = 0;

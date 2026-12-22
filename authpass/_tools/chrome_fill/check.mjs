@@ -30,6 +30,10 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   const site = evaluate(page);
   await until('worker initialization', () => worker('typeof start === "function"'));
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
+  assert(await worker(`chrome.commands.getAll().then(commands =>
+    commands.some(c => c.name === '_execute_action' && c.shortcut === '⇧⌘Y'))`),
+    'Missing Chrome action shortcut');
+  console.log('Chrome registered the action shortcut');
   await checkPairing(site, page, worker, driver, screen, until);
   await checkBridge(worker, driver, screen, until);
 
@@ -139,6 +143,62 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     ' && form.elements[0].value === "personal@example.com" && form.elements[1].value === "demo-personal"'));
   console.log('Filled from username button, ignored scripted click');
 
+  await visit('/dynamic');
+  await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+  await click(firstInput);
+  await until('inferred username button', () => site('Boolean(' + icon + ')'));
+  await click(icon);
+  await prompt();
+  await site(`window.beforeUpdate = document.querySelector('#status').textContent;
+    form.classList.add('active');
+    form.appendChild(document.createElement('span')).textContent = 'Help';
+    const search = document.body.appendChild(document.createElement('input'));
+    search.type = 'search';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    true`);
+  await until('unrelated live update', () =>
+    site('document.querySelector("#status").textContent !== window.beforeUpdate'));
+  await untouched();
+  driver.write('personal@example.com\n');
+  await finished();
+  assert(await site('inputs === 2 && changes === 2 && !search.value && ' +
+    'form.elements[0].value === "personal@example.com" && form.elements[1].value === "demo-personal"'));
+  console.log('Kept the original form through unrelated live updates');
+
+  for (const edit of [
+    'user.type = "email"',
+    'user.id = "loginId"; user.autocomplete = "off"',
+    'user.name = "user[email]"',
+  ]) {
+    await begin('/', 'const user = form.elements[0]; user.removeAttribute("autocomplete"); ' + edit);
+    await prompt();
+    driver.write('work@example.com\n');
+    await finished();
+    assert(await site('inputs === 2 && changes === 2 && form.elements[0].value === "work@example.com"' +
+      ' && form.elements[1].value === "demo-work"'));
+  }
+  for (const edit of [
+    'user.name = "newsletter"',
+    'user.name = "login_code"',
+    'user.name = "user"; user.autocomplete = "given-name"',
+    'user.type = "email"; document.body.append(user)',
+  ]) {
+    await begin('/', 'const user = form.elements[0]; user.removeAttribute("autocomplete"); ' + edit);
+    await prompt();
+    driver.write('personal@example.com\n');
+    await finished();
+    assert(await site('inputs === 1 && changes === 1 && !user.value && ' +
+      'form.querySelector("[type=password]").value === "demo-personal"'));
+  }
+  await begin('/username', 'form.elements[0].removeAttribute("autocomplete"); form.elements[0].name = "login"');
+  await empty();
+  await begin('/dynamic', 'form.appendChild(document.createElement("input")).type = "email"');
+  await empty();
+  await begin('/dynamic', 'form.elements[0].value = "existing"');
+  await finished();
+  assert(await site('form.elements[0].value === "existing" && !form.elements[1].value && inputs === 0'));
+  console.log('Limited inferred usernames to a single matching field beside a password');
+
   await begin('/');
   await prompt();
   driver.write('simulate expire\nsimulate deny\npersonal@example.com\n');
@@ -245,10 +305,27 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   }
   console.log('Rejected unsafe and ambiguous forms');
 
+  // Property assignment need not queue a mutation or an input event.
+  await begin('/', 'form.elements[0].removeAttribute("autocomplete"); form.elements[0].name = "login"');
+  await prompt();
+  await site('form.elements[0].value = "existing"; true');
+  driver.write('personal@example.com\n');
+  await finished();
+  assert(await site('form.elements[0].value === "existing" && !form.elements[1].value && inputs === 0'));
+
   for (const edit of [
     'form.replaceWith(form.cloneNode(true))',
     'form.querySelector("input").replaceWith(document.createElement("input"))',
     'form.method = "get"; form.method = "post"',
+    'form.elements[0].type = "hidden"; form.elements[0].type = "text"',
+    'form.elements[1].disabled = true',
+    'form.elements[1].dispatchEvent(new Event("input", { bubbles: false }))',
+    'form.elements[1].style.display = "none"',
+    'form.appendChild(document.createElement("input")).type = "password"',
+    'form.elements[2].formAction = "/other"',
+    'const base = document.createElement("base"); base.href = "/moved/"; document.head.append(base); base.remove()',
+    'form.insertBefore(form.firstElementChild, form.lastElementChild)',
+    'const wrapper = form.parentNode; form.remove(); wrapper.append(form)',
     'form.querySelector("button").replaceWith(document.createElement("button"))',
   ]) {
     await begin('/');
