@@ -31,6 +31,11 @@ class _Events extends Fake implements AnalyticsEvents {
 class _Analytics extends Fake implements Analytics {
   @override
   final AnalyticsEvents events = _Events();
+
+  final outcomes = <AutofillOutcome>[];
+
+  @override
+  void trackAutofillOutcome(AutofillOutcome outcome) => outcomes.add(outcome);
 }
 
 class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
@@ -46,6 +51,7 @@ void main() {
   const service = MethodChannel('codeux.design/autofill_service');
   const site = {'scheme': 'https', 'domain': 'login.example.com'};
   final sent = <MethodCall>[];
+  late _Analytics analytics;
   late KdbxFile file;
 
   void request({
@@ -68,6 +74,7 @@ void main() {
   setUp(() {
     file = TestUtil().createFile();
     sent.clear();
+    analytics = _Analytics();
     messenger.setMockMethodCallHandler(service, (call) async {
       expect(call.method, 'resultWithDataset');
       sent.add(call);
@@ -458,7 +465,7 @@ void main() {
           Provider<KdbxBloc>.value(value: bloc),
           Provider.value(value: data),
           ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),
-          Provider<Analytics>.value(value: _Analytics()),
+          Provider<Analytics>.value(value: analytics),
           Provider.value(value: CommonFields(AppLocalizationsEn())),
           Provider.value(value: KeyboardShortcutEvents()),
         ],
@@ -568,6 +575,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Share once'));
       await tester.pumpAndSettle();
+      expect(analytics.outcomes, [
+        AutofillOutcome.cancelled,
+        AutofillOutcome.submitted,
+      ]);
       expect(sent.single.arguments, {
         'label': 'Account',
         'username': 'synthetic',
@@ -593,6 +604,17 @@ void main() {
     await tester.tap(find.byType(PasswordEntryTile));
     await tester.pumpAndSettle();
     expect(sent.single.arguments, containsPair('label', 'Account'));
+    expect(analytics.outcomes, [AutofillOutcome.submitted]);
+  });
+
+  testWidgets('a declined dataset is not a submission', (tester) async {
+    request();
+    messenger.setMockMethodCallHandler(service, (call) async => false);
+    add('Account', 'https://login.example.com');
+    await picker(tester);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(analytics.outcomes, [AutofillOutcome.unavailable]);
   });
 
   testWidgets(
@@ -722,6 +744,7 @@ void main() {
     await tester.tap(find.text('Share once'));
     await tester.pumpAndSettle();
     expect(sent, isEmpty);
+    expect(analytics.outcomes, [AutofillOutcome.unavailable]);
   });
 
   testWidgets(

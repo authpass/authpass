@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AuthPass for Chrome</title>
+  <link rel="icon" href="icon32.png">
+  <link rel="stylesheet" href="pair.css">
+</head>
+<body>
+  <header>
+    <img src="icon48.png" width="40" height="40" alt="">
+    AuthPass <span>Preview</span>
+    <small id="version"></small>
+  </header>
+  <main>
+    <section aria-labelledby="heading">
+      <div class="content">
+        <div aria-live="polite">
+          <div class="label" id="state">Connection</div>
+          <h1 id="heading">Checking AuthPass…</h1>
+          <output aria-label="Pairing code"></output>
+          <p id="status"></p>
+        </div>
+        <div class="actions">
+          <button id="pair" hidden disabled>Compare codes</button>
+          <a hidden>Open sample sign-in <span aria-hidden="true">→</span></a>
+          <button id="retry" disabled>Check connection</button>
+        </div>
+      </div>
+      <div class="art" aria-hidden="true">
+        <div class="window">
+          <i></i><i></i><i></i>
+          <div class="input"></div>
+          <div class="input password">••••••••</div>
+          <div class="submit"></div>
+        </div>
+        <div class="key"><img src="icon128.png" width="100" height="100" alt=""></div>
+        <svg viewBox="0 0 42 46" fill="currentColor">
+          <path d="M17 0Q18 17 34 18Q18 19 17 36Q16 19 0 18Q16 17 17 0M35 30Q35 37 42 38Q35 39 35 46Q34 39 28 38Q34 37 35 30"/>
+        </svg>
+      </div>
+    </section>
+    <aside aria-labelledby="instructions">
+      <h2 id="instructions">Try autofill with sample accounts</h2>
+      <p>This preview works only on the local sign-in page. It can’t open your personal databases.</p>
+      <ol>
+        <li><b>Open the sample page</b>Once connected, open the sign-in page from here.</li>
+        <li><b>Request a login</b>Click AuthPass in an empty field or <span id="shortcut">use the toolbar button</span>.</li>
+        <li><b>Choose an account</b>Check the site in the Mac app and choose a login. The form stays on screen.</li>
+      </ol>
+    </aside>
+  </main>
+  <footer>
+    <details>
+      <summary>Connection help</summary>
+      <p>Use Chrome in the dedicated preview profile on an Apple Silicon Mac with macOS 15 or later.
+        Start the local sample site and open AuthPass Chrome Demo. Choose <b>Register helper</b> and select
+        <code>demo-profile/NativeMessagingHosts</code>. Return here and select <b>Check connection</b>.</p>
+      <p>Moved the app? Register the helper again. To start over, choose <b>Disconnect Chrome</b> in the app,
+        then <b>Pair Chrome</b>. Disconnect before removing the extension.</p>
+    </details>
+    <details>
+      <summary>Privacy</summary>
+      <p>AuthPass keeps pairing keys in this Chrome profile. The extension checks the active sign-in page
+        and sends its origin and the requested fields to the Mac app. Only the login details you approve
+        go into the form. The extension never submits the form or sends data to an analytics service.</p>
+    </details>
+  </footer>
+  <script src="site.js"></script>
+  <script src="profile.js"></script>
+  <script src="pair.js"></script>
+</body>
+</html>
