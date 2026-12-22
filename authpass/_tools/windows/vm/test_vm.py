@@ -149,7 +149,8 @@ class VmTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             desktop.prepare(self.args, "GUI123")
         self.args.reuse_build = "GUI" + "b" * 16
-        dispatch = desktop.prepare(self.args, "GUI123")
+        dispatch, source = desktop.prepare(self.args, "GUI123")
+        self.assertEqual(source, {"revision": self.args.revision, "reuse_build": self.args.reuse_build})
         data = re.search(r"FromBase64String\('(.+?)'\)", dispatch)[1]
         code = gzip.decompress(base64.b64decode(data)).decode()
         self.assertIn("rev-parse HEAD", code)
@@ -162,7 +163,8 @@ class VmTests(unittest.TestCase):
     def test_only_interactive_limited_task_runs_payload(self):
         self.args.revision = "f" * 40
         self.args.patch = self.path
-        dispatch = desktop.prepare(self.args, "GUI123")
+        dispatch, source = desktop.prepare(self.args, "GUI123")
+        self.assertEqual(source["patch_sha256"], hashlib.sha256(self.path.read_bytes()).hexdigest())
         self.assertIn("-LogonType Interactive -RunLevel Limited", dispatch)
         self.assertNotIn("git.exe", dispatch)
         data = re.search(r"FromBase64String\('(.+?)'\)", dispatch)[1]
@@ -186,6 +188,38 @@ class VmTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             desktop.download(send, self.root / "broken.png", len(content), "0" * 64)
         self.assertFalse((self.root / "broken.png").exists())
+
+    @patch.object(desktop.time, "sleep")
+    def test_pass_requires_verified_evidence(self, _sleep):
+        png = b"\x89PNG\r\n\x1a\n"
+        valid = {"run.log": b"log", "onboarding.png": png, "selection.png": png, "chrome.png": png}
+        for case, artifacts, error in [
+            ("reserved", {"Result.json": b"{}"}, "Invalid artifact name"),
+            ("missing-log", {"chrome.png": png}, "Missing run.log"),
+            ("broken", {**valid, "chrome.png": b"broken"}, "Invalid screenshot"),
+            ("valid", valid, None),
+        ]:
+            with self.subTest(case=case):
+                self.args.output = self.root / case
+                result = self.args.output / "result.json"
+                files = sorted(artifacts.items(), key=lambda pair: len(pair[1]))
+                manifest = [dict(name=name, size=len(data), sha=hashlib.sha256(data).hexdigest())
+                            for name, data in files]
+                replies = iter(["dispatched", "Running: PASS", "PASS", json.dumps(manifest)] +
+                               [base64.b64encode(data).decode() for _, data in files])
+
+                def command(script):
+                    if "Get-ScheduledTask -TaskName" in script:
+                        self.assertIn("'Running: ' +", script)
+                    return next(replies)
+
+                if error:
+                    with self.assertRaisesRegex(ValueError, error):
+                        desktop.test(self.args, command)
+                    self.assertFalse(result.exists())
+                else:
+                    desktop.test(self.args, command)
+                    self.assertEqual(json.loads(result.read_text())["status"], "PASS")
 
     @patch.object(desktop.time, "sleep")
     def test_failure_retains_run_log(self, _sleep):

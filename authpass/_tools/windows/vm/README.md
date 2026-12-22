@@ -108,6 +108,10 @@ state="$run.json"
 "$tools/windows-vm-destroy.sh" --state "$state"
 ```
 
+Keep the original job's `result.json` with any replays. A replay records the
+original job ID in `reuse_build`. The original result records `patch_sha256`
+when a patch was supplied. The revision alone identifies only the base commit.
+
 Always destroy after the last test, including after errors. Keep the state
 file until deletion is confirmed. If the one-command run was interrupted,
 retry `windows-vm-destroy.sh --state "$run/stack.json"`. The scripts check the

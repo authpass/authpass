@@ -66,7 +66,13 @@ def prepare(args, job):
     data = base64.b64encode(gzip.compress(code.encode("utf-8"))).decode()
     if len(data) > 55000:
         raise ValueError("Patch/scenario too large for this SSM runner. Use a public commit.")
-    return (HERE / "dispatch.ps1").read_text().replace("@JOB@", job).replace("@DATA@", data)
+    dispatch = (HERE / "dispatch.ps1").read_text().replace("@JOB@", job).replace("@DATA@", data)
+    source = {"revision": args.revision}
+    if previous:
+        source["reuse_build"] = previous
+    elif patch:
+        source["patch_sha256"] = hashlib.sha256(patch).hexdigest()
+    return dispatch, source
 
 
 def download(send, path, size, digest):
@@ -90,7 +96,7 @@ $b = [IO.File]::ReadAllBytes("$out\{path.name}")
 
 def test(args, command):
     job = "GUI" + secrets.token_hex(8)
-    script = prepare(args, job)
+    script, source = prepare(args, job)
     args.output.mkdir(parents=True, exist_ok=False)
     print(job, args.revision or "portable 2385", args.output)
     print(command(script))
@@ -105,7 +111,7 @@ $out = 'C:\Users\AuthPassTest\AppData\Local\{job}\out'
         status = command(preamble + fr"""
 $task = Get-ScheduledTask -TaskName '{job}'
 if ($task.State -eq 'Running' -or $task.State -eq 'Queued') {{
-    if (Test-Path "$out\phase") {{ Get-Content "$out\phase" }} else {{ 'Starting' }}
+    if (Test-Path "$out\phase") {{ 'Running: ' + (Get-Content "$out\phase" -Raw) }} else {{ 'Starting' }}
 }} elseif (Test-Path "$out\status") {{ Get-Content "$out\status" }}
 else {{ "ERROR: task exited without evidence, result=$((Get-ScheduledTaskInfo '{job}').LastTaskResult)" }}
 """)
@@ -127,17 +133,21 @@ ConvertTo-Json -Compress -InputObject $files
         raise ValueError("Missing or excessive artifacts")
     for item in sorted(files, key=lambda f: f["size"]):
         name = item["name"]
-        if Path(name).name != name:
+        if Path(name).name != name or name.lower() == "result.json":
             raise ValueError("Invalid artifact name")
         download(lambda s: command(preamble + s), args.output / name, item["size"], item["sha"])
         print(name, item["size"], item["sha"])
+    # Only publish a passing result after verifying all required evidence.
+    if status == "PASS":
+        if not (args.output / "run.log").is_file():
+            raise ValueError("Missing run.log")
+        expected = [] if args.scenario else ["onboarding.png", "selection.png"]
+        if args.chrome:
+            expected.append("chrome.png")
+        for name in expected:
+            if not (args.output / name).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError(f"Invalid screenshot: {name}")
     (args.output / "result.json").write_text(json.dumps(
-        dict(status=status, job=job, revision=args.revision, files=files), indent=2))
+        dict(status=status, job=job, files=files, **source), indent=2))
     if status != "PASS":
         raise RuntimeError(f"GUI test failed. See {args.output}/run.log")
-    expected = [] if args.scenario else ["onboarding.png", "selection.png"]
-    if args.chrome:
-        expected.append("chrome.png")
-    for name in expected:
-        if not (args.output / name).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
-            raise ValueError(f"Invalid screenshot: {name}")
