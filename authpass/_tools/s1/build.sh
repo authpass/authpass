@@ -13,6 +13,7 @@ package=$PWD
 entry=main.dart
 helper=bridge.dart
 sources=(Group.m Peer.m)
+launcher=(-framework Security Bridge.m Group.m Peer.m)
 case ${2:-} in
   --fresh-direct) bundle+=.direct; group+=.direct ;;
   --fresh-store) bundle+=.store; group+=.store ;;
@@ -56,6 +57,8 @@ if [[ ${2:-} == --chooser ]]; then
   # executables before signing, independent of the run-specific page ID.
   origin=$(node ../chrome_fill/extension_key.mjs "$contents/Resources/extension.der")
 else
+  # Only the standalone ping fixture allows direct launches.
+  launcher+=(-DS1_PING_ONLY)
   mkdir -p "$out/S1 Chrome/NativeMessagingHosts"
   flutter pub get --offline
 fi
@@ -75,7 +78,7 @@ cp "$sdk/bin/dartaotruntime" "$runtime"
 mkdir -p "$host/Contents/Resources"
 cp "$sdk/LICENSE" "$host/Contents/Resources/Dart-LICENSE"
 flags=(-target "$target" -O2 -fobjc-arc -framework Foundation "-DS1_GROUP=\"$group\"")
-clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" Bridge.m Group.m -o "$bridge"
+clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" "-DS1_RUNNER=\"$bundle\"" "${launcher[@]}" -o "$bridge"
 clang "${flags[@]}" -dynamiclib \
   -framework Security "${sources[@]}" -o "$lib/group.dylib"
 swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \

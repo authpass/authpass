@@ -10,9 +10,9 @@ switching problem and remaining distribution checks.
 This is a stand-alone build of AuthPass's macOS AppDelegate, MainFlutterWindow
 and MainMenu with a test-only Flutter entry point and installer in place of
 plugin registration. No production target imports it. It has no vault, keys,
-network listener or pairing. The Runner checks the identity of its helper.
-Anyone able to launch the genuine helper can still supply the extension
-origin. Never send secrets over this protocol.
+network listener or pairing. The Runner and launcher check each other's
+identity. The ping fixture permits direct launches with the extension
+origin for testing. Never send secrets over this protocol.
 
 ## Socket peer check
 
@@ -24,24 +24,25 @@ and passes it to Security.framework as
 [`kSecGuestAttributeAudit`](https://developer.apple.com/documentation/security/ksecguestattributeaudit).
 It checks the Apple signing anchor, team, launcher identifier and bundle
 location. Only then does it send a zero byte allowing the launcher to
-continue. The launcher passes the connected descriptor through `exec`.
+continue. The launcher reads the Runner's audit token from that same socket
+and requires the Apple anchor, team, build's Runner identifier and enclosing
+app path. It uses `kSecGuestAttributeDynamicCode` to look up running code
+from inside the nested sandbox. Only a verified connection passes through `exec`.
 After the AOT program writes its ping, the Runner repeats the check for
 the runtime identifier and executable location before replying.
 
 The signed tests cover an unrelated same-team group member, a copy of the
-genuine helper outside the app, and two otherwise valid nested helpers
-with changed launcher or runtime identifiers. A failure to look up a peer
-also closes the connection. In the two identifier tests the Runner must
-specifically report a failed signature requirement. A failed connection
-alone cannot pass them.
+genuine helper outside the app, and otherwise valid bundles with changed
+launcher, runtime or Runner signing identifiers. In the last case the
+substitute Runner still acknowledges the genuine launcher. Each identifier
+test requires a signature rejection from the checking side. A failed
+connection alone cannot pass them.
 
-This proves only the Runner's side of the S1 ping. It does not authenticate
-the server to the helper, verify Chrome as parent (P24), authenticate a
-browser profile, or bind a fill request to its initiating document. The
-ping fixture still carries only a one-byte ping and reply after the
-handshake. The [synthetic chooser](../chrome_fill/README.md) uses the
-same signed launcher and peer checks with a separate App Group, extension
-ID, entry point and framed messages.
+The ping fixture carries only a one-byte ping and reply after the handshake.
+The [synthetic chooser](../chrome_fill/README.md) uses the same socket checks
+with a separate App Group, extension ID, entry point and framed messages.
+Only the chooser requires a Google-signed Chrome parent (P24). Neither
+fixture authenticates a browser profile.
 
 ## Support decision
 

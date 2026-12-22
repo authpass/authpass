@@ -52,6 +52,7 @@ def probe(host, expected, message=frame("ping")):
     if reply.stdout != frame(expected):
         raise RuntimeError(f"Expected {expected} from {host.name}")
     print(host.name, expected, flush=True)
+    return reply.stderr
 
 
 def sign(path, plist, *args):
@@ -104,6 +105,14 @@ def check(out, work):
 
     with running(moved, log):
         probe(moved / HOST, "pong")
+    # Keep the bundle ID (which the Runner uses to check the launcher)
+    # and nested code intact. The genuine launcher must reject this Runner
+    # despite its correct path, team, App Group and acknowledgement.
+    sign(moved, out / "app.plist", "-i", "design.codeux.authpass.s1.other-runner")
+    with running(moved, log):
+        errors = probe(moved / HOST, "unavailable")
+        if b"S1 rejected Runner peer signature" not in errors or "pong" in log.read_text():
+            raise RuntimeError("Expected a Runner signature rejection in the launcher")
     # Keep both the launcher identity and bundle path valid. Change only
     # the runtime identifier, signing the disposable copy inside out.
     sign(moved / HOST / "Contents/MacOS/dartaotruntime", out / "runtime.plist",
