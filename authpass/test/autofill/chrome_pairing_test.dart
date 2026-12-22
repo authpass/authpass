@@ -260,6 +260,7 @@ void main() {
       stored = {
         'app': 'session',
         'scope': 'personal,work',
+        'files': files.identity(Database.values.toSet()),
         'configured': 'false',
         'frequency': 'never',
       };
@@ -331,6 +332,7 @@ void main() {
       stored = {
         'app': 'session',
         'scope': 'personal,work',
+        'files': files.identity(Database.values.toSet()),
         'configured': 'true',
         'frequency': 'every',
       };
@@ -373,6 +375,7 @@ void main() {
       stored = {
         'app': 'session',
         'scope': 'personal,work',
+        'files': files.identity(Database.values.toSet()),
         'configured': 'true',
         'frequency': 'every',
       };
@@ -403,6 +406,20 @@ void main() {
       expect(demo.databases, isEmpty);
     },
   );
+
+  test('a rebuilt app cannot inherit a grant for different samples', () async {
+    await pair(Database.work);
+    demo.dispose();
+    final changed = SampleFiles(directory, {
+      ...files.pins,
+      Database.work: 'new',
+    });
+    demo = Demo('again', origin, changed, configured: true);
+    await demo.restore();
+    expect(demo.storageError, isTrue);
+    expect(demo.profile, isNull);
+    expect(demo.databases, isEmpty);
+  });
 
   test('a lock during decryption invalidates the opening session', () async {
     final profile = await pair(Database.personal);
