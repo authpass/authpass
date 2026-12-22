@@ -17,7 +17,7 @@ assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--smoke-rest
 const smoke = Boolean(mode);
 const windows = process.platform === 'win32';
 const headed = windows || !smoke || mode === '--smoke-headed';
-const contents = windows ? resolve(build) : resolve(build, 'AuthPass Chrome Demo.app/Contents');
+const contents = windows ? resolve(build) : resolve(build, 'AuthPass.app/Contents');
 if (!windows) {
   const bundle = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw',
     join(contents, 'Info.plist')], { encoding: 'utf8' }).trim();
@@ -62,10 +62,12 @@ async function launchRunner(reset) {
   const ready = Promise.withResolvers();
   lines.on('line', line => {
     if (/^Windows Hello availability: (-1|0|1)$/.test(line) ||
+        line === 'Verified Windows registration, removal and repair' ||
         line === 'Opened both samples in AuthPass') console.log(line);
     if (line === 'ready') ready.resolve(true);
     if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated',
-      'presence', 'locked', 'requested', 'reopened', 'every', 'reset'].includes(line)) screen = line;
+      'presence', 'locked', 'requested', 'reopened', 'every', 'reset',
+      'enable-fixture', 'disable-fixture'].includes(line)) screen = line;
   });
   assert(await Promise.race([ready.promise, once(app, 'exit').then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), windows ? 45000 : 12000).unref())]), 'Demo did not start');
@@ -88,8 +90,7 @@ async function visitSample(args) {
     ...args, 'chrome://extensions/',
   ], { stdio: 'ignore' });
   console.log('Load unpacked from ' + extension);
-  console.log(windows ? 'Open the installed AuthPass Chrome Demo.' :
-    'Open the demo app separately and register its helper.');
+  console.log('Open the AuthPass beta and register the helper under Preferences → Chrome autofill.');
   const stop = () => child.kill();
   process.once('SIGINT', stop);
   try {
@@ -122,7 +123,8 @@ try {
   // maps the sample host and port to the ephemeral loopback listener.
   const origin = 'https://login.example.com:8443';
   const args = [
-    '--host-resolver-rules=MAP login.example.com:8443 127.0.0.1:' + port,
+    '--host-resolver-rules=MAP login.example.com:8443 127.0.0.1:' + port +
+      (smoke ? ', MAP login.example.com:8444 127.0.0.1:' + port : ''),
     '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
   ];
   if (smoke) {
@@ -150,7 +152,7 @@ async function automate(origin, args) {
       windows ? join(contents, 'app.authpass.demo.json') :
         join(root, 'demo-profile/NativeMessagingHosts/app.authpass.demo.json'), 'utf8'));
     assert.deepEqual(registration.allowed_origins, ['chrome-extension://' + id + '/']);
-    if (windows) assert.equal(registration.path, host);
+    if (windows) assert.equal(resolve(contents, registration.path), host);
   }
   await launchRunner(first);
   await checkDirectLaunch(host, id, () => screen);

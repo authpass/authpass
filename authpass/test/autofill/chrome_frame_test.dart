@@ -1,8 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:authpass/browser/frame.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import '../../_tools/chrome_fill/frame.dart';
 
 void main() {
   group('Chrome native message framing', () {

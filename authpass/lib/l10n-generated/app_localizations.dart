@@ -136,6 +136,60 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// Session-only opt-in for the paired Chrome profile
+  ///
+  /// In en, this message translates to:
+  /// **'Allow other HTTPS sites until AuthPass quits'**
+  String get chromeOtherSites;
+
+  /// Explains on-demand access on other sites in the private beta
+  ///
+  /// In en, this message translates to:
+  /// **'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.'**
+  String get chromeOtherSitesInfo;
+
+  /// Error when updating the local Chrome native host
+  ///
+  /// In en, this message translates to:
+  /// **'Could not register the helper. Check the installation and remove any previous registration from its original app.'**
+  String get chromeRegistrationFailed;
+
+  /// Windows native host registration instructions
+  ///
+  /// In en, this message translates to:
+  /// **'Install the extension in your test profile. Register the helper for this Windows user, then pair Chrome.'**
+  String get chromeWindowsHelper;
+
+  /// macOS native host folder picker instructions
+  ///
+  /// In en, this message translates to:
+  /// **'Install the extension in your test profile. Register the helper in demo-profile/NativeMessagingHosts, then pair Chrome.'**
+  String get chromeMacHelper;
+
+  /// Desktop preference that opens Chrome autofill settings
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome autofill'**
+  String get chromeAutofill;
+
+  /// Explanation under the Chrome autofill preference
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Chrome and choose which open databases it can use.'**
+  String get chromeManage;
+
+  /// Displayed when the local Chrome bridge cannot start or stops
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome access is unavailable. Save your changes and restart AuthPass.'**
+  String get chromeUnavailable;
+
+  /// Switch back from Chrome settings to the open AuthPass workspace
+  ///
+  /// In en, this message translates to:
+  /// **'Back to AuthPass'**
+  String get chromeBack;
+
   /// Preference for sending app statistics to AuthPass
   ///
   /// In en, this message translates to:

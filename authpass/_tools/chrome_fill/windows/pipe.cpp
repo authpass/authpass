@@ -1,5 +1,4 @@
-// Two targets for the synthetic Windows demo. Only Chrome launches the EXE.
-// The DLL runs inside the Flutter demo and never opens a browser or database.
+// Only Chrome launches the EXE. The DLL runs in AuthPass.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <tlhelp32.h>
@@ -49,6 +48,44 @@ bool writeAll(HANDLE pipe, const void* bytes, DWORD size) {
 // Keep one pending listener. Nonblocking calls let the Flutter isolate
 // observe disconnects during approval without blocking the window thread.
 #define API extern "C" __declspec(dllexport)
+// Only the current user's default value belongs to us. Never replace a
+// different installation or delete its settings, even during removal.
+API int registerHost(int remove) {
+  constexpr auto path = LR"(Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo)";
+  const auto file = sibling(L"app.authpass.demo.json");
+  if (file.empty() || (!remove &&
+      (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES ||
+       GetFileAttributesW(sibling(L"authpass-bridge.exe").c_str()) == INVALID_FILE_ATTRIBUTES))) {
+    return 0;
+  }
+  HKEY key{};
+  DWORD disposition{};
+  constexpr REGSAM access = KEY_QUERY_VALUE | KEY_SET_VALUE;
+  if (remove) {
+    auto status = RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, access, &key);
+    if (status == ERROR_FILE_NOT_FOUND) return 1;
+    if (status != ERROR_SUCCESS) return 0;
+  } else if (RegCreateKeyExW(HKEY_CURRENT_USER, path, 0, nullptr, 0, access,
+                             nullptr, &key, &disposition) != ERROR_SUCCESS) {
+    return 0;
+  }
+  wchar_t previous[MAX_PATH]{};
+  DWORD size = sizeof(previous);
+  const auto status = RegGetValueW(key, nullptr, nullptr, RRF_RT_REG_SZ,
+                                   nullptr, previous, &size);
+  bool ok = false;
+  if (status == ERROR_FILE_NOT_FOUND) {
+    ok = remove || RegSetValueExW(key, nullptr, 0, REG_SZ,
+        reinterpret_cast<const BYTE*>(file.c_str()),
+        static_cast<DWORD>((file.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+  } else if (status == ERROR_SUCCESS && size == (file.size() + 1) * sizeof(wchar_t)
+             && file == previous) {
+    ok = !remove || RegDeleteValueW(key, L"") == ERROR_SUCCESS;
+  }
+  RegCloseKey(key);
+  return ok ? 1 : 0;
+}
+
 API HANDLE listenPipe(int first) {
   HANDLE pipe = CreateNamedPipeW(kPipe,
       PIPE_ACCESS_DUPLEX | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),

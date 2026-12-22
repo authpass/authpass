@@ -248,6 +248,28 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     }
   }
 
+  // Same loopback fixture on another origin. There are no matching logins
+  // on this port. Neither the inline button nor an unapproved fill may run.
+  const alternate = 'https://login.example.com:8444/';
+  await page('Page.navigate', { url: alternate });
+  await until('second fixture port', () => site('location.href === ' + JSON.stringify(alternate) +
+    ' && document.readyState === "complete" && typeof submissions === "number"'));
+  await click('document.querySelector("input")');
+  assert(await site('!' + icon));
+  const toolbar = 'chrome.tabs.query({active:true}).then(([tab]) => start(tab))';
+  await worker(toolbar);
+  await empty();
+  assert.equal(screen(), 'idle');
+  driver.write('enable-fixture\n');
+  await until('site opt-in', () => screen() === 'enable-fixture');
+  await worker(toolbar);
+  await prompt();
+  driver.write('cancel\n');
+  await empty();
+  driver.write('disable-fixture\n');
+  await until('site opt-out', () => screen() === 'disable-fixture');
+  console.log('Verified opt-in, toolbar injection and cancellation on a second sample origin');
+
   const firstInput = 'document.querySelector("input")';
   await visit('/username');
   await click(firstInput);

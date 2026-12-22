@@ -18,8 +18,10 @@ ln -s "$PWD/_tools" "$stage/authpass/_tools"
 cd "$stage/authpass"
 flutter pub get --offline --enforce-lockfile
 conditions=AUTHPASS_CHROME_PREVIEW
+simulate=false
 if [[ $mode == --chooser-smoke ]]; then
   conditions+=" P24_SMOKE"
+  simulate=true
 fi
 ruby -rxcodeproj - "$bundle" "$conditions" <<'RUBY'
 project = Xcodeproj::Project.open('macos/Runner.xcodeproj')
@@ -38,15 +40,16 @@ RUBY
 plutil -remove CFBundleURLTypes macos/Runner/Info.plist
 plutil -remove GIDClientID macos/Runner/Info.plist
 flutter build macos --release --no-pub --config-only \
-  --dart-define="$(printf %s "$pins" | base64 -D)" -t _tools/chrome_fill/main.dart
+  --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST="$simulate" \
+  --dart-define="$(printf %s "$pins" | base64 -D)" -t lib/env/development.dart
 cd macos
 pod install --deployment
 xcodebuild -quiet -workspace Runner.xcworkspace -scheme Runner -configuration Release \
   -derivedDataPath "$stage/build" -destination 'platform=macOS,arch=arm64' \
   ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
-ditto "$stage/build/Build/Products/Release/AuthPass.app" "$out/AuthPass Chrome Demo.app"
+ditto "$stage/build/Build/Products/Release/AuthPass.app" "$out/AuthPass.app"
 if [[ $mode == --chooser ]]; then
   # Never ask people to open an editable file inside a signed app bundle.
   mkdir "$out/samples"
-  cp -c "$out/AuthPass Chrome Demo.app/Contents/Resources/"{personal,work}.kdbx "$out/samples/"
+  cp -c "$out/AuthPass.app/Contents/Resources/"{personal,work}.kdbx "$out/samples/"
 fi

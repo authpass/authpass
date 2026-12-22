@@ -11,6 +11,39 @@ class AppLocalizationsLt extends AppLocalizations {
   AppLocalizationsLt([String locale = 'lt']) : super(locale);
 
   @override
+  String get chromeOtherSites => 'Allow other HTTPS sites until AuthPass quits';
+
+  @override
+  String get chromeOtherSitesInfo =>
+      'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.';
+
+  @override
+  String get chromeRegistrationFailed =>
+      'Could not register the helper. Check the installation and remove any previous registration from its original app.';
+
+  @override
+  String get chromeWindowsHelper =>
+      'Install the extension in your test profile. Register the helper for this Windows user, then pair Chrome.';
+
+  @override
+  String get chromeMacHelper =>
+      'Install the extension in your test profile. Register the helper in demo-profile/NativeMessagingHosts, then pair Chrome.';
+
+  @override
+  String get chromeAutofill => 'Chrome autofill';
+
+  @override
+  String get chromeManage =>
+      'Connect Chrome and choose which open databases it can use.';
+
+  @override
+  String get chromeUnavailable =>
+      'Chrome access is unavailable. Save your changes and restart AuthPass.';
+
+  @override
+  String get chromeBack => 'Back to AuthPass';
+
+  @override
   String get shareUsageStatistics => 'Share usage statistics';
 
   @override

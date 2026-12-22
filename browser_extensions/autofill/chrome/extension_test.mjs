@@ -25,7 +25,7 @@ test('interactive builds pin the Store origin and isolate simulated authenticati
     assert.equal(manifest.key, key.toString('base64'));
     assert.equal(origin, 'chrome-extension://' + extensionId(key) + '/');
     assert.deepEqual(manifest.host_permissions, ['https://login.example.com/*']);
-    assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging']);
+    assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging', 'activeTab', 'scripting']);
     const files = await readdir(directory);
     assert.deepEqual(files.sort(), expected);
     return origin;
@@ -96,6 +96,50 @@ test('store archive is reproducible and contains only the preview client', async
   }
   assert(read('button.js').includes(read('icon32.png').toString('base64')));
   assert(read('site.js').includes("DEMO_ORIGIN = 'https://login.example.com:8443'"));
+});
+
+test('only a user action can inject into an eligible HTTPS document', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
+  const injections = [];
+  const event = { addListener() {} };
+  const url = 'https://login.example.com:8444/path?test=true';
+  const tab = { id: 8, active: true, url, status: 'complete' };
+  const chrome = {
+    action: { onClicked: event, setBadgeText: async () => {}, setTitle: async () => {} },
+    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event },
+    runtime: { onConnect: event, getManifest: () => ({ action: {} }) },
+    webNavigation: {
+      onBeforeNavigate: event,
+      getFrame: async () => ({ documentId: 'original', documentLifecycle: 'active', url }),
+    },
+    scripting: {
+      async executeScript(args) {
+        injections.push(args);
+        return [{ result: false }];
+      },
+    },
+  };
+  const { siteFor, start } = runInNewContext(source + '\n({siteFor, start})', {
+    chrome, URL, importScripts() {}, setTimeout, clearTimeout,
+  });
+  assert.equal(siteFor(tab), 'https://login.example.com:8444');
+  for (const change of [
+    { active: false }, { incognito: true }, { pendingUrl: url }, { status: 'loading' },
+    ...['http://example.com', 'https://user@example.com', 'https://127.0.0.1',
+      'https://localhost', 'https://xn--bad.com', 'chrome://extensions', 'data:text/plain,x']
+      .map(url => ({ url })),
+  ]) {
+    await start({ ...tab, ...change });
+  }
+  assert.equal(injections.length, 0);
+  await start(tab);
+  assert.equal(injections.length, 2);
+  for (const { target } of injections) {
+    assert.equal(target.tabId, tab.id);
+    assert.deepEqual([...target.documentIds], ['original']);
+  }
+  assert.deepEqual([...injections[0].files], ['fields.js']);
+  assert.equal(injections[1].args[0], url);
 });
 
 test('accept v1 discovery and fail closed on incompatible or malformed hosts', async () => {

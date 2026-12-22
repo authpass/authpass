@@ -14,6 +14,10 @@ typedef _Query = Int32 Function();
 typedef _Int = int Function();
 
 final startMonitor = library.lookupFunction<_Query, _Int>('startMonitor');
+final registerHost = library
+    .lookupFunction<Int32 Function(Int32), int Function(int)>(
+      'registerHost',
+    ); // NON-NLS
 final sessionEpoch = library.lookupFunction<_Query, _Int>('sessionEpoch');
 final notifyLock = library.lookupFunction<Void Function(), void Function()>(
   'notifyLock',
