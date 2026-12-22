@@ -49,9 +49,46 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
     let messenger = registry.registrar(forPlugin: "ChromeDemo").messenger
     let channel = FlutterMethodChannel(name: "authpass/chrome-demo", binaryMessenger: messenger)
     var session: Session?
+    let presence = Presence()
     channel.setMethodCallHandler { call, result in
         let args = call.arguments as? [String: String] ?? [:]
         switch call.method {
+#if P24_SMOKE
+        case "smoke":
+            result(true)
+            return
+        case "simulate":
+            if let action = call.arguments as? String {
+                if action == "expire" {
+                    presence.elapsed += 900_000
+                } else {
+                    presence.next = action
+                }
+            }
+            result(nil)
+            return
+#else
+        case "smoke":
+            result(false)
+            return
+#endif
+        case "configured":
+            result(presence.configured)
+            return
+        case "elapsed":
+            result(presence.elapsed)
+            return
+        case "authenticate":
+            guard let reason = call.arguments as? String, !reason.isEmpty else {
+                result(false)
+                return
+            }
+            presence.check(reason: reason) { result($0) }
+            return
+        case "cancelAuthentication":
+            presence.cancel()
+            result(nil)
+            return
         case "offer":
             session = try? Session(args)
             result(session.map { ["app": $0.app, "code": $0.code] })

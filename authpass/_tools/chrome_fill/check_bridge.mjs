@@ -63,6 +63,7 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   async function approve(databases) {
     driver.write(databases + '\napprove\n');
     await until('encrypted pairing acknowledgement', () => site('!link.hidden'));
+    assert.equal(screen(), 'presence', 'Missing pairing authentication');
     assert(await worker('profileStore().then(p => !p.signing.extractable && !p.replies.extractable)'));
   }
 
@@ -70,6 +71,12 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   driver.write('approve\nstop\nwait-for-reset\n');
   await until('pairing cancellation', () => screen() === 'idle');
   await until('cancelled extension', () => site('!button.disabled && link.hidden'));
+  await start();
+  driver.write('personal\nsimulate deny\napprove\nwait-for-reset\n');
+  await until('denied pairing', () => screen() === 'idle');
+  await until('no pairing after denial', () => site('!button.disabled && link.hidden'));
+  assert(await worker('profileStore().then(p => !p)'), 'Denied profile stored');
+  console.log('Authentication failure cancelled pairing.');
   // Simulate an IndexedDB failure after the person approves. The original
   // profile keys still cannot open a chooser without the storage receipt.
   await start();
@@ -89,6 +96,9 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   console.log('Blocked access after profile storage failed.');
   await start();
   await approve('personal');
+  // Tightening takes effect without a prompt, even inside the fresh window.
+  driver.write('every\nsimulate hold\n');
+  await until('every fill selected', () => screen() === 'simulated');
   await worker(`(async () => {
     globalThis.oldProfile = await profileStore();
     globalThis.scopedPort = chrome.runtime.connectNative('app.authpass.demo');
@@ -101,6 +111,8 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   await until('scoped chooser', () => screen() === 'prompt');
   driver.write('check-personal\n');
   await until('Personal only', () => screen() === 'scoped');
+  driver.write('personal@example.com\n');
+  await until('pending check before every fill', () => screen() === 'presence');
   driver.write('disconnect\nwait-for-reset\n');
   await until('revocation', () => screen() === 'idle');
   assert(await worker('scopedResult'), 'Revoked chooser replied');
@@ -110,6 +122,10 @@ export async function checkPairing(site, page, worker, driver, screen, until) {
   await until('fresh setup page', () => site('typeof button !== "undefined" && !button.hidden'));
   await start();
   await approve('personal\nwork');
+  driver.write('simulate deny\n');
+  await until('ready to deny setting change', () => screen() === 'simulated');
+  driver.write('never\n');
+  await until('fresh check to loosen policy', () => screen() === 'presence');
 }
 
 export async function checkBridge(worker, driver, screen, until) {
@@ -137,7 +153,7 @@ export async function checkBridge(worker, driver, screen, until) {
     }
     return true;
   })()`), 'Expected the native host to exit without replying to an invalid request');
-  assert.equal(screen(), 'matched', 'Unexpected chooser');
+  assert.equal(screen(), 'presence', 'Unexpected chooser');
   await worker(`(async () => {
     globalThis.recorded = await signedRequest(await profileStore(), 'both');
     globalThis.probe = chrome.runtime.connectNative('app.authpass.demo');

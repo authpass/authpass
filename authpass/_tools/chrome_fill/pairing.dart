@@ -2,11 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:uuid/uuid.dart';
 
-const demoChannel = MethodChannel('authpass/chrome-demo');
+import 'presence.dart';
 
 enum Database {
   personal('Personal'),
@@ -14,17 +13,23 @@ enum Database {
 
   const Database(this.label);
   final String label;
+
+  String get samplePassword => 'sample-$name';
 }
 
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
 class Profile {
-  Profile(this.run, this.origin);
+  Profile(this.run, this.origin, bool configured)
+    : presence = MacPresence(configured);
 
+  final MacPresence presence;
   final String run;
   final String origin;
   final _used = <String>{};
-  final confirmation = Completer<Set<Database>?>();
+  final _confirmation =
+      Completer<({Set<Database> scope, Frequency frequency})?>();
+  bool get confirmed => _confirmation.isCompleted;
   String? app;
   String? code;
   bool comparing = false;
@@ -33,6 +38,27 @@ class Profile {
   Set<Database> _selected = const {};
   Set<Database> _scope = const {};
   Set<Database> get scope => _scope;
+
+  bool canApprove(Set<Database> selected, Map<Database, String> passwords) =>
+      comparing &&
+      !confirmed &&
+      selected.isNotEmpty &&
+      (presence.configured ||
+          selected.every((db) => passwords[db] == db.samplePassword));
+
+  void approve(
+    Set<Database> selected,
+    Frequency frequency,
+    Map<Database, String> passwords,
+  ) {
+    if (!canApprove(selected, passwords)) {
+      return;
+    }
+    _confirmation.complete((
+      scope: Set.unmodifiable(selected),
+      frequency: frequency,
+    ));
+  }
 
   Future<String?> offer(Map<String, dynamic> data) async {
     if (app != null ||
@@ -121,12 +147,17 @@ class Request {
 }
 
 class Demo extends ChangeNotifier {
-  Demo(this.run, this.origin, Map<Database, KdbxFile> files)
-    : databases = Map.unmodifiable(files);
+  Demo(
+    this.run,
+    this.origin,
+    Map<Database, KdbxFile> files, {
+    required this.configured,
+  }) : databases = Map.unmodifiable(files);
 
   final String run;
   final String origin;
   final Map<Database, KdbxFile> databases;
+  final bool configured;
   Profile? profile;
   Timer? _timeout;
   Request? _pending;
@@ -142,7 +173,7 @@ class Demo extends ChangeNotifier {
     if (profile != null) {
       return;
     }
-    profile = Profile(run, origin);
+    profile = Profile(run, origin, configured);
     _timeout = Timer(const Duration(seconds: 90), forget);
     notifyListeners();
   }
@@ -153,14 +184,19 @@ class Demo extends ChangeNotifier {
     }
     attempt.comparing = true;
     notifyListeners();
-    final selected = await attempt.confirmation.future;
-    if (profile != attempt || selected == null || selected.isEmpty) {
+    final selected = await attempt._confirmation.future;
+    if (profile != attempt || selected == null) {
+      return null;
+    }
+    final databases = selected.scope.map((db) => db.label).join(' and ');
+    if (!await attempt.presence.pair(selected.frequency, databases) ||
+        profile != attempt) {
       return null;
     }
     // Keep the original deadline and no access until Chrome has decrypted
     // this challenge, stored its keys and signed the completion request.
     attempt._challenge = const Uuid().v4();
-    attempt._selected = Set.unmodifiable(selected);
+    attempt._selected = selected.scope;
     attempt.code = null;
     attempt.comparing = false;
     notifyListeners();
@@ -186,9 +222,10 @@ class Demo extends ChangeNotifier {
     _timeout?.cancel();
     final attempt = profile;
     profile = null;
+    attempt?.presence.revoke();
     attempt?._scope = const {};
-    if (attempt != null && !attempt.confirmation.isCompleted) {
-      attempt.confirmation.complete(null);
+    if (attempt != null && !attempt.confirmed) {
+      attempt._confirmation.complete(null);
     }
     _pending?.choose(null);
     _pending = null;
