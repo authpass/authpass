@@ -26,12 +26,14 @@ import 'package:authpass/main.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/utils/path_util.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
 import 'package:collection/collection.dart' show IterableExtension;
+import 'package:file/file.dart' show File;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
@@ -121,11 +123,14 @@ class AutofillRevocationException implements Exception {
 class QuickUnlockStorage {
   QuickUnlockStorage({
     bool autofillOnly = false,
+    @visibleForTesting PathUtil? androidCache,
     @visibleForTesting BiometricStorageFile? storageFile,
     required this.cloudStorageBloc,
     required this.env,
     required this.analytics,
-  }) : _autofillOnly = autofillOnly {
+  }) : _autofillOnly = autofillOnly,
+       _androidCache =
+           androidCache ?? (AuthPassPlatform.isAndroid ? PathUtils() : null) {
     if (storageFile != null) {
       _storageFileCached = Future.value(storageFile);
       _supported = true;
@@ -133,6 +138,7 @@ class QuickUnlockStorage {
   }
 
   final bool _autofillOnly;
+  final PathUtil? _androidCache;
   final CloudStorageBloc cloudStorageBloc;
   final Env env;
   final Analytics analytics;
@@ -162,12 +168,60 @@ class QuickUnlockStorage {
   Future<BiometricStorageFile> _storageFile() => _storageFileCached ??=
       BiometricStorage().getStorage('${env.storageNamespace ?? ''}QuickUnlock');
 
+  // Reading the shared biometric record prompts before we know which vaults
+  // it contains. Cache only local record IDs in Android's private cache.
+  // This hint can skip a prompt, never authorize a vault or a fill.
+  @NonNls
+  Future<File> _hintFile() async {
+    final directory = await _androidCache!.getCacheDirectory(
+      subNamespace: 'quick-unlock',
+    );
+    return directory.childFile('ids-v1.json');
+  }
+
+  Future<Set<String>?> _enrolledIds() async {
+    if (_androidCache == null) {
+      return null;
+    }
+    try {
+      final file = await _hintFile();
+      if (file.existsSync()) {
+        final ids = jsonDecode(await file.readAsString());
+        if (ids is List<Object?> &&
+            ids.isNotEmpty &&
+            ids.every((id) => id is String && id.isNotEmpty)) {
+          return ids.cast<String>().toSet();
+        }
+      }
+    } on Exception {
+      // Old installations, eviction and unreadable hints use normal unlock.
+    }
+    return null;
+  }
+
+  Future<void> _rememberIds(Iterable<String> ids) async {
+    if (_androidCache == null || _autofillOnly) {
+      return;
+    }
+    try {
+      final file = await _hintFile();
+      if (ids.isNotEmpty) {
+        await file.writeAsString(jsonEncode(ids.toList()));
+      } else if (file.existsSync()) {
+        await file.delete();
+      }
+    } on Exception {
+      // A cache failure must not change the result of a biometric operation.
+    }
+  }
+
   Future<void> deleteQuickUnlock() async {
     if (_autofillOnly) {
       return;
     }
     final storageFile = await _storageFile();
     await storageFile.delete();
+    await _rememberIds(const []);
   }
 
   Future<void> updateQuickUnlockFile(
@@ -193,6 +247,12 @@ class QuickUnlockStorage {
       'got storage, writing credentials.'
       ' ${quickUnlockCredentials.length}',
     );
+    // A process exit between writing the protected record and publishing
+    // the hint must leave the picker willing to attempt authentication.
+    final previous = await _enrolledIds();
+    if (previous != null) {
+      await _rememberIds(const []);
+    }
     try {
       if (quickUnlockCredentials.isEmpty) {
         _logger.fine('Deleting quick unlock.');
@@ -200,8 +260,12 @@ class QuickUnlockStorage {
       } else {
         await storage.write(json.encode(quickUnlockCredentials));
       }
+      await _rememberIds(quickUnlockCredentials.keys);
     } catch (e, stackTrace) {
       if (e is AuthException && e.code == AuthExceptionCode.userCanceled) {
+        if (previous != null) {
+          await _rememberIds(previous);
+        }
         rethrow;
       }
       _logger.severe(
@@ -218,11 +282,20 @@ class QuickUnlockStorage {
   Future<Map<FileSource, Credentials>> loadQuickUnlockFile(
     AppDataBloc appDataBloc,
   ) async {
-    if (_autofillOnly &&
-        !(await appDataBloc.load()).previousFiles.any(
-          (file) => file.autofillEnabledOrDefault,
-        )) {
-      return {};
+    if (_autofillOnly) {
+      final data = await appDataBloc.load();
+      if (!data.previousFiles.any((file) => file.autofillEnabledOrDefault)) {
+        return {};
+      }
+      final ids = await _enrolledIds();
+      // Unknown IDs can indicate a stale hint. Only skip known exclusions.
+      if (ids != null &&
+          ids.every(
+            (id) =>
+                data.recentFileByUuid(id)?.autofillEnabledOrDefault == false,
+          )) {
+        return {};
+      }
     }
     if (!(await supportsBiometricKeyStore())) {
       _logger.fine('Biometric store not supported. no quickunlock.');
@@ -231,10 +304,12 @@ class QuickUnlockStorage {
     final storage = await _storageFile();
     final jsonContent = await storage.read();
     if (jsonContent == null) {
+      await _rememberIds(const []);
       _logger.finer('No quick unlock available.');
       return {};
     }
     final map = json.decode(jsonContent) as Map<String, dynamic>;
+    await _rememberIds(map.keys);
     final appData = await appDataBloc.load();
     return Map.fromEntries(
       map.entries.map((entry) {
