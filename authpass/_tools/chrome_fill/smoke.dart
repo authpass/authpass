@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import 'pairing.dart';
+
 // Only the isolated synthetic test build runs this driver. Exercise the
 // rendered controls through Flutter's pointer hit testing, including Cancel.
 final smoke = Platform.environment['DEMO_SMOKE'] == '1';
@@ -23,10 +25,39 @@ Future<RenderBox> _rendered(String name) async {
   exit(2);
 }
 
-Future<void> startDriver() async {
+Future<void> startDriver(Demo demo) async {
   var pointer = 0;
   final commands = utf8.decoder.bind(stdin).transform(const LineSplitter());
   await for (final command in commands) {
+    if (command == 'wait-for-chrome') {
+      await _rendered('waiting');
+      stdout.writeln('waiting');
+      continue;
+    }
+    if (command.startsWith('compare ')) {
+      await _rendered('comparison');
+      final label = _keys['comparison']!.currentWidget! as Text;
+      if (label.data != command.substring(8)) {
+        exit(3);
+      }
+      stdout.writeln('matched');
+      continue;
+    }
+    if (command == 'check-personal') {
+      await _rendered('personal@example.com');
+      if (_keys['work@example.com']?.currentContext != null ||
+          _keys['shared@example.com']?.currentContext != null ||
+          demo.pending!.entries.length != 2) {
+        exit(4);
+      }
+      stdout.writeln('scoped');
+      continue;
+    }
+    if (command == 'wait-for-reset') {
+      await _rendered('start');
+      stdout.writeln('idle');
+      continue;
+    }
     if (command == 'wait-for-confirmation') {
       await _rendered('once');
       stdout.writeln('confirm');
