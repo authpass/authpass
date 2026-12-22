@@ -12,6 +12,7 @@ import 'package:authpass/env/web.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -64,9 +65,13 @@ void main() {
     Env? env,
     Future<bool> Function()? lab,
     AnalyticsPreference? store,
+    AutofillCollector? collect,
+    MethodChannel? android,
   }) => Analytics(
     env: env ?? _Release(),
     preference: store ?? preference,
+    autofillCollector: collect,
+    androidChannel: android,
     isTestLab: lab,
     clientFactory: () => MockClient((request) async {
       hits.add(request);
@@ -275,6 +280,111 @@ void main() {
     expect(await store().isEnabled(), isFalse);
     await second.save(true);
     expect(await first.isEnabled(), isTrue);
+  });
+
+  test('only known AutoFill outcomes with bounded counts are sent', () async {
+    const private = 'private@example.invalid/vault.kdbx';
+    final a = create(
+      collect: (enabled) async => {
+        private: 1,
+        'submitted': 8,
+        'failed': 256,
+        'cancelled': private,
+        'noMatch': 0,
+        'unavailable': -1,
+      },
+    );
+    await a.start(AppData());
+    await pumpEventQueue();
+    final outcomes = hits
+        .map((hit) => hit.bodyFields)
+        .where((fields) => fields['e_c'] == 'autofill');
+    expect(outcomes.map((f) => (f['e_a'], f['e_n'], f['e_v'])), [
+      ('handoff', 'submitted', '8'),
+    ]);
+    for (final hit in hits) {
+      expect(hit.bodyFields.toString(), isNot(contains(private)));
+    }
+  });
+
+  test(
+    'Android reports only drained counts and clears them on opt-out',
+    () async {
+      const channel = MethodChannel('app.authpass/misc');
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        if (call.method == 'collectAutofillOutcomes' && calls.length == 3) {
+          return {'failed': 1};
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final a = create(android: channel);
+      await a.start(AppData());
+      a.trackAutofillOutcome(AutofillOutcome.failed);
+      await pumpEventQueue();
+      expect(hits.single.bodyFields['e_a'], 'launch');
+      await a.collectAutofillOutcomes();
+      await pumpEventQueue();
+      await a.setEnabled(false);
+      a.trackAutofillOutcome(AutofillOutcome.submitted);
+      await pumpEventQueue();
+      expect(calls.map((call) => call.method), [
+        'collectAutofillOutcomes',
+        'recordAutofillOutcome',
+        'collectAutofillOutcomes',
+        'collectAutofillOutcomes',
+      ]);
+      expect(calls[1].arguments, {'build': 2385, 'outcome': 'failed'});
+      expect(calls.last.arguments, {'build': 2385, 'enabled': false});
+      expect(hits, hasLength(2));
+      expect(hits.last.bodyFields, containsPair('e_a', 'handoff'));
+      expect(hits.last.bodyFields, containsPair('e_n', 'failed'));
+      expect(hits.last.bodyFields, containsPair('e_v', '1'));
+    },
+  );
+
+  test('opt-out clears counters and drops an in-flight iOS batch', () async {
+    final pending = Completer<Map<String, Object?>>();
+    final calls = <bool>[];
+    final a = create(
+      collect: (enabled) async {
+        calls.add(enabled);
+        if (calls.length == 1) {
+          return pending.future;
+        }
+        return enabled ? {} : {'submitted': 3};
+      },
+    );
+    await a.start(AppData());
+    await pumpEventQueue();
+    await a.setEnabled(false);
+    a.trackAutofillOutcome(AutofillOutcome.submitted);
+    await a.setEnabled(true);
+    pending.complete({'submitted': 4});
+    await pumpEventQueue();
+    expect(calls, [true, false, false, true]);
+    expect(hits.single.bodyFields['e_a'], 'launch');
+  });
+
+  test('disabled startup and resume never enable provider counters', () async {
+    preference.enabled = false;
+    final calls = <bool>[];
+    final a = create(
+      collect: (enabled) async {
+        calls.add(enabled);
+        throw StateError('unavailable');
+      },
+    );
+    await a.collectAutofillOutcomes();
+    await a.start(AppData());
+    await a.collectAutofillOutcomes();
+    await pumpEventQueue();
+    expect(calls, [false, false]);
+    expect(hits, isEmpty);
   });
 
   test('another engine can stop a running sender', () async {

@@ -1,3 +1,4 @@
+import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/utils/format_utils.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// One private AutofillActivity owns both this request and the result channel.
@@ -153,6 +155,8 @@ class AndroidAutofillRequest {
     }
     _busyOrSent = true;
     var sent = false;
+    final analytics = context.read<Analytics>();
+    var outcome = AutofillOutcome.unavailable;
     try {
       final urls = entry.autofillUrls.toList();
       final destinations = urls.map(_destination).whereType<String>().toSet();
@@ -163,6 +167,9 @@ class AndroidAutofillRequest {
             !context.mounted ||
             entry.isRemovedByMerge ||
             !listEquals(urls, entry.autofillUrls.toList())) {
+          if (!approved) {
+            outcome = AutofillOutcome.cancelled;
+          }
           return false;
         }
       }
@@ -172,8 +179,14 @@ class AndroidAutofillRequest {
         password: fields.password.stringValue(entry),
       );
       return sent;
+    } catch (_) {
+      outcome = AutofillOutcome.failed;
+      rethrow;
     } finally {
       _busyOrSent = sent;
+      analytics.trackAutofillOutcome(
+        sent ? AutofillOutcome.submitted : outcome,
+      );
     }
   }
 

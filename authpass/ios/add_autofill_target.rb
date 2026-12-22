@@ -258,7 +258,7 @@ end
 # project surgery, and because a file that is not a target member simply never
 # compiles — with no error, and a channel that answers MissingPluginException
 # at runtime.
-APP_SOURCES = ['Runner/AutofillIdentityChannel.swift'].freeze
+APP_SOURCES = ['Runner/AutofillIdentityChannel.swift', 'Runner/AutofillOutcomes.swift'].freeze
 
 APP_SOURCES.each do |path|
   next if app_target.source_build_phase.files_references.any? { |f| f.path == File.basename(path) }
@@ -274,6 +274,9 @@ APP_SOURCES.each do |path|
   app_target.add_file_references([reference])
   puts "added #{path} to Runner"
 end
+
+outcomes = app_target.source_build_phase.files_references.find { |file| file.path == 'AutofillOutcomes.swift' }
+target.add_file_references([outcomes])
 
 # --- embed into the app -------------------------------------------------------
 

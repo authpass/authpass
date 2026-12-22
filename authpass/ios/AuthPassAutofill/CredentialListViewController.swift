@@ -10,6 +10,7 @@ import os
 /// is fetched until a row is tapped — the list only ever holds titles and
 /// usernames.
 final class CredentialListViewController: UITableViewController {
+  private let attempt: AutofillOutcomes.Attempt
   private let engine: AutofillEngine
   private let serviceIdentifiers: [ASCredentialServiceIdentifier]
   private let onPick: (ASPasswordCredential) -> Void
@@ -22,11 +23,13 @@ final class CredentialListViewController: UITableViewController {
     subsystem: "design.codeux.authpass", category: "autofill")
 
   init(
+    attempt: AutofillOutcomes.Attempt,
     engine: AutofillEngine,
     serviceIdentifiers: [ASCredentialServiceIdentifier],
     onPick: @escaping (ASPasswordCredential) -> Void,
     onCancel: @escaping () -> Void
   ) {
+    self.attempt = attempt
     self.engine = engine
     self.serviceIdentifiers = serviceIdentifiers
     self.onPick = onPick
@@ -61,6 +64,7 @@ final class CredentialListViewController: UITableViewController {
           "openVaults", ["vaults": vaults.map { $0.channelArguments }])
       }
       guard opened else {
+        attempt.finish(.unavailable)
         // Either nothing is enabled for autofill, or every cached key went
         // stale. Both are fixed in the app, not here.
         return show(message: "Open AuthPass and enable AutoFill for a database.")
@@ -72,16 +76,19 @@ final class CredentialListViewController: UITableViewController {
       matches = (result as? [[String: Any]] ?? []).compactMap(Match.init)
 
       if matches.isEmpty {
+        attempt.finish(.noMatch)
         let what = identifiers.first ?? "this app"
         return show(message: "No entries for \(what).")
       }
       message = nil
       tableView.reloadData()
     } catch AutofillVaultStore.StoreError.cancelled {
+      attempt.finish(.cancelled)
       // Not a failure. The user declined Face ID, and telling them something
       // went wrong when they chose this would be both wrong and alarming.
       show(message: "Unlock AuthPass to see your entries.")
     } catch AutofillVaultStore.StoreError.biometryLockout(let biometry) {
+      attempt.finish(.unavailable)
       // Recoverable, and the recovery is somewhere this screen cannot reach —
       // so say where it is rather than describing the symptom. Both nouns come
       // from the device rather than from an assumption about it: this runs on
@@ -89,12 +96,15 @@ final class CredentialListViewController: UITableViewController {
       show(message: "\(biometry) is locked. Unlock your \(deviceNoun) with "
         + "your passcode once, then try again.")
     } catch AutofillVaultStore.StoreError.biometryNotEnrolled {
+      attempt.finish(.unavailable)
       show(message: "AutoFill needs Face ID or Touch ID, which is not set up "
         + "on this device.")
     } catch AutofillVaultStore.StoreError.mirrorChanging {
+      attempt.finish(.unavailable)
       show(message: "AuthPass is updating your databases. Try again.")
     } catch {
-      logger.error("lookup failed: \(String(describing: error), privacy: .public)")
+      attempt.finish(.failed)
+      logger.error("AutoFill lookup failed")
       show(message: "AuthPass could not read your databases.")
     }
   }
@@ -159,7 +169,8 @@ final class CredentialListViewController: UITableViewController {
             user: credential["username"] as? String ?? "",
             password: password))
       } catch {
-        logger.error("could not read entry: \(String(describing: error), privacy: .public)")
+        attempt.finish(.failed)
+        logger.error("AutoFill could not read entry")
         show(message: "AuthPass could not read that entry.")
       }
     }

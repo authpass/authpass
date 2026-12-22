@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show File, PathNotFoundException;
 
 import 'package:analytics_event/analytics_event.dart';
+import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -106,13 +107,28 @@ class AnalyticsPreference {
   }
 }
 
+/// Fixed wire names shared with the iOS provider. A submission only means
+/// AuthPass handed a credential to the OS.
+enum AutofillOutcome { submitted, cancelled, unavailable, noMatch, failed }
+
+typedef AutofillCollector =
+    Future<Map<String, Object?>?> Function(bool enabled);
+
 class Analytics {
   Analytics({
     required this.env,
     http.Client Function()? clientFactory,
     Future<bool> Function()? isTestLab,
     AnalyticsPreference? preference,
+    AutofillCollector? autofillCollector,
+    MethodChannel? androidChannel,
   }) : _preference = preference ?? AnalyticsPreference(),
+       _android = androidChannel ?? (AuthPassPlatform.isAndroid ? _misc : null),
+       _collect =
+           autofillCollector ??
+           (AuthPassPlatform.isIOS
+               ? AutofillIdentities().collectOutcomes
+               : null),
        _clientFactory = clientFactory ?? http.Client.new,
        _isTestLab = isTestLab ?? _checkTestLab {
     // Registration disables analytics_event's unbounded pre-registration queue
@@ -122,6 +138,9 @@ class Analytics {
 
   final Env env;
   final AnalyticsPreference _preference;
+  final AutofillCollector? _collect;
+  final MethodChannel? _android;
+  late final int _build;
   final AnalyticsEvents events = _$AnalyticsEvents();
   final http.Client Function() _clientFactory;
   final Future<bool> Function() _isTestLab;
@@ -138,8 +157,7 @@ class Analytics {
     if (!AuthPassPlatform.isAndroid) {
       return false;
     }
-    const misc = MethodChannel('app.authpass/misc');
-    return await misc.invokeMethod<bool>('isFirebaseTestLab') ?? true;
+    return await _misc.invokeMethod<bool>('isFirebaseTestLab') ?? true;
   }
 
   @NonNls
@@ -155,6 +173,7 @@ class Analytics {
         return;
       }
       final info = await env.getAppInfo();
+      _build = info.buildNumber;
       String? installer;
       if (AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS) {
         installer = (await PackageInfo.fromPlatform()).installerStore;
@@ -218,6 +237,7 @@ class Analytics {
       _base.remove('_id');
     }
     enabled.value = value;
+    unawaited(collectAutofillOutcomes());
   }
 
   Future<void> setEnabled(bool value) async {
@@ -282,6 +302,59 @@ class Analytics {
     }
   }
 
+  @NonNls
+  static const _misc = MethodChannel('app.authpass/misc');
+
+  @NonNls
+  void trackAutofillOutcome(AutofillOutcome outcome) {
+    if (_client != null) {
+      unawaited(_recordAndroidOutcome(outcome));
+    }
+  }
+
+  @NonNls
+  Future<void> _recordAndroidOutcome(AutofillOutcome outcome) async {
+    try {
+      await _android?.invokeMethod<void>('recordAutofillOutcome', {
+        'build': _build,
+        'outcome': outcome.name,
+      });
+    } catch (_) {
+      // The private picker engine may already have shut down.
+    }
+  }
+
+  /// Drain aggregate counters once on launch/resume. Disabling reporting
+  /// removes the shared file, including any pending counts.
+  @NonNls
+  Future<void> collectAutofillOutcomes() async {
+    final collect = _collect;
+    final client = _client;
+    final android = _android;
+    if (enabled.value == null || (collect == null && android == null)) {
+      return;
+    }
+    try {
+      final totals = collect != null
+          ? await collect(client != null)
+          : await android!.invokeMapMethod<String, Object?>(
+              'collectAutofillOutcomes',
+              {'build': _build, 'enabled': client != null},
+            );
+      if (client == null || !identical(client, _client)) {
+        return;
+      }
+      for (final outcome in AutofillOutcome.values) {
+        final count = totals?[outcome.name];
+        if (count is int && count > 0 && count <= 255) {
+          _send('autofill', 'handoff', outcome.name, count);
+        }
+      }
+    } catch (_) {
+      // A missing channel or an unreadable cache must not affect the vault.
+    }
+  }
+
   /// State observed by the main app, independent of the setup prompt result.
   @NonNls
   void trackAutofillState(bool? state) {
@@ -325,7 +398,7 @@ class Analytics {
   }
 
   @NonNls
-  void _send(String category, String action, [String? outcome]) {
+  void _send(String category, String action, [String? outcome, int? count]) {
     final client = _client;
     if (client == null) {
       return;
@@ -336,6 +409,7 @@ class Analytics {
         'e_c': category,
         'e_a': action,
         if (outcome != null) ...{'e_n': outcome},
+        if (count != null) ...{'e_v': count.toString()},
       }),
     );
   }
