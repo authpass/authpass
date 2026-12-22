@@ -98,6 +98,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickUnlockingFiles => '正在解锁文件…';
 
   @override
+  String get quickUnlockNotEnabled => 'Quick Unlock was not enabled.';
+
+  @override
   String openFileProgress(Object fileName, Object current, Object totalCount) {
     return '正在准备 $fileName …\n已完成($current / $totalCount)';
   }

@@ -185,6 +185,9 @@ class QuickUnlockStorage {
         await storage.write(json.encode(quickUnlockCredentials));
       }
     } catch (e, stackTrace) {
+      if (e is AuthException && e.code == AuthExceptionCode.userCanceled) {
+        rethrow;
+      }
       _logger.severe(
         'Error while writing quick unlock credentials.',
         e,
@@ -310,6 +313,9 @@ class OpenFileResult {
 
 abstract class KdbxBlocDelegate {
   void conflictMerged(FileSource fileSource, KdbxFile file, MergeContext merge);
+
+  /// The vault opened, but the user declined to save its credentials.
+  void quickUnlockSetupCanceled();
 
   /// A vault was closed or moved, but its AutoFill copy is still there. It is
   /// removed later, see [KdbxBloc.retryAutofillRemovals].
@@ -1068,9 +1074,20 @@ class KdbxBloc {
 
     try {
       if (addToQuickUnlock) {
-        _openedFilesQuickUnlock.add(file);
-        _logger.fine('adding file to quick unlock.');
-        await _updateQuickUnlockStore();
+        // A later save must not enroll a vault whose prompt was canceled.
+        try {
+          await _updateQuickUnlockStore(include: file);
+          if (_openedFileFor(kdbxFile) != null) {
+            _openedFilesQuickUnlock.add(file);
+          }
+        } on AuthException catch (e) {
+          if (e.code != AuthExceptionCode.userCanceled) {
+            rethrow;
+          }
+          if (epoch == _unlockEpoch && _openedFileFor(kdbxFile) != null) {
+            delegate?.quickUnlockSetupCanceled();
+          }
+        }
       }
       final current = _openedFileFor(kdbxFile);
       if (_hasAutofillMirror && current != null) {
@@ -1095,8 +1112,7 @@ class KdbxBloc {
       // two different things.
       //
       // In a `finally` because the file is registered as open above whether or
-      // not either of those succeeded - a cancelled biometric prompt makes
-      // `_updateQuickUnlockStore` throw - and a file which is open has to be
+      // not either of those succeeded, and a file which is open has to be
       // asked about.
       _reportDuplicateUuids(file, kdbxFile);
     }
@@ -1359,7 +1375,10 @@ class KdbxBloc {
   }
 
   /// writes all opened files into secure storage.
-  Future<void> _updateQuickUnlockStore({FileSource? ifRequiredFor}) async {
+  Future<void> _updateQuickUnlockStore({
+    FileSource? ifRequiredFor,
+    FileSource? include,
+  }) async {
     if (ifRequiredFor != null) {
       if (!_openedFilesQuickUnlock.contains(ifRequiredFor)) {
         return;
@@ -1368,7 +1387,10 @@ class KdbxBloc {
     final openedFiles = _openedFiles.value;
     await quickUnlockStorage.updateQuickUnlockFile(
       Map.fromEntries(
-        _openedFilesQuickUnlock.map((fileSource) {
+        {
+          ..._openedFilesQuickUnlock,
+          if (include != null) ...{include},
+        }.map((fileSource) {
           final openedFile = openedFiles[fileSource];
           if (openedFile == null) {
             _logger.warning(

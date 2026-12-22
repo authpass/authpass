@@ -98,6 +98,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get quickUnlockingFiles => 'Nopea tiedostojen lukituksen avaaminen …';
 
   @override
+  String get quickUnlockNotEnabled => 'Quick Unlock was not enabled.';
+
+  @override
   String openFileProgress(Object fileName, Object current, Object totalCount) {
     return 'Avataan $fileName … ($current / $totalCount)';
   }

@@ -185,6 +185,19 @@ class KdbxBlocDelegateHandler extends KdbxBlocDelegate {
   }
 
   @override
+  void quickUnlockSetupCanceled() {
+    final context = navigatorKey.currentContext;
+    if (context == null) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).quickUnlockNotEnabled),
+      ),
+    );
+  }
+
+  @override
   void autofillCopyNotRemoved() {
     final context = navigatorKey.currentContext;
     if (context == null) {

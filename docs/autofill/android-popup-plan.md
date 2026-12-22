@@ -679,12 +679,23 @@ Choose the key file before typing the password. Immediate locking
 clears typed input on the trip to Android's picker. Only the pending
 file selection can survive that departure.
 
-**Separate Quick Unlock issue.** With biometric storage checked,
-entering the second password brought the open count to two. Cancelling
-the system prompt for saving credentials then showed an opening error.
-`KdbxBloc` registers the vault before writing to Quick Unlock storage.
-The error should distinguish failure to save credentials from failure
-to open the vault.
+#### Cancelling Quick Unlock on the A54
+
+The second-vault test exposed a misleading opening error. AuthPass had
+already opened the vault when Android asked to save credentials. The
+shared vault-opening code now adds the vault to future Quick Unlock
+writes only after storage succeeds. The existing read path is unchanged.
+
+- **Cancel setup.** Open a synthetic local vault with its password and
+  biometric storage checked. Cancel the Android prompt. Both test entries
+  appeared with “Quick Unlock was not enabled.” Saving the vault left
+  Quick Unlock off. Home with immediate locking closed the vault and
+  returning showed the file chooser.
+- **Cancel an unlock.** Reopen with the password and approve setup by
+  fingerprint. Leave via Home, return and choose **Unlock Files**.
+  Cancelling the fingerprint prompt returned to the file chooser.
+  The open count stayed at zero. After a process restart, approving
+  the fingerprint prompt reopened the same vault with both entries.
 
 #### Selection validity and fallback
 

@@ -108,6 +108,10 @@
   "@quickUnlockingFiles": {
     "description": "Status shown while we are loading files and trying to unlock them."
   },
+  "quickUnlockNotEnabled": "Quick Unlock was not enabled.",
+  "@quickUnlockNotEnabled": {
+    "description": "Brief notice after opening a vault successfully but cancelling the biometric prompt to save its credentials."
+  },
   "openFileProgress": "Opening {fileName} … ({current} / {totalCount})",
   "@openFileProgress": {
     "description": "Progress shown while files are loaded during quick unlock.",

@@ -13,8 +13,10 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
+import 'package:biometric_storage/biometric_storage.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -172,6 +174,18 @@ class _RecordingQuickUnlockStorage extends Fake implements QuickUnlockStorage {
   /// Null until the bloc writes for the first time, so "never touched" and
   /// "written as empty" stay distinguishable.
   Map<FileSource, Credentials>? lastWritten;
+  AuthExceptionCode? writeFailure;
+  bool cancelRead = false;
+
+  @override
+  Future<Map<FileSource, Credentials>> loadQuickUnlockFile(
+    AppDataBloc appDataBloc,
+  ) async {
+    if (cancelRead) {
+      throw AuthException(AuthExceptionCode.userCanceled, 'cancel');
+    }
+    return lastWritten ?? {};
+  }
 
   @override
   Future<bool> supportsBiometricKeyStore() async => true;
@@ -180,6 +194,9 @@ class _RecordingQuickUnlockStorage extends Fake implements QuickUnlockStorage {
   Future<void> updateQuickUnlockFile(
     Map<FileSource, Credentials> fileCredentials,
   ) async {
+    if (writeFailure case final code?) {
+      throw AuthException(code, 'write');
+    }
     lastWritten = Map.of(fileCredentials);
   }
 }
@@ -380,6 +397,12 @@ class _SaveCompletionGatedFormat extends KdbxFormat {
 
 class _CountingDelegate extends Fake implements KdbxBlocDelegate {
   var copiesNotRemoved = 0;
+  var canceledSetups = 0;
+
+  @override
+  void quickUnlockSetupCanceled() {
+    canceledSetups++;
+  }
 
   @override
   void autofillCopyNotRemoved() {
@@ -2471,7 +2494,7 @@ void main() {
     });
   });
 
-  group('quick unlock follows a save as', () {
+  group('quick unlock', () {
     late _RecordingQuickUnlockStorage store;
 
     setUp(() async {
@@ -2498,6 +2521,50 @@ void main() {
       await openIt.cancel();
       return opened;
     }
+
+    test('canceling setup keeps the vault open without enrolling it', () async {
+      final delegate = bloc.delegate = _CountingDelegate();
+      store.writeFailure = AuthExceptionCode.userCanceled;
+      final opened = await openFirst(true);
+      expect(bloc.openedFilesKdbx, [opened.kdbxFile]);
+      expect(delegate.canceledSetups, 1);
+      expect(bloc.hasQuickUnlockOpen(), isFalse);
+      store.writeFailure = null;
+      await bloc.saveFile(opened.kdbxFile);
+      expect(store.lastWritten, isNull);
+    });
+
+    test('a canceled second enrollment stays out of later writes', () async {
+      final first = await openFirst(true);
+      final second = _PlainFileSource()
+        ..written = await _format.create(_credentials, 'second').save();
+      store.writeFailure = AuthExceptionCode.userCanceled;
+      await bloc.openFile(second, _credentials, addToQuickUnlock: true).first;
+      expect(bloc.openedFilesKdbx, hasLength(2));
+      expect(store.lastWritten?.keys, [first.fileSource]);
+      store.writeFailure = null;
+      final moved = await bloc.saveAs(first, _PlainFileSource(uuid: 'moved'));
+      expect(store.lastWritten?.keys, [moved.fileSource]);
+    });
+
+    test('canceling a stored unlock leaves the vault closed', () async {
+      final delegate = bloc.delegate = _CountingDelegate();
+      final opened = await openFirst(true);
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      store.cancelRead = true;
+      expect(await bloc.reopenQuickUnlock(AppLocalizationsEn()), 0);
+      expect(bloc.openedFilesKdbx, isEmpty);
+      expect(store.lastWritten?.keys, [opened.fileSource]);
+      expect(delegate.canceledSetups, 0);
+    });
+
+    test('other biometric failures are not treated as cancellation', () async {
+      final delegate = bloc.delegate = _CountingDelegate();
+      store.writeFailure = AuthExceptionCode.lockout;
+      await expectLater(openFirst(true), throwsA(isA<AuthException>()));
+      expect(delegate.canceledSetups, 0);
+      expect(bloc.hasQuickUnlockOpen(), isFalse);
+    });
 
     // Issue #258: the old source stayed in the quick unlock set, the new one
     // was never added, so `_updateQuickUnlockStore` could not resolve it and

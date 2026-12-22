@@ -98,6 +98,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get quickUnlockingFiles => 'Bestanden snel ontgrendelen …';
 
   @override
+  String get quickUnlockNotEnabled => 'Quick Unlock was not enabled.';
+
+  @override
   String openFileProgress(Object fileName, Object current, Object totalCount) {
     return 'Openen $fileName … ($current / $totalCount)';
   }
