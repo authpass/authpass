@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io' show File, PathNotFoundException;
 
 import 'package:analytics_event/analytics_event.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/uuid_util.dart';
 import 'package:flutter/services.dart';
@@ -66,12 +68,52 @@ Map<String, String> releaseDimensions(
   };
 }
 
+/// Other Flutter engines and desktop processes can write stale AppData
+/// snapshots. Only an explicit preference change may clear this marker.
+class AnalyticsPreference {
+  AnalyticsPreference({File? marker}) : _override = marker;
+
+  final File? _override;
+  late final Future<File> _marker = _resolve();
+
+  @NonNls
+  Future<File> _resolve() async =>
+      _override ??
+      (await PathUtils().getAppDataDirectory()).childFile('analytics-disabled');
+
+  Future<bool> isEnabled() async {
+    final marker = await _marker;
+    try {
+      // A metadata lookup distinguishes a missing file from an I/O failure.
+      await marker.length();
+      return false;
+    } on PathNotFoundException {
+      return true;
+    }
+  }
+
+  Future<void> save(bool enabled) async {
+    final marker = await _marker;
+    if (!enabled) {
+      await marker.create(recursive: true);
+      return;
+    }
+    try {
+      await marker.delete();
+    } on PathNotFoundException {
+      // Another instance has already enabled reporting.
+    }
+  }
+}
+
 class Analytics {
   Analytics({
     required this.env,
     http.Client Function()? clientFactory,
     Future<bool> Function()? isTestLab,
-  }) : _clientFactory = clientFactory ?? http.Client.new,
+    AnalyticsPreference? preference,
+  }) : _preference = preference ?? AnalyticsPreference(),
+       _clientFactory = clientFactory ?? http.Client.new,
        _isTestLab = isTestLab ?? _checkTestLab {
     // Registration disables analytics_event's unbounded pre-registration queue
     // even on builds which can never send events.
@@ -79,6 +121,7 @@ class Analytics {
   }
 
   final Env env;
+  final AnalyticsPreference _preference;
   final AnalyticsEvents events = _$AnalyticsEvents();
   final http.Client Function() _clientFactory;
   final Future<bool> Function() _isTestLab;
@@ -106,7 +149,7 @@ class Analytics {
       return;
     }
     try {
-      _starting = data.analyticsEnabled ?? true;
+      _starting = true;
       _endpoint = Uri.parse(config.url);
       if (_endpoint.scheme != 'https' || await _isTestLab()) {
         return;
@@ -134,7 +177,7 @@ class Analytics {
         'url': 'https://authpass.app/native/',
         ...releaseDimensions(info, installer: installer),
       };
-      _setEnabled(data.analyticsEnabled ?? true);
+      _setEnabled(await _preference.isEnabled());
       final previous = data.lastBuildId;
       _send(
         'app',
@@ -177,12 +220,12 @@ class Analytics {
     enabled.value = value;
   }
 
-  Future<void> setEnabled(bool value, Future<void> Function(bool) save) async {
+  Future<void> setEnabled(bool value) async {
     if (enabled.value == null) {
       return;
     }
     _setEnabled(false);
-    await save(value);
+    await _preference.save(value);
     if (value) {
       _setEnabled(true);
     }
@@ -300,6 +343,14 @@ class Analytics {
   @NonNls
   Future<void> _post(http.Client client, Map<String, String> fields) async {
     try {
+      final allowed = await _preference.isEnabled();
+      if (!identical(_client, client)) {
+        return;
+      }
+      if (!allowed) {
+        _setEnabled(false);
+        return;
+      }
       final request = http.Request('POST', _endpoint)
         ..followRedirects = false
         ..bodyFields = fields;

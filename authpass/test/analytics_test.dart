@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:authpass/bloc/analytics.dart';
@@ -35,10 +36,37 @@ class _Release extends EnvAppBase {
   Future<AppInfo> getAppInfo() async => info;
 }
 
+class _Preference implements AnalyticsPreference {
+  bool enabled = true;
+  bool failNext = false;
+  final writes = <bool>[];
+  Completer<void>? gate;
+
+  @override
+  Future<bool> isEnabled() async => enabled;
+
+  @override
+  Future<void> save(bool value) async {
+    writes.add(value);
+    await gate?.future;
+    if (failNext) {
+      failNext = false;
+      throw StateError('disk full');
+    }
+    enabled = value;
+  }
+}
+
 void main() {
   final hits = <http.Request>[];
-  Analytics create({Env? env, Future<bool> Function()? lab}) => Analytics(
+  late _Preference preference;
+  Analytics create({
+    Env? env,
+    Future<bool> Function()? lab,
+    AnalyticsPreference? store,
+  }) => Analytics(
     env: env ?? _Release(),
+    preference: store ?? preference,
     isTestLab: lab,
     clientFactory: () => MockClient((request) async {
       hits.add(request);
@@ -46,7 +74,10 @@ void main() {
     }),
   );
 
-  setUp(hits.clear);
+  setUp(() {
+    hits.clear();
+    preference = _Preference();
+  });
   tearDown(() => Env.value = null);
 
   test('web vault contains no tracking tags', () {
@@ -69,7 +100,8 @@ void main() {
         create(lab: () async => throw StateError('unavailable')),
       ]) {
         await analytics.start(AppData());
-        await analytics.setEnabled(true, (_) async => fail('unsupported'));
+        await analytics.setEnabled(true);
+        expect(preference.writes, isEmpty);
         analytics.events.trackSave();
         analytics.trackError(ErrorSource.app);
         expect(analytics.enabled.value, isNull);
@@ -210,31 +242,71 @@ void main() {
     expect(unknown.values, isNot(contains('private')));
   });
 
+  test('a stale profile write cannot undo another engine’s opt-out', () async {
+    final directory = await Directory(
+      '.dart_tool',
+    ).createTemp('analytics-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    final marker = File('${directory.path}/analytics-disabled');
+    final settings = File('${directory.path}/AppData.json');
+    AnalyticsPreference store() => AnalyticsPreference(marker: marker);
+    final first = store();
+    final second = store();
+    expect(await first.isEnabled(), isTrue);
+    expect(await second.isEnabled(), isTrue);
+    final stale = jsonEncode(
+      AppData((b) => b..theme = AppDataTheme.dark).toJson(),
+    );
+    await Future.wait<void>([
+      first.save(false),
+      settings.writeAsString(stale),
+    ]);
+    await settings.writeAsString(stale);
+    final restarted = create(store: store());
+    await restarted.start(
+      serializers.deserializeWith(
+        AppData.serializer,
+        jsonDecode(await settings.readAsString()) as Map<String, dynamic>,
+      )!,
+    );
+    expect(restarted.enabled.value, isFalse);
+    expect(hits, isEmpty);
+    expect(await second.isEnabled(), isFalse);
+    expect(await store().isEnabled(), isFalse);
+    await second.save(true);
+    expect(await first.isEnabled(), isTrue);
+  });
+
+  test('another engine can stop a running sender', () async {
+    final a = create();
+    await a.start(AppData());
+    await pumpEventQueue();
+    await preference.save(false);
+    a.events.trackSave();
+    await pumpEventQueue();
+    expect(hits, hasLength(1));
+    expect(a.enabled.value, isFalse);
+  });
+
   test(
-    'opt-out survives serialization, drops pending events and resets the session',
+    'opt-out drops pending events and resets the session',
     () async {
       final a = create();
-      var data = AppData();
-      await a.start(data);
+      await a.start(AppData());
       await pumpEventQueue();
       final id = hits.single.bodyFields['_id'];
       expect(hits.single.bodyFields['e_n'], 'firstRun');
-      final gate = Completer<void>();
-      final saved = a.setEnabled(false, (value) async {
-        await gate.future;
-        data = data.rebuild((b) => b..analyticsEnabled = value);
-      });
+      final gate = preference.gate = Completer<void>();
+      final saved = a.setEnabled(false);
       a.events.trackSave();
       a.trackError(ErrorSource.dart);
       gate.complete();
       await saved;
       final b = create();
-      await b.start(
-        serializers.deserializeWith(AppData.serializer, data.toJson())!,
-      );
+      await b.start(AppData());
       expect(b.enabled.value, isFalse);
       b.events.trackOpenFile();
-      await b.setEnabled(true, (_) async {});
+      await b.setEnabled(true);
       b.events.trackCreateFile();
       await pumpEventQueue();
       expect(hits, hasLength(2));
@@ -248,21 +320,11 @@ void main() {
   ) async {
     final a = create();
     await a.start(AppData());
-    final writes = <bool>[];
+    preference.failNext = true;
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Scaffold(
-          body: UsageStatisticsTile(
-            analytics: a,
-            save: (value) async {
-              writes.add(value);
-              if (writes.length == 1) {
-                throw StateError('disk full');
-              }
-            },
-          ),
-        ),
+        home: Scaffold(body: UsageStatisticsTile(analytics: a)),
       ),
     );
     final tile = find.byType(SwitchListTile);
@@ -273,7 +335,19 @@ void main() {
     expect(find.textContaining('Could not save'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.save));
     await tester.pumpAndSettle();
-    expect(writes, [false, false]);
+    expect(preference.writes, [false, false]);
+    expect(find.textContaining('Could not save'), findsNothing);
+
+    preference.failNext = true;
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(a.enabled.value, isFalse);
+    expect(await preference.isEnabled(), isFalse);
+    expect(find.textContaining('Could not save'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.save));
+    await tester.pumpAndSettle();
+    expect(preference.writes, [false, false, true, true]);
+    expect(a.enabled.value, isTrue);
     expect(find.textContaining('Could not save'), findsNothing);
   });
 }

@@ -225,9 +225,6 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   DateTime? get firstLaunchedAt;
 
-  /// Unset for existing profiles and new installs. Only supported builds report.
-  bool? get analyticsEnabled;
-
   /// Theme of the app, either light or dark (null means system default)
   AppDataTheme? get theme;
 

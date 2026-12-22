@@ -361,11 +361,6 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   @override
   Widget build(BuildContext context) {
     // TODO generate localizations.
-    final view = View.maybeOf(context);
-    _logger.fine(
-      'Building AuthPass App state. route: '
-      '${view?.platformDispatcher.defaultRouteName}',
-    );
     return MultiProvider(
       providers: [
         Provider<DiacBloc>(
@@ -490,7 +485,6 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         //   return true;
         // },
         onGenerateInitialRoutes: (initialRoute) {
-          _logger.fine('initialRoute: $initialRoute');
           if (startupStopwatch.isRunning) {
             startupStopwatch.stop();
             _deps.analytics.trackTiming(
@@ -509,7 +503,6 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             }
             final file =
                 uri.queryParameters[AppConstants.routeOpenFileParamFile];
-            _logger.finer('uri: $uri /// file: $file');
             return [
               //              MaterialPageRoute<void>(
               //                  builder: (context) => const SelectFileScreen()),

@@ -260,14 +260,6 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(DateTime)),
         );
     }
-    value = object.analyticsEnabled;
-    if (value != null) {
-      result
-        ..add('analyticsEnabled')
-        ..add(
-          serializers.serialize(value, specifiedType: const FullType(bool)),
-        );
-    }
     value = object.theme;
     if (value != null) {
       result
@@ -442,14 +434,6 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
                     specifiedType: const FullType(DateTime),
                   )
                   as DateTime?;
-          break;
-        case 'analyticsEnabled':
-          result.analyticsEnabled =
-              serializers.deserialize(
-                    value,
-                    specifiedType: const FullType(bool),
-                  )
-                  as bool?;
           break;
         case 'theme':
           result.theme =
@@ -795,8 +779,6 @@ class _$AppData extends AppData {
   @override
   final DateTime? firstLaunchedAt;
   @override
-  final bool? analyticsEnabled;
-  @override
   final AppDataTheme? theme;
   @override
   final BuiltList<String>? dismissedBackupLocalFiles;
@@ -834,7 +816,6 @@ class _$AppData extends AppData {
     required this.passwordGeneratorCharacterSets,
     this.manualUserType,
     this.firstLaunchedAt,
-    this.analyticsEnabled,
     this.theme,
     this.dismissedBackupLocalFiles,
     this.dismissedAutofillSuggestion,
@@ -867,7 +848,6 @@ class _$AppData extends AppData {
             other.passwordGeneratorCharacterSets &&
         manualUserType == other.manualUserType &&
         firstLaunchedAt == other.firstLaunchedAt &&
-        analyticsEnabled == other.analyticsEnabled &&
         theme == other.theme &&
         dismissedBackupLocalFiles == other.dismissedBackupLocalFiles &&
         dismissedAutofillSuggestion == other.dismissedAutofillSuggestion &&
@@ -892,7 +872,6 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, passwordGeneratorCharacterSets.hashCode);
     _$hash = $jc(_$hash, manualUserType.hashCode);
     _$hash = $jc(_$hash, firstLaunchedAt.hashCode);
-    _$hash = $jc(_$hash, analyticsEnabled.hashCode);
     _$hash = $jc(_$hash, theme.hashCode);
     _$hash = $jc(_$hash, dismissedBackupLocalFiles.hashCode);
     _$hash = $jc(_$hash, dismissedAutofillSuggestion.hashCode);
@@ -922,7 +901,6 @@ class _$AppData extends AppData {
           )
           ..add('manualUserType', manualUserType)
           ..add('firstLaunchedAt', firstLaunchedAt)
-          ..add('analyticsEnabled', analyticsEnabled)
           ..add('theme', theme)
           ..add('dismissedBackupLocalFiles', dismissedBackupLocalFiles)
           ..add('dismissedAutofillSuggestion', dismissedAutofillSuggestion)
@@ -971,11 +949,6 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   DateTime? get firstLaunchedAt => _$this._firstLaunchedAt;
   set firstLaunchedAt(DateTime? firstLaunchedAt) =>
       _$this._firstLaunchedAt = firstLaunchedAt;
-
-  bool? _analyticsEnabled;
-  bool? get analyticsEnabled => _$this._analyticsEnabled;
-  set analyticsEnabled(bool? analyticsEnabled) =>
-      _$this._analyticsEnabled = analyticsEnabled;
 
   AppDataTheme? _theme;
   AppDataTheme? get theme => _$this._theme;
@@ -1058,7 +1031,6 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
           .toBuilder();
       _manualUserType = $v.manualUserType;
       _firstLaunchedAt = $v.firstLaunchedAt;
-      _analyticsEnabled = $v.analyticsEnabled;
       _theme = $v.theme;
       _dismissedBackupLocalFiles = $v.dismissedBackupLocalFiles?.toBuilder();
       _dismissedAutofillSuggestion = $v.dismissedAutofillSuggestion;
@@ -1103,7 +1075,6 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
                 .build(),
             manualUserType: manualUserType,
             firstLaunchedAt: firstLaunchedAt,
-            analyticsEnabled: analyticsEnabled,
             theme: theme,
             dismissedBackupLocalFiles: _dismissedBackupLocalFiles?.build(),
             dismissedAutofillSuggestion: dismissedAutofillSuggestion,

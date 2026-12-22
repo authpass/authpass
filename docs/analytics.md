@@ -5,7 +5,10 @@ Preferences, **Share usage statistics** is on by default for new and existing
 profiles. Turning it off closes the sender immediately. Turning it back on
 requires a successful settings write and starts a fresh session. No events
 are saved for later delivery. A failed settings write leaves the sender off
-for this session and shows a retry button.
+for this session and shows a retry button. The profile stores its opt-out
+in a separate `analytics-disabled` file. Each sender checks this marker
+before transmission so another engine cannot undo an opt-out by saving
+an older settings snapshot.
 
 Web, F-Droid, development, Test Driver, Firebase Test Lab and the iOS
 simulator do not report. Keep analytics out of the credential provider.
@@ -39,7 +42,9 @@ deduced from these values.
 
 Use Events → app → launch for first recorded launches, upgrades, downgrades
 and repeat starts. The comparison uses the profile's previous build number.
-A reset profile can look new. The random visit ID is process-local, so
+A reset profile can look new. Android AutoFill picker requests can start
+a separate Flutter engine and count as launches. The random visit ID is
+local to each analytics instance, so
 visitor counts are unsuitable for counting unique people or retention.
 
 * Onboarding records a choice. Vault creation and opening record success.

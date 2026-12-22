@@ -52,20 +52,15 @@ class LocaleInfo {
 }
 
 class UsageStatisticsTile extends HookWidget {
-  const UsageStatisticsTile({
-    required this.analytics,
-    required this.save,
-    super.key,
-  });
+  const UsageStatisticsTile({required this.analytics, super.key});
 
   final Analytics analytics;
-  final Future<void> Function(bool) save;
 
   @override
   Widget build(BuildContext context) {
     final enabled = useValueListenable(analytics.enabled);
     final saving = useState(false);
-    final failed = useState(false);
+    final retryValue = useState<bool?>(null);
     if (enabled == null) {
       return const SizedBox.shrink();
     }
@@ -75,13 +70,13 @@ class UsageStatisticsTile extends HookWidget {
       saving.value = true;
       var saved = false;
       try {
-        await analytics.setEnabled(value, save);
+        await analytics.setEnabled(value);
         saved = true;
       } catch (_) {
         // The sender stays off until a successful save.
       } finally {
         if (context.mounted) {
-          failed.value = !saved;
+          retryValue.value = saved ? null : value;
           saving.value = false;
         }
       }
@@ -90,17 +85,17 @@ class UsageStatisticsTile extends HookWidget {
     return SwitchListTile(
       title: Text(loc.shareUsageStatistics),
       subtitle: Text(
-        failed.value
+        retryValue.value != null
             ? loc.usagePreferenceSaveFailed
             : loc.shareUsageStatisticsDetails,
       ),
       value: enabled,
       onChanged: saving.value ? null : change,
-      secondary: failed.value
+      secondary: retryValue.value != null
           ? IconButton(
               tooltip: MaterialLocalizations.of(context).saveButtonLabel,
               icon: const Icon(Icons.save),
-              onPressed: saving.value ? null : () => change(false),
+              onPressed: saving.value ? null : () => change(retryValue.value!),
             )
           : null,
     );
@@ -347,12 +342,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
           valueForNull: 1,
           steps: 15,
         ),
-        UsageStatisticsTile(
-          analytics: _analytics,
-          save: (value) => _appDataBloc.update<void>((builder, _) {
-            builder.analyticsEnabled = value;
-          }),
-        ),
+        UsageStatisticsTile(analytics: _analytics),
         ...?!env.diacDefaultDisabled
             ? null
             : [
