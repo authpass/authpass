@@ -20,6 +20,33 @@ import android.util.Log
 import android.widget.RemoteViews
 
 private const val BUDGET_MS = 300L
+private const val KEYGUARD_BUDGET_MS = 1_000L
+private const val RECHECK_MS = 32L
+
+internal enum class UnlockState { BLOCKED, KEYGUARD, READY }
+
+// The A54 can resume the same field while the keyguard is still disappearing.
+// An empty response here can leave the entire form without another request.
+internal fun awaitKeyguard(
+    state: () -> UnlockState,
+    elapsed: () -> Long,
+    cancelled: () -> Boolean,
+    schedule: (Long, Runnable) -> Unit,
+    finish: (Boolean) -> Unit,
+) {
+    fun check() {
+        if (cancelled()) return
+        val current = state()
+        val remaining = KEYGUARD_BUDGET_MS - elapsed()
+        if (remaining <= 0) return finish(false)
+        when (current) {
+            UnlockState.BLOCKED -> finish(false)
+            UnlockState.READY -> finish(true)
+            UnlockState.KEYGUARD -> schedule(minOf(RECHECK_MS, remaining), Runnable { check() })
+        }
+    }
+    check()
+}
 
 internal fun Context.row(label: String) =
     RemoteViews(packageName, android.R.layout.simple_list_item_1).apply {
@@ -79,8 +106,32 @@ class PopupService : AutofillService() {
             if (!signal.isCanceled) callback.onSuccess(response ?: fallback)
         }
 
+        if (!app.valid(id)) {
+            // Only a new generic offer may survive this wait. Never look up
+            // account rows or resume a selection from before screen off.
+            var waited = false
+            return awaitKeyguard(
+                state = { app.unlockState(id) },
+                elapsed = ::elapsed,
+                cancelled = {
+                    if (signal.isCanceled && waited) Log.i(TAG, "keyguard cancelled")
+                    signal.isCanceled
+                },
+                schedule = { delay, task ->
+                    if (!waited) Log.i(TAG, "waiting for keyguard")
+                    waited = true
+                    app.handler.postDelayed(task, delay)
+                },
+            ) { ready ->
+                if (ready) complete(null)
+                else if (!signal.isCanceled) {
+                    if (waited) Log.i(TAG, "keyguard blocked ${elapsed()}ms")
+                    callback.onSuccess(null)
+                }
+            }
+        }
         signal.setOnCancelListener { app.handler.post { complete(null) } }
-        if (!app.valid(id) || elapsed() >= BUDGET_MS) return complete(null)
+        if (elapsed() >= BUDGET_MS) return complete(null)
         app.handler.postDelayed({ complete(null) }, BUDGET_MS - elapsed())
         app.call(id, "matches", plan.arguments(id), ::complete)
     }
