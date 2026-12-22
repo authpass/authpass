@@ -1,0 +1,47 @@
+const button = document.querySelector('button');
+const code = document.querySelector('output');
+const message = document.querySelector('#status');
+const link = document.querySelector('a');
+
+async function compare() {
+  const signing = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
+  const box = await crypto.subtle.generateKey('X25519', false, ['deriveBits']);
+  const hello = {
+    run: DEMO_RUN,
+    signing: encode(await crypto.subtle.exportKey('raw', signing.publicKey)),
+    box: encode(await crypto.subtle.exportKey('raw', box.publicKey)),
+  };
+  const { app } = await chrome.runtime.sendNativeMessage('app.authpass.demo', hello);
+  const peer = await crypto.subtle.importKey('raw', decode(app), 'X25519', false, []);
+  const shared = await crypto.subtle.deriveBits({ name: 'X25519', public: peer }, box.privateKey, 256);
+  const key = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits', 'deriveKey']);
+  const salt = bytes(['AuthPass demo 1', DEMO_RUN, app, hello.signing, hello.box].join('\n'));
+  const params = label => ({ name: 'HKDF', hash: 'SHA-256', salt, info: bytes(label) });
+  const replies = await crypto.subtle.deriveKey(params('replies'), key,
+    { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const comparison = await crypto.subtle.deriveBits(params('compare'), key, 256);
+  code.textContent = [...new Uint8Array(comparison, 0, 4)]
+    .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  message.textContent = 'Only if both codes match, select databases and confirm in AuthPass.';
+  const profile = { app, replies, signing: signing.privateKey };
+  const proof = await signedRequest(profile, 'pair');
+  const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', proof);
+  if ((await openReply(profile, proof, reply)).paired !== true) throw Error();
+  await profileStore(profile);
+}
+
+button.onclick = async () => {
+  button.disabled = true;
+  try {
+    await compare();
+    button.hidden = true;
+    message.textContent = 'Paired. Choose accounts in AuthPass. You can disconnect there at any time.';
+    link.href = DEMO_ORIGIN + '/';
+    link.hidden = false;
+  } catch {
+    message.textContent = 'Pairing did not finish. Check AuthPass and start pairing there first.';
+    button.disabled = false;
+  } finally {
+    code.textContent = '';
+  }
+};

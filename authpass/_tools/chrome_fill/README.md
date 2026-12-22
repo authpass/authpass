@@ -3,9 +3,9 @@
 This macOS prototype runs an unpacked Chrome extension, the signed
 [S1 bridge](../s1/README.md) and a sandboxed AuthPass Flutter Runner
 against a loopback HTTPS page. The [demo entry point](main.dart) builds
-four synthetic KeePass entries in memory, uses the
+two in-memory KeePass databases with four synthetic entries, uses the
 [human matcher](../../../autofill_shared/lib/human_autofill_matcher.dart)
-and never opens a database or registers vault plugins.
+and never opens a vault file or registers vault plugins.
 
 ## Try it
 
@@ -23,32 +23,42 @@ bash _tools/chrome_fill/build.sh "$out/demo"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 ```
 
-1. Focus an empty username or password field. Click **AuthPass** at its
+1. In AuthPass, click **Pair Chrome**. In the new Chrome window, click
+   **Compare codes** within 90 seconds. Cancel if the codes differ.
+2. Select **Personal**, **Work** or both in AuthPass. Neither is preselected.
+   Click **Codes match · Pair**, then **Open sample sign-in** in Chrome.
+3. Focus an empty username or password field. Click **AuthPass** at its
    right edge or move to the button with Tab and press Enter. Escape hides
    the button and returns focus to the field. Typing hides the button and
    clearing the field brings it back. **AuthPass Demo** in Chrome's
    Extensions menu still works.
-2. In AuthPass, check the destination and choose **personal** or **work**.
-   The **shared** login needs a second click on **Fill once** because it
-   belongs to a different host. The unrelated entry stays out of the list.
-3. Check the filled fields. The extension never submits. The page blocks
+4. In AuthPass, check the destination and choose a login. Personal contains
+   **personal** and an unrelated entry that never matches. Work contains
+   **work** and **shared**. The latter requires **Fill once** because it
+   belongs to a different host.
+5. Check the filled fields. The extension never submits. The page blocks
    submissions as well. Reload to try another account, or follow the
    username-only and password-only links and make a fresh choice on each.
-4. Try Cancel or switch tabs while the chooser is open. Quit the test
-   browser or the demo to end the run and remove its temporary profile.
+6. Try **Disconnect Chrome** while the chooser is open. This cancels the
+   request and revokes access. To change the selection, go back to the
+   pairing page in Chrome, reload it and start again from AuthPass.
+   Quit either app to end the run and remove the test profile.
 
 ## Repeat the checks
 
 ```sh
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke-headed
-flutter test test/autofill/chrome_frame_test.dart
+flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart
 ```
 
 Both smoke modes first check that direct launches fail even with the pinned
-extension ID. The disposable extension then tests wrong origins, extra fields,
-oversized messages, stale run IDs and withdrawal on port close. The Dart
-tests cover fragmented headers and bodies, invalid sizes and surplus bytes.
+extension ID. They compare the two displayed codes without logging them,
+cancel a pairing, check Personal-only access, disconnect mid-fill, and pair
+again with both databases. They exercise invalid signatures, obsolete keys,
+wrong origins, extra fields, oversized messages, replay, response binding
+and withdrawal on port close. The Dart tests cover pairing expiry, database
+scope, stale runs, request policy and frame parsing.
 
 For the negative browser check, set `cft` to the ad hoc signed
 [Chrome for Testing executable from S11](../s11/README.md#reproduce).
@@ -68,6 +78,30 @@ button, verify that Chrome has no reply and the fields are still empty,
 then exercise approval and cancellation in separate requests.
 The headed run also exercises showing and hiding the chooser.
 The manual path above covers clicking the Chrome menu itself.
+
+## Pairing and database scope
+
+The demo has one human profile per run. AuthPass opens a 90-second pairing
+window. The extension setup tab generates Ed25519 signing and X25519 key
+agreement keys. The Runner accepts one offer and generates a new X25519 key.
+Both sides use HKDF-SHA256 with the run ID and all three public keys in the
+salt. Separate labels derive the displayed comparison code and the AES-GCM
+reply key. The comparison code never crosses the native messaging bridge.
+The [setup page](pair.js) and [Runner](Demo.swift) use Web Crypto and
+[CryptoKit](https://developer.apple.com/documentation/cryptokit/curve25519).
+
+The extension signs a pairing request. AuthPass waits for the person to
+compare codes and approve a nonempty selection before acknowledging it.
+The extension stores its non-exportable signing and reply keys in the
+disposable profile's IndexedDB. The [Runner](pairing.dart) keeps the grant
+in memory, selects entries only from the allowed files before matching, and
+checks membership again before release. Database names, account lists and
+scope choices stay in AuthPass. Changing scope requires a new pairing.
+
+Each signed request includes the run, Runner public key, origin, step and
+a single-use nonce. The bridge can see this metadata. The encrypted reply
+uses the original signed request body as associated data. A disconnect
+invalidates the grant even if the old keys remain in the test profile.
 
 ## Signed transport
 
@@ -116,9 +150,10 @@ Only one demo Runner can own the listener at a time.
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
   account list, clipboard, saving, submission or multi-page approval.
-- This is a local Developer ID build with synthetic accounts. A local
-  process can still relaunch signed Chrome with a different profile.
-  Pairing, database scope and device presence remain open. Keep it isolated from
-  real credentials. See the
+- This is a local Developer ID build with synthetic accounts. It uses
+  manual code comparison and confirmation. There is no Touch ID, Watch
+  or master-password check. A process controlling the paired profile or
+  desktop could request fills or confirm prompts. The protocol is a
+  prototype. Keep it isolated from real credentials. See the
   [Phase 1 plan](../../../docs/agent-access/design.md#phases) and
   [human fill policy](../../../docs/agent-access/autofill-and-save.md#what-a-persons-fill-checks-p23).

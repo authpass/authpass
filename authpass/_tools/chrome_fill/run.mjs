@@ -36,7 +36,7 @@ async function prepare(profile) {
 
 async function setup(origin) {
   await mkdir(extension);
-  for (const name of ['fields.js', 'button.js', 'worker.js']) {
+  for (const name of ['fields.js', 'button.js', 'worker.js', 'profile.js', 'pair.html', 'pair.js']) {
     await copyFile(source(name), join(extension, name));
   }
   await writeFile(join(extension, 'site.js'), 'const DEMO_ORIGIN = ' + JSON.stringify(origin) + ';');
@@ -89,7 +89,7 @@ try {
   let screen = 'idle';
   lines.on('line', line => {
     if (line === 'ready') ready.resolve(true);
-    if (['prompt', 'confirm', 'idle'].includes(line)) screen = line;
+    if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped'].includes(line)) screen = line;
   });
   assert(await Promise.race([ready.promise, exited.then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]), 'Demo did not start');
@@ -103,13 +103,14 @@ try {
     const page = await api.attach(target.targetId);
     await page('Page.bringToFront');
     console.log(product + ' connected');
+    if (mode !== '--reject-parent') {
+      const navigation = await page('Page.navigate', { url: 'chrome-extension://' + id + '/pair.html' });
+      assert(!navigation.errorText, 'Pairing page unavailable');
+    }
     if (smoke) {
-      // The checks drive their own navigation, including the first sign-in page.
       await check(api, page, id, origin, app.stdin, () => screen, mode === '--reject-parent');
     } else {
-      const navigation = await page('Page.navigate', { url: origin + '/' });
-      assert(!navigation.errorText, 'Local navigation failed');
-      console.log('Use AuthPass Demo in Extensions. Quit either app to finish.');
+      console.log('Start pairing in AuthPass. Quit either app to finish.');
       await Promise.race([exited, api.closed, once(process, 'SIGINT')]);
     }
   }, {
