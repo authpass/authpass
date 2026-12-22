@@ -341,7 +341,6 @@ class AuthPassCloudProvider extends CloudStorageProvider
     }
     final entity = CloudStorageEntity.fromSimpleFileInfo(fileSource.fileInfo);
 
-    final watch = Stopwatch()..start();
     final attachments = openedFile.kdbxFile.ctx.binariesIterable
         .map((e) {
           final info = bloc.attachmentInfo(e);
@@ -352,7 +351,6 @@ class AuthPassCloudProvider extends CloudStorageProvider
         })
         .nonNulls
         .toList();
-    bloc.analytics.trackTiming('touchAttachments', watch.elapsedMilliseconds);
     if (attachments.isNotEmpty) {
       final client = await _client;
       try {

@@ -462,11 +462,17 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (entry.isRemovedByMerge) {
       return;
     }
-    final events = context.read<Analytics>().events;
+    final analytics = context.read<Analytics>();
+    final events = analytics.events;
     if (widget.isAutofillSelector && type == EntrySelectionType.activeOpen) {
       final request = _autofillRequest;
       if (request != null &&
-          await request.fill(context, entry, context.read<CommonFields>())) {
+          await request.fill(
+            context,
+            entry,
+            context.read<CommonFields>(),
+            analytics.trackAutofillOutcome,
+          )) {
         events.trackAutofillSelect();
       }
       return;
@@ -529,6 +535,17 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (!mounted) {
       return;
     }
+    if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
+      context.read<Analytics>().trackAutofillState(
+        AuthPassPlatform.isIOS
+            ? _iosAutofillEnabled
+            : switch (_autofillStatus) {
+                AutofillServiceStatus.enabled => true,
+                AutofillServiceStatus.disabled => false,
+                _ => null,
+              },
+      );
+    }
     setState(() {});
   }
 
@@ -556,8 +573,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       _showFilteredEntries(CharConstants.empty, matches);
     }
     context.read<Analytics>().events.trackAutofillFilter(
-      filter: '${request.matchTarget != null}',
-      value: matches.length,
+      matched: matches.isNotEmpty,
     );
   }
 

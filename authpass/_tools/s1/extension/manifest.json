@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "AuthPass S1 ping",
+  "version": "0.1",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2wYOeKEKjVof3S7MGV+cdkUZPqDzKzUu17XXrxzSvH3GjHGu3OnGZit/4aa3ueJlASK07whNojS8wF9FVyxUBglgWBPpQsPRNGhhs1g2GVLOac95xC9qOEANfavTK03E1+TPUy7bluko4aM48jU6GbWqMfDhBbs+fild8RaD5AAp3NjmmL4NCWj8NoEPLCf+Zn/998ouPQNBg2Dwf3rmU6IsuAExTXr4jc4aMV0j24ZjqqyQ7qw4hOp6ut1cgg3Gz+aNd+FmK/jCTpkq1cL2z0BUB2hVwoEa4qP+C4onsyTKsecdAx4xeszkk/Z8VSYWbWluvxJuGiAIV+sHPDT4mwIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_title": "Ping AuthPass S1" }
+}

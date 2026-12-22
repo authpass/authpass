@@ -26,6 +26,10 @@ class AutofillIdentities {
 
   final MethodChannel _channel;
 
+  @NonNls
+  Future<Map<String, Object?>?> collectOutcomes(bool enabled) =>
+      _channel.invokeMapMethod<String, Object?>('collectOutcomes', enabled);
+
   /// Record id the extension gets back when the user picks a suggestion.
   ///
   /// Carries the file as well as the entry: the extension holds several vaults

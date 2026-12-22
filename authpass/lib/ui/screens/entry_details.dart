@@ -869,10 +869,6 @@ class _EntryDetailsState extends State<EntryDetails> {
                           : PlainValue(CharConstants.empty),
                     );
                   }
-                  Provider.of<Analytics>(
-                    context,
-                    listen: false,
-                  ).events.trackAddField(key: key.key);
                   _rebuildFields({key});
                 },
               ),
@@ -1969,10 +1965,6 @@ class _EntryFieldState extends State<EntryField>
 
   Future<bool> copyValue() async {
     _highlightWidgetKey.currentState!.triggerHighlight();
-    Provider.of<Analytics>(
-      context,
-      listen: false,
-    ).events.trackCopyField(key: widget.fieldKey.key);
     await Clipboard.setData(
       ClipboardData(text: _valueCurrent ?? CharConstants.empty),
     );
@@ -2125,10 +2117,6 @@ class _OtpEntryFieldState extends _EntryFieldState {
       return false;
     }
     _highlightWidgetKey.currentState!.triggerHighlight();
-    Provider.of<Analytics>(
-      context,
-      listen: false,
-    ).events.trackCopyField(key: widget.fieldKey.key);
     await Clipboard.setData(ClipboardData(text: otp.code));
     return true;
   }
