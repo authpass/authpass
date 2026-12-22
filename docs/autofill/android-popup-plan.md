@@ -546,9 +546,41 @@ could still display old labels on the existing form. A wrong password
 kept a draft hidden. Correct credentials restored its unfinished title.
 With Never selected, the screen-off test logged a vault close while the
 phone stayed locked. The post-unlock screen was not checked in that run.
-The tests cover the Android preview only. Check longer edits using a
-software keyboard, multiple open vaults and concurrent saves on devices
-before enabling the feature in release builds.
+
+#### Multiple vaults and overlapping saves on the A54
+
+The Android preview ran with two app-private KDBX files, different
+passwords and Immediate locking. A disposable test entry point paused
+local reads and writes at the file source. The app handled locking and
+authentication. Samsung Pass stayed selected throughout these checks.
+
+- Leave via Home with two clean vaults. Both closed. With an unsaved
+  edit in just one, both stayed hidden. The first password alone and an
+  incorrect second password gave no access. Both correct passwords
+  restored the edit.
+- Pause both writes before storage, leave AuthPass, then release them
+  in the background. Both completed and independent reads of the two
+  encrypted files matched the edits. Both passwords were still required.
+- Queue a newer edit and a second save to the same vault while its first
+  write is blocked. Lock, release the write and read both files. The two
+  writes ran in order, the newer edit persisted and the other vault was
+  unchanged.
+- Fail one write before it reaches storage. Its prior revision stayed
+  readable, the other file updated and the failed edit stayed dirty.
+  After authentication a retry brought both disk copies up to date.
+- Leave again after verifying the first vault and typing part of the
+  second password. Initially the second prompt retained the input and
+  the first approval. After the fix the first prompt returned empty.
+- Hold the initial read of the second vault, lock the first, return to the
+  chooser and release the read. Initially one vault reopened in memory.
+  After the fix the read returned no result and the open count stayed zero.
+
+Automatic lock tracks saves through destination registration. Pending
+unlocks from before lock cannot publish a new vault. Immediate locking
+allows a trip to the system key-file picker during draft authentication,
+clearing typed password text first. Screen off resets authentication.
+Before rollout, check key-file picking, longer software keyboard edits
+and cloud conflicts on devices.
 
 #### Selection validity and fallback
 
