@@ -24,10 +24,12 @@ void main() {
   Map<Object?, Object?>? stored;
   late Future<bool> Function() authenticate;
   var writable = true;
+  var resetRequired = false;
 
   setUp(() {
     stored = null;
     writable = true;
+    resetRequired = false;
     authenticate = () async => true;
     // Test the Runner policy here. The signed Chrome smoke tests exercise
     // the actual Web Crypto and CryptoKit operations together.
@@ -49,16 +51,19 @@ void main() {
         case 'remember':
         case 'update':
           if (!writable) {
+            resetRequired = true;
             return false;
           }
           stored = call.arguments! as Map<Object?, Object?>;
           return true;
         case 'restore':
-          return stored ?? {};
+          return resetRequired ? null : stored ?? {};
         case 'forget':
           if (!writable) {
+            resetRequired = true;
             return false;
           }
+          resetRequired = false;
           stored = null;
           return true;
         default:
@@ -261,6 +266,12 @@ void main() {
       demo.start();
       expect(demo.profile, isNull);
       writable = true;
+      expect(stored, isNotNull);
+      demo.dispose();
+      demo = Demo('again', origin, () => fixtures(8443), configured: true);
+      await demo.restore();
+      expect(demo.storageError, isTrue);
+      expect(demo.profile, isNull);
       await demo.forget();
       expect(demo.storageError, isFalse);
       expect(stored, isNull);

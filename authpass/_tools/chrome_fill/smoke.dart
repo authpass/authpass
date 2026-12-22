@@ -64,7 +64,9 @@ Future<void> startDriver(Demo demo) async {
       stdout.writeln('idle');
       continue;
     }
-    if (command == 'wait-locked' || command == 'wait-requested') {
+    if (command == 'wait-locked' ||
+        command == 'wait-requested' ||
+        command == 'wait-reset') {
       final state = command.substring(5);
       await _rendered(state);
       if (!demo.locked || demo.pending != null || demo.databases.isNotEmpty) {

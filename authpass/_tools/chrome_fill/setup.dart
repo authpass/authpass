@@ -97,9 +97,10 @@ class _SetupState extends State<Setup> {
             if (demo.storageError) ...[
               Text('Pairing unavailable', style: title),
               const Text(
-                'Check Keychain access and Mac authentication. Reset this demo pairing before trying again.',
+                'The last change may not have been saved. Check Keychain access and Mac authentication, then reset this pairing before quitting.',
               ),
               FilledButton(
+                key: smokeKey('reset'),
                 onPressed: demo.saving ? null : demo.forget,
                 child: const Text('Reset pairing'),
               ),

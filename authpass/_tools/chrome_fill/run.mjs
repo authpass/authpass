@@ -28,7 +28,7 @@ const phase = mode === '--smoke-restart' ? process.env.DEMO_PHASE : undefined;
 if (mode === '--smoke-restart' && !phase) {
   const root = await mkdtemp(resolve(build, 'restart-'));
   try {
-    for (const stage of ['pair', 'restore', 'revoked']) {
+    for (const stage of ['pair', 'restore', 'blocked', 'revoked']) {
       execFileSync(process.execPath, process.argv.slice(1), {
         stdio: 'inherit', env: { ...process.env, DEMO_PHASE: stage, DEMO_ROOT: root },
       });
@@ -114,7 +114,7 @@ try {
   lines.on('line', line => {
     if (/^ready [0-9a-f-]{36}$/.test(line)) ready.resolve(line.slice(6));
     if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated',
-      'presence', 'locked', 'requested', 'every'].includes(line)) screen = line;
+      'presence', 'locked', 'requested', 'every', 'reset'].includes(line)) screen = line;
   });
   const run = await Promise.race([ready.promise, exited.then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]);

@@ -104,11 +104,12 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
 flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart
 ```
 
-The restart test launches the signed Runner and Chrome three times using a
+The restart test launches the signed Runner and Chrome four times using a
 single disposable profile. It checks persistence of Personal-only scope and
 the every-fill setting, denial and withdrawal during unlock, locking during
-approval, a successful fill, then revocation across a third launch with the
-old Chrome keys. The smoke build has its own Keychain record. The tests
+approval and a successful fill. It simulates a failed Keychain deletion,
+checks that the next launch requires a reset, and verifies that the old
+Chrome keys still fail after another restart. The smoke build has its own Keychain record. The tests
 reset it on a fresh run and disconnect after the final fill.
 
 The headless and headed smoke tests check direct launches fail even with the pinned
@@ -177,7 +178,11 @@ uses the bundle ID and its account is the hash of the pinned extension key.
 It holds the Chrome verification key, public app identity, reply key, scope,
 presence configuration and frequency. No login values or authentication
 times are saved in this item. If the record is unreadable or the presence
-configuration changes, reset the pairing in AuthPass.
+configuration changes, reset the pairing in AuthPass. An empty marker in
+the Runner sandbox blocks restoration during a Keychain write or deletion.
+If the operation fails or is interrupted, the marker stays until reset.
+If the marker itself cannot be written, the change fails. Keep the demo
+open and reset the pairing before quitting if AuthPass reports an error.
 
 The Runner generates a fresh run ID on startup. The launcher binds this
 run to a new worker script and loopback origin. Chrome checks the connection
@@ -189,9 +194,8 @@ in-memory sample databases only after pairing or explicit unlock. Even
 
 Locking drops the sample databases, clears recent approval and cancels
 pending requests. The demo also locks on Mac sleep, display sleep and
-session deactivation. It has no inactivity timer. The credentials are
-synthetic fixtures compiled into the demo, so this tests the lock workflow,
-not the protection of a real vault.
+session deactivation. It has no inactivity timer. The synthetic credentials
+are compiled into the demo. These tests cover the lock workflow only.
 
 ## Signed transport
 

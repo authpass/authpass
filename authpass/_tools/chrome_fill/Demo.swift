@@ -14,21 +14,34 @@ private struct Grant: Codable {
 
 // Each signed build pins a fresh extension public key. Smoke and interactive
 // builds have different bundle identifiers as well as different keys.
-private struct GrantStore {
+private final class GrantStore {
     private let query: [String: Any]
+    private let marker: URL
+#if P24_SMOKE
+    var failNextDelete = false
+#endif
 
     init?() {
         guard let id = Bundle.main.bundleIdentifier,
               let file = Bundle.main.url(forResource: "extension", withExtension: "der"),
               let key = try? Data(contentsOf: file) else { return nil }
+        let fingerprint = Data(SHA256.hash(data: key))
+        let name = fingerprint.map { String(format: "%02x", $0) }.joined()
+        marker = URL.applicationSupportDirectory.appendingPathComponent("reset-" + name)
         query = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: id + ".demo-pairing.v1",
-            kSecAttrAccount as String: Data(SHA256.hash(data: key)).base64EncodedString()
+            kSecAttrAccount as String: fingerprint.base64EncodedString()
         ]
     }
 
     func restore() throws -> Grant? {
+        do {
+            _ = try Data(contentsOf: marker)
+            throw CocoaError(.fileReadCorruptFile)
+        } catch CocoaError.fileReadNoSuchFile {
+            // Only a missing marker permits a restore.
+        }
         var lookup = query
         lookup[kSecReturnData as String] = true
         var value: CFTypeRef?
@@ -40,19 +53,44 @@ private struct GrantStore {
         return try JSONDecoder().decode(Grant.self, from: data)
     }
 
-    func save(_ grant: Grant, update: Bool) -> Bool {
-        guard let data = try? JSONEncoder().encode(grant) else { return false }
-        let values = [kSecValueData as String: data]
-        if update {
-            return SecItemUpdate(query as CFDictionary, values as CFDictionary) == errSecSuccess
+    // A failed or interrupted write must not resurrect stale access. This
+    // empty marker lives in the Runner sandbox independently of Keychain.
+    private func persist(_ operation: () -> Bool) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: marker.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try Data().write(to: marker, options: .atomic)
+            guard operation() else { return false }
+            try FileManager.default.removeItem(at: marker)
+            return true
+        } catch {
+            return false
         }
-        let item = query.merging(values) { _, value in value }
-        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    }
+
+    func save(_ grant: Grant, update: Bool) -> Bool {
+        persist {
+            guard let data = try? JSONEncoder().encode(grant) else { return false }
+            let values = [kSecValueData as String: data]
+            if update {
+                return SecItemUpdate(query as CFDictionary, values as CFDictionary) == errSecSuccess
+            }
+            let item = query.merging(values) { _, value in value }
+            return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+        }
     }
 
     func remove() -> Bool {
-        let status = SecItemDelete(query as CFDictionary)
-        return status == errSecSuccess || status == errSecItemNotFound
+        persist {
+#if P24_SMOKE
+            if failNextDelete {
+                failNextDelete = false
+                return false
+            }
+#endif
+            let status = SecItemDelete(query as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
+        }
     }
 }
 
@@ -136,6 +174,8 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
             if let action = call.arguments as? String {
                 if action == "expire" {
                     presence.elapsed += 900_000
+                } else if action == "fail-delete" {
+                    store?.failNextDelete = true
                 } else {
                     presence.next = action
                 }

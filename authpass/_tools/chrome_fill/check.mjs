@@ -37,6 +37,15 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     'Missing Chrome action shortcut');
   console.log('Chrome registered the action shortcut');
   if (phase === 'pair') return checkPairing(site, page, worker, driver, screen, until, true);
+  if (phase === 'blocked') {
+    await until('blocked restore', () => site('typeof button !== "undefined" && !button.disabled && link.hidden'));
+    driver.write('wait-reset\n');
+    await until('reset required after failed removal', () => screen() === 'reset');
+    driver.write('reset\nwait-for-reset\n');
+    await until('successful reset', () => screen() === 'idle');
+    console.log('Blocked stale Keychain access across restart until reset');
+    return;
+  }
   if (phase === 'revoked') {
     await until('revoked pairing', () => site('typeof button !== "undefined" && !button.disabled && link.hidden'));
     assert(await worker('profileStore().then(p => Boolean(p))'), 'Missing old browser keys');
@@ -49,6 +58,14 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await until('signed reconnection', () => site('typeof link !== "undefined" && !link.hidden'));
     driver.write('wait-locked\nwait-every\n');
     await until('restored policy', () => screen() === 'every');
+    driver.write('simulate hold\nunlock\n');
+    await until('manual unlock pending', () => screen() === 'presence');
+    await site('window.previousPage = true');
+    await page('Page.reload');
+    await until('connection check while unlocking', () =>
+      site('!window.previousPage && typeof link !== "undefined" && !link.hidden'));
+    driver.write('cancel-unlock\nwait-locked\n');
+    await until('manual unlock cancelled', () => screen() === 'locked');
     async function lockedRequest() {
       await begin('/');
       driver.write('wait-requested\n');
@@ -84,7 +101,13 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     assert(await site('inputs === 2 && form.elements[0].value === "personal@example.com"' +
       ' && form.elements[1].value === "demo-personal"'));
     console.log('Restored locked, denied and cancelled unlock, locked during approval, then filled');
-    await disconnect();
+    driver.write('lock\nwait-locked\n');
+    await until('relocked', () => screen() === 'locked');
+    await lockedRequest();
+    driver.write('simulate fail-delete\ndisconnect\nwait-reset\n');
+    await until('deletion error', () => screen() === 'reset');
+    await until('disconnected pending request', () => worker('!pending'));
+    await untouched();
     return;
   }
   await checkPairing(site, page, worker, driver, screen, until);

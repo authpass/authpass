@@ -156,7 +156,6 @@ Future<void> handle(Socket socket, Demo demo) async {
         generation != demo.generation ||
         demo.storageError ||
         demo.saving ||
-        profile.presence.checking ||
         demo.busy ||
         !trustedPeer(socket, runtime: true)) {
       return;
@@ -182,6 +181,7 @@ Future<void> handle(Socket socket, Demo demo) async {
     }
     final step = await profile.authorize(body, signature);
     if (step == null ||
+        (step != 'status' && profile.presence.checking) ||
         closed ||
         demo.profile != profile ||
         generation != demo.generation) {
@@ -288,7 +288,7 @@ Future<void> handle(Socket socket, Demo demo) async {
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
-      if (_headed) {
+      if (_headed && demo.profile == profile && !demo.storageError) {
         await demoChannel.invokeMethod<void>('dismiss');
       }
     }
