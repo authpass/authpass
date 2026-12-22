@@ -26,9 +26,20 @@ async function profileStore(value) {
   }
 }
 
-async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID()) {
+// A probe retrieves only a public, per-process nonce. It grants no access.
+// Never cache it or replay a request after a disconnect.
+async function discoverRun() {
+  const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', { discover: true });
+  if (typeof reply?.run !== 'string' || Object.keys(reply).length !== 1 ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(reply.run)) {
+    throw Error('AuthPass unavailable');
+  }
+  return reply.run;
+}
+
+async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run) {
   const body = JSON.stringify({
-    run: DEMO_RUN, app: profile.app, origin, step, nonce,
+    run: run ?? await discoverRun(), app: profile.app, origin, step, nonce,
   });
   const signature = await crypto.subtle.sign('Ed25519', profile.signing, bytes(body));
   return { body, signature: encode(signature) };

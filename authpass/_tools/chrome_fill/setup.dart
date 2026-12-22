@@ -19,6 +19,24 @@ class _SetupState extends State<Setup> {
   final selected = <Database>{};
   final passwords = <Database, String>{};
   Frequency frequency = Frequency.recent;
+  String? installation;
+
+  Future<void> register({required bool remove}) async {
+    final result = await demoChannel.invokeMethod<String>(
+      remove ? 'removeHost' : 'registerHost',
+    );
+    if (mounted) {
+      setState(() {
+        installation = switch (result) {
+          'installed' => 'Helper registered. Open AuthPass Demo in Chrome.',
+          'removed' => 'Helper registration removed.',
+          'cancelled' => null,
+          _ =>
+            'Choose the Chrome NativeMessagingHosts folder. Check for an existing registration from another extension.',
+        };
+      });
+    }
+  }
 
   Widget settings(Profile profile) {
     final presence = profile.presence;
@@ -102,7 +120,7 @@ class _SetupState extends State<Setup> {
             if (demo.storageError) ...[
               Text('Pairing unavailable', style: title),
               const Text(
-                'The last change may not have been saved. Check Keychain access and Mac authentication, then reset this pairing before quitting.',
+                'The pairing could not be verified. Check Keychain access, Mac authentication and whether the sample files changed. Reset this pairing before quitting.',
               ),
               FilledButton(
                 key: smokeKey('reset'),
@@ -125,7 +143,7 @@ class _SetupState extends State<Setup> {
             ] else if (profile.scope.isNotEmpty && demo.locked) ...[
               _Unlock(demo, profile, key: ValueKey(demo.generation)),
             ] else if (profile.scope.isNotEmpty) ...[
-              Text('Chrome connected', style: title),
+              Text('Chrome paired', style: title),
               Text(
                 'Allowed databases · ${profile.scope.map((d) => d.label).join(', ')}',
               ),
@@ -203,6 +221,35 @@ class _SetupState extends State<Setup> {
                 onPressed: demo.forget,
                 child: const Text('Cancel'),
               ),
+            ],
+            if (!smoke &&
+                !demo.saving &&
+                !demo.requestedUnlock &&
+                (profile == null || profile.scope.isNotEmpty)) ...[
+              const Divider(height: 32),
+              const Text(
+                'Chrome setup',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const Text(
+                'Load the extension folder in Chrome. Register the helper in the demo profile’s NativeMessagingHosts folder, then pair.',
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => register(remove: false),
+                    child: const Text('Register helper'),
+                  ),
+                  if (profile == null) ...[
+                    TextButton(
+                      onPressed: () => register(remove: true),
+                      child: const Text('Remove registration'),
+                    ),
+                  ],
+                ],
+              ),
+              if (installation case final message?) ...[Text(message)],
             ],
           ],
         ),

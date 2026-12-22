@@ -15,7 +15,7 @@ import 'sample_files.dart';
 import 'setup.dart';
 import 'smoke.dart';
 
-final _headed = Platform.environment['DEMO_HEADED'] == '1';
+bool get _headed => !smoke || Platform.environment['DEMO_HEADED'] == '1';
 
 // Only this demo entry point owns a socket and opens bundled sample files.
 Future<void> main() async {
@@ -90,8 +90,8 @@ Future<void> main() async {
 
   if (smoke) {
     unawaited(startDriver(demo));
+    stdout.writeln('ready');
   }
-  stdout.writeln('ready $run');
   await for (final socket in server) {
     unawaited(handle(socket, demo));
   }
@@ -149,19 +149,26 @@ Future<void> handle(Socket socket, Demo demo) async {
       cancelOnError: true,
     );
     final raw = await input.future.timeout(const Duration(seconds: 5));
-    if (raw == null ||
-        closed ||
-        profile == null ||
-        demo.profile != profile ||
-        generation != demo.generation ||
-        demo.storageError ||
-        demo.saving ||
-        demo.busy ||
-        !trustedPeer(socket, runtime: true)) {
+    if (raw == null || closed || !trustedPeer(socket, runtime: true)) {
       return;
     }
     final data = jsonDecode(utf8.decode(raw.sublist(4)));
     if (data is! Map<String, dynamic>) {
+      return;
+    }
+    // Public freshness value only. Never return pairing state, lock state
+    // or profile keys to an unsigned probe, or reserve the chooser for it.
+    if (data.length == 1 && data['discover'] == true) {
+      socket.add(Frame.encode({'run': demo.run}));
+      await socket.flush();
+      return;
+    }
+    if (profile == null ||
+        demo.profile != profile ||
+        generation != demo.generation ||
+        demo.storageError ||
+        demo.saving ||
+        demo.busy) {
       return;
     }
     // Reserve the single session before any asynchronous key operation.
@@ -202,7 +209,7 @@ Future<void> handle(Socket socket, Demo demo) async {
       }
       reply = {'paired': true};
     } else if (step == 'status') {
-      reply = {'paired': true};
+      reply = {'paired': true, 'locked': demo.locked};
     } else {
       if (demo.locked) {
         waiting = true;
