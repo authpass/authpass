@@ -52,6 +52,7 @@ void main(List<String> args) {
     final request = readFrame(0, buffer, const Duration(seconds: 3));
     buffer.asTypedList(request.length).setAll(0, request);
     if (_write(fd, buffer, request.length) != request.length) {
+      exitCode = 1;
       return;
     }
     final reply = readFrame(fd, buffer, const Duration(seconds: 95));
