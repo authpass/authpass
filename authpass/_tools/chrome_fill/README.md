@@ -1,8 +1,8 @@
 # Choose a demo login in AuthPass
 
-This macOS prototype runs an unpacked Chrome extension, a native messaging
-host and the AuthPass Flutter Runner against a loopback HTTPS page.
-Only the [demo entry point](main.dart) can open the demo socket. It builds
+This macOS prototype runs an unpacked Chrome extension, the signed
+[S1 bridge](../s1/README.md) and a sandboxed AuthPass Flutter Runner
+against a loopback HTTPS page. The [demo entry point](main.dart) builds
 four synthetic KeePass entries in memory, uses the
 [human matcher](../../../autofill_shared/lib/human_autofill_matcher.dart)
 and never opens a database or registers vault plugins.
@@ -10,12 +10,14 @@ and never opens a database or registers vault plugins.
 ## Try it
 
 Use Apple Silicon, macOS 15 or later, Xcode, the project's Flutter SDK,
-Node 22 or later and OpenSSL. Set `out` to an absolute scratch directory
+Node 22 or later, OpenSSL and an existing Developer ID Application identity
+for team `64ZPC769JY`. Set `out` to an absolute scratch directory
 and `chrome` to the [Chrome for Testing executable from S11](../s11/README.md#reproduce).
 Run from `authpass/` with a fresh build directory.
 
 ```sh
 flutter pub get --enforce-lockfile
+export S1_SIGN='Developer ID Application: … (64ZPC769JY)'
 bash _tools/chrome_fill/build.sh "$out/demo"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 ```
@@ -41,7 +43,12 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke-headed
 ```
 
-Both modes use Chrome's private debugging pipe to click the field button,
+Both modes first drive the signed helper directly. They check rejection
+of malformed frames, wrong origins, extra fields and stale run IDs. A
+fragmented request reaches the chooser and closing stdin withdraws it
+without a reply.
+
+The browser tests use Chrome's private debugging pipe to click the field button,
 exercise keyboard access and call the toolbar handler. They reject a
 page-scripted click. They use pointer events on rendered Flutter controls and
 exercise Chrome native messaging, the Unix socket, field writes and browser
@@ -51,9 +58,25 @@ then exercise approval and cancellation in separate requests.
 The headed run also exercises showing and hiding the chooser.
 The manual path above covers clicking the Chrome menu itself.
 
+## Signed transport
+
+The build embeds a public extension key in the signed app and pins its
+extension ID in the launcher and Dart AOT program. The test harness
+registers the nested helper directly in a new Chrome for Testing profile.
+Node serves the loopback page and coordinates tests. Chrome starts
+`authpass-bridge` for each request.
+
+The Runner and launcher use the dedicated `64ZPC769JY.authpass.s1.chooser`
+App Group. The Runner checks the launcher before acknowledging the
+connection, then checks the runtime on that same socket before decoding
+the request. The [helper](bridge.dart) relays a single length-prefixed
+message in each direction, capped at 1024 payload bytes. While the
+chooser is open it monitors Chrome's pipe for disconnects and extra input.
+Only one demo Runner can own the listener at a time.
+
 ## Boundaries
 
-- The launcher generates a per-run extension ID, socket directory, run ID and
+- Each launch creates a new run ID, HTTPS port, browser profile and
   short-lived certificate. Only the child browser maps `login.example.com`
   to loopback and accepts that certificate's public key. The host manifest
   lives in that browser's temporary profile.
@@ -72,9 +95,10 @@ The manual path above covers clicking the Chrome menu itself.
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
   account list, clipboard, saving, submission or multi-page approval.
-- The Runner is ad hoc signed. This experiment uses a Node bridge and
-  local plaintext IPC. It does **not** establish peer identity, protected
-  pairing, database scope, device presence or release sandbox compatibility.
-  Keep it isolated from real credentials. See the
+- This is a local Developer ID build with synthetic accounts. The helper
+  does not verify its parent or authenticate the Runner. A local process
+  can start the genuine helper and supply an extension origin. Pairing,
+  database scope and device presence remain open. Keep it isolated from
+  real credentials. See the
   [Phase 1 plan](../../../docs/agent-access/design.md#phases) and
   [human fill policy](../../../docs/agent-access/autofill-and-save.md#what-a-persons-fill-checks-p23).
