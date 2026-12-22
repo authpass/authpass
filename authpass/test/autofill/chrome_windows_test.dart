@@ -5,7 +5,27 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../_tools/chrome_fill/pairing.dart';
 import '../../_tools/chrome_fill/presence.dart';
-import '../../_tools/chrome_fill/windows/smoke_channel.dart';
+import '../../_tools/chrome_fill/windows/channel.dart';
+import '../../_tools/chrome_fill/windows/security.dart';
+
+class _MemoryStore implements PairingStore {
+  String? record;
+
+  @override
+  String? read() => record;
+
+  @override
+  bool write(String value) {
+    record = value;
+    return true;
+  }
+
+  @override
+  bool clear({required bool failDelete}) {
+    record = failDelete ? 'revoked' : null;
+    return !failDelete;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -13,7 +33,8 @@ void main() {
   test('Windows smoke pairing uses the v1 envelope and forgets keys', () async {
     final original = demoChannel;
     addTearDown(() => demoChannel = original);
-    demoChannel = WindowsSmokeChannel();
+    final store = _MemoryStore();
+    demoChannel = WindowsChannel(store, simulated: true);
     const origin = 'https://login.example.com:8443';
     final profile = Profile('run', origin, true);
     final signing = await Ed25519().newKeyPair();
@@ -69,6 +90,54 @@ void main() {
       aad: utf8.encode(body),
     );
     expect(jsonDecode(utf8.decode(bytes)), {'paired': true});
+    expect(store.record, isNull);
+    final grant = {
+      'app': app,
+      'configured': 'true',
+      'frequency': 'every',
+      'scope': 'personal',
+      'files': 'pin',
+    };
+    expect(await demoChannel.invokeMethod<bool>('remember', grant), isTrue);
+    final real = WindowsChannel(store, simulated: false);
+    await expectLater(
+      real.invokeMethod<void>('simulate', 'deny'),
+      throwsFormatException,
+    );
+    await expectLater(
+      real.invokeMethod<Object>('restore'),
+      throwsFormatException,
+    );
+    demoChannel = WindowsChannel(store, simulated: true);
+    expect(await demoChannel.invokeMapMethod<String, String>('restore'), grant);
+    expect(
+      await demoChannel.invokeMethod<bool>('verify', {
+        'app': app,
+        'body': body,
+        'signature': signature,
+      }),
+      isTrue,
+    );
+    final restored = await profile.seal(body, {'locked': true});
+    expect(
+      await AesGcm.with256bits().decrypt(
+        SecretBox.fromConcatenation(
+          base64Decode(restored!),
+          nonceLength: 12,
+          macLength: 16,
+        ),
+        secretKey: key,
+        aad: utf8.encode(body),
+      ),
+      utf8.encode('{"locked":true}'),
+    );
+    await demoChannel.invokeMethod<void>('simulate', 'fail-delete');
+    expect(await demoChannel.invokeMethod<bool>('forget'), isFalse);
+    demoChannel = WindowsChannel(store, simulated: true);
+    await expectLater(
+      demoChannel.invokeMethod<Object>('restore'),
+      throwsFormatException,
+    );
     await demoChannel.invokeMethod<bool>('forget');
     await expectLater(profile.seal(body, {}), throwsFormatException);
     expect(

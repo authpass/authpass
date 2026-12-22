@@ -4,12 +4,21 @@ import 'dart:typed_data';
 import 'package:kdbx/kdbx.dart';
 import 'package:pointycastle/digests/sha256.dart';
 
-enum Database {
-  personal('Personal'),
-  work('Work');
+class Database {
+  const Database(this.name, this.label);
 
-  const Database(this.label);
+  static const personal = Database('personal', 'Personal');
+  static const work = Database('work', 'Work');
+  static const values = [personal, work];
+
+  final String name;
   final String label;
+
+  @override
+  bool operator ==(Object other) => other is Database && name == other.name;
+
+  @override
+  int get hashCode => name.hashCode;
 
   String get filename => '$name.kdbx';
   String get samplePassword => 'sample-$name';

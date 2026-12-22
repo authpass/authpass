@@ -26,7 +26,10 @@ Future<RenderBox> _rendered(String name) async {
   exit(2);
 }
 
-Future<void> startDriver(Demo demo) async {
+Future<void> startDriver(
+  Demo demo, {
+  Future<void> Function()? closeSample,
+}) async {
   var pointer = 0;
   final commands = utf8.decoder.bind(stdin).transform(const LineSplitter());
   await for (final command in commands) {
@@ -51,7 +54,7 @@ Future<void> startDriver(Demo demo) async {
     }
     if (command == 'check-personal') {
       await _rendered('personal@example.com');
-      if (demo.databases.keys.single != Database.personal ||
+      if (demo.databases.keys.single.label != Database.personal.label ||
           _keys['work@example.com']?.currentContext != null ||
           _keys['shared@example.com']?.currentContext != null ||
           demo.pending!.entries.length != 2) {
@@ -61,7 +64,11 @@ Future<void> startDriver(Demo demo) async {
       continue;
     }
     if (command == 'close-sample') {
-      demo.databases.values.single.dispose();
+      if (closeSample == null) {
+        demo.databases.values.single.dispose();
+      } else {
+        await closeSample();
+      }
       continue;
     }
     if (command == 'wait-for-reset') {

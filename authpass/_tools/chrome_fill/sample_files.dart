@@ -7,9 +7,18 @@ import 'package:path/path.dart' as p;
 
 import 'database.dart';
 
+abstract class ChromeFiles {
+  List<Database> get available;
+  Database resolve(String name);
+  String identity(Set<Database> scope);
+  Future<KdbxFile?> open(Database db);
+  bool current(Map<Database, KdbxFile> opened);
+  void release(KdbxFile file);
+}
+
 // Each signed build pins the exact encrypted bytes of its two resources.
 // Neither the launcher nor the browser supplies a path or a digest.
-class SampleFiles {
+class SampleFiles implements ChromeFiles {
   SampleFiles(this.directory, this.pins);
 
   factory SampleFiles.bundled() {
@@ -25,8 +34,19 @@ class SampleFiles {
   final Directory directory;
   final Map<Database, String> pins;
 
+  @override
+  List<Database> get available => Database.values;
+
+  @override
+  Database resolve(String name) =>
+      available.singleWhere((db) => db.name == name);
+
+  @override
+  void release(KdbxFile file) => file.dispose();
+
   // A stable extension ID must not extend an existing database grant to
   // freshly generated files in another build.
+  @override
   String identity(Set<Database> scope) =>
       scope.map((db) => '${db.name}=${pins[db]!}').join(',');
 
@@ -53,10 +73,12 @@ class SampleFiles {
     }
   }
 
+  @override
   bool current(Map<Database, KdbxFile> opened) => opened.entries.every(
     (item) => !item.value.isDirty && _read(item.key) != null,
   );
 
+  @override
   Future<KdbxFile?> open(Database db) async {
     final bytes = _read(db);
     if (bytes == null) {

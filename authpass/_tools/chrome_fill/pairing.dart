@@ -136,7 +136,7 @@ class Profile {
   Future<bool> save(
     String method,
     Set<Database> databases,
-    SampleFiles files,
+    ChromeFiles files,
   ) async =>
       await demoChannel.invokeMethod<bool>(method, {
         'app': app,
@@ -177,7 +177,11 @@ class Demo extends ChangeNotifier {
 
   final String run;
   final String origin;
-  final SampleFiles _files;
+  final ChromeFiles _files;
+  List<Database> get available => _files.available;
+  bool get live => _files is! SampleFiles;
+  String label(Database db) => _files.resolve(db.name).label;
+  final _watchers = <StreamSubscription<dynamic>>[];
   Map<Database, KdbxFile> _databases = const {};
   Map<Database, KdbxFile> get databases => _databases;
   Timer? _monitor;
@@ -206,10 +210,7 @@ class Demo extends ChangeNotifier {
       if (saved.isEmpty) {
         return;
       }
-      final scope = saved['scope']!
-          .split(',')
-          .map(Database.values.byName)
-          .toSet();
+      final scope = saved['scope']!.split(',').map(_files.resolve).toSet();
       final frequency = Frequency.values.byName(saved['frequency']!);
       if (saved.length != 5 ||
           saved['files'] != _files.identity(scope) ||
@@ -266,22 +267,36 @@ class Demo extends ChangeNotifier {
       }
 
       for (final file in databases.values) {
-        file.dirtyObjectsChanged.listen(
-          (_) => invalidate(),
-          onDone: invalidate,
+        _watchers.add(
+          file.dirtyObjectsChanged.listen(
+            (_) => invalidate(),
+            onDone: invalidate,
+          ),
         );
       }
       return true;
     } finally {
-      for (final file in opened.values) {
-        file.dispose();
-      }
+      opened.values.forEach(_files.release);
       if (before == generation) {
         opening = false;
         fileError = locked;
         notifyListeners();
       }
     }
+  }
+
+  void filesChanged() {
+    if (profile != null && (profile!.scope.isEmpty || opening)) {
+      lock();
+      return;
+    }
+    if (!locked && !checkFiles()) {
+      return;
+    }
+    if (locked && (requestedUnlock || (profile?.presence.checking ?? false))) {
+      lock();
+    }
+    notifyListeners();
   }
 
   bool checkFiles() {
@@ -300,9 +315,11 @@ class Demo extends ChangeNotifier {
     generation++;
     opening = false;
     _monitor?.cancel();
-    for (final file in databases.values) {
-      file.dispose();
+    for (final watcher in _watchers) {
+      unawaited(watcher.cancel());
     }
+    _watchers.clear();
+    databases.values.forEach(_files.release);
     _databases = const {};
   }
 
@@ -402,7 +419,7 @@ class Demo extends ChangeNotifier {
   }
 
   void start() {
-    if (profile != null || saving || storageError) {
+    if (profile != null || saving || storageError || (live && !configured)) {
       return;
     }
     profile = Profile(run, origin, configured);
@@ -420,7 +437,10 @@ class Demo extends ChangeNotifier {
     if (profile != attempt || selected == null) {
       return null;
     }
-    final databases = selected.scope.map((db) => db.label).join(' and ');
+    if (!available.toSet().containsAll(selected.scope)) {
+      return null;
+    }
+    final databases = selected.scope.map(label).join(' and ');
     if (!await attempt.presence.pair(selected.frequency, databases) ||
         profile != attempt) {
       return null;
