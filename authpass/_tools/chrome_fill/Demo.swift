@@ -12,8 +12,8 @@ private struct Grant: Codable {
     let settings: [String: String]
 }
 
-// Each signed build pins a fresh extension public key. Smoke and interactive
-// builds have different bundle identifiers as well as different keys.
+// The interactive demo has a stable extension key. Smoke builds have their
+// own bundle identifier and generate a separate test key for each build.
 private final class GrantStore {
     private let query: [String: Any]
     private let marker: URL
@@ -185,6 +185,9 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
 #else
         case "smoke":
             result(false)
+            return
+        case "registerHost", "removeHost":
+            result(ChromeHost.chooseFolder(remove: call.method == "removeHost"))
             return
 #endif
         case "configured":

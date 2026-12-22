@@ -263,7 +263,10 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     PathUtils.runAppFinished.complete(true);
     unawaited(_deps.kdbxBloc.retryAutofillRemovals());
     _lifecycleListener = AppLifecycleListener(
-      onResume: () => unawaited(_deps.kdbxBloc.retryAutofillRemovals()),
+      onResume: () {
+        unawaited(_deps.kdbxBloc.retryAutofillRemovals());
+        unawaited(_deps.analytics.collectAutofillOutcomes());
+      },
     );
     _appData = _deps.appDataBloc.store.cachedValue;
     handleSubscription(

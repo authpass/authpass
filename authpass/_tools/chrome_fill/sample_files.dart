@@ -24,6 +24,11 @@ class SampleFiles {
   final Directory directory;
   final Map<Database, String> pins;
 
+  // A stable extension ID must not extend an existing database grant to
+  // freshly generated files in another build.
+  String identity(Set<Database> scope) =>
+      scope.map((db) => '${db.name}=${pins[db]!}').join(',');
+
   // Synchronous so the last check and the socket write share one event turn.
   // The generated files are under 2 KiB. Bound reads even after replacement.
   Uint8List? _read(Database db) {
