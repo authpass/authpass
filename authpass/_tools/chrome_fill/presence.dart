@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-const demoChannel = MethodChannel('authpass/chrome-demo');
+// Only the separate Windows test entry point supplies a simulated channel.
+MethodChannel demoChannel = const MethodChannel('authpass/chrome-demo');
 
 enum Frequency {
   every('Before every fill'),

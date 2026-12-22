@@ -136,31 +136,38 @@ export async function checkPairing(site, page, worker, driver, screen, until, pe
 }
 
 export async function checkBridge(worker, driver, screen, until) {
-  assert(await worker(`(async () => {
+  const failure = await worker(`(async () => {
     const profile = await profileStore();
     const valid = await signedRequest(profile, 'both');
-    for (const invalid of [
-      { discover: true, extra: true },
-      { origin: DEMO_ORIGIN, run: JSON.parse(valid.body).run, step: 'both' },
-      await signedRequest(oldProfile, 'both'),
-      await signedRequest({ ...profile, signing: oldProfile.signing }, 'both'),
-      await signedRequest(profile, 'both', 'https://other.example.com'),
-      await signedRequest(profile, 'other'),
-      { ...valid, body: valid.body.replace('both', 'username') },
-      { ...valid, extra: true }, { ...valid, body: 'x'.repeat(1025) },
-    ]) {
+    const invalid = {
+      discovery: { discover: true, extra: true },
+      unsigned: { origin: DEMO_ORIGIN, run: JSON.parse(valid.body).run, step: 'both' },
+      revoked: await signedRequest(oldProfile, 'both'),
+      signature: await signedRequest({ ...profile, signing: oldProfile.signing }, 'both'),
+      origin: await signedRequest(profile, 'both', 'https://other.example.com'),
+      step: await signedRequest(profile, 'other'),
+      modified: { ...valid, body: valid.body.replace('both', 'username') },
+      extra: { ...valid, extra: true },
+      oversized: { ...valid, body: 'x'.repeat(1025) },
+    };
+    for (const [name, message] of Object.entries(invalid)) {
       const port = chrome.runtime.connectNative('app.authpass.demo');
-      const rejected = new Promise(resolve => {
-        port.onMessage.addListener(() => resolve(false));
+      const result = new Promise(resolve => {
+        port.onMessage.addListener(() => resolve('unexpected reply'));
         port.onDisconnect.addListener(() => {
-          resolve(chrome.runtime.lastError?.message === 'Native host has exited.');
+          const error = chrome.runtime.lastError?.message;
+          if (error === 'Native host has exited.') return resolve(null);
+          resolve(error === 'Error when communicating with the native messaging host.'
+            ? 'transport error' : 'unexpected disconnect');
         });
       });
-      port.postMessage(invalid);
-      if (!await rejected) return false;
+      port.postMessage(message);
+      const problem = await result;
+      if (problem) return name + ' ' + problem;
     }
-    return true;
-  })()`), 'Expected the native host to exit without replying to an invalid request');
+    return null;
+  })()`);
+  assert.equal(failure, null, 'Expected a host exit without a reply to each invalid request');
   assert.equal(screen(), 'presence', 'Unexpected chooser');
   await worker(`(async () => {
     globalThis.recorded = await signedRequest(await profileStore(), 'both');
