@@ -14,6 +14,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -214,6 +215,7 @@ void main() {
 
     Future<Object?> menu(int id, {bool username = true}) => invoke('matches', {
       'id': id,
+      'previews': true,
       'username': username,
       'requester': 'app.fixture.login',
       'webDomains': <Object>[],
@@ -491,17 +493,73 @@ void main() {
       await dialog;
     });
 
+    testWidgets('setup checks the actual provider and saves preview consent', (
+      tester,
+    ) async {
+      const service = MethodChannel('codeux.design/autofill_service');
+      var previews = false;
+      var enabled = false;
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(service, null);
+      });
+      messenger.setMockMethodCallHandler(service, (call) async {
+        if (call.method == 'requestSetAutofillService') {
+          // A successful Settings result is not proof of provider selection.
+          return true;
+        }
+        return enabled;
+      });
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'setPreviews') {
+          previews = call.arguments as bool;
+          return true;
+        }
+        return previews;
+      });
+      final loc = AppLocalizationsEn();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AndroidAutofillSettings()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidAutofillOff), findsOneWidget);
+      expect(find.text(loc.androidAutofillBrowserUnknown), findsOneWidget);
+      await tester.tap(find.text(loc.androidAutofillTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidAutofillOff), findsOneWidget);
+      enabled = true;
+      await tester.tap(find.text(loc.androidAutofillBrowserUnknown));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidAutofillOn), findsOneWidget);
+      expect(previews, isFalse);
+      await tester.tap(find.text(loc.androidAutofillPreviews));
+      await tester.pumpAndSettle();
+      expect(previews, isTrue);
+    });
+
     testWidgets('only user input signals activity without sending text', (
       tester,
     ) async {
       final edits = <Object?>[];
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      addTearDown(() async {
+        messenger.setMockMethodCallHandler(channel, null);
+        await AndroidPopupSession.initialize();
+      });
       messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'session') {
+          return 'launcher';
+        }
         if (call.method == 'userEdit') {
           edits.add(call.arguments);
         }
         return null;
       });
+      await AndroidPopupSession.initialize();
       final controller = TextEditingController();
       addTearDown(controller.dispose);
       await tester.pumpWidget(
@@ -517,10 +575,7 @@ void main() {
       expect(edits, isEmpty);
       await tester.enterText(find.byType(TextFormField), 'typed');
       await tester.pump();
-      expect(
-        edits,
-        const bool.fromEnvironment('AUTOFILL_POPUP') ? [null] : isEmpty,
-      );
+      expect(edits, [null]);
     });
 
     testWidgets('Never and Ask every time are independent', (tester) async {
@@ -742,6 +797,35 @@ void main() {
       verifyNever(bloc.addAutofillLink(any, any));
     });
 
+    testWidgets(
+      'without explicit preview consent only private search can fill',
+      (tester) async {
+        add('Alpha', link);
+        await tester.pump();
+        await menu(1);
+        for (final flag in [null, false]) {
+          final response =
+              await invoke('matches', {
+                    'id': 2,
+                    'username': true,
+                    'requester': 'app.fixture.login',
+                    'webDomains': <Object>[],
+                    if (flag != null) ...{'previews': flag},
+                  })
+                  as Map<Object?, Object?>;
+          expect(response['labels'], isEmpty);
+          expect(response.toString(), isNot(contains('Alpha')));
+          expect(await choose(1, 0), isNull);
+          expect(await choose(2, 0), isNull);
+          expect((await search(2, 1, 'alpha'))!['rows'], hasLength(1));
+          expect(await share(2, 1), {
+            'username': 'synthetic',
+            'password': 'dummy',
+          });
+        }
+      },
+    );
+
     testWidgets('only masked matches, one redemption of the chosen row', (
       tester,
     ) async {
@@ -829,6 +913,7 @@ void main() {
       await tester.pump();
       final args = <String, Object>{
         'id': 1,
+        'previews': true,
         'requester': 'com.android.chrome',
         'webDomains': [site],
         'trustedBrowser': true,

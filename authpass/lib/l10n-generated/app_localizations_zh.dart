@@ -203,6 +203,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get preferenceEnableAutoFill => '启用密码自动填充';
 
   @override
+  String get androidAutofillTitle => 'Use AuthPass for Android autofill';
+
+  @override
+  String get androidAutofillOff =>
+      'Choose AuthPass in Android settings. Chrome also needs its own setting.';
+
+  @override
+  String get androidAutofillOn =>
+      'Android is using AuthPass. Tap a login field to get started.';
+
+  @override
+  String get androidAutofillUnknown =>
+      'Couldn’t check Android autofill. Tap to try again.';
+
+  @override
+  String get androidAutofillBrowserOn =>
+      'Set to use Android’s autofill service';
+
+  @override
+  String get androidAutofillBrowserUnknown =>
+      'Chrome hasn’t reported its setting. If you use Chrome, select “Autofill using another service” in Chrome settings and restart Chrome. Tap to check again.';
+
+  @override
+  String get androidAutofillSettingsFailed =>
+      'Couldn’t open settings. Open them manually to change autofill.';
+
+  @override
+  String get androidAutofillPreviews => 'Show matching accounts';
+
+  @override
+  String get androidAutofillPreviewsFailed =>
+      'Couldn’t change account previews.';
+
+  @override
+  String get androidAutofillPreviewsHelp =>
+      'Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.';
+
+  @override
+  String get androidAutofillVault =>
+      'Include this database in Android autofill suggestions and Search AuthPass.';
+
+  @override
+  String get androidAutofillSetup => 'Set up autofill';
+
+  @override
   String get enableAutofillSuggestionBanner => '需要开启密码自动填充功能吗？';
 
   @override

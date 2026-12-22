@@ -13,6 +13,26 @@ OpenedFile _openedFile([void Function(OpenedFileBuilder b)? updates]) =>
 
 void main() {
   group('autofill opt out', () {
+    test('Android document identity survives another picker cache path', () {
+      final excluded = _openedFile(
+        (b) => b
+          ..filePickerIdentifier = 'content://fixture/document/1'
+          ..autofillEnabled = false,
+      );
+      final selected = _openedFile(
+        (b) => b
+          ..uuid = 'new'
+          ..sourcePath = '/cache/another'
+          ..filePickerIdentifier =
+              '{"identifier":"content://fixture/document/1"}',
+      );
+      expect(selected.isSameFileAs(excluded), isTrue);
+      final unrelated = excluded.rebuild(
+        (b) => b.filePickerIdentifier = 'content://fixture/document/2',
+      );
+      expect(unrelated.isSameFileAs(excluded), isFalse);
+    });
+
     test('a database nobody chose for is offered', () {
       expect(_openedFile().autofillEnabledOrDefault, isTrue);
     });

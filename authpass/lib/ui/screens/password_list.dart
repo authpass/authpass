@@ -20,6 +20,7 @@ import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/password_list_drawer.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/backup_warning_banner.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -1212,13 +1213,19 @@ class _PasswordListContentState extends State<PasswordListContent>
                     .read<KdbxBloc>()
                     .autofillIdentities
                     .requestEnable();
+              } else if (AndroidPopupSession.isLauncher) {
+                await Navigator.of(context).push(PreferencesScreen.route());
               } else {
                 await AutofillService().requestSetAutofillService();
               }
               await _updateAutofillPrefs();
               analytics.events.trackAutofillBanner(BannerAction.saved);
             },
-            child: Text(loc.enableAutofillSuggestionBannerButton),
+            child: Text(
+              AndroidPopupSession.isLauncher
+                  ? loc.androidAutofillSetup
+                  : loc.enableAutofillSuggestionBannerButton,
+            ),
           ),
         ],
       ),
@@ -1229,10 +1236,12 @@ class _PasswordListContentState extends State<PasswordListContent>
   Widget build(BuildContext context) {
     final entries = _filteredEntries ?? _allEntries;
     final listPrefix = [
-      ...?[
-        _buildBackupWarningBanners,
-        _buildAutofillSuggestBanners,
-      ].map((e) => e()).whereNotNull().firstOrNull,
+      if (AndroidPopupSession.isLauncher) ...[
+        ...?_buildBackupWarningBanners(),
+        ...?_buildAutofillSuggestBanners(),
+      ] else ...[
+        ...?_buildBackupWarningBanners() ?? _buildAutofillSuggestBanners(),
+      ],
       ...?_buildGroupFilterPrefix(),
       ...?_buildAutofillListPrefix(),
       ...?_buildListPrefix(),

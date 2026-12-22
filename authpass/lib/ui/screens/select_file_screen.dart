@@ -482,6 +482,11 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                         context: context,
                         tiles:
                             appData.previousFiles.reversed
+                                .where(
+                                  (file) =>
+                                      !AndroidPopupSession.isPicker ||
+                                      file.autofillEnabledOrDefault,
+                                )
                                 .take(5)
                                 .takeIfNotEmpty()
                                 ?.map(

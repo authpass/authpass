@@ -144,7 +144,10 @@ Future<void> startApp(Env env) async {
   };
 
   WidgetsFlutterBinding.ensureInitialized();
-  final deps = Deps(env: env);
+  if (AuthPassPlatform.isAndroid) {
+    await AndroidPopupSession.initialize();
+  }
+  final deps = Deps(env: env, autofillOnly: AndroidPopupSession.isPicker);
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
   runApp(
@@ -283,10 +286,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   void initState() {
     super.initState();
     PathUtils.runAppFinished.complete(true);
-    if (kDebugMode && AuthPassPlatform.isAndroid) {
-      const popup = bool.fromEnvironment('AUTOFILL_POPUP'); // NON-NLS
+    if (AuthPassPlatform.isAndroid) {
       const ping = bool.fromEnvironment('AUTOFILL_ENGINE_PROBE'); // NON-NLS
-      if (popup) {
+      if (AndroidPopupSession.isLauncher || AndroidPopupSession.isPicker) {
         _popup = AndroidPopupSession(
           _deps.kdbxBloc,
           readOnly: AndroidPopupSession.isPicker,
@@ -299,7 +301,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             await lock.lock(token, forFilePicker: forFilePicker);
           },
         );
-      } else if (ping) {
+      } else if (kDebugMode && ping) {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
       }
     }

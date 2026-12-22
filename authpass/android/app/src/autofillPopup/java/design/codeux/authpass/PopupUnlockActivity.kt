@@ -71,6 +71,9 @@ class PopupUnlockActivity : MainActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.popupChannel().setMethodCallHandler { call, result ->
+            if (call.method == "session") result.success("picker") else result.notImplemented()
+        }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "app.authpass/autofill").setMethodCallHandler { call, result ->
             val request = offer

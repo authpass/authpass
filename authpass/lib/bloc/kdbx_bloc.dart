@@ -120,11 +120,13 @@ class AutofillRevocationException implements Exception {
 
 class QuickUnlockStorage {
   QuickUnlockStorage({
+    bool autofillOnly = false,
     required this.cloudStorageBloc,
     required this.env,
     required this.analytics,
-  });
+  }) : _autofillOnly = autofillOnly;
 
+  final bool _autofillOnly;
   final CloudStorageBloc cloudStorageBloc;
   final Env env;
   final Analytics analytics;
@@ -202,6 +204,12 @@ class QuickUnlockStorage {
   Future<Map<FileSource, Credentials>> loadQuickUnlockFile(
     AppDataBloc appDataBloc,
   ) async {
+    if (_autofillOnly &&
+        !(await appDataBloc.load()).previousFiles.any(
+          (file) => file.autofillEnabledOrDefault,
+        )) {
+      return {};
+    }
     if (!(await supportsBiometricKeyStore())) {
       _logger.fine('Biometric store not supported. no quickunlock.');
       return {};
@@ -217,7 +225,7 @@ class QuickUnlockStorage {
     return Map.fromEntries(
       map.entries.map((entry) {
         final file = appData.recentFileByUuid(entry.key);
-        if (file == null) {
+        if (file == null || (_autofillOnly && !file.autofillEnabledOrDefault)) {
           return null;
         }
         return MapEntry(
@@ -326,6 +334,7 @@ typedef OpenedFileUpdater = void Function(OpenedFileBuilder b);
 
 class KdbxBloc {
   KdbxBloc({
+    bool autofillOnly = false,
     required this.env,
     required this.appDataBloc,
     required this.analytics,
@@ -338,6 +347,7 @@ class KdbxBloc {
        quickUnlockStorage =
            quickUnlockStorage ??
            QuickUnlockStorage(
+             autofillOnly: autofillOnly,
              cloudStorageBloc: cloudStorageBloc,
              env: env,
              analytics: analytics,
