@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 
 /// A [Scrollbar] connected to the scroll view built by [builder].
 ///
@@ -11,10 +12,11 @@ import 'package:flutter/material.dart';
 /// looks alive (it follows the mouse wheel) but dragging it does
 /// nothing (#553).
 ///
-/// This widget owns one controller, hands it to [builder] for the
-/// scroll view, connects the [Scrollbar] to it, and disables the
-/// scroll view's own automatic scrollbar so there is exactly one.
-class AuthPassScrollbar extends StatefulWidget {
+/// This widget creates one controller with [useScrollController] (which
+/// disposes it), hands it to [builder] for the scroll view, connects
+/// the [Scrollbar] to it, and disables the scroll view's own automatic
+/// scrollbar so there is exactly one.
+class AuthPassScrollbar extends HookWidget {
   const AuthPassScrollbar({
     super.key,
     required this.builder,
@@ -30,27 +32,15 @@ class AuthPassScrollbar extends StatefulWidget {
   final bool? trackVisibility;
 
   @override
-  State<AuthPassScrollbar> createState() => _AuthPassScrollbarState();
-}
-
-class _AuthPassScrollbarState extends State<AuthPassScrollbar> {
-  late final ScrollController _controller = ScrollController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final controller = useScrollController();
     return Scrollbar(
-      controller: _controller,
-      thumbVisibility: widget.thumbVisibility,
-      trackVisibility: widget.trackVisibility,
+      controller: controller,
+      thumbVisibility: thumbVisibility,
+      trackVisibility: trackVisibility,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: widget.builder(context, _controller),
+        child: builder(context, controller),
       ),
     );
   }
