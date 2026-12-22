@@ -8,6 +8,11 @@ on:
     branches:
       - main
 
+concurrency:
+  # Supersede only this workflow on the same PR. Give every push its own group.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changes:
     uses: ./.github/workflows/ci-changes.yml
