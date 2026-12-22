@@ -3,15 +3,17 @@
 Native releases with a Matomo endpoint use site 2 on stats.codeux.dev. In
 Preferences, **Share usage statistics** is on by default for new and existing
 profiles. Turning it off closes the sender immediately. Turning it back on
-requires a successful settings write and starts a fresh session. No events
-are saved for later delivery. A failed settings write leaves the sender off
+requires a successful settings write and starts a fresh session. Only mobile
+AutoFill keeps local aggregate counts between launches, as described below.
+A failed settings write leaves the sender off
 for this session and shows a retry button. The profile stores its opt-out
 in a separate `analytics-disabled` file. Each sender checks this marker
 before transmission so another engine cannot undo an opt-out by saving
 an older settings snapshot.
 
 Web, F-Droid, development, Test Driver, Firebase Test Lab and the iOS
-simulator do not report. Keep analytics out of the credential provider.
+simulator do not report. The iOS credential provider sends no analytics
+over the network.
 The public website uses its own site 6. A click through to the web vault
 is the last thing the website measures. Do not join website and app users.
 
@@ -58,9 +60,43 @@ visitor counts are unsuitable for counting unique people or retention.
   Offline requests and events during initialization can be lost. There
   is no retry queue. Only a pending startup duration is held during setup.
 
+## AutoFill handoffs
+
+In Matomo Events, filter category `autofill` and action `handoff`. Group by
+event name and segment by platform and build. **Sum event values** (`e_v`).
+One event can represent several attempts. Use separate trends per
+platform because Android starts counting at selection and iOS at picker open.
+
+| Event name | Android | iOS |
+| --- | --- | --- |
+| submitted | Plugin returned a dataset to Android | Provider called completeRequest with a credential |
+| cancelled | Sharing declined or dialog dismissed | Picker cancelled or biometric prompt declined |
+| unavailable | Selection went stale or plugin returned false | Missing or changing mirror, or biometrics unavailable |
+| noMatch | See the separate match event | No matching entries |
+| failed | Exception during selection | Lookup or credential read failed |
+
+For a handoff rate among actionable attempts, divide submitted by the sum of
+submitted, unavailable and failed. Show cancellations and empty results
+separately. Do not add Android's existing selected event to submissions.
+Neither system tells AuthPass whether the destination accepted a password.
+Abandoned requests and process exits can go unobserved. The macOS Chrome
+prototype uses synthetic accounts and does not report to production.
+
+The app creates a private Android cache or a shared iOS App Group cache
+when reporting is enabled. Android counts each selection attempt once.
+iOS increments at most one counter per picker. Each outcome is capped at
+255. The counters exclude services, entries, error details, timestamps
+and request IDs. The app drains counts on launch or resume and discards
+older builds. Opt-out removes the cache. Contention, cache eviction,
+picker shutdown and interrupted writes can lose observations. Report
+dates reflect collection time.
+
 ## Verification
 
-Run `flutter test test/analytics_test.dart` from `authpass/`. The tests use
+From `authpass/`, run
+`flutter test test/analytics_test.dart test/autofill/android_autofill_test.dart`.
+The integration CI jobs also run the Swift and Java counter tests on their
+hosts. Flutter tests use
 a mock HTTP client. Keep all test traffic away from production. When adding
 a metric, verify the final request body with synthetic sensitive strings
 and add a negative test for disabled analytics. Regenerate localization

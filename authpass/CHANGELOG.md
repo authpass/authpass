@@ -4,6 +4,12 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
+## 1.10.0
+
+* [android, ios, macos, linux, windows] Turn off Share usage statistics in Preferences. Usage reports exclude vault contents, filenames and error messages.
+* [android, ios] When usage statistics are enabled, AuthPass counts AutoFill outcomes without recording which apps or websites you use.
+* [web] Remove analytics from the web vault.
+
 ## 1.9.14
 
 * [android] AutoFill checks which app or browser is requesting a password and asks before filling an unverified destination.
