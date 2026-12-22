@@ -51,6 +51,13 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
       // for every open vault, even when all of them are clean.
       setState(() => _token = token);
     } else {
+      // The chooser shares the original navigator. Discard its private
+      // messages and actions without waiting for an exit animation.
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..removeCurrentSnackBar()
+        ..clearMaterialBanners()
+        ..removeCurrentMaterialBanner();
       await bloc.closeAllFiles(clearQuickUnlock: false);
       if (!mounted) {
         return;
@@ -89,17 +96,21 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
         if (token != null) ...[
           // A sibling navigator must not take the app's HeroController.
           // Disposing it on resume would break the next dialog or route.
-          HeroControllerScope.none(
-            child: Navigator(
-              key: ValueKey(token),
-              onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) => _ResumeDrafts(
-                  token: token,
-                  resume: () {
-                    if (mounted && _token == token) {
-                      setState(() => _token = null);
-                    }
-                  },
+          // Keep the editor's messages (including late save results and
+          // Undo actions) on its own offstage scaffolds.
+          ScaffoldMessenger(
+            child: HeroControllerScope.none(
+              child: Navigator(
+                key: ValueKey(token),
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => _ResumeDrafts(
+                    token: token,
+                    resume: () {
+                      if (mounted && _token == token) {
+                        setState(() => _token = null);
+                      }
+                    },
+                  ),
                 ),
               ),
             ),

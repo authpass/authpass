@@ -192,7 +192,7 @@ class KdbxBlocDelegateHandler extends KdbxBlocDelegate {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(AppLocalizations.of(context).quickUnlockNotEnabled),
+        content: Text(AppLocalizations.of(context).quickUnlockSetupCanceled),
       ),
     );
   }

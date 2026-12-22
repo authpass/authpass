@@ -688,7 +688,7 @@ writes only after storage succeeds. The existing read path is unchanged.
 
 - **Cancel setup.** Open a synthetic local vault with its password and
   biometric storage checked. Cancel the Android prompt. Both test entries
-  appeared with “Quick Unlock was not enabled.” Saving the vault left
+  appeared with a cancellation notice. Saving the vault left
   Quick Unlock off. Home with immediate locking closed the vault and
   returning showed the file chooser.
 - **Cancel an unlock.** Reopen with the password and approve setup by
@@ -696,6 +696,28 @@ writes only after storage succeeds. The existing read path is unchanged.
   Cancelling the fingerprint prompt returned to the file chooser.
   The open count stayed at zero. After a process restart, approving
   the fingerprint prompt reopened the same vault with both entries.
+
+The notice now says “Quick Unlock setup was cancelled.” A regression
+test confirms cancelling a repeat setup can leave an earlier enrollment
+intact. This wording change followed the device run.
+
+#### Further lock review
+
+- On the A54, choose immediate locking and **Create New File** before
+  opening a vault. Type a synthetic password, reveal it, press Home
+  and reopen AuthPass. The password was visible before the fix. The
+  protected build returned to the same form with an empty password.
+  A widget test also verifies the strength result and reveal state reset.
+- A widget test reproduced a private group message on the authentication
+  screen. That screen now uses a separate ScaffoldMessenger. The test
+  checks the previous message, its Undo action and a later message
+  remain hidden. Closing clean vaults clears pending messages and banners.
+
+Two paths need further investigation. These are review findings without
+device reproduction. Immediate locking may dispose the original route
+while picking another local vault or attachment. Also check what happens
+if a previously enrolled file changes password elsewhere, setup is
+cancelled and a later write rebuilds Quick Unlock storage from open files.
 
 #### Selection validity and fallback
 

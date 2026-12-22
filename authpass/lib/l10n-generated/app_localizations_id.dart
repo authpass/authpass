@@ -98,7 +98,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get quickUnlockingFiles => 'Membuka file cepat …';
 
   @override
-  String get quickUnlockNotEnabled => 'Quick Unlock was not enabled.';
+  String get quickUnlockSetupCanceled => 'Quick Unlock setup was cancelled.';
 
   @override
   String openFileProgress(Object fileName, Object current, Object totalCount) {

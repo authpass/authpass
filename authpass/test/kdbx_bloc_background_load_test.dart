@@ -2558,6 +2558,27 @@ void main() {
       expect(delegate.canceledSetups, 0);
     });
 
+    test('canceling setup again leaves the prior enrollment intact', () async {
+      final delegate = bloc.delegate = _CountingDelegate();
+      final opened = await openFirst(true);
+      final saved = store.lastWritten;
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      store.cancelRead = true;
+      expect(await bloc.reopenQuickUnlock(AppLocalizationsEn()), 0);
+      store.writeFailure = AuthExceptionCode.userCanceled;
+      await bloc
+          .openFile(
+            opened.fileSource,
+            _credentials,
+            addToQuickUnlock: true,
+          )
+          .first;
+      expect(bloc.openedFilesKdbx, hasLength(1));
+      expect(delegate.canceledSetups, 1);
+      expect(store.lastWritten, same(saved));
+      expect(bloc.hasQuickUnlockOpen(), isTrue);
+    });
+
     test('other biometric failures are not treated as cancellation', () async {
       final delegate = bloc.delegate = _CountingDelegate();
       store.writeFailure = AuthExceptionCode.lockout;

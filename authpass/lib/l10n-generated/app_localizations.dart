@@ -310,11 +310,11 @@ abstract class AppLocalizations {
   /// **'Quick unlocking files …'**
   String get quickUnlockingFiles;
 
-  /// Brief notice after opening a vault successfully but cancelling the biometric prompt to save its credentials.
+  /// The vault opened, but the user cancelled saving its credentials. An earlier Quick Unlock enrollment may still work.
   ///
   /// In en, this message translates to:
-  /// **'Quick Unlock was not enabled.'**
-  String get quickUnlockNotEnabled;
+  /// **'Quick Unlock setup was cancelled.'**
+  String get quickUnlockSetupCanceled;
 
   /// Progress shown while files are loaded during quick unlock.
   ///

@@ -11,6 +11,7 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
@@ -356,6 +357,64 @@ void main() {
       expect(empty.cancellations, 1);
       expect(tester.widget<EditableText>(field).controller.text, isEmpty);
       expect(tester.widget<EditableText>(field).obscureText, isTrue);
+    });
+
+    testWidgets('locking clears a revealed password before creation', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false),
+        const CreateFile(),
+      );
+      final fields = find.byType(EditableText);
+      final name = tester.widget<EditableText>(fields.first).controller.text;
+      final strength = find.byType(PasswordStrengthDisplay);
+      await tester.enterText(fields.last, 'synthetic');
+      await tester.tap(find.byTooltip(AppLocalizationsEn().passwordPlainText));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(fields.last).obscureText, isFalse);
+      expect(
+        tester.widget<PasswordStrengthDisplay>(strength).strength,
+        isNotNull,
+      );
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(tester.widget<EditableText>(fields.first).controller.text, name);
+      expect(tester.widget<EditableText>(fields.last).controller.text, isEmpty);
+      expect(tester.widget<EditableText>(fields.last).obscureText, isTrue);
+      expect(tester.widget<PasswordStrengthDisplay>(strength).strength, isNull);
+    });
+
+    testWidgets('draft authentication hides current and late snackbars', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(files.value),
+        const Scaffold(body: Text('Editor')),
+      );
+      final messages = ScaffoldMessenger.of(
+        tester.element(find.text('Editor')),
+      );
+      messages.showSnackBar(
+        SnackBar(
+          content: const Text('Private group'),
+          action: SnackBarAction(label: 'Undo move', onPressed: () {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Private group'), findsOneWidget);
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(find.text('Private group'), findsNothing);
+      expect(find.text('Undo move'), findsNothing);
+      messages.removeCurrentSnackBar();
+      messages.showSnackBar(const SnackBar(content: Text('Late message')));
+      await tester.pumpAndSettle();
+      expect(find.text('Late message'), findsNothing);
     });
 
     testWidgets('key picker protects a clean vault and resumes the prompt', (

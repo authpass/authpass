@@ -108,9 +108,9 @@
   "@quickUnlockingFiles": {
     "description": "Status shown while we are loading files and trying to unlock them."
   },
-  "quickUnlockNotEnabled": "Quick Unlock was not enabled.",
-  "@quickUnlockNotEnabled": {
-    "description": "Brief notice after opening a vault successfully but cancelling the biometric prompt to save its credentials."
+  "quickUnlockSetupCanceled": "Quick Unlock setup was cancelled.",
+  "@quickUnlockSetupCanceled": {
+    "description": "The vault opened, but the user cancelled saving its credentials. An earlier Quick Unlock enrollment may still work."
   },
   "openFileProgress": "Opening {fileName} … ({current} / {totalCount})",
   "@openFileProgress": {
