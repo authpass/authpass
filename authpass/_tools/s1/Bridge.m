@@ -4,6 +4,10 @@
 #include <unistd.h>
 
 extern const char *s1Socket(void);
+extern bool s1CheckRunner(int fd);
+#ifndef S1_PING_ONLY
+extern bool s1CheckChrome(pid_t parent);
+#endif
 
 // Keep the signed launcher alive until the Runner has identified it. The
 // snapshot inherits this exact socket and cannot reconnect as a launcher.
@@ -24,7 +28,7 @@ static int openChannel(void) {
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline)) ||
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &deadline, sizeof(deadline)) ||
         connect(fd, (struct sockaddr *)&address, address.sun_len) ||
-        read(fd, &ack, 1) != 1 || ack != 0) {
+        read(fd, &ack, 1) != 1 || ack != 0 || !s1CheckRunner(fd)) {
         close(fd);
         return -1;
     }
@@ -44,13 +48,23 @@ int main(int argc, char **argv) {
             fputs("S1 requires macOS 15 or later\n", stderr);
             return 78;
         }
+#ifndef S1_PING_ONLY
+        pid_t parent = getppid();
+        if (!s1CheckChrome(parent)) return 77;
+#endif
+        int fd = openChannel();
+#ifndef S1_PING_ONLY
+        // The socket handshake can block. Require the same live Chrome
+        // parent before handing either pipe to the chooser runtime.
+        if (fd < 3 || !s1CheckChrome(parent)) return 77;
+#endif
         NSBundle *bundle = NSBundle.mainBundle;
         NSURL *runtime = [bundle.executableURL.URLByDeletingLastPathComponent
             URLByAppendingPathComponent:@"dartaotruntime"];
         NSURL *snapshot = [bundle.privateFrameworksURL
             URLByAppendingPathComponent:@"bridge.dylib"];
         char descriptor[16];
-        snprintf(descriptor, sizeof(descriptor), "%d", openChannel());
+        snprintf(descriptor, sizeof(descriptor), "%d", fd);
         execl(runtime.fileSystemRepresentation, runtime.fileSystemRepresentation,
               snapshot.fileSystemRepresentation, argv[1], descriptor, (char *)NULL);
         perror("S1 exec dartaotruntime");
