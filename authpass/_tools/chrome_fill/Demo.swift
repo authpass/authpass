@@ -149,18 +149,21 @@ private struct Session {
     }
 }
 
-// Dedicated demo Runner. No vault, analytics or cloud plugins.
-func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
+// The isolated preview project links this alongside the app's normal plugins.
+func registerChromePreview(registry: FlutterPluginRegistry) {
     let messenger = registry.registrar(forPlugin: "ChromeDemo").messenger
     let channel = FlutterMethodChannel(name: "authpass/chrome-demo", binaryMessenger: messenger)
     var session: Session?
     let presence = Presence()
     let store = GrantStore()
+    func lockSession() {
+        presence.cancel()
+        channel.invokeMethod("lock", arguments: nil)
+    }
     for event in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification,
                   NSWorkspace.screensDidSleepNotification] {
         NSWorkspace.shared.notificationCenter.addObserver(forName: event, object: nil, queue: .main) { _ in
-            presence.cancel()
-            channel.invokeMethod("lock", arguments: nil)
+            lockSession()
         }
     }
     channel.setMethodCallHandler { call, result in
@@ -172,7 +175,9 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
             return
         case "simulate":
             if let action = call.arguments as? String {
-                if action == "expire" {
+                if action == "session-lock" {
+                    lockSession()
+                } else if action == "expire" {
                     presence.elapsed += 900_000
                 } else if action == "fail-delete" {
                     store?.failNextDelete = true

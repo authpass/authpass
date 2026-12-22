@@ -9,6 +9,9 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    #if AUTHPASS_CHROME_PREVIEW
+    registerChromePreview(registry: flutterViewController)
+    #endif
 
     super.awakeFromNib()
   }

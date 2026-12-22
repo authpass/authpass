@@ -108,7 +108,7 @@ void main() {
   Future<Profile> pair(Database database) async {
     final profile = await start();
     final approval = demo.confirm(profile);
-    profile.approve({database}, Frequency.recent, {});
+    profile.approve({database}, Frequency.recent);
     final receipt = jsonEncode({
       ...request,
       'step': 'stored',
@@ -134,7 +134,7 @@ void main() {
   ) async {
     final profile = await start();
     final approval = demo.confirm(profile);
-    profile.approve({Database.personal}, Frequency.recent, {});
+    profile.approve({Database.personal}, Frequency.recent);
     expect(await approval, isNotNull);
     final wrong = jsonEncode({...request, 'step': 'stored'});
     expect(await profile.authorize(wrong, 'valid'), isNull);
@@ -154,7 +154,7 @@ void main() {
       final proof = jsonEncode({...request, 'step': 'pair'});
       expect(await profile.authorize(proof, 'valid'), 'pair');
       final approval = demo.confirm(profile);
-      profile.approve({}, Frequency.recent, {});
+      profile.approve({}, Frequency.recent);
       expect(profile.confirmed, isFalse);
       await demo.forget();
       expect(await approval, isNull);
@@ -211,10 +211,10 @@ void main() {
       expect(restored.candidates(demo.databases), isEmpty);
       expect(await restored.authorize(jsonEncode(request), 'valid'), isNull);
       authenticate = () async => false;
-      expect(await demo.unlock({}), isFalse);
+      expect(await demo.unlock(), isFalse);
       expect(demo.locked, isTrue);
       authenticate = () async => true;
-      expect(await demo.unlock({}), isTrue);
+      expect(await demo.unlock(), isTrue);
       final entry = restored.candidates(demo.databases).first;
       expect(demo.allows(restored, entry), isTrue);
       demo.lock();
@@ -241,7 +241,7 @@ void main() {
       final delayed = Completer<bool>();
       authenticate = () => delayed.future;
       final request = demo.requestUnlock();
-      final opening = demo.unlock({});
+      final opening = demo.unlock();
       demo.lock();
       delayed.complete(true);
       expect(await opening, isFalse);
@@ -253,31 +253,20 @@ void main() {
   );
 
   test(
-    'Never still requires all selected sample passwords on unlock',
+    'Never still requires device authentication for one unlock at a time',
     () async {
-      demo.dispose();
-      demo = Demo('again', origin, files, configured: false);
       stored = {
         'app': 'session',
         'scope': 'personal,work',
         'files': files.identity(Database.values.toSet()),
-        'configured': 'false',
+        'configured': 'true',
         'frequency': 'never',
       };
       await demo.restore();
-      expect(
-        await demo.unlock({
-          Database.personal: Database.personal.samplePassword,
-        }),
-        isFalse,
-      );
-      final passwords = {
-        for (final db in Database.values) ...{db: db.samplePassword},
-      };
-      final results = await Future.wait([
-        demo.unlock(passwords),
-        demo.unlock(passwords),
-      ]);
+      authenticate = () async => false;
+      expect(await demo.unlock(), isFalse);
+      authenticate = () async => true;
+      final results = await Future.wait([demo.unlock(), demo.unlock()]);
       expect(results, unorderedEquals([true, false]));
       expect(demo.databases, hasLength(2));
     },
@@ -337,7 +326,7 @@ void main() {
         'frequency': 'every',
       };
       await demo.restore();
-      expect(await demo.unlock({}), isTrue);
+      expect(await demo.unlock(), isTrue);
       final profile = demo.profile!;
       final entries = profile.candidates(demo.databases);
       final all = demo.databases.values.expand(
@@ -361,7 +350,7 @@ void main() {
       }
       final original = demo.databases[Database.personal]!;
       demo.lock();
-      expect(await demo.unlock({}), isTrue);
+      expect(await demo.unlock(), isTrue);
       final reopened = demo.databases[Database.personal]!;
       expect(identical(original, reopened), isFalse);
       expect(original.body.rootGroup.uuid, reopened.body.rootGroup.uuid);
@@ -380,7 +369,7 @@ void main() {
         'frequency': 'every',
       };
       await demo.restore();
-      expect(await demo.unlock({}), isTrue);
+      expect(await demo.unlock(), isTrue);
       final profile = demo.profile!;
       final pending = Request(
         origin,
@@ -395,12 +384,12 @@ void main() {
       expect(demo.allows(profile, pending.entries.first), isFalse);
       expect(await pending.choice.future, isNull);
       expect(demo.locked, isTrue);
-      expect(await demo.unlock({}), isFalse);
+      expect(await demo.unlock(), isFalse);
       expect(demo.databases, isEmpty);
       expect(demo.fileError, isTrue);
       await target.delete();
       final waiting = demo.requestUnlock();
-      expect(await demo.unlock({}), isFalse);
+      expect(await demo.unlock(), isFalse);
       expect(demo.requestedUnlock, isFalse);
       expect(await waiting, isFalse);
       expect(demo.databases, isEmpty);
@@ -430,7 +419,7 @@ void main() {
         started.complete();
       }
     });
-    final unlock = demo.unlock({});
+    final unlock = demo.unlock();
     await started.future;
     demo.lock();
     expect(await unlock, isFalse);

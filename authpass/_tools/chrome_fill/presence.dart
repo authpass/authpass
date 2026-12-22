@@ -22,8 +22,7 @@ const neverWarning =
 // window. Reading a cached approval never extends it.
 class MacPresence extends ChangeNotifier {
   MacPresence(this.configured, {Frequency? restored})
-    : _frequency =
-          restored ?? (configured ? Frequency.recent : Frequency.never);
+    : _frequency = restored ?? Frequency.recent;
 
   final bool configured;
   Frequency _frequency;
@@ -35,18 +34,13 @@ class MacPresence extends ChangeNotifier {
   bool failed = false;
 
   Future<bool> pair(Frequency selected, String databases) async {
-    if (_revoked || checking) {
+    if (_revoked || checking || !configured) {
       return false;
     }
-    if (configured) {
-      if (!await _check(
-        'pair Chrome with $databases. '
-        'Ask before filling: ${selected.label}.',
-      )) {
-        return false;
-      }
-    } else if (selected != Frequency.never ||
-        await demoChannel.invokeMethod<bool>('configured') != false) {
+    if (!await _check(
+      'pair Chrome with $databases. '
+      'Ask before filling: ${selected.label}.',
+    )) {
       return false;
     }
     _frequency = selected;
@@ -54,13 +48,10 @@ class MacPresence extends ChangeNotifier {
   }
 
   Future<bool> unlock() async {
-    if (_revoked || checking) {
+    if (_revoked || checking || !configured) {
       return false;
     }
-    if (configured) {
-      return _check('unlock access to the paired databases for Chrome');
-    }
-    return await demoChannel.invokeMethod<bool>('configured') == false;
+    return _check('unlock access to the paired databases for Chrome');
   }
 
   Future<bool> change(Frequency next) async {
@@ -85,7 +76,7 @@ class MacPresence extends ChangeNotifier {
   }
 
   Future<bool> fill(String origin) async {
-    if (_revoked || checking) {
+    if (_revoked || checking || !configured) {
       return false;
     }
     if (frequency == Frequency.never) {
