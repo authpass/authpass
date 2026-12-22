@@ -7,10 +7,12 @@ import 'package:authpass/autofill/engine_probe.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/recovery_store.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
@@ -23,6 +25,8 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
+import 'package:authpass/ui/widgets/app_auto_lock.dart';
+import 'package:authpass/ui/widgets/lock_activity.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -32,6 +36,8 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/file_picker_writable_noop.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/logging_utils.dart';
+import 'package:authpass/utils/macos_clock_stub.dart'
+    if (dart.library.io) 'package:authpass/utils/macos_clock.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/secure_window.dart';
@@ -43,6 +49,7 @@ import 'package:file/local.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_store_listing/flutter_store_listing.dart';
 import 'package:flutter_windowmanager/flutter_windowmanager.dart';
@@ -147,12 +154,18 @@ Future<void> startApp(Env env) async {
   final deps = Deps(env: env, autofillOnly: AndroidPopupSession.isAutofill);
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
+  final recovery = LockActivity.enabled(env)
+      ? VaultRecovery(deps.kdbxBloc, RecoveryStore())
+      : null;
+  final pending = await recovery?.pending(appData) ?? const <RecoveryCopy>[];
   analytics = deps.analytics;
   unawaited(deps.analytics.start(appData));
   runApp(
     AuthPassApp(
       env: env,
       deps: deps,
+      recovery: recovery,
+      pending: pending,
       navigatorKey: navigatorKey,
       isFirstRun: appData.previousFiles.isEmpty,
     ),
@@ -244,12 +257,16 @@ class AuthPassApp extends StatefulWidget {
     required this.navigatorKey,
     required this.deps,
     required this.isFirstRun,
+    this.recovery,
+    this.pending = const [],
   });
 
   final Env env;
   final Deps deps;
   final GlobalKey<NavigatorState> navigatorKey;
   final bool isFirstRun;
+  final VaultRecovery? recovery;
+  final List<RecoveryCopy> pending;
   @visibleForTesting
   static GlobalKey<NavigatorState>? currentNavigatorKey;
 
@@ -261,7 +278,8 @@ class AuthPassApp extends StatefulWidget {
   }
 }
 
-class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
+class _AuthPassAppState extends State<AuthPassApp>
+    with StreamSubscriberMixin, WidgetsBindingObserver {
   late final Deps _deps = widget.deps;
   AppData? _appData;
   late final FilePickerState _filePickerState = _initFilePickerState();
@@ -270,11 +288,31 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
+  // Keep the lock session when a font-size change inserts a MediaQuery.
+  final _autoLockKey = GlobalKey<AppAutoLockState>();
+  late final _elapsed = AuthPassPlatform.isMacOS
+      ? macOSElapsed
+      : PortableLockClock().now;
+
+  // Register before MaterialApp so system Back cannot pop the hidden editor.
+  @override
+  Future<bool> didPopRoute() async =>
+      _autoLockKey.currentState?.handleBack() ?? false;
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) =>
+      _autoLockKey.currentState?.blocksNavigation ?? false;
+
+  @override
+  void handleCommitBackGesture() {
+    _autoLockKey.currentState?.handleBack();
+  }
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _popup?.dispose();
     _engineProbe?.dispose();
     _lifecycleListener.dispose();
@@ -284,6 +322,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   @override
   void initState() {
     super.initState();
+    if (LockActivity.enabled(widget.env)) {
+      WidgetsBinding.instance.addObserver(this);
+    }
     PathUtils.runAppFinished.complete(true);
     if (AuthPassPlatform.isAndroid) {
       const ping = bool.fromEnvironment('AUTOFILL_ENGINE_PROBE'); // NON-NLS
@@ -379,13 +420,21 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
                 return;
               }
             }
-            await _navigatorKey!.currentState!.push(
+            final bytes = await file.readAsBytes();
+            final navigator = _navigatorKey?.currentState;
+            if (navigator == null ||
+                !navigator.mounted ||
+                navigator.context.read<LockActivity?>()?.allowCommand() ==
+                    false) {
+              return;
+            }
+            await navigator.push(
               CredentialsScreen.route(
                 FileSourceLocal(
                   (const LocalFileSystem()).file(file.path),
                   uuid: AppDataBloc.createUuid(),
                   filePickerIdentifier: fileInfo.toJsonString(),
-                  initialCachedContent: FileContent(await file.readAsBytes()),
+                  initialCachedContent: FileContent(bytes),
                 ),
               ),
             );
@@ -498,7 +547,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
           _popup?.localizations = localizations;
-          final Widget ret = MultiProvider(
+          Widget ret = MultiProvider(
             providers: [
               Provider.value(value: FormatUtils(locale: locale.toString())),
               Provider<CommonFields>.value(value: CommonFields(localizations)),
@@ -514,6 +563,18 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
                   : child ?? Container(),
             ),
           );
+          if (LockActivity.enabled(widget.env)) {
+            ret = AppAutoLock(
+              key: _autoLockKey,
+              navigatorKey: widget.navigatorKey,
+              timeout: (_appData ?? AppData()).idleTimeout,
+              now: _elapsed,
+              nativeSignals: AuthPassPlatform.isMacOS,
+              recovery: widget.recovery,
+              pending: widget.pending,
+              child: ret,
+            );
+          }
           if (_appData?.themeFontSizeFactor != null) {
             return TweenAnimationBuilder<double>(
               tween: Tween<double>(
@@ -547,6 +608,10 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           }
           if (AndroidPopupSession.isPicker) {
             return [SelectFileScreen.route()];
+          }
+          if (widget.pending.isNotEmpty ||
+              widget.recovery?.discoveryFailed == true) {
+            return [SelectFileScreen.route(skipQuickUnlock: true)];
           }
           if (initialRoute.startsWith(AppConstants.routeOpenFile)) {
             final uri = Uri.parse(initialRoute);
