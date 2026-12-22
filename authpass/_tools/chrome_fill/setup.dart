@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -52,8 +53,10 @@ class _SetupState extends State<Setup> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 12),
-            const Text(
-              'Ask for Touch ID or Apple Watch before filling in Chrome',
+            Text(
+              smoke
+                  ? 'Simulate authentication before filling in Chrome'
+                  : 'Ask for Touch ID or Apple Watch before filling in Chrome',
             ),
             const SizedBox(height: 6),
             SegmentedButton<Frequency>(
@@ -132,8 +135,10 @@ class _SetupState extends State<Setup> {
               const Text('Disconnecting Chrome…'),
             ] else if (profile == null) ...[
               Text('Connect a Chrome profile', style: title),
-              const Text(
-                'This demo remembers the pairing. Sample databases start locked next time.',
+              Text(
+                Platform.isWindows
+                    ? 'This test pairing ends when you close AuthPass.'
+                    : 'This demo remembers the pairing. Sample databases start locked next time.',
               ),
               const SizedBox(height: 20),
               FilledButton(
@@ -157,7 +162,7 @@ class _SetupState extends State<Setup> {
                 Text('Waiting for Chrome to save the pairing', style: title),
                 const Text('If Chrome cannot save, cancel and try again.'),
               ] else if (profile.confirmed) ...[
-                Text('Confirm pairing on your Mac', style: title),
+                Text('Confirm pairing in AuthPass', style: title),
               ] else if (profile.comparing) ...[
                 Text('Do the codes match?', style: title),
                 Text(

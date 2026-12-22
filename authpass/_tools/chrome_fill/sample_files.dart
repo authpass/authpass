@@ -13,7 +13,8 @@ class SampleFiles {
   SampleFiles(this.directory, this.pins);
 
   factory SampleFiles.bundled() {
-    final contents = File(Platform.resolvedExecutable).parent.parent;
+    final binary = File(Platform.resolvedExecutable).parent;
+    final contents = Platform.isWindows ? binary : binary.parent;
     final pins = const String.fromEnvironment('DEMO_FILES').split(':');
     return SampleFiles(
       Directory(p.join(contents.path, 'Resources')),
