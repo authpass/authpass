@@ -260,6 +260,7 @@ Future<void> _windowsSignals(
     expect(bloc.openedFilesKdbx, isEmpty);
     expect(find.textContaining(text), findsOneWidget);
     expect(messages.covered, covered);
+    expect(messages.inputEnabled, !covered);
   }
 
   const system = 'Your device was locked';
@@ -273,12 +274,15 @@ Future<void> _windowsSignals(
   await locked(system);
   await reopen();
   messages.suspend();
+  // A session check cannot remove the cover while power is suspended.
+  messages.reconnect();
   await locked(sleep, covered: true);
+  // An unattended wake can have no follow-up user-present broadcast.
   messages.resume();
-  messages.userPresent();
   await locked(sleep);
   await reopen();
   messages.resume();
+  messages.userPresent();
   await locked(sleep);
   debugPrint(
     'Verified Windows session, disconnect, suspend, cover and missed suspend with Never',

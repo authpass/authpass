@@ -26,6 +26,10 @@ class WindowsLockMessages {
       .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
         'IsWindowVisible',
       );
+  static final _enabled = _user
+      .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
+        'IsWindowEnabled',
+      );
 
   late final _window = using((arena) {
     final name = 'FLUTTER_RUNNER_WIN32_WINDOW'.toNativeUtf16(allocator: arena);
@@ -56,6 +60,15 @@ class WindowsLockMessages {
     final name = 'AuthPass privacy cover'.toNativeUtf16(allocator: arena);
     final cover = _find(_window, 0, nullptr, name);
     return cover != 0 && _visible(cover) != 0;
+  });
+
+  bool get inputEnabled => using((arena) {
+    final name = 'FLUTTERVIEW'.toNativeUtf16(allocator: arena);
+    final view = _find(_window, 0, name, nullptr);
+    if (view == 0) {
+      throw StateError('No Flutter view in the test window');
+    }
+    return _enabled(view) != 0;
   });
 
   void _send(int message, int event, [int detail = 0]) {
