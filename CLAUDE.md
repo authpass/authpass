@@ -98,7 +98,7 @@ The remaining architecture sections use paths relative to `authpass/`.
 
 ### Analytics
 
-`Analytics` (`lib/bloc/analytics.dart`) fans out to Amplitude / Google Analytics / Matomo depending on `EnvSecrets`. Events are **generated**: declare them on the `AnalyticsEvents` abstract class and `analytics_event_gen` produces `analytics.g.dart`. Screen views are tracked automatically by `AnalyticsNavigatorObserver`.
+Native analytics use a small allowlist in `lib/bloc/analytics.dart`. Declare events on `AnalyticsEvents` and regenerate `analytics.g.dart`. Only reviewed events and fixed outcomes are sent to Matomo. Never forward the parameter map, raw routes or exception text. See [analytics](docs/analytics.md) for the release dimensions and test instructions.
 
 ### UI
 

@@ -1,0 +1,353 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/env/_base.dart';
+import 'package:authpass/env/development.dart';
+import 'package:authpass/env/env.dart';
+import 'package:authpass/env/fdroid.dart';
+import 'package:authpass/env/web.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/screens/preferences.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+final info = AppInfo(
+  (b) => b
+    ..packageName = 'example'
+    ..appName = 'AuthPass'
+    ..version = '1.9.14'
+    ..buildNumber = 2385,
+);
+
+class _Release extends EnvAppBase {
+  _Release([super.type = EnvType.production]);
+
+  @override
+  EnvSecrets get secrets => EnvSecrets.nullSecrets.copyWith(
+    analyticsMatomo: (siteId: '2', url: 'https://stats.invalid/matomo.php'),
+  );
+
+  @override
+  Future<AppInfo> getAppInfo() async => info;
+}
+
+class _Preference implements AnalyticsPreference {
+  bool enabled = true;
+  bool failNext = false;
+  final writes = <bool>[];
+  Completer<void>? gate;
+
+  @override
+  Future<bool> isEnabled() async => enabled;
+
+  @override
+  Future<void> save(bool value) async {
+    writes.add(value);
+    await gate?.future;
+    if (failNext) {
+      failNext = false;
+      throw StateError('disk full');
+    }
+    enabled = value;
+  }
+}
+
+void main() {
+  final hits = <http.Request>[];
+  late _Preference preference;
+  Analytics create({
+    Env? env,
+    Future<bool> Function()? lab,
+    AnalyticsPreference? store,
+  }) => Analytics(
+    env: env ?? _Release(),
+    preference: store ?? preference,
+    isTestLab: lab,
+    clientFactory: () => MockClient((request) async {
+      hits.add(request);
+      return http.Response('', 204);
+    }),
+  );
+
+  setUp(() {
+    hits.clear();
+    preference = _Preference();
+  });
+  tearDown(() => Env.value = null);
+
+  test('web vault contains no tracking tags', () {
+    final html = File('web/index.html').readAsStringSync();
+    expect(
+      html,
+      isNot(matches(RegExp('gtag|googletagmanager|matomo|google-analytics'))),
+    );
+  });
+
+  test(
+    'unsupported, development, Test Lab and uncertain builds stay silent',
+    () async {
+      for (final analytics in [
+        create(env: FDroid()),
+        create(env: WebProduction()),
+        create(env: Development()),
+        create(env: _Release(EnvType.development)),
+        create(lab: () async => true),
+        create(lab: () async => throw StateError('unavailable')),
+      ]) {
+        await analytics.start(AppData());
+        await analytics.setEnabled(true);
+        expect(preference.writes, isEmpty);
+        analytics.events.trackSave();
+        analytics.trackError(ErrorSource.app);
+        expect(analytics.enabled.value, isNull);
+      }
+      await pumpEventQueue();
+      expect(hits, isEmpty);
+    },
+  );
+
+  test('only bounded fields from approved events reach Matomo', () async {
+    const private = 'private@example.invalid/vault.kdbx?secret=1234';
+    final a = create();
+    final ready = a.start(AppData((b) => b..lastBuildId = 2371));
+    a.trackTiming('startup', 321);
+    await ready;
+    a.trackScreen('/main?$private');
+    a.events.trackEvent(private, {'label': private});
+    a.events.trackPreferences(setting: private, to: private);
+    a.events.trackAttachmentAdd(AttachmentAddType.success, private, 87654);
+    a.events.trackEvent('tryUnlock', {'action': private});
+    a.events.trackOnboardingNew(label: private, action: private);
+    a.trackError(ErrorSource.flutter);
+    a.events.trackQuickUnlock(QuickUnlockResult.canceled);
+    a.events.trackTryUnlock(action: TryUnlockResult.invalidFileStructure);
+    a.events.trackSaveConflict(success: false);
+    a.trackTiming('saveFile', 1689);
+    a.events.trackAutofillMirror(success: false);
+    a.events.trackAutofillFilter(matched: true);
+    a.events.trackAutofillSelect();
+    await pumpEventQueue();
+    expect(hits.map((hit) => hit.bodyFields['e_a']), [
+      'launch',
+      'startup',
+      'onboardingNew',
+      'errorFlutter',
+      'quickUnlock',
+      'unlock',
+      'saveConflict',
+      'saveFile',
+      'mirror',
+      'match',
+      'selected',
+    ]);
+    expect(hits.map((hit) => hit.bodyFields['e_n']), [
+      'upgrade',
+      '250ms-1s',
+      null,
+      null,
+      'canceled',
+      'invalidFileStructure',
+      'failed',
+      '1-3s',
+      'failure',
+      'found',
+      null,
+    ]);
+    for (final hit in hits) {
+      expect(hit.url.toString(), 'https://stats.invalid/matomo.php');
+      expect(hit.method, 'POST');
+      expect(hit.followRedirects, isFalse);
+      final fields = hit.bodyFields;
+      expect(fields['dimension2'], '2385');
+      expect(fields['dimension3'], '1.9.14');
+      expect(fields['_id'], matches(RegExp(r'^[a-f0-9]{16}$')));
+      expect(
+        fields.keys,
+        everyElement(
+          isIn([
+            'rec',
+            'apiv',
+            'idsite',
+            'url',
+            'send_image',
+            '_id',
+            'e_c',
+            'e_a',
+            'e_n',
+            for (var i = 1; i <= 6; i++) 'dimension$i',
+          ]),
+        ),
+      );
+      expect(fields.toString(), isNot(contains('private')));
+    }
+  });
+
+  test(
+    'setup requests are distinct from observed AutoFill state changes',
+    () async {
+      final analytics = create();
+      await analytics.start(AppData());
+      analytics.trackAutofillState(null);
+      analytics.trackAutofillState(false);
+      analytics.events.trackAutofillBanner(BannerAction.saved);
+      analytics.trackAutofillState(false);
+      analytics.trackAutofillState(true);
+      analytics.trackAutofillState(true);
+      await pumpEventQueue();
+      expect(hits.skip(1).map((hit) => hit.bodyFields['e_n']), [
+        'disabled',
+        'requested',
+        'enabled',
+      ]);
+    },
+  );
+
+  test('unrecognized build, installer and branch names are discarded', () {
+    final dimensions = releaseDimensions(
+      info,
+      distribution: 'msix',
+      track: 'stable',
+    );
+    expect(dimensions['dimension4'], 'msix');
+    expect(dimensions['dimension5'], 'stable');
+    expect(
+      releaseDimensions(
+        info,
+        installer: 'com.sec.android.app.samsungapps',
+      )['dimension4'],
+      'samsungapps',
+    );
+    for (final entry in {
+      'com.apple.testflight': 'ios-sandbox',
+      'com.apple': 'ios',
+      'snap': 'snap',
+      'flatpak': 'flatpak',
+    }.entries) {
+      expect(
+        releaseDimensions(info, installer: entry.key)['dimension4'],
+        entry.value,
+      );
+    }
+    final unknown = releaseDimensions(
+      info.rebuild((b) => b..version = 'private'),
+      distribution: 'private',
+      installer: 'private',
+      track: 'private',
+    );
+    expect(unknown.values, isNot(contains('private')));
+  });
+
+  test('a stale profile write cannot undo another engine’s opt-out', () async {
+    final directory = await Directory(
+      '.dart_tool',
+    ).createTemp('analytics-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    final marker = File('${directory.path}/analytics-disabled');
+    final settings = File('${directory.path}/AppData.json');
+    AnalyticsPreference store() => AnalyticsPreference(marker: marker);
+    final first = store();
+    final second = store();
+    expect(await first.isEnabled(), isTrue);
+    expect(await second.isEnabled(), isTrue);
+    final stale = jsonEncode(
+      AppData((b) => b..theme = AppDataTheme.dark).toJson(),
+    );
+    await Future.wait<void>([
+      first.save(false),
+      settings.writeAsString(stale),
+    ]);
+    await settings.writeAsString(stale);
+    final restarted = create(store: store());
+    await restarted.start(
+      serializers.deserializeWith(
+        AppData.serializer,
+        jsonDecode(await settings.readAsString()) as Map<String, dynamic>,
+      )!,
+    );
+    expect(restarted.enabled.value, isFalse);
+    expect(hits, isEmpty);
+    expect(await second.isEnabled(), isFalse);
+    expect(await store().isEnabled(), isFalse);
+    await second.save(true);
+    expect(await first.isEnabled(), isTrue);
+  });
+
+  test('another engine can stop a running sender', () async {
+    final a = create();
+    await a.start(AppData());
+    await pumpEventQueue();
+    await preference.save(false);
+    a.events.trackSave();
+    await pumpEventQueue();
+    expect(hits, hasLength(1));
+    expect(a.enabled.value, isFalse);
+  });
+
+  test(
+    'opt-out drops pending events and resets the session',
+    () async {
+      final a = create();
+      await a.start(AppData());
+      await pumpEventQueue();
+      final id = hits.single.bodyFields['_id'];
+      expect(hits.single.bodyFields['e_n'], 'firstRun');
+      final gate = preference.gate = Completer<void>();
+      final saved = a.setEnabled(false);
+      a.events.trackSave();
+      a.trackError(ErrorSource.dart);
+      gate.complete();
+      await saved;
+      final b = create();
+      await b.start(AppData());
+      expect(b.enabled.value, isFalse);
+      b.events.trackOpenFile();
+      await b.setEnabled(true);
+      b.events.trackCreateFile();
+      await pumpEventQueue();
+      expect(hits, hasLength(2));
+      expect(hits.last.bodyFields['e_a'], 'createFile');
+      expect(hits.last.bodyFields['_id'], isNot(id));
+    },
+  );
+
+  testWidgets('usage switch defaults on and fails closed on a write failure', (
+    tester,
+  ) async {
+    final a = create();
+    await a.start(AppData());
+    preference.failNext = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(body: UsageStatisticsTile(analytics: a)),
+      ),
+    );
+    final tile = find.byType(SwitchListTile);
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+    expect(find.textContaining('Could not save'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.save));
+    await tester.pumpAndSettle();
+    expect(preference.writes, [false, false]);
+    expect(find.textContaining('Could not save'), findsNothing);
+
+    preference.failNext = true;
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(a.enabled.value, isFalse);
+    expect(await preference.isEnabled(), isFalse);
+    expect(find.textContaining('Could not save'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.save));
+    await tester.pumpAndSettle();
+    expect(preference.writes, [false, false, true, true]);
+    expect(a.enabled.value, isTrue);
+    expect(find.textContaining('Could not save'), findsNothing);
+  });
+}
