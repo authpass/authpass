@@ -1316,9 +1316,13 @@ are those in *Phases* above.
 
 - **S1. macOS sandbox** (A, and human autofill): the native messaging host
   manifest, and a Chrome-launched helper reaching the app's socket through
-  an app group. Work on it is under way (branch `codex/s1-macos-sandbox`:
-  native messaging through an app group, and a signed Dart AOT helper
-  without Flutter); its result is folded in here when it reports. Passes
+  an app group. The [S1 fixture](../../authpass/_tools/s1/README.md)
+  reached the sandboxed Runner in two Chrome for Testing profiles with
+  each local Xcode export, using separate test containers for the Store
+  and Developer ID runs. The Runner rejected other group members and
+  verified both sides of the launcher's handoff to Dart AOT. Switching
+  signing channels with the same container stalled at startup. Explicit
+  permission revocation and installed production builds remain open. Passes
   when, **in the release configuration** (`Release.entitlements`, which has
   no app group and no `network.server` today, unlike `DebugProfile`, so a
   debug run can prove the wrong thing):
