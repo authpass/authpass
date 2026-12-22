@@ -76,8 +76,58 @@ for each successful fill request and 14 ms for the final search-only
 request. These observations are not a latency distribution. The Play and
 F-Droid merged release manifests kept one plugin service with the binding
 permission. The rollback build compiled and its Play release manifest
-omitted the popup application and activities. API 30 and 31 device checks,
-Chrome HTTPS on the integrated build and the large-vault runs remain open.
+omitted the popup application and activities. API 30 and 31 device checks
+remain open.
+
+### Integrated HTTPS and vault size on the A54
+
+The Galaxy A54 (API 37, Chrome 159.0.8154.109) showed a dropdown on
+**120 of 120 warm requests**. The slowest group had a 68 ms p95 against
+the 200 ms service target. The first Chrome attempt outside those runs
+returned the generic Unlock action at 421 ms, beyond the 300 ms budget.
+The next fresh login offered both accounts. The cause remains open.
+
+| Client | Entries | Visible | Service median | p95 | Max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native login | 8 | 30/30 | 9.5 ms | 37 ms | 52 ms |
+| Native login | 2,000 | 30/30 | 14 ms | 32 ms | 50 ms |
+| Chrome HTTPS | 8 | 30/30 | 15 ms | 41 ms | 50 ms |
+| Chrome HTTPS | 2,000 | 30/30 | 36.5 ms | 68 ms | 70 ms |
+
+These are elapsed times from service entry through response preparation,
+with nearest-rank p95. The native form separately measured focus to
+Android's shown callback. The medians were 42 and 45 ms respectively,
+with p95 of 95 ms for both sizes. Chrome visibility was checked by
+window presence. Browser rendering latency was not measured. No new
+launcher or picker attachment, file choice or repeat unlock was observed
+during the four measured runs.
+
+To reproduce, use the minified development build at `613ac048` with the
+normal provider. Enable previews and five-minute reuse. Open only one
+synthetic vault at a time. Both vaults had the same eight entries,
+including two package matches and two exact HTTPS matches. The larger
+vault had 1,992 unrelated logins before those entries. Restart AuthPass
+between sizes. Warm up each client, then recreate the native login
+activity or reload the [Mozilla test page](https://mozilla.github.io/form-fill-examples/password_manager/login_and_pw_change_forms.html)
+and focus the two-field login's username 30 times. Count visible windows
+and service outcomes separately. These runs used one unlocked session
+per vault and a fixed device and test order.
+
+The [explicit autocomplete form](https://mozilla.github.io/form-fill-examples/autocomplete-all.html)
+and the placeholder-based login both offered the two expected accounts
+and Search. The HTTP and different-host controls did not appear. Chrome
+showed the chosen username and a populated, masked password. Registration
+stayed empty. Focusing new-password produced no offer. Selecting a
+different account for the password-only form left the first login intact.
+No forms were submitted. The native fixture verified both values locally.
+Private Search found the last of the 1,992 unrelated entries and cancelling
+left both fields empty.
+
+After force-stopping and reopening the test app to switch vaults,
+Preferences once showed Android autofill as off while Android still had
+AuthPass selected. A fresh native form offered matches and filled both
+fields. Preferences showed the correct state on return without changing
+providers. Recheck this first status query separately from matching.
 
 ## Phase 1 device evidence
 
