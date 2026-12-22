@@ -26,11 +26,18 @@ async function profileStore(value) {
   }
 }
 
+class IncompatibleBridge extends Error {}
+
 // A probe retrieves only a public, per-process nonce. It grants no access.
 // Never cache it or replay a request after a disconnect.
 async function discoverRun() {
   const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', { discover: true });
-  if (typeof reply?.run !== 'string' || Object.keys(reply).length !== 1 ||
+  // The original v1 host returns just the run ID. Never negotiate a
+  // different protocol or relax approval based on an unsigned probe.
+  if (reply && Object.hasOwn(reply, 'protocol') && reply.protocol !== 1) {
+    throw new IncompatibleBridge();
+  }
+  if (typeof reply?.run !== 'string' || Object.keys(reply).some(k => !['run', 'protocol'].includes(k)) ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(reply.run)) {
     throw Error('AuthPass unavailable');
   }

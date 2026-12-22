@@ -1,9 +1,18 @@
-const button = document.querySelector('button');
+const button = document.querySelector('#pair');
 const code = document.querySelector('output');
 const message = document.querySelector('#status');
 const link = document.querySelector('a');
 const retry = document.querySelector('#retry');
 const title = document.querySelector('h1');
+const state = document.querySelector('#state');
+document.querySelector('#version').textContent = 'Chrome · ' + chrome.runtime.getManifest().version;
+
+function show(kind, label, heading, detail) {
+  state.dataset.state = kind;
+  state.textContent = label;
+  title.textContent = heading;
+  message.textContent = detail;
+}
 
 async function compare() {
   const run = await discoverRun();
@@ -25,7 +34,9 @@ async function compare() {
   const comparison = await crypto.subtle.deriveBits(params('compare'), key, 256);
   code.textContent = [...new Uint8Array(comparison, 0, 4)]
     .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-  message.textContent = 'Only if both codes match, select databases and confirm in AuthPass.';
+  show('pairing', 'Pairing in progress', 'Check the code',
+    'If the codes match, select your sample databases and confirm in AuthPass. Otherwise, cancel in the app.');
+  button.hidden = true;
   const profile = { app, replies, signing: signing.privateKey };
   const proof = await signedRequest(profile, 'pair', DEMO_ORIGIN, crypto.randomUUID(), run);
   const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', proof);
@@ -39,11 +50,10 @@ async function compare() {
 }
 
 function connected(locked = false) {
-  title.textContent = locked ? 'AuthPass locked' : 'Chrome connected';
   button.hidden = true;
-  message.textContent = locked
-    ? 'Request a fill and unlock in AuthPass to choose an account.'
-    : 'Choose accounts in AuthPass when prompted.';
+  show('connected', 'Connected to this Mac', locked ? 'AuthPass locked' : 'Ready to fill',
+    locked ? 'Request a login on the sample page, then unlock your sample databases in AuthPass.'
+      : 'This Chrome profile is paired. Choose a login in AuthPass each time you want to fill the form.');
   link.href = DEMO_ORIGIN + '/';
   link.hidden = false;
 }
@@ -52,8 +62,7 @@ function connected(locked = false) {
 async function restore() {
   retry.disabled = button.disabled = true;
   button.hidden = link.hidden = true;
-  title.textContent = 'Checking AuthPass…';
-  message.textContent = '';
+  show('checking', 'Connection', 'Checking AuthPass…', '');
   try {
     const run = await discoverRun();
     const profile = await profileStore();
@@ -66,17 +75,22 @@ async function restore() {
         return connected(status.locked);
       } catch {
         // A stored key can outlive a disconnected or reset pairing.
-        title.textContent = 'Check pairing';
-        message.textContent = 'Finish any pending request and check again. If disconnected, start Pair Chrome in AuthPass.';
+        show('attention', 'Connection unconfirmed', 'Check your pairing',
+          'Finish any open request in AuthPass, then check again. If you disconnected, choose Pair Chrome in the app.');
       }
     } else {
-      title.textContent = 'Pair this Chrome profile';
-      message.textContent = 'Click Pair Chrome in AuthPass, then compare the codes in both windows.';
+      show('setup', 'Set up autofill', 'Connect to AuthPass',
+        'Choose Pair Chrome in the Mac app. Then select Compare codes here to link this Chrome profile.');
     }
     button.hidden = false;
-  } catch {
-    title.textContent = 'AuthPass unavailable';
-    message.textContent = 'Open AuthPass Chrome Demo. If needed, register the helper there, then check the connection again.';
+  } catch (error) {
+    if (error instanceof IncompatibleBridge) {
+      show('attention', 'Update required', 'Incompatible versions',
+        'Update the AuthPass preview app and extension, then check the connection again.');
+    } else {
+      show('attention', 'Not connected', 'AuthPass unavailable',
+        'Open AuthPass Chrome Demo on your Mac. For first-time setup, choose Register helper in the app.');
+    }
   } finally {
     button.disabled = button.hidden;
     retry.disabled = false;
@@ -89,7 +103,9 @@ button.onclick = async () => {
     await compare();
     connected();
   } catch {
-    message.textContent = 'Pairing did not finish. Cancel or disconnect in AuthPass and start again there.';
+    show('attention', 'Not connected', 'Try pairing again',
+      'Pairing did not finish. Cancel any open request in AuthPass, then choose Pair Chrome in the app.');
+    button.hidden = false;
     button.disabled = false;
   } finally {
     code.textContent = '';
@@ -99,8 +115,10 @@ button.onclick = async () => {
 retry.onclick = restore;
 chrome.commands.getAll().then(commands => {
   const shortcut = commands.find(c => c.name === '_execute_action')?.shortcut;
-  document.querySelector('#shortcut').textContent = shortcut
-    ? 'Fill shortcut · ' + shortcut
-    : 'Set a fill shortcut in chrome://extensions/shortcuts.';
+  if (shortcut) {
+    const keys = document.createElement('kbd');
+    keys.textContent = shortcut;
+    document.querySelector('#shortcut').replaceChildren('press ', keys);
+  }
 });
 void restore();

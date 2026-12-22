@@ -28,7 +28,8 @@ class _SetupState extends State<Setup> {
     if (mounted) {
       setState(() {
         installation = switch (result) {
-          'installed' => 'Helper registered. Open AuthPass Demo in Chrome.',
+          'installed' =>
+            'Helper registered. Open the AuthPass extension in Chrome.',
           'removed' => 'Helper registration removed.',
           'cancelled' => null,
           _ =>
@@ -232,7 +233,7 @@ class _SetupState extends State<Setup> {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const Text(
-                'Load the extension folder in Chrome. Register the helper in the demo profile’s NativeMessagingHosts folder, then pair.',
+                'Install the AuthPass extension in Chrome. Register the helper in the demo profile’s NativeMessagingHosts folder, then pair.',
               ),
               Wrap(
                 spacing: 8,
