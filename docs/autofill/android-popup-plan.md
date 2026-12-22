@@ -219,7 +219,8 @@ rollout, especially with larger text.
 
 ### Locked vault fallback
 
-The locked branch extends #528 under the same development flag. On API 31+
+[PR #530](https://github.com/authpass/authpass/pull/530) extends #528 under
+the same development flag. On API 31+
 the [service](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupService.kt)
 first checks the form. A supported request without a usable launcher session,
 including one that misses the 300 ms lookup budget, gets **Unlock AuthPass**.
@@ -230,7 +231,7 @@ requests get no offer. A late reply cannot replace the generic row.
 Tapping the row rechecks the token, requester, web scope and field IDs.
 Only then does the [private picker](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupUnlockActivity.kt)
 start a Flutter engine. It receives no form tree. Quick Unlock runs first.
-If it opens nothing and exactly one recent vault is eligible, AuthPass
+If it opens no eligible vault and exactly one recent vault is eligible, AuthPass
 opens its password screen. Back reaches the chooser. Otherwise the user
 can select a file. The generic row expires in 60 seconds. Tapping gives
 the picker two minutes to finish. Screen off or a new request revokes it.
@@ -255,6 +256,38 @@ These runs used manual passwords. Biometric Quick Unlock, multiple recent
 vaults, a forced lookup timeout and screen lock during the picker still need
 device coverage. The sole-vault rule, disabled vaults, deletion during
 consent and password-only release have automated coverage.
+
+### Reuse after a successful fallback
+
+The reuse branch keeps the picker's Dart isolate available for 60 seconds
+from the first fill result. The picker window closes normally. Its
+[Flutter fragment](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupUnlockActivity.kt)
+removes the original result handler and transfers the engine to
+[PopupApplication](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupApplication.kt)
+only if that result is still current when the fragment detaches. Back,
+cancellation, an intervening request or a foreground launcher prevents
+transfer. A subsequent request gets new field IDs and a fresh match lookup.
+Neither tapping nor filling extends the deadline.
+
+The detached session can suggest, search and fill. It cannot save app
+links. The launcher can hold an older copy of the same vault, and the
+picker no longer has a window for storage prompts. Returning to the
+launcher, screen off or a change to the open files retires the session.
+The app never puts this engine in the global Flutter engine cache.
+
+| Galaxy A54 with synthetic data | Result |
+| --- | --- |
+| Process stopped, unlock once and fill Alpha | A fresh form offered Alpha, Beta and Search in 31 ms. Selecting Beta required native confirmation and filled both fields. No additional Flutter engine attached. |
+| Second fill about 20 seconds later, then idle | The first request after the original minute offered Unlock AuthPass. Engine destruction logged about 70 seconds after the first result, just before that request. |
+| Switch from a linked app to an unlinked app | Search appeared in 43 ms. Choosing Solo showed the new requester and saved website. Share once filled both fields. No Remember control appeared. |
+| Start the main app during reuse | The picker engine was released and the main app required its own unlock. |
+| Unlock and back out before choosing an account | A fresh form stayed empty and offered only Unlock AuthPass. |
+
+These are individual measurements. Authorization checks use elapsed time
+on each request and immediately before release. Background scheduling can
+delay the cleanup callback. Do not promise destruction at the exact
+deadline. Screen lock during a second selection and biometric unlock still
+need device coverage.
 
 ## What the user sees in the proposed rollout
 
