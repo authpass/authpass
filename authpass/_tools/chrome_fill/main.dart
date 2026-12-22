@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../s1/group.dart';
 import 'frame.dart';
@@ -15,19 +16,37 @@ import 'smoke.dart';
 
 final _headed = Platform.environment['DEMO_HEADED'] == '1';
 
-// Only this demo entry point owns a socket. Never open a file or load plugins.
+// Only this demo entry point owns a socket. Never open a vault file.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final port = int.parse(Platform.environment['DEMO_PORT']!);
   final origin = 'https://login.example.com:$port';
-  final run = Platform.environment['DEMO_RUN']!;
+  // Minted here, not supplied by the launcher. Old signed requests remain
+  // unusable even if a later run reuses the same HTTPS port.
+  final run = const Uuid().v4();
   smoke = await demoChannel.invokeMethod<bool>('smoke') == true;
   final demo = Demo(
     run,
     origin,
-    fixtures(port),
+    () => fixtures(port),
     configured: await demoChannel.invokeMethod<bool>('configured') != false,
   );
+  final ServerSocket server;
+  try {
+    server = await bindGroupSocket();
+  } on Object {
+    exit(1);
+  }
+  demoChannel.setMethodCallHandler((call) async {
+    if (call.method == 'lock') {
+      demo.lock();
+    }
+  });
+  if (smoke && Platform.environment['DEMO_RESET'] == '1') {
+    await demo.forget();
+  } else {
+    await demo.restore();
+  }
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -45,6 +64,13 @@ Future<void> main() async {
               ),
               actions: [
                 if (demo.profile?.scope.isNotEmpty ?? false) ...[
+                  if (!demo.locked) ...[
+                    TextButton(
+                      key: smokeKey('lock'),
+                      onPressed: demo.lock,
+                      child: const Text('Lock'),
+                    ),
+                  ],
                   TextButton(
                     key: smokeKey('disconnect'),
                     onPressed: demo.forget,
@@ -53,7 +79,7 @@ Future<void> main() async {
                 ],
               ],
             ),
-            body: request == null
+            body: request == null || demo.locked
                 ? Setup(demo)
                 : Chooser(request, () => demo.cancel(request)),
           );
@@ -62,16 +88,10 @@ Future<void> main() async {
     ),
   );
 
-  final ServerSocket server;
-  try {
-    server = await bindGroupSocket();
-  } on Object {
-    exit(1);
-  }
   if (smoke) {
     unawaited(startDriver(demo));
   }
-  stdout.writeln('ready');
+  stdout.writeln('ready $run');
   await for (final socket in server) {
     unawaited(handle(socket, demo));
   }
@@ -79,9 +99,11 @@ Future<void> main() async {
 
 Future<void> handle(Socket socket, Demo demo) async {
   final profile = demo.profile;
+  final generation = demo.generation;
   var reserved = false;
   var pairing = false;
   var delivered = false;
+  var waiting = false;
   Request? active;
   StreamSubscription<List<int>>? subscription;
   final input = Completer<List<int>?>();
@@ -94,8 +116,11 @@ Future<void> handle(Socket socket, Demo demo) async {
     if (active case final request?) {
       demo.cancel(request);
     }
+    if (waiting && demo.requestedUnlock) {
+      demo.lock();
+    }
     if (pairing && !delivered && demo.profile == profile) {
-      demo.forget();
+      unawaited(demo.forget());
     }
   }
 
@@ -128,7 +153,9 @@ Future<void> handle(Socket socket, Demo demo) async {
         closed ||
         profile == null ||
         demo.profile != profile ||
-        profile.presence.checking ||
+        generation != demo.generation ||
+        demo.storageError ||
+        demo.saving ||
         demo.busy ||
         !trustedPeer(socket, runtime: true)) {
       return;
@@ -153,7 +180,11 @@ Future<void> handle(Socket socket, Demo demo) async {
       return;
     }
     final step = await profile.authorize(body, signature);
-    if (step == null || closed || demo.profile != profile) {
+    if (step == null ||
+        (step != 'status' && profile.presence.checking) ||
+        closed ||
+        demo.profile != profile ||
+        generation != demo.generation) {
       return;
     }
     final Map<String, Object> reply;
@@ -165,11 +196,29 @@ Future<void> handle(Socket socket, Demo demo) async {
       }
       reply = {'challenge': challenge};
     } else if (step == 'stored') {
-      if (!demo.activate(profile)) {
+      pairing = true;
+      if (!await demo.activate(profile)) {
         return;
       }
       reply = {'paired': true};
+    } else if (step == 'status') {
+      reply = {'paired': true};
     } else {
+      if (demo.locked) {
+        waiting = true;
+        final unlocked = demo.requestUnlock();
+        if (_headed) {
+          await demoChannel.invokeMethod<void>('activate');
+        }
+        if (!await unlocked.timeout(const Duration(seconds: 90)) ||
+            closed ||
+            demo.profile != profile ||
+            generation != demo.generation ||
+            demo.locked) {
+          return;
+        }
+        waiting = false;
+      }
       final request = Request(
         demo.origin,
         step,
@@ -215,6 +264,7 @@ Future<void> handle(Socket socket, Demo demo) async {
     if (sealed == null ||
         closed ||
         demo.profile != profile ||
+        generation != demo.generation ||
         (active?.cancelled == true && reply.isNotEmpty)) {
       return;
     }
@@ -225,9 +275,12 @@ Future<void> handle(Socket socket, Demo demo) async {
     // Drop malformed, timed out and disconnected requests without logging input.
   } finally {
     if (pairing && !delivered && demo.profile == profile) {
-      demo.forget();
+      await demo.forget();
     }
-    if (active != null && demo.pending == active) {
+    if (waiting && demo.requestedUnlock) {
+      demo.lock();
+    }
+    if (waiting || (active != null && demo.pending == active)) {
       demo.pending = null;
       if (smoke) {
         // Retire the last chooser's controls before the next request can
@@ -235,7 +288,7 @@ Future<void> handle(Socket socket, Demo demo) async {
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
-      if (_headed) {
+      if (_headed && demo.profile == profile && !demo.storageError) {
         await demoChannel.invokeMethod<void>('dismiss');
       }
     }
