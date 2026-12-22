@@ -27,9 +27,9 @@ import 'package:integration_test/integration_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:provider/provider.dart';
 
-class _MacTest extends TestDriverEnv {
+class _DesktopTest extends TestDriverEnv {
   @override
-  String get storageNamespace => 'macos-auto-lock-test';
+  String get storageNamespace => '${Platform.operatingSystem}-auto-lock-test';
 }
 
 class _MemoryVault extends FileSourceUrl {
@@ -59,16 +59,16 @@ class _MemoryVault extends FileSourceUrl {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('macOS releases a dirty vault and restores unsubmitted edits', (
+  testWidgets('desktop releases a dirty vault and restores unsubmitted edits', (
     tester,
   ) async {
     QuickUnlockStorage.debugForceNoBiometricSupport = true;
-    final env = _MacTest();
+    final env = _DesktopTest();
     // Only the synthetic fixture in this test's isolated namespace.
     await RecoveryStore().remove('fixture');
     await env.start();
     await tester.pumpAndSettle();
-    // macOS may keep the test window inactive behind another window.
+    // The test window may be inactive behind another window.
     final lock = tester.state<AppAutoLockState>(find.byType(AppAutoLock));
     lock.didChangeAppLifecycleState(AppLifecycleState.resumed);
     final navigator = AuthPassApp.currentNavigatorKey!.currentState!;
@@ -190,5 +190,5 @@ void main() {
       'unsubmitted change',
     );
     saved.dispose();
-  }, skip: !Platform.isMacOS);
+  }, skip: !Platform.isMacOS && !Platform.isWindows);
 }

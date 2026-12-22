@@ -28,10 +28,11 @@ experiment and engine probe stay separate.
    quit and restart. Verify the edits are still pending. Save, reopen the
    original, and confirm the next launch has no recovery prompt.
 
-The [macOS integration test](../authpass/integration_test/macos_auto_lock_test.dart)
+The [desktop integration test](../authpass/integration_test/desktop_auto_lock_test.dart)
 uses a synthetic database and a separate test namespace. It waits a real
-minute. Run it with `flutter test -d macos integration_test/macos_auto_lock_test.dart`.
-It does not lock or put the Mac to sleep.
+minute. Run it with `flutter test -d windows integration_test/desktop_auto_lock_test.dart`
+or substitute `macos` on a Mac. It exercises inactivity and recovery without
+locking or suspending the host.
 
 ## Previous work
 
