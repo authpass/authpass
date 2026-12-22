@@ -4,21 +4,19 @@ package design.codeux.authpass
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
-import android.service.autofill.AutofillService
 import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
 import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
-import android.service.autofill.SaveCallback
-import android.service.autofill.SaveRequest
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
+import design.codeux.autofill_service.AutofillDelegate
 
 private const val BUDGET_MS = 300L
 private const val KEYGUARD_BUDGET_MS = 1_000L
@@ -64,12 +62,10 @@ internal fun Context.row(item: PopupRow) = RemoteViews(packageName, R.layout.pop
     setTextViewText(R.id.popup_detail, item.detail)
 }
 
-class PopupService : AutofillService() {
+internal class PopupService(private val app: PopupApplication) : ContextWrapper(app), AutofillDelegate {
     override fun onFillRequest(request: FillRequest, signal: CancellationSignal, callback: FillCallback) {
         if (signal.isCanceled) return
         val start = SystemClock.elapsedRealtime()
-        val app = application as PopupApplication
-        if (Build.VERSION.SDK_INT < 31) return callback.onSuccess(null)
         // Samsung may still ask about the search EditText. Do not supersede
         // the login that launched this private authentication activity.
         val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
@@ -91,7 +87,7 @@ class PopupService : AutofillService() {
             val response = if (data != null && data["id"] == id && app.valid(id) && elapsed() < BUDGET_MS) {
                 runCatching {
                     val labels = (data["labels"] as List<*>).map { it as String }
-                    require(labels.size <= 2)
+                    require(labels.size <= 2 && (app.previews || labels.isEmpty()))
                     val menu = Menu(id, plan, data, labels)
                     val result = offer(menu)
                     if (elapsed() < BUDGET_MS && !signal.isCanceled) {
@@ -144,7 +140,7 @@ class PopupService : AutofillService() {
         signal.setOnCancelListener { app.handler.post { complete(null) } }
         if (elapsed() >= BUDGET_MS) return complete(null)
         app.handler.postDelayed({ complete(null) }, BUDGET_MS - elapsed())
-        app.call(id, "matches", plan.arguments(id), ::complete)
+        app.call(id, "matches", plan.arguments(id) + ("previews" to app.previews), ::complete)
     }
 
     private fun offer(menu: Menu): FillResponse {
@@ -164,6 +160,4 @@ class PopupService : AutofillService() {
         dataset.setValue(plan.password, null)
         return dataset.build()
     }
-
-    override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) = callback.onSuccess()
 }

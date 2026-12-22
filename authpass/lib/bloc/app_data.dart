@@ -99,9 +99,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
   /// offered. Opting out is explicit and is remembered as false, so this cannot
   /// silently turn itself back on for someone who switched it off.
   ///
-  /// Enabling copies the vault into the shared app group container and caches
-  /// its key — encrypted, and biometry bound, respectively. See
-  /// [AutofillMirror] for what that does and does not expose.
+  /// iOS uses [AutofillMirror] to share an encrypted copy and cache its
+  /// key. Android filters the open vaults and the unlock picker in memory.
   bool? get autofillEnabled;
 
   /// [autofillEnabled], with "never chosen" resolved. Read this, not the field.
@@ -109,8 +108,44 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
 
   Color? get color => colorCode == null ? null : Color(colorCode!);
 
-  bool isSameFileAs(OpenedFile other) =>
-      other.sourceType == sourceType && other.sourcePath == sourcePath;
+  // Android's document picker deletes the temporary file after each pick.
+  // Compare the provider's document URI, including legacy bare identifiers.
+  @NonNls
+  static String? _documentUri(String? identifier) {
+    if (identifier == null) {
+      return null;
+    }
+    if (identifier.startsWith('content://')) {
+      return identifier;
+    }
+    if (identifier.startsWith('{')) {
+      try {
+        final info = jsonDecode(identifier);
+        if (info is Map<String, dynamic>) {
+          for (final uri in [info['identifier'], info['uri']]) {
+            if (uri is String && uri.startsWith('content://')) {
+              return uri;
+            }
+          }
+        }
+      } on FormatException {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  bool isSameFileAs(OpenedFile other) {
+    if (sourceType != other.sourceType) {
+      return false;
+    }
+    final uri = _documentUri(filePickerIdentifier);
+    final otherUri = _documentUri(other.filePickerIdentifier);
+    if (uri != null && otherUri != null) {
+      return uri == otherUri;
+    }
+    return other.sourcePath == sourcePath;
+  }
 
   static OpenedFile fromFileSource(
     FileSource fileSource,
@@ -280,6 +315,20 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   OpenedFile? recentFileByUuid(String uuid) {
     return previousFiles.firstWhereOrNull((f) => f.uuid == uuid);
   }
+
+  /// Quick Unlock credentials are keyed by this record's UUID. Keep it
+  /// when Android supplies a fresh temporary copy of the same document.
+  OpenedFile? recentAndroidDocument(String identifier) {
+    final uri = OpenedFile._documentUri(identifier);
+    if (uri == null) {
+      return null;
+    }
+    return previousFiles.reversed.firstWhereOrNull(
+      (file) =>
+          file.sourceType == OpenedFilesSourceType.Local &&
+          OpenedFile._documentUri(file.filePickerIdentifier) == uri,
+    );
+  }
 }
 
 @SerializersFor([
@@ -347,13 +396,21 @@ class AppDataBloc {
     // mirror stops being refreshed while the switch still reads as on.
     final autofillEnabled =
         recentFile?.autofillEnabled ?? oldFile?.autofillEnabled;
-    final openedFile = OpenedFile.fromFileSource(
+    var openedFile = OpenedFile.fromFileSource(
       file,
       name,
       (b) => b
         ..colorCode = colorCode
         ..autofillEnabled = autofillEnabled,
     );
+    // Choosing an existing path through the system picker can give it a
+    // new UUID. Preserve an exclusion before replacing its recent record.
+    if (openedFile.autofillEnabledOrDefault &&
+        data.previousFiles.any(
+          (f) => f.isSameFileAs(openedFile) && !f.autofillEnabledOrDefault,
+        )) {
+      openedFile = openedFile.rebuild((b) => b.autofillEnabled = false);
+    }
     _logger.finest('openedFile: $openedFile');
     // TODO remove potential old storages?
     b.previousFiles.removeWhere((file) => file.isSameFileAs(openedFile));

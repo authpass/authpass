@@ -6,7 +6,6 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -53,13 +52,25 @@ class AndroidPopupSession {
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
 
-  // Routing can change the UI but never supplies the recipient or field IDs.
+  // Only the native host knows the build variant, API level and activity.
+  // The legacy picker also identifies itself in a rollback build.
+  static String? _session;
   @NonNls
-  static bool get isPicker =>
-      kDebugMode &&
-      const bool.fromEnvironment('AUTOFILL_POPUP') &&
-      WidgetsBinding.instance.platformDispatcher.defaultRouteName ==
-          '/autofill';
+  static Future<void> initialize() async {
+    _session = await _channel.invokeMethod<String>('session');
+  }
+
+  static bool get isPicker => _session == 'picker'; // NON-NLS
+  static bool get isAutofill => isPicker || _session == 'legacy'; // NON-NLS
+  static bool get isLauncher => _session == 'launcher'; // NON-NLS
+
+  @NonNls
+  static Future<bool> previews() async =>
+      await _channel.invokeMethod<bool>('previews') == true;
+
+  @NonNls
+  static Future<bool> setPreviews(bool enabled) async =>
+      await _channel.invokeMethod<bool>('setPreviews', enabled) == true;
 
   static OpenedFile? soleVault(AppData data) => data.previousFiles
       .where((file) => file.autofillEnabledOrDefault)
@@ -73,10 +84,7 @@ class AndroidPopupSession {
   /// Call only from user edits. No text or field identity crosses the channel.
   @NonNls
   static void userEdit() {
-    if (kDebugMode &&
-        const bool.fromEnvironment('AUTOFILL_POPUP') &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        !isPicker) {
+    if (isLauncher) {
       unawaited(_channel.invokeMethod<void>('userEdit'));
     }
   }
@@ -240,7 +248,10 @@ class AndroidPopupSession {
     }
     final username = args['username'] == true;
     final labels = <String>{};
-    for (final entry in _eligible(username)) {
+    final candidates = args['previews'] == true
+        ? _eligible(username)
+        : const <KdbxEntry>[];
+    for (final entry in candidates) {
       if (!request.matchesPreview(entry)) {
         continue;
       }

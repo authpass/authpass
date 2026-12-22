@@ -7,7 +7,7 @@ import 'package:authpass/utils/path_utils.dart';
 
 /// Global resources available throughout the app (using [Provider])
 class Deps {
-  factory Deps({required Env env}) {
+  factory Deps({required Env env, bool autofillOnly = false}) {
     final appDataBloc = AppDataBloc(env);
     final analytics = Analytics(env: env);
     final cloudStorageBloc = CloudStorageBloc(env, PathUtils(), analytics);
@@ -16,6 +16,7 @@ class Deps {
       appDataBloc: appDataBloc,
       analytics: analytics,
       kdbxBloc: KdbxBloc(
+        autofillOnly: autofillOnly,
         env: env,
         appDataBloc: appDataBloc,
         analytics: analytics,

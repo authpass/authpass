@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -6,6 +7,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/authpassicons.dart';
@@ -148,7 +150,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
   }
 
   Future<void> _doInit() async {
-    if (AuthPassPlatform.isWeb) {
+    if (AuthPassPlatform.isWeb || AndroidPopupSession.isLauncher) {
       return;
     }
     final autofill = AutofillService();
@@ -189,7 +191,6 @@ class _PreferencesBodyState extends State<PreferencesBody>
     }
     final loc = AppLocalizations.of(context);
     final env = Provider.of<Env>(context);
-    const popup = bool.fromEnvironment('AUTOFILL_POPUP'); // NON-NLS
     final commonFields = context.watch<CommonFields>();
     final localeInfo = [
       LocaleInfo(null, loc.preferenceSystemDefault, null),
@@ -215,7 +216,8 @@ class _PreferencesBodyState extends State<PreferencesBody>
     );
     return Column(
       children: <Widget>[
-        if (AuthPassPlatform.isAndroid && popup) ...[
+        if (AndroidPopupSession.isLauncher) ...[
+          const AndroidAutofillSettings(),
           const AndroidTimeouts(),
         ],
         ...?(_autofillStatus == AutofillServiceStatus.unsupported ||
