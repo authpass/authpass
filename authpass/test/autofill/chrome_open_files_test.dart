@@ -4,18 +4,20 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/main.dart'
+    show ChromeWorkspace, PreviewVisibility;
+import 'package:authpass/browser/open_files.dart';
+import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/presence.dart';
+import 'package:authpass/browser/sample_files.dart';
+import 'package:authpass/browser/settings.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
+// Match the enclosing PreferencesScreen's Material and theme.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
-import 'package:material_ui/material_ui.dart';
-
-import '../../_tools/chrome_fill/main.dart'
-    show ChromeWorkspace, PreviewVisibility;
-import '../../_tools/chrome_fill/open_files.dart';
-import '../../_tools/chrome_fill/pairing.dart';
-import '../../_tools/chrome_fill/presence.dart';
-import '../../_tools/chrome_fill/sample_files.dart';
 
 class _Bloc extends Fake implements KdbxBloc {
   @override
@@ -178,6 +180,24 @@ void main() {
       expect(demo.profile!.scope, {grant});
     },
   );
+
+  testWidgets('Preferences exposes only an attached bridge', (tester) async {
+    const app = Scaffold(body: ChromeSettingsTile());
+    await tester.pumpWidget(const MaterialApp(home: app));
+    expect(find.byType(ListTile), findsNothing);
+    final panel = ValueNotifier<Widget?>(null);
+    final visible = PreviewVisibility(false);
+    addTearDown(visible.dispose);
+    addTearDown(panel.dispose);
+    await tester.pumpWidget(ChromeWorkspace(app, panel, visible));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(find.byType(ListTile)).enabled, isFalse);
+    panel.value = const Text('Browser settings');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ListTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Browser settings'), findsOneWidget);
+  });
 
   testWidgets('Keyboard switching works in both directions', (
     tester,

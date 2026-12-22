@@ -1,10 +1,9 @@
 import 'dart:async';
 
+import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/presence.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import '../../_tools/chrome_fill/pairing.dart';
-import '../../_tools/chrome_fill/presence.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

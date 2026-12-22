@@ -86,10 +86,10 @@ async function restore() {
   } catch (error) {
     if (error instanceof IncompatibleBridge) {
       show('attention', 'Update required', 'Incompatible versions',
-        'Update the AuthPass preview app and extension, then check the connection again.');
+        'Update the AuthPass desktop beta and extension, then check the connection again.');
     } else {
       show('attention', 'Not connected', 'AuthPass unavailable',
-        'Start the AuthPass preview on your computer. See Connection help below for setup instructions.');
+        'Start the AuthPass desktop beta. See Connection help below for setup instructions.');
     }
   } finally {
     button.disabled = button.hidden;

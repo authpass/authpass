@@ -1,9 +1,13 @@
-# Choose a demo login in AuthPass
+# AuthPass desktop beta for Chrome
 
-The macOS and Windows previews share the [AuthPass workspace](desktop.dart)
-and [open database adapter](open_files.dart). Choose which open files Chrome
-may use. Test only with synthetic files and the local HTTPS sign-in page.
-The Mac preview uses a sandboxed Flutter app and the signed
+For a prebuilt kit see [the tester guide](BETA.md). Both builds use
+`lib/env/development.dart` with `AUTHPASS_CHROME_BETA=true`. The app adds
+**Preferences → Chrome autofill** in the beta and disables that control
+if the bridge is unavailable.
+The [workspace](../../lib/browser/desktop.dart) and
+[open database adapter](../../lib/browser/open_files.dart) use the
+running app's open files. Test only with synthetic files and the local
+HTTPS sign-in page. The Mac build uses a sandboxed Flutter app and the signed
 [S1 bridge](../s1/README.md).
 
 ## Install the demo
@@ -20,8 +24,8 @@ flutter pub get --enforce-lockfile
 export S1_SIGN='Developer ID Application: … (64ZPC769JY)'
 chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 bash _tools/chrome_fill/build.sh "$out/demo"
-open "$out/demo/AuthPass Chrome Demo.app"
-node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
+open "$out/demo/AuthPass.app"
+node "$out/demo/sample.mjs"
 ```
 
 The build produces a signed app and a separate `extension` folder. Keep
@@ -31,18 +35,17 @@ anything, start AuthPass or enable remote debugging.
 
 1. In that Chrome window open `chrome://extensions`, enable **Developer
    mode** and choose **Load unpacked**. Select `$out/demo/extension`.
-   Look for **AuthPass – Password Manager Preview** with ID
+   Look for **AuthPass – Password Manager Beta** with ID
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
-   AuthPass Chrome Demo app. The passwords are `sample-personal` and
-   `sample-work`. Choose **Chrome autofill preview**, then **Register helper**.
+   beta app. The passwords are `sample-personal` and
+   `sample-work`. Choose **Preferences → Chrome autofill → Register helper**.
    Select `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. No folder bookmark is retained.
    In AuthPass, use **⇧⌘Y** to switch between the vault and Chrome preview.
    **F6** focuses the switch. Press Enter or Space to activate it.
-3. Click **AuthPass** in Chrome's Extensions menu outside the sample
-   page, or open **Extension options**. Choose **Check connection** after
+3. Open **Extension options**. Choose **Check connection** after
    starting the app or repairing the registration.
 
 ## Pair and fill
@@ -73,7 +76,7 @@ anything, start AuthPass or enable remote debugging.
    Both fields should still fill when you choose an account.
 6. Click **Lock Chrome access** or quit and reopen just the app. After
    restarting, reopen the paired files from Recent and return to **Chrome
-   autofill preview**. Opening via the file picker requires pairing again.
+   autofill**. Opening via the file picker requires pairing again.
    Click **Check connection** in the extension. Expect **AuthPass locked**.
    To restart Chrome alone, quit the test browser and run the same
    `node` command again. Leave AuthPass running. No new pairing is needed.
@@ -102,10 +105,14 @@ registration by itself does not revoke a pairing.
 ### Platform scope
 
 The Manifest V3 package uses Chrome's [native messaging API](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
-Windows uses the development AuthPass app with its own Chrome preview
-entry point. Linux has no native host yet. The local sample
-website is the only supported destination. The Store item is an unpublished
-draft.
+Both platforms default to the sample origin. Only this origin gets an
+automatic field button. On other eligible HTTPS sites the toolbar action
+uses [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)
+and `scripting` to check the current document. AuthPass rejects these
+requests unless the user opts in after pairing and unlocking. Quitting or
+disconnecting clears the opt-in. The automated test exercises this branch
+on the local site at port 8444. Linux has no native host yet.
+The Store item is an unpublished draft.
 
 ### Windows preview with open databases
 
@@ -121,15 +128,17 @@ flutter pub get --enforce-lockfile
 ```
 
 The [script](windows/preview.ps1) launches a portable development build
-and temporarily registers its native host for the current user. It refuses to
-replace an existing registration. Keep the script running during the test.
-In the dedicated Chrome profile, load the unpacked extension from
-`$work\portable\App\AuthPass\extension`. The interactive build uses the
-registered preview ID. It does not enable Chrome remote debugging.
+and starts the sample site. Add `-BuildOnly` to prepare just the kit in
+`$work\portable`. Run `App\AuthPass\authpass.exe` and `node sample.mjs`
+from the kit. In the dedicated Chrome profile, load the unpacked extension
+from `$work\portable\extension`. The interactive build uses the registered
+ID and leaves remote debugging off.
 
 1. In AuthPass, open `personal.kdbx` and `work.kdbx` from the adjacent
    `Resources` directory using `sample-personal` and `sample-work`.
-2. Select **Chrome autofill preview**, then **Pair Chrome**. Compare codes
+2. Select **Preferences → Chrome autofill → Register helper**. Registration
+   persists across restarts for all Chrome profiles of the test user.
+   Choose **Pair Chrome**. Compare codes
    in the extension and the app. Select only **Personal** and confirm with
    Windows Hello. The preview blocks pairing if Hello is unavailable.
 3. Use the field button or **Ctrl+Shift+Y** on the sample site. Verify that
@@ -139,12 +148,12 @@ registered preview ID. It does not enable Chrome remote debugging.
 4. Restart `authpass.exe` from the same directory while Chrome stays open.
    Request a login while locked, then reopen the original vault from Recent.
    The file picker creates a new source identity and requires pairing again.
-   Return to **Chrome autofill preview** and require a fresh Hello check
+   Return to **Chrome autofill** and require a fresh Hello check
    to unlock the waiting request. **Lock Chrome access** leaves the app's own open
-   files alone. **Disconnect Chrome** revokes the grant. Disconnect before
-   removing the extension and closing the preview browser.
+   files alone. **Disconnect Chrome** revokes the grant. Disconnect and
+   choose **Remove registration** before removing the extension.
 
-The [open-file adapter](open_files.dart) borrows saved, autofill-enabled
+The [open-file adapter](../../lib/browser/open_files.dart) borrows saved, autofill-enabled
 files from the same KdbxBloc as the rest of the app. A grant binds the source
 UUID and root group UUID. A changed identity needs a new pairing. A closed,
 edited or excluded file invalidates the current selection. The chooser
@@ -184,10 +193,12 @@ AWS_PROFILE=authpass-windows AWS_REGION=eu-north-1 \
 ```
 
 Check the exit status, `DELETE_COMPLETE` in the controller log, `result.json`,
-`run.log`, `driver.log` and `restart.log` under `$run/evidence`, and the three captures.
-The images show the connection screens and the empty form before filling. The
+`run.log`, `driver.log` and `restart.log` under `$run/evidence`, and the captures.
+The images show the connection screens and the empty form before filling.
+Check `app.png` and `hello.png` for the interactive kit launch and
+unavailable Windows Hello state. The
 [scenario](windows/scenario.ps1) checks the machine-installed Chrome
-publisher and a pinned Node download. It builds a separate Flutter target,
+publisher and a pinned Node download. It builds a test variant,
 generates fresh encrypted KDBX samples and compiles a random test extension
 origin into the native host. It registers only that origin under the test
 user's Chrome NativeMessagingHosts key and removes its registration on exit.
@@ -202,7 +213,7 @@ withdraws requests if Chrome disconnects. The reader and host check the
 local named pipe's peer process against the expected sibling executable.
 These path checks assume an isolated, trusted VM. They do not authenticate
 the unsigned test binaries against a hostile process running as the same
-user. The [channel](windows/channel.dart) uses the same signed requests
+user. The [channel](../../lib/browser/windows/channel.dart) uses the same signed requests
 and encrypted replies as the Mac preview. The VM probes Hello availability
 but simulates consent for the two pinned fixtures. It tests a native session
 lock notification, restart, policy restoration, denial, closing and reopening
@@ -264,11 +275,15 @@ bash _tools/chrome_fill/build.sh "$out/smoke" --smoke
 node ../browser_extensions/autofill/chrome/extension_test.mjs "$out"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
-node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
+AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
 flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_windows_test.dart
 ```
 
-The restart test uses a single disposable profile. It restarts AuthPass
+The upgrade check requires commit `d9a673591083055ef7e352694ba0b83414d8fcef`
+in local Git history for the 0.3.0 client. The test pairs that client and
+loads the current extension at the same path with the same test key,
+checking the running worker version. Omit the variable to use the current
+client throughout. The test uses a single disposable profile. It restarts AuthPass
 while Chrome stays open, verifies the unavailable state and rejects a
 pre-restart signed request. It then restarts Chrome alone and fills after
 unlock. The smoke harness uses the same [registration code](Host.swift)
@@ -332,7 +347,7 @@ compare codes and approve a nonempty selection before sending an encrypted
 challenge. The extension stores its non-exportable signing and reply keys in
 the demo profile's IndexedDB, reads them back and signs the challenge.
 Access starts only after this receipt. Otherwise the attempt expires under
-the same 90-second deadline. The [Runner](pairing.dart) selects entries
+the same 90-second deadline. The [Runner](../../lib/browser/pairing.dart) selects entries
 only from the allowed files before matching and
 checks membership again before release. Database names, account lists and
 scope choices stay in AuthPass. Changing scope requires a new pairing.
@@ -401,10 +416,10 @@ Only one demo Runner can own the listener at a time.
 ## Boundaries
 
 - Each site launch creates a new loopback port and short-lived
-  certificate. Only the child browser maps the saved
-  `login.example.com:8443` to that port on loopback and accepts that
-  certificate's public key. The host manifest
-  lives in that browser's demo profile.
+  certificate. Only the child browser maps `login.example.com:8443`
+  (also port 8444 during automation) to that port on loopback and
+  accepts the certificate's public key. Mac registration lives in
+  that browser's profile. Windows uses a per-user registry entry.
 - The field button depends only on the form. It contains no account data.
   The page can see or imitate it. A trusted click (including a browser
   automation click) can request the chooser, so the worker rate-limits

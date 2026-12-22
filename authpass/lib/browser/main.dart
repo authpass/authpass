@@ -4,8 +4,7 @@ import 'dart:io';
 
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass/env/development.dart';
-import 'package:authpass/main.dart' show startApp;
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -14,14 +13,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-import '../s1/group.dart';
 import 'frame.dart';
+import 'group.dart';
 import 'open_files.dart';
 import 'pairing.dart';
 import 'presence.dart';
 import 'sample_files.dart';
+import 'settings.dart';
 import 'setup.dart';
 import 'smoke.dart';
+import 'windows/main.dart' as windows;
 
 part 'desktop.dart';
 
@@ -29,22 +30,20 @@ bool get _headed => !smoke || Platform.environment['DEMO_HEADED'] == '1';
 
 // The signed Mac launcher changes identity at exec. Check both identities
 // on the same connection, before and after the first frame.
-Future<void> main() async {
-  await startDemo(() async {
-    final server = await bindGroupSocket();
-    return server.map(
-      (socket) => DemoConnection(
-        socket,
-        () => acceptLauncher(socket),
-        () => trustedPeer(socket, runtime: true),
-        (bytes) async {
-          socket.add(bytes);
-          await socket.flush();
-        },
-        socket.destroy,
-      ),
-    );
-  });
+Future<Stream<DemoConnection>> _bindMac() async {
+  final server = await bindGroupSocket();
+  return server.map(
+    (socket) => DemoConnection(
+      socket,
+      () => acceptLauncher(socket),
+      () => trustedPeer(socket, runtime: true),
+      (bytes) async {
+        socket.add(bytes);
+        await socket.flush();
+      },
+      socket.destroy,
+    ),
+  );
 }
 
 class DemoConnection {
@@ -92,6 +91,8 @@ Future<void> _serve(
   }
   final panel = MaterialApp(
     debugShowCheckedModeBanner: false,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
     home: ListenableBuilder(
       listenable: demo,
@@ -239,7 +240,14 @@ Future<void> handle(
     if (data.length != 2 || body is! String || signature is! String) {
       return;
     }
-    final step = await profile.authorize(body, signature);
+    final step = await profile.authorize(
+      body,
+      signature,
+      // Simulated approvals can exercise only a second port on the fixture.
+      allowSite: (site) =>
+          (!smoke || site == 'https://login.example.com:8444') &&
+          demo.allowsSite(site),
+    );
     if (step == null ||
         (step != 'status' && (profile.presence.checking || demo.opening)) ||
         closed ||
@@ -264,9 +272,11 @@ Future<void> handle(
     } else if (step == 'status') {
       reply = {'paired': true, 'locked': demo.locked};
     } else {
+      final site =
+          (jsonDecode(body) as Map<String, dynamic>)['origin'] as String;
       if (demo.locked) {
         waiting = true;
-        final unlocked = demo.requestUnlock();
+        final unlocked = demo.requestUnlock(site);
         if (_headed) {
           await demoChannel.invokeMethod<void>('activate');
         }
@@ -283,7 +293,7 @@ Future<void> handle(
         return;
       }
       final request = Request(
-        demo.origin,
+        site,
         step,
         profile.candidates(demo.databases),
         labels: {
@@ -368,7 +378,7 @@ Future<void> handle(
       }
     }
     if (reserved) {
-      demo.busy = false;
+      demo.releaseSession();
     }
     await subscription?.cancel();
     socket.close();

@@ -12,7 +12,7 @@ function usernameHint(field) {
 }
 
 function inspectLogin() {
-  if (window !== top || window.origin !== DEMO_ORIGIN ||
+  if (window !== top || location.protocol !== 'https:' || window.origin !== location.origin ||
       document.hidden || document.prerendering) return false;
   const url = location.href;
   const usable = field => field.isConnected && !field.matches(':disabled, [readonly]') &&

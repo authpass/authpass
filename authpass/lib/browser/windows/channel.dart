@@ -34,6 +34,10 @@ class WindowsChannel extends MethodChannel {
     switch (method) {
       case 'smoke':
         return simulated;
+      case 'registerHost':
+        return registerHost(0) == 1 ? 'installed' : 'failed'; // NON-NLS
+      case 'removeHost':
+        return registerHost(1) == 1 ? 'removed' : 'failed'; // NON-NLS
       case 'configured':
         return simulated || await hello(0) == 1;
       case 'restore':

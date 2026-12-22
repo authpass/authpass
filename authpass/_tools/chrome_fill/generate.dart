@@ -1,10 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/browser/database.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as p;
-
-import 'database.dart';
 
 // Only the build and tests run this generator. No vault creation at unlock.
 Future<void> main(List<String> arguments) async {

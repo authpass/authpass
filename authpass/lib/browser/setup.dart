@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'pairing.dart';
@@ -32,8 +33,7 @@ class _SetupState extends State<Setup> {
             'Helper registered. Open the AuthPass extension in Chrome.',
           'removed' => 'Helper registration removed.',
           'cancelled' => null,
-          _ =>
-            'Choose the Chrome NativeMessagingHosts folder. Check for an existing registration from another extension.',
+          _ => AppLocalizations.of(context).chromeRegistrationFailed,
         };
       });
     }
@@ -101,6 +101,7 @@ class _SetupState extends State<Setup> {
   @override
   Widget build(BuildContext context) {
     final demo = widget.demo;
+    final loc = AppLocalizations.of(context);
     final profile = demo.profile;
     final title = Theme.of(context).textTheme.headlineSmall;
     return Center(
@@ -161,6 +162,16 @@ class _SetupState extends State<Setup> {
               const SizedBox(height: 16),
               const Text('Click a login field in Chrome and choose AuthPass.'),
               const Text('To change access, disconnect and pair again.'),
+              if (!smoke) ...[
+                SwitchListTile(
+                  title: Text(loc.chromeOtherSites),
+                  subtitle: Text(loc.chromeOtherSitesInfo),
+                  value: demo.otherSites,
+                  onChanged: demo.saving || demo.busy
+                      ? null
+                      : demo.setOtherSites,
+                ),
+              ],
               settings(profile),
             ] else ...[
               if (profile.awaitingStorage) ...[
@@ -215,7 +226,6 @@ class _SetupState extends State<Setup> {
               ),
             ],
             if (!smoke &&
-                Platform.isMacOS &&
                 !demo.saving &&
                 !demo.requestedUnlock &&
                 (profile == null || profile.scope.isNotEmpty)) ...[
@@ -224,8 +234,10 @@ class _SetupState extends State<Setup> {
                 'Chrome setup',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              const Text(
-                'Install the AuthPass extension in Chrome. Register the helper in the demo profile’s NativeMessagingHosts folder, then pair.',
+              Text(
+                Platform.isWindows
+                    ? loc.chromeWindowsHelper
+                    : loc.chromeMacHelper,
               ),
               Wrap(
                 spacing: 8,
@@ -282,7 +294,7 @@ class _Unlock extends StatelessWidget {
           ],
           if (demo.requestedUnlock) ...[
             Text(
-              'Unlock to choose a login for ${demo.origin}',
+              'Unlock to choose a login for ${demo.unlockSite}',
               key: smokeKey('requested'),
             ),
           ],

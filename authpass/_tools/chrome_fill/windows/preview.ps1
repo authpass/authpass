@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Work,
-    [string]$SmokeOutput
+    [string]$SmokeOutput,
+    [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path "$PSScriptRoot\..\..\..\..").Path
@@ -30,7 +31,7 @@ if ($define -notmatch '^DEMO_FILES=[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$') { th
 # separately so even an interrupted build cannot replace that app.
 $development = 'build\windows\x64\runner\Debug\data\flutter_assets\kernel_blob.bin'
 if ($SmokeOutput) { $before = (Get-FileHash $development).Hash }
-flutter.bat build windows --profile --no-pub --dart-define=AUTHPASS_PORTABLE=true --dart-define=AUTHPASS_WIN_AUTOUPDATE=false --dart-define=WINDOWS_SMOKE=$simulate --dart-define=$define -t _tools/chrome_fill/windows/main.dart > "$work\chooser.log"
+flutter.bat build windows --profile --no-pub --dart-define=AUTHPASS_PORTABLE=true --dart-define=AUTHPASS_WIN_AUTOUPDATE=false --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=$simulate --dart-define=$define -t lib/env/development.dart > "$work\chooser.log"
 if ($LASTEXITCODE) {
     Get-Content "$work\chooser.log" -Tail 18
     throw 'Chooser build failed'
@@ -76,26 +77,29 @@ $manifest = "$build\$name.json"
 @{
     name = $name
     description = 'AuthPass for Chrome preview'
-    path = "$build\authpass-bridge.exe"
+    path = 'authpass-bridge.exe'
     type = 'stdio'
     allowed_origins = @($origin)
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($manifest, $_) }
 
-# Refuse to overwrite any existing registration. Remove only our value.
+if (!$SmokeOutput) {
+    $kit = "$work\portable"
+    Copy-Item "$PSScriptRoot\..\sample.mjs","$PSScriptRoot\..\fixture.html","$PSScriptRoot\..\BETA.md","$source\LICENSE" $kit
+    Move-Item "$build\extension" "$kit\extension"
+    if ($BuildOnly) { return }
+    Write-Host "Open the sample databases from $build\Resources and register under Preferences > Chrome autofill"
+    Start-Process "$build\authpass.exe" -WorkingDirectory $build
+    & $node "$kit\sample.mjs"
+    if ($LASTEXITCODE) { throw 'Local site launcher failed' }
+    return
+}
+
+# The app performs registration. Cleanup is only for the disposable test.
 $parent = 'Software\Google\Chrome\NativeMessagingHosts'
 [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($parent).Dispose()
 $key = "HKCU:\$parent\$name"
 if (Test-Path $key) { throw 'Native host already registered' }
-New-Item -Path $key -Value $manifest | Out-Null
 try {
-    if ((Get-Item $key).GetValue('') -ne $manifest) { throw 'Registration failed' }
-    if (!$SmokeOutput) {
-        Write-Host "Open the sample databases from $build\Resources"
-        Start-Process "$build\authpass.exe" -WorkingDirectory $build
-        & $node "$source\authpass\_tools\chrome_fill\run.mjs" $chrome $build
-        if ($LASTEXITCODE) { throw 'Local site launcher failed' }
-        return
-    }
     $out = $SmokeOutput
     Phase 'Testing Chrome pairing, chooser, cancellation and synthetic fills'
     $env:AUTHPASS_STORE_SHOTS = $out
@@ -108,7 +112,7 @@ try {
     if ((Get-Item $store).GetValue('Pairing') -ne $null) { throw 'Pairing survived reset' }
     Remove-Item $store
 } finally {
-    if ((Get-Item $key).GetValue('') -eq $manifest) { Remove-Item $key }
+    if ((Test-Path $key) -and (Get-Item $key).GetValue('') -eq $manifest) { Remove-Item $key }
     if (Test-Path $key) { throw 'Native host cleanup failed' }
     Write-Host 'Removed preview host registration'
 }

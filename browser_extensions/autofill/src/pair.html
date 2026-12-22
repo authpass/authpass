@@ -10,7 +10,7 @@
 <body>
   <header>
     <img src="icon48.png" width="40" height="40" alt="">
-    AuthPass <span>Preview</span>
+    AuthPass <span>Beta</span>
     <small id="version"></small>
   </header>
   <main>
@@ -43,7 +43,7 @@
     </section>
     <aside aria-labelledby="instructions">
       <h2 id="instructions">Try autofill with sample accounts</h2>
-      <p>This preview works only on the local sign-in page. Use only sample databases and test accounts.</p>
+      <p>Start on the local sign-in page. Use only sample databases and test accounts in this beta.</p>
       <ol>
         <li><b>Open the sample page</b>Once connected, open the sign-in page from here.</li>
         <li><b>Request a login</b>Click AuthPass in an empty field or <span id="shortcut">use the toolbar button</span>.</li>
@@ -54,18 +54,19 @@
   <footer>
     <details>
       <summary>Connection help</summary>
-      <p>Use the dedicated Chrome preview profile. On Windows, start the preview script, open the sample
-        databases in AuthPass and choose <b>Chrome autofill preview</b>. Windows Hello is required.</p>
-      <p>On an Apple Silicon Mac with macOS 15 or later, start the local sample site and open
-        AuthPass Chrome Demo. Open the sample databases, then choose <b>Chrome autofill preview</b>.
-        You’ll need Touch ID or Apple Watch. Choose <b>Register helper</b> and select
-        <code>demo-profile/NativeMessagingHosts</code>. Return here and select <b>Check connection</b>.</p>
-      <p>Moved the app? Register the helper again. To start over, choose <b>Disconnect Chrome</b> in the app,
-        then <b>Pair Chrome</b>. Disconnect before removing the extension.</p>
+      <p>Open the sample databases in the AuthPass desktop beta. Choose <b>Preferences → Chrome autofill</b>
+        and select <b>Register helper</b>. Use a dedicated test profile.</p>
+      <p>On Windows, registration applies to your Windows user. You’ll need Windows Hello.
+        On an Apple Silicon Mac with macOS 15 or later, choose the test profile’s
+        <code>demo-profile/NativeMessagingHosts</code> folder. You’ll need Touch ID or Apple Watch.</p>
+      <p>Return here and select <b>Check connection</b>. Before moving or removing the app,
+        choose <b>Disconnect Chrome</b> and <b>Remove registration</b> in AuthPass.</p>
+      <p>Only the sample site shows a field button automatically. To use the toolbar or shortcut
+        on another HTTPS site, first allow other sites in AuthPass. This resets when AuthPass quits.</p>
     </details>
     <details>
       <summary>Privacy</summary>
-      <p>AuthPass keeps pairing keys in this Chrome profile. The extension checks the active sign-in page
+      <p>AuthPass keeps pairing keys in this Chrome profile. When you request a fill, the extension checks the active sign-in page
         and sends its origin and the requested fields to the desktop app. Only the login details you approve
         go into the form. The extension never submits the form or sends data to an analytics service.</p>
     </details>

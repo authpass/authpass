@@ -1,5 +1,41 @@
 {
   "@@locale": "en",
+  "chromeOtherSites": "Allow other HTTPS sites until AuthPass quits",
+  "@chromeOtherSites": {
+    "description": "Session-only opt-in for the paired Chrome profile"
+  },
+  "chromeOtherSitesInfo": "Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.",
+  "@chromeOtherSitesInfo": {
+    "description": "Explains on-demand access on other sites in the private beta"
+  },
+  "chromeRegistrationFailed": "Could not register the helper. Check the installation and remove any previous registration from its original app.",
+  "@chromeRegistrationFailed": {
+    "description": "Error when updating the local Chrome native host"
+  },
+  "chromeWindowsHelper": "Install the extension in your test profile. Register the helper for this Windows user, then pair Chrome.",
+  "@chromeWindowsHelper": {
+    "description": "Windows native host registration instructions"
+  },
+  "chromeMacHelper": "Install the extension in your test profile. Register the helper in demo-profile/NativeMessagingHosts, then pair Chrome.",
+  "@chromeMacHelper": {
+    "description": "macOS native host folder picker instructions"
+  },
+  "chromeAutofill": "Chrome autofill",
+  "@chromeAutofill": {
+    "description": "Desktop preference that opens Chrome autofill settings"
+  },
+  "chromeManage": "Connect Chrome and choose which open databases it can use.",
+  "@chromeManage": {
+    "description": "Explanation under the Chrome autofill preference"
+  },
+  "chromeUnavailable": "Chrome access is unavailable. Save your changes and restart AuthPass.",
+  "@chromeUnavailable": {
+    "description": "Displayed when the local Chrome bridge cannot start or stops"
+  },
+  "chromeBack": "Back to AuthPass",
+  "@chromeBack": {
+    "description": "Switch back from Chrome settings to the open AuthPass workspace"
+  },
   "shareUsageStatistics": "Share usage statistics",
   "@shareUsageStatistics": {
     "description": "Preference for sending app statistics to AuthPass"
