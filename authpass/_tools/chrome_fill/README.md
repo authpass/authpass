@@ -7,7 +7,7 @@ two encrypted, read-only KDBX 4 files with synthetic entries and uses the
 [human matcher](../../../autofill_shared/lib/human_autofill_matcher.dart).
 It accepts no external database paths and registers no vault plugins.
 
-## Try it
+## Install the demo
 
 Use Apple Silicon, macOS 15 or later, Xcode, the project's Flutter SDK,
 Node 22 or later, OpenSSL and an existing Developer ID Application identity
@@ -20,10 +20,29 @@ flutter pub get --enforce-lockfile
 export S1_SIGN='Developer ID Application: … (64ZPC769JY)'
 chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 bash _tools/chrome_fill/build.sh "$out/demo"
+open "$out/demo/AuthPass Chrome Demo.app"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 ```
 
-1. In AuthPass, click **Pair Chrome**. In the new Chrome window, click
+The build produces a signed app and a separate `extension` folder. Keep
+both in place. The interactive Node command serves the sample website
+and opens Chrome with a dedicated `demo-profile`. It does not install
+anything, start AuthPass or enable remote debugging.
+
+1. In that Chrome window open `chrome://extensions`, enable **Developer
+   mode** and choose **Load unpacked**. Select `$out/demo/extension`.
+   Look for **AuthPass Demo** with ID `gbcoinhcbgjejclfmmoacjciahhbhbcc`.
+2. Click **Register helper** in the standalone AuthPass demo. Select
+   `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
+   The [installer](Host.swift) writes `app.authpass.demo.json` there.
+   Repeat this step if the app moves. No folder bookmark is retained.
+3. Click **AuthPass Demo** in Chrome's Extensions menu outside the sample
+   page, or open **Extension options**. Choose **Check connection** after
+   starting the app or repairing the registration.
+
+## Pair and fill
+
+1. In AuthPass, click **Pair Chrome**. In the extension options, click
    **Compare codes** within 90 seconds. Cancel if the codes differ.
 2. Select **Personal**, **Work** or both in AuthPass. Neither is preselected.
    Choose when to authenticate. Click **Codes match · Pair** and confirm with
@@ -47,19 +66,34 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
    Try **Dynamic sign-in** and leave the chooser open for a few seconds.
    The username has no autocomplete marker and the page updates every second.
    Both fields should still fill when you choose an account.
-6. Click **Lock** in AuthPass or quit either app and repeat the same
-   `node` command with the same build. Chrome should say **Chrome connected**.
+6. Click **Lock** in AuthPass or quit and reopen just the app. In the
+   extension options click **Check connection**. Expect **AuthPass locked**.
+   To restart Chrome alone, quit the test browser and run the same
+   `node` command again. Leave AuthPass running. No new pairing is needed.
    Open the sample page and request a fill. AuthPass asks you to **Unlock**
    before showing any accounts. Cancel or navigate away to stop that request.
 7. Try **Disconnect Chrome** while the chooser is open. This cancels the
    request and revokes access. To change the selection, go back to the
    pairing page in Chrome, reload it and start again from AuthPass.
 
-The interactive launcher keeps a dedicated `demo-profile` directory under
-the build directory. Use it only with this demo. For cleanup, disconnect in
-AuthPass first to remove the demo Keychain record, then quit and remove the
-demo build directory. A rebuild has a different extension identity and
-requires fresh pairing. Your usual Chrome profile is never used.
+The [manifest key](manifest.json) keeps the unpacked extension ID stable.
+It is public and does not authenticate the browser profile. A fresh app
+build generates new encrypted files. Reset the old pairing and explicitly
+approve those new databases. Use only the dedicated demo profile.
+
+To uninstall, **Disconnect Chrome** in AuthPass to revoke the pairing,
+then click **Remove registration** and select the same folder. Remove
+the extension in Chrome before deleting the build. Removing the host
+registration by itself does not revoke a pairing.
+
+### Platform scope
+
+The Manifest V3 package uses Chrome's [native messaging API](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
+Only the macOS helper is implemented. A Windows port needs a registered
+host in the registry and a Linux port needs its native host manifest.
+Both need platform implementations of local IPC, peer verification, key
+storage and user authentication. The test website is the only supported
+destination. This extension has no Chrome Web Store release.
 
 ## Sample databases
 
@@ -119,14 +153,21 @@ The launcher rejects a mismatch between the requested mode and build.
 
 ```sh
 bash _tools/chrome_fill/build.sh "$out/smoke" --smoke
+node _tools/chrome_fill/extension_test.mjs "$out"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
 flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart
 ```
 
-The restart test launches the signed Runner and Chrome four times using a
-single disposable profile. It checks persistence of Personal-only scope and
+The restart test uses a single disposable profile. It restarts AuthPass
+while Chrome stays open, verifies the unavailable state and rejects a
+pre-restart signed request. It then restarts Chrome alone and fills after
+unlock. The smoke harness uses the same [registration code](Host.swift)
+with a test directory in place of the interactive folder picker. CDP loads
+the same extension directory at each browser launch. Verify **Load unpacked**
+persistence and the folder picker separately using the manual steps above.
+The test also checks persistence of Personal-only scope and
 the every-fill setting, denial and withdrawal during unlock, locking during
 approval, closing a KDBX file with the chooser open and a successful fill
 after reopening it. It simulates a failed Keychain deletion,
@@ -198,6 +239,7 @@ After verifying the storage receipt, the Runner uses [SecItem](https://developer
 to store one generic-password item in the local Mac Keychain. Its service
 uses the bundle ID and its account is the hash of the pinned extension key.
 It holds the Chrome verification key, public app identity, reply key, scope,
+selected file fingerprints,
 presence configuration and frequency. No login values or authentication
 times are saved in this item. If the record is unreadable or the presence
 configuration changes, reset the pairing in AuthPass. An empty marker in
@@ -206,9 +248,11 @@ If the operation fails or is interrupted, the marker stays until reset.
 If the marker itself cannot be written, the change fails. Keep the demo
 open and reset the pairing before quitting if AuthPass reports an error.
 
-The Runner generates a fresh run ID on startup. The launcher binds this
-run to a new worker script. Chrome checks the connection
-using a signed status request and an encrypted acknowledgement. This never
+The Runner generates a fresh run ID on startup. The extension asks the
+native host for this public ID before each new operation. This probe
+reveals no account, pairing or lock state. Chrome checks the connection
+using a signed status request and an encrypted reply with the lock state.
+The extension never retries an interrupted fill. A status check never
 unlocks the databases. Each restart begins locked. The app reopens the
 same files only after pairing or explicit unlock. Even
 **Never** requires an unlock. A successful Mac unlock starts a fresh
@@ -247,8 +291,8 @@ Only one demo Runner can own the listener at a time.
 
 ## Boundaries
 
-- Each launch creates a new run ID, loopback port and
-  short-lived certificate. Only the child browser maps the saved
+- Each site launch creates a new loopback port and short-lived
+  certificate. Only the child browser maps the saved
   `login.example.com:8443` to that port on loopback and accepts that
   certificate's public key. The host manifest
   lives in that browser's demo profile.

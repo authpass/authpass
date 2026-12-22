@@ -22,21 +22,52 @@ function evaluate(session) {
   };
 }
 
-export async function check({ send, attach }, page, id, origin, driver, screen, rejectParent, phase, run) {
+export async function check({ send, attach }, page, id, origin, driver, screen, rejectParent, phase, restart) {
   const target = await until('extension', async () =>
     (await send('Target.getTargets')).targetInfos.find(t =>
-      t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/start-' + run + '.js'));
+      t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/worker.js'));
   const worker = evaluate(await attach(target.targetId));
   const site = evaluate(page);
   await until('worker initialization', () => worker('typeof start === "function"'));
-  assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && DEMO_RUN === ' + JSON.stringify(run)),
+  assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
   assert(await worker(`chrome.commands.getAll().then(commands =>
     commands.some(c => c.name === '_execute_action' && c.shortcut === '⇧⌘Y'))`),
     'Missing Chrome action shortcut');
   console.log('Chrome registered the action shortcut');
-  if (phase === 'pair') return checkPairing(site, page, worker, driver, screen, until, true);
+  if (phase === 'pair') {
+    await checkPairing(site, page, worker, driver, screen, until, true);
+    await site(`(async () => {
+      globalThis.oldProof = await signedRequest(await profileStore(), 'status');
+    })()`);
+    await restart(async () => {
+      await site('retry.click(); true');
+      await until('closed app', () => site('!retry.disabled && link.hidden && title.textContent === "AuthPass unavailable"'));
+    });
+    assert(await site(`chrome.runtime.sendNativeMessage('app.authpass.demo', oldProof)
+      .then(() => false, () => true)`), 'Pre-restart signature accepted');
+    await site('retry.click(); true');
+    await until('independent reconnect', () =>
+      site('!link.hidden && title.textContent === "AuthPass locked"'));
+    console.log('Same extension detected closed app, rejected stale request and reconnected locked');
+    return;
+  }
+  if (phase === 'browser-only') {
+    await until('Chrome-only restart', () =>
+      site('typeof link !== "undefined" && !link.hidden && title.textContent === "AuthPass locked"'));
+    await begin('/');
+    driver.write('wait-requested\n');
+    await until('locked after Chrome restart', () => screen() === 'requested');
+    driver.write('unlock\n');
+    await prompt();
+    driver.write('personal@example.com\n');
+    await finished();
+    assert(await site('inputs === 2 && form.elements[0].value === "personal@example.com"' +
+      ' && form.elements[1].value === "demo-personal"'));
+    console.log('Restarted Chrome alone and filled after unlock with the same registration');
+    return;
+  }
   if (phase === 'blocked') {
     await until('blocked restore', () => site('typeof button !== "undefined" && !button.disabled && link.hidden'));
     driver.write('wait-reset\n');

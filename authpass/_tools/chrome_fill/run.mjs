@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -40,45 +40,58 @@ if (mode === '--smoke-restart' && !phase) {
 }
 const host = join(contents, 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge');
 const dir = await mkdtemp(resolve(build, 'run-'));
-const extension = join(dir, 'extension');
+const extension = resolve(build, 'extension');
 const source = name => join(import.meta.dirname, name);
-
-async function prepare(profile) {
-  const hosts = join(profile, 'NativeMessagingHosts');
-  await mkdir(hosts, { recursive: true });
-  await writeFile(join(hosts, 'app.authpass.demo.json'), JSON.stringify({
-    name: 'app.authpass.demo', description: 'AuthPass demo', path: host, type: 'stdio',
-    allowed_origins: ['chrome-extension://' + id + '/'],
-  }));
-}
-
-async function setup(origin, run) {
-  await mkdir(extension);
-  for (const name of ['fields.js', 'button.js', 'worker.js', 'profile.js', 'pair.html', 'pair.js']) {
-    await copyFile(source(name), join(extension, name));
-  }
-  await writeFile(join(extension, 'site.js'), 'const DEMO_ORIGIN = ' + JSON.stringify(origin) + ';');
-  await writeFile(join(extension, 'config.js'), 'const DEMO_RUN = ' + JSON.stringify(run) + ';');
-  // Chrome can reuse a previous registration and its imported scripts when
-  // the profile survives. Give this launch a distinct worker entry point.
-  const worker = 'start-' + run + '.js';
-  await writeFile(join(extension, worker), "importScripts('worker.js');");
-  await writeFile(join(extension, 'manifest.json'), JSON.stringify({
-    manifest_version: 3, name: 'AuthPass Demo', version: '0.1', key: key.toString('base64'),
-    permissions: ['tabs', 'webNavigation', 'nativeMessaging'],
-    content_scripts: [{
-      matches: ['https://login.example.com/*'], js: ['site.js', 'fields.js', 'button.js'],
-      run_at: 'document_end',
-    }],
-    background: { service_worker: worker },
-    action: { default_title: 'Fill with AuthPass Demo' },
-    // Let Chrome invoke the same action as the toolbar. No page key listener.
-    commands: { _execute_action: { suggested_key: { mac: 'Command+Shift+Y' } } },
-  }));
-}
 
 let server;
 let app;
+let screen = 'idle';
+
+async function launchRunner(reset) {
+  app = spawn(join(contents, 'MacOS/AuthPass'), [], {
+    cwd: dir, env: {
+      ...process.env, DEMO_RESET: reset ? '1' : '0', DEMO_HEADED: headed ? '1' : '0',
+    },
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  const lines = createInterface({ input: app.stdout });
+  const ready = Promise.withResolvers();
+  lines.on('line', line => {
+    if (line === 'ready') ready.resolve(true);
+    if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated',
+      'presence', 'locked', 'requested', 'every', 'reset'].includes(line)) screen = line;
+  });
+  assert(await Promise.race([ready.promise, once(app, 'exit').then(() => false),
+    new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]), 'Demo did not start');
+  console.log('AuthPass ready');
+}
+
+async function restart(whileClosed) {
+  assert(app.kill());
+  await once(app, 'exit');
+  await whileClosed();
+  await launchRunner(false);
+}
+
+// No debugging pipe, extension injection, app launch or host registration
+// in interactive use. The launcher owns only the synthetic site and browser.
+async function visitSample(args) {
+  const child = spawn(chrome, [
+    '--user-data-dir=' + resolve(build, 'demo-profile'), '--no-first-run',
+    '--no-default-browser-check', '--disable-sync', '--use-mock-keychain',
+    ...args, 'chrome://extensions/',
+  ], { stdio: 'ignore' });
+  console.log('Load unpacked from ' + extension);
+  console.log('Open the demo app separately and register its helper.');
+  const stop = () => child.kill();
+  process.once('SIGINT', stop);
+  try {
+    await once(child, 'close');
+  } finally {
+    process.off('SIGINT', stop);
+  }
+}
+
 try {
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
     '-subj', '/CN=login.example.com', '-keyout', 'key.pem', '-out', 'cert.pem'],
@@ -101,31 +114,42 @@ try {
   // Keep the saved KDBX origins stable across restarts. Only this browser
   // maps the sample host and port to the ephemeral loopback listener.
   const origin = 'https://login.example.com:8443';
-  app = spawn(join(contents, 'MacOS/AuthPass'), [], {
-    cwd: dir, env: {
-      ...process.env,
-      DEMO_RESET: smoke && (!phase || phase === 'pair') ? '1' : '0',
-      DEMO_HEADED: headed ? '1' : '0',
-    },
-    stdio: ['pipe', 'pipe', 'ignore'],
-  });
-  const exited = once(app, 'exit');
-  const lines = createInterface({ input: app.stdout });
-  const ready = Promise.withResolvers();
-  let screen = 'idle';
-  lines.on('line', line => {
-    if (/^ready [0-9a-f-]{36}$/.test(line)) ready.resolve(line.slice(6));
-    if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated',
-      'presence', 'locked', 'requested', 'every', 'reset'].includes(line)) screen = line;
-  });
-  const run = await Promise.race([ready.promise, exited.then(() => false),
-    new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]);
-  assert(run, 'Demo did not start');
-  await setup(origin, run);
-  console.log('AuthPass ready');
-  if (smoke) await checkDirectLaunch(host, id, () => screen);
-  const root = phase ? process.env.DEMO_ROOT : smoke ? dir : resolve(build);
+  const args = [
+    '--host-resolver-rules=MAP login.example.com:8443 127.0.0.1:' + port,
+    '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
+  ];
+  if (smoke) {
+    await automate(origin, args);
+  } else {
+    await visitSample(args);
+  }
+} finally {
+  if (app && app.exitCode === null && app.pid && app.kill()) await once(app, 'exit');
+  server?.close();
+  server?.closeAllConnections();
+  await rm(dir, { recursive: true, force: true });
+}
+
+async function automate(origin, args) {
+  const root = phase ? process.env.DEMO_ROOT : dir;
+  const first = !phase || phase === 'pair';
+  if (first) {
+    execFileSync(resolve(build, 'check-host'), [
+      resolve(contents, '..'), join(root, 'demo-profile'),
+    ], { stdio: 'inherit' });
+  }
+  await launchRunner(first);
+  await checkDirectLaunch(host, id, () => screen);
+  await checkBrowser(root, origin, args, phase);
+  if (phase === 'pair') {
+    await checkBrowser(root, origin, args, 'browser-only');
+  }
+}
+
+async function checkBrowser(root, origin, args, stage) {
   await withChrome(chrome, root, async (_, product, api) => {
+    // CDP loads an extension for this browser process. Reuse the exact
+    // same package and profile without rewriting the native manifest.
     const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
     assert.equal(loaded.id, id, 'Unexpected demo extension');
     const targets = (await api.send('Target.getTargets')).targetInfos;
@@ -137,27 +161,16 @@ try {
       const navigation = await page('Page.navigate', { url: 'chrome-extension://' + id + '/pair.html' });
       assert(!navigation.errorText, 'Pairing page unavailable');
     }
-    if (smoke) {
-      await check(api, page, id, origin, app.stdin, () => screen, mode === '--reject-parent', phase, run);
-    } else {
-      console.log('Pair or unlock in AuthPass. Quit either app to finish.');
-      await Promise.race([exited, api.closed, once(process, 'SIGINT')]);
-    }
+    await check(api, page, id, origin, app.stdin, () => screen, mode === '--reject-parent', stage, restart);
   }, {
-    prepare, headed, keepProfile: !smoke || Boolean(phase),
+    headed, keepProfile: true,
     // A fully occluded Flutter window can stop producing frames while
     // macOS switches apps. Keep test Chrome narrower than the 800px Runner.
     windowSize: smoke && headed ? '640,850' : undefined,
     args: [
       ...(smoke && headed ? ['--window-position=0,0'] : []),
-      '--host-resolver-rules=MAP login.example.com:8443 127.0.0.1:' + port,
-      '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
+      ...args,
       '--enable-unsafe-extension-debugging',
     ],
   });
-} finally {
-  if (app && app.exitCode === null && app.pid && app.kill()) await once(app, 'exit');
-  server?.close();
-  server?.closeAllConnections();
-  await rm(dir, { recursive: true, force: true });
 }

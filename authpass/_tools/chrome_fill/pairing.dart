@@ -133,9 +133,14 @@ class Profile {
     ],
   ];
 
-  Future<bool> save(String method, Set<Database> databases) async =>
+  Future<bool> save(
+    String method,
+    Set<Database> databases,
+    SampleFiles files,
+  ) async =>
       await demoChannel.invokeMethod<bool>(method, {
         'app': app,
+        'files': files.identity(databases),
         'scope': databases.map((db) => db.name).join(','),
         'frequency': presence.frequency.name,
         'configured': presence.configured.toString(),
@@ -206,7 +211,8 @@ class Demo extends ChangeNotifier {
           .map(Database.values.byName)
           .toSet();
       final frequency = Frequency.values.byName(saved['frequency']!);
-      if (saved.length != 4 ||
+      if (saved.length != 5 ||
+          saved['files'] != _files.identity(scope) ||
           saved['app']!.isEmpty ||
           saved['configured'] != configured.toString() ||
           (!configured && frequency != Frequency.never)) {
@@ -370,7 +376,7 @@ class Demo extends ChangeNotifier {
     notifyListeners();
     try {
       if (await current.presence.change(next) && current == profile) {
-        if (!await current.save('update', current.scope) &&
+        if (!await current.save('update', current.scope, _files) &&
             current == profile) {
           storageError = true;
           lock();
@@ -435,7 +441,7 @@ class Demo extends ChangeNotifier {
     }
     if (!await _open(attempt._selected) ||
         profile != attempt ||
-        !await attempt.save('remember', attempt._selected) ||
+        !await attempt.save('remember', attempt._selected, _files) ||
         profile != attempt ||
         !checkFiles()) {
       return false;
