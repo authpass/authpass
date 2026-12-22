@@ -8,14 +8,14 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { withChrome } from '../s11/chrome.mjs';
 import { check } from './check.mjs';
-import { checkBridge } from './check_bridge.mjs';
+import { checkDirectLaunch } from './check_bridge.mjs';
 import { extensionId } from './extension_key.mjs';
 
 const [chrome, build, mode] = process.argv.slice(2);
-assert(chrome && build && [undefined, '--smoke', '--smoke-headed'].includes(mode),
-  'run.mjs CHROME BUILD [--smoke|--smoke-headed]');
+assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--reject-parent'].includes(mode),
+  'run.mjs CHROME BUILD [--smoke|--smoke-headed|--reject-parent]');
 const smoke = Boolean(mode);
-const headed = mode !== '--smoke';
+const headed = !smoke || mode === '--smoke-headed';
 const contents = resolve(build, 'AuthPass Chrome Demo.app/Contents');
 const key = await readFile(join(contents, 'Resources/extension.der'));
 const id = extensionId(key);
@@ -94,8 +94,10 @@ try {
   assert(await Promise.race([ready.promise, exited.then(() => false),
     new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]), 'Demo did not start');
   console.log('AuthPass ready');
-  if (smoke) await checkBridge(host, id, origin, run, () => screen);
+  if (smoke) await checkDirectLaunch(host, id, () => screen);
   await withChrome(chrome, dir, async (_, product, api) => {
+    const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
+    assert.equal(loaded.id, id, 'Unexpected demo extension');
     const targets = (await api.send('Target.getTargets')).targetInfos;
     const target = targets.find(t => t.type === 'page' && t.url === 'about:blank');
     const page = await api.attach(target.targetId);
@@ -103,7 +105,7 @@ try {
     console.log(product + ' connected');
     if (smoke) {
       // The checks drive their own navigation, including the first sign-in page.
-      await check(api, page, id, origin, app.stdin, () => screen);
+      await check(api, page, id, origin, app.stdin, () => screen, mode === '--reject-parent');
     } else {
       const navigation = await page('Page.navigate', { url: origin + '/' });
       assert(!navigation.errorText, 'Local navigation failed');
@@ -119,7 +121,7 @@ try {
       ...(smoke && headed ? ['--window-position=0,0'] : []),
       '--host-resolver-rules=MAP login.example.com 127.0.0.1',
       '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
-      '--disable-extensions-except=' + extension, '--load-extension=' + extension,
+      '--enable-unsafe-extension-debugging',
     ],
   });
 } finally {

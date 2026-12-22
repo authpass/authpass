@@ -11,13 +11,14 @@ and never opens a database or registers vault plugins.
 
 Use Apple Silicon, macOS 15 or later, Xcode, the project's Flutter SDK,
 Node 22 or later, OpenSSL and an existing Developer ID Application identity
-for team `64ZPC769JY`. Set `out` to an absolute scratch directory
-and `chrome` to the [Chrome for Testing executable from S11](../s11/README.md#reproduce).
+for team `64ZPC769JY`. Set `out` to an absolute scratch directory.
+Use Google-signed Chrome Stable (tested with 159.0.8154.59).
 Run from `authpass/` with a fresh build directory.
 
 ```sh
 flutter pub get --enforce-lockfile
 export S1_SIGN='Developer ID Application: … (64ZPC769JY)'
+chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 bash _tools/chrome_fill/build.sh "$out/demo"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 ```
@@ -33,20 +34,30 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
 3. Check the filled fields. The extension never submits. The page blocks
    submissions as well. Reload to try another account, or follow the
    username-only and password-only links and make a fresh choice on each.
-4. Try Cancel or switch tabs while the chooser is open. Quit Chrome for
-   Testing or the demo to end the run and remove its temporary profile.
+4. Try Cancel or switch tabs while the chooser is open. Quit the test
+   browser or the demo to end the run and remove its temporary profile.
 
 ## Repeat the checks
 
 ```sh
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/demo" --smoke-headed
+flutter test test/autofill/chrome_frame_test.dart
 ```
 
-Both modes first drive the signed helper directly. They check rejection
-of malformed frames, wrong origins, extra fields and stale run IDs. A
-fragmented request reaches the chooser and closing stdin withdraws it
-without a reply.
+Both smoke modes first check that direct launches fail even with the pinned
+extension ID. The disposable extension then tests wrong origins, extra fields,
+oversized messages, stale run IDs and withdrawal on port close. The Dart
+tests cover fragmented headers and bodies, invalid sizes and surplus bytes.
+
+For the negative browser check, set `cft` to the ad hoc signed
+[Chrome for Testing executable from S11](../s11/README.md#reproduce).
+Use the same build that passed the smoke tests. The browser must reach the
+host and disconnect without opening the chooser or receiving a reply.
+
+```sh
+node _tools/chrome_fill/run.mjs "$cft" "$out/demo" --reject-parent
+```
 
 The browser tests use Chrome's private debugging pipe to click the field button,
 exercise keyboard access and call the toolbar handler. They reject a
@@ -62,14 +73,24 @@ The manual path above covers clicking the Chrome menu itself.
 
 The build embeds a public extension key in the signed app and pins its
 extension ID in the launcher and Dart AOT program. The test harness
-registers the nested helper directly in a new Chrome for Testing profile.
-Node serves the loopback page and coordinates tests. Chrome starts
-`authpass-bridge` for each request.
+registers the nested helper in a new Chrome profile. It enables extension
+debugging only for that child process and uses
+[`Extensions.loadUnpacked`](https://chromedevtools.github.io/devtools-protocol/tot/Extensions/#method-loadUnpacked)
+over its private pipe. Node serves the loopback page and coordinates tests.
+Chrome starts `authpass-bridge` for each request.
+
+Before connecting, the chooser launcher checks the live direct parent against
+Chrome Stable's signing identifier (`com.google.Chrome`), Apple Developer ID
+certificate chain and Google team (`EQHXZ8M8AV`). It checks the same parent
+again after the socket handshake. The standalone S1 ping build alone permits
+direct launches.
 
 The Runner and launcher use the dedicated `64ZPC769JY.authpass.s1.chooser`
 App Group. The Runner checks the launcher before acknowledging the
-connection, then checks the runtime on that same socket before decoding
-the request. The [helper](bridge.dart) relays a single length-prefixed
+connection. The launcher checks the Runner's socket audit token, signature
+and enclosing bundle path before starting Dart. The Runner checks the
+runtime on that same socket before decoding the request.
+The [helper](bridge.dart) relays a single length-prefixed
 message in each direction, capped at 1024 payload bytes. While the
 chooser is open it monitors Chrome's pipe for disconnects and extra input.
 Only one demo Runner can own the listener at a time.
@@ -95,10 +116,9 @@ Only one demo Runner can own the listener at a time.
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
   account list, clipboard, saving, submission or multi-page approval.
-- This is a local Developer ID build with synthetic accounts. The helper
-  does not verify its parent or authenticate the Runner. A local process
-  can start the genuine helper and supply an extension origin. Pairing,
-  database scope and device presence remain open. Keep it isolated from
+- This is a local Developer ID build with synthetic accounts. A local
+  process can still relaunch signed Chrome with a different profile.
+  Pairing, database scope and device presence remain open. Keep it isolated from
   real credentials. See the
   [Phase 1 plan](../../../docs/agent-access/design.md#phases) and
   [human fill policy](../../../docs/agent-access/autofill-and-save.md#what-a-persons-fill-checks-p23).
