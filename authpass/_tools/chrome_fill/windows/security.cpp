@@ -17,7 +17,7 @@ using namespace winrt::Windows::Security::Credentials::UI;
 using Verification = winrt::Windows::Foundation::IAsyncOperation<UserConsentVerificationResult>;
 constexpr DWORD kLimit = 4096;
 constexpr wchar_t kValue[] = L"Pairing";
-std::mutex guard;
+std::mutex verificationMutex;
 Verification pending{nullptr};
 std::atomic<int> epoch{0};
 std::atomic<int> cancelled{0};
@@ -113,7 +113,7 @@ API int hello(int token, const wchar_t* reason) noexcept {
     winrt::hstring message(reason);
     Verification operation{nullptr};
     {
-      std::scoped_lock lock(guard);
+      std::scoped_lock lock(verificationMutex);
       if (pending || cancelled >= token) return -1;
       winrt::check_hresult(factory->RequestVerificationForWindowAsync(
           owner, reinterpret_cast<HSTRING>(winrt::get_abi(message)),
@@ -124,14 +124,14 @@ API int hello(int token, const wchar_t* reason) noexcept {
     try {
       verified = operation.get() == UserConsentVerificationResult::Verified;
     } catch (...) {}
-    std::scoped_lock lock(guard);
+    std::scoped_lock lock(verificationMutex);
     pending = nullptr;
     return verified && cancelled < token ? 1 : -1;
   } catch (...) { return -1; }
 }
 
 API void cancelHello(int token) noexcept {
-  std::scoped_lock lock(guard);
+  std::scoped_lock lock(verificationMutex);
   cancelled = token;
   try {
     if (pending) pending.Cancel();

@@ -65,8 +65,11 @@ call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
 cl /nologo /EHsc /std:c++17 /W4 /WX /I. /DDEMO_SERVER /LD "$cpp" "$security" /Fe:demo_pipe.dll /link windowsapp.lib crypt32.lib advapi32.lib user32.lib wtsapi32.lib || exit /b 1
 cl /nologo /EHsc /std:c++17 /W4 /WX /I. "$cpp" /Fe:authpass-bridge.exe || exit /b 1
 "@ | Set-Content build.cmd -Encoding ASCII
-& "$work\build.cmd"
-if ($LASTEXITCODE) { throw 'Native build failed' }
+cmd.exe /d /c 'build.cmd > native.log 2>&1'
+if ($LASTEXITCODE) {
+    Get-Content "$work\native.log" -Tail 40
+    throw 'Native build failed'
+}
 Move-Item demo_pipe.dll,authpass-bridge.exe $build
 $name = 'app.authpass.demo'
 $manifest = "$build\$name.json"
