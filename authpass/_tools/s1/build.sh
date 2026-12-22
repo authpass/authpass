@@ -22,14 +22,11 @@ case ${2:-} in
     bundle+=.chooser
     group+=.chooser
     app="$out/AuthPass Chrome Demo.app"
-    registrant=(../chrome_fill/Demo.swift ../chrome_fill/Presence.swift ../chrome_fill/Host.swift)
     if [[ $2 == --chooser-smoke ]]; then
       bundle+=.smoke
       group+=.smoke
-      registrant+=(-D P24_SMOKE)
     fi
     package="$PWD/../.."
-    entry=_tools/chrome_fill/main.dart
     helper=_tools/chrome_fill/bridge.dart
     sources+=(../chrome_fill/Channel.c)
     ;;
@@ -66,19 +63,19 @@ if [[ ${2:-} == --chooser* ]]; then
     swiftc -target "$target" ../chrome_fill/{Host,check_host}.swift -o "$out/check-host"
   fi
   pins=$(cd "$package" && dart _tools/chrome_fill/generate.dart "$contents/Resources")
+  bash ../chrome_fill/mac_runner.sh "$out" "$bundle" "$2" "$pins"
 else
   # Only the standalone ping fixture allows direct launches.
   launcher+=(-DS1_PING_ONLY)
   mkdir -p "$out/S1 Chrome/NativeMessagingHosts"
   flutter pub get --offline
+  flutter assemble --output="$out/engine" \
+    -dTargetPlatform=darwin -dDarwinArchs=arm64 -dBuildMode=release \
+    -dTargetFile="$entry" release_macos_bundle_flutter_assets
+  for framework in App FlutterMacOS; do
+    ditto "$out/engine/$framework.framework" "$lib/$framework.framework"
+  done
 fi
-(cd "$package" && flutter assemble --output="$out/engine" \
-  ${pins:+"-dDartDefines=$pins"} \
-  -dTargetPlatform=darwin -dDarwinArchs=arm64 -dBuildMode=release \
-  -dTargetFile="$entry" release_macos_bundle_flutter_assets)
-for framework in App FlutterMacOS; do
-  ditto "$out/engine/$framework.framework" "$lib/$framework.framework"
-done
 # The standalone AOT snapshot and its runtime must come from the same SDK.
 sdk=$(cd "$package" && python3 -c 'import json, urllib.parse
 root = json.load(open(".dart_tool/package_config.json"))["flutterRoot"]
@@ -92,27 +89,28 @@ flags=(-target "$target" -O2 -fobjc-arc -framework Foundation "-DS1_GROUP=\"$gro
 clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" "-DS1_RUNNER=\"$bundle\"" "${launcher[@]}" -o "$bridge"
 clang "${flags[@]}" -dynamiclib \
   -framework Security "${sources[@]}" -o "$lib/group.dylib"
-swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
-  -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-  "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" "${registrant[@]}" -o "$bin/AuthPass"
-ibtool --compile "$contents/Resources/MainMenu.nib" "$runner/Base.lproj/MainMenu.xib"
-plutil -create xml1 "$contents/Info.plist"
-plutil -insert CFBundleIdentifier -string "$bundle" "$contents/Info.plist"
-plutil -insert CFBundleName -string AuthPassS1 "$contents/Info.plist"
-plutil -insert CFBundleExecutable -string AuthPass "$contents/Info.plist"
-plutil -insert CFBundlePackageType -string APPL "$contents/Info.plist"
-plutil -insert CFBundleVersion -string 1 "$contents/Info.plist"
-plutil -insert NSMainNibFile -string MainMenu "$contents/Info.plist"
-plutil -insert NSPrincipalClass -string NSApplication "$contents/Info.plist"
+if [[ ${2:-} != --chooser* ]]; then
+  swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+    "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" "${registrant[@]}" -o "$bin/AuthPass"
+  ibtool --compile "$contents/Resources/MainMenu.nib" "$runner/Base.lproj/MainMenu.xib"
+  plutil -create xml1 "$contents/Info.plist"
+  plutil -insert CFBundleIdentifier -string "$bundle" "$contents/Info.plist"
+  plutil -insert CFBundleName -string AuthPassS1 "$contents/Info.plist"
+  plutil -insert CFBundleExecutable -string AuthPass "$contents/Info.plist"
+  plutil -insert CFBundlePackageType -string APPL "$contents/Info.plist"
+  plutil -insert CFBundleVersion -string 1 "$contents/Info.plist"
+  plutil -insert NSMainNibFile -string MainMenu "$contents/Info.plist"
+  plutil -insert NSPrincipalClass -string NSApplication "$contents/Info.plist"
+  plutil -insert LSMinimumSystemVersion -string "$minimum" "$contents/Info.plist"
+fi
 plutil -create xml1 "$host/Contents/Info.plist"
 plutil -insert CFBundleIdentifier -string "$bundle.bridge" "$host/Contents/Info.plist"
 plutil -insert CFBundleExecutable -string authpass-bridge "$host/Contents/Info.plist"
 plutil -insert CFBundlePackageType -string APPL "$host/Contents/Info.plist"
 plutil -insert CFBundleVersion -string 1 "$host/Contents/Info.plist"
 plutil -insert LSBackgroundOnly -bool YES "$host/Contents/Info.plist"
-for plist in "$contents/Info.plist" "$host/Contents/Info.plist"; do
-  plutil -insert LSMinimumSystemVersion -string "$minimum" "$plist"
-done
+plutil -insert LSMinimumSystemVersion -string "$minimum" "$host/Contents/Info.plist"
 
 # Keep the release sandbox. S1 has no provisioning profile or keychain needs.
 cp "$runner/Release.entitlements" "$out/app.plist"
@@ -131,8 +129,9 @@ sign() {
 }
 sign "$lib/group.dylib"
 cp "$lib/group.dylib" "$host/Contents/Frameworks/"
-sign "$lib/App.framework"
-sign "$lib/FlutterMacOS.framework"
+for framework in "$lib"/*.framework; do
+  sign "$framework"
+done
 sign "$snapshot"
 sign -i "$bundle.runtime" --entitlements "$out/runtime.plist" "$runtime"
 sign --entitlements "$out/host.plist" "$host"

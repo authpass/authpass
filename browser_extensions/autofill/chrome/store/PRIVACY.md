@@ -1,8 +1,8 @@
 # Privacy in AuthPass – Password Manager Preview
 
 This Chrome extension lets you try autofill with sample accounts on a
-local sign-in page. Use only the supplied sample accounts. The Windows
-development preview can offer logins from databases you open in AuthPass
+local sign-in page. Use only the supplied sample accounts. On macOS and
+Windows the preview can offer logins from databases you open in AuthPass
 and explicitly approve for this Chrome profile.
 
 ## What stays on your device

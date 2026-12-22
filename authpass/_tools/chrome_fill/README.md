@@ -1,17 +1,17 @@
 # Choose a demo login in AuthPass
 
-On macOS this prototype runs an unpacked Chrome extension, the signed
-[S1 bridge](../s1/README.md) and a sandboxed AuthPass Flutter Runner
-against a loopback HTTPS page. The [demo entry point](main.dart) opens
-two encrypted, read-only KDBX 4 files with synthetic entries and uses the
-[human matcher](../../../autofill_shared/lib/human_autofill_matcher.dart).
-It accepts no external database paths and registers no vault plugins.
+The macOS and Windows previews share the [AuthPass workspace](desktop.dart)
+and [open database adapter](open_files.dart). Choose which open files Chrome
+may use. Test only with synthetic files and the local HTTPS sign-in page.
+The Mac preview uses a sandboxed Flutter app and the signed
+[S1 bridge](../s1/README.md).
 
 ## Install the demo
 
 Use Apple Silicon, macOS 15 or later, Xcode, the project's Flutter SDK,
-Node 22 or later, OpenSSL and an existing Developer ID Application identity
-for team `64ZPC769JY`. Set `out` to an absolute scratch directory.
+CocoaPods, Ruby with the xcodeproj gem, Node 22 or later, OpenSSL and an
+existing Developer ID Application identity for team `64ZPC769JY`. Set
+`out` to an absolute scratch directory.
 Use Google-signed Chrome Stable (tested with 159.0.8154.59).
 Run from `authpass/` with a fresh build directory.
 
@@ -33,8 +33,10 @@ anything, start AuthPass or enable remote debugging.
    mode** and choose **Load unpacked**. Select `$out/demo/extension`.
    Look for **AuthPass – Password Manager Preview** with ID
    `ihihmaghjcnhlgihikkiopeikigoicli`.
-2. Click **Register helper** in the standalone AuthPass demo. Select
-   `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
+2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
+   AuthPass Chrome Demo app. The passwords are `sample-personal` and
+   `sample-work`. Choose **Chrome autofill preview**, then **Register helper**.
+   Select `$out/demo/demo-profile/NativeMessagingHosts` in the folder picker.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. No folder bookmark is retained.
 3. Click **AuthPass** in Chrome's Extensions menu outside the sample
@@ -48,8 +50,8 @@ anything, start AuthPass or enable remote debugging.
 2. Select **Personal**, **Work** or both in AuthPass. Neither is preselected.
    Choose when to authenticate. Click **Codes match · Pair** and confirm with
    Touch ID or Apple Watch. Then click **Open sample sign-in** in Chrome.
-   If neither is configured, the demo asks for each selected sample database's
-   password (`sample-personal` and `sample-work`). Never enter a real password.
+   Without either method, pairing is disabled. If you have an older
+   sample-only pairing, reset it in the app and pair again.
 3. Press **⇧⌘Y** (Shift-Command-Y) on the sample page to open the AuthPass
    chooser. Or focus an empty username or password field. Click **AuthPass** at its
    right edge or move to the button with Tab and press Enter. Escape hides
@@ -67,8 +69,10 @@ anything, start AuthPass or enable remote debugging.
    Try **Dynamic sign-in** and leave the chooser open for a few seconds.
    The username has no autocomplete marker and the page updates every second.
    Both fields should still fill when you choose an account.
-6. Click **Lock** in AuthPass or quit and reopen just the app. In the
-   extension options click **Check connection**. Expect **AuthPass locked**.
+6. Click **Lock Chrome access** or quit and reopen just the app. After
+   restarting, reopen the paired files from Recent and return to **Chrome
+   autofill preview**. Opening via the file picker requires pairing again.
+   Click **Check connection** in the extension. Expect **AuthPass locked**.
    To restart Chrome alone, quit the test browser and run the same
    `node` command again. Leave AuthPass running. No new pairing is needed.
    Open the sample page and request a fill. AuthPass asks you to **Unlock**
@@ -137,7 +141,7 @@ registered preview ID. It does not enable Chrome remote debugging.
    files alone. **Disconnect Chrome** revokes the grant. Disconnect before
    removing the extension and closing the preview browser.
 
-The [open-file adapter](windows/open_files.dart) borrows saved, autofill-enabled
+The [open-file adapter](open_files.dart) borrows saved, autofill-enabled
 files from the same KdbxBloc as the rest of the app. A grant binds the source
 UUID and root group UUID. A changed identity needs a new pairing. A closed,
 edited or excluded file invalidates the current selection. The chooser
@@ -204,24 +208,19 @@ cancellation on an enrolled Windows device before release.
 
 ## Mac sample databases
 
-The [build generator](generate.dart) writes `personal.kdbx` and `work.kdbx`
-under the signed Runner's `Contents/Resources`. It compiles each file's
-SHA-256 digest into the Runner. The sample passwords are public and built in.
-Never put personal data in these files.
+The [Mac build](mac_runner.sh) stages a separate copy of the Runner project,
+links the Chrome channel alongside the Flutter plugins and removes the app's
+URL schemes. The normal AuthPass build does not link the channel. The
+[generator](generate.dart) creates two encrypted synthetic KDBX files.
+Use the copies in `samples` to avoid changing the signed app. The automated
+build opens only its bundled fixtures and checks the encrypted file digests
+before allowing access. It uses a separate App Group and extension ID.
 
-After authentication the [reader](sample_files.dart) verifies the selected
-files and decrypts them through `KdbxBloc.readKdbxFile`. It opens the whole
-selection together. It leaves AuthPass's recent files, quick unlock and
-AutoFill mirrors alone. Matching descends into nested groups, skips the
-recycle bin and stops at groups that disable searching. The demo refuses
-literal field references. Only the chosen password is read for a request
-that needs it, after approval.
-
-Closing or editing an open sample locks both databases and cancels pending
-requests. While unlocked, the Runner checks the small files every second.
-It also verifies them before showing the chooser, around authentication and
-immediately before sending a fill. A missing or replaced file blocks the
-selection. Restore the original bundle or rebuild and pair again.
+In the interactive build, open files yourself in AuthPass. The chooser
+checks that the selected saved files remain open and eligible before
+returning a login. The [human matcher](../../../autofill_shared/lib/human_autofill_matcher.dart)
+checks the URL and additional KP2A URLs. The chooser skips deleted entries,
+search-disabled groups, protected previews and field references.
 
 ## Mac presence (P24)
 
@@ -242,9 +241,8 @@ AuthPass window. Tightening takes effect immediately.
 - **Before every fill** asks after choosing the login, including after a
   **Fill once** confirmation for a related host.
 - **Never** skips fill authentication. Anyone controlling this profile and
-  the desktop could request and approve fills. This is the only setting on
-  Macs without enrolled biometrics or a paired Watch. The sample passwords
-  model the per-database fallback only for this synthetic demo.
+  the desktop could request and approve fills. Pairing and unlocking
+  Chrome access still require device authentication.
 
 To check the real prompt, pair and choose **Before every fill**. Cancel a
 fill and verify both fields remain empty. Try changing to **Never**, cancel,
@@ -264,7 +262,7 @@ node ../browser_extensions/autofill/chrome/extension_test.mjs "$out"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
-flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart
+flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_windows_test.dart
 ```
 
 The restart test uses a single disposable profile. It restarts AuthPass
@@ -347,7 +345,7 @@ After verifying the storage receipt, the Runner uses [SecItem](https://developer
 to store one generic-password item in the local Mac Keychain. Its service
 uses the bundle ID and its account is the hash of the pinned extension key.
 It holds the Chrome verification key, public app identity, reply key, scope,
-selected file fingerprints,
+identifiers derived from the source and root UUIDs,
 presence configuration and frequency. No login values or authentication
 times are saved in this item. If the record is unreadable or the presence
 configuration changes, reset the pairing in AuthPass. An empty marker in
@@ -361,15 +359,15 @@ native host for this public ID before each new operation. This probe
 reveals no account, pairing or lock state. Chrome checks the connection
 using a signed status request and an encrypted reply with the lock state.
 The extension never retries an interrupted fill. A status check never
-unlocks the databases. Each restart begins locked. The app reopens the
-same files only after pairing or explicit unlock. Even
-**Never** requires an unlock. A successful Mac unlock starts a fresh
-15-minute window. **Before every fill** still asks again at selection.
+unlocks Chrome access. Each restart begins locked. The app must have
+all paired databases open before the person can unlock Chrome access.
+A successful unlock starts a fresh 15-minute window. **Before every fill**
+still asks again at selection.
 
-Locking drops the sample databases, clears recent approval and cancels
-pending requests. The demo also locks on Mac sleep, display sleep and
-session deactivation. It has no inactivity timer. The synthetic credentials
-are compiled into the demo. These tests cover the lock workflow only.
+Locking Chrome access releases the chooser's references, clears recent
+approval and cancels pending requests. AuthPass keeps ownership of the
+open files. The preview also locks Chrome access on Mac sleep, display
+sleep and session deactivation.
 
 ## Signed transport
 
