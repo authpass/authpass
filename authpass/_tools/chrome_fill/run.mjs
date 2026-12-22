@@ -16,11 +16,16 @@ assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--smoke-rest
   'run.mjs CHROME BUILD [--smoke|--smoke-headed|--smoke-restart|--reject-parent]');
 const smoke = Boolean(mode);
 const headed = !smoke || mode === '--smoke-headed';
-const contents = resolve(build, 'AuthPass Chrome Demo.app/Contents');
-const bundle = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw',
-  join(contents, 'Info.plist')], { encoding: 'utf8' }).trim();
-assert.equal(bundle, 'design.codeux.authpass.s1.chooser' + (smoke ? '.smoke' : ''),
-  'Build a separate --smoke bundle for automated tests only');
+const windows = process.platform === 'win32';
+const contents = windows ? resolve(build) : resolve(build, 'AuthPass Chrome Demo.app/Contents');
+if (windows) {
+  assert.equal(mode, '--smoke-headed', 'Windows supports only the disposable GUI test build');
+} else {
+  const bundle = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw',
+    join(contents, 'Info.plist')], { encoding: 'utf8' }).trim();
+  assert.equal(bundle, 'design.codeux.authpass.s1.chooser' + (smoke ? '.smoke' : ''),
+    'Build a separate --smoke bundle for automated tests only');
+}
 const key = await readFile(join(contents, 'Resources/extension.der'));
 const id = extensionId(key);
 assert.equal(id === storeId, !smoke, 'Rebuild the companion with the correct Chrome extension identity');
@@ -39,7 +44,7 @@ if (mode === '--smoke-restart' && !phase) {
   }
   process.exit(0);
 }
-const host = join(contents, 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge');
+const host = join(contents, windows ? 'authpass-bridge.exe' : 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge');
 const dir = await mkdtemp(resolve(build, 'run-'));
 const extension = resolve(build, 'extension');
 const source = name => join(import.meta.dirname, name);
@@ -49,7 +54,7 @@ let app;
 let screen = 'idle';
 
 async function launchRunner(reset) {
-  app = spawn(join(contents, 'MacOS/AuthPass'), [], {
+  app = spawn(join(contents, windows ? 'authpass.exe' : 'MacOS/AuthPass'), [], {
     cwd: dir, env: {
       ...process.env, DEMO_RESET: reset ? '1' : '0', DEMO_HEADED: headed ? '1' : '0',
     },
@@ -63,7 +68,7 @@ async function launchRunner(reset) {
       'presence', 'locked', 'requested', 'every', 'reset'].includes(line)) screen = line;
   });
   assert(await Promise.race([ready.promise, once(app, 'exit').then(() => false),
-    new Promise(resolve => setTimeout(() => resolve(false), 12000).unref())]), 'Demo did not start');
+    new Promise(resolve => setTimeout(() => resolve(false), windows ? 45000 : 12000).unref())]), 'Demo did not start');
   console.log('AuthPass ready');
 }
 
@@ -128,19 +133,23 @@ try {
   if (app && app.exitCode === null && app.pid && app.kill()) await once(app, 'exit');
   server?.close();
   server?.closeAllConnections();
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 }
 
 async function automate(origin, args) {
   const root = phase ? process.env.DEMO_ROOT : dir;
   const first = !phase || phase === 'pair';
   if (first) {
-    execFileSync(resolve(build, 'check-host'), [
-      resolve(contents, '..'), join(root, 'demo-profile'),
-    ], { stdio: 'inherit' });
+    if (!windows) {
+      execFileSync(resolve(build, 'check-host'), [
+        resolve(contents, '..'), join(root, 'demo-profile'),
+      ], { stdio: 'inherit' });
+    }
     const registration = JSON.parse(await readFile(
-      join(root, 'demo-profile/NativeMessagingHosts/app.authpass.demo.json'), 'utf8'));
+      windows ? join(contents, 'app.authpass.demo.json') :
+        join(root, 'demo-profile/NativeMessagingHosts/app.authpass.demo.json'), 'utf8'));
     assert.deepEqual(registration.allowed_origins, ['chrome-extension://' + id + '/']);
+    if (windows) assert.equal(registration.path, host);
   }
   await launchRunner(first);
   await checkDirectLaunch(host, id, () => screen);
@@ -172,6 +181,9 @@ async function checkBrowser(root, origin, args, stage) {
     // macOS switches apps. Keep test Chrome narrower than the 800px Runner.
     windowSize: smoke && headed ? '640,850' : undefined,
     args: [
+      // The helper rejects cmd.exe as a parent. Opt this test browser
+      // into Chrome's direct launch path without changing machine policy.
+      ...(windows ? ['--enable-features=LaunchWindowsNativeHostsDirectly'] : []),
       ...(smoke && headed ? ['--window-position=0,0'] : []),
       ...args,
       '--enable-unsafe-extension-debugging',
