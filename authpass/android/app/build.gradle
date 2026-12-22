@@ -135,6 +135,18 @@ android {
             applicationIdSuffix = '.debug'
         }
     }
+    // Both experiments replace the provider only in the isolated dev APK.
+    def defines = (project.findProperty('dart-defines') ?: '').tokenize(',')
+    def popup = defines.contains('AUTOFILL_POPUP=true'.bytes.encodeBase64().toString())
+    if (popup || defines.contains('AUTOFILL_ENGINE_PROBE=true'.bytes.encodeBase64().toString())) {
+        def experiment = popup ? 'autofillPopup' : 'autofillProbe'
+        def probe = sourceSets.maybeCreate('playstoredevDebug')
+        probe.manifest.srcFile "src/$experiment/AndroidManifest.xml"
+        probe.java.srcDir "src/$experiment/java"
+        if (popup) {
+            sourceSets.maybeCreate('testPlaystoredevDebug').java.srcDir 'src/autofillPopup/test'
+        }
+    }
     lint {
         checkReleaseBuilds false
         disable 'InvalidPackage'

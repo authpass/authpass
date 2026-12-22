@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:name=".PopupApplication">
+        <service android:name="design.codeux.autofill_service.FlutterMyAutofillService"
+            tools:node="remove" />
+        <service android:name=".PopupService"
+            android:label="AuthPass Popup Dev"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data android:name="android.autofill"
+                android:resource="@xml/service_configuration" />
+        </service>
+        <activity android:name=".PopupSelectionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.Dialog.Alert" />
+    </application>
+</manifest>

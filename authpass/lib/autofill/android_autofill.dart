@@ -23,16 +23,7 @@ class AndroidAutofillRequest {
     this._claims,
   );
 
-  @NonNls
-  static const _channel = OptionalMethodChannel('app.authpass/autofill');
-
-  static Future<AndroidAutofillRequest?> load() async {
-    final data = await _channel.invokeMapMethod<String, dynamic>(
-      'getRequest', // NON-NLS
-    );
-    if (data == null) {
-      return null;
-    }
+  factory AndroidAutofillRequest.fromMetadata(Map<String, dynamic> data) {
     final package = data['requester'] as String?; // NON-NLS
     final domains = data['webDomains'] as List<dynamic>; // NON-NLS
     return AndroidAutofillRequest._(
@@ -46,6 +37,19 @@ class AndroidAutofillRequest {
         return _claim(domain);
       }).toList(),
     );
+  }
+
+  @NonNls
+  static const _channel = OptionalMethodChannel('app.authpass/autofill');
+
+  static Future<AndroidAutofillRequest?> load() async {
+    final data = await _channel.invokeMapMethod<String, dynamic>(
+      'getRequest', // NON-NLS
+    );
+    if (data == null) {
+      return null;
+    }
+    return AndroidAutofillRequest.fromMetadata(data);
   }
 
   final String? requester;
@@ -121,6 +125,21 @@ class AndroidAutofillRequest {
       (item) =>
           entryOf(item).autofillUrls.map(_destination).whereType<String>(),
     );
+  }
+
+  /// The system menu exposes account labels before the user selects one.
+  /// Restrict previews to explicit package links or exact HTTPS matches.
+  @NonNls
+  bool matchesPreview(KdbxEntry entry) {
+    final target = matchTarget;
+    if (target == null) {
+      return false;
+    }
+    if (!_browser) {
+      return entry.autofillUrls.contains('androidapp://$target');
+    }
+    return _httpsSite != null &&
+        entry.autofillUrls.map(_destination).contains(target);
   }
 
   // Reconstruct only the destination. Never display userinfo, paths, query

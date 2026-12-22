@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:another_flushbar/flushbar_helper.dart';
 import 'package:another_flushbar/flushbar_route.dart' as flushbar_route;
+import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/autofill/engine_probe.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -248,11 +250,15 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final FilePickerState _filePickerState = _initFilePickerState();
   final _secureWindow = SecureWindow();
   late final AppLifecycleListener _lifecycleListener;
+  AndroidEngineProbe? _engineProbe;
+  AndroidPopupSession? _popup;
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
   @override
   void dispose() {
+    _popup?.dispose();
+    _engineProbe?.dispose();
     _lifecycleListener.dispose();
     super.dispose();
   }
@@ -261,6 +267,15 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   void initState() {
     super.initState();
     PathUtils.runAppFinished.complete(true);
+    if (kDebugMode && AuthPassPlatform.isAndroid) {
+      const popup = bool.fromEnvironment('AUTOFILL_POPUP'); // NON-NLS
+      const ping = bool.fromEnvironment('AUTOFILL_ENGINE_PROBE'); // NON-NLS
+      if (popup) {
+        _popup = AndroidPopupSession(_deps.kdbxBloc);
+      } else if (ping) {
+        _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
+      }
+    }
     unawaited(_deps.kdbxBloc.retryAutofillRemovals());
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
@@ -454,6 +469,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           final mq = MediaQuery.of(context);
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
+          _popup?.localizations = localizations;
           final Widget ret = MultiProvider(
             providers: [
               Provider.value(value: FormatUtils(locale: locale.toString())),
