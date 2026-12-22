@@ -523,6 +523,17 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (!mounted) {
       return;
     }
+    if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
+      context.read<Analytics>().trackAutofillState(
+        AuthPassPlatform.isIOS
+            ? _iosAutofillEnabled
+            : switch (_autofillStatus) {
+                AutofillServiceStatus.enabled => true,
+                AutofillServiceStatus.disabled => false,
+                _ => null,
+              },
+      );
+    }
     setState(() {});
   }
 
@@ -546,8 +557,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       _showFilteredEntries(CharConstants.empty, matches);
     }
     context.read<Analytics>().events.trackAutofillFilter(
-      filter: '${request.matchTarget != null}',
-      value: matches.length,
+      matched: matches.isNotEmpty,
     );
   }
 
