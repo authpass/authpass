@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Script, runInNewContext } from 'node:vm';
@@ -11,7 +11,7 @@ const expected = [
   'manifest.json', 'pair.css', 'pair.html', 'pair.js', 'profile.js', 'site.js', 'worker.js',
 ];
 
-test('independent builds share one demo identity and isolate simulated authentication', async t => {
+test('interactive builds pin the Store origin and isolate simulated authentication', async t => {
   const root = await mkdtemp(join(process.argv[2], 'pack-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   async function pack(name, mode) {
@@ -31,9 +31,27 @@ test('independent builds share one demo identity and isolate simulated authentic
     return origin;
   }
   const first = await pack('one', '--chooser');
-  assert.equal(first, 'chrome-extension://gbcoinhcbgjejclfmmoacjciahhbhbcc/');
+  assert.equal(first, 'chrome-extension://ihihmaghjcnhlgihikkiopeikigoicli/');
   assert.equal(await pack('two', '--chooser'), first);
-  assert.notEqual(await pack('smoke', '--chooser-smoke'), first);
+  const smoke = await pack('smoke', '--chooser-smoke');
+  assert.notEqual(smoke, first);
+  assert.notEqual(await pack('another-smoke', '--chooser-smoke'), smoke);
+});
+
+test('a different key stops the build before it can configure the native host', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'mismatch-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = join(root, 'extension_key.mjs');
+  await copyFile(join(import.meta.dirname, 'extension_key.mjs'), script);
+  const manifest = readManifest();
+  const other = Buffer.from(manifest.key, 'base64');
+  other[other.length - 8] ^= 1;
+  manifest.key = other.toString('base64');
+  await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+  assert.throws(() => execFileSync(process.execPath, [
+    script, join(root, 'extension.der'), join(root, 'extension'), '--chooser',
+  ], { stdio: 'pipe' }), /Manifest key does not match/);
+  assert.deepEqual((await readdir(root)).sort(), ['extension_key.mjs', 'manifest.json']);
 });
 
 test('store archive is reproducible and contains only the preview client', async t => {
@@ -50,7 +68,19 @@ test('store archive is reproducible and contains only the preview client', async
     return join(output, 'authpass-autofill-chrome-' + manifest.version + '.zip');
   }
   const archive = build('one');
-  assert.deepEqual(await readFile(archive), await readFile(build('two')));
+  const bytes = await readFile(archive);
+  assert.deepEqual(bytes, await readFile(build('two')));
+  // Sequential readers need the sizes up front for stored entries.
+  let offset = 0;
+  for (const file of expected) {
+    assert.equal(bytes.readUInt32LE(offset), 0x04034b50, file);
+    assert.equal(bytes.readUInt16LE(offset + 6) & 8, 0, 'Unexpected data descriptor for ' + file);
+    const size = bytes.readUInt32LE(offset + 18);
+    const nameSize = bytes.readUInt16LE(offset + 26);
+    const extraSize = bytes.readUInt16LE(offset + 28);
+    offset += 30 + nameSize + extraSize + size;
+  }
+  assert.equal(bytes.readUInt32LE(offset), 0x02014b50);
   const unzip = (...args) => execFileSync('unzip', args);
   assert.deepEqual(unzip('-Z1', archive).toString().trim().split('\n'), expected);
   const read = name => unzip('-p', archive, name);

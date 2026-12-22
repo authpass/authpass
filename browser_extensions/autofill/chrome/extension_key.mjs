@@ -3,6 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Chrome Web Store item owned by AuthPass. Never derive the expected
+// identity from the very manifest used to configure the native host.
+export const storeId = 'ihihmaghjcnhlgihikkiopeikigoicli';
+
 export function extensionId(key) {
   return createHash('sha256').update(key).digest('hex').slice(0, 32)
     .replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
@@ -10,7 +14,12 @@ export function extensionId(key) {
 
 const source = name => readFileSync(join(import.meta.dirname, '../src', name));
 export function readManifest() {
-  return JSON.parse(readFileSync(join(import.meta.dirname, 'manifest.json')));
+  const manifest = JSON.parse(readFileSync(join(import.meta.dirname, 'manifest.json')));
+  const key = Buffer.from(manifest.key, 'base64');
+  if (key.toString('base64') !== manifest.key || extensionId(key) !== storeId) {
+    throw Error('Manifest key does not match the AuthPass Chrome Web Store ID');
+  }
+  return manifest;
 }
 
 // Keep the same allowlist for the signed app, the smoke tests and the store.
@@ -29,16 +38,20 @@ export function assemble(directory, manifest) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [resource, extension, mode] = process.argv.slice(2);
   const manifest = readManifest();
-  // The committed public key gives the unpacked demo one stable ID. A test
-  // build with simulated presence must never use that identity.
+  // Only the interactive build pins the Store identity. A build with
+  // simulated presence gets a different key and native origin every time.
   if (mode === '--chooser-smoke') {
     const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
     manifest.key = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
   } else if (mode !== '--chooser') {
     throw Error('Expected chooser build mode');
   }
-  assemble(extension, manifest);
   const key = Buffer.from(manifest.key, 'base64');
+  const id = extensionId(key);
+  if (mode === '--chooser-smoke' && id === storeId) {
+    throw Error('Smoke build cannot use the Chrome Web Store ID');
+  }
+  assemble(extension, manifest);
   writeFileSync(resource, key, { flag: 'wx' });
-  console.log('chrome-extension://' + extensionId(key) + '/');
+  console.log('chrome-extension://' + id + '/');
 }
