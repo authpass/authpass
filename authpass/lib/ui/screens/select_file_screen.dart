@@ -1009,10 +1009,12 @@ class CredentialsScreen extends StatefulWidget {
     required this.kdbxFilePath,
     this.verifyDraft,
     this.lockNotice,
+    this.verificationError,
   });
 
+  final String? verificationError;
   final Widget? lockNotice;
-  final bool Function(String, Uint8List?)? verifyDraft;
+  final FutureOr<bool> Function(String, Uint8List?)? verifyDraft;
 
   static Route<void> route(FileSource kdbxFilePath) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: '/credentials'),
@@ -1193,7 +1195,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                       : AutovalidateMode.onUserInteraction,
                   validator: invalidPasswordValidator(
                     invalidValue: () => _invalidPassword,
-                    message: loc.masterPasswordIncorrectValidator,
+                    message:
+                        widget.verificationError ??
+                        loc.masterPasswordIncorrectValidator,
                   ),
                   onEditingComplete: () async {
                     FocusScope.of(context).unfocus();
@@ -1301,7 +1305,21 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       }
       final verify = widget.verifyDraft;
       if (verify != null) {
-        if (!verify(pw, keyFileContents)) {
+        if (_loadingFile != null) {
+          return;
+        }
+        final check = verify(pw, keyFileContents);
+        if (check is Future<bool>) {
+          setState(() {
+            _loadingFile = check;
+          });
+        }
+        final valid = await check;
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
+        setState(() => _loadingFile = null);
+        if (!valid) {
           setState(() {
             _invalidPassword = pw;
             _formKey.currentState!.validate();

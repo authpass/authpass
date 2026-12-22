@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/lock_activity.dart';
 // Match the app's navigator and scaffold messenger.
 // ignore: deprecated_member_use
@@ -23,6 +27,8 @@ class AppAutoLock extends StatefulWidget {
     required this.timeout,
     required this.now,
     this.nativeSignals = false,
+    this.recovery,
+    this.pending = const [],
     required this.child,
   });
 
@@ -30,6 +36,8 @@ class AppAutoLock extends StatefulWidget {
   final IdleTimeout timeout;
   final Duration Function() now;
   final bool nativeSignals;
+  final VaultRecovery? recovery;
+  final List<RecoveryCopy> pending;
   final Widget child;
 
   @override
@@ -39,13 +47,16 @@ class AppAutoLock extends StatefulWidget {
 class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   @NonNls
   static const _channel = MethodChannel('app.authpass/auto_lock');
-  final _session = VaultLockSession<KdbxFile>();
+  var _session = VaultLockSession<KdbxFile>();
+  RecoveryAttempt? _attempt;
+  bool _fallback = false;
   late final _idle = InactivityLock(
     now: widget.now,
     onLock: _lock,
     timeout: widget.timeout,
   );
   late final _activity = LockActivity(
+    recovery: widget.recovery,
     lock: _idle.manualLock,
     userEdit: _idle.interaction,
     allowCommand: () => !blocksNavigation,
@@ -60,7 +71,7 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   int _generation = 0;
   bool _hidden = false;
   bool _closing = false;
-  bool get _blocked => _closing || _session.token != null;
+  bool get _blocked => _closing || _session.token != null || _attempt != null;
 
   bool get blocksNavigation {
     _idle.checkDeadline();
@@ -82,6 +93,23 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   @NonNls
   void initState() {
     super.initState();
+    if (widget.pending.isNotEmpty) {
+      _attempt = RecoveryAttempt(widget.recovery!, widget.pending);
+      _verificationKey = GlobalKey<NavigatorState>();
+    }
+    if (widget.recovery?.discoveryFailed == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context).lockRecoveryUnavailable,
+              ),
+            ),
+          );
+        }
+      });
+    }
     final bloc = context.read<KdbxBloc>();
     var wasOpen = bloc.openedFilesKdbx.isNotEmpty;
     _idle.vaultsChanged(open: wasOpen);
@@ -171,6 +199,13 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_attempt != null) {
+      _attempt!.reset();
+      _activity.invalidate();
+      setState(() => _verificationKey = GlobalKey<NavigatorState>());
+      return;
+    }
+    final alreadyLocked = _session.token != null;
     final action = _session.lock(
       token,
       hasVault: bloc.openedFilesKdbx.isNotEmpty,
@@ -193,12 +228,157 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
       case VaultLockAction.close:
         unawaited(_close(bloc));
       case VaultLockAction.reauthenticate:
-        setState(() => _verificationKey = GlobalKey<NavigatorState>());
+        if (!alreadyLocked && widget.recovery != null) {
+          unawaited(_seal(widget.recovery!));
+        } else {
+          setState(() => _verificationKey = GlobalKey<NavigatorState>());
+        }
     }
+  }
+
+  Future<void> _seal(VaultRecovery recovery) async {
+    setState(() => _closing = true);
+    final List<RecoveryCopy> copies;
+    try {
+      copies = await recovery.seal();
+    } on Object {
+      // Do not log exceptions that might contain field values or paths.
+      if (mounted) {
+        setState(() {
+          _fallback = true;
+          _closing = false;
+          _verificationKey = GlobalKey<NavigatorState>();
+        });
+      }
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    _session = VaultLockSession<KdbxFile>();
+    if (copies.isEmpty) {
+      final notice = _notice!;
+      _notice = AutoLockNotice(
+        reason: notice.reason,
+        timeout: notice.timeout,
+        retained: false,
+      );
+      _showClosed();
+      return;
+    }
+    _attempt = RecoveryAttempt(recovery, copies);
+    _clearMessages();
+    _replaceEditor(const SizedBox.shrink());
+    setState(() {
+      _verificationKey = GlobalKey<NavigatorState>();
+      _closing = false;
+    });
+  }
+
+  void _replaceEditor(Widget page) {
+    unawaited(
+      widget.navigatorKey.currentState!.pushAndRemoveUntil<void>(
+        PageRouteBuilder<void>(
+          settings: const RouteSettings(name: '/lock'), // NON-NLS
+          transitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => page,
+        ),
+        (_) => false,
+      ),
+    );
+  }
+
+  Widget _recover(BuildContext context, RecoveryAttempt attempt) {
+    final loc = AppLocalizations.of(context);
+    final token = _generation;
+    final copy = attempt.next;
+    final notice = _notice;
+    return CredentialsScreen(
+      key: ObjectKey(copy),
+      kdbxFilePath: copy.source,
+      verificationError: loc.lockRecoveryError,
+      lockNotice: Column(
+        children: [
+          AutoLockNotice(
+            reason: notice?.reason ?? LockReason.manual,
+            timeout: notice?.timeout ?? widget.timeout,
+            retained: true,
+            recoveryMessage: loc.lockRecoveryReady,
+          ),
+          TextButton(
+            onPressed: () {
+              attempt.reset();
+              _generation++;
+              _replaceEditor(const SelectFileScreen(skipQuickUnlock: true));
+              setState(() {
+                _attempt = null;
+                _notice = null;
+                _verificationKey = null;
+              });
+            },
+            child: Text(loc.lockRecoveryLater),
+          ),
+        ],
+      ),
+      verifyDraft: (password, keyFile) async {
+        final verified = await attempt.unlock(password, keyFile);
+        if (!mounted ||
+            token != _generation ||
+            _attempt != attempt ||
+            !verified) {
+          return false;
+        }
+        if (!_idle.interaction()) {
+          if (token == _generation) {
+            attempt.reset();
+            setState(() => _verificationKey = GlobalKey<NavigatorState>());
+          }
+          return false;
+        }
+        if (!attempt.complete) {
+          setState(() => _verificationKey = GlobalKey<NavigatorState>());
+          return true;
+        }
+        final editors = attempt.install();
+        _attempt = null;
+        final navigator = widget.navigatorKey.currentState!;
+        unawaited(
+          navigator.pushAndRemoveUntil(MainAppScaffold.route(), (_) => false),
+        );
+        for (final editor in editors) {
+          final object = editor.object;
+          unawaited(
+            navigator.push<void>(
+              MaterialPageRoute<void>(
+                settings: const RouteSettings(
+                  name: '/recovered-editor',
+                ), // NON-NLS
+                builder: (_) => KeyboardHandler(
+                  systemWideShortcuts: false,
+                  child: object is KdbxEntry
+                      ? EntryDetailsScreen(
+                          entry: object,
+                          recovered: editor.fields,
+                        )
+                      : GroupEditScreen(
+                          group: object as KdbxGroup,
+                          recovered: true,
+                        ),
+                ),
+              ),
+            ),
+          );
+        }
+        _afterUnlock();
+        setState(() {});
+        return true;
+      },
+    );
   }
 
   void _afterUnlock() {
     final notice = _notice;
+    _fallback = false;
     _notice = null;
     _verificationKey = null;
     if (notice == null || notice.reason != LockReason.inactivity) {
@@ -237,28 +417,29 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  Future<void> _close(KdbxBloc bloc) async {
-    setState(() {});
-    final notice = _notice;
+  void _clearMessages() {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..removeCurrentSnackBar()
       ..clearMaterialBanners()
       ..removeCurrentMaterialBanner();
+  }
+
+  Future<void> _close(KdbxBloc bloc) async {
+    setState(() {});
+    _clearMessages();
     await bloc.closeAllFiles(clearQuickUnlock: false);
     if (!mounted) {
       return;
     }
-    unawaited(
-      widget.navigatorKey.currentState!.pushAndRemoveUntil<void>(
-        PageRouteBuilder<void>(
-          settings: const RouteSettings(name: '/lock'), // NON-NLS
-          transitionDuration: Duration.zero,
-          pageBuilder: (_, _, _) => LockedScreen(
-            notice: notice?.reason == LockReason.manual ? null : notice,
-          ),
-        ),
-        (_) => false,
+    _showClosed();
+  }
+
+  void _showClosed() {
+    final notice = _notice;
+    _replaceEditor(
+      LockedScreen(
+        notice: notice?.reason == LockReason.manual ? null : notice,
       ),
     );
     setState(() => _closing = false);
@@ -276,7 +457,16 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
     return CredentialsScreen(
       key: ObjectKey(file),
       kdbxFilePath: next.fileSource,
-      lockNotice: _notice,
+      lockNotice: _fallback
+          ? AutoLockNotice(
+              reason: _notice!.reason,
+              timeout: _notice!.timeout,
+              retained: true,
+              recoveryMessage: AppLocalizations.of(
+                context,
+              ).lockRecoveryFallback,
+            )
+          : _notice,
       verifyDraft: (password, keyFile) {
         if (token != _session.token ||
             !bloc.verifyForResume(file, password, keyFile)) {
@@ -302,6 +492,7 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final token = _session.token;
+    final attempt = _attempt;
     return Listener(
       onPointerDown: (event) {
         // The hit test can still refer to the previous unlocked frame.
@@ -329,9 +520,14 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
               ),
             ),
             if (_closing) ...[
-              const ColoredBox(color: Colors.black),
-            ],
-            if (token != null) ...[
+              Material(
+                child: Center(
+                  child: Text(
+                    AppLocalizations.of(context).lockRecoveryProgress,
+                  ),
+                ),
+              ),
+            ] else if (token != null || attempt != null) ...[
               // Keep private messages, dialogs and actions on the hidden tree.
               ScaffoldMessenger(
                 child: HeroControllerScope.none(
@@ -339,8 +535,9 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
                     key: _verificationKey,
                     onGenerateRoute: (_) => MaterialPageRoute<void>(
                       builder: (_) => StatefulBuilder(
-                        builder: (context, refresh) =>
-                            _verification(context, refresh, token),
+                        builder: (context, refresh) => attempt != null
+                            ? _recover(context, attempt)
+                            : _verification(context, refresh, token!),
                       ),
                     ),
                   ),
@@ -359,6 +556,7 @@ class AppAutoLockState extends State<AppAutoLock> with WidgetsBindingObserver {
   @override
   @NonNls
   void dispose() {
+    _attempt?.reset();
     if (widget.nativeSignals) {
       _channel.setMethodCallHandler(null);
       unawaited(_channel.invokeMethod<void>('stop'));

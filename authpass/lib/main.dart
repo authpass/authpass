@@ -12,6 +12,7 @@ import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/recovery_store.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
@@ -153,10 +154,16 @@ Future<void> startApp(Env env) async {
   final deps = Deps(env: env);
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
+  final recovery = env.featureAutoLock
+      ? VaultRecovery(deps.kdbxBloc, RecoveryStore())
+      : null;
+  final pending = await recovery?.pending(appData) ?? const <RecoveryCopy>[];
   runApp(
     AuthPassApp(
       env: env,
       deps: deps,
+      recovery: recovery,
+      pending: pending,
       navigatorKey: navigatorKey,
       isFirstRun: appData.previousFiles.isEmpty,
     ),
@@ -248,12 +255,16 @@ class AuthPassApp extends StatefulWidget {
     required this.navigatorKey,
     required this.deps,
     required this.isFirstRun,
+    this.recovery,
+    this.pending = const [],
   });
 
   final Env env;
   final Deps deps;
   final GlobalKey<NavigatorState> navigatorKey;
   final bool isFirstRun;
+  final VaultRecovery? recovery;
+  final List<RecoveryCopy> pending;
   @visibleForTesting
   static GlobalKey<NavigatorState>? currentNavigatorKey;
 
@@ -572,6 +583,8 @@ class _AuthPassAppState extends State<AuthPassApp>
               timeout: (_appData ?? AppData()).idleTimeout,
               now: _elapsed,
               nativeSignals: AuthPassPlatform.isMacOS,
+              recovery: widget.recovery,
+              pending: widget.pending,
               child: ret,
             );
           }
@@ -615,6 +628,10 @@ class _AuthPassAppState extends State<AuthPassApp>
           }
           if (AndroidPopupSession.isPicker) {
             return [SelectFileScreen.route()];
+          }
+          if (widget.pending.isNotEmpty ||
+              widget.recovery?.discoveryFailed == true) {
+            return [SelectFileScreen.route(skipQuickUnlock: true)];
           }
           if (initialRoute.startsWith(AppConstants.routeOpenFile)) {
             final uri = Uri.parse(initialRoute);

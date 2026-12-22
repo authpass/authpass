@@ -23,6 +23,10 @@ experiment and engine probe stay separate.
    first lock event. Manually locking must not display an inactivity notice.
 5. After an idle lock, verify that **Change timeout** appears only after
    unlocking. Check with and without Quick Unlock and with pending changes.
+6. With a disposable vault, type a new title and a password, hide the
+   password and lock before saving. Wait for the encrypted recovery message,
+   quit and restart. Verify the edits are still pending. Save, reopen the
+   original, and confirm the next launch has no recovery prompt.
 
 The [macOS integration test](../authpass/integration_test/macos_auto_lock_test.dart)
 uses a synthetic database and a separate test namespace. It waits a real
@@ -74,16 +78,43 @@ and a [native shield](../authpass/macos/Runner/MainFlutterWindow.swift).
 - On lock, block input, invalidate pending opens and clear credential prompts.
   With no open vault, keep the cleared prompt. Normally close clean vaults
   with Quick Unlock intact. Consult [KdbxBloc.preserveOnLock](../authpass/lib/bloc/kdbx_bloc.dart)
-  synchronously before closing. A dirty file, pending form, held save lock or
-  queued or active save including Save As keeps **all** vaults in memory.
-  Let writes finish. A failed write must remain retryable after verification.
-  Retained vaults stay decrypted in memory. Auto-lock does not write a
-  recovery file. Process death can still lose in-memory work.
-- Keep the whole editor, dialogs and messages hidden. Verify each current
-  vault by object identity with its master credentials. Recheck the live set
-  after platform approval. A second lock invalidates the first attempt, even
-  after a save finishes. Never let a delayed acknowledgement release a newer
-  cover. An OS unlock alone gives no access.
+  synchronously before closing. Let queued and active saves, including
+  Save As, finish under the cover. Close normally if everything was saved.
+- Verify every vault with its master credentials before restoring the
+  session. A second lock discards partial verification. An OS unlock alone
+  gives no access.
+
+## Encrypted recovery
+
+[VaultRecovery](../authpass/lib/bloc/kdbx/vault_recovery.dart) captures
+unsaved vault data and pending entry and group edits. The entry baseline,
+staged field changes, hidden password edits and pending icon travel inside
+an encrypted KDBX copy with the original credentials. An isolated copy also
+holds the accepted source revision for conflict checks. Creating it leaves
+the original untouched and never updates the autofill mirror.
+
+Only vaults with outstanding changes get persistent copies. Native builds
+use a temporary file and rename in app data. Web uses namespaced browser
+storage, subject to quota and clearing. Clean peers participate in the
+current unlock using encrypted bytes in memory. AuthPass checks decryption,
+reads persisted bytes back and rechecks the live vaults and editors before
+closing them and removing their routes. Releasing references cannot
+guarantee immediate erasure of managed memory.
+
+On restart AuthPass checks known recent vault IDs. **Recover later** leaves
+the copies in place for the next launch. Recovery requires the original
+password and any key file. The editor reopens with its pending fields, and
+the first save checks the current source for conflicts. A successful save
+with no pending edits or an explicit discard of the last form-only change
+retires the matching copy. Removing browser storage or forgetting a source
+can prevent recovery.
+
+If a save stalls, an edited modal prompt cannot be rebuilt, an editor
+changes during capture or storage fails, keep the live editor hidden behind
+master credential verification. The lock screen warns the user to unlock
+and save before quitting. Termination before verification of the copy, or
+while relying on this fallback, can lose in-memory work. This mechanism
+protects edits at lock time. It does not continuously journal edits.
 
 ## Platform assessment
 

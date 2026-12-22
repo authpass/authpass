@@ -17,11 +17,13 @@ class AutoLockNotice extends StatelessWidget {
     required this.reason,
     required this.timeout,
     required this.retained,
+    this.recoveryMessage,
   });
 
   final LockReason reason;
   final IdleTimeout timeout;
   final bool retained;
+  final String? recoveryMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +47,10 @@ class AutoLockNotice extends StatelessWidget {
           Text(detail, textAlign: TextAlign.center),
         ],
         if (retained) ...[
-          Text(loc.autoLockedChanges, textAlign: TextAlign.center),
+          Text(
+            recoveryMessage ?? loc.autoLockedChanges,
+            textAlign: TextAlign.center,
+          ),
         ] else if (reason == LockReason.inactivity) ...[
           Text(loc.autoLockedPreferences, textAlign: TextAlign.center),
         ],

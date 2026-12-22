@@ -198,6 +198,29 @@ class AppLocalizationsFi extends AppLocalizations {
       'Your changes are still open. Unlock each vault to continue editing.';
 
   @override
+  String get lockRecoveryReady =>
+      'Your unsaved changes are in an encrypted recovery copy. Unlock each vault to restore them.';
+
+  @override
+  String get lockRecoveryFallback =>
+      'AuthPass couldn’t create a verified recovery copy. Your edits are still in memory. Unlock and save before quitting.';
+
+  @override
+  String get lockRecoveryProgress =>
+      'Locking AuthPass and protecting your changes…';
+
+  @override
+  String get lockRecoveryLater => 'Recover later';
+
+  @override
+  String get lockRecoveryUnavailable =>
+      'AuthPass couldn’t check all recovery copies. Check your storage and restart to try again.';
+
+  @override
+  String get lockRecoveryError =>
+      'Couldn’t open the recovery copy. Check your password and key file. The copy has been kept.';
+
+  @override
   String get changeLockTimeout => 'Change timeout';
 
   @override

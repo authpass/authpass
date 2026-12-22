@@ -1,8 +1,10 @@
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:flutter/widgets.dart';
 
 /// Main-window commands and credential resets. Never sends input contents.
 class LockActivity extends ChangeNotifier {
   LockActivity({
+    this.recovery,
     required this.lock,
     required this.userEdit,
     required this.allowCommand,
@@ -10,6 +12,7 @@ class LockActivity extends ChangeNotifier {
   }) : _canAutofill = canAutofill;
 
   final VoidCallback lock;
+  final VaultRecovery? recovery;
   final VoidCallback userEdit;
   final bool Function() allowCommand;
 

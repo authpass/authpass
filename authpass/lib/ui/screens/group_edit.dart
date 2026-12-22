@@ -14,7 +14,13 @@ import 'package:kdbx/kdbx.dart';
 import 'package:provider/provider.dart';
 
 class GroupEditScreen extends StatefulWidget {
-  const GroupEditScreen({super.key, required this.group});
+  const GroupEditScreen({
+    super.key,
+    required this.group,
+    this.recovered = false,
+  });
+
+  final bool recovered;
 
   static MaterialPageRoute<void> route(KdbxGroup group) =>
       MaterialPageRoute<void>(
@@ -42,6 +48,14 @@ class _GroupEditScreenState extends State<GroupEditScreen>
 
   @override
   KdbxGroup get kdbxObject => widget.group;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.recovered) {
+      onFormChanged();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

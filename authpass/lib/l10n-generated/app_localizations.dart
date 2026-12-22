@@ -466,11 +466,47 @@ abstract class AppLocalizations {
   /// **'Your device was locked or you switched users.'**
   String get autoLockedSystem;
 
-  /// Edits and pending saves are retained in memory until the user verifies each vault.
+  /// Reauthentication is required to continue editing.
   ///
   /// In en, this message translates to:
   /// **'Your changes are still open. Unlock each vault to continue editing.'**
   String get autoLockedChanges;
+
+  /// The original vault has not been overwritten. Show when opening encrypted recovery files.
+  ///
+  /// In en, this message translates to:
+  /// **'Your unsaved changes are in an encrypted recovery copy. Unlock each vault to restore them.'**
+  String get lockRecoveryReady;
+
+  /// An editor or a pending save could not be securely checkpointed. Quitting may lose changes.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t create a verified recovery copy. Your edits are still in memory. Unlock and save before quitting.'**
+  String get lockRecoveryFallback;
+
+  /// The app is blocked while saves finish and recovery files are verified.
+  ///
+  /// In en, this message translates to:
+  /// **'Locking AuthPass and protecting your changes…'**
+  String get lockRecoveryProgress;
+
+  /// Leave the encrypted recovery files intact and go to the file chooser.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover later'**
+  String get lockRecoveryLater;
+
+  /// Reading an encrypted recovery file or locating its original provider failed at startup.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t check all recovery copies. Check your storage and restart to try again.'**
+  String get lockRecoveryUnavailable;
+
+  /// Recovery decryption failed. Never include the submitted credentials or the underlying exception.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the recovery copy. Check your password and key file. The copy has been kept.'**
+  String get lockRecoveryError;
 
   /// Opens Preferences after successfully unlocking following inactivity.
   ///

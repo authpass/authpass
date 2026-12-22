@@ -64,7 +64,9 @@ import 'package:tuple/tuple.dart';
 final _logger = Logger('entry_details');
 
 class EntryDetailsScreen extends StatefulWidget {
-  const EntryDetailsScreen({super.key, required this.entry});
+  const EntryDetailsScreen({super.key, required this.entry, this.recovered});
+
+  final List<dynamic>? recovered;
 
   static Route<void> route({required KdbxEntry entry}) => MaterialPageRoute(
     settings: const RouteSettings(name: '/entry'),
@@ -108,6 +110,26 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   late EntryFieldDraft _fields;
   EntryViewModel? entryViewModel;
   KdbxBloc? _kdbxBloc;
+
+  @override
+  EditorSnapshot captureEditor() {
+    final details = entryDetailsKey.currentState!;
+    final edits = <KdbxKey, StringValue>{};
+    for (final field in details._fieldKeys!) {
+      final state = field.item1.currentState!;
+      final text = state._unsavedEdit;
+      if (text != null) {
+        edits[field.item2] = state._isProtected
+            ? ProtectedValue.fromString(text)
+            : PlainValue(text);
+      }
+    }
+    final icon = details._pendingIcon?.when<Object>(
+      predefined: (value) => value.index,
+      custom: (value) => value.uuid.uuid,
+    );
+    return (object: widget.entry, fields: [_fields.snapshot(edits), icon]);
+  }
 
   @override
   String? saveForm(FormState form) {
@@ -175,6 +197,10 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
       // Rebuild clean controllers and undo stacks together. A draft held
       // across a deletion stays available for copying or discarding.
       _fields = EntryFieldDraft(widget.entry, onChanged: onFormChanged);
+      if (entryViewModel == null && widget.recovered != null) {
+        _fields.restore(widget.recovered!.first as List<dynamic>);
+        _holdForm();
+      }
       entryDetailsKey = GlobalKey<_EntryDetailsState>();
       _displayedRevision = revision;
     }
@@ -352,6 +378,10 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
           }
           final navigator = Navigator.of(context);
           if (await EntryDetailsScreen.confirmDiscard(context) && mounted) {
+            _releaseRefresh?.call();
+            _releaseRefresh = null;
+            final recovery = context.read<LockActivity?>()?.recovery;
+            unawaited(recovery?.discardForm(file));
             navigator.pop();
           }
         },
@@ -362,6 +392,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
             key: entryDetailsKey,
             entry: vm,
             fields: _fields,
+            recoveredIcon: isFormDirty ? widget.recovered?.last : null,
             onSavedPressed: !isDirty && !entry.isDirty ? null : saveCallback,
           ),
         ),
@@ -384,10 +415,23 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
 
   KdbxObject get kdbxObject;
 
+  // Group edits are already reflected in the live model.
+  EditorSnapshot captureEditor() => (object: kdbxObject, fields: const []);
+
+  void _holdForm() {
+    final release = context.read<KdbxBloc>().holdBackgroundRefresh(file);
+    final unregister = context.read<LockActivity?>()?.recovery?.register(
+      captureEditor,
+    );
+    _releaseRefresh = () {
+      unregister?.call();
+      release();
+    };
+  }
+
   void onFormChanged() {
     if (!isFormDirty) {
-      final release = context.read<KdbxBloc>().holdBackgroundRefresh(file);
-      setState(() => _releaseRefresh = release);
+      setState(_holdForm);
     }
   }
 
@@ -511,11 +555,13 @@ class EntryDetails extends StatefulWidget {
     super.key,
     required this.entry,
     required this.fields,
+    this.recoveredIcon,
     required this.onSavedPressed,
   });
 
   final EntryViewModel entry;
   final EntryFieldDraft fields;
+  final Object? recoveredIcon;
   final VoidCallback? onSavedPressed;
 
   @override
@@ -529,6 +575,18 @@ class _EntryDetailsState extends State<EntryDetails> {
   final Map<KdbxKey, String> _pendingEdits = {};
 
   SelectedIcon? _pendingIcon;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingIcon = switch (widget.recoveredIcon) {
+      int index => SelectedIcon.predefined(KdbxIcon.values[index]),
+      String uuid => SelectedIcon.custom(
+        widget.entry.entry.file.body.meta.customIcons[KdbxUuid(uuid)]!,
+      ),
+      _ => null,
+    };
+  }
 
   // Apply only explicit icon edits, after all string fields pass validation.
   void _applyIcon() {
