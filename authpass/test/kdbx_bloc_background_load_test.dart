@@ -507,8 +507,12 @@ class _CachePaths extends Fake implements PathUtil {
       directory;
 
   @override
-  Future<Directory> getCacheDirectory({String? subNamespace}) async =>
-      directory;
+  Future<Directory> getCacheDirectory({String? subNamespace}) async {
+    if (subNamespace == null) {
+      return directory;
+    }
+    return directory.childDirectory(subNamespace).create(recursive: true);
+  }
 }
 
 /// A provider that refuses a save made against anything but its current
@@ -2607,7 +2611,9 @@ void main() {
         expect(biometric.reads, 1);
 
         // Existing installs and evicted caches still get a real unlock.
-        final hint = directory.listSync().single as File;
+        final hint = directory
+            .childDirectory('quick-unlock')
+            .childFile('ids-v1.json');
         expect(jsonDecode(await hint.readAsString()), [excluded.uuid]);
         await hint.delete();
         expect(await picker.loadQuickUnlockFile(records), isEmpty);
@@ -2628,6 +2634,10 @@ void main() {
         final opened = await picker.loadQuickUnlockFile(records);
         expect(opened.keys.single.uuid, enabled.uuid);
         expect(biometric.reads, 5);
+        await hint.writeAsString(jsonEncode(['retired-id']));
+        final recovered = await picker.loadQuickUnlockFile(records);
+        expect(recovered.keys.single.uuid, enabled.uuid);
+        expect(biometric.reads, 6);
         await launcher.deleteQuickUnlock();
         expect(hint.existsSync(), isFalse);
       },

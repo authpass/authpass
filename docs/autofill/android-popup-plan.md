@@ -31,9 +31,10 @@ databases. Only the main app can enroll or remove them.
 
 Reading the shared Quick Unlock record can trigger biometric authentication.
 After a successful read or write, the main app caches the enrolled local
-file UUIDs in Android's private cache. The picker skips that read if none
-of those IDs belongs to an eligible recent file. A missing or unreadable
-cache falls back to the normal biometric flow, so an upgrade or eviction
+file UUIDs in a dedicated directory in Android's private cache. The picker
+skips the read if no recent files are eligible or every enrolled ID
+corresponds to a known exclusion. Unknown IDs and missing or unreadable
+cache data fall back to the normal biometric flow, so an upgrade or eviction
 can cause extra prompts until the main app refreshes the cache. The
 cache contains no credentials, names or paths. The picker still checks
 each file's eligibility after authentication.

@@ -172,8 +172,12 @@ class QuickUnlockStorage {
   // it contains. Cache only local record IDs in Android's private cache.
   // This hint can skip a prompt, never authorize a vault or a fill.
   @NonNls
-  Future<File> _hintFile() async => (await _androidCache!.getCacheDirectory())
-      .childFile('quick-unlock-ids-v1.json');
+  Future<File> _hintFile() async {
+    final directory = await _androidCache!.getCacheDirectory(
+      subNamespace: 'quick-unlock',
+    );
+    return directory.childFile('ids-v1.json');
+  }
 
   Future<Set<String>?> _enrolledIds() async {
     if (_androidCache == null) {
@@ -243,6 +247,12 @@ class QuickUnlockStorage {
       'got storage, writing credentials.'
       ' ${quickUnlockCredentials.length}',
     );
+    // A process exit between writing the protected record and publishing
+    // the hint must leave the picker willing to attempt authentication.
+    final previous = await _enrolledIds();
+    if (previous != null) {
+      await _rememberIds(const []);
+    }
     try {
       if (quickUnlockCredentials.isEmpty) {
         _logger.fine('Deleting quick unlock.');
@@ -253,6 +263,9 @@ class QuickUnlockStorage {
       await _rememberIds(quickUnlockCredentials.keys);
     } catch (e, stackTrace) {
       if (e is AuthException && e.code == AuthExceptionCode.userCanceled) {
+        if (previous != null) {
+          await _rememberIds(previous);
+        }
         rethrow;
       }
       _logger.severe(
@@ -270,13 +283,17 @@ class QuickUnlockStorage {
     AppDataBloc appDataBloc,
   ) async {
     if (_autofillOnly) {
+      final data = await appDataBloc.load();
+      if (!data.previousFiles.any((file) => file.autofillEnabledOrDefault)) {
+        return {};
+      }
       final ids = await _enrolledIds();
-      final recent = (await appDataBloc.load()).previousFiles;
-      if (!recent.any(
-        (file) =>
-            file.autofillEnabledOrDefault &&
-            (ids == null || ids.contains(file.uuid)),
-      )) {
+      // Unknown IDs can indicate a stale hint. Only skip known exclusions.
+      if (ids != null &&
+          ids.every(
+            (id) =>
+                data.recentFileByUuid(id)?.autofillEnabledOrDefault == false,
+          )) {
         return {};
       }
     }
