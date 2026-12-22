@@ -44,13 +44,15 @@ export async function checkBridge(worker, screen, until) {
       const port = chrome.runtime.connectNative('app.authpass.demo');
       const rejected = new Promise(resolve => {
         port.onMessage.addListener(() => resolve(false));
-        port.onDisconnect.addListener(() => resolve(true));
+        port.onDisconnect.addListener(() => {
+          resolve(chrome.runtime.lastError?.message === 'Native host has exited.');
+        });
       });
       port.postMessage(invalid);
       if (!await rejected) return false;
     }
     return true;
-  })()`), 'Unexpected reply to invalid request');
+  })()`), 'Expected the native host to exit without replying to an invalid request');
   assert.equal(screen(), 'idle', 'Unexpected chooser');
   await worker(`globalThis.probe = chrome.runtime.connectNative('app.authpass.demo');
     probe.postMessage({ origin: DEMO_ORIGIN, run: DEMO_RUN, step: 'both' }); true`);
