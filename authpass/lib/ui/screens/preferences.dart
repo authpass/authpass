@@ -52,6 +52,57 @@ class LocaleInfo {
   final String? translatedName;
 }
 
+class UsageStatisticsTile extends HookWidget {
+  const UsageStatisticsTile({required this.analytics, super.key});
+
+  final Analytics analytics;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = useValueListenable(analytics.enabled);
+    final saving = useState(false);
+    final retryValue = useState<bool?>(null);
+    if (enabled == null) {
+      return const SizedBox.shrink();
+    }
+    final loc = AppLocalizations.of(context);
+
+    Future<void> change(bool value) async {
+      saving.value = true;
+      var saved = false;
+      try {
+        await analytics.setEnabled(value);
+        saved = true;
+      } catch (_) {
+        // The sender stays off until a successful save.
+      } finally {
+        if (context.mounted) {
+          retryValue.value = saved ? null : value;
+          saving.value = false;
+        }
+      }
+    }
+
+    return SwitchListTile(
+      title: Text(loc.shareUsageStatistics),
+      subtitle: Text(
+        retryValue.value != null
+            ? loc.usagePreferenceSaveFailed
+            : loc.shareUsageStatisticsDetails,
+      ),
+      value: enabled,
+      onChanged: saving.value ? null : change,
+      secondary: retryValue.value != null
+          ? IconButton(
+              tooltip: MaterialLocalizations.of(context).saveButtonLabel,
+              icon: const Icon(Icons.save),
+              onPressed: saving.value ? null : () => change(retryValue.value!),
+            )
+          : null,
+    );
+  }
+}
+
 class PreferencesBody extends StatefulWidget {
   @override
   _PreferencesBodyState createState() => _PreferencesBodyState();
@@ -296,6 +347,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
           valueForNull: 1,
           steps: 15,
         ),
+        UsageStatisticsTile(analytics: _analytics),
         ...?!env.diacDefaultDisabled
             ? null
             : [

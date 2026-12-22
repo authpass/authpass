@@ -1,5 +1,17 @@
 {
   "@@locale": "en",
+  "shareUsageStatistics": "Share usage statistics",
+  "@shareUsageStatistics": {
+    "description": "Preference for sending app statistics to AuthPass"
+  },
+  "shareUsageStatisticsDetails": "Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.",
+  "@shareUsageStatisticsDetails": {
+    "description": "Describes which data the optional app analytics include and exclude"
+  },
+  "usagePreferenceSaveFailed": "Could not save your choice. Statistics are off for this session. Please try again.",
+  "@usagePreferenceSaveFailed": {
+    "description": "The analytics switch could not be saved to local storage"
+  },
   "fieldUserName": "User",
   "@fieldUserName": {},
   "fieldPassword": "Password",

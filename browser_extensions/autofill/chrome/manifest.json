@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "AuthPass – Password Manager Preview",
+  "short_name": "AuthPass",
+  "version": "0.3.0",
+  "description": "Try password autofill with sample accounts on a local sign-in page. Requires the AuthPass preview app for Mac.",
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5SR9K/jYEgd3NzfcHVc2fkQIBmJnpebU3BA70AAnam7ODgwNDKjuVpWKU5ikBjAHDhvFXBsymxTSYbnGpdDz51IE128kU+GHjojhyxsBCLNZ+McQnb315o6GwOm/weLVpa+/ug8w2jXPWRSvOK7zoJrGchbv9bT3l2szu6ge0jETzxMNAUZ/4SBwnl1z9Vg/T6K67nwUFSoS1C+JMykteZelLSUSbGRbxFu43j5xYzLykbXSEbxxyirZlRyoam1IUIgBtEtmnpNFwoPaaaAiyFZU6Ssd+iG0wGcVXfMn4rIVSO9NKpQexGZxDewPylINpQiClHIYaZlVe1F7sfdjrwIDAQAB",
+  "permissions": ["webNavigation", "nativeMessaging"],
+  "host_permissions": ["https://login.example.com/*"],
+  "content_scripts": [{
+    "matches": ["https://login.example.com/*"],
+    "js": ["site.js", "fields.js", "button.js"],
+    "run_at": "document_end"
+  }],
+  "background": { "service_worker": "worker.js" },
+  "options_page": "pair.html",
+  "action": {
+    "default_title": "AuthPass · Fill a login or open settings",
+    "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png" }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" }
+    }
+  }
+}
