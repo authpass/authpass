@@ -64,6 +64,29 @@ Future<void> startDriver(Demo demo) async {
       stdout.writeln('idle');
       continue;
     }
+    if (command == 'wait-locked' ||
+        command == 'wait-requested' ||
+        command == 'wait-reset') {
+      final state = command.substring(5);
+      await _rendered(state);
+      if (!demo.locked || demo.pending != null || demo.databases.isNotEmpty) {
+        exit(5);
+      }
+      stdout.writeln(state);
+      continue;
+    }
+    if (command == 'wait-every') {
+      for (var i = 0; i < 100 && demo.saving; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      if (demo.saving ||
+          demo.storageError ||
+          demo.profile?.presence.frequency != Frequency.every) {
+        exit(6);
+      }
+      stdout.writeln('every');
+      continue;
+    }
     if (command == 'wait-for-confirmation') {
       await _rendered('once');
       stdout.writeln('confirm');

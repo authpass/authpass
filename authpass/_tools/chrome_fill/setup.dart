@@ -48,11 +48,14 @@ class _SetupState extends State<Setup> {
                 ],
               ],
               selected: {current},
-              onSelectionChanged: !presence.configured || presence.checking
+              onSelectionChanged:
+                  !presence.configured ||
+                      presence.checking ||
+                      widget.demo.saving
                   ? null
                   : (choice) {
                       if (paired) {
-                        unawaited(presence.change(choice.single));
+                        unawaited(widget.demo.changeFrequency(choice.single));
                       } else {
                         setState(() => frequency = choice.single);
                       }
@@ -91,15 +94,31 @@ class _SetupState extends State<Setup> {
           shrinkWrap: true,
           padding: const EdgeInsets.all(20),
           children: [
-            if (profile == null) ...[
+            if (demo.storageError) ...[
+              Text('Pairing unavailable', style: title),
+              const Text(
+                'The last change may not have been saved. Check Keychain access and Mac authentication, then reset this pairing before quitting.',
+              ),
+              FilledButton(
+                key: smokeKey('reset'),
+                onPressed: demo.saving ? null : demo.forget,
+                child: const Text('Reset pairing'),
+              ),
+            ] else if (profile == null && demo.saving) ...[
+              const Text('Disconnecting Chrome…'),
+            ] else if (profile == null) ...[
               Text('Connect a Chrome profile', style: title),
-              const Text('Use sample databases for this session only.'),
+              const Text(
+                'This demo remembers the pairing. Sample databases start locked next time.',
+              ),
               const SizedBox(height: 20),
               FilledButton(
                 key: smokeKey('start'),
                 onPressed: demo.start,
                 child: const Text('Pair Chrome'),
               ),
+            ] else if (profile.scope.isNotEmpty && demo.locked) ...[
+              _Unlock(demo, profile, key: ValueKey(demo.generation)),
             ] else if (profile.scope.isNotEmpty) ...[
               Text('Chrome connected', style: title),
               Text(
@@ -182,6 +201,84 @@ class _SetupState extends State<Setup> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _Unlock extends StatefulWidget {
+  const _Unlock(this.demo, this.profile, {super.key});
+
+  final Demo demo;
+  final Profile profile;
+
+  @override
+  State<_Unlock> createState() => _UnlockState();
+}
+
+class _UnlockState extends State<_Unlock> {
+  final passwords = <Database, String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final demo = widget.demo;
+    final scope = widget.profile.scope;
+    final presence = widget.profile.presence;
+    return ListenableBuilder(
+      listenable: presence,
+      builder: (_, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Sample databases locked',
+            key: smokeKey('locked'),
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          Text(
+            'Paired with Chrome · ${scope.map((db) => db.label).join(', ')}',
+          ),
+          if (demo.requestedUnlock) ...[
+            Text(
+              'Unlock to choose a login for ${demo.origin}',
+              key: smokeKey('requested'),
+            ),
+          ],
+          if (!demo.configured) ...[
+            const Text('Use only the sample passwords from the demo guide.'),
+            for (final db in scope) ...[
+              TextField(
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: '${db.label} sample password',
+                ),
+                onChanged: (value) => setState(() => passwords[db] = value),
+              ),
+            ],
+          ],
+          if (presence.failed) ...[
+            const Text('Authentication failed or was cancelled.'),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(
+            key: smokeKey('unlock'),
+            onPressed:
+                presence.checking ||
+                    (!demo.configured &&
+                        !scope.every(
+                          (db) => passwords[db] == db.samplePassword,
+                        ))
+                ? null
+                : () => unawaited(demo.unlock(passwords)),
+            child: const Text('Unlock'),
+          ),
+          if (demo.requestedUnlock || presence.checking) ...[
+            TextButton(
+              key: smokeKey('cancel-unlock'),
+              onPressed: demo.lock,
+              child: const Text('Cancel'),
+            ),
+          ],
+        ],
       ),
     );
   }

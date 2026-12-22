@@ -20,8 +20,9 @@ const neverWarning =
 // One instance per pairing. Only a successful system check starts a new
 // window. Reading a cached approval never extends it.
 class MacPresence extends ChangeNotifier {
-  MacPresence(this.configured)
-    : _frequency = configured ? Frequency.recent : Frequency.never;
+  MacPresence(this.configured, {Frequency? restored})
+    : _frequency =
+          restored ?? (configured ? Frequency.recent : Frequency.never);
 
   final bool configured;
   Frequency _frequency;
@@ -49,6 +50,16 @@ class MacPresence extends ChangeNotifier {
     }
     _frequency = selected;
     return !_revoked;
+  }
+
+  Future<bool> unlock() async {
+    if (_revoked || checking) {
+      return false;
+    }
+    if (configured) {
+      return _check('unlock the paired sample databases for Chrome');
+    }
+    return await demoChannel.invokeMethod<bool>('configured') == false;
   }
 
   Future<bool> change(Frequency next) async {
@@ -149,6 +160,10 @@ class MacPresence extends ChangeNotifier {
 
   void revoke() {
     _revoked = true;
+    lock();
+  }
+
+  void lock() {
     _lastCheck = null;
     cancel();
   }

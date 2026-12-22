@@ -47,10 +47,19 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/demo"
    Try **Dynamic sign-in** and leave the chooser open for a few seconds.
    The username has no autocomplete marker and the page updates every second.
    Both fields should still fill when you choose an account.
-6. Try **Disconnect Chrome** while the chooser is open. This cancels the
+6. Click **Lock** in AuthPass or quit either app and repeat the same
+   `node` command with the same build. Chrome should say **Chrome connected**.
+   Open the sample page and request a fill. AuthPass asks you to **Unlock**
+   before showing any accounts. Cancel or navigate away to stop that request.
+7. Try **Disconnect Chrome** while the chooser is open. This cancels the
    request and revokes access. To change the selection, go back to the
    pairing page in Chrome, reload it and start again from AuthPass.
-   Quit either app to end the run and remove the test profile.
+
+The interactive launcher keeps a dedicated `demo-profile` directory under
+the build directory. Use it only with this demo. For cleanup, disconnect in
+AuthPass first to remove the demo Keychain record, then quit and remove the
+demo build directory. A rebuild has a different extension identity and
+requires fresh pairing. Your usual Chrome profile is never used.
 
 ## Mac presence (P24)
 
@@ -91,10 +100,19 @@ The launcher rejects a mismatch between the requested mode and build.
 bash _tools/chrome_fill/build.sh "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
+node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
 flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart
 ```
 
-Both smoke modes first check that direct launches fail even with the pinned
+The restart test launches the signed Runner and Chrome four times using a
+single disposable profile. It checks persistence of Personal-only scope and
+the every-fill setting, denial and withdrawal during unlock, locking during
+approval and a successful fill. It simulates a failed Keychain deletion,
+checks that the next launch requires a reset, and verifies that the old
+Chrome keys still fail after another restart. The smoke build has its own Keychain record. The tests
+reset it on a fresh run and disconnect after the final fill.
+
+The headless and headed smoke tests check direct launches fail even with the pinned
 extension ID. They compare the two displayed codes without logging them,
 cancel a pairing, simulate a failed key write, check Personal-only access,
 disconnect mid-fill, and pair again with both databases. They exercise
@@ -128,7 +146,7 @@ above covers the actual keystroke and clicking the Chrome menu.
 
 ## Pairing and database scope
 
-The demo has one human profile per run. AuthPass opens a 90-second pairing
+The demo has one human profile per build. AuthPass opens a 90-second pairing
 window. The extension setup tab generates Ed25519 signing and X25519 key
 agreement keys. The Runner accepts one offer and generates a new X25519 key.
 Both sides use HKDF-SHA256 with the run ID and all three public keys in the
@@ -140,10 +158,10 @@ The [setup page](pair.js) and [Runner](Demo.swift) use Web Crypto and
 The extension signs a pairing request. AuthPass waits for the person to
 compare codes and approve a nonempty selection before sending an encrypted
 challenge. The extension stores its non-exportable signing and reply keys in
-the disposable profile's IndexedDB, reads them back and signs the challenge.
+the demo profile's IndexedDB, reads them back and signs the challenge.
 Access starts only after this receipt. Otherwise the attempt expires under
-the same 90-second deadline. The [Runner](pairing.dart) keeps the grant
-in memory, selects entries only from the allowed files before matching, and
+the same 90-second deadline. The [Runner](pairing.dart) selects entries
+only from the allowed files before matching and
 checks membership again before release. Database names, account lists and
 scope choices stay in AuthPass. Changing scope requires a new pairing.
 
@@ -152,11 +170,38 @@ a single-use nonce. The bridge can see this metadata. The encrypted reply
 uses the original signed request body as associated data. A disconnect
 invalidates the grant even if the old keys remain in the test profile.
 
+### Restart and lock
+
+After verifying the storage receipt, the Runner uses [SecItem](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)
+to store one generic-password item in the local Mac Keychain. Its service
+uses the bundle ID and its account is the hash of the pinned extension key.
+It holds the Chrome verification key, public app identity, reply key, scope,
+presence configuration and frequency. No login values or authentication
+times are saved in this item. If the record is unreadable or the presence
+configuration changes, reset the pairing in AuthPass. An empty marker in
+the Runner sandbox blocks restoration during a Keychain write or deletion.
+If the operation fails or is interrupted, the marker stays until reset.
+If the marker itself cannot be written, the change fails. Keep the demo
+open and reset the pairing before quitting if AuthPass reports an error.
+
+The Runner generates a fresh run ID on startup. The launcher binds this
+run to a new worker script and loopback origin. Chrome checks the connection
+using a signed status request and an encrypted acknowledgement. This never
+unlocks the databases. Each restart begins locked. The app creates its
+in-memory sample databases only after pairing or explicit unlock. Even
+**Never** requires an unlock. A successful Mac unlock starts a fresh
+15-minute window. **Before every fill** still asks again at selection.
+
+Locking drops the sample databases, clears recent approval and cancels
+pending requests. The demo also locks on Mac sleep, display sleep and
+session deactivation. It has no inactivity timer. The synthetic credentials
+are compiled into the demo. These tests cover the lock workflow only.
+
 ## Signed transport
 
 The build embeds a public extension key in the signed app and pins its
 extension ID in the launcher and Dart AOT program. The test harness
-registers the nested helper in a new Chrome profile. It enables extension
+registers the nested helper in the dedicated Chrome profile. It enables extension
 debugging only for that child process and uses
 [`Extensions.loadUnpacked`](https://chromedevtools.github.io/devtools-protocol/tot/Extensions/#method-loadUnpacked)
 over its private pipe. Node serves the loopback page and coordinates tests.
@@ -180,10 +225,10 @@ Only one demo Runner can own the listener at a time.
 
 ## Boundaries
 
-- Each launch creates a new run ID, HTTPS port, browser profile and
+- Each launch creates a new run ID, HTTPS port and
   short-lived certificate. Only the child browser maps `login.example.com`
   to loopback and accepts that certificate's public key. The host manifest
-  lives in that browser's temporary profile.
+  lives in that browser's demo profile.
 - The field button depends only on the form. It contains no account data.
   The page can see or imitate it. A trusted click (including a browser
   automation click) can request the chooser, so the worker rate-limits
