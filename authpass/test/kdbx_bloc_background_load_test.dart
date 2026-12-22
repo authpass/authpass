@@ -169,12 +169,20 @@ class _RenamedFileSource extends FileSource {
 
 class _MemoryBiometrics extends Fake implements BiometricStorage {
   String? saved;
+  int reads = 0;
+  bool cancelWrite = false;
 
   @override
-  Future<String?> read(String name, PromptInfo promptInfo) async => saved;
+  Future<String?> read(String name, PromptInfo promptInfo) async {
+    reads++;
+    return saved;
+  }
 
   @override
   Future<void> write(String name, String content, PromptInfo promptInfo) async {
+    if (cancelWrite) {
+      throw AuthException(AuthExceptionCode.userCanceled, 'cancel');
+    }
     saved = content;
   }
 
@@ -497,6 +505,14 @@ class _CachePaths extends Fake implements PathUtil {
   @override
   Future<Directory> getTemporaryDirectory({String? subNamespace}) async =>
       directory;
+
+  @override
+  Future<Directory> getCacheDirectory({String? subNamespace}) async {
+    if (subNamespace == null) {
+      return directory;
+    }
+    return directory.childDirectory(subNamespace).create(recursive: true);
+  }
 }
 
 /// A provider that refuses a save made against anything but its current
@@ -2541,9 +2557,10 @@ void main() {
     }
 
     test(
-      'an autofill picker cannot replace or clear an excluded saved unlock',
+      'the picker skips biometrics when only an excluded vault is enrolled',
       () async {
         final biometric = _MemoryBiometrics();
+        final directory = MemoryFileSystem.test().currentDirectory;
         final storage = BiometricStorageFile(
           biometric,
           'fixture',
@@ -2552,6 +2569,7 @@ void main() {
         final env = await TestUtil.createEnv();
         QuickUnlockStorage host({required bool picker}) => QuickUnlockStorage(
           autofillOnly: picker,
+          androidCache: _CachePaths(directory),
           storageFile: storage,
           cloudStorageBloc: _FakeCloudStorageBloc(),
           env: env,
@@ -2576,11 +2594,52 @@ void main() {
           );
         await launcher.updateQuickUnlockFile({excluded: _credentials});
         expect(await picker.loadQuickUnlockFile(records), isEmpty);
+        expect(biometric.reads, 0);
         await picker.updateQuickUnlockFile({enabled: _credentials});
         await picker.updateQuickUnlockFile({});
         await picker.deleteQuickUnlock();
         final restored = await launcher.loadQuickUnlockFile(records);
         expect(restored.keys.single.uuid, excluded.uuid);
+        expect(biometric.reads, 1);
+
+        biometric.cancelWrite = true;
+        await expectLater(
+          launcher.updateQuickUnlockFile({enabled: _credentials}),
+          throwsA(isA<AuthException>()),
+        );
+        expect(await host(picker: true).loadQuickUnlockFile(records), isEmpty);
+        expect(biometric.reads, 1);
+
+        // Existing installs and evicted caches still get a real unlock.
+        final hint = directory
+            .childDirectory('quick-unlock')
+            .childFile('ids-v1.json');
+        expect(jsonDecode(await hint.readAsString()), [excluded.uuid]);
+        await hint.delete();
+        expect(await picker.loadQuickUnlockFile(records), isEmpty);
+        expect(biometric.reads, 2);
+        await launcher.loadQuickUnlockFile(records);
+        expect(await picker.loadQuickUnlockFile(records), isEmpty);
+        expect(biometric.reads, 3);
+
+        // A bad hint must neither suppress the read nor bypass exclusions.
+        await hint.writeAsString('not JSON');
+        expect(await picker.loadQuickUnlockFile(records), isEmpty);
+        expect(biometric.reads, 4);
+        biometric.cancelWrite = false;
+        await launcher.updateQuickUnlockFile({
+          excluded: _credentials,
+          enabled: _credentials,
+        });
+        final opened = await picker.loadQuickUnlockFile(records);
+        expect(opened.keys.single.uuid, enabled.uuid);
+        expect(biometric.reads, 5);
+        await hint.writeAsString(jsonEncode(['retired-id']));
+        final recovered = await picker.loadQuickUnlockFile(records);
+        expect(recovered.keys.single.uuid, enabled.uuid);
+        expect(biometric.reads, 6);
+        await launcher.deleteQuickUnlock();
+        expect(hint.existsSync(), isFalse);
       },
     );
 

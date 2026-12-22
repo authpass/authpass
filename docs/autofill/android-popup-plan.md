@@ -29,10 +29,30 @@ also checks exclusions, including before handing credentials to Android.
 Both pickers can read existing Quick Unlock credentials for eligible
 databases. Only the main app can enroll or remove them.
 
+Reading the shared Quick Unlock record can trigger biometric authentication.
+After a successful read or write, the main app caches the enrolled local
+file UUIDs in a dedicated directory in Android's private cache. The picker
+skips the read if no recent files are eligible or every enrolled ID
+corresponds to a known exclusion. Unknown IDs and missing or unreadable
+cache data fall back to the normal biometric flow, so an upgrade or eviction
+can cause extra prompts until the main app refreshes the cache. The
+cache contains no credentials, names or paths. The picker still checks
+each file's eligibility after authentication.
+
 The exclusion belongs to the local file record. Selecting the same
 Android document URI again keeps the record's UUID even if the cached
 path changed. Opening a separate copy or removing the recent record can
 give the database a new identity.
+
+### Quick Unlock with mixed eligibility on the Galaxy A54
+
+Only South had Quick Unlock enabled. With South excluded from autofill,
+the minified development build went directly to the other vault's password
+screen. A manual unlock and confirmation filled both expected fields.
+With South included again and reuse set to **Ask every time**, the picker
+requested a fingerprint, showed South's matching login and filled both
+fields after confirmation. Excluding South again and stopping the app
+process reproduced the direct password prompt on a fresh form.
 
 ### Integrated build on the Galaxy A54
 
