@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:https';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { withChrome } from '../s11/chrome.mjs';
 import { check } from './check.mjs';
 import { checkDirectLaunch } from './check_bridge.mjs';
+import { visitSample, withSample } from './sample.mjs';
 import { extensionId, storeId } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 
 const [chrome, build, mode] = process.argv.slice(2);
@@ -47,7 +46,6 @@ const host = join(contents, windows ? 'authpass-bridge.exe' : 'Helpers/S1Bridge.
 const dir = await mkdtemp(resolve(build, 'run-'));
 const current = resolve(build, 'extension');
 const extension = upgrade ? join(process.env.DEMO_ROOT, 'upgrade') : current;
-const source = name => join(import.meta.dirname, name);
 
 // Use the last pre-beta client, substituting only the public key for this
 // isolated smoke identity. Never load an earlier build into a real profile.
@@ -69,7 +67,6 @@ async function installPrevious() {
   await writeFile(join(extension, 'manifest.json'), JSON.stringify(manifest));
 }
 
-let server;
 let app;
 let screen = 'idle';
 
@@ -103,61 +100,14 @@ async function restart(whileClosed) {
   await launchRunner(false);
 }
 
-// No debugging pipe, extension injection, app launch or host registration
-// in interactive use. The launcher owns only the synthetic site and browser.
-async function visitSample(args) {
-  const child = spawn(chrome, [
-    '--user-data-dir=' + resolve(build, 'demo-profile'), '--no-first-run',
-    '--no-default-browser-check', '--disable-sync', '--use-mock-keychain',
-    ...args, 'chrome://extensions/',
-  ], { stdio: 'ignore' });
-  console.log('Load unpacked from ' + extension);
-  console.log('Open the AuthPass beta and register the helper under Preferences → Chrome autofill.');
-  const stop = () => child.kill();
-  process.once('SIGINT', stop);
-  try {
-    await once(child, 'close');
-  } finally {
-    process.off('SIGINT', stop);
-  }
-}
-
 try {
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-    '-subj', '/CN=login.example.com', '-keyout', 'key.pem', '-out', 'cert.pem'],
-  { cwd: dir, stdio: 'ignore' });
-  const cert = await readFile(join(dir, 'cert.pem'));
-  const pin = createHash('sha256').update(new X509Certificate(cert).publicKey.export({
-    type: 'spki', format: 'der',
-  })).digest('base64');
-  const html = await readFile(source('fixture.html'));
-  server = createServer({ cert, key: await readFile(join(dir, 'key.pem')) }, (req, res) => {
-    res.writeHead(200, {
-      'Content-Type': 'text/html', 'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'",
-    });
-    res.end(html);
-  });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const port = String(server.address().port);
-  // Keep the saved KDBX origins stable across restarts. Only this browser
-  // maps the sample host and port to the ephemeral loopback listener.
-  const origin = 'https://login.example.com:8443';
-  const args = [
-    '--host-resolver-rules=MAP login.example.com:8443 127.0.0.1:' + port +
-      (smoke ? ', MAP login.example.com:8444 127.0.0.1:' + port : ''),
-    '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
-  ];
   if (smoke) {
-    await automate(origin, args);
+    await withSample(build, true, automate);
   } else {
-    await visitSample(args);
+    await visitSample(chrome, build);
   }
 } finally {
   if (app && app.exitCode === null && app.pid && app.kill()) await once(app, 'exit');
-  server?.close();
-  server?.closeAllConnections();
   await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 }
 

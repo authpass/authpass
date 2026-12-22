@@ -13,7 +13,7 @@
     "js": ["site.js", "fields.js", "button.js"],
     "run_at": "document_end"
   }],
-  "background": { "service_worker": "worker.js" },
+  "background": { "service_worker": "worker-0.4.0.js" },
   "options_page": "pair.html",
   "action": {
     "default_title": "AuthPass · Fill a login or open settings",

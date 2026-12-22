@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Work,
-    [string]$SmokeOutput
+    [string]$SmokeOutput,
+    [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path "$PSScriptRoot\..\..\..\..").Path
@@ -82,9 +83,13 @@ $manifest = "$build\$name.json"
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($manifest, $_) }
 
 if (!$SmokeOutput) {
+    $kit = "$work\portable"
+    Copy-Item "$PSScriptRoot\..\sample.mjs","$PSScriptRoot\..\fixture.html","$PSScriptRoot\..\BETA.md","$source\LICENSE" $kit
+    Move-Item "$build\extension" "$kit\extension"
+    if ($BuildOnly) { return }
     Write-Host "Open the sample databases from $build\Resources and register under Preferences > Chrome autofill"
     Start-Process "$build\authpass.exe" -WorkingDirectory $build
-    & $node "$source\authpass\_tools\chrome_fill\run.mjs" $chrome $build
+    & $node "$kit\sample.mjs"
     if ($LASTEXITCODE) { throw 'Local site launcher failed' }
     return
 }

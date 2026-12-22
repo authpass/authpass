@@ -8,7 +8,7 @@ import { extensionId, readManifest } from './extension_key.mjs';
 
 const expected = [
   'button.js', 'fields.js', 'icon128.png', 'icon16.png', 'icon32.png', 'icon48.png',
-  'manifest.json', 'pair.css', 'pair.html', 'pair.js', 'profile.js', 'site.js', 'worker.js',
+  'manifest.json', 'pair.css', 'pair.html', 'pair.js', 'profile.js', 'site.js', readManifest().background.service_worker,
 ];
 
 test('interactive builds pin the Store origin and isolate simulated authentication', async t => {

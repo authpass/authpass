@@ -19,3 +19,38 @@ if ($LASTEXITCODE) { throw 'Failed to fetch the previous client' }
 $env:AUTHPASS_TEST_UPGRADE = '1'
 Phase 'Building Windows AuthPass with Chrome integration'
 & "$source\authpass\_tools\chrome_fill\windows\preview.ps1" -Work $work -SmokeOutput $out
+
+Phase 'Verifying the interactive kit with Windows Hello unavailable'
+$env:PATH = "$work;$env:PATH"
+$kit = "$work\beta\portable"
+& "$source\authpass\_tools\chrome_fill\windows\preview.ps1" -Work "$work\beta" -BuildOnly
+foreach ($file in 'sample.mjs','fixture.html','BETA.md','extension\manifest.json','App\AuthPass\authpass-bridge.exe') {
+    if (!(Test-Path "$kit\$file")) { throw "Missing $file" }
+}
+$app = Start-Process "$kit\App\AuthPass\authpass.exe" -WorkingDirectory "$kit\App\AuthPass" -PassThru
+try {
+    $deadline = (Get-Date).AddSeconds(60)
+    do {
+        Start-Sleep -Seconds 1
+        $app.Refresh()
+        if ($app.HasExited) { throw 'Interactive beta exited early' }
+    } until ($app.MainWindowHandle -ne 0 -or (Get-Date) -ge $deadline)
+    $window = $app.MainWindowHandle
+    if (!$window) { throw 'Missing AuthPass window' }
+    [void][Desktop]::ShowWindow($window,3)
+    [void][Desktop]::SetForegroundWindow($window)
+    Start-Sleep -Seconds 10
+    Capture app
+    if ([Desktop]::GetForegroundWindow() -ne $window) { throw 'AuthPass lost focus' }
+    [Windows.Forms.SendKeys]::SendWait('^+y')
+    Start-Sleep -Seconds 2
+    Capture hello
+    if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo') {
+        throw 'Unexpected automatic host registration'
+    }
+} finally {
+    if (!$app.HasExited) {
+        [void]$app.CloseMainWindow()
+        if (!$app.WaitForExit(15000)) { $app.Kill() }
+    }
+}

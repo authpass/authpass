@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
 
 async function until(label, probe) {
@@ -25,15 +26,19 @@ function evaluate(session) {
 }
 
 export async function check({ send, attach }, page, id, origin, driver, screen, rejectParent, phase, restart) {
+  const upgrading = phase && process.env.AUTHPASS_TEST_UPGRADE === '1';
+  const previous = upgrading && phase === 'pair';
+  const manifest = readManifest();
+  const script = previous ? 'worker.js' : manifest.background.service_worker;
   const target = await until('extension', async () =>
     (await send('Target.getTargets')).targetInfos.find(t =>
-      t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/worker.js'));
+      t.type === 'service_worker' && t.url === 'chrome-extension://' + id + '/' + script));
   const worker = evaluate(await attach(target.targetId));
   const site = evaluate(page);
   await until('worker initialization', () => worker('typeof start === "function"'));
-  if (phase && process.env.AUTHPASS_TEST_UPGRADE === '1') {
+  if (upgrading) {
     const version = await worker('chrome.runtime.getManifest().version');
-    assert.equal(version, phase === 'pair' ? '0.3.0' : '0.4.0');
+    assert.equal(version, previous ? '0.3.0' : manifest.version);
     console.log('Verified extension version ' + version);
   }
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
@@ -64,9 +69,19 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   if (phase === 'browser-only') {
     await until('Chrome-only restart', () =>
       site('typeof link !== "undefined" && !link.hidden && title.textContent === "AuthPass locked"'));
+    assert(await worker("typeof chrome.scripting?.executeScript === 'function'"),
+      'Scripting permission missing after upgrade');
+    assert(await worker("typeof siteFor === 'function'"), 'Previous worker still running');
     await begin('/');
+    await until('native request after browser restart', async () => {
+      assert(await worker('Boolean(pending)'), 'Request ended before unlock');
+      return worker('Boolean(pending.host)');
+    });
     driver.write('wait-requested\n');
-    await until('locked after Chrome restart', () => screen() === 'requested');
+    await until('locked after Chrome restart', async () => {
+      assert(await worker('Boolean(pending?.host)'), 'Host disconnected before unlock');
+      return screen() === 'requested';
+    });
     driver.write('unlock\n');
     await prompt();
     driver.write('personal@example.com\n');

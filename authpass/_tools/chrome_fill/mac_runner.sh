@@ -2,6 +2,7 @@
 set -euo pipefail
 # Only the disposable project links the chooser or its simulated presence driver.
 cd "$(dirname "$0")/../.."
+project=$PWD
 out=${1:?absolute build directory}
 bundle=${2:?preview bundle ID}
 mode=${3:?chooser mode}
@@ -52,4 +53,5 @@ if [[ $mode == --chooser ]]; then
   # Never ask people to open an editable file inside a signed app bundle.
   mkdir "$out/samples"
   cp -c "$out/AuthPass.app/Contents/Resources/"{personal,work}.kdbx "$out/samples/"
+  cp "$project/_tools/chrome_fill/"{sample.mjs,fixture.html,BETA.md} "$project/../LICENSE" "$out/"
 fi
