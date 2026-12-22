@@ -53,7 +53,9 @@ Future<void> main() async {
                 ],
               ],
             ),
-            body: request == null ? Setup(demo) : Chooser(request),
+            body: request == null
+                ? Setup(demo)
+                : Chooser(request, () => demo.cancel(request)),
           );
         },
       ),
@@ -89,9 +91,8 @@ Future<void> handle(Socket socket, Demo demo) async {
     if (!input.isCompleted) {
       input.complete(null);
     }
-    active?.choose(null);
-    if (active != null && demo.pending == active) {
-      profile?.presence.cancel();
+    if (active case final request?) {
+      demo.cancel(request);
     }
     if (pairing && !delivered && demo.profile == profile) {
       demo.forget();
@@ -190,9 +191,11 @@ Future<void> handle(Socket socket, Demo demo) async {
         return;
       }
       if (entry != null) {
-        if (!demo.allows(profile, entry) ||
+        if (request.cancelled ||
+            !demo.allows(profile, entry) ||
             !await profile.presence.fill(request.origin) ||
             closed ||
+            request.cancelled ||
             demo.pending != request ||
             !demo.allows(profile, entry)) {
           return;
@@ -207,8 +210,12 @@ Future<void> handle(Socket socket, Demo demo) async {
         },
       };
     }
+    // A cancellation before selection still sends the bound empty reply.
     final sealed = await profile.seal(body, reply);
-    if (sealed == null || closed || demo.profile != profile) {
+    if (sealed == null ||
+        closed ||
+        demo.profile != profile ||
+        (active?.cancelled == true && reply.isNotEmpty)) {
       return;
     }
     socket.add(Frame.encode({'sealed': sealed}));
@@ -266,9 +273,10 @@ Map<Database, KdbxFile> fixtures(int port) {
 }
 
 class Chooser extends StatefulWidget {
-  Chooser(this.request) : super(key: ObjectKey(request));
+  Chooser(this.request, this.onCancel) : super(key: ObjectKey(request));
 
   final Request request;
+  final VoidCallback onCancel;
 
   @override
   State<Chooser> createState() => _ChooserState();
@@ -298,7 +306,7 @@ class _ChooserState extends State<Chooser> {
           if (confirm) {
             setState(() => related = entry);
           } else {
-            request.choose(entry);
+            setState(() => request.choose(entry));
           }
         },
       );
@@ -317,7 +325,9 @@ class _ChooserState extends State<Chooser> {
             ),
             SelectableText(request.origin),
             const SizedBox(height: 16),
-            if (selected == null) ...[
+            if (request.choice.isCompleted) ...[
+              const Text('Waiting for AuthPass to finish…'),
+            ] else if (selected == null) ...[
               for (final entry in groups.exactHost) ...[
                 row(entry),
               ],
@@ -335,13 +345,13 @@ class _ChooserState extends State<Chooser> {
               ),
               FilledButton(
                 key: smokeKey('once'),
-                onPressed: () => request.choose(selected),
+                onPressed: () => setState(() => request.choose(selected)),
                 child: const Text('Fill once'),
               ),
             ],
             TextButton(
               key: smokeKey('cancel'),
-              onPressed: () => request.choose(null),
+              onPressed: widget.onCancel,
               child: const Text('Cancel'),
             ),
           ],

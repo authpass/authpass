@@ -14,6 +14,9 @@ enum Frequency {
   final String label;
 }
 
+const neverWarning =
+    'Any program running as you could then read passwords from the databases this browser may fill from.';
+
 // One instance per pairing. Only a successful system check starts a new
 // window. Reading a cached approval never extends it.
 class MacPresence extends ChangeNotifier {
@@ -52,9 +55,13 @@ class MacPresence extends ChangeNotifier {
     if (_revoked || checking || !configured) {
       return false;
     }
-    if (next.index > frequency.index &&
-        !await _check('reduce authentication for Chrome to “${next.label}”')) {
-      return false;
+    if (next.index > frequency.index) {
+      final reason = next == Frequency.never
+          ? 'turn off authentication for Chrome fills. $neverWarning'
+          : 'reduce authentication for Chrome to “${next.label}”';
+      if (!await _check(reason)) {
+        return false;
+      }
     }
     if (_revoked) {
       return false;

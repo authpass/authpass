@@ -138,10 +138,19 @@ class Request {
   final String step;
   final List<KdbxEntry> entries;
   final choice = Completer<KdbxEntry?>();
+  bool _cancelled = false;
+  bool get cancelled => _cancelled;
 
-  void choose(KdbxEntry? entry) {
+  void choose(KdbxEntry entry) {
     if (!choice.isCompleted) {
       choice.complete(entry);
+    }
+  }
+
+  void _cancel() {
+    _cancelled = true;
+    if (!choice.isCompleted) {
+      choice.complete(null);
     }
   }
 }
@@ -167,6 +176,13 @@ class Demo extends ChangeNotifier {
   set pending(Request? value) {
     _pending = value;
     notifyListeners();
+  }
+
+  void cancel(Request request) {
+    if (_pending == request) {
+      request._cancel();
+      profile?.presence.cancel();
+    }
   }
 
   void start() {
@@ -227,7 +243,7 @@ class Demo extends ChangeNotifier {
     if (attempt != null && !attempt.confirmed) {
       attempt._confirmation.complete(null);
     }
-    _pending?.choose(null);
+    _pending?._cancel();
     _pending = null;
     unawaited(demoChannel.invokeMethod<void>('forget'));
     notifyListeners();

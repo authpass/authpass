@@ -64,9 +64,7 @@ class _SetupState extends State<Setup> {
               ),
             ],
             if (current == Frequency.never) ...[
-              const Text(
-                'Any program running as you could then read passwords from the databases this browser may fill from.',
-              ),
+              const Text(neverWarning),
             ] else ...[
               const Text(
                 'Between checks, another program controlling this profile could request a fill.',

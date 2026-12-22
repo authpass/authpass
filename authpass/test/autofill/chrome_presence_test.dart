@@ -89,6 +89,7 @@ void main() {
     authenticate = () async => false;
     expect(await presence.change(Frequency.recent), isFalse);
     expect(await presence.change(Frequency.never), isFalse);
+    expect(reason, contains(neverWarning));
     expect(presence.frequency, Frequency.every);
     authenticate = () async => true;
     expect(await presence.change(Frequency.recent), isTrue);

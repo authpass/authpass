@@ -146,13 +146,19 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await begin('/');
   await prompt();
   driver.write('simulate hold\npersonal@example.com\n');
+  await until('cancellable authentication', () => screen() === 'presence');
+  driver.write('cancel\n');
+  await empty();
+  await begin('/');
+  await prompt();
+  driver.write('simulate hold\npersonal@example.com\n');
   await until('pending authentication', () => screen() === 'presence');
   await untouched();
   await page('Page.navigate', { url: origin + '/password' });
   await until('replacement after authentication', () =>
     site('location.pathname === "/password" && document.readyState === "complete"'));
   await empty();
-  console.log('Blocked release on denial and navigation during authentication.');
+  console.log('Blocked release on denial, Cancel and navigation during authentication.');
 
   for (const [path, name] of [['/', 'work'], ['/username', 'personal'], ['/password', 'shared']]) {
     await begin(path);
