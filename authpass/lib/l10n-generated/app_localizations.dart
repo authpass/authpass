@@ -247,7 +247,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for touch unavailable
   ///
   /// In en, this message translates to:
-  /// **'Set up Touch ID or Apple Watch and restart AuthPass to pair.'**
+  /// **'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.'**
   String get chromeTouchUnavailable;
 
   /// Chrome autofill setup in AuthPass preferences for open first

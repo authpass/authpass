@@ -45,7 +45,18 @@ final class Presence {
             LAContext().canEvaluatePolicy(policy, error: nil)
     }
 
+    // Biometrics or a paired Watch stay required where they are set up.
+    // Only a Mac with neither falls back to the login password, so the
+    // feature also works with password-entry databases on such machines.
+    private var biometricsAvailable: Bool {
+        let state = LAEnvironment.currentUser.state
+        return state.biometry?.isEnrolled == true || !state.companions.isEmpty
+    }
+
     private var policy: LAPolicy {
+        guard biometricsAvailable else {
+            return .deviceOwnerAuthentication
+        }
         let companions = LAEnvironment.currentUser.state.companions
         if !companions.isEmpty && companions.allSatisfy({ $0.type == .watch }) {
             return .deviceOwnerAuthenticationWithBiometricsOrCompanion

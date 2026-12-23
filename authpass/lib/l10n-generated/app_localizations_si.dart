@@ -75,7 +75,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get chromeTouchUnavailable =>
-      'Set up Touch ID or Apple Watch and restart AuthPass to pair.';
+      'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.';
 
   @override
   String get chromeOpenFirst => 'Open a database in AuthPass first.';

@@ -72,7 +72,7 @@
   "@chromeHelloUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for hello unavailable"
   },
-  "chromeTouchUnavailable": "Set up Touch ID or Apple Watch and restart AuthPass to pair.",
+  "chromeTouchUnavailable": "Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.",
   "@chromeTouchUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for touch unavailable"
   },
