@@ -53,12 +53,14 @@ or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-lat
 Check the [installer build](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe.txt)
 or [portable build](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip.txt)
 for **1.10.0 build 2499** or later. These links change as new builds arrive.
-For a reproducible store review, send the matching versioned installer
-from the [artifact directory](https://data.authpass.app/data/artifacts/)
-or a verified notarized Mac download alongside these steps.
-Check that the [test page](../../../../authpass/web/autofill-test.html)
-is live at `https://web.authpass.app/autofill-test.html` first. The web
-release deploys it separately. The test needs no AuthPass account,
+For store review, send the exact installer you tested, such as
+[Windows Setup 1.10.0 build 2499](https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2499.exe),
+or a verified notarized Mac download. The [artifact directory](https://data.authpass.app/data/artifacts/)
+lists other builds.
+
+Check that the [live test page](https://web.authpass.app/autofill-test.html)
+matches the [reviewed form](../../../../authpass/web/autofill-test.html).
+The web release deploys it separately. The test needs no AuthPass account,
 command-line tools or real passwords.
 
 1. Use a separate test user with Google Chrome Stable and the review
