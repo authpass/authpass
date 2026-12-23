@@ -223,6 +223,7 @@ void main() {
     messenger.setMockMethodCallHandler(demoChannel, (call) async {
       calls.add(call.method);
       return switch (call.method) {
+        'hostStatus' => 'installed',
         'registerHost' => 'stale',
         'repairHost' => 'installed',
         _ => fail('Unexpected method'),
@@ -241,15 +242,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(calls, ['registerHost']);
+    expect(calls, ['hostStatus', 'registerHost']);
     await tester.tap(register);
     await tester.pumpAndSettle();
-    expect(calls, ['registerHost', 'registerHost']);
+    expect(calls, ['hostStatus', 'registerHost', 'registerHost']);
     await tester.tap(
       find.widgetWithText(ui.FilledButton, 'Repair registration'),
     );
     await tester.pumpAndSettle();
-    expect(calls, ['registerHost', 'registerHost', 'repairHost']);
+    expect(calls, ['hostStatus', 'registerHost', 'registerHost', 'repairHost']);
     expect(find.textContaining('Helper registered.'), findsOneWidget);
   });
 

@@ -22,8 +22,29 @@ class _SetupState extends State<Setup> {
   final selected = <Database>{};
   Frequency frequency = Frequency.recent;
   String? installation;
+  String? hostStatus;
 
-  Future<void> register({required bool remove}) async {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkHost());
+  }
+
+  Future<void> _checkHost() async {
+    var result = await demoChannel.invokeMethod<String>(
+      'hostStatus', // NON-NLS
+    );
+    if (result == nonNls('stale')) {
+      result = await demoChannel.invokeMethod<String>(
+        'repairHost', // NON-NLS
+      );
+    }
+    if (mounted) {
+      setState(() => hostStatus = result);
+    }
+  }
+
+  Future<String?> register({required bool remove}) async {
     var result = await demoChannel.invokeMethod<String>(
       remove ? 'removeHost' : 'registerHost', // NON-NLS
     );
@@ -47,13 +68,16 @@ class _SetupState extends State<Setup> {
         ),
       );
       if (!mounted || repair != true) {
-        return;
+        return result;
       }
       result = await demoChannel.invokeMethod<String>('repairHost'); // NON-NLS
     }
     if (mounted) {
       final loc = AppLocalizations.of(context);
       setState(() {
+        if (result == nonNls('installed') || result == nonNls('removed')) {
+          hostStatus = remove ? nonNls('missing') : nonNls('installed');
+        }
         installation = switch (result) {
           'installed' => loc.chromeInstalled, // NON-NLS
           'removed' => loc.chromeRemoved, // NON-NLS
@@ -61,6 +85,19 @@ class _SetupState extends State<Setup> {
           _ => loc.chromeRegistrationFailed,
         };
       });
+    }
+    return result;
+  }
+
+  Future<void> _pair() async {
+    if (hostStatus != nonNls('installed')) {
+      final result = await register(remove: false);
+      if (!mounted || result != nonNls('installed')) {
+        return;
+      }
+    }
+    if (mounted) {
+      widget.demo.start();
     }
   }
 
@@ -170,12 +207,16 @@ class _SetupState extends State<Setup> {
               ] else if (demo.available.isEmpty) ...[
                 Text(loc.chromeOpenFirst),
               ],
+              if (hostStatus == nonNls('missing')) ...[
+                const SizedBox(height: 12),
+                Text(loc.chromeRegisterFirst),
+              ],
               const SizedBox(height: 20),
               FilledButton(
                 key: smokeKey('start'), // NON-NLS
                 onPressed: demo.available.isEmpty || !demo.configured
                     ? null
-                    : demo.start,
+                    : () => unawaited(_pair()),
                 child: Text(loc.chromePair),
               ),
             ] else if (profile.scope.isNotEmpty && demo.locked) ...[

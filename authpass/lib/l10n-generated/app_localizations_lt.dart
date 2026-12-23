@@ -70,6 +70,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.';
 
   @override
+  String get chromeRegisterFirst =>
+      'Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.';
+
+  @override
   String get chromeHelloUnavailable =>
       'Windows Hello is unavailable. Set it up and restart AuthPass to pair.';
 

@@ -68,6 +68,10 @@
   "@chromeChoose": {
     "description": "Chrome autofill setup in AuthPass preferences for choose"
   },
+  "chromeRegisterFirst": "Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.",
+  "@chromeRegisterFirst": {
+    "description": "Explains the one-time helper registration before pairing Chrome"
+  },
   "chromeHelloUnavailable": "Windows Hello is unavailable. Set it up and restart AuthPass to pair.",
   "@chromeHelloUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for hello unavailable"

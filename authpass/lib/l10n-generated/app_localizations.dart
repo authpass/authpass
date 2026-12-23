@@ -238,6 +238,12 @@ abstract class AppLocalizations {
   /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.'**
   String get chromeChoose;
 
+  /// Explains the one-time helper registration before pairing Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.'**
+  String get chromeRegisterFirst;
+
   /// Chrome autofill setup in AuthPass preferences for hello unavailable
   ///
   /// In en, this message translates to:
