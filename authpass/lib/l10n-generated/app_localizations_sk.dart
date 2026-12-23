@@ -1270,6 +1270,12 @@ class AppLocalizationsSk extends AppLocalizations {
   String get fieldRename => 'Premenovať';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Generovať heslo…';
 
   @override

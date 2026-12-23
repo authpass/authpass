@@ -215,10 +215,10 @@ class EntryFieldDraft {
     if (isCurrentOrder) {
       return;
     }
-    final values = Map<KdbxKey, StringValue?>.fromEntries(_entry.stringEntries);
-    for (final key in current) {
-      _entry.removeString(key);
-    }
+    final values = Map<KdbxKey, StringValue?>.fromEntries(
+      _entry.stringEntries,
+    );
+    current.forEach(_entry.removeString);
     for (final key in full) {
       _entry.setString(key, values[key]);
     }

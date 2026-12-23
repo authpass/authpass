@@ -534,6 +534,49 @@ void main() {
       expect(entryKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
     });
 
+    testWidgets('move actions in the field menu report their direction', (
+      tester,
+    ) async {
+      final defaultValueCheck = Provider.debugCheckInvalidValueType;
+      Provider.debugCheckInvalidValueType = null;
+      try {
+        int? direction;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales:
+                const [Locale('en')] + AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: MultiProvider(
+                providers: [
+                  Provider.value(value: CommonFields(AppLocalizationsEn())),
+                  Provider<AuthPassCloudBloc>.value(value: _FakeCloudBloc()),
+                  Provider<Analytics>.value(value: _FakeAnalytics()),
+                ],
+                child: EntryField(
+                  fieldType: FieldType.string,
+                  entry: draft,
+                  fieldKey: KdbxKey('Beta'),
+                  onValuesMoved: (_) {},
+                  onMove: (value) => direction = value,
+                  canMoveUp: true,
+                  canMoveDown: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        expect(find.text('Move Up'), findsOneWidget);
+        await tester.tap(find.text('Move Down'));
+        await tester.pumpAndSettle();
+        expect(direction, 1);
+      } finally {
+        Provider.debugCheckInvalidValueType = defaultValueCheck;
+      }
+    });
+
     test('an external value refresh keeps the field in place', () {
       entry.setString(KdbxKey('Beta'), PlainValue('refreshed'));
       final refreshed = draft.refresh(hasPendingEdit: (_) => false);

@@ -1272,6 +1272,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get fieldRename => 'Rinomina';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Genera una Password…';
 
   @override

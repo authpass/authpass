@@ -1269,6 +1269,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get fieldRename => 'Yeniden adlandır';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Generate Password …';
 
   @override
