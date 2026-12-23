@@ -438,6 +438,62 @@ void main() {
     });
   });
 
+  group('EntryFieldDraft ordering', () {
+    late KdbxEntry entry;
+    late EntryFieldDraft draft;
+
+    List<String> draftKeys() => draft.keys.map((k) => k.key).toList();
+    List<String> entryKeys() =>
+        entry.stringEntries.map((e) => e.key.key).toList();
+
+    setUp(() {
+      final file = KdbxFormat().create(
+        Credentials.composite(ProtectedValue.fromString('asdf'), null),
+        'test',
+      );
+      entry = KdbxEntry.create(file, file.body.rootGroup);
+      _createFields(entry, {
+        'Alpha': 'a',
+        'Beta': 'b',
+        'Gamma': 'g',
+        'Delta': 'd',
+      });
+      draft = EntryFieldDraft(entry);
+    });
+
+    test('a staged value edit keeps the field in place', () {
+      draft.setString(KdbxKey('Beta'), PlainValue('edited'));
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+    });
+
+    test('committed value edits keep their order in draft and entry', () {
+      // Edit out of display order: neither field may move.
+      draft.setString(KdbxKey('Gamma'), PlainValue('edited-g'));
+      draft.setString(KdbxKey('Alpha'), PlainValue('edited-a'));
+      expect(draft.commit(), isTrue);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+      expect(entryKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+      expect(draft.getString(KdbxKey('Gamma'))?.getText(), 'edited-g');
+    });
+
+    test('a new field appends and a deletion moves nothing else', () {
+      draft.setString(KdbxKey('Epsilon'), PlainValue('e'));
+      draft.removeString(KdbxKey('Beta'));
+      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'Epsilon']);
+      expect(draft.commit(), isTrue);
+      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'Epsilon']);
+      expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'Epsilon']);
+    });
+
+    test('an external value refresh keeps the field in place', () {
+      entry.setString(KdbxKey('Beta'), PlainValue('refreshed'));
+      final refreshed = draft.refresh(hasPendingEdit: (_) => false);
+      expect(refreshed, contains(KdbxKey('Beta')));
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'refreshed');
+    });
+  });
+
   group('Protected field editing', () {
     final formKey = GlobalKey<FormState>();
     late EntryFieldDraft draft;
