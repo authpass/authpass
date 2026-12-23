@@ -48,9 +48,15 @@ Verify the dashboard definitions and certifications for this exact build.
 
 ### Desktop release test
 
-After the beta ships, give the reviewer the verified versioned Windows
-`AuthPass-setup-<version>_<build>.exe` or notarized Mac download link
-alongside these steps. Check that the [test page](../../../../authpass/web/autofill-test.html)
+For Windows testing, use the [latest beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
+or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip).
+Check the [installer build](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe.txt)
+or [portable build](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip.txt)
+for **1.10.0 build 2499** or later. These links change as new builds arrive.
+For a reproducible store review, send the matching versioned installer
+from the [artifact directory](https://data.authpass.app/data/artifacts/)
+or a verified notarized Mac download alongside these steps.
+Check that the [test page](../../../../authpass/web/autofill-test.html)
 is live at `https://web.authpass.app/autofill-test.html` first. The web
 release deploys it separately. The test needs no AuthPass account,
 command-line tools or real passwords.
