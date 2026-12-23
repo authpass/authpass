@@ -1,23 +1,22 @@
 name: build windows
+run-name: AuthPass Windows Setup and portable ZIP for Chrome autofill (3a7b81ae)
 
 on: 
   push:
     branches:
-      - 'windows**'
-      - 'stable'
-      - 'beta'
+      - 'codex/chrome-build-566-3a7b81ae'
 
 jobs:
   build:
 
     strategy:
       matrix:
-        flavor: ['windows', 'msix', 'windowsportable']
+        flavor: ['windows', 'windowsportable']
         # windows-2025 does not contain innosetup https://github.com/actions/runner-images/issues/11349
         os: [windows-2022]
         vs: [2022]
 
-      fail-fast: true
+      fail-fast: false
 
     runs-on: ${{ matrix.os }}
 
@@ -30,6 +29,7 @@ jobs:
       run: git config --global core.autocrlf false
     - uses: actions/checkout@v3
       with:
+        ref: 3a7b81ae21ae58ccf3adb7a986e7ec32bfe7e1cc
         submodules: true
     - shell: bash
       run: git status
@@ -79,13 +79,7 @@ jobs:
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}
         path: authpass/${{ steps.buildapk.outputs.outputpath }}
-    - name: upload artifact
-      shell: bash
-      env:
-        SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
-      run: >-
-        ./authpass/_tools/ship.sh secrets exec --keystore upload --api-key upload --
-        ./authpass/_tools/upload-artifact.sh authpass/${{ steps.buildapk.outputs.outputpath }}
+        if-no-files-found: error
     # - uses: snapcore/action-build@v1
     #   id: snapcraft
     # - uses: actions/upload-artifact@v2
