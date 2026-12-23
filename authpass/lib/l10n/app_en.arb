@@ -1531,6 +1531,14 @@
   "@fieldRename": {
     "description": ""
   },
+  "fieldMoveUp": "Move Up",
+  "@fieldMoveUp": {
+    "description": "menu action: move a custom entry field one position up"
+  },
+  "fieldMoveDown": "Move Down",
+  "@fieldMoveDown": {
+    "description": "menu action: move a custom entry field one position down"
+  },
   "fieldGeneratePassword": "Generate Password …",
   "@fieldGeneratePassword": {
     "description": ""
