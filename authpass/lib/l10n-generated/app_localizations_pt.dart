@@ -75,7 +75,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get chromeTouchUnavailable =>
-      'Set up Touch ID or Apple Watch and restart AuthPass to pair.';
+      'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.';
 
   @override
   String get chromeOpenFirst => 'Open a database in AuthPass first.';
@@ -230,11 +230,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get chromeOtherSites => 'Allow other HTTPS sites until AuthPass quits';
+  String get chromeOtherSites => 'Allow other HTTPS sites';
 
   @override
   String get chromeOtherSitesInfo =>
-      'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.';
+      'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to fill only on the sample page. Disconnecting Chrome restores the default.';
 
   @override
   String get chromeRegistrationFailed =>

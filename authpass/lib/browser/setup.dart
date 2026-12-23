@@ -197,7 +197,7 @@ class _SetupState extends State<Setup> {
                   value: demo.otherSites,
                   onChanged: demo.saving || demo.busy
                       ? null
-                      : demo.setOtherSites,
+                      : (value) => unawaited(demo.changeOtherSites(value)),
                 ),
               ],
               settings(profile),
