@@ -6,8 +6,9 @@ It currently uses Chrome APIs. [chrome](chrome) owns the manifest, packaging,
 tests and [store materials](chrome/store/README.md). Add sibling browser
 directories when another target exists. Put a different extension alongside
 `autofill/`. The [desktop integration](../../authpass/lib/browser)
-ships in opt-in builds of AuthPass for macOS and Windows. See the
-[beta build and sample site](../../authpass/_tools/chrome_fill/README.md).
+ships in both Mac exports and in the Windows installer and portable ZIP.
+Connecting a Chrome profile remains optional. See the
+[desktop releases and test kits](../../authpass/_tools/chrome_fill/README.md).
 
 ## Build a Chrome upload
 

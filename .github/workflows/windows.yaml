@@ -46,6 +46,9 @@ jobs:
         git status
         git diff-index HEAD
         for f in `git ls-files -s | awk '/120000/{print $4}'`; do git update-index --assume-unchanged $f; done
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
     - name: ci-install-deps
       shell: bash
       env:

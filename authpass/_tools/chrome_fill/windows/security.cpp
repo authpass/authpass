@@ -9,14 +9,20 @@
 #include <UserConsentVerifierInterop.h>
 #include <atomic>
 #include <mutex>
+#include <string>
 #include "identity.h"
+
+std::wstring pairingValue();
 
 #define API extern "C" __declspec(dllexport)
 namespace {
 using namespace winrt::Windows::Security::Credentials::UI;
 using Verification = winrt::Windows::Foundation::IAsyncOperation<UserConsentVerificationResult>;
 constexpr DWORD kLimit = 4096;
-constexpr wchar_t kValue[] = L"Pairing";
+const std::wstring& valueName() {
+  static const auto name = pairingValue();
+  return name;
+}
 std::mutex verificationMutex;
 Verification pending{nullptr};
 std::atomic<int> epoch{0};
@@ -64,11 +70,14 @@ DWORD WINAPI monitor(void*) {
 }
 
 LSTATUS store(const BYTE* data, DWORD size) {
-  return RegSetKeyValueW(HKEY_CURRENT_USER, kStore, kValue, REG_BINARY, data, size);
+  if (valueName().empty()) return ERROR_INVALID_NAME;
+  return RegSetKeyValueW(HKEY_CURRENT_USER, kStore, valueName().c_str(), REG_BINARY, data, size);
 }
 
 DATA_BLOB entropy() {
-  return {sizeof(kOrigin), reinterpret_cast<BYTE*>(const_cast<wchar_t*>(kOrigin))};
+  static const auto binding = std::wstring(kOrigin) + valueName();
+  return {static_cast<DWORD>(binding.size() * sizeof(wchar_t)),
+          reinterpret_cast<BYTE*>(const_cast<wchar_t*>(binding.data()))};
 }
 }  // namespace
 
@@ -138,7 +147,8 @@ API void cancelHello(int token) noexcept {
   } catch (...) {}
 }
 
-// A single current-user DPAPI record includes the grant and reply key.
+// One current-user DPAPI record per installation. Never fall back to the
+// unscoped preview grant, even when upgrading in place.
 // Registry value replacement avoids partial files and plaintext staging.
 API int remember(BYTE* data, DWORD size) {
   if (!size || size > kLimit) return 0;
@@ -151,9 +161,10 @@ API int remember(BYTE* data, DWORD size) {
 }
 
 API int restore(BYTE* buffer) {
+  if (valueName().empty()) return -1;
   BYTE encrypted[8192];
   DWORD size = sizeof(encrypted);
-  auto status = RegGetValueW(HKEY_CURRENT_USER, kStore, kValue, RRF_RT_REG_BINARY,
+  auto status = RegGetValueW(HKEY_CURRENT_USER, kStore, valueName().c_str(), RRF_RT_REG_BINARY,
                              nullptr, encrypted, &size);
   if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) return 0;
   if (status != ERROR_SUCCESS || !size) return -1;
@@ -173,5 +184,5 @@ API int forget(int failDelete) {
   // restore as an error requiring explicit reset, never as the old grant.
   const BYTE revoked = 0;
   if (store(&revoked, 1) != ERROR_SUCCESS || failDelete) return 0;
-  return RegDeleteKeyValueW(HKEY_CURRENT_USER, kStore, kValue) == ERROR_SUCCESS;
+  return RegDeleteKeyValueW(HKEY_CURRENT_USER, kStore, valueName().c_str()) == ERROR_SUCCESS;
 }

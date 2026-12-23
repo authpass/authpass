@@ -22,14 +22,22 @@ the accepted socket using Darwin's
 [`LOCAL_PEERTOKEN`](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/un.h)
 and passes it to Security.framework as
 [`kSecGuestAttributeAudit`](https://developer.apple.com/documentation/security/ksecguestattributeaudit).
-It checks the Apple signing anchor, team, launcher identifier and bundle
+It checks the signing category, team, launcher identifier and bundle
 location. Only then does it send a zero byte allowing the launcher to
 continue. The launcher reads the Runner's audit token from that same socket
-and requires the Apple anchor, team, build's Runner identifier and enclosing
+and requires the signing category, team, build's Runner identifier and enclosing
 app path. It uses `kSecGuestAttributeDynamicCode` to look up running code
 from inside the nested sandbox. Only a verified connection passes through `exec`.
 After the AOT program writes its ping, the Runner repeats the check for
 the runtime identifier and executable location before replying.
+
+[PeerIdentity.swift](PeerIdentity.swift) uses the system-validated team
+`64ZPC769JY` and signing identifier for all three processes. It accepts
+Developer ID, TestFlight and App Store validation categories. A local
+Apple Distribution upload package is not evidence of an installed Store
+signature. Follow the [installed build check](../chrome_fill/README.md#installed-testflight-and-mac-app-store-check)
+after distribution. The separate Chrome parent check still requires
+Google's Developer ID signature.
 
 The signed tests cover an unrelated same-team group member, a copy of the
 genuine helper outside the app, and otherwise valid bundles with changed

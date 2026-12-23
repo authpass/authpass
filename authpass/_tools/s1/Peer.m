@@ -8,7 +8,9 @@
 _Static_assert(SOL_LOCAL == 0 && LOCAL_PEERTOKEN == 6 && sizeof(audit_token_t) == 32,
                "Update the Darwin socket option in group.dart");
 
-static bool checkCode(NSDictionary *attributes, NSString *role, NSString *rule, NSURL *expected) {
+extern bool s1CheckIdentity(SecCodeRef guest, const char *identifier);
+
+static bool checkCode(NSDictionary *attributes, NSString *role, NSString *identity, NSURL *expected) {
 #ifdef S1_RUNNER
     // The sandboxed launcher cannot read the outer app or browser on disk.
     // Resolve their running code through Security.framework instead.
@@ -23,12 +25,19 @@ static bool checkCode(NSDictionary *attributes, NSString *role, NSString *rule, 
         NSLog(@"S1 rejected %@ peer during lookup (%d)", role, (int)status);
         return false;
     }
-    SecRequirementRef requirement = NULL;
-    status = SecRequirementCreateWithString((__bridge CFStringRef)rule,
-                                            kSecCSDefaultFlags, &requirement);
-    if (status == errSecSuccess) {
-        status = SecCodeCheckValidity(guest, kSecCSDefaultFlags, requirement);
-        CFRelease(requirement);
+    if (expected) {
+        if (!s1CheckIdentity(guest, identity.UTF8String)) {
+            status = errSecCSReqFailed;
+        }
+    } else {
+        // Chrome has its own Developer ID requirement, unrelated to AuthPass.
+        SecRequirementRef requirement = NULL;
+        status = SecRequirementCreateWithString((__bridge CFStringRef)identity,
+                                                kSecCSDefaultFlags, &requirement);
+        if (status == errSecSuccess) {
+            status = SecCodeCheckValidity(guest, kSecCSDefaultFlags, requirement);
+            CFRelease(requirement);
+        }
     }
     CFURLRef path = NULL;
     if (status == errSecSuccess && expected) {
@@ -50,10 +59,8 @@ static bool checkCode(NSDictionary *attributes, NSString *role, NSString *rule, 
 static bool checkToken(const audit_token_t *token, NSString *role, NSString *identifier,
                        NSURL *expected) {
     NSData *data = [NSData dataWithBytes:token length:sizeof(*token)];
-    NSString *rule = [NSString stringWithFormat:
-        @"anchor apple generic and certificate leaf[subject.OU] = \"64ZPC769JY\" "
-         "and identifier \"%@\"", identifier];
-    return checkCode(@{(__bridge NSString *)kSecGuestAttributeAudit: data}, role, rule, expected);
+    if (!expected || !identifier.length) return false;
+    return checkCode(@{(__bridge NSString *)kSecGuestAttributeAudit: data}, role, identifier, expected);
 }
 
 #ifdef S1_RUNNER

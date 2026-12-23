@@ -1,9 +1,72 @@
-# AuthPass desktop beta for Chrome
+# Chrome autofill in AuthPass
 
-For a prebuilt kit see [the tester guide](BETA.md). Both builds use
-`lib/env/development.dart` with `AUTHPASS_CHROME_BETA=true`. The app adds
-**Preferences → Chrome autofill** in the beta and disables that control
-if the bridge is unavailable.
+## Desktop releases
+
+The Windows installer and portable ZIP and both Mac exports include the
+native host. The extension has its own version and distribution. The
+[reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#desktop-release-test)
+covers a regular install. Use only synthetic logins during testing.
+
+Open **Preferences → Chrome autofill** or use **Ctrl+Shift+Y** on Windows
+or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
+or share databases. **Register helper** enables discovery for the current
+OS user. Pairing requires device authentication and explicit database
+selection. Access starts locked after an app restart. Disconnect before
+removing registration or switching installations.
+
+- Windows x64 requires machine-installed Chrome Stable and Windows Hello.
+  [Release staging](../windows/create_release.sh) compiles the helper with
+  MSVC and writes its manifest beside AuthPass. The installer removes
+  the current user's registration only if it still points at this install.
+  Other users and portable users should remove registration in the app.
+  If you moved a registered portable folder, select **Register helper**
+  at the new location and confirm **Repair registration**. AuthPass checks
+  for its own registration marker and that both old files are missing on
+  a connected local drive. An intact second installation keeps its registration.
+  Pair again at the new location. Disconnect before moving when possible
+  because returning to the original path can restore its saved pairing.
+  The Microsoft Store (MSIX) build omits Chrome integration pending
+  verification of registry access from outside the package. Linux has no host.
+- On Apple Silicon with macOS 15 or later, select or create
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`
+  when prompted. The [archive build](../build-macos.sh) stages a signed
+  helper for App Group `64ZPC769JY.authpass.chrome` before Xcode seals
+  the app. Build on Apple Silicon with macOS 15+, Node 22+ and the release
+  signing keychain. [Checks](check_release.py) verify the archive, the
+  unpacked Mac App Store package and the timestamped Developer ID export.
+  The rest of the app retains its existing system requirements.
+
+Both platforms use the [registered public key](../../../browser_extensions/autofill/README.md#registered-identity)
+and keep `app.authpass.demo` for compatibility with the extension. The
+release builds set `AUTHPASS_CHROME_BETA=true` and `AUTHPASS_CHROME_TEST=false`.
+Neither ships the unpacked extension, sample databases or launcher.
+
+### Installed TestFlight and Mac App Store check
+
+[Apple re-signs Store downloads](https://developer.apple.com/documentation/technotes/tn3161-inside-code-signing-certificates/).
+The local archive checks verify the upload signature. To check a downloaded
+build without starting it, set `app` to the installed app path and `out`
+to a scratch directory. From `authpass/` run on Apple Silicon with macOS 15+:
+
+```sh
+swiftc -target arm64-apple-macosx15.0 _tools/s1/PeerIdentity.swift \
+  _tools/chrome_fill/CheckInstalled.swift -o "$out/check-installed"
+"$out/check-installed" "$app"
+```
+
+Expect all three signing identifiers to pass. The tool applies the live
+bridge’s identity rule to files on disk. It also accepts Developer ID.
+Record the installation channel and build separately. Then launch the
+downloaded build in a clean macOS test account with Chrome Stable, register
+the helper and follow the [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#desktop-release-test)
+with a synthetic database. Verify discovery, matching pairing codes, scoped
+fill and lock after restart. This exercises the sandbox and the live peer
+checks that the offline tool cannot test.
+
+## Standalone test kits
+
+For a prebuilt kit see [the tester guide](BETA.md). Both test kits use
+`lib/env/development.dart` with `AUTHPASS_CHROME_BETA=true`.
 The [workspace](../../lib/browser/desktop.dart) and
 [open database adapter](../../lib/browser/open_files.dart) use the
 running app's open files. Test only with synthetic files and the local
@@ -175,8 +238,12 @@ fetching disabled by default.
 
 The [Windows integration](windows/security.cpp) stores one current-user
 [DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
-record under HKCU per extension ID. It contains the scoped grant, the browser's
-public signing key and the reply key. It contains no database password.
+record under HKCU per extension ID and installation directory. Each copy
+uses the resolved directory in both the registry value name and the DPAPI
+binding. Upgrades at the same path retain the pairing. Legacy unscoped
+preview records are ignored and require pairing again. The record contains
+the scoped grant, the browser's public signing key and the reply key.
+It contains no database password.
 It replaces the grant with an invalid record before deletion. A failed
 deletion then requires reset. DPAPI does not isolate programs running as
 the same user. The desktop
@@ -213,6 +280,17 @@ origin into the native host. It registers only that origin under the test
 user's Chrome NativeMessagingHosts key and removes its registration on exit.
 The test never grants the Store extension access to simulated authentication.
 
+For the installer check use [release_scenario.ps1](windows/release_scenario.ps1)
+as the scenario instead. It compiles a release build with the development
+entry point, packages it with Inno Setup and checks installation, Chrome
+discovery with another copy already running, upgrade and removal. It also
+moves a registered portable folder, dismisses the repair prompt, confirms
+on the second attempt and checks Chrome discovery again. The VM clicks
+**Register helper** after
+verifying installation and startup left the registry untouched. Inspect
+`installed.png`, `chrome.png` and `registered.png`. A successful probe does not test Windows
+Hello approval. Repeat pairing on an enrolled machine.
+
 The [host](windows/pipe.cpp) checks both standard streams against the same
 Chrome Stable process in this session. It accepts a direct Chrome parent
 or the system command processor launched by that same Chrome process.
@@ -233,7 +311,7 @@ cancellation on an enrolled Windows device before release.
 
 The [Mac build](mac_runner.sh) stages a separate copy of the Runner project,
 links the Chrome channel alongside the Flutter plugins and removes the app's
-URL schemes. The normal AuthPass build does not link the channel. The
+URL schemes. Only the test kits show a permanent workspace switch. The
 [generator](generate.dart) creates two encrypted synthetic KDBX files.
 Use the copies in `samples` to avoid changing the signed app. The automated
 build opens only its bundled fixtures and checks the encrypted file digests

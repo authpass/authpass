@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'pairing.dart';
 import 'presence.dart';
@@ -23,9 +24,33 @@ class _SetupState extends State<Setup> {
   String? installation;
 
   Future<void> register({required bool remove}) async {
-    final result = await demoChannel.invokeMethod<String>(
+    var result = await demoChannel.invokeMethod<String>(
       remove ? 'removeHost' : 'registerHost', // NON-NLS
     );
+    if (mounted && result == nonNls('stale')) {
+      final loc = AppLocalizations.of(context);
+      final repair = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(loc.chromeRepair),
+          content: Text(loc.chromeRepairDetails),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(loc.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(loc.chromeRepair),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || repair != true) {
+        return;
+      }
+      result = await demoChannel.invokeMethod<String>('repairHost'); // NON-NLS
+    }
     if (mounted) {
       final loc = AppLocalizations.of(context);
       setState(() {

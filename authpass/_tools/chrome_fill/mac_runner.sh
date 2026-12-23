@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-# Only the disposable project links the chooser or its simulated presence driver.
+# Only the disposable project may use the simulated presence driver.
 cd "$(dirname "$0")/../.."
 project=$PWD
 out=${1:?absolute build directory}
@@ -27,10 +27,6 @@ fi
 ruby -rxcodeproj - "$bundle" "$conditions" <<'RUBY'
 project = Xcodeproj::Project.open('macos/Runner.xcodeproj')
 runner = project.targets.find { |target| target.name == 'Runner' } or abort 'Missing Runner'
-%w[Demo Presence Host].each do |source|
-  ref = project.main_group.new_file("../_tools/chrome_fill/#{source}.swift")
-  runner.source_build_phase.add_file_reference(ref)
-end
 release = runner.build_settings('Release')
 release['PRODUCT_BUNDLE_IDENTIFIER'] = ARGV.fetch(0)
 release['MACOSX_DEPLOYMENT_TARGET'] = '15.0'

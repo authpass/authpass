@@ -107,11 +107,6 @@ security import "$P12" -k "$KEYCHAIN" -P "$APPLE_DEVELOPER_ID_P12_PASSWORD" \
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
 security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
 
-if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -q "Developer ID Application"; then
-  echo "the .p12 did not yield a usable Developer ID identity" >&2
-  exit 1
-fi
-
 echo "==> installing the Developer ID provisioning profile"
 PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
 mkdir -p "$PROFILE_DIR"
@@ -122,14 +117,8 @@ echo "    $(basename "$PROFILE") -> $uuid"
 
 rm -rf "$OUTPUT"
 echo "==> xcodebuild -exportArchive (developer-id)"
-xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUTPUT" \
-  -exportOptionsPlist macos/ExportOptionsDeveloperId.plist
-
-APP=$(ls -d "$OUTPUT"/*.app | head -1)
-if [ -z "$APP" ]; then
-  echo "the export produced no .app" >&2
-  exit 1
-fi
+bash _tools/export-macos-direct.sh "$ARCHIVE" "$OUTPUT" "$KEYCHAIN"
+APP="$OUTPUT/AuthPass.app"
 
 # What this is a build of, read back out of the app that goes inside the zip:
 # FLUTTER_BUILD_NAME and FLUTTER_BUILD_NUMBER are what macos/Runner/Info.plist

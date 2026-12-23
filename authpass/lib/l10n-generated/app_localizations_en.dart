@@ -88,7 +88,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chromeField =>
-      'On the sample page, click AuthPass in an empty login field.';
+      'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.';
 
   @override
   String get chromeChangeScope =>
@@ -241,12 +241,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not register the helper. Check the installation and remove any previous registration from its original app.';
 
   @override
+  String get chromeRepair => 'Repair registration';
+
+  @override
+  String get chromeRepairDetails =>
+      'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?';
+
+  @override
   String get chromeWindowsHelper =>
-      'Install the extension in your test profile. Register the helper for this Windows user, then pair Chrome.';
+      'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.';
 
   @override
   String get chromeMacHelper =>
-      'Install the extension, register the helper for Google Chrome or the test profile, then pair Chrome. Use the test profile for the sample page.';
+      'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.';
 
   @override
   String get chromeAutofill => 'Chrome autofill';
@@ -257,7 +264,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chromeUnavailable =>
-      'Chrome access is unavailable. Save your changes and restart AuthPass.';
+      'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.';
 
   @override
   String get chromeBack => 'Back to AuthPass';

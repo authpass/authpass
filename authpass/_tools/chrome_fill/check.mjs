@@ -368,6 +368,22 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     'form.elements[0].value === "personal@example.com" && form.elements[1].value === "demo-personal"'));
   console.log('Kept the original form through unrelated live updates');
 
+  // Use the exact script-free page deployed by the web release. Keep this
+  // run on loopback with the synthetic database's approved sample origin.
+  await page('Page.navigate', { url: origin + '/autofill-test.html' });
+  await until('review page', () => site('location.pathname === "/autofill-test.html" && ' +
+    'document.readyState === "complete" && document.forms.length === 1'));
+  assert(await site('!document.scripts.length && !document.querySelector("input[name]") && ' +
+    'document.querySelector("meta[http-equiv]").content.includes("form-action \'none\'")'));
+  await worker(toolbar);
+  await until('review chooser', () => screen() === 'prompt');
+  driver.write('personal@example.com\n');
+  await until('review fill', () => site('document.forms[0].elements[0].value === "personal@example.com" && ' +
+    'document.forms[0].elements[1].value === "demo-personal"'));
+  assert(await site('document.querySelector("button[type=reset]").click(); ' +
+    '[...document.querySelectorAll("input")].every(input => !input.value)'));
+  console.log('Verified the script-free reviewer page and Clear fields');
+
   await begin('/', `document.body.insertAdjacentHTML('beforeend',
     '<form><input type="email" autocomplete="email"></form>' +
     '<form><input autocomplete="username"><input type="password" autocomplete="new-password"></form>' +
