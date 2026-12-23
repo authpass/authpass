@@ -485,6 +485,24 @@ void main() {
       expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'Epsilon']);
     });
 
+    test('a rename to a new name moves the field to the end', () {
+      draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
+      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+      expect(draft.commit(), isTrue);
+      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+      expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+    });
+
+    test('a case-only rename keeps its spelling and moves on commit', () {
+      draft.renameKey(KdbxKey('Beta'), KdbxKey('BETA'));
+      // Staged, the field still sits in place under its new spelling;
+      // committing renames in the entry, which appends it at the end.
+      expect(draftKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
+      expect(draft.commit(), isTrue);
+      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BETA']);
+      expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'BETA']);
+    });
+
     test('an external value refresh keeps the field in place', () {
       entry.setString(KdbxKey('Beta'), PlainValue('refreshed'));
       final refreshed = draft.refresh(hasPendingEdit: (_) => false);

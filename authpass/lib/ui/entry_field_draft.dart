@@ -26,12 +26,13 @@ class EntryFieldDraft {
   /// place, a deletion drops it, and only a field which is new (or renamed
   /// to a new name) appears among the staged changes at the end.
   Iterable<KdbxKey> get keys sync* {
+    final stagedKeys = _changes.keys.toSet();
     for (final key in _original.keys) {
       if (!_changes.containsKey(key)) {
         yield key;
       } else if (_changes[key] != null) {
         // Keep the staged spelling, which differs in a case-only rename.
-        yield _changes.keys.toSet().lookup(key) ?? key;
+        yield stagedKeys.lookup(key) ?? key;
       }
     }
     for (final change in _changes.entries) {
