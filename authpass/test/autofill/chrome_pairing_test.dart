@@ -455,7 +455,7 @@ void main() {
   );
 
   test(
-    'other HTTPS sites require explicit session access and exact ports',
+    'other HTTPS sites are on by default, can be turned off, exact ports',
     () async {
       final profile = await pair(Database.personal);
       var serial = 0;
@@ -471,6 +471,8 @@ void main() {
             allowSite: demo.allowsSite,
           );
       const site = 'https://accounts.example.com:8443';
+      expect(demo.otherSites, isTrue);
+      demo.setOtherSites(false);
       expect(await authorize(site, id: 0), isNull);
       demo.setOtherSites(true);
       expect(await authorize(site, id: 0), isNull);
@@ -501,9 +503,46 @@ void main() {
       expect(demo.allows(profile, entry), isFalse);
       demo.pending = null;
       await demo.forget();
-      expect(demo.allowsSite(site), isFalse);
+      // Disconnecting removes the saved choice, so the default returns.
+      expect(demo.otherSites, isTrue);
+      expect(demo.allowsSite(site), isTrue);
     },
   );
+
+  test(
+    'turning other sites off survives a restart, old grants default on',
+    () async {
+      await pair(Database.personal);
+      await demo.changeOtherSites(false);
+      expect(demo.otherSites, isFalse);
+      expect(stored?['otherSites'], 'false');
+      demo.dispose();
+      demo = Demo('again', origin, files, configured: true);
+      await demo.restore();
+      expect(demo.profile, isNotNull);
+      expect(demo.otherSites, isFalse);
+      expect(demo.allowsSite('https://accounts.example.com'), isFalse);
+      await demo.forget();
+      stored = {
+        'app': 'session',
+        'scope': 'personal',
+        'files': files.identity({Database.personal}),
+        'configured': 'true',
+        'frequency': 'recent',
+      };
+      await demo.restore();
+      expect(demo.profile, isNotNull);
+      expect(demo.otherSites, isTrue);
+    },
+  );
+
+  test('a failed save for other sites blocks access until reset', () async {
+    await pair(Database.personal);
+    writable = false;
+    await demo.changeOtherSites(false);
+    expect(demo.storageError, isTrue);
+    expect(demo.locked, isTrue);
+  });
 
   test('accepts only signed, scoped requests once per nonce', () async {
     final profile = await pair(Database.personal);

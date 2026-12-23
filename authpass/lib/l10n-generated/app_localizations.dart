@@ -496,16 +496,16 @@ abstract class AppLocalizations {
   /// **'Closed database · {id}'**
   String chromeClosed(String id);
 
-  /// Session-only opt-in for the paired Chrome profile
+  /// Saved site access for the paired Chrome profile
   ///
   /// In en, this message translates to:
-  /// **'Allow other HTTPS sites until AuthPass quits'**
+  /// **'Allow other HTTPS sites'**
   String get chromeOtherSites;
 
-  /// Explains on-demand access on other sites in the private beta
+  /// Explains default access on other HTTPS sites and how to limit it
   ///
   /// In en, this message translates to:
-  /// **'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.'**
+  /// **'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to fill only on the sample page. Disconnecting Chrome restores the default.'**
   String get chromeOtherSitesInfo;
 
   /// Error when updating the local Chrome native host

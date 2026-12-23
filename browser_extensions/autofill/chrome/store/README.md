@@ -75,7 +75,7 @@ command-line tools or real passwords.
    Choose **Pair Chrome**, then **Compare codes** in extension options.
    If both codes match, select just the test database and approve with
    device authentication.
-4. Turn on **Allow other HTTPS sites until AuthPass quits**. Navigate
+4. Other HTTPS sites are allowed by default in AuthPass. Navigate
    directly to the test page above. The extension's **Open sample sign-in**
    link is for the local kit below. Click AuthPass in the Chrome toolbar,
    verify `https://web.authpass.app` and choose the test entry. Check that
