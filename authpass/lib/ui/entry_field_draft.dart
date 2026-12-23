@@ -7,10 +7,16 @@ import 'package:kdbx/kdbx.dart';
 /// An explicit null in [_changes] stages a deletion.
 class EntryFieldDraft {
   EntryFieldDraft(this._entry, {this.onChanged})
-    : _original = Map.fromEntries(_entry.stringEntries);
+    : _original = Map.fromEntries(_entry.stringEntries),
+      _order = _entry.stringEntries.map((e) => e.key).toList();
 
   final KdbxEntry _entry;
   final Map<KdbxKey, StringValue?> _original;
+
+  /// Display and storage order of all fields. [_original] and [_changes]
+  /// hold the values; this list alone decides where a field sits, so a
+  /// manual reorder only has to move keys here.
+  final List<KdbxKey> _order;
   final VoidCallback? onChanged;
   final _changes = <KdbxKey, StringValue?>{};
 
@@ -22,24 +28,45 @@ class EntryFieldDraft {
   StringValue? getString(KdbxKey key) =>
       _changes.containsKey(key) ? _changes[key] : _original[key];
 
-  /// Fields in their original order: a value edit keeps its field in
-  /// place, a deletion drops it, and only a field which is new (or renamed
-  /// to a new name) appears among the staged changes at the end.
+  /// Fields in [_order]: a value edit keeps its field in place, a
+  /// deletion drops it, and a new field appends at the end.
   Iterable<KdbxKey> get keys sync* {
     final stagedKeys = _changes.keys.toSet();
-    for (final key in _original.keys) {
-      if (!_changes.containsKey(key)) {
-        yield key;
-      } else if (_changes[key] != null) {
+    for (final key in _order) {
+      if (_isPresent(key)) {
         // Keep the staged spelling, which differs in a case-only rename.
         yield stagedKeys.lookup(key) ?? key;
       }
     }
-    for (final change in _changes.entries) {
-      if (change.value != null && !_original.containsKey(change.key)) {
-        yield change.key;
-      }
+  }
+
+  /// Whether [key] currently shows a field: not deleted, and either
+  /// committed or staged with a value (its value itself may be null).
+  bool _isPresent(KdbxKey key) => _changes.containsKey(key)
+      ? _changes[key] != null
+      : _original.containsKey(key);
+
+  /// Move [key] one step in [direction] (-1 or 1) among the fields for
+  /// which [canMove] holds, leaving the others (the common fields) at
+  /// their positions. Returns whether the field actually moved.
+  bool moveKey(
+    KdbxKey key,
+    int direction, {
+    required bool Function(KdbxKey) canMove,
+  }) {
+    final movable = _order.where(canMove).toList();
+    final index = movable.indexOf(key);
+    final target = index + direction;
+    if (index < 0 || target < 0 || target >= movable.length) {
+      return false;
     }
+    final other = movable[target];
+    final keyPosition = _order.indexOf(key);
+    final otherPosition = _order.indexOf(other);
+    _order[keyPosition] = other;
+    _order[otherPosition] = key;
+    onChanged?.call();
+    return true;
   }
 
   /// Store [value] as the committed value of [key] in [_original].
@@ -62,6 +89,9 @@ class EntryFieldDraft {
 
   void setString(KdbxKey key, StringValue? value) {
     _changes[key] = value;
+    if (value != null && !_order.contains(key)) {
+      _order.add(key);
+    }
     onChanged?.call();
   }
 
@@ -73,6 +103,11 @@ class EntryFieldDraft {
     _changes[from] = null;
     // KdbxKey ignores case. Reinsert to retain the new spelling.
     _changes.remove(to);
+    // The renamed field keeps the old field's position.
+    final position = _order.indexOf(from);
+    if (position >= 0) {
+      _order[position] = to;
+    }
     setString(to, value);
   }
 
@@ -116,6 +151,17 @@ class EntryFieldDraft {
         liveKey ?? key,
         liveKey == null ? null : _entry.getString(liveKey),
       );
+      if (liveKey == null) {
+        _order.remove(key);
+      } else {
+        final position = _order.indexOf(liveKey);
+        if (position < 0) {
+          _order.add(liveKey);
+        } else {
+          // Keep the position, update a changed spelling in place.
+          _order[position] = liveKey;
+        }
+      }
       refreshed.add(key);
     }
     return refreshed;
@@ -148,7 +194,40 @@ class EntryFieldDraft {
       _entry.setString(change.key, change.value);
       _setOriginal(change.key, change.value);
     }
+    _applyOrderToEntry(keys.toList());
     _changes.clear();
     return true;
+  }
+
+  /// Write [_order] into the entry, whose string sequence is what the
+  /// KDBX file stores. Without a manual move or a rename this matches the
+  /// entry already and does nothing.
+  void _applyOrderToEntry(List<KdbxKey> ordered) {
+    final current = _entry.stringEntries.map((e) => e.key).toList();
+    final full = [
+      ...ordered,
+      ...current.where((key) => !ordered.contains(key)),
+    ];
+    var isCurrentOrder = full.length == current.length;
+    for (var i = 0; isCurrentOrder && i < full.length; i++) {
+      isCurrentOrder = full[i].key == current[i].key;
+    }
+    if (isCurrentOrder) {
+      return;
+    }
+    final values = Map<KdbxKey, StringValue?>.fromEntries(_entry.stringEntries);
+    for (final key in current) {
+      _entry.removeString(key);
+    }
+    for (final key in full) {
+      _entry.setString(key, values[key]);
+    }
+    // The stored order is now the draft's order.
+    _order
+      ..clear()
+      ..addAll(full);
+    _original
+      ..clear()
+      ..addAll(Map.fromEntries(_entry.stringEntries));
   }
 }
