@@ -9,6 +9,8 @@ release notes. Untagged entries go everywhere.
 * [android, ios, macos, linux, windows] Turn off Share usage statistics in Preferences. Usage reports exclude vault contents, filenames and error messages.
 * [android, ios] When usage statistics are enabled, AuthPass counts AutoFill outcomes without recording which apps or websites you use.
 * [web] Remove analytics from the web vault.
+* Open the vault even when the device cannot save its password for Quick Unlock.
+* [android] Quick Unlock works on more devices whose secure hardware (StrongBox) fails to create a key.
 * Fix scrollbar dragging: the thumb can be dragged to scroll again, not only followed the mouse wheel. [#553](https://github.com/authpass/authpass/issues/553)
 
 ## 1.9.14
