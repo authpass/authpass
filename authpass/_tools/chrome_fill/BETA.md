@@ -1,5 +1,29 @@
 # Try AuthPass for Chrome
 
+## Windows desktop beta
+
+Download the [latest Windows installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
+or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip).
+Use Windows 11 x64 with Windows Hello, machine-installed Chrome Stable
+and a separate test user. The installer is unsigned. If you choose the ZIP,
+extract the whole folder before opening AuthPass and keep it in place.
+
+These downloads include the Chrome helper. You’ll need the beta extension
+separately. Create a test database with a made-up login, then open
+**Preferences → Chrome autofill → Register helper**. Choose **Pair Chrome**
+in AuthPass and **Compare codes** in the extension options. If the codes
+match, select only the test database and approve with Windows Hello.
+Enable **Allow other HTTPS sites until AuthPass quits**, visit the matching
+test site you control and click AuthPass in the Chrome toolbar. Check the
+site in AuthPass before choosing the login. Leave the form unsubmitted.
+
+The links change with each build. Check the [installer version](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe.txt)
+or [portable version](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip.txt)
+and record the build you tested. Chrome support starts with **1.10.0 build 2499**.
+Disconnect Chrome and remove the registration before switching copies.
+
+## Local test kit
+
 Use the supplied synthetic databases and the local sample page. Keep
 personal passwords out of this private beta. You need Chrome Stable, Node
 22 or later and OpenSSL on your PATH. Extract the whole kit to a writable

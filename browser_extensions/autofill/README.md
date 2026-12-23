@@ -7,7 +7,11 @@ tests and [store materials](chrome/store/README.md). Add sibling browser
 directories when another target exists. Put a different extension alongside
 `autofill/`. The [desktop integration](../../authpass/lib/browser)
 ships in both Mac exports and in the Windows installer and portable ZIP.
-Connecting a Chrome profile remains optional. See the
+Connecting a Chrome profile remains optional. Test with the
+[Windows beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
+or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip)
+and follow the [Windows beta guide](../../authpass/_tools/chrome_fill/BETA.md#windows-desktop-beta).
+For other options see the
 [desktop releases and test kits](../../authpass/_tools/chrome_fill/README.md).
 
 ## Build a Chrome upload
