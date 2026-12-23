@@ -933,8 +933,13 @@ class _EntryDetailsState extends State<EntryDetails> {
               ),
               const SizedBox(height: 32),
               ..._fieldKeys!
-                  .map(
-                    (f) => EntryField(
+                  .map((f) {
+                    final customKeys = _fieldKeys!
+                        .where((e) => e.item3 == null)
+                        .map((e) => e.item2)
+                        .toList();
+                    final position = customKeys.indexOf(f.item2);
+                    return EntryField(
                       fieldType: commonFields.isTotp(f.item2)
                           ? FieldType.otp
                           : FieldType.string,
@@ -946,8 +951,22 @@ class _EntryDetailsState extends State<EntryDetails> {
                       hasUnsavedEdit: (field) =>
                           _fieldStateFor(field)?._unsavedEdit != null,
                       onValuesMoved: _rebuildFields,
-                    ),
-                  )
+                      onMove: f.item3 != null
+                          ? null
+                          : (direction) {
+                              if (widget.fields.moveKey(
+                                f.item2,
+                                direction,
+                                canMove: (key) => !commonFields.isCommon(key),
+                              )) {
+                                setState(() => _initFields(commonFields));
+                              }
+                            },
+                      canMoveUp: position > 0,
+                      canMoveDown:
+                          position >= 0 && position < customKeys.length - 1,
+                    );
+                  })
                   .expand((el) => [el, const SizedBox(height: 8)]),
               // Its fields are gone from the draft once it was removed here.
               if (vm.passkey case final passkey?
@@ -1491,6 +1510,9 @@ class EntryField extends StatefulWidget {
     required this.onValuesMoved,
     this.hasUnsavedEdit,
     this.pendingEdits,
+    this.onMove,
+    this.canMoveUp = false,
+    this.canMoveDown = false,
   });
 
   final FieldType fieldType;
@@ -1514,6 +1536,13 @@ class EntryField extends StatefulWidget {
   /// it a new state).
   final Map<KdbxKey, String>? pendingEdits;
 
+  /// Move this field one step in the given direction (-1 or 1) among the
+  /// custom fields. Null for common fields, which keep their fixed places.
+  final ValueChanged<int>? onMove;
+
+  final bool canMoveUp;
+  final bool canMoveDown;
+
   @override
   _EntryFieldState createState() =>
       // ignore: no_logic_in_create_state
@@ -1529,6 +1558,8 @@ enum EntryAction {
   show,
   passwordGenerator,
   generateEmail,
+  moveUp,
+  moveDown,
 }
 
 abstract class FieldDelegate {
@@ -1878,6 +1909,12 @@ class _EntryFieldState extends State<EntryField>
           });
         }
         break;
+      case EntryAction.moveUp:
+        widget.onMove?.call(-1);
+        break;
+      case EntryAction.moveDown:
+        widget.onMove?.call(1);
+        break;
       case EntryAction.delete:
         _pendingText = null;
         widget.entry.removeString(widget.fieldKey);
@@ -1931,6 +1968,26 @@ class _EntryFieldState extends State<EntryField>
           title: Text(loc.fieldRename),
         ),
       ),
+      ...?widget.onMove == null
+          ? null
+          : [
+              PopupMenuItem(
+                value: EntryAction.moveUp,
+                enabled: widget.canMoveUp,
+                child: ListTile(
+                  leading: const Icon(Icons.arrow_upward),
+                  title: Text(loc.fieldMoveUp),
+                ),
+              ),
+              PopupMenuItem(
+                value: EntryAction.moveDown,
+                enabled: widget.canMoveDown,
+                child: ListTile(
+                  leading: const Icon(Icons.arrow_downward),
+                  title: Text(loc.fieldMoveDown),
+                ),
+              ),
+            ],
       PopupMenuItem(
         value: EntryAction.passwordGenerator,
         child: ListTile(

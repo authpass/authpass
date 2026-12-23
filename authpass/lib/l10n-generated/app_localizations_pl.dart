@@ -2217,6 +2217,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get fieldRename => 'Zmień nazwę';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Wygeneruj hasło …';
 
   @override
