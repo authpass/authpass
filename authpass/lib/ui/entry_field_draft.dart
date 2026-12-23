@@ -22,17 +22,42 @@ class EntryFieldDraft {
   StringValue? getString(KdbxKey key) =>
       _changes.containsKey(key) ? _changes[key] : _original[key];
 
+  /// Fields in their original order: a value edit keeps its field in
+  /// place, a deletion drops it, and only a field which is new (or renamed
+  /// to a new name) appears among the staged changes at the end.
   Iterable<KdbxKey> get keys sync* {
+    final stagedKeys = _changes.keys.toSet();
     for (final key in _original.keys) {
       if (!_changes.containsKey(key)) {
         yield key;
+      } else if (_changes[key] != null) {
+        // Keep the staged spelling, which differs in a case-only rename.
+        yield stagedKeys.lookup(key) ?? key;
       }
     }
     for (final change in _changes.entries) {
-      if (change.value != null) {
+      if (change.value != null && !_original.containsKey(change.key)) {
         yield change.key;
       }
     }
+  }
+
+  /// Store [value] as the committed value of [key] in [_original].
+  ///
+  /// Assigning under an unchanged name keeps the field's position, as
+  /// `KdbxEntry.setString` does in the entry. A changed spelling has to
+  /// be reinserted (and so moves to the end), because a map assignment
+  /// under an equal key would retain the old spelling.
+  void _setOriginal(KdbxKey key, StringValue? value) {
+    if (value == null) {
+      _original.remove(key);
+      return;
+    }
+    final existing = _original.keys.toSet().lookup(key);
+    if (existing != null && existing.key != key.key) {
+      _original.remove(existing);
+    }
+    _original[key] = value;
   }
 
   void setString(KdbxKey key, StringValue? value) {
@@ -86,11 +111,11 @@ class EntryFieldDraft {
       if (_changes.containsKey(key) || hasPendingEdit(key)) {
         continue;
       }
-      _original.remove(key);
       final liveKey = liveKeys.lookup(key);
-      if (liveKey != null) {
-        _original[liveKey] = _entry.getString(liveKey);
-      }
+      _setOriginal(
+        liveKey ?? key,
+        liveKey == null ? null : _entry.getString(liveKey),
+      );
       refreshed.add(key);
     }
     return refreshed;
@@ -121,10 +146,7 @@ class EntryFieldDraft {
         }
       }
       _entry.setString(change.key, change.value);
-      _original.remove(change.key);
-      if (change.value != null) {
-        _original[change.key] = change.value;
-      }
+      _setOriginal(change.key, change.value);
     }
     _changes.clear();
     return true;
