@@ -76,6 +76,75 @@ struct ChromeHost {
         }
     }
 
+    private static let bookmarkKey = "chromeHostFolderBookmark"
+
+    // Save the folder the person confirmed so later updates and removal
+    // reuse that grant instead of showing the picker again.
+    private static func saveBookmark(for folder: URL) {
+        guard let data = try? folder.bookmarkData(
+            options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        else { return }
+        UserDefaults.standard.set(data, forKey: bookmarkKey)
+    }
+
+    private static func savedFolder(for destination: Destination) -> URL? {
+        guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
+        var stale = false
+        guard let folder = try? URL(
+                resolvingBookmarkData: data, options: .withSecurityScope,
+                relativeTo: nil, bookmarkDataIsStale: &stale),
+              !stale,
+              folder.startAccessingSecurityScopedResource(),
+              folder.path == destination.folder.path else { return nil }
+        return folder
+    }
+
+    private static func manifestState(in folder: URL, bundle: URL) -> String {
+        let target = folder.appendingPathComponent(Self.name + ".json")
+        guard FileManager.default.fileExists(atPath: target.path) else { return "missing" }
+        guard let host = try? ChromeHost(bundle: bundle),
+              let previous = try? JSONSerialization.jsonObject(with: Data(contentsOf: target))
+                as? [String: Any],
+              previous["name"] as? String == Self.name,
+              previous["allowed_origins"] as? [String] == [host.origin],
+              previous["type"] as? String == "stdio",
+              previous["path"] as? String == host.helper.path else { return "stale" }
+        return "installed"
+    }
+
+    static func status(bundle: URL) -> String {
+        #if AUTHPASS_CHROME_RELEASE
+        guard let home = accountHome() else { return "missing" }
+        let destination = Destination.chrome(home: home)
+        guard let folder = savedFolder(for: destination) else { return "missing" }
+        defer { folder.stopAccessingSecurityScopedResource() }
+        return manifestState(in: folder, bundle: bundle)
+        #else
+        let destination = Destination.demo(beside: bundle.deletingLastPathComponent())
+        return manifestState(in: destination.folder, bundle: bundle)
+        #endif
+    }
+
+    // Reuse the confirmed folder when possible. A nil result means the
+    // caller should fall back to the one-time picker.
+    static func registerSilently(remove: Bool) -> String? {
+        let bundle = Bundle.main.bundleURL
+        #if AUTHPASS_CHROME_RELEASE
+        guard let home = accountHome() else { return nil }
+        let destination = Destination.chrome(home: home)
+        #else
+        let destination = Destination.demo(beside: bundle.deletingLastPathComponent())
+        #endif
+        guard let folder = savedFolder(for: destination) else { return nil }
+        defer { folder.stopAccessingSecurityScopedResource() }
+        do {
+            try ChromeHost(bundle: bundle).register(in: folder, destination: destination, remove: remove)
+            return remove ? "removed" : "installed"
+        } catch {
+            return nil
+        }
+    }
+
     // The sandbox redirects NSHomeDirectory to the app container. Use the
     // account's actual home to constrain the picker, never to grant access.
     private static func accountHome() -> URL? {
@@ -95,8 +164,8 @@ struct ChromeHost {
         guard let home = accountHome() else { return "failed" }
         let destination = Destination.chrome(home: home)
         let message = remove
-            ? "Select Google Chrome’s NativeMessagingHosts folder to remove the helper for all profiles of this Mac user. Disconnect Chrome in AuthPass to revoke pairing."
-            : "Select or create NativeMessagingHosts inside Library/Application Support/Google/Chrome. This registers the helper for all profiles of this Mac user. Only a paired profile can request logins."
+            ? "Chrome’s helper file lives in this folder. It is already open here — click Remove registration to delete it for all Chrome profiles of this Mac user. Disconnect Chrome in AuthPass to revoke pairing."
+            : "Chrome needs a small file in this folder so it can talk to AuthPass. The right folder is already open here — click Register helper to continue. This is a one-time step for all Chrome profiles of this Mac user, and only a paired profile can request logins."
 #else
         var destination = Destination.demo(beside: bundle.deletingLastPathComponent())
         var message = "Select the test profile’s NativeMessagingHosts folder."
@@ -131,6 +200,7 @@ struct ChromeHost {
         guard panel.runModal() == .OK, let folder = panel.url else { return "cancelled" }
         do {
             try ChromeHost(bundle: bundle).register(in: folder, destination: destination, remove: remove)
+            saveBookmark(for: folder)
             return remove ? "removed" : "installed"
         } catch {
             return "failed"

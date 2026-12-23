@@ -68,11 +68,15 @@
   "@chromeChoose": {
     "description": "Chrome autofill setup in AuthPass preferences for choose"
   },
+  "chromeRegisterFirst": "Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.",
+  "@chromeRegisterFirst": {
+    "description": "Explains the one-time helper registration before pairing Chrome"
+  },
   "chromeHelloUnavailable": "Windows Hello is unavailable. Set it up and restart AuthPass to pair.",
   "@chromeHelloUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for hello unavailable"
   },
-  "chromeTouchUnavailable": "Set up Touch ID or Apple Watch and restart AuthPass to pair.",
+  "chromeTouchUnavailable": "Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.",
   "@chromeTouchUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for touch unavailable"
   },
@@ -296,13 +300,13 @@
       }
     }
   },
-  "chromeOtherSites": "Allow other HTTPS sites until AuthPass quits",
+  "chromeOtherSites": "Allow other HTTPS sites",
   "@chromeOtherSites": {
-    "description": "Session-only opt-in for the paired Chrome profile"
+    "description": "Saved site access for the paired Chrome profile"
   },
-  "chromeOtherSitesInfo": "Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.",
+  "chromeOtherSitesInfo": "On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to fill only on the sample page. Disconnecting Chrome restores the default.",
   "@chromeOtherSitesInfo": {
-    "description": "Explains on-demand access on other sites in the private beta"
+    "description": "Explains default access on other HTTPS sites and how to limit it"
   },
   "chromeRegistrationFailed": "Could not register the helper. Check the installation and remove any previous registration from its original app.",
   "@chromeRegistrationFailed": {

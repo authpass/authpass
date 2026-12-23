@@ -46,6 +46,8 @@ class WindowsChannel extends MethodChannel {
         return registerHost(2) == 1 ? 'installed' : 'failed';
       case 'removeHost':
         return registerHost(1) == 1 ? 'removed' : 'failed';
+      case 'hostStatus':
+        return 'installed';
       case 'configured':
         return simulated || await hello(0) == 1;
       case 'restore':

@@ -15,6 +15,10 @@ selection. Access starts locked after an app restart. Disconnect before
 removing registration or switching installations.
 
 - Windows x64 requires machine-installed Chrome Stable and Windows Hello.
+  Use the [latest beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
+  or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip).
+  See the [Windows beta guide](BETA.md#windows-desktop-beta) for build numbers
+  and setup with a test database.
   [Release staging](../windows/create_release.sh) compiles the helper with
   MSVC and writes its manifest beside AuthPass. The installer removes
   the current user's registration only if it still points at this install.

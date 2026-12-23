@@ -238,6 +238,12 @@ abstract class AppLocalizations {
   /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.'**
   String get chromeChoose;
 
+  /// Explains the one-time helper registration before pairing Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.'**
+  String get chromeRegisterFirst;
+
   /// Chrome autofill setup in AuthPass preferences for hello unavailable
   ///
   /// In en, this message translates to:
@@ -247,7 +253,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for touch unavailable
   ///
   /// In en, this message translates to:
-  /// **'Set up Touch ID or Apple Watch and restart AuthPass to pair.'**
+  /// **'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.'**
   String get chromeTouchUnavailable;
 
   /// Chrome autofill setup in AuthPass preferences for open first
@@ -496,16 +502,16 @@ abstract class AppLocalizations {
   /// **'Closed database · {id}'**
   String chromeClosed(String id);
 
-  /// Session-only opt-in for the paired Chrome profile
+  /// Saved site access for the paired Chrome profile
   ///
   /// In en, this message translates to:
-  /// **'Allow other HTTPS sites until AuthPass quits'**
+  /// **'Allow other HTTPS sites'**
   String get chromeOtherSites;
 
-  /// Explains on-demand access on other sites in the private beta
+  /// Explains default access on other HTTPS sites and how to limit it
   ///
   /// In en, this message translates to:
-  /// **'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.'**
+  /// **'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to fill only on the sample page. Disconnecting Chrome restores the default.'**
   String get chromeOtherSitesInfo;
 
   /// Error when updating the local Chrome native host
