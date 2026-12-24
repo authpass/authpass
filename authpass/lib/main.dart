@@ -235,6 +235,24 @@ class KdbxBlocDelegateHandler extends KdbxBlocDelegate {
       ),
     );
   }
+
+  @override
+  void passwordChangeConfirmed(FileSource fileSource) {
+    final context = navigatorKey.currentContext;
+    if (context == null) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context).changeMasterPasswordConfirmed(
+            fileSource.displayName,
+          ),
+        ),
+        duration: const Duration(seconds: 10),
+      ),
+    );
+  }
 }
 
 /// If the current platform is desktop, override the default platform to

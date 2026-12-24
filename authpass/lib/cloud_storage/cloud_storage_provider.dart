@@ -237,6 +237,11 @@ abstract class CloudStorageProvider {
   Future<FileContent> loadFile(Map<String, String?> fileInfo) =>
       loadEntity(CloudStorageEntity.fromSimpleFileInfo(fileInfo));
 
+  /// Whether [saveFile] with [previousMetadata] fails with a conflict if the
+  /// file was changed in the meantime. Otherwise it would replace that file.
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>
+      previousMetadata != null;
+
   /// Saves the given bytes into the file source.
   /// [previousMetadata] will contain the metadata returned from the last [load] call.
   /// Can return a new metadata object for the next call.

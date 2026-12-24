@@ -2262,6 +2262,11 @@ class AppLocalizationsIt extends AppLocalizations {
       'Password principale salvata con successo.';
 
   @override
+  String changeMasterPasswordConfirmed(String fileName) {
+    return 'The earlier change of the master password for $fileName was saved after all. Use the new password from now on.';
+  }
+
+  @override
   String get changeMasterPasswordScreenTitle => 'Cambia Password Principale';
 
   @override
