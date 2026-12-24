@@ -97,6 +97,13 @@ void main() {
     expect(matchingUrl(matcher, entry), 'accounts.example.com:8443');
     entry.setString(KdbxKey('KP2A_URL2'), PlainValue('login.example.com:8443'));
     expect(matchingUrl(matcher, entry), 'login.example.com:8443');
+    // There is nothing to fill without a password.
+    for (final empty in [PlainValue(''), ProtectedValue.fromString('')]) {
+      entry.setString(KdbxKeyCommon.PASSWORD, empty);
+      expect(searchableEntries(root), isEmpty);
+    }
+    entry.setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('demo'));
+    expect(searchableEntries(root), [entry]);
     entry.setString(
       KdbxKeyCommon.USER_NAME,
       ProtectedValue.fromString('hidden'),

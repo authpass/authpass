@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/utils/extension_methods.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
@@ -135,7 +136,7 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
     // literal KeePass field reference or assume a field exists.
     final field = entry.getString(KdbxKeyCommon.USER_NAME);
     final username = field is PlainValue ? field.getText() : null;
-    if (entry.getString(KdbxKeyCommon.PASSWORD) != null &&
+    if (!entry.getString(KdbxKeyCommon.PASSWORD).isNullOrEmpty() &&
         username != null &&
         isFillable(username)) {
       yield entry;

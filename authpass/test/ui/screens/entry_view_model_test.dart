@@ -55,6 +55,43 @@ void main() {
       );
       when(kdbxBloc.fileForKdbxFile(any)).thenReturn(fakeKdbxOpenedFile);
     });
+
+    for (final (value, shown) in [
+      (ProtectedValue.fromString(''), AppLocalizationsEn().noUsername),
+      (PlainValue(''), AppLocalizationsEn().noUsername),
+      (ProtectedValue.fromString('hidden'), '**********'),
+      (PlainValue('someone'), 'someone'),
+    ]) {
+      testWidgets('the list shows $shown for a ${value.runtimeType}', (
+        tester,
+      ) async {
+        entry.setString(KdbxKeyCommon.USER_NAME, value);
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              Provider<Env>.value(value: await TestUtil.createEnv()),
+              Provider.value(
+                value: AppData((b) => b..fetchWebsiteIcons = false),
+              ),
+              Provider.value(value: CommonFields(AppLocalizationsEn())),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: PasswordEntryTile(
+                  vm: EntryViewModel(entry, kdbxBloc),
+                  isSelected: false,
+                  filterQuery: null,
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(find.text(shown), findsOneWidget);
+      });
+    }
+
     String? website(String value) {
       entry.setString(EntryViewModel.websiteKey, PlainValue(value));
       final vm = EntryViewModel(entry, kdbxBloc);

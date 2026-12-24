@@ -359,7 +359,7 @@ class _DigestBuilder {
     ];
   }
 
-  /// An empty protected field is read as an empty field.
+  /// It does not matter whether an empty value is protected.
   @NonNls
   static bool _isDefault(XmlAttribute attribute) =>
       attribute.value.toLowerCase() == 'false' ||

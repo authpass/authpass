@@ -3236,7 +3236,7 @@ abstract class AppLocalizations {
   /// **'That field name is already in use. Choose another name.'**
   String get entryFieldNameInUse;
 
-  /// Shown when a regular entry field is renamed to a name used for TOTP data.
+  /// Shown when a regular entry field is added with, or renamed to, a name used for TOTP data.
   ///
   /// In en, this message translates to:
   /// **'That name is reserved for one-time passwords. Choose another name.'**
