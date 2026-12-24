@@ -172,17 +172,13 @@
   "@chromeFinishing": {
     "description": "Chrome account chooser after a site requests a login for finishing"
   },
-  "chromeNoLogins": "No matching logins in the selected databases.",
+  "chromeNoLogins": "No login is saved for this website. You can still choose another one.",
   "@chromeNoLogins": {
-    "description": "Chrome account chooser after a site requests a login for no logins"
+    "description": "Chrome account chooser: shown above the list of all logins when none is saved for the website"
   },
   "chromeSearch": "Search all logins",
   "@chromeSearch": {
-    "description": "Chrome account chooser: button and field label to search the databases this browser may use"
-  },
-  "chromeSearchHint": "Title, username or website",
-  "@chromeSearchHint": {
-    "description": "Chrome account chooser: help below the search field"
+    "description": "Chrome account chooser: last item below the logins saved for the website. Lists all logins this browser may use and starts a search."
   },
   "chromeNewLogin": "New login",
   "@chromeNewLogin": {
@@ -307,15 +303,6 @@
   "chromeFillPassword": "Fill password in Chrome?",
   "@chromeFillPassword": {
     "description": "Chrome account chooser after a site requests a login for fill password"
-  },
-  "chromeOtherLogins": "Other logins on {domain}",
-  "@chromeOtherLogins": {
-    "description": "Chrome account chooser after a site requests a login for other logins",
-    "placeholders": {
-      "domain": {
-        "type": "String"
-      }
-    }
   },
   "chromeConfirmRelated": "Use {username} saved for {site} here?",
   "@chromeConfirmRelated": {

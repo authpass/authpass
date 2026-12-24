@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,12 +13,12 @@ import 'package:path/path.dart' as p;
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
-import 'chooser.dart';
 import 'frame.dart';
 import 'group.dart';
 import 'open_files.dart';
 import 'pairing.dart';
 import 'presence.dart';
+import 'request_screen.dart';
 import 'sample_files.dart';
 import 'settings.dart';
 import 'setup.dart';
@@ -95,12 +96,14 @@ Future<void> _serve(
     debugShowCheckedModeBanner: false,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+    theme: ThemeData(
+      colorSchemeSeed: AuthPassTheme.primaryColor,
+      useMaterial3: true,
+    ),
     home: ListenableBuilder(
       listenable: demo,
       builder: (context, _) {
         final loc = AppLocalizations.of(context);
-        final request = demo.pending;
         return Scaffold(
           appBar: AppBar(
             title: Text(
@@ -125,9 +128,7 @@ Future<void> _serve(
               ],
             ],
           ),
-          body: request == null || demo.locked
-              ? Setup(demo)
-              : Chooser(demo, request),
+          body: Setup(demo),
         );
       },
     ),
@@ -136,7 +137,12 @@ Future<void> _serve(
 
   if (smoke) {
     unawaited(
-      startDriver(demo, closeSample: closeSample, reopenSample: reopenSample),
+      startDriver(
+        demo,
+        showSettings: () => visible.value = true,
+        closeSample: closeSample,
+        reopenSample: reopenSample,
+      ),
     );
     stdout.writeln('ready'); // NON-NLS
   }
@@ -161,6 +167,7 @@ Future<void> handle(
   var pairing = false;
   var delivered = false;
   var waiting = false;
+  var asked = false;
   Request? active;
   KdbxEntry? remember;
   StreamSubscription<List<int>>? subscription;
@@ -287,7 +294,7 @@ Future<void> handle(
       final site =
           (jsonDecode(body) as Map<String, dynamic>)['origin'] as String;
       if (demo.locked) {
-        waiting = true;
+        waiting = asked = true;
         final unlocked = demo.requestUnlock(site);
         if (_headed) {
           await demoChannel.invokeMethod<void>('activate');
@@ -308,13 +315,9 @@ Future<void> handle(
         site,
         step,
         profile.candidates(demo.databases),
-        labels: {
-          for (final db in demo.databases.entries) ...{
-            db.value: demo.label(db.key),
-          },
-        },
       );
       active = request;
+      asked = true;
       demo.pending = request;
       if (_headed) {
         await demoChannel.invokeMethod<void>('activate');
@@ -381,16 +384,23 @@ Future<void> handle(
     if (waiting && demo.requestedUnlock) {
       demo.lock();
     }
-    if (waiting || (active != null && demo.pending == active)) {
+    final ended = waiting || (active != null && demo.pending == active);
+    if (ended) {
       demo.pending = null;
+    }
+    // Also after disconnecting, which already ended the request.
+    final shown = asked && visible.restore();
+    if (ended) {
       if (smoke) {
         // Retire the last chooser's controls before the next request can
         // reuse their test keys, even when the window is about to hide.
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
-      if (_headed && demo.profile == profile && !demo.storageError) {
-        await visible.dismissIfShown();
+      // On Mac, dismiss hides the entire application. A withdrawal or timeout
+      // must not interrupt someone who switched back to open their vault.
+      if (shown && _headed && demo.profile == profile && !demo.storageError) {
+        await demoChannel.invokeMethod<void>('dismiss');
       }
     }
     // Start saving before another request can reserve the session. The fill

@@ -160,13 +160,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chromeFinishing => 'Waiting for AuthPass to finish…';
 
   @override
-  String get chromeNoLogins => 'No matching logins in the selected databases.';
+  String get chromeNoLogins =>
+      'No login is saved for this website. You can still choose another one.';
 
   @override
   String get chromeSearch => 'Search all logins';
-
-  @override
-  String get chromeSearchHint => 'Title, username or website';
 
   @override
   String get chromeNewLogin => 'New login';
@@ -258,11 +256,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chromeFillPassword => 'Fill password in Chrome?';
-
-  @override
-  String chromeOtherLogins(String domain) {
-    return 'Other logins on $domain';
-  }
 
   @override
   String chromeConfirmRelated(String username, String site) {

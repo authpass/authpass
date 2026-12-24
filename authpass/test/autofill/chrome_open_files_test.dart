@@ -4,12 +4,12 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass/browser/main.dart'
-    show ChromeWorkspace, PreviewVisibility;
+import 'package:authpass/browser/main.dart' show ChromeWorkspace;
 import 'package:authpass/browser/open_files.dart';
 import 'package:authpass/browser/pairing.dart';
 import 'package:authpass/browser/pictures.dart';
 import 'package:authpass/browser/presence.dart';
+import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/browser/setup.dart';
@@ -410,28 +410,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Vault'), findsOneWidget);
   });
-
-  test(
-    'withdrawal leaves AuthPass visible after returning to a vault',
-    () async {
-      final visible = PreviewVisibility(true);
-      addTearDown(visible.dispose);
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      final calls = <String>[];
-      messenger.setMockMethodCallHandler(demoChannel, (call) async {
-        calls.add(call.method);
-        return null;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
-      visible.toggle();
-      await visible.dismissIfShown();
-      expect(calls, isEmpty);
-      visible.toggle();
-      await visible.dismissIfShown();
-      expect(calls, ['dismiss']);
-    },
-  );
 
   test('live access rejects saved password-only demo grants', () async {
     final bloc = _Bloc();

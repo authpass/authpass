@@ -1,19 +1,25 @@
 import 'dart:async';
 
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
+// Match the Material and theme of the app this opens in.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'pairing.dart';
 import 'sample_files.dart';
 import 'smoke.dart';
 
-enum _Page { matches, search, create }
-
-/// Lets a person pick the login for one request from Chrome.
+/// Lets a person pick the login for one request from Chrome, in the same list
+/// they use in AuthPass.
 ///
 /// The page only supplies the origin. Queries and labels never leave this
 /// window, and nothing on the page can preselect or confirm a login.
@@ -28,18 +34,16 @@ class Chooser extends StatefulWidget {
 }
 
 class _ChooserState extends State<Chooser> {
-  static const _maxResults = 20;
-
-  late final _matched = _request.entries.any((e) => _quality(e) != null);
-  late final _home = _matched ? _Page.matches : _Page.search;
-  late _Page _page = _home;
+  late final _picker = EntryPicker(_request.entries, matches: _matches());
+  // The list starts over when it gets another one.
+  late final _files = widget.demo.databases.values.toList(growable: false);
+  bool _creating = false;
   KdbxEntry? _confirming;
   bool _remember = false;
   bool _saving = false;
   // Showing that a save failed moves the form down the list. Without a key it
   // would start over there and lose what was typed or generated.
   final _form = GlobalKey();
-  final _query = TextEditingController();
 
   Request get _request => widget.request;
   late final _matcher = HumanAutofillMatcher(frameOrigin: _request.origin);
@@ -47,12 +51,31 @@ class _ChooserState extends State<Chooser> {
   @override
   void initState() {
     super.initState();
-    _query.addListener(() => setState(() {}));
+    KeyboardHandler.searchInstead = _focusSearch;
+    _focusSearch();
+  }
+
+  void _focusSearch() {
+    // Wait for the list to be there, or to come back.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _picker.searchFocus.requestFocus();
+      }
+    });
   }
 
   @override
   void dispose() {
-    _query.dispose();
+    // The next request can already be open.
+    if (KeyboardHandler.searchInstead == _focusSearch) {
+      KeyboardHandler.searchInstead = null;
+    }
+    _picker.dispose();
+    // Something else in AuthPass can close this screen, such as locking all
+    // files. Nobody can answer any more then. Listeners must not run now.
+    final demo = widget.demo;
+    final request = _request;
+    scheduleMicrotask(() => demo.cancel(request));
     super.dispose();
   }
 
@@ -61,19 +84,37 @@ class _ChooserState extends State<Chooser> {
     return url == null ? null : _matcher.matchUrl(url);
   }
 
-  void _select(KdbxEntry entry) => setState(() {
-    if (_quality(entry) == CredentialMatchQuality.host) {
-      _request.choose(entry);
-    } else {
-      _remember = false;
-      _confirming = entry;
+  /// This exact website first, then others of the same domain.
+  List<KdbxEntry> _matches() {
+    final exact = <KdbxEntry>[];
+    final related = <KdbxEntry>[];
+    for (final entry in _request.entries) {
+      switch (_quality(entry)) {
+        case CredentialMatchQuality.host:
+          exact.add(entry);
+        case null:
+          break;
+        default:
+          related.add(entry);
+      }
     }
-  });
+    return [...exact, ...related];
+  }
 
-  void _show(_Page page) => setState(() {
-    _confirming = null;
-    _page = page;
-  });
+  void _select(KdbxEntry entry, EntrySelectionType type) {
+    // Searching and the arrow keys only highlight.
+    if (type != EntrySelectionType.activeOpen) {
+      return;
+    }
+    setState(() {
+      if (_quality(entry) == CredentialMatchQuality.host) {
+        _request.choose(entry);
+      } else {
+        _remember = false;
+        _confirming = entry;
+      }
+    });
+  }
 
   String _site(KdbxEntry entry) {
     final url = matchingUrl(_matcher, entry);
@@ -82,120 +123,14 @@ class _ChooserState extends State<Chooser> {
         AppLocalizations.of(context).chromeNoWebsite;
   }
 
-  Widget _row(KdbxEntry entry, {bool titled = false}) {
-    final name = entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!;
-    final title = titled ? plainTitle(entry) : null;
-    return ListTile(
-      key: smokeKey(name),
-      leading: const Icon(Icons.person_outline),
-      title: Text(title ?? name),
-      subtitle: Text(
-        [
-          if (title != null) ...[name],
-          _site(entry),
-          ?_request.labels[entry.file],
-        ].join(' · '), // NON-NLS
-      ),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => _select(entry),
-    );
-  }
-
-  List<Widget> _matches(AppLocalizations loc) {
-    final exact = <KdbxEntry>[];
-    final other = <KdbxEntry>[];
-    for (final entry in _request.entries) {
-      switch (_quality(entry)) {
-        case CredentialMatchQuality.host:
-          exact.add(entry);
-        case null:
-          break;
-        default:
-          other.add(entry);
-      }
-    }
-    return [
-      for (final entry in exact) ...[
-        _row(entry),
-      ],
-      if (other.isNotEmpty) ...[
-        const Divider(),
-        Text(loc.chromeOtherLogins(_matcher.registrableDomain!)),
-        for (final entry in other) ...[
-          _row(entry),
-        ],
-      ],
-      const Divider(),
-      TextButton.icon(
-        key: smokeKey('search'), // NON-NLS
-        onPressed: () => _show(_Page.search),
-        icon: const Icon(Icons.search),
-        label: Text(loc.chromeSearch),
-      ),
-      ..._newLogin(loc),
-    ];
-  }
-
-  List<Widget> _newLogin(AppLocalizations loc) => [
-    if (widget.demo.writable.isNotEmpty) ...[
-      TextButton.icon(
-        key: smokeKey('create'), // NON-NLS
-        onPressed: () => _show(_Page.create),
-        icon: const Icon(Icons.add),
-        label: Text(loc.chromeNewLogin),
-      ),
-    ],
-  ];
-
-  List<Widget> _search(AppLocalizations loc) {
-    final terms = _query.text.toLowerCase().split(RegExp(r'\s+'))
-      ..removeWhere((term) => term.isEmpty);
-    final found = [
-      if (terms.isNotEmpty) ...[
-        for (final entry in _request.entries) ...[
-          if (matchesSearch(entry, terms)) ...[
-            entry,
-          ],
-        ],
-      ],
-    ];
-    return [
-      if (!_matched) ...[
-        Text(loc.chromeNoLogins),
-        const SizedBox(height: 12),
-      ],
-      TextField(
-        key: smokeKey('query'), // NON-NLS
-        controller: _query,
-        autofocus: true,
-        autocorrect: false,
-        enableSuggestions: false,
-        decoration: InputDecoration(
-          prefixIcon: const Icon(Icons.search),
-          labelText: loc.chromeSearch,
-          helperText: loc.chromeSearchHint,
-          border: const OutlineInputBorder(),
-        ),
-      ),
-      const SizedBox(height: 8),
-      for (final entry in found.take(_maxResults)) ...[
-        _row(entry, titled: true),
-      ],
-      if (terms.isNotEmpty && found.isEmpty) ...[
-        Text(loc.autofillSearchEmpty),
-      ],
-      if (found.length > _maxResults) ...[
-        Text(loc.autofillSearchRefine),
-      ],
-      ..._newLogin(loc),
-      if (_matched) ...[
-        _back(loc),
-      ],
-    ];
-  }
-
   Widget _back(AppLocalizations loc) => TextButton(
-    onPressed: () => _show(_confirming == null ? _home : _page),
+    onPressed: () {
+      setState(() {
+        _confirming = null;
+        _creating = false;
+      });
+      _focusSearch();
+    },
     child: Text(loc.chromeBackToLogins),
   );
 
@@ -265,66 +200,163 @@ class _ChooserState extends State<Chooser> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
+  /// What to show instead of the list, if anything.
+  List<Widget>? _page(AppLocalizations loc) {
+    if (_request.choice.isCompleted) {
+      return [Text(loc.chromeFinishing)];
+    }
+    if (_confirming case final entry?) {
+      return _confirm(loc, entry);
+    }
+    if (_creating) {
+      return [
+        NewLogin(
+          widget.demo.writable,
+          key: _form,
+          label: widget.demo.label,
+          onSave: _saving ? null : _create,
+        ),
+        if (!_saving) ...[
+          _back(loc),
+        ],
+      ];
+    }
+    return null;
+  }
+
+  /// Which website asks. Stays above the list, whatever is on it.
+  Widget _bar(AppLocalizations loc, {required bool listing}) {
+    final theme = Theme.of(context);
     final question = switch (_request.step) {
       'both' => loc.chromeFillBoth, // NON-NLS
       'username' => loc.chromeFillUser, // NON-NLS
       'password' => loc.chromeFillPassword, // NON-NLS
       _ => throw StateError(_request.step),
     };
-    final confirming = _confirming;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text(
-              question,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            SelectableText(_request.origin),
-            const SizedBox(height: 16),
-            if (widget.demo.saveFailed) ...[
-              Text(
-                loc.chromeSaveFailed,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (_request.choice.isCompleted) ...[
-              Text(loc.chromeFinishing),
-            ] else if (confirming != null) ...[
-              ..._confirm(loc, confirming),
-            ] else if (_page == _Page.create) ...[
-              NewLogin(
-                widget.demo.writable,
-                key: _form,
-                label: widget.demo.label,
-                onSave: _saving ? null : _create,
-              ),
-              if (!_saving) ...[
-                _back(loc),
-              ],
-            ] else if (_page == _Page.search) ...[
-              ..._search(loc),
-            ] else ...[
-              ..._matches(loc),
-            ],
-            TextButton(
-              key: smokeKey('cancel'), // NON-NLS
-              // Cancelling could no longer stop the login from being saved.
-              onPressed: _saving ? null : () => widget.demo.cancel(_request),
-              child: Text(loc.cancel),
-            ),
-          ],
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(question, style: theme.textTheme.titleMedium),
+        SelectableText(
+          _request.origin,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (listing && _picker.matches.isEmpty) ...[
+          const SizedBox(height: 4),
+          Text(loc.chromeNoLogins),
+        ],
+        if (widget.demo.saveFailed) ...[
+          const SizedBox(height: 4),
+          Text(
+            loc.chromeSaveFailed,
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
+        ],
+      ],
+    );
+    final buttons = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 8,
+      children: [
+        if (listing && widget.demo.writable.isNotEmpty) ...[
+          TextButton.icon(
+            onPressed: () => setState(() => _creating = true),
+            icon: const Icon(Icons.add),
+            label: Text(loc.chromeNewLogin),
+          ),
+        ],
+        TextButton(
+          key: smokeKey('cancel'), // NON-NLS
+          // Cancelling could no longer stop the login from being saved.
+          onPressed: _saving ? null : () => widget.demo.cancel(_request),
+          child: Text(loc.cancel),
+        ),
+      ],
+    );
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: LayoutBuilder(
+          builder: (_, constraints) => constraints.maxWidth < 560
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [details, buttons],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: details),
+                    const SizedBox(width: 16),
+                    buttons,
+                  ],
+                ),
         ),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.demo,
+    builder: (context, _) {
+      // Closing a file ends the request. Never build its logins again.
+      if (widget.demo.locked || widget.demo.pending != _request) {
+        return const Scaffold();
+      }
+      final loc = AppLocalizations.of(context);
+      final page = _page(loc);
+      return Scaffold(
+        body: Column(
+          children: [
+            SafeArea(bottom: false, child: _bar(loc, listing: page == null)),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Going back returns to the same search.
+                  Offstage(
+                    offstage: page != null,
+                    child: ExcludeFocus(
+                      excluding: page != null,
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeTop: true,
+                        child: KeyboardHandler(
+                          systemWideShortcuts: false,
+                          child: PasswordListContent(
+                            appData: context.watch<AppData>(),
+                            kdbxBloc: context.watch<KdbxBloc>(),
+                            openedKdbxFiles: _files,
+                            isAutofillSelector: false,
+                            picker: _picker,
+                            onEntrySelected: _select,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (page != null) ...[
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: ListView(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.all(20),
+                          children: page,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 /// Asks for a login to save for the requesting site. [onSave] is null while

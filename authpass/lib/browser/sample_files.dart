@@ -188,23 +188,6 @@ String? siteLabel(String url) {
 Iterable<String> savedSites(KdbxEntry entry) =>
     entry.unprotectedAutofillUrls.map(siteLabel).nonNulls.toSet();
 
-String? plainTitle(KdbxEntry entry) {
-  final field = entry.getString(KdbxKeyCommon.TITLE);
-  final title = field is PlainValue ? field.getText()?.trim() ?? '' : '';
-  return isFillable(title) ? title : null;
-}
-
-/// Whether the visible parts of [entry] contain every one of [terms], which
-/// are lower case. Never looks at protected fields or notes.
-bool matchesSearch(KdbxEntry entry, List<String> terms) {
-  final text = [
-    ?plainTitle(entry),
-    ?entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
-    ...savedSites(entry),
-  ].join('\n').toLowerCase(); // NON-NLS
-  return terms.every(text.contains);
-}
-
 // Show the URL that actually matched, including KP2A_URL-only logins.
 // Never display a protected field or a URL's query string in the chooser.
 String? matchingUrl(HumanAutofillMatcher matcher, KdbxEntry entry) {

@@ -1,17 +1,42 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/chooser.dart';
 import 'package:authpass/browser/frame.dart';
-import 'package:authpass/browser/main.dart'
-    show DemoConnection, PreviewVisibility, handle;
+import 'package:authpass/browser/main.dart' show DemoConnection, handle;
 import 'package:authpass/browser/pairing.dart';
 import 'package:authpass/browser/presence.dart';
+import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
+import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/screens/password_list.dart';
+// Keep the test host on the same Material library as AuthPassApp.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
-import 'package:material_ui/material_ui.dart';
+// Duplicates have the same ID, which only the library can assign.
+// ignore: implementation_imports
+import 'package:kdbx/src/kdbx_object.dart' show KdbxObjectInternal;
+import 'package:mockito/mockito.dart';
+import 'package:provider/provider.dart';
+
+import '../util/test_util.dart';
+import '../util/test_util.mocks.dart';
+
+// A request must not record anything, so nothing here is implemented.
+class _Analytics extends Fake implements Analytics {}
+
+class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {}
 
 /// One open database that saves in memory.
 class _Files implements ChromeFiles {
@@ -117,11 +142,20 @@ void main() {
   late KdbxEntry match;
   late KdbxEntry shop;
   late KdbxEntry bare;
+  late KdbxEntry related;
+  late PreviewVisibility visible;
+  late GlobalKey<NavigatorState> navigator;
+  late List<String> calls;
 
-  Future<Request> open(WidgetTester tester, {String site = origin}) async {
+  Future<Request> open(
+    WidgetTester tester, {
+    String site = origin,
+    void Function()? prepare,
+  }) async {
+    calls = [];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       demoChannel,
-      (call) async => switch (call.method) {
+      (call) async => switch ((calls..add(call.method)).last) {
         'restore' => {
           'scope': 'personal',
           'app': 'paired',
@@ -145,7 +179,16 @@ void main() {
       title: PlainValue('Corner shop'),
     );
     bare = add(file, 'bare', title: PlainValue('Router'));
+    related = add(
+      file,
+      'related@example.com',
+      url: 'https://www.example.com',
+      title: PlainValue('A related login'),
+    );
+    // Cannot be filled, so a request must never offer it.
+    add(file, '{REF:U@I:abc}', title: PlainValue('Reference'));
     add(file, 'hidden', title: ProtectedValue.fromString('Protected title'));
+    prepare?.call();
     await tester.runAsync(file.save);
     files = _Files(file);
     demo = Demo('run', 'https://pairing.example.com', files, configured: true);
@@ -156,18 +199,44 @@ void main() {
       'both',
       demo.profile!.candidates(demo.databases),
     );
-    demo.pending = request;
+    final source = FileSourceLocal(
+      FileSourceLocal.localFile('test.kdbx'),
+      uuid: 'source',
+    );
+    final opened = KdbxOpenedFile(
+      fileSource: source,
+      openedFile: OpenedFile.fromFileSource(source, 'Test'),
+      kdbxFile: file,
+      kdbxFileContent: FileContent(Uint8List(0)),
+    );
+    final bloc = MockKdbxBloc();
+    when(bloc.fileForKdbxFile(any)).thenReturn(opened);
+    when(bloc.openedFiles).thenReturn(OpenedKdbxFiles({source: opened}));
+    navigator = GlobalKey<NavigatorState>();
+    visible = PreviewVisibility(false);
+    addTearDown(visible.dispose);
+    showRequests(demo, navigator, visible);
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: ListenableBuilder(
-          listenable: demo,
-          builder: (_, _) => Scaffold(body: Chooser(demo, request)),
+      MultiProvider(
+        providers: [
+          Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
+          Provider<KdbxBloc>.value(value: bloc),
+          Provider.value(value: AppData((b) => b.fetchWebsiteIcons = false)),
+          ChangeNotifierProvider<AuthPassCloudBloc>.value(value: _Cloud()),
+          Provider<Analytics>.value(value: _Analytics()),
+          Provider.value(value: CommonFields(loc)),
+        ],
+        child: MaterialApp(
+          navigatorKey: navigator,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Text('Vault'),
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
+    demo.pending = request;
+    await tester.pumpAndSettle();
     addTearDown(() {
       demo.dispose();
       file.dispose();
@@ -181,8 +250,16 @@ void main() {
 
   Future<void> search(WidgetTester tester, String query) async {
     await tester.enterText(find.byType(TextField), query);
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
+
+  List<String?> rows(WidgetTester tester) => [
+    for (final tile in tester.widgetList<PasswordEntryTile>(
+      find.byType(PasswordEntryTile),
+    )) ...[
+      tile.vm.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+    ],
+  ];
 
   /// Lets a real save and the widgets take turns until [ready].
   Future<void> settle(WidgetTester tester, bool Function() ready) async {
@@ -198,8 +275,17 @@ void main() {
 
   testWidgets('a match fills directly and hides other logins', (tester) async {
     final request = await open(tester);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.text(origin), findsOneWidget);
+    expect(find.text(loc.chromeNoLogins), findsNothing);
+    // The exact host comes first, whatever the titles are.
+    expect(rows(tester), ['match@example.com', 'related@example.com']);
+    // Copying a password would go around the confirmation in AuthPass.
+    expect(find.byType(Dismissible), findsNothing);
+    // Neither moving through the list nor Enter picks a login.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(request.choice.isCompleted, isFalse);
     await tester.tap(find.text('match@example.com'));
     expect(await request.choice.future, same(match));
     expect(request.elsewhere, isNull);
@@ -207,20 +293,150 @@ void main() {
     expect(demo.allows(demo.profile!, shop), isFalse);
   });
 
-  testWidgets('search finds visible fields only', (tester) async {
+  testWidgets('without a match all allowed logins are listed', (tester) async {
     await open(tester, site: 'https://unknown.example.org');
     expect(find.text(loc.chromeNoLogins), findsOneWidget);
-    expect(find.byType(ListTile), findsNothing);
+    expect(rows(tester), hasLength(5));
+    expect(find.text('Reference'), findsNothing);
+    // Nothing leads away from the request.
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byType(PopupMenuButton<VoidCallback>), findsNothing);
+    expect(find.byIcon(Icons.menu), findsNothing);
     for (final query in ['CORNER', 'shop@', 'example.net', 'shop corner']) {
       await search(tester, query);
-      expect(find.text('Corner shop'), findsOneWidget, reason: query);
+      expect(rows(tester), ['shop@example.com'], reason: query);
     }
     expect(find.textContaining('secret'), findsNothing);
-    for (final query in ['token', 'private', 'user@', 'Protected', 'demo']) {
+    for (final query in ['demo', 'Reference']) {
       await search(tester, query);
-      expect(find.byType(ListTile), findsNothing, reason: query);
+      expect(rows(tester), isEmpty, reason: query);
       expect(find.text(loc.autofillSearchEmpty), findsOneWidget);
     }
+    await search(tester, '');
+    expect(rows(tester), hasLength(5));
+  });
+
+  testWidgets('a person can type at once, also after going back', (
+    tester,
+  ) async {
+    await open(tester);
+    bool typing() => tester
+        .widget<TextField>(find.byType(TextField))
+        .focusNode!
+        .hasPrimaryFocus;
+    expect(typing(), isTrue);
+    await tester.tap(find.text('A related login'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text(loc.chromeBackToLogins));
+    await tester.pumpAndSettle();
+    expect(typing(), isTrue);
+  });
+
+  testWidgets('copies of a login are all listed', (tester) async {
+    await open(
+      tester,
+      prepare: () => add(
+        file,
+        'copy@example.com',
+        url: origin,
+        title: PlainValue('Router'),
+      ).forceSetUuid(bare.uuid),
+    );
+    expect(rows(tester), contains('copy@example.com'));
+    await search(tester, 'router');
+    expect(rows(tester), unorderedEquals(['bare', 'copy@example.com']));
+  });
+
+  testWidgets('a person can look beyond the matches and return', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    await tester.tap(find.text(loc.chromeSearch));
+    await tester.pumpAndSettle();
+    expect(rows(tester), hasLength(5));
+    expect(find.text(loc.chromeSearch), findsNothing);
+    await search(tester, 'router');
+    expect(rows(tester), ['bare']);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(rows(tester), ['match@example.com', 'related@example.com']);
+    // Escape does the same.
+    await search(tester, 'router');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(rows(tester), ['match@example.com', 'related@example.com']);
+  });
+
+  testWidgets('a login of the same domain needs a confirmation', (
+    tester,
+  ) async {
+    final request = await open(tester);
+    await tester.tap(find.text('A related login'));
+    await tester.pumpAndSettle();
+    expect(request.choice.isCompleted, isFalse);
+    expect(
+      find.text(
+        loc.chromeConfirmRelated('related@example.com', 'www.example.com'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(loc.chromeOnce));
+    expect(await request.choice.future, same(related));
+    expect(request.elsewhere, isNull);
+  });
+
+  testWidgets('a request opens over the vault and gives it back', (
+    tester,
+  ) async {
+    final request = await open(tester);
+    expect(find.byType(Chooser), findsOneWidget);
+    expect(find.text('Vault'), findsNothing);
+    await tester.tap(find.text(loc.cancel));
+    expect(await request.choice.future, isNull);
+    demo.pending = null;
+    expect(visible.restore(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(Chooser), findsNothing);
+    expect(find.text('Vault'), findsOneWidget);
+    // Someone who had the Chrome settings open gets those back.
+    visible.value = true;
+    demo.pending = Request(origin, 'both', request.entries);
+    expect(visible.value, isFalse);
+    demo.pending = null;
+    expect(visible.restore(), isTrue);
+    expect(visible.value, isTrue);
+    // Someone who opened them during the request stays there.
+    visible.value = false;
+    demo.pending = Request(origin, 'both', request.entries);
+    visible.toggle();
+    demo.pending = null;
+    expect(visible.restore(), isFalse);
+    expect(visible.value, isTrue);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('closing the screen in another way cancels the request', (
+    tester,
+  ) async {
+    final request = await open(tester);
+    // As locking all files does.
+    unawaited(
+      navigator.currentState!.pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const Text('Locked')),
+        (_) => false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Locked'), findsOneWidget);
+    expect(request.cancelled, isTrue);
+    expect(await request.choice.future, isNull);
+    demo.pending = null;
+    // AuthPass must not hide while somebody is using it.
+    expect(visible.restore(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text('Locked'), findsOneWidget);
   });
 
   testWidgets('another site needs confirmation of both addresses', (
@@ -228,8 +444,6 @@ void main() {
   ) async {
     final request = await open(tester);
     final session = demo.profile!;
-    await tester.tap(find.text(loc.chromeSearch));
-    await tester.pump();
     await search(tester, 'corner');
     await tester.tap(find.text('Corner shop'));
     await tester.pump();
@@ -239,6 +453,8 @@ void main() {
     expect(find.text(origin), findsWidgets);
     await tester.tap(find.text(loc.chromeBackToLogins));
     await tester.pump();
+    // The search is still there.
+    expect(rows(tester), ['shop@example.com']);
     await search(tester, 'router');
     await tester.tap(find.text('Router'));
     await tester.pump();
@@ -264,7 +480,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text(loc.chromeBackToLogins));
     await tester.pump();
-    expect(find.text(loc.chromeSearchHint), findsOneWidget);
+    expect(rows(tester), hasLength(5));
     await tester.tap(find.text(loc.chromeNewLogin));
     await tester.pump();
     final save = find.widgetWithText(FilledButton, loc.chromeSaveFill);
@@ -382,6 +598,8 @@ void main() {
     // A refresh replaces contents in place, announces it and stays clean.
     file.markClean([]);
     await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(Chooser), findsNothing);
     expect(file.isDirty, isFalse);
     expect(request.cancelled, isTrue);
     expect(demo.locked, isTrue);
@@ -418,7 +636,7 @@ void main() {
           () {},
         ),
         demo,
-        PreviewVisibility(false),
+        visible,
       );
       await input.close();
       return answer;
@@ -440,6 +658,9 @@ void main() {
       demo.pending!.chooseElsewhere(bare, remember: true);
       await until(() => demo.writing);
       expect(demo.pending, isNull);
+      // Chrome is in front again before the save ends.
+      await until(() => calls.contains('dismiss'));
+      calls.clear();
       expect(await ask('status'), {'paired': true, 'locked': false});
       // The next step waits for the save instead of being dropped.
       final second = ask('both', site: origin);
@@ -450,9 +671,27 @@ void main() {
       await until(() => demo.pending != null);
       expect(demo.locked, isFalse);
       // The remembered website now matches without another confirmation.
+      // Someone who left for the Chrome settings keeps AuthPass open.
+      visible.toggle();
       demo.pending!.choose(bare);
       expect(await second, {'username': 'bare', 'password': 'demo'});
       expect(file.isDirty, isFalse);
+      expect(calls, isNot(contains('dismiss')));
+      expect(visible.value, isTrue);
+
+      // A locked session asks in the settings, then gives back the vault.
+      visible.value = false;
+      demo.lock();
+      final third = ask('both', site: origin);
+      await until(() => demo.requestedUnlock);
+      expect(visible.value, isTrue);
+      expect(await demo.unlock(), isTrue);
+      await until(() => demo.pending != null);
+      expect(visible.value, isFalse);
+      demo.pending!.choose(bare);
+      expect(await third, {'username': 'bare', 'password': 'demo'});
+      await until(() => calls.contains('dismiss'));
+      expect(visible.value, isFalse);
     });
   });
 

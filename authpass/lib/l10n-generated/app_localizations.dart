@@ -394,23 +394,17 @@ abstract class AppLocalizations {
   /// **'Waiting for AuthPass to finish…'**
   String get chromeFinishing;
 
-  /// Chrome account chooser after a site requests a login for no logins
+  /// Chrome account chooser: shown above the list of all logins when none is saved for the website
   ///
   /// In en, this message translates to:
-  /// **'No matching logins in the selected databases.'**
+  /// **'No login is saved for this website. You can still choose another one.'**
   String get chromeNoLogins;
 
-  /// Chrome account chooser: button and field label to search the databases this browser may use
+  /// Chrome account chooser: last item below the logins saved for the website. Lists all logins this browser may use and starts a search.
   ///
   /// In en, this message translates to:
   /// **'Search all logins'**
   String get chromeSearch;
-
-  /// Chrome account chooser: help below the search field
-  ///
-  /// In en, this message translates to:
-  /// **'Title, username or website'**
-  String get chromeSearchHint;
 
   /// Chrome account chooser: button to save a new login for the website
   ///
@@ -567,12 +561,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fill password in Chrome?'**
   String get chromeFillPassword;
-
-  /// Chrome account chooser after a site requests a login for other logins
-  ///
-  /// In en, this message translates to:
-  /// **'Other logins on {domain}'**
-  String chromeOtherLogins(String domain);
 
   /// Chrome account chooser after a site requests a login for confirm related
   ///

@@ -487,7 +487,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   for (const step of ['cancel', 'once']) {
     await begin('/');
     await prompt();
-    driver.write('search\nquery elsewhere\nelsewhere@example.com\nwait-for-confirmation\n');
+    driver.write('query elsewhere\nelsewhere@example.com\nwait-for-confirmation\n');
     await until('different site confirmation', () => screen() === 'confirm');
     await untouched();
     assert(await worker('Boolean(pending?.host && !pending.answered)'), 'Premature release');

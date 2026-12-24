@@ -166,12 +166,11 @@ class Profile {
 }
 
 class Request {
-  Request(this.origin, this.step, this.entries, {this.labels = const {}});
+  Request(this.origin, this.step, this.entries);
 
   final String origin;
   final String step;
   final List<KdbxEntry> entries;
-  final Map<KdbxFile, String> labels;
   final choice = Completer<KdbxEntry?>();
   bool _cancelled = false;
   bool get cancelled => _cancelled;

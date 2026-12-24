@@ -136,10 +136,12 @@ anything, start AuthPass or enable remote debugging.
    clearing the field brings it back. **AuthPass** in Chrome's
    Extensions menu still works. If the shortcut is taken, open
    `chrome://extensions/shortcuts` and assign a free key to AuthPass.
-4. In AuthPass, check the destination and choose a login. Personal offers
-   **personal**. Work offers **work** and **shared**. The latter requires
-   **Fill once** because it belongs to a different host. An unrelated login,
-   a deleted login and one in a search-disabled group should never appear.
+4. AuthPass shows the destination above its password list. Check it and
+   choose a login. Personal offers **personal**. Work offers **work** and
+   **shared**. The latter requires **Fill once** because it belongs to a
+   different host. An unrelated login only appears when you search or choose
+   **Search all logins**. A deleted login and one in a search-disabled group
+   should never appear.
 5. Check the filled fields. The extension never submits. The page blocks
    submissions as well. Reload to try another account, or follow the
    username-only and password-only links and make a fresh choice on each.
@@ -154,8 +156,9 @@ anything, start AuthPass or enable remote debugging.
    `node` command again. Leave AuthPass running. No new pairing is needed.
    Open the sample page and request a fill. AuthPass asks you to **Unlock**
    before showing any accounts. Cancel or navigate away to stop that request.
-7. Try **Disconnect Chrome** while the chooser is open. This cancels the
-   request and revokes access. To change the selection, go back to the
+7. While the chooser is open, press **⇧⌘Y** in AuthPass to switch to **Chrome
+   autofill** and try **Disconnect Chrome**. This cancels the request and
+   revokes access. To change the selection, go back to the
    pairing page in Chrome, reload it and start again from AuthPass.
 
 The [manifest key](../../../browser_extensions/autofill/chrome/manifest.json)
@@ -337,8 +340,11 @@ returning a login. The [human matcher](../../../autofill_shared/lib/human_autofi
 checks the URL and additional KP2A URLs. The chooser skips deleted entries,
 search-disabled groups, protected previews and field references.
 
-**Search all logins** covers the paired databases by title, username and
-website host. It never looks at protected fields, notes, paths or queries.
+The chooser is AuthPass's own [password list](../../lib/ui/screens/password_list.dart),
+limited to the logins of the paired databases that can be filled. It opens
+over whatever AuthPass has open and gives that back afterwards. Logins saved
+for the site come first. Without any, all are listed. Searching works as it
+does everywhere in AuthPass, and the request never fills in a search.
 A login saved for another registrable domain, or for none, needs its own
 confirmation showing both addresses. That approval covers one request.
 **Remember this website for this login** saves the origin after the fill, as
