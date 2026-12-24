@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -46,6 +47,24 @@ class WindowsChannel extends MethodChannel {
         return registerHost(2) == 1 ? 'installed' : 'failed';
       case 'removeHost':
         return registerHost(1) == 1 ? 'removed' : 'failed';
+      case 'hostStatus':
+        return switch (hostStatus()) {
+          1 => 'installed',
+          2 => 'stale',
+          3 => 'missing',
+          _ => 'blocked',
+        };
+      case 'openGuide':
+        // Test kits are not release builds and use their own Chrome profile.
+        if (!simulated && kReleaseMode) {
+          // The same Chrome that the helper accepts, see build_host.ps1.
+          await Process.start(
+            r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+            ['https://authpass.app/docs/chrome-autofill/'],
+            mode: ProcessStartMode.detached,
+          );
+        }
+        return null;
       case 'configured':
         return simulated || await hello(0) == 1;
       case 'restore':
@@ -103,6 +122,9 @@ class WindowsChannel extends MethodChannel {
         }
         return null;
       case 'dismiss':
+        if (!simulated) {
+          dismiss();
+        }
         return null;
     }
 

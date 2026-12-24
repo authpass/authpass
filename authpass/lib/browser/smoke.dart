@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/ui/screens/password_list.dart';
 import 'package:flutter/widgets.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+import 'chooser.dart';
 import 'pairing.dart';
 import 'presence.dart';
 
@@ -15,10 +18,44 @@ final _keys = <String, GlobalKey>{};
 Key? smokeKey(String name) =>
     smoke ? _keys.putIfAbsent(name, () => GlobalKey()) : null;
 
+/// Finds a widget of the open request. Its list is the one of AuthPass, which
+/// knows nothing about this driver.
+Element? _requested<T extends Widget>(bool Function(T widget) test) {
+  Element? found;
+  void visit(Element element, bool inside) {
+    if (found != null) {
+      return;
+    }
+    final widget = element.widget;
+    if (inside && widget is T && test(widget)) {
+      found = element;
+      return;
+    }
+    element.visitChildren(
+      (child) => visit(child, inside || widget is Chooser),
+    );
+  }
+
+  visit(WidgetsBinding.instance.rootElement!, false);
+  return found;
+}
+
+Element? _row(String username) => _requested<PasswordEntryTile>(
+  (tile) =>
+      tile.vm.entry.getString(KdbxKeyCommon.USER_NAME)?.getText() == username,
+);
+
+BuildContext? _context(String name) => switch (name) {
+  _ when name.contains('@') => _row(name), // NON-NLS
+  // The address of the website is selectable text, which never changes.
+  'query' => _requested<EditableText>((it) => it.onChanged != null), // NON-NLS
+  _ => _keys[name]?.currentContext,
+};
+
 Future<RenderBox> _rendered(String name) async {
   for (var attempt = 0; attempt < 100; attempt++) {
     await WidgetsBinding.instance.endOfFrame;
-    final box = _keys[name]?.currentContext?.findRenderObject();
+    final box = _context(name)?.findRenderObject();
     if (box is RenderBox && box.attached && box.hasSize && !box.size.isEmpty) {
       return box;
     }
@@ -30,6 +67,7 @@ Future<RenderBox> _rendered(String name) async {
 @NonNls
 Future<void> startDriver(
   Demo demo, {
+  required void Function() showSettings,
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
 }) async {
@@ -73,8 +111,8 @@ Future<void> startDriver(
     if (command == 'check-personal') {
       await _rendered('personal@example.com');
       if (demo.label(demo.databases.keys.single) != Database.personal.label ||
-          _keys['work@example.com']?.currentContext != null ||
-          _keys['shared@example.com']?.currentContext != null ||
+          _row('work@example.com') != null ||
+          _row('shared@example.com') != null ||
           demo.pending!.entries.length != 2) {
         exit(4);
       }
@@ -126,10 +164,23 @@ Future<void> startDriver(
       stdout.writeln('every');
       continue;
     }
+    if (command.startsWith('query ')) {
+      await _rendered('query');
+      final field = _context('query')!.widget as EditableText;
+      final query = command.substring(6);
+      field.controller.text = query;
+      field.onChanged!(query);
+      await WidgetsBinding.instance.endOfFrame;
+      continue;
+    }
     if (command == 'wait-for-confirmation') {
       await _rendered('once');
       stdout.writeln('confirm');
       continue;
+    }
+    if (command == 'lock' || command == 'disconnect') {
+      showSettings();
+      await WidgetsBinding.instance.endOfFrame;
     }
     final box = await _rendered(command);
     final center = box.localToGlobal(box.size.center(Offset.zero));

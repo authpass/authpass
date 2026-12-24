@@ -1,10 +1,9 @@
-# Privacy in AuthPass – KeePass Autofill (Beta)
+# Privacy in AuthPass – KeePass Autofill (BETA)
 
-This Chrome extension lets you try autofill with sample accounts on a
-local sign-in page. Use only the supplied sample accounts. On macOS and
-Windows the beta can offer logins from databases you open in AuthPass
-and explicitly approve for this Chrome profile. Other HTTPS sites require
-an additional opt-in in AuthPass that expires when you quit the app.
+This Chrome extension fills logins from the AuthPass desktop app for Mac
+and Windows. AuthPass offers logins only from databases you open there
+and approve for this Chrome profile. This is a beta, so start with a test
+database.
 
 ## What stays on your device
 
@@ -13,38 +12,65 @@ to the AuthPass desktop app. AuthPass remembers which databases
 you approved. The extension checks the connection when you open settings
 and when you request a login.
 
-Chrome provides navigation events so the extension can cancel a pending
-fill when the page changes. The extension checks the local sample page
-for empty sign-in fields automatically. You can also add individual HTTPS
-hosts in the extension options. Chrome stores these permissions in your
-profile. They cover all ports on that host. The extension offers the
-button only on its standard HTTPS port, without checking your accounts.
-Remove a host in the options to stop those offers. This setting is
-independent of pairing and stays in Chrome when you disconnect AuthPass.
-
 The toolbar button or shortcut lets the extension inspect the current
 HTTPS page for a login form, even if AuthPass will decline the request.
-The extension does not keep a record of the sites you visit.
+Chrome provides navigation events so the extension can cancel a pending
+fill when the page changes. The extension does not keep a record of the
+sites you visit.
+
+The extension has no access to any website when you install it. After
+pairing, it asks once whether to show a button in login fields on all
+websites. You can decline, change this later in the extension options, or
+add only individual HTTPS hosts there. Chrome asks for your permission
+each time.
+
+Where you allow it, the extension checks each HTTPS page for empty sign-in
+fields automatically. This check stays in the page. The extension sends
+nothing about it to AuthPass and does not check your accounts until you
+click the button. Chrome stores the permission in your profile. It covers
+all ports, but the extension offers the button only on the standard HTTPS
+port. Turn it off in the options to stop those offers. This setting is
+independent of pairing and stays in Chrome when you disconnect AuthPass.
 
 When you request a login, the extension sends the page’s origin
-and the types of fields to AuthPass. After you choose an account,
-the app returns only the requested login fields. The extension puts those
-details in the form. Like any filled fields, they are visible to the page
-and to anyone with access to it. The sample page blocks submissions.
+and the types of fields to AuthPass on the same computer. After you choose
+an account, the app returns only the requested login fields. The extension
+puts those details in the form. Like any filled fields, they are visible to
+the page and to anyone with access to it. The extension never submits the form.
+
+AuthPass allows requests from other HTTPS sites by default, once you pair
+Chrome. You still choose each login yourself. To stop filling on websites,
+turn off **Allow other HTTPS sites** in AuthPass. The app saves your choice
+and keeps it when you quit. Disconnecting Chrome restores the default.
+
+When you choose **Pair Chrome**, AuthPass opens a help page on
+authpass.app in Chrome. That site can check whether this extension is
+installed and open its pairing page. No other website can.
+
+In AuthPass you can also save a new login for the page, or remember its
+address for a login you already have. AuthPass does this only when you
+choose it. It saves the page’s origin, and for a new login the username and
+password you enter, in your own database. If you keep that database in cloud
+storage, they sync there with it.
 
 The extension does not keep a password database, send data to AuthPass
 servers, use analytics, or share or sell your information to third parties.
+
+## Limited use
+
+The use of information received from Google APIs will adhere to the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
+including the Limited Use requirements. The extension uses page and login
+information only to fill the login you choose, or to save it in your own
+database when you ask for that. Nobody at AuthPass can read it.
 
 ## Disconnect and remove
 
 Choose **Disconnect Chrome** in AuthPass to revoke access. This can
 leave unusable pairing keys in the Chrome profile. Choose **Remove registration**
-in AuthPass to remove the helper's registration. On Mac use the same
-profile folder. Registering with regular Google Chrome on Mac or
-Windows makes the helper available to all Chrome profiles for that
-computer user. Only the paired profile can request a login.
-Remove the extension in Chrome to clear its local storage.
-Close the sample page to discard the filled form.
+in AuthPass to remove the helper's registration. The helper is available
+to all Chrome profiles of that computer user. Only the paired profile can
+request a login. Remove the extension in Chrome to clear its local storage.
 
 For questions, use [AuthPass support](https://github.com/authpass/authpass/issues).
 Never post passwords, pairing codes or other private information.
