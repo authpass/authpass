@@ -345,7 +345,11 @@ int wmain(int argc, wchar_t** argv) {
   ULONG server;
   if (!GetNamedPipeServerProcessId(pipe, &server) ||
       !matches(server, sibling(L"authpass.exe")) || !browserPipes(input, output) ||
-      !empty(input) || !writeAll(pipe, frame, request)) return 1;
+      !empty(input)) return 1;
+  // Chrome is in front when someone asks for a login, so only a process it
+  // started may let AuthPass come forward. The server was verified above.
+  AllowSetForegroundWindow(server);
+  if (!writeAll(pipe, frame, request)) return 1;
   DWORD reply = readFrame(pipe, frame, 305000, input);
   return reply && empty(input) && browserPipes(input, output) &&
       writeAll(output, frame, reply) ? 0 : 1;

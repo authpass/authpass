@@ -122,6 +122,9 @@ class WindowsChannel extends MethodChannel {
         }
         return null;
       case 'dismiss':
+        if (!simulated) {
+          dismiss();
+        }
         return null;
     }
 
