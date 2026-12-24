@@ -268,7 +268,8 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   driver.write('disable-fixture\n');
   await until('site opt-out', () => screen() === 'disable-fixture');
   // AuthPass declines the next request without showing the chooser.
-  await worker(toolbar);
+  assert(await worker('chrome.tabs.query({active:true}).then(([tab]) => { start(tab); return Boolean(pending); })'),
+    'The request never started');
   await until('declined request', () => worker('!pending'));
   await untouched();
   assert.equal(screen(), 'disable-fixture');

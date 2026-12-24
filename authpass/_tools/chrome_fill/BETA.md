@@ -68,7 +68,8 @@ folder. Keep the app, launcher and extension together.
 
 The sample launcher uses its own profile. To connect regular Chrome instead,
 skip the launcher. Keep using test accounts. If you already paired the test
-profile, disconnect it in AuthPass before pairing a different profile.
+profile, choose **Disconnect Chrome** and then **Remove registration** in
+AuthPass first. Otherwise AuthPass keeps using the test profile's folder.
 
 1. Keep the extracted folder in a stable location. Open the beta app and a
    sample database. Load the `extension` folder in regular Chrome as in step 3.
@@ -81,8 +82,8 @@ profile, disconnect it in AuthPass before pairing a different profile.
    add a matching test entry in the paired sample file. Other HTTPS sites
    are allowed by default, so click AuthPass in the Chrome toolbar.
    The local sample page works only in the launcher's test profile.
-4. To undo, disconnect in AuthPass, choose **Remove registration → Google
-   Chrome**. AuthPass remembers the folder. Remove the extension in Chrome.
+4. To undo, disconnect in AuthPass and choose **Remove registration**.
+   AuthPass remembers the folder. Remove the extension in Chrome.
    Removing the helper alone leaves the pairing intact.
 
 ## Restart and update

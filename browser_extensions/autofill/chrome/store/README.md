@@ -21,8 +21,8 @@ Your KeePass files stay where they are. There’s no need to import them into Ch
 
 WHAT YOU NEED
 • The AuthPass desktop beta, version 1.10.0 or later.
-• Windows 11 with Windows Hello: https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe
-• Or an Apple Silicon Mac with macOS 15 or later, using the AuthPass beta in TestFlight.
+• Windows 11 with Windows Hello, and Chrome installed for all users (in C:\Program Files): https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe
+• Or an Apple Silicon Mac with macOS 15 or later. The Mac beta is in TestFlight, by invitation.
 
 This is a beta, so please start with a test database. Try it at https://web.authpass.app/autofill-test.html
 
@@ -120,7 +120,7 @@ Earlier builds block other HTTPS sites until a tester changes a setting.
 ```text
 The extension needs the AuthPass desktop app. No account is required.
 
-You need Windows 11 x64 with Google Chrome and Windows Hello (a PIN is enough).
+You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable version of Google Chrome installed for all users, so that chrome.exe is in C:\Program Files\Google\Chrome\Application. AuthPass refuses other copies of Chrome, and the extension then shows "AuthPass unavailable".
 
 1. Install https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2508.exe. This beta installer is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
 2. In AuthPass, create a new password database. Add an entry with website https://web.authpass.app/autofill-test.html, user name sam@example.invalid and any made-up password. Save, and keep the database open.
