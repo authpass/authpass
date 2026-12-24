@@ -6,6 +6,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/logging_utils.dart';
@@ -233,7 +234,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                         canAutofill &&
                         _file!.openedFile.autofillEnabledOrDefault,
                     onChanged: !canAutofill
-                        ? null
+                        ? (task == null ? (_) => _upgradeToKdbx4() : null)
                         : (enabled) async {
                             try {
                               _file = await _kdbxBloc.updateOpenedFile(
@@ -274,20 +275,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                           tooltip: loc.databaseKdbxUpgradeVersion(
                             KdbxVersion.V4,
                           ),
-                          onPressed: asyncTaskCallback((progress) async {
-                            _file!.kdbxFile.upgrade(KdbxVersion.V4.major);
-                            await _kdbxBloc.saveFile(_file!.kdbxFile);
-                            if (!context.mounted) {
-                              return;
-                            }
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  loc.databaseKdbxUpgradeSuccessful,
-                                ),
-                              ),
-                            );
-                          }),
+                          onPressed: task == null ? _upgradeToKdbx4 : null,
                         )
                       : null,
                 ),
@@ -372,6 +360,21 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         ),
       ),
     );
+  }
+
+  Future<void> _upgradeToKdbx4() async {
+    await offerKdbx4Upgrade(
+      context,
+      kdbxBloc: _kdbxBloc,
+      file: _file!.kdbxFile,
+      runWithProgress: (task, label) =>
+          asyncRunTask((progress) => task(), label: label),
+    );
+    if (mounted) {
+      setState(() {
+        _file = _kdbxBloc.fileForFileSource(widget.fileSource) ?? _file;
+      });
+    }
   }
 
   @NonNls
