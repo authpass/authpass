@@ -916,6 +916,42 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
   String timeoutMinutes(int count);
 
+  /// macOS preference which opens the System Settings page for password AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill in Safari and other apps'**
+  String get macAutofillTitle;
+
+  /// Shown below macAutofillTitle while macOS does not use AuthPass for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Click to turn it on. Needs Touch ID.'**
+  String get macAutofillOff;
+
+  /// Shown below macAutofillTitle while macOS uses AuthPass for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.'**
+  String get macAutofillOn;
+
+  /// macOS preference. Its values are 'Ask every time' (reuseDisabled), 30 seconds, 1 minute and 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for Touch ID again after'**
+  String get macAutofillReuseTitle;
+
+  /// Explains macAutofillReuseTitle in the dialog with its choices.
+  ///
+  /// In en, this message translates to:
+  /// **'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.'**
+  String get macAutofillReuseHelp;
+
+  /// Shown with macAutofillReuseHelp. Use the names macOS has for these settings in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'Safari may still ask for Touch ID itself. To change that, open System Settings › Touch ID & Password and look for “Use Touch ID for autofilling passwords”.'**
+  String get macAutofillSafariHelp;
+
   /// Android could not update a vault timeout preference.
   ///
   /// In en, this message translates to:

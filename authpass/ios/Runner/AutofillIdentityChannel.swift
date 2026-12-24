@@ -1,8 +1,15 @@
 import AuthenticationServices
-import Flutter
 import Foundation
 
-/// Publishes which credentials exist, so iOS can offer them.
+#if os(macOS)
+import FlutterMacOS
+#else
+import Flutter
+#endif
+
+/// Publishes which credentials exist, so iOS and macOS can offer them.
+///
+/// Also compiled into the macOS app, see macos/add_autofill_target.rb.
 ///
 /// The extension can answer "what matches this domain?" once it is asked — but
 /// on iOS 18 and later nothing asks unless the domain already appears in
@@ -33,8 +40,15 @@ enum AutofillIdentityChannel {
 
     channel.setMethodCallHandler { call, result in
       switch call.method {
+      #if os(macOS)
+      case "macAutofill":
+        result(macAutofill())
+      #else
       case "collectOutcomes":
         result(AutofillOutcomes.shared?.collect(enabled: call.arguments as? Bool == true) ?? [:])
+      #endif
+      case "openSettings":
+        openSettings(result: result)
       case "isSupported":
         result(isSupported())
       case "state":
@@ -54,8 +68,33 @@ enum AutofillIdentityChannel {
   /// `ASCredentialIdentityStore` exists from iOS 12, but this project targets
   /// the `ASCredentialRequest` era; anything older simply has no autofill.
   private static func isSupported() -> Bool {
-    if #available(iOS 17.0, *) { return true }
+    if #available(iOS 17.0, macOS 14.0, *) { return true }
     return false
+  }
+
+  #if os(macOS)
+  /// The app group this build shares with its extension, or nil if it has no
+  /// extension or this Mac is too old for it.
+  private static func macAutofill() -> [String: String]? {
+    guard isSupported(),
+      let plugIns = Bundle.main.builtInPlugInsURL,
+      let provider = Bundle(url: plugIns.appendingPathComponent("AuthPassAutofill.appex")),
+      let group = provider.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
+      let container = FileManager.default.containerURL(
+        forSecurityApplicationGroupIdentifier: group)
+    else { return nil }
+    return ["appGroup": group, "container": container.path]
+  }
+  #endif
+
+  private static func openSettings(result: @escaping FlutterResult) {
+    guard #available(iOS 17.0, macOS 14.0, *) else { return result(false) }
+    ASSettingsHelper.openCredentialProviderAppSettings { error in
+      if let error {
+        log("could not open settings: \(error.localizedDescription)")
+      }
+      result(false)
+    }
   }
 
   /// Whether the user has switched AuthPass on in Settings.
@@ -84,20 +123,13 @@ enum AutofillIdentityChannel {
   /// enforces that; the button is not reachable often enough to matter, and a
   /// refused prompt simply leaves the banner up.
   private static func requestEnable(result: @escaping FlutterResult) {
-    if #available(iOS 18.0, *) {
+    if #available(iOS 18.0, macOS 15.0, *) {
       ASSettingsHelper.requestToTurnOnCredentialProviderExtension { enabled in
         log("prompt closed, enabled: \(enabled)")
         result(enabled)
       }
-    } else if #available(iOS 17.0, *) {
-      ASSettingsHelper.openCredentialProviderAppSettings { error in
-        if let error {
-          log("could not open settings: \(error.localizedDescription)")
-        }
-        result(false)
-      }
     } else {
-      result(false)
+      openSettings(result: result)
     }
   }
 
@@ -114,12 +146,13 @@ enum AutofillIdentityChannel {
       return
     }
 
-    guard #available(iOS 17.0, *) else {
+    guard #available(iOS 17.0, macOS 14.0, *) else {
       result(false)
       return
     }
 
-    let identities: [ASPasswordCredentialIdentity] = raw.compactMap { entry in
+    // A mixed list: passkeys will be published together with the passwords.
+    let identities: [any ASCredentialIdentity] = raw.compactMap { entry in
       guard
         let serviceIdentifier = entry["serviceIdentifier"] as? String,
         let user = entry["user"] as? String,

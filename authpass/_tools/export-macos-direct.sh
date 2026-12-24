@@ -18,6 +18,12 @@ stage=$(mktemp -d "$(dirname "$archive")/direct.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 plutil -replace signingCertificate -string "$identity" -o "$stage/options.plist" \
   "$tools/../macos/ExportOptionsDeveloperId.plist"
+check=(--developer-id)
+if [[ -d "$archive/Products/Applications/AuthPass.app/Contents/PlugIns/AuthPassAutofill.appex" ]]; then
+  check+=(--autofill)
+  /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:design.codeux.authpass.autofill string 'AuthPass macOS AutoFill DeveloperID'" \
+    "$stage/options.plist"
+fi
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$output" \
   -exportOptionsPlist "$stage/options.plist"
-python3 "$tools/chrome_fill/check_release.py" "$output/AuthPass.app" --developer-id
+python3 "$tools/chrome_fill/check_release.py" "$output/AuthPass.app" "${check[@]}"
