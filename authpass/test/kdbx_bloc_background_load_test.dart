@@ -784,6 +784,9 @@ void main() {
       expect(await bloc.addAutofillLink(entry, link), isFalse);
       expect(entry.getString(alias), isNull);
       expect(source.written, same(original));
+      expect(entry.file.isDirty, isFalse);
+      source.rejectWrite = false;
+      expect(await bloc.addAutofillLink(entry, link), isTrue);
     });
 
     const site = 'https://shop.example.net';
@@ -805,6 +808,31 @@ void main() {
       expect(await bloc.addAutofillWebsite(entry, site), isTrue);
       expect(entry.getString(KdbxKeyCommon.URL)?.getText(), site);
       expect(entry.getString(alias), isNull);
+    });
+
+    test('a rejected website leaves the login as it was', () async {
+      final past = DateTime.utc(2020);
+      entry.setString(KdbxKeyCommon.URL, PlainValue(''));
+      await bloc.saveFile(entry.file);
+      entry.times.lastModificationTime.set(past);
+      final revisions = entry.history.length;
+      source.rejectWrite = true;
+      expect(await bloc.addAutofillWebsite(entry, site), isFalse);
+      expect(entry.getString(KdbxKeyCommon.URL)?.getText(), '');
+      expect(entry.file.isDirty, isFalse);
+      // Neither may win a merge against an edit from another device.
+      expect(entry.times.lastModificationTime.get(), past);
+      expect(entry.history, hasLength(revisions));
+    });
+
+    test('a rejected website keeps an edit made meanwhile', () async {
+      source.rejectWrite = true;
+      final adding = bloc.addAutofillWebsite(entry, site);
+      entry.setString(_title, PlainValue('User edit'));
+      expect(await adding, isFalse);
+      expect(entry.getString(alias), isNull);
+      expect(entry.getString(_title)?.getText(), 'User edit');
+      expect(entry.file.dirtyObjects, contains(entry));
     });
 
     Future<KdbxEntry?> create() => bloc.createAutofillLogin(
@@ -841,10 +869,40 @@ void main() {
       // Includes the settings, which no save button would offer to save.
       expect(entry.file.isDirty, isFalse);
       expect(source.written, same(original));
-      entry.setString(_title, PlainValue('User edit'));
       source.rejectWrite = false;
+      expect(await create(), isNotNull);
+      final saved = await _format.read(source.written!, _credentials);
+      expect(saved.body.rootGroup.getAllEntries(), hasLength(2));
+    });
+
+    test('a new login never submits another edit', () async {
+      final original = source.written;
+      entry.setString(_title, PlainValue('User edit'));
       expect(await create(), isNull);
       expect(source.written, same(original));
+    });
+
+    test('an analytics error cannot roll back a new login', () async {
+      bloc.dispose();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        analytics: _FakeAnalytics(throwFromTrackTiming: true),
+      );
+      final opened =
+          (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+      final created = await bloc.createAutofillLogin(
+        opened.kdbxFile,
+        origin: site,
+        username: 'new@example.net',
+        password: 'secret',
+      );
+      expect(created, isNotNull);
+      expect(opened.kdbxFile.isDirty, isFalse);
+      final saved = await _format.read(source.written!, _credentials);
+      expect(
+        saved.body.rootGroup.getAllEntries().map((e) => e.uuid),
+        contains(created!.uuid),
+      );
     });
   });
 

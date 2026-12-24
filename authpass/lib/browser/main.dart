@@ -393,15 +393,18 @@ Future<void> handle(
         await visible.dismissIfShown();
       }
     }
+    // Start saving before another request can reserve the session. The fill
+    // is done and Chrome is in front again, so a slow or failed save must not
+    // hold up either.
+    Future<void>? remembered;
+    if (remember case final entry?) {
+      remembered = demo.rememberSite(entry, active!.origin);
+    }
     if (reserved) {
       demo.releaseSession();
     }
     await subscription?.cancel();
     socket.close();
-    // The fill is done and Chrome is in front again. A slow or failed save
-    // must not hold up either.
-    if (remember case final entry?) {
-      await demo.rememberSite(entry, active!.origin);
-    }
+    await remembered;
   }
 }

@@ -345,8 +345,8 @@ the main URL if there is none and otherwise as the next free `KP2A_URL` alias.
 Both saves refuse a database with unsaved edits, an open editor or no write
 access, and never merge. While AuthPass saves, status requests are answered
 and fills wait. A failed save removes the change again. **New login** then
-stays open for another try. A website that could not be remembered can leave
-its login marked as changed, which locks Chrome access until it is saved.
+stays open for another try. The next request shows that a website could not
+be remembered.
 If Chrome disconnects or the request times out during a save, the login can
 still end up saved without being filled. The smoke build pins its databases,
 so it tests search but not saving.

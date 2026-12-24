@@ -34,6 +34,7 @@ import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/file.dart' show File;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
@@ -2228,16 +2229,57 @@ class KdbxBloc {
       }
     }
     final value = PlainValue(url);
+    final before = _entryData(entry);
+    final previous = entry.getString(key);
+    final history = entry.history.toList();
+    final modified = entry.times.lastModificationTime.get();
     entry.setString(key, value);
     if (await _saveAutofill(entry.file)) {
       return true;
     }
     // Do not leave a failed link active, or undo a subsequent user edit.
     if (identical(entry.getString(key), value)) {
-      entry.removeString(key);
+      entry.setString(key, previous);
+    }
+    if (entry.file.dirtyObjects.contains(entry) &&
+        !entry.isRemovedByMerge &&
+        listEquals(_entryData(entry), before)) {
+      // Nothing else changed, so there is nothing to save either. With its
+      // new time the entry would win a merge against a real edit made on
+      // another device.
+      entry.history
+        ..clear()
+        ..addAll(history);
+      entry.times.lastModificationTime.set(modified);
+      entry.file.markClean([entry]);
     }
     return false;
   }
+
+  @NonNls
+  static const _entryStructureNodes = {'String', 'Binary', 'Times', 'History'};
+
+  /// What a person can edit about [entry], and where it is. Leaves out the
+  /// times and history that every change updates by itself.
+  static List<Object?> _entryData(KdbxEntry entry) => [
+    entry.parent,
+    for (final field in entry.stringEntries) ...[
+      (field.key, field.value),
+    ],
+    for (final binary in entry.binaryEntries) ...[
+      (binary.key, binary.value),
+    ],
+    for (final custom in entry.customData.entries) ...[
+      (custom.key, custom.value),
+    ],
+    entry.times.expires.get(),
+    entry.times.expiryTime.get(),
+    for (final node in entry.node.childElements) ...[
+      if (!_entryStructureNodes.contains(node.name.local)) ...[
+        node.toXmlString(),
+      ],
+    ],
+  ];
 
   Future<FileContent> saveFile(
     KdbxFile file, {

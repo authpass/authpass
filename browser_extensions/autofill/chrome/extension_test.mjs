@@ -339,7 +339,7 @@ test('a page without a sign-in form opens the extension page', async () => {
   assert.match(profile.title, /No sign-in form/);
 });
 
-test('an unanswered request opens the extension page only if the pairing is lost', async () => {
+test('an unanswered request opens the extension page unless AuthPass confirms the pairing', async () => {
   const { unanswered, reserve, active, profile, tab } = await testWorker();
   profile.stored = {};
   profile.status = { paired: true, locked: false };

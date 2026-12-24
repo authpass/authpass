@@ -461,7 +461,12 @@ void main() {
       'login.example.com/?next=https://x.example&t=secret': 'login.example.com',
       'https://user:pw@login.example.com:8443/a': 'login.example.com:8443',
       'HTTP://login.example.com': 'login.example.com',
+      'https://münchen.example': 'münchen.example',
+      'http://nas_1': 'nas_1',
       'androidapp://com.example': null,
+      'token=abc&x=1': null,
+      'my secret note.': null,
+      'hunter2': null,
       '{REF:A@I:abc}': null,
     }.entries) {
       expect(siteLabel(url), label, reason: url);

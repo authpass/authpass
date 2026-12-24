@@ -17,6 +17,8 @@ Click AuthPass in the Chrome toolbar and choose a login in the desktop app. Auth
 
 Two accounts on the same site? Pick the right one each time. You can also keep work and personal logins separate by choosing which databases your paired Chrome profile can use.
 
+No match for the site? Search all your logins in AuthPass, or save a new one there and fill it right away.
+
 Your KeePass files stay where they are. There’s no need to import them into Chrome or sign up for another service.
 
 WHAT YOU NEED
@@ -86,10 +88,12 @@ The extension has no site access when installed. Users can add a single HTTPS ho
 | --- | --- |
 | Personally identifiable information | A username filled into a form can be an email address. |
 | Authentication information | The username and password the user chooses, and local pairing keys. |
-| Web history | The origin of the page goes to the local app when the user requests a login. Nothing is stored. |
+| Web history | The origin of the page goes to the local app when the user requests a login. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
 | Website content | The extension looks for sign-in fields on the current page. |
 
-All of it stays on the user's computer. Compare these answers with the
+The extension sends all of it only to AuthPass on the same computer. A login
+or website the user saves there goes wherever they keep that database, which
+can be cloud storage. Compare these answers with the
 dashboard's own definitions before you tick them. The three certifications
 (no sale, no unrelated use, no creditworthiness use) match this build. They
 are statements by the publisher, so read and tick them yourself.

@@ -42,6 +42,12 @@ When you choose **Pair Chrome**, AuthPass opens a help page on
 authpass.app in Chrome. That site can check whether this extension is
 installed and open its pairing page. No other website can.
 
+In AuthPass you can also save a new login for the page, or remember its
+address for a login you already have. AuthPass does this only when you
+choose it. It saves the page’s origin, and for a new login the username and
+password you enter, in your own database. If you keep that database in cloud
+storage, they sync there with it.
+
 The extension does not keep a password database, send data to AuthPass
 servers, use analytics, or share or sell your information to third parties.
 
@@ -50,7 +56,8 @@ servers, use analytics, or share or sell your information to third parties.
 The use of information received from Google APIs will adhere to the
 [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
 including the Limited Use requirements. The extension uses page and login
-information only to fill the login you choose. Nobody at AuthPass can read it.
+information only to fill the login you choose, or to save it in your own
+database when you ask for that. Nobody at AuthPass can read it.
 
 ## Disconnect and remove
 

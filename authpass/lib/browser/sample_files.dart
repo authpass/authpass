@@ -154,22 +154,35 @@ bool isFillable(String value) =>
 // Only at the start: a bare host can carry another address in its query.
 final _scheme = RegExp('^[a-z][a-z0-9+.-]*://', caseSensitive: false);
 
+const _webSchemes = {'https', 'http'}; // NON-NLS
+
+// Uri takes almost any text for a host. Allow names people really save,
+// including international ones and those of a home network.
+final _host = RegExp(r'^[\p{L}\p{M}\p{N}._:-]+$', unicode: true);
+
 /// The host and port of a saved web address, without its path, query or any
-/// embedded user name.
+/// embedded user name. Null for other text somebody kept in a URL field.
 String? siteLabel(String url) {
   final saved = url.trim();
   if (_reference.hasMatch(saved)) {
     return null;
   }
-  final uri = Uri.tryParse(
-    _scheme.hasMatch(saved) ? saved : 'https://$saved', // NON-NLS
-  );
-  if (uri == null ||
-      !(uri.isScheme('https') || uri.isScheme('http')) || // NON-NLS
-      uri.host.isEmpty) {
+  final bare = !_scheme.hasMatch(saved);
+  final uri = Uri.tryParse(bare ? 'https://$saved' : saved); // NON-NLS
+  if (uri == null || !_webSchemes.contains(uri.scheme)) {
     return null;
   }
-  return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host; // NON-NLS
+  final String host;
+  try {
+    host = Uri.decodeComponent(uri.host);
+  } on Exception {
+    return null;
+  }
+  // A single word without a scheme is as likely to be a note.
+  if (!_host.hasMatch(host) || (bare && !host.contains('.'))) {
+    return null;
+  }
+  return uri.hasPort ? '$host:${uri.port}' : host; // NON-NLS
 }
 
 Iterable<String> savedSites(KdbxEntry entry) =>
