@@ -5,7 +5,10 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:biometric_storage/biometric_storage.dart';
+import 'package:logging/logging.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+final _logger = Logger('authpass.cloud_storage_helper');
 
 /// Common functionality shared across all cloud storages,
 /// right now simply storing of oauth tokens.
@@ -28,10 +31,23 @@ class CloudStorageHelper implements CloudStorageHelperBase {
   Future<Map<String, dynamic>> _readDataMap() async {
     final file = await _getStorageFile();
     final data = await file.read();
-    if (data != null) {
-      return json.decode(data) as Map<String, dynamic>;
+    if (data == null) {
+      return <String, dynamic>{};
     }
-    return <String, dynamic>{};
+    try {
+      return json.decode(data) as Map<String, dynamic>;
+    } catch (e, stackTrace) {
+      // Never log or rethrow `e`: a [FormatException] quotes part of its input,
+      // which holds the credentials of all providers. Starting over with an
+      // empty map also lets the next login store its credentials again.
+      _logger.severe(
+        'Unable to read stored cloud storage credentials (${e.runtimeType}). '
+        'Ignoring them.',
+        null,
+        stackTrace,
+      );
+      return <String, dynamic>{};
+    }
   }
 
   Future<void> _writeDataMap(Map<String, dynamic> dataMap) async {

@@ -193,6 +193,14 @@ class AuthPassCloudBloc with ChangeNotifier {
       } on PlatformException catch (e, stackTrace) {
         _logger.severe('Unable to load cloud storage token', e, stackTrace);
         rethrow;
+      } on FormatException catch (_, stackTrace) {
+        _storedToken = null;
+        // The exception quotes its input, which contains the auth token.
+        _logger.warning(
+          'Stored token is malformed. Ignoring stored token.',
+          null,
+          stackTrace,
+        );
       } catch (e, stackTrace) {
         _storedToken = null;
         _logger.warning(
