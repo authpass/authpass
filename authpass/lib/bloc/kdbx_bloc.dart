@@ -1076,7 +1076,7 @@ class KdbxBloc {
       if (_deferDuplicateRepair(opened, remote)) {
         return null;
       }
-      file.merge(remote);
+      mergeStoredFile(file, remote);
     } finally {
       remote.dispose();
     }
@@ -1542,7 +1542,7 @@ class KdbxBloc {
       } else {
         repaired.addAll(file.mergeDuplicateUuidEntries());
         if (remoteRepairs.isEmpty) {
-          file.merge(remote);
+          mergeStoredFile(file, remote);
         } else {
           _mergeRepairedOrigin(file, remote);
         }
@@ -1583,7 +1583,7 @@ class KdbxBloc {
       if (size != null && size >= 0) {
         meta.historyMaxSize.set(-1);
       }
-      file.merge(remote);
+      mergeStoredFile(file, remote);
     } finally {
       if (items != null && items >= 0) {
         meta.historyMaxItems.set(items);
@@ -1638,6 +1638,10 @@ class KdbxBloc {
     }
 
     final origin = await _loadForKdbx4Upgrade(opened.fileSource);
+    if (!ByteUtils.eq(origin.content, opened._acceptedOrigin.content)) {
+      // If it cannot replace the open one, the next save has to merge it.
+      _needsReconciliation[opened._acceptedOrigin] = true;
+    }
     final current = checkCurrent();
     if (ByteUtils.eq(origin.content, current._acceptedOrigin.content) &&
         ByteUtils.eq(origin.content, current.kdbxFileContent.content)) {
@@ -1708,6 +1712,7 @@ class KdbxBloc {
     // itself that it is about to overwrite a newer file.
     final origin = await _loadForKdbx4Upgrade(source);
     if (!ByteUtils.eq(origin.content, plan.originalBytes)) {
+      _needsReconciliation[plan.original] = true;
       throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
     }
     checkCurrent();
@@ -1745,7 +1750,9 @@ class KdbxBloc {
       } on StorageConflictException {
         throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
       } catch (_) {
-        // The file source has logged the error.
+        // The file source has logged the error. Storage can have the upgraded
+        // file anyway, so the next save has to look at it first.
+        _needsReconciliation[plan.original] = true;
         throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.notSaved);
       }
       // A save can be waiting for this lock, with an edit made during the
@@ -2788,6 +2795,13 @@ class KdbxBloc {
           (opened != null && opened.fileSource == fileSource
               ? opened._acceptedOrigin
               : acceptedAtStart);
+      if (mergedOrigin == null &&
+          previous != null &&
+          _needsReconciliation[previous] == true) {
+        // Found out while this save waited for its turn. Not every storage
+        // would notice.
+        throw StorageConflictException('Origin has changed'); // NON-NLS
+      }
       final saved = await fileSource.contentWrite(
         bytes,
         metadata: previous?.metadata,
@@ -2864,7 +2878,7 @@ class KdbxBloc {
           _deferDuplicateRepair(openedAtStart!, remoteFile)) {
         throw StorageConflictException('Duplicate entries'); // NON-NLS
       }
-      mergeResult = file.merge(remoteFile);
+      mergeResult = mergeStoredFile(file, remoteFile);
       _invalidateEditors(file);
     } finally {
       remoteFile.dispose();
@@ -3134,7 +3148,7 @@ class KdbxBloc {
         if (_deferDuplicateRepair(current, remoteFile)) {
           return ReloadStatus.error;
         }
-        file.kdbxFile.merge(remoteFile);
+        mergeStoredFile(file.kdbxFile, remoteFile);
         _invalidateEditors(file.kdbxFile);
       }
       _recordAcceptedContent(
