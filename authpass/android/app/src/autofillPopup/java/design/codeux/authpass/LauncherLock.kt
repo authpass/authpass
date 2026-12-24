@@ -15,7 +15,8 @@ internal class LauncherLock(
     private val policy: () -> LockPolicy,
     private val revoke: () -> Unit,
 ) {
-    private var visible = false
+    var visible = false
+        private set
     private var ready = false
     private var active = false
     private var lastInput = 0L
@@ -30,6 +31,8 @@ internal class LauncherLock(
         private set
     val deadline get() = policy().idleDeadline(lastInput, visible)
     val blocksBack get() = locked || cover != null
+    /** Even while it is locked. */
+    val holdsVault get() = active
     val eligible get() = active && !locked && SystemClock.elapsedRealtime() < deadline
 
     fun files(open: Boolean) {

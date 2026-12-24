@@ -119,4 +119,28 @@ class PasskeyCallerTest {
             assertNull(site, passkeySite("""{"rpId":"$site"}"""))
         }
     }
+
+    private fun creation(site: String, algorithms: String = """{"type":"public-key","alg":-7}""") =
+        """{"rp":{"id":"$site","name":"A"},"pubKeyCredParams":[$algorithms]}"""
+
+    @Test
+    fun creationNeedsASiteThatAcceptsOurKeys() {
+        assertEquals("example.com", newPasskeySite(creation("example.com")))
+        assertNull(newPasskeySite(creation("call us now")))
+        assertNull(newPasskeySite(creation("example.com", """{"type":"public-key","alg":-257}""")))
+        assertNull(newPasskeySite(creation("example.com", "")))
+        // The site of a sign-in request is not the site of a creation request.
+        assertNull(newPasskeySite("""{"rpId":"example.com"}"""))
+        assertNull(newPasskeySite("""{"rp":{"name":"A"},"pubKeyCredParams":[{"alg":-7}]}"""))
+        assertNull(newPasskeySite("no json"))
+    }
+
+    @Test
+    fun vaultsAreAllOrNothing() {
+        val row = mapOf("id" to "a", "name" to "Private", "verified" to true)
+        assertTrue(PasskeyVault.list(listOf(row))!!.single().verified)
+        assertFalse(PasskeyVault.list(listOf(row - "verified"))!!.single().verified)
+        assertNull(PasskeyVault.list(listOf(row, row - "name")))
+        assertNull(PasskeyVault.list(null))
+    }
 }
