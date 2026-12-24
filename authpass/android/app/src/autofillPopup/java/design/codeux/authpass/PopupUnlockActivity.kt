@@ -15,6 +15,12 @@ internal class UnlockOffer(val id: Int, val plan: PopupPlan, var expires: Long) 
     var started = false
 }
 
+/** An activity whose engine may outlive it. */
+internal interface EngineKeeper {
+    /** True if the engine has a new owner. */
+    fun transfer(engine: FlutterEngine): Boolean
+}
+
 /** FlutterFragment, not the activity, owns a newly created engine. Decide
  * whether to transfer ownership only during final fragment teardown. */
 class PopupUnlockFragment : FlutterFragment() {
@@ -22,14 +28,14 @@ class PopupUnlockFragment : FlutterFragment() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         super.cleanUpFlutterEngine(flutterEngine)
-        transferred = (activity as? PopupUnlockActivity)?.transfer(flutterEngine) == true
+        transferred = (activity as? EngineKeeper)?.transfer(flutterEngine) == true
     }
 
     override fun shouldDestroyEngineWithHost() = !transferred
 }
 
 /** A new engine only after a validated tap. Never attach a second view to it. */
-class PopupUnlockActivity : MainActivity() {
+class PopupUnlockActivity : MainActivity(), EngineKeeper {
     private val app get() = application as PopupApplication
     private var offer: UnlockOffer? = null
     private var completed: PickerGrant? = null
@@ -41,7 +47,7 @@ class PopupUnlockActivity : MainActivity() {
             .shouldAutomaticallyHandleOnBackPressed(true)
             .build<PopupUnlockFragment>()
 
-    internal fun transfer(engine: FlutterEngine): Boolean {
+    override fun transfer(engine: FlutterEngine): Boolean {
         // The result handler captures this activity. Remove it before the
         // engine can outlive the window, including on an unsuccessful transfer.
         MethodChannel(engine.dartExecutor.binaryMessenger, "app.authpass/autofill")

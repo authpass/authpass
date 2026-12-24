@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/android_passkeys.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -47,7 +48,8 @@ class AndroidCredentialLock extends ChangeNotifier {
 /// The native service holds only display labels and request-scoped row numbers.
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
-  AndroidPopupSession(this._bloc, {this.readOnly = false, this.onLock}) {
+  AndroidPopupSession(this._bloc, {this.readOnly = false, this.onLock})
+    : _passkeys = AndroidPasskeys(_bloc) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
@@ -60,7 +62,10 @@ class AndroidPopupSession {
     _session = await _channel.invokeMethod<String>('session');
   }
 
-  static bool get isPicker => _session == 'picker'; // NON-NLS
+  /// Unlocks for one passkey request. It fills no passwords, but opens vaults
+  /// under the same rules as the picker.
+  static bool get isPasskey => _session == 'passkey'; // NON-NLS
+  static bool get isPicker => _session == 'picker' || isPasskey; // NON-NLS
   static bool get isAutofill => isPicker || _session == 'legacy'; // NON-NLS
   static bool get isLauncher => _session == 'launcher'; // NON-NLS
 
@@ -71,6 +76,24 @@ class AndroidPopupSession {
   @NonNls
   static Future<bool> setPreviews(bool enabled) async =>
       await _channel.invokeMethod<bool>('setPreviews', enabled) == true;
+
+  /// Null if this Android version has no passkey providers.
+  @NonNls
+  static Future<bool?> passkeyStatus() =>
+      _channel.invokeMethod<bool>('passkeyStatus');
+
+  @NonNls
+  static Future<bool> openPasskeySettings() async =>
+      await _channel.invokeMethod<bool>('passkeySettings') == true;
+
+  @NonNls
+  static const _passkeyChannel = OptionalMethodChannel('app.authpass/passkey');
+
+  /// Lets the native side answer from the vaults that are open now. Returns
+  /// the site if there is no passkey for it, and null once it was answered.
+  @NonNls
+  static Future<String?> passkeyUnlocked() =>
+      _passkeyChannel.invokeMethod<String>('unlocked');
 
   static OpenedFile? soleVault(AppData data) => data.previousFiles
       .where((file) => file.autofillEnabledOrDefault)
@@ -110,6 +133,7 @@ class AndroidPopupSession {
       await _channel.invokeMethod<bool>('resumeDrafts', token) == true;
 
   final KdbxBloc _bloc;
+  final AndroidPasskeys _passkeys;
   // A detached picker has no activity for storage prompts and can coexist
   // with an expired launcher holding a different revision of the same file.
   final bool readOnly;
@@ -170,8 +194,33 @@ class AndroidPopupSession {
     _invalidate();
   }
 
+  // Separate from the menu. A site can ask for passkeys while the user is
+  // choosing a password, and neither request may disturb the other.
+  @NonNls
+  Future<Object?> _handlePasskey(MethodCall call) async {
+    try {
+      final args = call.arguments as Map<Object?, Object?>;
+      final request = args['request'] as String;
+      if (call.method == 'passkeyMatches') {
+        return _passkeys.matches(request);
+      }
+      return await _passkeys.sign(
+        request,
+        args['id'] as String,
+        clientDataHash: args['hash'] as Uint8List?,
+        origin: args['origin'] as String?,
+      );
+    } catch (_) {
+      // Never forward an entry-bearing exception through the channel.
+      return null;
+    }
+  }
+
   @NonNls
   Future<Object?> _handle(MethodCall call) async {
+    if (call.method == 'passkeyMatches' || call.method == 'passkeySign') {
+      return _handlePasskey(call);
+    }
     try {
       final forFilePicker = call.method == 'lockForFilePicker';
       if ((call.method == 'autoLock' || forFilePicker) &&

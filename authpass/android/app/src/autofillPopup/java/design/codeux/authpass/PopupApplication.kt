@@ -3,15 +3,20 @@ package design.codeux.authpass
 import android.app.Activity
 import android.app.Application
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.credentials.CredentialManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import design.codeux.autofill_service.AutofillDelegate
@@ -58,6 +63,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         get() = if (supported) PopupService(this) else null
 
     internal val handler = Handler(Looper.getMainLooper())
+    internal val passkeySession = PasskeySession(handler)
     private val lookupBudget = LookupBudget()
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
@@ -117,6 +123,8 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
             when (call.method) {
                 "session" -> return@setMethodCallHandler result.success("launcher")
                 "previews" -> return@setMethodCallHandler result.success(previews)
+                "passkeyStatus" -> return@setMethodCallHandler result.success(passkeyStatus())
+                "passkeySettings" -> return@setMethodCallHandler result.success(openPasskeySettings(activity))
                 "setPreviews" -> {
                     val enabled = call.arguments as? Boolean
                     if (guard.locked || enabled == null) return@setMethodCallHandler result.success(false)
@@ -160,6 +168,23 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
+        }
+    }
+
+    /** Null where Android has no passkey providers. */
+    private fun passkeyStatus(): Boolean? {
+        if (Build.VERSION.SDK_INT < 34) return null
+        val manager = getSystemService(CredentialManager::class.java) ?: return null
+        return manager.isEnabledCredentialProviderService(ComponentName(this, PasskeyService::class.java))
+    }
+
+    private fun openPasskeySettings(activity: Activity): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return false
+        return try {
+            activity.startActivity(Intent(Settings.ACTION_CREDENTIAL_PROVIDER, Uri.parse("package:$packageName")))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
         }
     }
 
@@ -220,6 +245,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     private fun unlocked() = unlockState(sequence) == UnlockState.READY
 
+    internal fun deviceUnlocked() = unlocked()
+
+    /** The open vault, under the same limits as for passwords. A passkey
+     * request leaves the password menu alone, a site can make both at once. */
+    internal fun passkeyChannel(): MethodChannel? = if (available()) channel else null
+
     private fun available() = open && (picker != null || (launchers.size == 1 && launcherLock?.eligible == true)) &&
         SystemClock.elapsedRealtime() < deadline && unlocked()
 
@@ -271,6 +302,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     private fun revoke() {
         open = false
+        passkeySession.release()
         invalidate()
         releasePicker()
     }

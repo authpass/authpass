@@ -157,6 +157,7 @@ android {
         buildFeatures.resValues = true
         def strings = new groovy.json.JsonSlurper().parse(file('../../lib/l10n/app_en.arb'))
         defaultConfig.resValue 'string', 'autofill_unlock', strings.autofillUnlock
+        defaultConfig.resValue 'string', 'passkey_refused', strings.passkeyRefused
     }
     lint {
         checkReleaseBuilds false
@@ -179,9 +180,13 @@ flutter {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // Android's own copy throws in local unit tests.
+    testImplementation 'org.json:json:20250517'
 
     implementation "androidx.appcompat:appcompat:1.6.1"
     implementation "androidx.fragment:fragment-ktx:1.6.2"
+    // Only the core library. Its Play services companion is for callers.
+    implementation "androidx.credentials:credentials:1.6.0"
 
     // logging
     implementation "org.slf4j:slf4j-api:2.0.7"

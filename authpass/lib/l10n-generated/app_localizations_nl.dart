@@ -782,6 +782,26 @@ class AppLocalizationsNl extends AppLocalizations {
       'AuthPass couldn’t confirm the app link was saved. Check your vault.';
 
   @override
+  String get passkeys => 'Passkeys';
+
+  @override
+  String passkeyNotFound(String site) {
+    return 'No passkey for $site in the open databases.';
+  }
+
+  @override
+  String get passkeyRefused =>
+      'AuthPass couldn’t verify that this app may use the passkey.';
+
+  @override
+  String get androidPasskeysOn =>
+      'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.';
+
+  @override
+  String get androidPasskeysOff =>
+      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your databases.';
+
+  @override
   String get copiedToClipboard => 'Gekopieerd naar klembord.';
 
   @override
