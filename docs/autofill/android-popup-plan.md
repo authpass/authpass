@@ -351,10 +351,51 @@ browser latency run is still pending.
 
 The [field plan](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupPlan.kt)
 only infers an unmarked username on a verified HTTPS document with two
-eligible HTML inputs and an explicit current password. It requires a
-username prediction or the exact placeholder `username` without a
-conflicting prediction. Explicit competing hints take precedence.
+eligible HTML inputs and an explicit current password or an accepted
+[unmarked one](#login-forms-without-autocomplete). It requires a username
+prediction, or a name, id, label or placeholder that is exactly `username`,
+without a conflicting prediction. Explicit competing hints take precedence.
 The same scope and field IDs must pass again on selection.
+
+### Login forms without autocomplete
+
+Many login pages, such as this
+[test login](https://the-internet.herokuapp.com/login), do not say what their
+password field is for. The browsers report that differently:
+
+| Browser | Password field without `autocomplete` |
+| --- | --- |
+| Chrome, Brave, Edge ([source](https://github.com/chromium/chromium/blob/main/components/android_autofill/browser/java/src/org/chromium/components/autofill/FormData.java)) | No autofill hint. AuthPass sees the type `password`, the name, id, label and placeholder, and what the browser thinks the field is. |
+| Firefox ([source](https://github.com/mozilla-firefox/firefox/blob/main/mobile/android/geckoview/src/main/java/org/mozilla/geckoview/Autofill.java)) | Always the hint `password`. Firefox also picks the username field itself. |
+
+So the field plan already accepted these forms in Firefox, but it rejected them
+in Chromium browsers. It now accepts an unmarked password there too, if all of
+this is true:
+
+- It is a verified browser with one HTTPS site, as for any other login.
+- The request has one form, one password field and at most one other field. Hidden
+  and disabled fields count. Checkboxes and buttons do not.
+- The password has no `autocomplete`, or only `on` or `off`. The browser has no
+  guess, or guesses an existing password.
+- The other field is a text, email or phone field. Its `autocomplete` is empty or
+  says username, email or phone. The browser does not take it for a one-time code
+  or part of a credit card.
+- No name, id, label or placeholder contains an English word for registration, for
+  a new, repeated or changed password, or for a code. The name of the form counts
+  too, except for "new", because Ruby on Rails calls its login form `new_user`.
+
+A password field without a hint in a native app still gets no offer.
+
+**What this cannot detect:** a registration or reset form with a single password
+field, no `autocomplete`, no guess from the browser and no telling name looks the
+same as a login. It gets an offer, as it already does in Firefox. Nothing is filled
+until the user picks an entry. A direct match only goes to the site it is saved
+for, and any other entry still needs **Share once**.
+
+If the other field is not recognized as the username, only the password is filled,
+and the offer only appears on the password field.
+
+The rule has unit tests, but has not been tried on a phone yet.
 
 ### Firefox on the Galaxy A54
 
