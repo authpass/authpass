@@ -122,18 +122,17 @@ Google Group you own. The review is the same.
 
 No user name or password is needed. The installer link names the exact build
 that was tested, because every push to a `windows` branch moves the `latest`
-link. For each submission, replace `BUILD` in step 1 with the newest build you
-tested. Extension 0.6.0 pairs only with builds after 2629, and 0.5.2 only with
-2629 or earlier. The server deletes builds after 60 days unless the website or
-a `latest` or stable link refers to them, so check the link again if a review
-takes long.
+link. For each submission, link the newest build you tested. Extension 0.6.0
+pairs only with build 2654 or later, and 0.5.2 only with 2629 or earlier. The
+server deletes builds after 60 days unless the website or a `latest` or stable
+link refers to them, so check the link again if a review takes long.
 
 ```text
 The extension needs the AuthPass desktop app. No account is required. This page shows every step with pictures: https://authpass.app/docs/chrome-extension-windows/
 
 You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable version of Google Chrome installed for all users, so that chrome.exe is in C:\Program Files\Google\Chrome\Application. AuthPass refuses other copies of Chrome, and the extension then shows "Can’t reach AuthPass".
 
-1. Install AuthPass 1.10.0 with this installer, not the one linked on the page above: https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_BUILD.exe. It is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
+1. Install AuthPass 1.10.0 with this installer, not the one linked on the page above: https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2654.exe. It is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
 2. In AuthPass, create a new password database. Add an entry with website https://web.authpass.app/autofill-test.html, user name sam@example.invalid and any made-up password. Save, and keep the database open.
 3. In AuthPass, open Preferences > Chrome autofill. Choose Pair Chrome. AuthPass opens a help page in Chrome.
 4. In Chrome, click the AuthPass button in the toolbar. Its page opens because Chrome is not paired yet. Choose Compare codes. If AuthPass shows the same code, keep your database selected there, choose "Codes match · Pair" and confirm with Windows Hello. The extension then asks whether to show AuthPass in login fields. Choose Not now to try the toolbar first.
