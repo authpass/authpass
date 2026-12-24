@@ -13,5 +13,30 @@
             <meta-data android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/AuthPassAppTheme" />
         </activity>
+        <!-- Passkeys. Android 14 is the first version with other providers. -->
+        <activity android:name=".PasskeyActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity android:name=".PasskeyUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:theme="@style/LaunchTheme"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/AuthPassAppTheme" />
+        </activity>
+        <service android:name=".PasskeyService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data android:name="android.credentials.provider"
+                android:resource="@xml/passkey_provider" />
+        </service>
     </application>
 </manifest>

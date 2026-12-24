@@ -1459,6 +1459,48 @@ abstract class AppLocalizations {
   /// **'AuthPass couldn’t confirm the app link was saved. Check your vault.'**
   String get autofillRememberFailed;
 
+  /// Title for signing in with passkeys stored in AuthPass, in Android settings and on the unlock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get passkeys;
+
+  /// Shown after unlocking a database for an Android passkey sign-in if it has no matching passkey. A button to open another file follows.
+  ///
+  /// In en, this message translates to:
+  /// **'No passkey for {site} in the open databases.'**
+  String passkeyNotFound(String site);
+
+  /// Android message when a passkey sign-in is refused because the requesting app is an unknown browser or is not listed by the website.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t verify that this app may use the passkey.'**
+  String get passkeyRefused;
+
+  /// Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t sign in with this passkey. Try again.'**
+  String get passkeyFailed;
+
+  /// Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a screen lock on this device to use this passkey.'**
+  String get passkeyScreenLock;
+
+  /// Status in Android autofill settings when AuthPass is turned on as a passkey provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.'**
+  String get androidPasskeysOn;
+
+  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your databases.'**
+  String get androidPasskeysOff;
+
   /// Snackbar text when copying text to clipboard.
   ///
   /// In en, this message translates to:

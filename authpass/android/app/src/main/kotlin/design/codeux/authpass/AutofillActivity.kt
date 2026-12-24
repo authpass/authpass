@@ -137,6 +137,13 @@ internal object BrowserSignatures {
         "com.sec.android.app.sbrowser" to "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42"
     )
 
+    /** The same list in the format androidx.credentials expects. */
+    val allowlist by lazy {
+        release.entries.joinToString(",", "{\"apps\":[", "]}") { (name, signer) ->
+            """{"type":"android","info":{"package_name":"$name","signatures":[{"build":"release","cert_fingerprint_sha256":"$signer"}]}}"""
+        }
+    }
+
     fun known(requester: String) = requester in release
     fun matches(requester: String, fingerprint: String) = release[requester] == fingerprint
 }
