@@ -117,6 +117,9 @@ class AuthPassCloudProvider extends CloudStorageProvider
   String get displayName => AppConstants.authPassCloud;
 
   @override
+  Future<String?> loadAccountName() => _authPassCloudBloc.loadAccountEmail();
+
+  @override
   bool get isAuthenticated =>
       _authPassCloudBloc.tokenStatus == TokenStatus.confirmed;
 

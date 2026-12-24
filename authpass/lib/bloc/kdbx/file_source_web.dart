@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:web/web.dart' as web;
 
@@ -29,6 +30,9 @@ class FileSourceWeb extends FileSource {
 
   @override
   String get displayPath => displayNameFromPath;
+
+  @override
+  String storageName(AppLocalizations loc) => loc.databaseStorageDevice;
 
   @override
   Stream<FileContent> load() async* {

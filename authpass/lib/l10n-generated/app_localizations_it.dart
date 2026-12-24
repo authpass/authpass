@@ -1700,6 +1700,17 @@ class AppLocalizationsIt extends AppLocalizations {
   String get databasePath => 'Percorso';
 
   @override
+  String get databaseStorageDevice => 'This device';
+
+  @override
+  String get databaseStorageUrl => 'Web address';
+
+  @override
+  String databaseStorageAccount(String account) {
+    return 'Signed in as $account';
+  }
+
+  @override
   String get databaseColor => 'Colore';
 
   @override

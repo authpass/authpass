@@ -3014,6 +3014,24 @@ abstract class AppLocalizations {
   /// **'Path'**
   String get databasePath;
 
+  /// Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get databaseStorageDevice;
+
+  /// Shown below the path of a database file which was opened from a URL, in place of the name of a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Web address'**
+  String get databaseStorageUrl;
+
+  /// Shown below the name of the cloud storage of a database file. This is the account used in AuthPass. It is not necessarily the owner of the file, because the file can be shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {account}'**
+  String databaseStorageAccount(String account);
+
   ///
   ///
   /// In en, this message translates to:

@@ -1709,6 +1709,17 @@ class AppLocalizationsEs extends AppLocalizations {
   String get databasePath => 'Ruta';
 
   @override
+  String get databaseStorageDevice => 'This device';
+
+  @override
+  String get databaseStorageUrl => 'Web address';
+
+  @override
+  String databaseStorageAccount(String account) {
+    return 'Signed in as $account';
+  }
+
+  @override
   String get databaseColor => 'Color';
 
   @override
