@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
 
-async function until(label, probe) {
+export async function until(label, probe) {
   for (let attempt = 0; attempt < (process.platform === 'win32' ? 400 : 120); attempt++) {
     const value = await probe();
     if (value) return value;
