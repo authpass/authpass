@@ -758,11 +758,75 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get macAutofillWindowCannotCreatePasskeysTitle =>
-      'AuthPass cannot create passkeys on a Mac yet';
+      'Creating passkeys needs macOS 15';
 
   @override
   String get macAutofillWindowCannotCreatePasskeys =>
-      'Cancel, and save this passkey somewhere else. Passkeys you created with AuthPass on Android work here.';
+      'Update macOS, or cancel and save this passkey somewhere else. Signing in with passkeys from AuthPass works on this Mac.';
+
+  @override
+  String get macAutofillWindowCannotCreateWithoutTouchId =>
+      'This Mac has no Touch ID, or it cannot be used right now. Cancel, and save this passkey somewhere else.';
+
+  @override
+  String macAutofillWindowNewPasskeyFor(String site) {
+    return 'Create a passkey for $site';
+  }
+
+  @override
+  String get macAutofillWindowSavePasskeyIn => 'Save in';
+
+  @override
+  String get macAutofillWindowCreatePasskey => 'Create';
+
+  @override
+  String get macAutofillWindowTryAgain => 'Try Again';
+
+  @override
+  String get macAutofillWindowSavingPasskey => 'Saving the passkey…';
+
+  @override
+  String get macAutofillWindowTouchIdCreateReason => 'create a passkey';
+
+  @override
+  String get macAutofillWindowUnlockForPasskeyTitle =>
+      'Unlock your database in AuthPass';
+
+  @override
+  String get macAutofillWindowUnlockForPasskey =>
+      'AuthPass saves the new passkey there. This window continues by itself.';
+
+  @override
+  String get macAutofillWindowCannotStorePasskeyTitle =>
+      'No open database can store the passkey';
+
+  @override
+  String get macAutofillWindowCannotStorePasskey =>
+      'A database can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.';
+
+  @override
+  String get macAutofillWindowPasskeyNotAcceptedTitle =>
+      'This website needs another kind of passkey';
+
+  @override
+  String get macAutofillWindowPasskeyNotAccepted =>
+      'AuthPass cannot create it. Cancel, and save this passkey somewhere else.';
+
+  @override
+  String get macAutofillWindowPasskeyExistsTitle =>
+      'You already have this passkey';
+
+  @override
+  String get macAutofillWindowPasskeyExists =>
+      'Your database has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.';
+
+  @override
+  String get macAutofillWindowPasskeyNotSavedTitle =>
+      'The passkey was not saved';
+
+  @override
+  String get macAutofillWindowPasskeyNotSaved =>
+      'AuthPass could not save your database. Check there that it is open and can be saved, then try again.';
 
   @override
   String get macAutofillWindowFailedTitle => 'AuthPass could not fill';

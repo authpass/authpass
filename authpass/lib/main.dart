@@ -4,6 +4,7 @@ import 'package:another_flushbar/flushbar_helper.dart';
 import 'package:another_flushbar/flushbar_route.dart' as flushbar_route;
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/autofill/engine_probe.dart';
+import 'package:authpass/autofill/mac_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -288,6 +289,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final AppLifecycleListener _lifecycleListener;
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
+  MacPasskeys? _macPasskeys;
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
@@ -295,6 +297,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   @override
   void dispose() {
     _popup?.dispose();
+    _macPasskeys?.dispose();
     _engineProbe?.dispose();
     _lifecycleListener.dispose();
     super.dispose();
@@ -322,6 +325,10 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
       } else if (kDebugMode && ping) {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
       }
+    }
+    if (AuthPassPlatform.isMacOS) {
+      final passkeys = _macPasskeys = MacPasskeys(_deps.kdbxBloc);
+      unawaited(passkeys.start());
     }
     unawaited(_deps.kdbxBloc.refreshAutofill());
     _lifecycleListener = AppLifecycleListener(

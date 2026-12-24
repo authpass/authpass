@@ -1411,14 +1411,116 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowCannotCreatePasskeys.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass cannot create passkeys on a Mac yet'**
+  /// **'Creating passkeys needs macOS 15'**
   String get macAutofillWindowCannotCreatePasskeysTitle;
 
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowCannotCreatePasskeysTitle.
   ///
   /// In en, this message translates to:
-  /// **'Cancel, and save this passkey somewhere else. Passkeys you created with AuthPass on Android work here.'**
+  /// **'Update macOS, or cancel and save this passkey somewhere else. Signing in with passkeys from AuthPass works on this Mac.'**
   String get macAutofillWindowCannotCreatePasskeys;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown below macAutofillWindowTouchIdMissingTitle if a website wants to create a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'This Mac has no Touch ID, or it cannot be used right now. Cancel, and save this passkey somewhere else.'**
+  String get macAutofillWindowCannotCreateWithoutTouchId;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title when a website or app wants to create a passkey. site is an address such as example.com.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a passkey for {site}'**
+  String macAutofillWindowNewPasskeyFor(String site);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Label in front of a menu with the open databases. The user chooses the one that should store the new passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Save in'**
+  String get macAutofillWindowSavePasskeyIn;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which asks for Touch ID and then creates the passkey, see macAutofillWindowNewPasskeyFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get macAutofillWindowCreatePasskey;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which starts creating the passkey again after an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Again'**
+  String get macAutofillWindowTryAgain;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown while AuthPass saves the database with the new passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the passkey…'**
+  String get macAutofillWindowSavingPasskey;
+
+  /// macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to create a passkey.” Look at how other apps end that sentence in your language. Do not add a period.
+  ///
+  /// In en, this message translates to:
+  /// **'create a passkey'**
+  String get macAutofillWindowTouchIdCreateReason;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowUnlockForPasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock your database in AuthPass'**
+  String get macAutofillWindowUnlockForPasskeyTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowUnlockForPasskeyTitle. The window stays open while the user unlocks the database in the AuthPass app.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass saves the new passkey there. This window continues by itself.'**
+  String get macAutofillWindowUnlockForPasskey;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowCannotStorePasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'No open database can store the passkey'**
+  String get macAutofillWindowCannotStorePasskeyTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowCannotStorePasskeyTitle. KDBX is the name of the file format.
+  ///
+  /// In en, this message translates to:
+  /// **'A database can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.'**
+  String get macAutofillWindowCannotStorePasskey;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyNotAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'This website needs another kind of passkey'**
+  String get macAutofillWindowPasskeyNotAcceptedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyNotAcceptedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass cannot create it. Cancel, and save this passkey somewhere else.'**
+  String get macAutofillWindowPasskeyNotAccepted;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have this passkey'**
+  String get macAutofillWindowPasskeyExistsTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyExistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your database has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.'**
+  String get macAutofillWindowPasskeyExists;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The passkey was not saved'**
+  String get macAutofillWindowPasskeyNotSavedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyNotSavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not save your database. Check there that it is open and can be saved, then try again.'**
+  String get macAutofillWindowPasskeyNotSaved;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowFailed.
   ///

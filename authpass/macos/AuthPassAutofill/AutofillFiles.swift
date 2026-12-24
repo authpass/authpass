@@ -25,10 +25,14 @@ final class AutofillFiles: SharedFiles {
   }
 
   static func shared() throws -> AutofillFiles {
+    AutofillFiles(folder: try sharedFolder())
+  }
+
+  static func sharedFolder() throws -> URL {
     guard let group = appGroup,
       let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
     else { throw AutofillProblem.failed }
-    return AutofillFiles(folder: folder)
+    return folder
   }
 
   func state() throws -> SharedState {

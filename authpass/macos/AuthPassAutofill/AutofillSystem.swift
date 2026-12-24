@@ -36,7 +36,7 @@ enum AutofillSystem {
 
   /// Apple documents neither this key nor the notification below. Sleep and the
   /// unlocked time do not depend on them.
-  private static func isScreenLocked() -> Bool {
+  static func isScreenLocked() -> Bool {
     let session = CGSessionCopyCurrentDictionary() as? [String: Any]
     return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
   }
@@ -65,8 +65,13 @@ enum AutofillSystem {
 
   private static var screenLockObserver: ScreenLockObserver?
 
+  /// Nil if this build has no app group.
+  static func makePresence() -> (any PresenceCheck)? {
+    AutofillFiles.appGroup.map { TouchIDPresence(accessGroup: $0) }
+  }
+
   /// The app of AuthPass.app/Contents/PlugIns/AuthPassAutofill.appex.
-  private static var app: URL {
+  static var app: URL {
     Bundle.main.bundleURL
       .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
   }

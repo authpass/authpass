@@ -13,7 +13,7 @@ struct AutofillSheet: View {
       case .working:
         WorkingView(title: model.title, account: model.account, appIcon: appIcon)
       case .problem(let problem):
-        ProblemView(problem: problem, appIcon: appIcon)
+        ProblemView(title: problem.title, message: problem.message, appIcon: appIcon)
       case .entries:
         entries
       }
@@ -165,9 +165,11 @@ private struct EntryView: View {
 }
 
 /// Behind the Touch ID prompt, which names neither the site nor the account.
-private struct WorkingView: View {
+struct WorkingView: View {
   let title: String
   let account: String?
+  /// What takes so long.
+  var note: String?
   let appIcon: NSImage
 
   var body: some View {
@@ -182,13 +184,18 @@ private struct WorkingView: View {
       ProgressView()
         .controlSize(.small)
         .padding(.top, 8)
+      if let note {
+        Text(verbatim: note)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
     }
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }
 
-private struct Title: View {
+struct Title: View {
   let text: String
 
   var body: some View {
@@ -200,15 +207,16 @@ private struct Title: View {
   }
 }
 
-private struct ProblemView: View {
-  let problem: AutofillProblem
+struct ProblemView: View {
+  let title: String
+  let message: String
   let appIcon: NSImage
 
   var body: some View {
     VStack(spacing: 8) {
       AppIcon(image: appIcon, size: 64)
-      Text(problem.title).font(.headline)
-      Text(problem.message)
+      Text(title).font(.headline)
+      Text(message)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -218,7 +226,7 @@ private struct ProblemView: View {
   }
 }
 
-private struct AppIcon: View {
+struct AppIcon: View {
   let image: NSImage
   let size: CGFloat
 
@@ -232,7 +240,7 @@ private struct AppIcon: View {
 
 extension Color {
   /// AuthPassTheme.primaryColor in lib/theme.dart.
-  fileprivate static let authPass = Color(red: 0x62 / 255, green: 0x6b / 255, blue: 0xc6 / 255)
+  static let authPass = Color(red: 0x62 / 255, green: 0x6b / 255, blue: 0xc6 / 255)
 
   /// Lighter in dark mode: shade 300 of AuthPassTheme.primarySwatch.
   fileprivate static let authPassIcon = Color(

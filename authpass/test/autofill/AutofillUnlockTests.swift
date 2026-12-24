@@ -907,17 +907,6 @@ let tests: [(String, () async throws -> Void)] = [
     await passwords.start()
     precondition(!passwords.rows.contains(where: \.id.isPasskey))
   }),
-  ("creating a passkey says that it does not work, without Touch ID", {
-    let world = World()
-    var cancelled = false
-    let sheet = model(world, .createPasskey, onCancel: { cancelled = true })
-    precondition(sheet.content == .problem(.cannotCreatePasskeys))
-    await sheet.start()
-    precondition(sheet.content == .problem(.cannotCreatePasskeys))
-    precondition(world.presences.isEmpty && world.readers.isEmpty)
-    sheet.cancel()
-    precondition(cancelled)
-  }),
   ("record ids are the file and the entry", {
     precondition(EntryID(recordIdentifier: "one:a") == entry)
     for id in [nil, "", "one", ":a", "one:"] {
@@ -984,6 +973,11 @@ struct AutofillUnlockTests {
       print("•", name)
       try await test()
     }
-    print("\(tests.count) tests passed")
+    for (name, test) in newPasskeyTests {
+      print("•", name)
+      try await test()
+    }
+    try await testSocket(in: URL(fileURLWithPath: CommandLine.arguments[1]))
+    print("\(tests.count + newPasskeyTests.count + 1) tests passed")
   }
 }

@@ -31,8 +31,17 @@ enum AutofillProblem: Error, Equatable, CaseIterable {
   case entryWithoutPassword
   /// The passkey was removed, or the site does not accept it.
   case passkeyNotFound
-  /// Only the app can write to a database, and it cannot be asked yet.
+  /// Only the app can write to a database, and before macOS 15 there is no safe
+  /// way to ask it.
   case cannotCreatePasskeys
+  /// Without Touch ID nothing can verify the user for a new passkey.
+  case cannotCreateWithoutTouchID
+  /// The website does not accept the kind of key AuthPass creates.
+  case passkeyNotAccepted
+  /// The account has a passkey already, which the website did not mention.
+  case passkeyExists
+  /// The app did not confirm that the new passkey is in the database.
+  case passkeyNotSaved
   case failed
 }
 
@@ -98,6 +107,7 @@ protocol SharedFiles: AnyObject {
 enum TouchIDReason {
   case fillPassword
   case signIn
+  case createPasskey
 }
 
 /// One Touch ID prompt, and the keys it releases.

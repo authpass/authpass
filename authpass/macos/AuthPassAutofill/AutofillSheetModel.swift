@@ -15,8 +15,6 @@ final class AutofillSheetModel: ObservableObject {
     case choose
     /// The user clicked a suggestion.
     case fill(EntryID)
-    /// The user chose AuthPass to save a new passkey.
-    case createPasskey
   }
 
   @Published private(set) var content = Content.working
@@ -58,8 +56,6 @@ final class AutofillSheetModel: ObservableObject {
     self.onSign = onSign
     self.onCancel = onCancel
     request.onSessionEnd = { [weak self] in self?.sessionEnded() }
-    // Known at once, so do not show anything else first.
-    if case .createPasskey = purpose { show(.cannotCreatePasskeys) }
   }
 
   var title: String {
@@ -72,7 +68,6 @@ final class AutofillSheetModel: ObservableObject {
 
   func start() async {
     guard !isStarting else { return }
-    if case .createPasskey = purpose { return show(.cannotCreatePasskeys) }
     isStarting = true
     defer { isStarting = false }
     let step = nextStep()
@@ -88,7 +83,7 @@ final class AutofillSheetModel: ObservableObject {
         } else {
           try await fill(entry, sites: requester.sites)
         }
-      case .choose, .createPasskey:
+      case .choose:
         try await load(step)
       }
     }
@@ -238,6 +233,10 @@ extension AutofillProblem {
     case .entryWithoutPassword: return autofillText("EntryWithoutPasswordTitle")
     case .passkeyNotFound: return autofillText("PasskeyNotFoundTitle")
     case .cannotCreatePasskeys: return autofillText("CannotCreatePasskeysTitle")
+    case .cannotCreateWithoutTouchID: return autofillText("TouchIdMissingTitle")
+    case .passkeyNotAccepted: return autofillText("PasskeyNotAcceptedTitle")
+    case .passkeyExists: return autofillText("PasskeyExistsTitle")
+    case .passkeyNotSaved: return autofillText("PasskeyNotSavedTitle")
     case .failed: return autofillText("FailedTitle")
     }
   }
@@ -258,6 +257,10 @@ extension AutofillProblem {
     case .entryWithoutPassword: return autofillText("EntryWithoutPassword")
     case .passkeyNotFound: return autofillText("PasskeyNotFound")
     case .cannotCreatePasskeys: return autofillText("CannotCreatePasskeys")
+    case .cannotCreateWithoutTouchID: return autofillText("CannotCreateWithoutTouchId")
+    case .passkeyNotAccepted: return autofillText("PasskeyNotAccepted")
+    case .passkeyExists: return autofillText("PasskeyExists")
+    case .passkeyNotSaved: return autofillText("PasskeyNotSaved")
     case .failed: return autofillText("Failed")
     }
   }
@@ -265,13 +268,14 @@ extension AutofillProblem {
   var action: Action {
     switch self {
     case .cancelled, .expired, .changed, .touchIDLockedOut, .touchIDDisconnected,
-      .touchIDNotRecognized, .failed:
+      .touchIDNotRecognized, .passkeyExists, .passkeyNotSaved, .failed:
       return .unlock
     case .entryNotForSite, .entryWithoutPassword:
       return .showEntries
     case .notPrepared, .noDatabases, .outdatedKeys, .touchIDMissing:
       return .openAuthPass
-    case .touchIDNotSetUp, .passkeyNotFound, .cannotCreatePasskeys:
+    case .touchIDNotSetUp, .passkeyNotFound, .cannotCreatePasskeys, .cannotCreateWithoutTouchID,
+      .passkeyNotAccepted:
       return .none
     }
   }

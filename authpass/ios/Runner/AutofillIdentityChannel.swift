@@ -74,17 +74,21 @@ enum AutofillIdentityChannel {
   }
 
   #if os(macOS)
-  /// The app group this build shares with its extension, or nil if it has no
-  /// extension or this Mac is too old for it.
-  private static func macAutofill() -> [String: String]? {
+  /// The extension of this build and the folder of the app group both share, or
+  /// nil if it has no extension or this Mac is too old for it.
+  static var provider: (bundle: Bundle, group: String, folder: URL)? {
     guard isSupported(),
       let plugIns = Bundle.main.builtInPlugInsURL,
-      let provider = Bundle(url: plugIns.appendingPathComponent("AuthPassAutofill.appex")),
-      let group = provider.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
-      let container = FileManager.default.containerURL(
+      let bundle = Bundle(url: plugIns.appendingPathComponent("AuthPassAutofill.appex")),
+      let group = bundle.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
+      let folder = FileManager.default.containerURL(
         forSecurityApplicationGroupIdentifier: group)
     else { return nil }
-    return ["appGroup": group, "container": container.path]
+    return (bundle, group, folder)
+  }
+
+  private static func macAutofill() -> [String: String]? {
+    provider.map { ["appGroup": $0.group, "container": $0.folder.path] }
   }
   #endif
 

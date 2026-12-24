@@ -6,7 +6,8 @@ import SwiftUI
 /// It only decides what a request is and passes the answer back. When it may
 /// fill is decided in AutofillUnlock.swift.
 final class CredentialProviderViewController: ASCredentialProviderViewController {
-  private var request: AutofillRequest?
+  /// Ends whatever the window is doing. It can do nothing any more afterwards.
+  private var finish: (() -> Void)?
 
   override func loadView() {
     let size = NSSize(width: 460, height: 380)
@@ -25,7 +26,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   override func viewDidDisappear() {
     super.viewDidDisappear()
     // The sheet can also go away without a click on Cancel.
-    request?.finish()
+    finish?()
   }
 
   // MARK: - requests
@@ -49,11 +50,42 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       passkey: passkey)
   }
 
-  /// Whoever signs in with passkeys is also offered for new ones, because
-  /// `ProvidesPasskeys` stands for both. So say that it does not work yet.
+  /// The user chose AuthPass to save a new passkey.
   override func prepareInterface(forPasskeyRegistration registrationRequest: any ASCredentialRequest) {
+    finish?()
+    guard let request = registrationRequest as? ASPasskeyCredentialRequest,
+      let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity
+    else { return cancel(.failed) }
+    var excluded: [Data] = []
+    let app: any PasskeySaver
+    if #available(macOS 15.0, *) {
+      excluded = request.excludedCredentials?.map(\.credentialID) ?? []
+      guard let folder = try? AutofillFiles.sharedFolder(),
+        let connection = try? AppConnection(folder: folder, app: AutofillSystem.app)
+      else { return cancel(.failed) }
+      app = connection
+    } else {
+      app = NoAppConnection()
+    }
+    let passkey = NewPasskey(
+      site: identity.relyingPartyIdentifier, account: identity.userName,
+      userHandle: identity.userHandle, clientDataHash: request.clientDataHash,
+      algorithms: request.supportedAlgorithms.map(\.rawValue), excluded: excluded)
+    let model = NewPasskeyModel(
+      passkey: passkey, app: app, makePresence: AutofillSystem.makePresence,
+      isScreenLocked: AutofillSystem.isScreenLocked,
+      pause: { try? await Task.sleep(for: .seconds(1)) },
+      onCreate: { [weak self] in self?.complete($0, for: passkey) },
+      onRegistered: { [weak self] in
+        if #available(macOS 15.0, *) {
+          self?.cancel(.matchedExcludedCredential)
+        }
+      },
+      onCancel: { [weak self] in self?.cancel(.userCanceled) })
+    finish = { model.finish() }
     show(
-      .createPasskey, for: Requester([registrationRequest.credentialIdentity.serviceIdentifier]))
+      NewPasskeySheet(
+        model: model, appIcon: AutofillSystem.appIcon, openAuthPass: AutofillSystem.openAuthPass))
   }
 
   /// A clicked suggestion. This one must not show anything.
@@ -120,10 +152,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     _ purpose: AutofillSheetModel.Purpose, for requester: Requester, passkey: PasskeyQuery? = nil,
     account: String? = nil
   ) {
-    request?.finish()
+    finish?()
     guard case .success(let unlock) = AutofillSystem.unlock else { return cancel(.failed) }
     let request = AutofillRequest(unlock)
-    self.request = request
+    finish = { request.finish() }
     let model = AutofillSheetModel(
       request: request, purpose: purpose, requester: requester, passkey: passkey,
       account: account,
@@ -133,9 +165,13 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         self?.complete($0, for: passkey)
       },
       onCancel: { [weak self] in self?.cancel(.userCanceled) })
-    let host = NSHostingView(
-      rootView: AutofillSheet(
+    show(
+      AutofillSheet(
         model: model, appIcon: AutofillSystem.appIcon, openAuthPass: AutofillSystem.openAuthPass))
+  }
+
+  private func show(_ sheet: some View) {
+    let host = NSHostingView(rootView: sheet)
     host.frame = view.bounds
     host.autoresizingMask = [.width, .height]
     view.subviews.forEach { $0.removeFromSuperview() }
@@ -154,6 +190,13 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         userHandle: signed.userHandle, relyingParty: passkey.site, signature: signed.signature,
         clientDataHash: passkey.clientDataHash, authenticatorData: signed.authenticatorData,
         credentialID: signed.credentialID))
+  }
+
+  private func complete(_ created: CreatedPasskey, for passkey: NewPasskey) {
+    extensionContext.completeRegistrationRequest(
+      using: ASPasskeyRegistrationCredential(
+        relyingParty: passkey.site, clientDataHash: passkey.clientDataHash,
+        credentialID: created.credentialID, attestationObject: created.attestationObject))
   }
 
   private func cancel(_ code: ASExtensionError.Code) {

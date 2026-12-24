@@ -35,6 +35,7 @@ final class TouchIDPresence: PresenceCheck {
       switch reason {
       case .fillPassword: autofillText("TouchIdReason")
       case .signIn: autofillText("TouchIdSignInReason")
+      case .createPasskey: autofillText("TouchIdCreateReason")
       }
     do {
       try await context.evaluatePolicy(
