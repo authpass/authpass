@@ -45,6 +45,18 @@ class AndroidPasskeys {
     return rows.values.toList();
   }
 
+  /// Whether a vault that may hold more passkeys is still closed.
+  Future<bool> hasClosedVault() async {
+    final data = await _bloc.appDataBloc.load();
+    return data.previousFiles.any(
+      (recent) =>
+          recent.autofillEnabledOrDefault &&
+          !_bloc.openedFiles.values.any(
+            (open) => open.openedFile.uuid == recent.uuid,
+          ),
+    );
+  }
+
   /// Returns the response for the site, or null if the passkey is gone.
   Future<String?> sign(
     String json,

@@ -891,6 +891,14 @@
   "@passkeyRefused": {
     "description": "Android message when a passkey sign-in is refused because the requesting app is an unknown browser or is not listed by the website."
   },
+  "passkeyFailed": "AuthPass couldn’t sign in with this passkey. Try again.",
+  "@passkeyFailed": {
+    "description": "Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked."
+  },
+  "passkeyScreenLock": "Set a screen lock on this device to use this passkey.",
+  "@passkeyScreenLock": {
+    "description": "Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it."
+  },
   "androidPasskeysOn": "Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.",
   "@androidPasskeysOn": {
     "description": "Status in Android autofill settings when AuthPass is turned on as a passkey provider."

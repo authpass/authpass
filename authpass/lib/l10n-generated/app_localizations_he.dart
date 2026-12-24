@@ -793,6 +793,14 @@ class AppLocalizationsHe extends AppLocalizations {
       'AuthPass couldn’t verify that this app may use the passkey.';
 
   @override
+  String get passkeyFailed =>
+      'AuthPass couldn’t sign in with this passkey. Try again.';
+
+  @override
+  String get passkeyScreenLock =>
+      'Set a screen lock on this device to use this passkey.';
+
+  @override
   String get androidPasskeysOn =>
       'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.';
 

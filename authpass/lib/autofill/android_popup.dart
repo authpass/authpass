@@ -202,7 +202,9 @@ class AndroidPopupSession {
       final args = call.arguments as Map<Object?, Object?>;
       final request = args['request'] as String;
       if (call.method == 'passkeyMatches') {
-        return _passkeys.matches(request);
+        final rows = _passkeys.matches(request);
+        // Without an answer, Android offers to unlock another vault.
+        return rows.isEmpty && await _passkeys.hasClosedVault() ? null : rows;
       }
       return await _passkeys.sign(
         request,

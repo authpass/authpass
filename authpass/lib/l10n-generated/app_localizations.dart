@@ -1471,6 +1471,18 @@ abstract class AppLocalizations {
   /// **'AuthPass couldn’t verify that this app may use the passkey.'**
   String get passkeyRefused;
 
+  /// Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t sign in with this passkey. Try again.'**
+  String get passkeyFailed;
+
+  /// Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a screen lock on this device to use this passkey.'**
+  String get passkeyScreenLock;
+
   /// Status in Android autofill settings when AuthPass is turned on as a passkey provider.
   ///
   /// In en, this message translates to:

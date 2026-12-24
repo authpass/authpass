@@ -99,6 +99,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 revoke()
+                passkeySession.closeWindow()
                 launchers.values.forEach { it.lock() }
             }
         }, IntentFilter(Intent.ACTION_SCREEN_OFF))

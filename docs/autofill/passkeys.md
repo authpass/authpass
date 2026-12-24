@@ -1,6 +1,7 @@
 # Passkeys in AuthPass: plan
 
-Status: proposal, 2026-12-24. Nothing here is implemented. This is the separate
+Status: 2026-12-24. Signing in on Android is written but has not run on a device
+yet. Everything else is a proposal. This is the separate
 passkey plan that [plan.md](plan.md) asks for. Background is in
 [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
@@ -196,6 +197,22 @@ test app on the branch `claude/passkey-android-probe`)
   `onTopResumedActivityChanged`, and offer a retry when the system cancels.
 - Not tested: a Samsung phone, fingerprint, native apps, other browsers, and
   the step after unlocking up to the finished sign-in.
+
+**Sign-in as built** (2026-12-24, not tested on a device yet)
+
+- One check covers both steps. Quick Unlock or a master password entered for a
+  request also confirms it, for that request, caller and site only, for 60
+  seconds. A key file alone does not count, and neither does a vault that was
+  already open.
+- With an open vault but no match, "Unlock" is still offered while another
+  vault included in AutoFill is closed.
+- Screen off closes the unlock window. It also closes after two minutes.
+- `include` statements in `assetlinks.json` are not followed. Apps of sites that
+  use them are refused.
+- The `Action` that opens AuthPass is not there yet.
+- To test: whether the unlocked engine is ready when a row is tapped quickly,
+  cancelling and choosing again, Samsung's own selector, a native app, other
+  browsers and a minified release build.
 
 **Limits to explain to users**
 

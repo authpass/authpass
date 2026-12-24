@@ -8,7 +8,7 @@ Run each Dart or Flutter command in the package that owns the code. Each package
 
 - `authpass/` — the Flutter app (Dart, plus `android/`, `ios/`, `macos/`, `linux/`, `windows/`, `web/` platform dirs)
 - `authpass_totp/` — unpublished pure Dart package for TOTP parsing, generation, timing and KeePass entry fields. The app depends on it by relative path.
-- `authpass_passkey/` — unpublished pure Dart package for passkeys: keys, signatures, WebAuthn data and KeePass entry fields. Not used by the app yet.
+- `authpass_passkey/` — unpublished pure Dart package for passkeys: keys, signatures, WebAuthn data and KeePass entry fields. The app uses it to sign in on Android.
 - `autofill_shared/` — pure Dart matching and manifest code shared by the app and the credential provider.
 - `autofill_module/` — headless Flutter module for credential provider extensions.
 - `deps/` — 8 git submodules, several maintained by the same author: `kdbx.dart`, `autofill_service`, `biometric_storage`, `diac`, `analytics_events`, `authpass-cloud`, `package_info_macos`, `clipboard_plugintest`. After cloning: `git submodule update --init`.

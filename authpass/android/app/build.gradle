@@ -158,6 +158,8 @@ android {
         def strings = new groovy.json.JsonSlurper().parse(file('../../lib/l10n/app_en.arb'))
         defaultConfig.resValue 'string', 'autofill_unlock', strings.autofillUnlock
         defaultConfig.resValue 'string', 'passkey_refused', strings.passkeyRefused
+        defaultConfig.resValue 'string', 'passkey_failed', strings.passkeyFailed
+        defaultConfig.resValue 'string', 'passkey_screen_lock', strings.passkeyScreenLock
     }
     lint {
         checkReleaseBuilds false

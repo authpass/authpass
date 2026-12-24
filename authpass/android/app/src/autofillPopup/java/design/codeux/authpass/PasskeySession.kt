@@ -1,5 +1,6 @@
 package design.codeux.authpass
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONException
 import org.json.JSONObject
+import java.lang.ref.WeakReference
 import java.util.UUID
 
 internal const val PASSKEY_GET = "design.codeux.authpass.PASSKEY_GET"
@@ -24,6 +26,8 @@ internal const val PASSKEY_ID = "id"
 internal const val PASSKEY_ACCOUNT = "account"
 internal const val PASSKEY_GRANT = "grant"
 private const val REQUEST_MS = 60_000L
+// Time to enter a master password, as for passwords.
+private const val WINDOW_MS = 120_000L
 
 internal class PasskeyRow(val id: String, val username: String, val title: String, val verified: Boolean) {
     companion object {
@@ -72,6 +76,27 @@ internal class PasskeySession(private val handler: Handler) {
 
     private var held: Held? = null
     private val expire = Runnable { release() }
+    private var window = WeakReference<Activity>(null)
+    private val close = Runnable { closeWindow() }
+
+    /** The window may hold an open vault, so it must not outlive the request. */
+    fun track(activity: Activity) {
+        handler.removeCallbacks(close)
+        window = WeakReference(activity)
+        handler.postDelayed(close, WINDOW_MS)
+    }
+
+    fun untrack(activity: Activity) {
+        if (window.get() !== activity) return
+        window.clear()
+        handler.removeCallbacks(close)
+    }
+
+    fun closeWindow() {
+        handler.removeCallbacks(close)
+        window.get()?.finish()
+        window.clear()
+    }
 
     fun grant(caller: String, site: String, rows: List<PasskeyRow>) = PasskeyGrant(
         caller, site, rows.filter { it.verified }.map { it.id }.toSet(),
@@ -144,30 +169,34 @@ internal fun MethodChannel.passkeys(
     reply(PasskeyRow.list(it))
 }
 
-internal fun MethodChannel.signPasskey(
-    handler: Handler,
+internal fun PopupApplication.signPasskey(
+    channel: MethodChannel,
     request: String,
     id: String,
     proof: PasskeyProof,
     reply: (String?) -> Unit,
 ) {
+    // Checking the caller can take a while. The phone may be locked by now.
+    if (!deviceUnlocked()) return reply(null)
     val args = mutableMapOf<String, Any?>("request" to request, "id" to id)
     when (proof) {
         is PasskeyProof.Browser -> args["hash"] = proof.hash
         is PasskeyProof.App -> args["origin"] = proof.origin
     }
-    ask(handler, "passkeySign", args, 10_000) {
+    channel.ask(handler, "passkeySign", args, 10_000) {
         Log.i(TAG, if (it is String) "passkey signed" else "passkey failed")
         reply(it as? String)
     }
 }
 
-/** Android adds the request to the intent, so it has to be mutable. */
+/** Android adds the request to the intent, so it has to be mutable. It is not
+ * one-shot: after a cancelled check, Android offers the same row again. Each
+ * use verifies the user again. */
 private fun Context.passkeyIntent(intent: Intent): PendingIntent = PendingIntent.getActivity(
     this, 0,
     // Unique data keeps every offered row apart.
     intent.setData(Uri.parse("authpass-passkey:" + UUID.randomUUID())),
-    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_ONE_SHOT,
+    PendingIntent.FLAG_MUTABLE,
 )
 
 @RequiresApi(34)

@@ -7,6 +7,7 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.util.Log
+import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
@@ -63,6 +64,9 @@ internal fun Activity.returnPasskey(json: String) {
     setResult(Activity.RESULT_OK, data)
 }
 
+internal fun Activity.explain(message: Int) =
+    Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+
 /** Signs in with a chosen passkey if its vault is still open. */
 @RequiresApi(34)
 class PasskeyActivity : Activity() {
@@ -74,7 +78,8 @@ class PasskeyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
-        if (savedInstanceState != null) finish()
+        if (savedInstanceState != null) return finish()
+        app.passkeySession.track(this)
     }
 
     // A prompt requested before the activity is in front may be cancelled.
@@ -114,15 +119,15 @@ class PasskeyActivity : Activity() {
     }
 
     private fun sign(channel: MethodChannel, request: String, id: String, proof: PasskeyProof) {
-        channel.signPasskey(app.handler, request, id, proof) { json ->
+        app.signPasskey(channel, request, id, proof) { json ->
             if (isFinishing || isDestroyed) return@signPasskey
-            if (json != null) returnPasskey(json)
+            if (json != null) returnPasskey(json) else explain(R.string.passkey_failed)
             finish()
         }
     }
 
     private fun refused() {
-        android.widget.Toast.makeText(this, R.string.passkey_refused, android.widget.Toast.LENGTH_LONG).show()
+        explain(R.string.passkey_refused)
         finish()
     }
 
@@ -134,6 +139,7 @@ class PasskeyActivity : Activity() {
 
     override fun onDestroy() {
         signal.cancel()
+        app.passkeySession.untrack(this)
         taken?.let(app.passkeySession::finish)
         taken = null
         super.onDestroy()

@@ -16,10 +16,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:mockito/mockito.dart';
+import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
 import '../util/test_util.dart';
 import '../util/test_util.mocks.dart';
+
+class _AppDataBloc extends Fake implements AppDataBloc {
+  List<OpenedFile> files = [];
+
+  @override
+  Future<AppData> load() async =>
+      AppData((b) => b..previousFiles.replace(files));
+}
 
 void main() {
   final messenger =
@@ -29,6 +38,7 @@ void main() {
   late MockKdbxBloc bloc;
   late AndroidPasskeys passkeys;
   late OpenedKdbxFiles files;
+  late BehaviorSubject<OpenedKdbxFiles> changes;
 
   String request({String rpId = site, List<Passkey> allowed = const []}) =>
       jsonEncode({
@@ -88,10 +98,11 @@ void main() {
     file = TestUtil().createFile();
     open();
     bloc = MockKdbxBloc();
+    changes = BehaviorSubject.seeded(files);
     when(bloc.openedFiles).thenAnswer((_) => files);
     when(
       bloc.openedFilesChanged,
-    ).thenAnswer((_) => BehaviorSubject.seeded(files));
+    ).thenAnswer((_) => changes);
     passkeys = AndroidPasskeys(bloc);
   });
 
@@ -168,6 +179,19 @@ void main() {
       await passkeys.sign(request(), id, clientDataHash: hash),
       isNull,
     );
+  });
+
+  test('knows whether another vault could still be opened', () async {
+    final appData = _AppDataBloc();
+    when(bloc.appDataBloc).thenReturn(appData);
+    final opened = files.values.single.openedFile;
+    appData.files = [opened];
+    expect(await passkeys.hasClosedVault(), isFalse);
+    final other = opened.rebuild((b) => b..uuid = AppDataBloc.createUuid());
+    appData.files = [opened, other];
+    expect(await passkeys.hasClosedVault(), isTrue);
+    appData.files = [opened, other.rebuild((b) => b..autofillEnabled = false)];
+    expect(await passkeys.hasClosedVault(), isFalse);
   });
 
   test('a key file or an empty password does not prove who is there', () {
@@ -247,16 +271,29 @@ void main() {
       await AndroidPopupSession.initialize();
       expect(AndroidPopupSession.isPicker, isTrue);
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: const SizedBox(),
-          onGenerateRoute: (_) => MainAppScaffold.route(),
-          initialRoute: '/unlock',
+        Provider<KdbxBloc>.value(
+          value: bloc,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            onGenerateInitialRoutes: (_) => [MainAppScaffold.route()],
+            onGenerateRoute: (_) => null,
+          ),
         ),
       );
       await tester.pumpAndSettle();
       expect(find.textContaining(site), findsOneWidget);
       expect(find.byType(MainAppScaffold), findsNothing);
+      // A download that adds the passkey is noticed.
+      var asked = 0;
+      messenger.setMockMethodCallHandler(unlock, (call) async {
+        asked++;
+        return null;
+      });
+      changes.add(files);
+      await tester.pump();
+      await tester.pump();
+      expect(asked, 1);
+      expect(find.textContaining(site), findsNothing);
     });
   });
 }

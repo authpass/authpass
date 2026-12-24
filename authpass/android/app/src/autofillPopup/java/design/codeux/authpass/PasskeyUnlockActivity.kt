@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.view.View
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
@@ -38,6 +37,7 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
         if (savedInstanceState != null) return finish()
+        app.passkeySession.track(this)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
@@ -111,18 +111,21 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
             verifyPasskeyCaller(request.callingAppInfo, site, option.clientDataHash, app.handler) { proof ->
                 if (isFinishing || isDestroyed) return@verifyPasskeyCaller
                 if (proof == null) {
-                    Toast.makeText(this, R.string.passkey_refused, Toast.LENGTH_LONG).show()
+                    explain(R.string.passkey_refused)
                     return@verifyPasskeyCaller finish()
                 }
-                fun answer() = channel.signPasskey(app.handler, option.requestJson, id, proof) { json ->
+                fun answer() = app.signPasskey(channel, option.requestJson, id, proof) { json ->
                     if (isFinishing || isDestroyed) return@signPasskey
-                    if (json != null) returnPasskey(json)
+                    if (json != null) returnPasskey(json) else explain(R.string.passkey_failed)
                     finish()
                 }
                 if (row.verified) return@verifyPasskeyCaller answer()
                 verifyUser(site, row.username, signal) { check ->
                     if (isFinishing || isDestroyed) return@verifyUser
-                    if (check == UserCheck.VERIFIED) answer() else finish()
+                    if (check == UserCheck.VERIFIED) return@verifyUser answer()
+                    // A key file alone does not show who is there.
+                    if (check == UserCheck.UNAVAILABLE) explain(R.string.passkey_screen_lock)
+                    finish()
                 }
             }
         }
@@ -130,6 +133,7 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
 
     override fun onDestroy() {
         signal.cancel()
+        app.passkeySession.untrack(this)
         super.onDestroy()
     }
 
