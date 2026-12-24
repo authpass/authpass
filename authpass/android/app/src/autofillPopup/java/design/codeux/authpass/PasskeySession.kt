@@ -21,6 +21,7 @@ import java.lang.ref.WeakReference
 import java.util.UUID
 
 internal const val PASSKEY_GET = "design.codeux.authpass.PASSKEY_GET"
+internal const val PASSKEY_CREATE = "design.codeux.authpass.PASSKEY_CREATE"
 internal const val PASSKEY_UNLOCK = "design.codeux.authpass.PASSKEY_UNLOCK"
 internal const val PASSKEY_ID = "id"
 internal const val PASSKEY_ACCOUNT = "account"
@@ -46,10 +47,12 @@ internal class PasskeyRow(val id: String, val username: String, val title: Strin
 
 private val siteName = Regex("[a-z0-9._-]{1,253}")
 
+internal fun isPasskeySite(text: String) = siteName.matches(text)
+
 /** The site is shown before the caller is verified, so it must not be able to
  * carry a message. Browsers always pass a lowercase ASCII host name. */
 internal fun passkeySite(request: String): String? = try {
-    JSONObject(request).optString("rpId").takeIf(siteName::matches)
+    JSONObject(request).optString("rpId").takeIf(::isPasskeySite)
 } catch (_: JSONException) {
     null
 }
@@ -85,11 +88,14 @@ internal class PasskeySession(private val handler: Handler) {
     private var window = WeakReference<Activity>(null)
     private val close = Runnable { closeWindow() }
 
+    // A window that saves a vault closes itself soon, whatever happens.
+    private val saving get() = (window.get() as? PasskeySaver)?.saving == true
+
     /** The window may hold an open vault, so it must not outlive the request.
      * A new request replaces the old one and closes its window. */
     fun track(activity: Activity) {
         handler.removeCallbacks(close)
-        window.get()?.takeIf { it !== activity && !it.isFinishing }?.finish()
+        window.get()?.takeIf { it !== activity && !it.isFinishing && !saving }?.finish()
         window = WeakReference(activity)
         handler.postDelayed(close, WINDOW_MS)
     }
@@ -103,6 +109,7 @@ internal class PasskeySession(private val handler: Handler) {
     fun closeWindow() {
         pending = null
         handler.removeCallbacks(close)
+        if (saving) return
         window.get()?.finish()
         window.clear()
     }
@@ -226,6 +233,11 @@ private fun Context.passkeyIntent(intent: Intent): PendingIntent = PendingIntent
 @RequiresApi(34)
 internal fun Context.unlockPasskeys(): PendingIntent = passkeyIntent(
     Intent(this, PasskeyUnlockActivity::class.java).setAction(PASSKEY_UNLOCK)
+)
+
+@RequiresApi(34)
+internal fun Context.createPasskey(): PendingIntent = passkeyIntent(
+    Intent(this, PasskeyActivity::class.java).setAction(PASSKEY_CREATE)
 )
 
 @RequiresApi(34)

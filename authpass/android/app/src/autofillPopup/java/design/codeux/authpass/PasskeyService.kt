@@ -1,5 +1,6 @@
 package design.codeux.authpass
 
+import android.graphics.drawable.Icon
 import android.os.CancellationSignal
 import android.os.OutcomeReceiver
 import android.util.Log
@@ -10,14 +11,16 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.provider.AuthenticationAction
 import androidx.credentials.provider.BeginCreateCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
+import androidx.credentials.provider.BeginCreatePublicKeyCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
+import androidx.credentials.provider.CreateEntry
 import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
 
 /**
- * Offers saved passkeys to Android. The rows appear only in Android's own
+ * Offers saved passkeys to Android, and to save new ones. The rows appear only in Android's own
  * sheet. The caller learns nothing until the user chooses one, and is
  * verified before anything is signed.
  */
@@ -52,12 +55,25 @@ class PasskeyService : CredentialProviderService() {
         }
     }
 
-    // Creating passkeys is not supported yet, so AuthPass does not offer to.
+    // The same row whether a vault is open or not. Which vaults can take the
+    // passkey, and whether they already have one, stays private until the user
+    // chose AuthPass and was verified.
     override fun onBeginCreateCredentialRequest(
         request: BeginCreateCredentialRequest,
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>,
-    ) = callback.onResult(BeginCreateCredentialResponse())
+    ) {
+        val offered = request is BeginCreatePublicKeyCredentialRequest && newPasskeySite(request.requestJson) != null
+        Log.i(TAG, if (offered) "passkey creation offered" else "passkey creation unsupported")
+        callback.onResult(BeginCreateCredentialResponse(
+            createEntries = if (offered) listOf(
+                CreateEntry.Builder(getString(R.string.app_name), createPasskey())
+                    .setIcon(Icon.createWithResource(this, R.drawable.ic_logo))
+                    .setAutoSelectAllowed(false)
+                    .build()
+            ) else emptyList()
+        ))
+    }
 
     override fun onClearCredentialStateRequest(
         request: ProviderClearCredentialStateRequest,

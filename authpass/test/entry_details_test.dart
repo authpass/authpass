@@ -10,6 +10,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
@@ -19,6 +20,7 @@ import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +31,8 @@ import 'package:kdbx/kdbx.dart';
 import 'package:logging_appenders/logging_appenders.dart';
 import 'package:meta/meta.dart';
 import 'package:provider/provider.dart';
+
+import 'util/passkey_fixture.dart';
 
 class _FakeFeatureFlags extends Fake implements FeatureFlags {
   @override
@@ -1941,6 +1945,268 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
     }
+
+    /// The fields of a synthetic passkey, with the older names and the origin.
+    Map<KdbxKey, StringValue> passkeyFields({String username = 'jane'}) {
+      final file = KdbxFormat().create(
+        Credentials(ProtectedValue.fromString('asdf')),
+        'passkey',
+      );
+      final entry = KdbxEntry.create(file, file.body.rootGroup);
+      KdbxPasskey.write(
+        entry,
+        generatePasskey(username: username),
+        origin: 'https://login.example.com',
+      );
+      return {
+        for (final field in entry.stringEntries) ...{
+          field.key: field.value!,
+        },
+        KdbxPasskey.legacyCredentialId: entry.getString(
+          KdbxPasskey.credentialId,
+        )!,
+        KdbxPasskey.legacyUsername: PlainValue(username),
+      };
+    }
+
+    final listedPasskeyFields = find.byWidgetPredicate(
+      (w) => w is EntryField && KdbxPasskey.isField(w.fieldKey),
+    );
+
+    testWidgets('a passkey shows its site and account but none of its fields', (
+      tester,
+    ) async {
+      final fields = passkeyFields();
+      final entry = await pumpEntry(
+        tester,
+        extra: {...fields, KdbxKey('Login'): PlainValue('bob')},
+      );
+      expect(find.byType(EntryPasskeyRow), findsOneWidget);
+      expect(find.text(AppLocalizationsEn().entryPasskeyLabel), findsOneWidget);
+      expect(find.text('example.com'), findsOneWidget);
+      expect(find.text('jane'), findsOneWidget);
+      expect(listedPasskeyFields, findsNothing);
+      expect(find.textContaining('PASSKEY'), findsNothing);
+      expect(fieldNamed('Login'), findsOneWidget);
+
+      // Saving another field leaves the hidden ones alone.
+      await type(tester, fieldNamed('Login'), 'alice');
+      await save(tester);
+      expect(textOf(entry, 'Login'), 'alice');
+      for (final field in fields.entries) {
+        expect(
+          entry.getString(field.key),
+          field.value,
+          reason: field.key.key,
+        );
+      }
+    });
+
+    testWidgets('a passkey without an account name shows its site', (
+      tester,
+    ) async {
+      await pumpEntry(tester, extra: passkeyFields(username: ''));
+      expect(find.text('example.com'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(EntryPasskeyRow),
+          matching: find.byType(Text),
+        ),
+        // The label and the site.
+        findsNWidgets(2),
+      );
+    });
+
+    testWidgets('an entry without a passkey has no passkey row', (
+      tester,
+    ) async {
+      await pumpEntry(tester);
+      expect(find.byType(EntryPasskeyRow), findsNothing);
+      expect(passwordField, findsOneWidget);
+    });
+
+    for (final (description, value) in [
+      ('incomplete', null),
+      ('damaged', PlainValue('damaged key')),
+      (
+        'empty',
+        PlainValue('-----BEGIN PRIVATE KEY-----END PRIVATE KEY-----'),
+      ),
+      (
+        'undecodable',
+        ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
+      ),
+    ]) {
+      testWidgets('an $description passkey shows a message and no fields', (
+        tester,
+      ) async {
+        final fields = passkeyFields()..remove(KdbxPasskey.privateKey);
+        if (value != null) {
+          fields[KdbxPasskey.privateKey] = value;
+        }
+        await pumpEntry(tester, extra: fields);
+        expect(
+          find.text(AppLocalizationsEn().entryPasskeyUnreadable),
+          findsOneWidget,
+        );
+        expect(listedPasskeyFields, findsNothing);
+        expect(find.textContaining('damaged key'), findsNothing);
+        expect(passwordField, findsOneWidget);
+      });
+    }
+
+    Future<void> removePasskey(WidgetTester tester, String answer) async {
+      await tester.tap(
+        find.byTooltip(AppLocalizationsEn().entryPasskeyRemoveAction),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(AppLocalizationsEn().entryPasskeyRemoveTitle),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(TextButton, answer));
+      await tester.pumpAndSettle();
+    }
+
+    final passkeyRow = find.byType(EntryPasskeyRow);
+
+    testWidgets('a declined confirmation keeps the passkey', (tester) async {
+      final entry = await pumpEntry(tester, extra: passkeyFields());
+      await removePasskey(tester, 'Cancel');
+      expect(passkeyRow, findsOneWidget);
+      expect(KdbxPasskey.read(entry), isNotNull);
+      // Nothing changed, so leaving does not ask to discard.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryDetailsScreen), findsNothing);
+    });
+
+    testWidgets('a removed passkey is kept until Save', (tester) async {
+      final entry = await pumpEntry(tester, extra: passkeyFields());
+      final remove = AppLocalizationsEn().entryPasskeyRemoveConfirm;
+      await removePasskey(tester, remove);
+      expect(passkeyRow, findsNothing);
+      expect(KdbxPasskey.read(entry), isNotNull);
+
+      await discardAndReopen(tester);
+      expect(passkeyRow, findsOneWidget);
+
+      await removePasskey(tester, remove);
+      await save(tester);
+      expect(passkeyRow, findsNothing);
+      expect(
+        entry.stringEntries.map((e) => e.key).where(KdbxPasskey.isField),
+        isEmpty,
+      );
+      expect(textOf(entry, 'Password'), 'original');
+    });
+
+    testWidgets('an undecodable passkey can be removed', (tester) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {
+          ...passkeyFields(),
+          KdbxPasskey.privateKey: ProtectedValue.fromBinary(
+            Uint8List.fromList([0xff]),
+          ),
+        },
+      );
+      await removePasskey(
+        tester,
+        AppLocalizationsEn().entryPasskeyRemoveConfirm,
+      );
+      await save(tester);
+      expect(passkeyRow, findsNothing);
+      expect(KdbxPasskey.isPresent(entry), isFalse);
+    });
+
+    testWidgets('an origin left behind by another app can be removed', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {KdbxPasskey.origin: PlainValue('https://login.example.com')},
+      );
+      expect(
+        find.text(AppLocalizationsEn().entryPasskeyUnreadable),
+        findsOneWidget,
+      );
+      await removePasskey(
+        tester,
+        AppLocalizationsEn().entryPasskeyRemoveConfirm,
+      );
+      await save(tester);
+      expect(passkeyRow, findsNothing);
+      expect(entry.getString(KdbxPasskey.origin), isNull);
+    });
+
+    testWidgets('a passkey field added elsewhere blocks a removal', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        extra: passkeyFields()..remove(KdbxPasskey.legacyUsername),
+        bloc: bloc,
+      );
+      await removePasskey(
+        tester,
+        AppLocalizationsEn().entryPasskeyRemoveConfirm,
+      );
+      entry.setString(KdbxPasskey.legacyUsername, PlainValue('from reload'));
+      await tester.pumpAndSettle();
+      expect(passkeyRow, findsNothing);
+      await save(tester);
+      expect(
+        find.text(AppLocalizationsEn().entryFieldConflict),
+        findsOneWidget,
+      );
+      expect(bloc.saves, 0);
+      expect(KdbxPasskey.read(entry)?.username, 'from reload');
+    });
+
+    testWidgets('the passkey row fits a narrow screen with large text', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: passkeyFields(username: 'a.long.account.name@mail.example.com'),
+      );
+      tester.view.physicalSize = const Size(320, 3000);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(passkeyRow).right, lessThanOrEqualTo(320));
+      await removePasskey(
+        tester,
+        AppLocalizationsEn().entryPasskeyRemoveConfirm,
+      );
+      await save(tester);
+      expect(KdbxPasskey.isPresent(entry), isFalse);
+    });
+
+    testWidgets('no field can take a passkey name and disappear', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(tester);
+      const name = 'kpex_passkey_username';
+      final message = find.text(
+        AppLocalizationsEn().entryFieldNameReservedPasskey,
+      );
+      await addCustomField(tester, name);
+      expect(message, findsOneWidget);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(EntryDetails)),
+      ).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      expect(message, findsNothing);
+      await rename(tester, name: name);
+      expect(message, findsOneWidget);
+      expect(passwordField, findsOneWidget);
+      expect(textOf(entry, 'Password'), 'original');
+      expect(textOf(entry, name), isNull);
+    });
 
     testWidgets('a new field stays local until Save', (tester) async {
       final entry = await pumpEntry(tester);
