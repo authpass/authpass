@@ -252,8 +252,8 @@ confirms it, the Chrome extension does not need passkeys on macOS.
 - Add the `ProvidesPasskeys` capability and handle sign-in and registration
   requests. macOS checks the site and supplies the client data hash.
 - Signing in runs the shared Dart core inside the extension, as on iOS. It works
-  with AuthPass closed. The first prototype has to prove that Flutter runs in a
-  real macOS extension.
+  with AuthPass closed. A prototype showed that Flutter runs in a real macOS
+  extension ([results](macos.md#prototype-results)). It did not test passkeys.
 - Touch ID verifies the user for every passkey. The short unlocked time for
   passwords does not apply.
 - *Creating a passkey:* a website or app asks for one, macOS offers AuthPass and
