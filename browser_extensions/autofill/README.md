@@ -44,6 +44,19 @@ The ZIP contains only the allowlisted client files with a root manifest.
 Run `bash browser_extensions/autofill/icons.sh` with librsvg after changing
 the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
 
+## Build a ZIP for manual installation
+
+Until the extension is in the store, people can load it by hand with the
+[Windows guide](https://authpass.app/docs/chrome-extension-windows/).
+
+```sh
+node browser_extensions/autofill/chrome/package.mjs "$out/release" --manual
+```
+
+This ZIP keeps the manifest key, so Chrome gives it the registered ID and
+AuthPass accepts it. Attach it to a GitHub pre-release and never upload it
+to the store. Chrome doesn't update it.
+
 ## Registered identity
 
 Use the existing [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
