@@ -3055,6 +3055,25 @@ void main() {
       },
     );
 
+    // The record is kept then, so the message which says that the password is
+    // needed next time would be wrong.
+    test(
+      'canceling quick unlock during a rename only reports the cancel',
+      () async {
+        final delegate = bloc.delegate = _CountingDelegate();
+        final first = await openFirst(true);
+        final saved = store.lastWritten;
+        store.writeFailure = AuthExceptionCode.userCanceled;
+        await bloc.saveAs(
+          first,
+          first.fileSource.copyWithDatabaseName('renamed'),
+        );
+        expect(delegate.canceledSetups, 1);
+        expect(delegate.failedSetups, 0);
+        expect(store.lastWritten, same(saved));
+      },
+    );
+
     test('closing a vault after a forgotten record stores the rest', () async {
       final first = await openFirst(true);
       await enrollAnother();

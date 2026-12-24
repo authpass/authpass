@@ -415,7 +415,8 @@ abstract class KdbxBlocDelegate {
   void quickUnlockSetupCanceled();
 
   /// The vault was opened, saved or moved, but the device could not store its
-  /// credentials.
+  /// credentials. Also after a canceled prompt during a Save As, which removes
+  /// the stored record.
   void quickUnlockSetupFailed();
 
   /// A vault was closed or moved, but its AutoFill copy is still there. It is
