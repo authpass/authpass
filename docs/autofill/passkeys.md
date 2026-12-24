@@ -296,6 +296,11 @@ test app on the branch `claude/passkey-android-probe`)
   A54 with Samsung Pass as the preferred service, the user then has to choose
   another way to save, AuthPass, to use it once, and "Create". Samsung Internet
   starts with Samsung Pass, without "More options".
+- With AuthPass as the preferred service, only "More options" and "Create" are
+  left in Chrome, and only "Create" in Samsung Internet (A54, build 2602). **Use
+  AuthPass for Android autofill** opens that setting, which covers both passwords
+  and passkeys. An app cannot make itself the preferred service, and we found no
+  way for a provider to skip Google's dialog in Chrome.
 - Passkeys in Chrome do not need **Autofill using another service** and AuthPass
   does not have to be the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
