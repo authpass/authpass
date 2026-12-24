@@ -22,7 +22,9 @@ dependencies:
   # 2.6.0 for duplicateUuidsOnOpen + mergeDuplicateUuidEntries, to find and
   # repair the duplicate entries an older version's merge left behind.
   # 2.8.0 for in-place refresh of clean cached vaults and safe merges.
-  kdbx: ^2.8.0
+  # 2.9.0 converts all dates in an upgrade to KDBX 4, and reads such files
+  # without compression.
+  kdbx: ^2.9.0
 #  argon2_ffi: ^1.0.0+2
   argon2_ffi:
     git:

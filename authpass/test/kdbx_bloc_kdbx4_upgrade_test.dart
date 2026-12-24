@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:xml/xml.dart';
 
 import 'util/kdbx3_fixture.dart';
 import 'util/kdbx4_upgrade_util.dart';
@@ -29,6 +30,13 @@ void main() {
     isA<Kdbx4UpgradeException>().having((e) => e.failure, 'failure', failure),
   );
 
+  /// The dates of [file] which are written as text, like in KDBX 3.
+  Iterable<String> textDates(KdbxFile file) => file.body.node.descendants
+      .whereType<XmlElement>()
+      .where((element) => element.childElements.isEmpty)
+      .map((element) => element.innerText)
+      .where(RegExp(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d').hasMatch);
+
   /// The open database is still the old one, and can be saved as such.
   Future<void> expectNotUpgraded(UpgradeHarness harness) async {
     expect(harness.file.header.version, lessThan(KdbxVersion.V4));
@@ -54,6 +62,8 @@ void main() {
     final entry = harness.entry();
     final credentials = file.credentials;
 
+    expect(textDates(await harness.readStored()), isNotEmpty);
+
     final plan = await harness.bloc.prepareKdbx4Upgrade(file);
     expect(plan.originalBytes, original);
     expect(await harness.bloc.upgradeToKdbx4(plan), 2);
@@ -61,6 +71,8 @@ void main() {
     final stored = await harness.readStored();
     expect(stored.header.version, KdbxVersion.V4);
     expect(harness.source.written, hasLength(1));
+    // KeePass does not open a KDBX 4 file with dates as text.
+    expect(textDates(stored), isEmpty);
     // The same objects stay open, for the screens which show them.
     expect(harness.file, same(file));
     expect(harness.entry(), same(entry));

@@ -71,33 +71,17 @@ void main() {
     expect(entry.getBinary(KdbxKey('a.txt'))!.value, utf8.encode('file a'));
   });
 
-  test('accepts dates in the format of KDBX 4', () async {
-    // Untouched dates are still written as text by kdbx 2.8.
-    final converted = await convertToKdbx4(
-      _FaultyFormat((file) {
-        final times = login(file).times;
-        times.creationTime.set(times.creationTime.get(), force: true);
-      }),
-      original,
-      credentials,
-    );
-    final file = await format.read(converted.bytes, credentials);
-    final created = login(file).times.node.getElement('CreationTime')!;
-    expect(created.innerText, isNot(contains(':')));
-  });
-
-  test('accepts the spelling of booleans in KeePass', () async {
-    // Versions of kdbx after 2.8 correct it when they save a file.
+  test('accepts both spellings of booleans', () async {
+    // AuthPass wrote them in lower case before kdbx 2.9.
+    final file = await format.read(original, credentials);
+    final expires = login(file).times.node.getElement('Expires')!;
+    final digest = KdbxContentDigest.of(file);
     for (final spelling in ['true', 'True']) {
-      final converted = await convertToKdbx4(
-        _FaultyFormat((file) {
-          login(file).times.node.getElement('Expires')!.innerText = spelling;
-        }),
-        original,
-        credentials,
-      );
-      expect(converted.entryCount, 2);
+      expires.innerText = spelling;
+      expect(digest.differences(KdbxContentDigest.of(file)), isEmpty);
     }
+    expires.innerText = 'False';
+    expect(digest.differences(KdbxContentDigest.of(file)), {'Entry'});
   });
 
   test('needs the same credentials to read the result', () async {
@@ -111,14 +95,12 @@ void main() {
     );
   });
 
-  test('refuses a file which could not be opened any more', () async {
-    // kdbx 2.8 writes KDBX 4 without compression, but does not read it.
+  test('converts a database without compression', () async {
     final uncompressed = await createKdbx3Fixture(compressed: false);
-    await format.read(uncompressed, credentials);
-    await expectLater(
-      convertToKdbx4(format, uncompressed, credentials),
-      checkFailed,
-    );
+    final converted = await convertToKdbx4(format, uncompressed, credentials);
+    expect(converted.entryCount, 2);
+    final file = await format.read(converted.bytes, credentials);
+    expect(file.header.version, greaterThanOrEqualTo(KdbxVersion.V4));
   });
 
   group('notices a changed', () {
