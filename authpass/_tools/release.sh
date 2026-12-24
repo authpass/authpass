@@ -237,6 +237,7 @@ case "${flavor}" in
     linux)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
         $FLT build -v ${flavor} -t lib/env/production.dart --release "${analytics_flags[@]}" --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
+        _tools/check_native_assets.sh linux
         arch=x64
 
         outputfilename="authpass-${flavor}-${version}_${buildnumber}.tar.gz"
@@ -256,6 +257,7 @@ case "${flavor}" in
         $FLT build -v ${flavor} -t lib/env/production.dart --release "${analytics_flags[@]}" \
             --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
             --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
+        _tools/check_native_assets.sh windows
 
         _tools/windows/create_release.sh
 
@@ -282,6 +284,7 @@ case "${flavor}" in
           --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor} \
           --dart-define=AUTHPASS_PORTABLE=true \
           --dart-define=AUTHPASS_WIN_AUTOUPDATE=false
+        _tools/check_native_assets.sh windows
 
         _tools/windows/create_release.sh
 
@@ -298,6 +301,9 @@ case "${flavor}" in
             --dart-define=AUTHPASS_WIN_AUTOUPDATE=false
         git checkout -- pubspec.lock
         $FLT pub run msix:create --version "${version}.0"
+        # Here and not in create_release.sh, which this flavour never calls.
+        # msix:create packs this same folder without rebuilding it.
+        _tools/check_native_assets.sh windows
 
         outputdir="build/windows/x64/runner/Release"
 
