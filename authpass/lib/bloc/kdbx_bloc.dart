@@ -1830,6 +1830,9 @@ class KdbxBloc {
     final saved = await file.saveLock.synchronized(() async {
       final FileContent saved;
       try {
+        if (await source.wasReplaced(origin)) {
+          throw StorageConflictException('Origin was replaced'); // NON-NLS
+        }
         saved = await source.contentWrite(
           converted.bytes,
           metadata: origin.metadata,
@@ -2882,6 +2885,9 @@ class KdbxBloc {
         // would notice.
         throw StorageConflictException('Origin has changed'); // NON-NLS
       }
+      if (previous != null && await fileSource.wasReplaced(previous)) {
+        throw StorageConflictException('Origin was replaced'); // NON-NLS
+      }
       final saved = await fileSource.contentWrite(
         bytes,
         metadata: previous?.metadata,
@@ -2987,7 +2993,8 @@ class KdbxBloc {
       throw StorageConflictException('Origin unavailable'); // NON-NLS
     }
     if (acceptedAtStart != null &&
-        ByteUtils.eq(content.content, acceptedAtStart.content)) {
+        (ByteUtils.eq(content.content, acceptedAtStart.content) ||
+            fileSource.isLeftover(content.content, acceptedAtStart.content))) {
       checkCurrent();
       return persist(origin: content);
     }
@@ -3259,12 +3266,19 @@ class KdbxBloc {
       remoteFile = null;
     } else {
       yield ReloadStatus.decrypting;
-      remoteFile = await _replaceWithUpgraded(
-        file,
-        startingContent,
-        reloadedContent,
-        credentials,
-      );
+      try {
+        remoteFile = await _replaceWithUpgraded(
+          file,
+          startingContent,
+          reloadedContent,
+          credentials,
+        );
+      } catch (_) {
+        // The next save must not replace a file nobody could look into, even
+        // without an ETag. Its password can have been changed elsewhere.
+        _needsReconciliation[startingContent] = true;
+        rethrow;
+      }
       if (remoteFile == null) {
         yield ReloadStatus.merged;
         return;

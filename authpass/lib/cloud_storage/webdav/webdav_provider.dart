@@ -306,6 +306,11 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   }
 
   @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>
+      previousMetadata != null &&
+      WebDavFileMetadata.fromJson(previousMetadata).etag != null;
+
+  @override
   Future<Map<String, dynamic>> saveEntity(
     CloudStorageEntity file,
     Uint8List bytes,
