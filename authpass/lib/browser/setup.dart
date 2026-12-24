@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/utils/dialog_utils.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -296,6 +297,22 @@ class _SetupState extends State<Setup> {
           !demo.saving &&
           !demo.storageError) ...[
         Notice(loc.chromePairingExpired, error: true),
+      ],
+      if (profile?.outdated ?? false) ...[
+        Notice(loc.chromeExtensionOutdated),
+        PageActions(
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => unawaited(
+                DialogUtils.openUrl(
+                  'https://authpass.app/docs/chrome-extension-manual/', // NON-NLS
+                ),
+              ),
+              icon: const Icon(Icons.open_in_new),
+              label: Text(loc.chromeUpdateExtension),
+            ),
+          ],
+        ),
       ],
       if (broken) ...[
         Notice(

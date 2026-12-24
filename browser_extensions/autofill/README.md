@@ -55,7 +55,14 @@ node browser_extensions/autofill/chrome/package.mjs "$out/release" --manual
 
 This ZIP keeps the manifest key, so Chrome gives it the registered ID and
 AuthPass accepts it. Attach it to a GitHub pre-release and never upload it
-to the store. Chrome doesn't update it.
+to the store. Chrome doesn't update it. The extension therefore tells
+AuthPass its version if it was installed by hand. AuthPass compares it with
+`extensionVersion` in [pairing.dart](../../authpass/lib/browser/pairing.dart)
+and links to the [manual installation page](https://authpass.app/docs/chrome-extension-manual/)
+if it is older. A test keeps that constant and the manifest version equal.
+Once the extension is in the store, change that page to send people there.
+Then increase both versions, so AuthPass tells them to move. Betas before
+this check, such as build 2508, ignore requests from a manual installation.
 
 ## Registered identity
 

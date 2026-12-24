@@ -13,6 +13,12 @@ import 'sample_files.dart';
 
 export 'database.dart' show Database;
 
+/// The extension that belongs to this app. Has to match its manifest.
+@NonNls
+const extensionVersion = '0.5.1';
+@NonNls
+final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
+
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
 class Profile {
@@ -34,6 +40,25 @@ class Profile {
   Set<Database> _selected = const {};
   Set<Database> _scope = const {};
   Set<Database> get scope => _scope;
+
+  /// The version of an extension that somebody installed by hand. Copies from
+  /// the Chrome Web Store don't send it, since Chrome updates those itself.
+  String? _manual;
+
+  @NonNls
+  bool get outdated {
+    if (_manual == null) {
+      return false;
+    }
+    final installed = _manual!.split('.').map(int.parse).toList();
+    final current = extensionVersion.split('.').map(int.parse).toList();
+    for (var i = 0; i < current.length; i++) {
+      if (installed[i] != current[i]) {
+        return installed[i] < current[i];
+      }
+    }
+    return false;
+  }
 
   bool canApprove(Set<Database> selected) =>
       comparing && !confirmed && selected.isNotEmpty && presence.configured;
@@ -87,9 +112,14 @@ class Profile {
     }
     final data = jsonDecode(body);
     if (data is! Map<String, dynamic> ||
-        data.length != 5 ||
+        data.length != (data.containsKey('manual') ? 6 : 5) ||
         data['run'] != run ||
         data['app'] != app) {
+      return null;
+    }
+    final manual = data['manual'];
+    if (data.containsKey('manual') &&
+        (manual is! String || !_version.hasMatch(manual))) {
       return null;
     }
     final step = data['step'];
@@ -125,6 +155,7 @@ class Profile {
     // A verified request denied by the current site preference must not
     // become usable if the person later enables other sites.
     _used.add(nonce);
+    _manual = manual as String?;
     if (site != origin && allowSite?.call(site) != true) {
       return null;
     }
