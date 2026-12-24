@@ -20,18 +20,20 @@ import 'test_util.dart';
 
 /// A storage which knows revisions, like most cloud storages.
 class UpgradeFileSource extends FileSource {
-  UpgradeFileSource(this.stored, {Uint8List? cached})
-    : super(
-        databaseName: 'Synthetic',
-        uuid: 'upgrade-source',
-        initialCachedContent: cached == null
-            ? null
-            : FileContent(
-                cached,
-                <String, dynamic>{'revision': 0},
-                FileContentSource.cache,
-              ),
-      );
+  UpgradeFileSource(
+    this.stored, {
+    Uint8List? cached,
+    super.uuid = 'upgrade-source',
+  }) : super(
+         databaseName: 'Synthetic',
+         initialCachedContent: cached == null
+             ? null
+             : FileContent(
+                 cached,
+                 <String, dynamic>{'revision': 0},
+                 FileContentSource.cache,
+               ),
+       );
 
   Uint8List stored;
   int revision = 1;

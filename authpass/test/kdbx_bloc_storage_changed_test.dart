@@ -247,32 +247,36 @@ void main() {
       expect(delegate.merged, 0);
     });
 
+    /// The file cannot be replaced, and writing it stops after nothing.
+    void interruptNextWrite() {
+      var interrupt = true;
+      onOperation = (path, operation) {
+        if (operation == FileSystemOp.copy) {
+          throw const FileSystemException(
+            'Not permitted',
+            null,
+            io.OSError('Not permitted', 1),
+          );
+        }
+        if (interrupt &&
+            path == vault.path &&
+            operation == FileSystemOp.write) {
+          interrupt = false;
+          vault.writeAsBytesSync(const []);
+          throw const FileSystemException(
+            'Disk full',
+            null,
+            io.OSError('Disk full', 28),
+          );
+        }
+      };
+    }
+
     for (final changePassword in [false, true]) {
       test('can be saved after a write in place was interrupted '
           '(new password: $changePassword)', () async {
         final file = await open(source);
-        var interrupt = true;
-        onOperation = (path, operation) {
-          if (operation == FileSystemOp.copy) {
-            // The file cannot be replaced, only overwritten.
-            throw const FileSystemException(
-              'Not permitted',
-              null,
-              io.OSError('Not permitted', 1),
-            );
-          }
-          if (interrupt &&
-              path == vault.path &&
-              operation == FileSystemOp.write) {
-            interrupt = false;
-            vault.writeAsBytesSync(const []);
-            throw const FileSystemException(
-              'Disk full',
-              null,
-              io.OSError('Disk full', 28),
-            );
-          }
-        };
+        interruptNextWrite();
         edit(file, 'here');
         await expectLater(
           bloc.saveFile(
@@ -286,6 +290,28 @@ void main() {
         expect(await vault.readAsBytes(), isEmpty);
 
         await bloc.saveFile(file);
+        await expectStored(await vault.readAsBytes(), {'here'});
+        expect(file.isDirty, isFalse);
+      });
+    }
+
+    for (final duringRename in [false, true]) {
+      test('can be renamed after a write in place was interrupted '
+          '(by the rename: $duringRename)', () async {
+        final file = await open(source);
+        interruptNextWrite();
+        edit(file, 'here');
+        Future<void> rename() => bloc.saveAs(
+          bloc.fileForKdbxFile(file),
+          source.copyWithDatabaseName('Renamed'),
+        );
+        await expectLater(
+          duringRename ? rename() : bloc.saveFile(file),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(await vault.readAsBytes(), isEmpty);
+
+        await (duringRename ? bloc.saveFile(file) : rename());
         await expectStored(await vault.readAsBytes(), {'here'});
         expect(file.isDirty, isFalse);
       });

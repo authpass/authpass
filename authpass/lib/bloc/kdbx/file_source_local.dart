@@ -169,8 +169,8 @@ class FileSourceLocal extends FileSource {
   String get displayNameFromPath =>
       filePickerInfo?.fileName ?? path.basenameWithoutExtension(displayPath);
 
-  /// What the last write should have stored, if it failed.
-  Uint8List? _failedWrite;
+  /// Shared with the copy under another name, as it is the same file.
+  var _lastWrite = _LastWrite();
 
   @override
   Future<bool> wasReplaced(FileContent accepted) => _accessFile(
@@ -183,7 +183,7 @@ class FileSourceLocal extends FileSource {
   /// in place leaves a part of the new file, which can end in the old one.
   @override
   bool isLeftover(Uint8List current, Uint8List previous) {
-    final failed = _failedWrite;
+    final failed = _lastWrite.failed;
     if (failed == null ||
         ByteUtils.eq(current, failed) ||
         ByteUtils.eq(current, previous)) {
@@ -212,9 +212,9 @@ class FileSourceLocal extends FileSource {
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
-    _failedWrite = bytes;
+    _lastWrite.failed = bytes;
     await _write(bytes);
-    _failedWrite = null;
+    _lastWrite.failed = null;
     return null;
   }
 
@@ -288,7 +288,7 @@ class FileSourceLocal extends FileSource {
     uuid: uuid,
     macOsSecureBookmark: macOsSecureBookmark,
     filePickerIdentifier: filePickerIdentifier,
-  );
+  ).._lastWrite = _lastWrite;
 
   @NonNls
   @override
@@ -297,4 +297,9 @@ class FileSourceLocal extends FileSource {
     'filePickerIdentifier': filePickerIdentifier,
     'local': macOsSecureBookmark != null ? 'macOsSecureBookmark' : 'internal',
   };
+}
+
+class _LastWrite {
+  /// What the last write should have stored, if it failed.
+  Uint8List? failed;
 }

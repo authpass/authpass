@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -223,6 +224,172 @@ void main() {
       });
     });
   }
+
+  group('another save during the change', () {
+    /// Runs [first] and holds back its write until [second] was started.
+    Future<void> overlap(
+      Future<void> Function() first,
+      void Function() second,
+      FutureOr<void> Function() finishWrite,
+    ) async {
+      harness.source.duringWrite = () async {
+        harness.source.duringWrite = null;
+        second();
+        await pumpEventQueue();
+        await finishWrite();
+      };
+      await first();
+    }
+
+    test('does not confirm a change which failed', () async {
+      await open();
+      late Future<void> save;
+      await expectLater(
+        overlap(
+          () => changePassword(newCredentials),
+          () => save = harness.bloc.saveFile(harness.file),
+          () {
+            harness.source.changeElsewhere(changedElsewhere);
+            throw StateError('offline');
+          },
+        ),
+        throwsStateError,
+      );
+      await save;
+      await expectSaved(oldCredentials, {'elsewhere'});
+      expect(delegate.confirmed, isEmpty);
+    });
+
+    test('does not take back a change whose response was lost', () async {
+      await open();
+      late Future<void> save;
+      harness.source.loseResponse = true;
+      await expectLater(
+        overlap(
+          () => changePassword(newCredentials),
+          () => save = harness.bloc.saveFile(harness.file),
+          () {},
+        ),
+        throwsStateError,
+      );
+      harness.source.loseResponse = false;
+      await save;
+      await expectSaved(newCredentials, {});
+      expect(delegate.confirmed, [harness.source]);
+    });
+
+    test('or a reload does not confirm a change which failed', () async {
+      await open();
+      late Future<ReloadStatus> reload;
+      await expectLater(
+        overlap(
+          () => changePassword(newCredentials),
+          () {
+            harness.source.changeElsewhere(changedElsewhere);
+            harness.source.loadGate = Completer<void>();
+            reload = harness.bloc.reload(harness.opened).last;
+          },
+          () => throw StateError('offline'),
+        ),
+        throwsStateError,
+      );
+      harness.source.loadGate!.complete();
+      expect(await reload, ReloadStatus.merged);
+      expectOpenWith(oldCredentials);
+      expect(delegate.confirmed, isEmpty);
+    });
+
+    test('does not store the new password early', () async {
+      await open();
+      late Future<void> waiting;
+      late Future<void> change;
+      await overlap(
+        () => harness.bloc.saveFile(harness.file),
+        () {
+          waiting = harness.bloc.saveFile(harness.file);
+          change = expectLater(
+            changePassword(newCredentials),
+            throwsStateError,
+          );
+        },
+        () =>
+            harness.source.duringWrite = () =>
+                harness.source.duringWrite = () => throw StateError('offline'),
+      );
+      await waiting;
+      await change;
+      expect(harness.source.written, hasLength(2));
+      await KdbxFormat().read(harness.source.stored, oldCredentials);
+      expectOpenWith(oldCredentials);
+    });
+
+    test('can be another change, and both fail', () async {
+      await open();
+      late Future<void> second;
+      await expectLater(
+        overlap(
+          () => changePassword(newCredentials),
+          () => second = expectLater(
+            changePassword(withPassword('third password')),
+            throwsStateError,
+          ),
+          () {
+            harness.source.failWrite = true;
+            throw StateError('offline');
+          },
+        ),
+        throwsStateError,
+      );
+      await second;
+      expectOpenWith(oldCredentials);
+      harness.source.failWrite = false;
+      edit('here');
+      await harness.bloc.saveFile(harness.file);
+      await expectSaved(oldCredentials, {'here'});
+      expect(delegate.confirmed, isEmpty);
+    });
+  });
+
+  group('the passwords of a failed change are not tried', () {
+    setUp(() async {
+      await open();
+      harness.source.loseResponse = true;
+      await expectLater(changePassword(newCredentials), throwsStateError);
+      harness.source.loseResponse = false;
+    });
+
+    test('after it was confirmed', () async {
+      await harness.bloc.reload(harness.opened).last;
+      expect(delegate.confirmed, hasLength(1));
+      // For example a backup which was restored.
+      harness.source.changeElsewhere(changedElsewhere);
+      edit('here');
+      await expectLater(
+        harness.bloc.saveFile(harness.file),
+        throwsA(isA<KdbxInvalidKeyException>()),
+      );
+      expect(delegate.confirmed, hasLength(1));
+      expect(harness.source.stored, changedElsewhere);
+    });
+
+    test('for another file it was saved as', () async {
+      final file = harness.file;
+      final output = UpgradeFileSource(original, uuid: 'output');
+      await harness.bloc.saveAs(harness.opened, output);
+      expect(file.credentials.getHash(), oldCredentials.getHash());
+      final other = await KdbxFormat().read(
+        original,
+        kdbx3FixtureCredentials(),
+      );
+      other.credentials = newCredentials;
+      output.changeElsewhere(await other.save());
+      await expectLater(
+        harness.bloc.saveFile(file),
+        throwsA(isA<KdbxInvalidKeyException>()),
+      );
+      expect(delegate.confirmed, isEmpty);
+    });
+  });
 
   test('a password which is not known here is not overwritten', () async {
     await open();
