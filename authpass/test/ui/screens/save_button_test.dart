@@ -139,7 +139,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(save, findsNothing);
         final stored = (await tester.runAsync(harness.readStored))!;
-        expect(stored.header.version, KdbxVersion.V4);
+        expect(
+          stored.header.version,
+          // The date of the custom data needs KDBX 4.1.
+          customData ? KdbxVersion.V4_1 : KdbxVersion.V4,
+        );
         expect(
           stored.body.rootGroup.getAllEntries().map((entry) => entry.label),
           contains('Only here'),

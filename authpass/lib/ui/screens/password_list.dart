@@ -2003,9 +2003,11 @@ class PasswordEntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final commonFields = Provider.of<CommonFields>(context);
     final username = vm.entry.getString(commonFields.userName.key);
-    final displayUsername = username is ProtectedValue
+    final displayUsername = username.isNullOrEmpty()
+        ? null
+        : username is ProtectedValue
         ? nonNls('*') * 10
-        : username?.getText()?.nullIfBlank();
+        : username?.getText();
     final theme = Theme.of(context);
     final isDarkTheme = theme.brightness == Brightness.dark;
     final fgColor = isSelected

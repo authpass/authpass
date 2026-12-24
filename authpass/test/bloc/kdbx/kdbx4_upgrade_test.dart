@@ -103,6 +103,32 @@ void main() {
     expect(file.header.version, greaterThanOrEqualTo(KdbxVersion.V4));
   });
 
+  test('keeps data added by KDBX 4.1 and protected empty fields', () async {
+    final source = await format.read(original, credentials);
+    final meta = source.body.meta;
+    final icon = meta.customIcons.keys.first!;
+    meta.setCustomIconName(icon, 'Synthetic icon');
+    meta.customData['dated'] = 'value';
+    source.body.rootGroup.groups.first.tags.set('a;b');
+    login(source)
+      ..setString(KdbxKey('Protected'), ProtectedValue.fromString(''))
+      ..qualityCheck = false;
+    final bytes = await source.save();
+    expect((await format.read(bytes, credentials)).header.version.major, 3);
+
+    final converted = await convertToKdbx4(format, bytes, credentials);
+    final file = await format.read(converted.bytes, credentials);
+    expect(file.header.version, KdbxVersion.V4_1);
+    expect(file.body.meta.customIcons[icon]!.name, 'Synthetic icon');
+    expect(file.body.meta.customData.lastModificationTime('dated'), isNotNull);
+    expect(file.body.rootGroup.groups.first.tags.get(), 'a;b');
+    expect(login(file).qualityCheck, isFalse);
+    expect(
+      login(file).getString(KdbxKey('Protected')),
+      ProtectedValue.fromString(''),
+    );
+  });
+
   group('notices a changed', () {
     final faults = <String, void Function(KdbxFile file)>{
       'password': (file) => login(

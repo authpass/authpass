@@ -298,8 +298,10 @@ class _SetupState extends State<Setup> {
           !demo.storageError) ...[
         Notice(loc.chromePairingExpired, error: true),
       ],
-      if (profile?.outdated ?? false) ...[
-        Notice(loc.chromeExtensionOutdated),
+      if (profile != null && (profile.outdated || profile.tooOld)) ...[
+        profile.tooOld
+            ? Notice(loc.chromeExtensionTooOld, error: true)
+            : Notice(loc.chromeExtensionOutdated),
         PageActions(
           children: [
             OutlinedButton.icon(

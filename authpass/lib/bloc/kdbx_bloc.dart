@@ -2456,7 +2456,11 @@ class KdbxBloc {
       final String saveCounter =
           file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
       final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
-      file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
+      // Counting saves is no reason to turn a KDBX 4.0 file into 4.1.
+      file.body.meta.customData.setKeepingVersion(
+        _customDataSaveCount,
+        newCounter.toString(),
+      );
     }
     return await file.saveTo((bytes) async {
       if (_hasAutofillMirror) {

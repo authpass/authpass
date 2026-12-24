@@ -97,6 +97,13 @@ void main() {
     expect(matchingUrl(matcher, entry), 'accounts.example.com:8443');
     entry.setString(KdbxKey('KP2A_URL2'), PlainValue('login.example.com:8443'));
     expect(matchingUrl(matcher, entry), 'login.example.com:8443');
+    // There is nothing to fill without a password.
+    for (final empty in [PlainValue(''), ProtectedValue.fromString('')]) {
+      entry.setString(KdbxKeyCommon.PASSWORD, empty);
+      expect(searchableEntries(root), isEmpty);
+    }
+    entry.setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('demo'));
+    expect(searchableEntries(root), [entry]);
     entry.setString(
       KdbxKeyCommon.USER_NAME,
       ProtectedValue.fromString('hidden'),
@@ -545,6 +552,9 @@ void main() {
         if (call.method == 'openGuide' || call.method == 'forget') {
           return call.method == 'forget' ? replies['forget'] != 'failed' : null;
         }
+        if (call.method == 'commit') {
+          return 'promise';
+        }
         if (call.method == 'offer') {
           return {'app': 'session', 'code': '5EF0EDDB'};
         }
@@ -669,10 +679,29 @@ void main() {
       expect(demo.profile, isNotNull);
     });
 
-    Future<void> compare(WidgetTester tester, Demo demo) async {
+    testWidgets('asks to update an extension that is too old to pair', (
+      tester,
+    ) async {
+      final (demo, _) = await open(tester, {'hostStatus': 'installed'});
       await pair(tester);
       await demo.profile!.offer({
         'run': 'run',
+        'signing': 'profile',
+        'box': 'recipient',
+      });
+      demo.releaseSession();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('can’t pair with AuthPass'), findsOneWidget);
+      expect(find.text('Update the extension'), findsOneWidget);
+      expect(demo.profile!.comparing, isFalse);
+    });
+
+    Future<void> compare(WidgetTester tester, Demo demo) async {
+      await pair(tester);
+      await demo.profile!.commit();
+      await demo.profile!.offer({
+        'run': 'run',
+        'commitment': 'promise',
         'signing': 'profile',
         'box': 'recipient',
       });

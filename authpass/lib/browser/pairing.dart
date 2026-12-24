@@ -15,7 +15,7 @@ export 'database.dart' show Database;
 
 /// The extension that belongs to this app. Has to match its manifest.
 @NonNls
-const extensionVersion = '0.5.2';
+const extensionVersion = '0.6.0';
 @NonNls
 final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
 
@@ -73,10 +73,35 @@ class Profile {
     ));
   }
 
+  Future<String?>? _commitment;
+
+  /// Chrome tried to pair without asking for our commitment first.
+  bool get tooOld => _tooOld;
+  bool _tooOld = false;
+
+  /// Fixes our key before Chrome sends its own. Without that, a program between
+  /// the two could pick keys that make both sides show the same code.
+  ///
+  /// Asking again returns the same answer, and none once there is an offer.
+  @NonNls
+  Future<String?> commit() async => app != null
+      ? null
+      : await (_commitment ??= demoChannel.invokeMethod<String>('commit', {
+          'run': run,
+        }));
+
   @NonNls
   Future<String?> offer(Map<String, dynamic> data) async {
+    if (app == null && data.length == 3 && data.containsKey('box')) {
+      // Never pair this way, not even to be compatible.
+      _tooOld = true;
+      return null;
+    }
+    final commitment = await _commitment;
     if (app != null ||
-        data.length != 3 ||
+        commitment == null ||
+        data.length != 4 ||
+        data['commitment'] != commitment ||
         data['run'] != run ||
         data['signing'] is! String ||
         data['box'] is! String) {
@@ -88,6 +113,9 @@ class Profile {
     );
     code = result?['code'];
     app = result?['app'];
+    if (app != null) {
+      _tooOld = false;
+    }
     return app;
   }
 

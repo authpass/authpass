@@ -418,6 +418,12 @@ abstract class AppLocalizations {
   /// **'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.'**
   String get chromeExtensionOutdated;
 
+  /// Shown while AuthPass waits for Chrome, if an old version of the Chrome extension tried to pair. Below the message is the button “Update the extension”
+  ///
+  /// In en, this message translates to:
+  /// **'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.'**
+  String get chromeExtensionTooOld;
+
   /// Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store
   ///
   /// In en, this message translates to:
@@ -3410,7 +3416,7 @@ abstract class AppLocalizations {
   /// **'That field name is already in use. Choose another name.'**
   String get entryFieldNameInUse;
 
-  /// Shown when a regular entry field is renamed to a name used for TOTP data.
+  /// Shown when a regular entry field is added with, or renamed to, a name used for TOTP data.
   ///
   /// In en, this message translates to:
   /// **'That name is reserved for one-time passwords. Choose another name.'**
