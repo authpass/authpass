@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/autofill/autofill_mirror.dart';
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
@@ -487,7 +488,15 @@ class KdbxBloc {
   // side of a Save As as the mirror they revoke.
   final _autofillTransitions = Expando<Lock>();
   bool get _hasAutofillMirror =>
-      AuthPassPlatform.isIOS || _autofillMirrorOverride != null;
+      AuthPassPlatform.isIOS ||
+      macAutofill != null ||
+      _autofillMirrorOverride != null;
+
+  /// Set by [refreshAutofill] on a Mac which can use the AutoFill extension.
+  MacAutofill? get macAutofill => autofillMirror.macAutofill;
+
+  /// Whether AuthPass was turned on in System Settings, when last looked at.
+  bool? _macAutofillOn;
 
   /// Only set by tests. [FlutterArgon2] throws while looking up its symbols
   /// outside a real app, which would otherwise make the bloc impossible to
@@ -671,6 +680,42 @@ class KdbxBloc {
       return uuids.length != before;
     });
     delegate?.autofillCopyNotRemoved();
+  }
+
+  /// Called when the app starts and whenever the user returns to it.
+  Future<void> refreshAutofill() async {
+    if (AuthPassPlatform.isMacOS && macAutofill == null) {
+      final mac = await MacAutofill.load();
+      autofillMirror
+        ..macAutofill = mac
+        ..mayPublish = () async =>
+            await autofillIdentities.isEnabled() ?? false;
+      autofillIdentities.macAutofill = mac;
+    }
+    await retryAutofillRemovals();
+    if (macAutofill != null) {
+      await followMacAutofillSwitch(await autofillIdentities.isEnabled());
+    }
+  }
+
+  /// macOS turns AutoFill on and off in System Settings and does not tell us.
+  ///
+  /// Copies the open vaults once it is on, and removes every copy once it is
+  /// off. Null changes nothing: we could not ask.
+  @visibleForTesting
+  Future<void> followMacAutofillSwitch(bool? isOn) async {
+    if (isOn == null || isOn == _macAutofillOn) {
+      return;
+    }
+    if (!isOn) {
+      // Tried again next time if a copy may be left.
+      _macAutofillOn = await autofillMirror.clear() ? false : null;
+      return;
+    }
+    _macAutofillOn = true;
+    for (final file in _openedFiles.value.values.toList()) {
+      await _syncAutofillMirror(file, file.kdbxFileContent.content);
+    }
   }
 
   /// Removes the AutoFill copies which could not be removed when their vault
@@ -1579,6 +1624,10 @@ class KdbxBloc {
       _logger.warning('Unable to update the autofill mirror.', e, stackTrace);
     }
     await wanted;
+    if (!mirrored && macAutofill != null && _macAutofillOn != true) {
+      // Not turned on, which is no failure.
+      return;
+    }
     analytics.events.trackAutofillMirror(success: mirrored);
   }
 
@@ -1939,6 +1988,9 @@ class KdbxBloc {
       }
       analytics.events.trackCloseAllFiles(count: files.length);
     } else {
+      // The macOS extension must ask for Touch ID again. See above for why the
+      // copies stay.
+      await autofillMirror.markLocked();
       analytics.events.trackLockAllFiles(count: files.length);
     }
   }

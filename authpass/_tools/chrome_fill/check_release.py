@@ -1,5 +1,12 @@
-"""Verify that distribution signing preserved the Chrome host and its sandbox."""
+"""Verify that distribution signing preserved the app's components and sandboxes.
 
+    check_release.py AuthPass.app [--developer-id] [--autofill]
+
+With --autofill the app must contain the AutoFill extension. Without it, the app
+must contain nothing of it.
+"""
+
+import argparse
 import base64
 import json
 from pathlib import Path
@@ -7,8 +14,24 @@ import plistlib
 import subprocess
 import sys
 
+CHROME_GROUP = "64ZPC769JY.authpass.chrome"
+# Not the Chrome group: the Chrome helper must not reach the mirrored vaults.
+AUTOFILL_GROUP = "group.design.codeux.authpass"
+AUTOFILL = "com.apple.developer.authentication-services.autofill-credential-provider"
+GROUPS = "com.apple.security.application-groups"
+SANDBOX = "com.apple.security.app-sandbox"
+# Distribution signing adds these to every app that has a profile.
+IDENTITY = {"com.apple.application-identifier", "com.apple.developer.team-identifier"}
+
+parser = argparse.ArgumentParser()
+parser.add_argument("app", type=Path)
+parser.add_argument("--developer-id", action="store_true")
+parser.add_argument("--autofill", action="store_true")
+options = parser.parse_args()
+
 
 def verify(path, identifier, *, group=False, inherit=False):
+    """Checks the signature and returns the entitlements."""
     rule = ('anchor apple generic and certificate leaf[subject.OU] = "64ZPC769JY" '
             f'and identifier "{identifier}"')
     subprocess.run(["codesign", "--verify", "--strict", "-R=" + rule, path], check=True)
@@ -18,24 +41,63 @@ def verify(path, identifier, *, group=False, inherit=False):
     )
     if b"(runtime)" not in result.stderr:
         sys.exit(f"Missing hardened runtime on {identifier}")
-    if developer_id:
+    if options.developer_id:
         if b"Authority=Developer ID Application:" not in result.stderr or b"Timestamp=" not in result.stderr:
             sys.exit(f"Missing timestamped Developer ID signature on {identifier}")
     elif b"Authority=Apple Distribution:" not in result.stderr:
         sys.exit(f"Missing Apple Distribution signature on {identifier}")
-    if not (group or inherit):
-        return
-    entitlements = plistlib.loads(result.stdout)
-    if not entitlements.get("com.apple.security.app-sandbox"):
+    entitlements = plistlib.loads(result.stdout) if result.stdout.strip() else {}
+    if (group or inherit) and not entitlements.get(SANDBOX):
         sys.exit(f"Missing sandbox on {identifier}")
-    if group and "64ZPC769JY.authpass.chrome" not in entitlements.get("com.apple.security.application-groups", []):
+    if group and CHROME_GROUP not in entitlements.get(GROUPS, []):
         sys.exit(f"Missing Chrome app group on {identifier}")
     if inherit and not entitlements.get("com.apple.security.inherit"):
         sys.exit("Missing inherited runtime sandbox")
+    return entitlements
 
 
-app = Path(sys.argv[1])
-developer_id = sys.argv[2:] == ["--developer-id"]
+def verify_profile(path, identifier):
+    """macOS 15 refuses an extension whose profile does not list its group."""
+    profile = plistlib.loads(subprocess.run(
+        ["security", "cms", "-D", "-i", path / "Contents/embedded.provisionprofile"],
+        capture_output=True, check=True,
+    ).stdout)
+    allowed = profile["Entitlements"]
+    if allowed.get("com.apple.application-identifier") != f"64ZPC769JY.{identifier}":
+        sys.exit(f"The profile of {identifier} is for another app")
+    if AUTOFILL_GROUP not in allowed.get(GROUPS, []) or not allowed.get(AUTOFILL):
+        sys.exit(f"The profile of {identifier} does not allow AutoFill and its app group")
+
+
+def verify_autofill(extension, identifier):
+    entitlements = verify(extension, identifier)
+    expected = {SANDBOX: True, AUTOFILL: True, GROUPS: [AUTOFILL_GROUP]}
+    actual = {key: value for key, value in entitlements.items() if key not in IDENTITY}
+    if actual != expected:
+        sys.exit(f"Unexpected entitlements on {identifier}: {sorted(actual)}")
+    verify_profile(extension, identifier)
+
+    root = extension / "Contents"
+    info = plistlib.loads((root / "Info.plist").read_bytes())
+    outer = plistlib.loads((contents / "Info.plist").read_bytes())
+    for key in ("CFBundleVersion", "CFBundleShortVersionString"):
+        if not info.get(key) or info[key] != outer[key]:
+            sys.exit(f"The extension and the app differ in {key}")
+    if info.get("AuthPassAppGroup") != AUTOFILL_GROUP:
+        sys.exit("The extension is built for another app group")
+    if info["LSMinimumSystemVersion"] != "14.0":
+        sys.exit("Unexpected minimum macOS version of the extension")
+
+    frameworks = sorted(path.name for path in (root / "Frameworks").iterdir())
+    if frameworks != ["App.framework"]:
+        sys.exit(f"The extension must contain its Dart code only, not {frameworks}")
+    verify(root / "Frameworks/App.framework", identifier + "app")
+    for binary in (root / "MacOS/AuthPassAutofill", root / "Frameworks/App.framework/App"):
+        for arch in ("arm64", "x86_64"):
+            subprocess.run(["lipo", binary, "-verify_arch", arch], check=True)
+
+
+app = options.app
 contents = app / "Contents"
 helper = contents / "Helpers/S1Bridge.app"
 host = helper / "Contents"
@@ -48,10 +110,24 @@ for name in ("personal.kdbx", "work.kdbx"):
     if (contents / "Resources" / name).exists():
         sys.exit("Chrome sample database in release")
 subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
-verify(app, bundle, group=True)
-verify(helper, bundle + ".bridge", group=True)
+runner = verify(app, bundle, group=True)
+bridge = verify(helper, bundle + ".bridge", group=True)
 verify(host / "MacOS/dartaotruntime", bundle + ".runtime", inherit=True)
 verify(host / "Frameworks/bridge.dylib", "bridge")
 for root in (contents, host):
     verify(root / "Frameworks/group.dylib", "group")
 print("Verified Chrome host identity, sandbox and signatures")
+
+if AUTOFILL_GROUP in bridge[GROUPS]:
+    sys.exit("The Chrome helper can reach the mirrored vaults")
+extensions = sorted(path.name for path in (contents / "PlugIns").glob("*"))
+if options.autofill:
+    if extensions != ["AuthPassAutofill.appex"]:
+        sys.exit(f"Expected the AutoFill extension, found {extensions}")
+    if not runner.get(AUTOFILL) or AUTOFILL_GROUP not in runner[GROUPS]:
+        sys.exit("The app lacks the AutoFill entitlement or its app group")
+    verify_profile(app, bundle)
+    verify_autofill(contents / "PlugIns/AuthPassAutofill.appex", bundle + ".autofill")
+    print("Verified AutoFill extension, sandbox, app group and signatures")
+elif extensions or AUTOFILL in runner or AUTOFILL_GROUP in runner[GROUPS]:
+    sys.exit("This release must not contain the AutoFill extension")
