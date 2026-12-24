@@ -430,6 +430,7 @@ development build and a made-up vault:
 - A small native app with a user name and a password field. macOS offered us only
   in the password field, and both were filled.
 - Locking the screen with the list open removed the list.
+- Quick unlock of the app still opens a vault with Touch ID after a restart.
 
 This found one bug: the sheet had a size of 0 x 0. It could not be seen, and it
 blocked Safari's window until Esc was pressed. macOS sizes the sheet by its
