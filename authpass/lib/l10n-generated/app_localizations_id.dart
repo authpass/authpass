@@ -465,6 +465,27 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get macAutofillTitle => 'AutoFill in Safari and other apps';
+
+  @override
+  String get macAutofillOff => 'Off. Click to turn it on. Needs Touch ID.';
+
+  @override
+  String get macAutofillOn =>
+      'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.';
+
+  @override
+  String get macAutofillReuseTitle => 'Ask for Touch ID again after';
+
+  @override
+  String get macAutofillReuseHelp =>
+      'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.';
+
+  @override
+  String get macAutofillSafariHelp =>
+      'Safari may still ask for Touch ID itself. To change that, open System Settings › Touch ID & Password and look for “Use Touch ID for autofilling passwords”.';
+
+  @override
   String get timeoutUpdateFailed => 'Couldn’t change the lock settings.';
 
   @override

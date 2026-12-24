@@ -1,8 +1,9 @@
 # macOS AutoFill extension: investigation and plan
 
 Status: design accepted and tried in a throwaway prototype on 2026-12-24
-([results](#prototype-results)). Nothing is implemented in AuthPass yet. This
-expands phase 5 of [plan.md](plan.md): passwords first, passkeys afterwards
+([results](#prototype-results)). Phases 1 and 2 are written, but
+releases are built without the extension. This expands phase 5 of
+[plan.md](plan.md): passwords first, passkeys afterwards
 ([passkeys.md](passkeys.md)).
 
 Statements are marked **confirmed** (source, code or test linked), or
@@ -381,6 +382,38 @@ revised here.
 
 Phase 4 needs the shared passkey core from [passkeys.md](passkeys.md). Phases 2,
 3 and 4 each need a security review.
+
+### Phases 1 and 2 as built
+
+- **Switch:** `AUTHPASS_MAC_AUTOFILL` in `macos/Runner/Configs/Autofill.xcconfig`.
+  macOS offers an extension as soon as the app contains one, so a release leaves
+  it out until the switch is on. Debug and Profile builds always contain it.
+- **Project:** `macos/add_autofill_target.rb` creates the target. Run it again
+  after adding a Swift file.
+- **Unlock code:** `macos/AuthPassAutofill/AutofillUnlock.swift`, without Touch
+  ID, keychain or Flutter. `_tools/test-macos-autofill.sh` tests it, with one test
+  or more for each [requirement](#requirements-for-the-unlock-code-for-phase-2).
+- **Files the app writes to the app group:** `autofill_manifest.json` and the
+  vault copies as on iOS, `autofill_lock` (changed by every lock) and
+  `autofill_settings.json` (the short time).
+
+The security review searched the memory of the real Dart code after the unlocked
+time. It found no password and no key, because every Touch ID gets an engine of
+its own, which is shut down. One user name was left.
+
+What remains, on purpose or for later:
+
+- Turning AutoFill off in System Settings while AuthPass is closed leaves the
+  encrypted copies until AuthPass runs again. Replacing AuthPass with a build
+  without the extension leaves them for good.
+- Another program that can write to the app group folder could choose a longer
+  time, up to 5 minutes, before the user touches the sensor. It cannot fill
+  without Touch ID or change what is filled.
+- macOS 26.2 can name an app by its id instead of a website. AuthPass then lists
+  all entries and asks before it fills one.
+- A passkey must not use the short time. `AutofillRequest.isUserVerified` says
+  whether Touch ID confirmed this very request. Phase 4 also needs a way to always
+  ask, and its own call for signing.
 
 ## First prototype
 
