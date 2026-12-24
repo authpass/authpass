@@ -125,9 +125,9 @@ Future<(Uint8List, KdbxContentDigest)> _upgrade(
   }
 }
 
-/// Makes the next save of [file] write KDBX 4, after its upgraded file was
-/// stored. This is no change of the database, so it does not mark anything as
-/// unsaved.
+/// Makes the next save of [file] write KDBX 4, after this or another device
+/// stored its upgraded file. This is no change of the database, so it does not
+/// mark anything as unsaved.
 @NonNls
 void continueAsKdbx4(KdbxFile file) {
   file.header.upgrade(KdbxVersion.V4.major);

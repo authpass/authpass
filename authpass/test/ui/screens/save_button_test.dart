@@ -147,7 +147,7 @@ void main() {
       });
     }
 
-    testWidgets('$name offers nothing after a login could not be added', (
+    testWidgets('$name ignores the save counter of a failed save', (
       tester,
     ) async {
       final harness = (await tester.runAsync(
@@ -155,13 +155,13 @@ void main() {
       ))!;
       await show(tester, harness, screen());
       harness.source.failWrite = true;
-      final added = await tester.runAsync(
-        () => harness.bloc.addSavedEntry(
-          harness.file,
-          (entry) => entry.setString(KdbxKeyCommon.TITLE, PlainValue('New')),
+      await tester.runAsync(
+        () => expectLater(
+          harness.bloc.saveFile(harness.file),
+          throwsStateError,
         ),
       );
-      expect(added, isFalse);
+      expect(harness.file.body.meta.customData.isDirty, isTrue);
       await tester.pump();
       expect(save, findsNothing);
     });
