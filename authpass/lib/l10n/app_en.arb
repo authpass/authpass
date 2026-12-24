@@ -2648,6 +2648,16 @@
   "@changeMasterPasswordSuccess": {
     "description": ""
   },
+  "changeMasterPasswordConfirmed": "The earlier change of the master password for {fileName} was saved after all. Use the new password from now on.",
+  "@changeMasterPasswordConfirmed": {
+    "description": "Shown if changing the master password first failed with an error, but the stored file turns out to have the new password. It can be a local file or one in a cloud storage.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
   "changeMasterPasswordScreenTitle": "Change Master Password",
   "@changeMasterPasswordScreenTitle": {
     "description": "app bar title for change password screen."
