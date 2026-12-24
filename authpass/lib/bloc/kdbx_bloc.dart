@@ -2576,8 +2576,7 @@ class KdbxBloc {
         opened.openedFile.autofillEnabledOrDefault &&
         file.duplicateUuidsOnOpen.isEmpty &&
         _pendingForms[file]?.isNotEmpty != true &&
-        file.dirtyObjects.isEmpty &&
-        !file.body.meta.isDirty &&
+        !file.hasChangesToSave &&
         !file.saveLock.locked &&
         (_activeSaves[file] ?? 0) == 0;
   }
@@ -2661,9 +2660,14 @@ class KdbxBloc {
     final groupData = _groupData(group);
     var written = false;
     try {
+      // As in [_saveAutofill], a failed save must not leave a stamp behind.
       await _markedSave(
         file,
-        () => _saveFile(file, onWritten: () => written = true),
+        () => _saveFile(
+          file,
+          stampSettings: false,
+          onWritten: () => written = true,
+        ),
       );
     } catch (_) {
       // Analytics or mirror updates can fail after storage acknowledged the

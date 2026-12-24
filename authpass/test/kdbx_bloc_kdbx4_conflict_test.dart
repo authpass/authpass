@@ -511,6 +511,23 @@ void main() {
     expect(harness.mirror.opened, hasLength(1));
   });
 
+  test('a login which could not be added does not block an upgrade', () async {
+    final harness = await UpgradeHarness.open(original);
+    harness.source.failWrite = true;
+    expect(
+      await harness.bloc.addSavedEntry(
+        harness.file,
+        (entry) => entry.setString(KdbxKeyCommon.TITLE, PlainValue('New')),
+      ),
+      isFalse,
+    );
+    harness.source.failWrite = false;
+    final plan = await harness.bloc.prepareKdbx4Upgrade(harness.file);
+    await harness.bloc.upgradeToKdbx4(plan);
+    expect((await harness.readStored()).header.version, KdbxVersion.V4);
+    expectSaved(harness);
+  });
+
   test('a reload takes over a setting without a date', () async {
     final harness = await UpgradeHarness.open(original);
     harness.source.changeElsewhere(
