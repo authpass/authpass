@@ -408,6 +408,62 @@ Settings. Preferably in a separate macOS account.
 **Decision rule:** if 1 or 3 fails and cannot be fixed within a few days, switch
 to option B. In that case question 6 becomes the critical one.
 
+### Prototype results
+
+**Continue with option A.** Questions 1 and 3 both passed.
+
+Tested on 2026-12-24 with
+[the prototype](../../authpass/_tools/autofill_macos/README.md) on one MacBook
+Pro (M3 Pro), macOS 27.0.1, Flutter 3.50.3, in Safari on a local test page.
+Release build, sandboxed, hardened runtime, development signing.
+
+| # | Result |
+|---|---|
+| 1 | **Yes.** macOS started the extension and the Dart module answered 140 ms after the request |
+| 2 | **Yes.** The extension contains only the Dart code and uses the app's `FlutterMacOS.framework` |
+| 3 | **Yes.** It read the vault and, after one Touch ID, the cached key. Without Touch ID the key was refused (checked in the host app) |
+| 4 | **Yes.** Two fills came 5 to 10 seconds after the host app had quit |
+| 5 | Measured, see below |
+| 6 | **Yes.** The host app was open after 0.4 s. The sheet stayed, and an entry chosen there was filled |
+| 7 | **Waiting** for a run on an Intel Mac. The build contains Intel code |
+| 8 | **Yes.** One process served all fills for more than six minutes. A second fill within 60 seconds needed no Touch ID from us |
+| 9 | **Not in addition, but instead.** See below |
+| 10 | **Yes.** After a lock with 12 seconds left, the next fill asked for Touch ID |
+
+**Times and memory**
+
+| | 2000 entries | 5000 entries |
+|---|---|---|
+| First fill in a new process, without the wait for Touch ID | about 1.1 s, of which 0.65 s is starting the process | not measured |
+| Later fill, after Touch ID was accepted | 0.35–0.37 s | 0.47 s |
+| Fill while still unlocked | 7 ms | 8 ms |
+| List shown while still unlocked | 0.16 s | not measured |
+
+Memory was 72 MB after the first fill. It went up to 154 MB when the vault was
+opened again and came back down to 75 MB. With 5000 entries it was 110 MB. macOS
+did not end the process. Longer use still needs a check for growth.
+
+**Safari's own prompt (question 9).** Safari looks at how the extension filled:
+
+- The extension showed its sheet: Safari did not ask. This also held for an entry
+  chosen from the list while we were still unlocked.
+- The extension filled a suggestion without a sheet: Safari then showed its own
+  "Touch ID to AutoFill". This happened both times we tried.
+
+So the user never saw two prompts for one fill. But for suggestions the 60
+seconds saved nothing on this Mac, because Safari asked in our place. They only
+helped in the list.
+
+**Waiting for the maintainer:** turn off **Use Touch ID for autofilling
+passwords** (probably under **Touch ID & Password**) and fill the same suggestion
+twice within 60 seconds. If the second fill then needs no Touch ID, the short
+unlocked time works for people who turn that setting off.
+
+**Not tested:** other apps than Safari, Developer ID and App Store builds, other
+macOS versions, and the lock marker when the Mac sleeps or the screen locks.
+Safari showed only one of our two suggestions for the test page; the list showed
+both. The reason is not known.
+
 ## Risks
 
 | Risk | What we do |
