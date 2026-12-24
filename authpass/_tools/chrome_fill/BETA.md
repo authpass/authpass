@@ -1,12 +1,43 @@
 # Try AuthPass for Chrome
 
+## Windows desktop beta
+
+Download the [latest Windows installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
+or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip).
+Use Windows 11 x64 with Windows Hello, machine-installed Chrome Stable
+and a separate test user. The installer is unsigned, so SmartScreen shows
+a warning. Choose **More info → Run anyway**. If you choose the ZIP,
+extract the whole folder before opening AuthPass and keep it in place.
+
+These downloads include the Chrome helper. You’ll need the beta extension
+separately. Create a test database and save a login for
+`https://web.authpass.app/autofill-test.html` with username
+`sam@example.invalid` and a made-up password. Keep the database open.
+
+Open **Preferences → Chrome autofill → Register helper**. Choose
+**Pair Chrome** in AuthPass and **Compare codes** in the extension options.
+If the codes match, select only the test database and approve with Windows Hello.
+Other HTTPS sites are allowed by default, so open the
+[test page](https://web.authpass.app/autofill-test.html) and click AuthPass
+in the Chrome toolbar. Verify `https://web.authpass.app` before choosing
+the test login. Check both fields, then click **Clear fields**.
+
+The links change with each build. Check the [installer version](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe.txt)
+or [portable version](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip.txt)
+and record the build you tested. Use **1.10.0 build 2508** or later.
+Earlier builds block other HTTPS sites until you change a setting.
+Disconnect Chrome and remove the registration before switching copies.
+
+## Local test kit
+
 Use the supplied synthetic databases and the local sample page. Keep
 personal passwords out of this private beta. You need Chrome Stable, Node
 22 or later and OpenSSL on your PATH. Extract the whole kit to a writable
 folder. Keep the app, launcher and extension together.
 
 1. Open AuthPass from this kit. Use an Apple Silicon Mac with macOS 15+
-   and Touch ID or a paired Apple Watch, or Windows 11 x64 with Windows
+   (with neither Touch ID nor a paired Apple Watch, AuthPass asks for the
+   Mac password), or Windows 11 x64 with Windows
    Hello and machine-installed Chrome. The Windows build is unsigned.
    The local Mac build is signed but has not been notarized.
 2. In a terminal in this folder, run `node sample.mjs`. Leave it running.
@@ -24,9 +55,10 @@ folder. Keep the app, launcher and extension together.
    your Windows account. Use a test user.
 6. Choose **Pair Chrome**. Open the extension options and choose **Compare
    codes**. If the codes differ, cancel. Otherwise select **Personal** in
-   AuthPass, confirm the match and approve the system prompt. Keep other
-   HTTPS sites disabled.
-7. Click **Open sample sign-in** in the extension. Click the AuthPass button
+   AuthPass, confirm the match and approve the system prompt. Turn off
+   **Allow other HTTPS sites** for this sample-only test.
+7. Click **Open test page** in the extension. In this kit it opens the
+   local sample page. Click the AuthPass button
    inside an empty field or use Shift+Command+Y on Mac or Ctrl+Shift+Y on
    Windows. Verify the destination is `https://login.example.com:8443`
    and choose the personal login. Work accounts should be absent. The
@@ -36,7 +68,8 @@ folder. Keep the app, launcher and extension together.
 
 The sample launcher uses its own profile. To connect regular Chrome instead,
 skip the launcher. Keep using test accounts. If you already paired the test
-profile, disconnect it in AuthPass before pairing a different profile.
+profile, choose **Disconnect Chrome** and then **Remove registration** in
+AuthPass first. Otherwise AuthPass keeps using the test profile's folder.
 
 1. Keep the extracted folder in a stable location. Open the beta app and a
    sample database. Load the `extension` folder in regular Chrome as in step 3.
@@ -46,11 +79,11 @@ profile, disconnect it in AuthPass before pairing a different profile.
    creating that folder there if necessary. Registration covers all regular
    Chrome profiles for this Mac user. Only the paired profile can request logins.
 3. Pair as in step 6. To test a compatible HTTPS sign-in page you control,
-   add a matching test entry in the paired sample file. Enable other HTTPS
-   sites in AuthPass for this session and click AuthPass in the Chrome toolbar.
+   add a matching test entry in the paired sample file. Other HTTPS sites
+   are allowed by default, so click AuthPass in the Chrome toolbar.
    The local sample page works only in the launcher's test profile.
-4. To undo, disconnect in AuthPass, choose **Remove registration → Google
-   Chrome** and select the same folder. Remove the extension in Chrome.
+4. To undo, disconnect in AuthPass and choose **Remove registration**.
+   AuthPass remembers the folder. Remove the extension in Chrome.
    Removing the helper alone leaves the pairing intact.
 
 ## Restart and update
@@ -69,7 +102,7 @@ old registration first, then pair again.
 ## Remove
 
 In AuthPass choose **Disconnect Chrome**, then **Remove registration**.
-On Mac choose the same folder again. Remove the extension in Chrome, close
+Remove the extension in Chrome, close
 the test browser, quit the app and discard this kit and its test profile.
 If you report an issue, include the app and extension versions and the
 step that failed. Omit passwords, codes and filled forms.

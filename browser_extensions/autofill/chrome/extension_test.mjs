@@ -26,6 +26,7 @@ test('interactive builds pin the Store origin and isolate simulated authenticati
     assert.equal(manifest.key, key.toString('base64'));
     assert.equal(origin, 'chrome-extension://' + extensionId(key) + '/');
     assert.deepEqual(manifest.host_permissions, ['https://login.example.com/*']);
+    assert.deepEqual(manifest.content_scripts[0].matches, manifest.host_permissions);
     assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
     assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging', 'activeTab', 'scripting']);
     const files = await readdir(directory);
@@ -144,7 +145,16 @@ test('store archive is reproducible and contains only the beta client', async t 
   const manifest = readManifest();
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert(manifest.description.length <= 132 && manifest.name.length <= 75);
-  assert.deepEqual(manifest.content_scripts[0].matches, manifest.host_permissions);
+  // Google asks for both of these on a beta listing.
+  assert.match(manifest.name, /\(BETA\)$/);
+  assert.match(manifest.description, /^THIS EXTENSION IS FOR BETA TESTING\./);
+  // Only the local test kit may reach its sample page.
+  assert.equal(manifest.host_permissions, undefined);
+  assert.equal(manifest.content_scripts, undefined);
+  // Only the help page may find and open the pairing page. Nobody may frame it.
+  assert.deepEqual(manifest.web_accessible_resources,
+    [{ resources: ['pair.html', 'icon16.png'], matches: ['https://authpass.app/*'] }]);
+  assert.match(manifest.content_security_policy.extension_pages, /frame-ancestors 'none'/);
   delete manifest.key;
   function build(name) {
     const output = join(root, name);
@@ -197,9 +207,14 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
   await syncFields();
   assert.equal(scripts.size, 0);
   assert.equal(await fieldAllowed(origin), false);
+  const sample = 'https://login.example.com:8443';
+  assert.equal(await fieldAllowed(sample), false);
+  const kit = await testWorker({ ...readManifest(), host_permissions: ['https://login.example.com/*'] });
+  assert.equal(await kit.fieldAllowed(sample), true);
   await grant(pattern);
   const [script] = scripts.values();
   assert.deepEqual([...script.matches], [pattern]);
+  assert.deepEqual([...script.js], ['site.js', 'fields.js', 'button.js']);
   assert.equal(script.allFrames, false);
   assert.equal(await fieldAllowed(origin), true);
   assert.equal(await fieldAllowed(origin + ':8444'), false);
@@ -218,11 +233,12 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
   assert.equal(scripts.size, 0);
 });
 
-async function testWorker() {
+async function testWorker(manifest = readManifest()) {
   const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
   const common = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8');
   const injections = [];
   const event = { addListener() {} };
+  const profile = { stored: undefined, opened: 0 };
   const scripts = new Map();
   const origins = new Set();
   let added, removed;
@@ -231,7 +247,8 @@ async function testWorker() {
   const chrome = {
     action: { onClicked: event, setBadgeText: async () => {}, setTitle: async () => {} },
     tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [] },
-    runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: readManifest },
+    runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: () => manifest,
+      openOptionsPage: async () => { profile.opened++; } },
     permissions: {
       getAll: async () => ({ origins: [...origins] }),
       onAdded: { addListener(callback) { added = callback; } },
@@ -256,11 +273,11 @@ async function testWorker() {
     },
   };
   const worker = runInNewContext(common + '\n' + source +
-    '\n({siteFor, start, fieldPattern, syncFields, fieldAllowed, reserve, active: () => pending})', {
-    chrome, URL, importScripts() {}, setTimeout, clearTimeout,
+    '\n({siteFor, start, clicked, fieldPattern, syncFields, fieldAllowed, reserve, active: () => pending})', {
+    chrome, URL, importScripts() {}, setTimeout, clearTimeout, profileStore: async () => profile.stored,
   });
   return {
-    ...worker, scripts, injections, tab, url,
+    ...worker, profile, scripts, injections, tab, url,
     grant: (...patterns) => {
       patterns.forEach(pattern => origins.add(pattern));
       return added({ origins: patterns });
@@ -292,6 +309,19 @@ test('a toolbar action only injects into an eligible HTTPS document', async () =
   }
   assert.deepEqual([...injections[0].files], ['fields.js']);
   assert.equal(injections[1].args[0], url);
+});
+
+test('the toolbar shows how to connect until this profile is paired', async () => {
+  const { clicked, injections, profile, tab } = await testWorker();
+  await clicked(tab);
+  assert.equal(profile.opened, 1);
+  assert.equal(injections.length, 0);
+  profile.stored = {};
+  await clicked({ ...tab, url: 'chrome://newtab/' });
+  assert.equal(profile.opened, 2);
+  await clicked(tab);
+  assert.equal(profile.opened, 2);
+  assert.equal(injections.length, 2);
 });
 
 test('accept v1 discovery and fail closed on incompatible or malformed hosts', async () => {

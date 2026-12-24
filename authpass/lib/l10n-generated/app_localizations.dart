@@ -172,10 +172,10 @@ abstract class AppLocalizations {
   /// **'Ask for Windows Hello before filling in Chrome'**
   String get chromeAskWindows;
 
-  /// Chrome autofill setup in AuthPass preferences for ask mac
+  /// Chrome autofill setup in AuthPass preferences for ask mac. The password is used only on a Mac with neither Touch ID nor a paired Watch.
   ///
   /// In en, this message translates to:
-  /// **'Ask for Touch ID or Apple Watch before filling in Chrome'**
+  /// **'Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome'**
   String get chromeAskMac;
 
   /// Chrome autofill setup in AuthPass preferences for between checks
@@ -211,7 +211,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for reset mac
   ///
   /// In en, this message translates to:
-  /// **'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.'**
+  /// **'Check Keychain access and Touch ID, Apple Watch or your Mac password. Reset the pairing to connect again.'**
   String get chromeResetMac;
 
   /// Chrome autofill setup in AuthPass preferences for reset
@@ -235,8 +235,14 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for choose
   ///
   /// In en, this message translates to:
-  /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.'**
+  /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Start with test logins in this beta.'**
   String get chromeChoose;
+
+  /// Explains the one-time helper registration before pairing Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.'**
+  String get chromeRegisterFirst;
 
   /// Chrome autofill setup in AuthPass preferences for hello unavailable
   ///
@@ -247,7 +253,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for touch unavailable
   ///
   /// In en, this message translates to:
-  /// **'Set up Touch ID or Apple Watch and restart AuthPass to pair.'**
+  /// **'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.'**
   String get chromeTouchUnavailable;
 
   /// Chrome autofill setup in AuthPass preferences for open first
@@ -327,6 +333,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click Compare codes in Chrome within 90 seconds.'**
   String get chromeCompareHint;
+
+  /// Where to find the Compare codes button. AuthPass also opens a help page in Chrome. Options is an entry in Chrome’s own menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.'**
+  String get chromeCompareFind;
+
+  /// Title of the dialog shown before the macOS folder picker opens
+  ///
+  /// In en, this message translates to:
+  /// **'One click in the next window'**
+  String get chromeFolderTitle;
+
+  /// Explains the macOS folder picker. The button in the picker is always the English text Register helper.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.'**
+  String get chromeFolderDetails;
+
+  /// Shown on macOS when another AuthPass copy registered the native messaging helper
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.'**
+  String get chromeMacOther;
 
   /// Chrome autofill setup in AuthPass preferences for locked
   ///
@@ -496,16 +526,16 @@ abstract class AppLocalizations {
   /// **'Closed database · {id}'**
   String chromeClosed(String id);
 
-  /// Session-only opt-in for the paired Chrome profile
+  /// Saved site access for the paired Chrome profile
   ///
   /// In en, this message translates to:
-  /// **'Allow other HTTPS sites until AuthPass quits'**
+  /// **'Allow other HTTPS sites'**
   String get chromeOtherSites;
 
-  /// Explains on-demand access on other sites in the private beta
+  /// Explains default access on other HTTPS sites and how to limit it
   ///
   /// In en, this message translates to:
-  /// **'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.'**
+  /// **'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to stop filling on websites. Disconnecting Chrome restores the default.'**
   String get chromeOtherSitesInfo;
 
   /// Error when updating the local Chrome native host
@@ -514,7 +544,7 @@ abstract class AppLocalizations {
   /// **'Could not register the helper. Check the installation and remove any previous registration from its original app.'**
   String get chromeRegistrationFailed;
 
-  /// Windows Chrome helper registration repair dialog title and confirmation button
+  /// Chrome helper registration repair dialog title and confirmation button
   ///
   /// In en, this message translates to:
   /// **'Repair registration'**
@@ -526,16 +556,22 @@ abstract class AppLocalizations {
   /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?'**
   String get chromeRepairDetails;
 
+  /// Ask before replacing the native messaging helper of another AuthPass copy on macOS
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?'**
+  String get chromeRepairDetailsMac;
+
   /// Windows native host registration instructions
   ///
   /// In en, this message translates to:
   /// **'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.'**
   String get chromeWindowsHelper;
 
-  /// macOS native host folder picker instructions
+  /// macOS native host registration instructions
   ///
   /// In en, this message translates to:
-  /// **'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.'**
+  /// **'Install the AuthPass extension in Chrome. Register the helper once, then pair your Chrome profile.'**
   String get chromeMacHelper;
 
   /// Desktop preference that opens Chrome autofill settings

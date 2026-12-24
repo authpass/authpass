@@ -37,7 +37,7 @@ function syncFields() {
     }
     const script = {
       id: scriptId, matches, runAt: 'document_end', allFrames: false,
-      js: chrome.runtime.getManifest().content_scripts[0].js,
+      js: FIELD_SCRIPTS,
     };
     if (existing) await chrome.scripting.updateContentScripts([script]);
     else await chrome.scripting.registerContentScripts([script]);
@@ -56,7 +56,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 async function fieldAllowed(origin) {
-  return origin === DEMO_ORIGIN || (await fieldSites()).includes(origin + '/*');
+  return (origin === DEMO_ORIGIN && sampleKit()) || (await fieldSites()).includes(origin + '/*');
 }
 
 chrome.permissions.onRemoved.addListener(async ({ origins }) => {
@@ -115,10 +115,12 @@ async function start(tab) {
     finish(request);
   }
 }
-chrome.action.onClicked.addListener(tab => {
-  if (eligible(tab)) return start(tab);
+// Without a pairing there is nothing to fill. Show how to connect instead.
+async function clicked(tab) {
+  if (eligible(tab) && await profileStore().catch(() => {})) return start(tab);
   return chrome.runtime.openOptionsPage();
-});
+}
+chrome.action.onClicked.addListener(clicked);
 
 chrome.runtime.onConnect.addListener(async page => {
   const sender = page.sender;

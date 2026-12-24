@@ -32,7 +32,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get chromeAskMac =>
-      'Ask for Touch ID or Apple Watch before filling in Chrome';
+      'Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome';
 
   @override
   String get chromeBetweenChecks =>
@@ -54,7 +54,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get chromeResetMac =>
-      'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.';
+      'Check Keychain access and Touch ID, Apple Watch or your Mac password. Reset the pairing to connect again.';
 
   @override
   String get chromeReset => 'Reset pairing';
@@ -67,7 +67,11 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get chromeChoose =>
-      'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.';
+      'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Start with test logins in this beta.';
+
+  @override
+  String get chromeRegisterFirst =>
+      'Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.';
 
   @override
   String get chromeHelloUnavailable =>
@@ -75,7 +79,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get chromeTouchUnavailable =>
-      'Set up Touch ID or Apple Watch and restart AuthPass to pair.';
+      'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.';
 
   @override
   String get chromeOpenFirst => 'Open a database in AuthPass first.';
@@ -121,6 +125,21 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get chromeCompareHint =>
       'Click Compare codes in Chrome within 90 seconds.';
+
+  @override
+  String get chromeCompareFind =>
+      'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.';
+
+  @override
+  String get chromeFolderTitle => 'One click in the next window';
+
+  @override
+  String get chromeFolderDetails =>
+      'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.';
+
+  @override
+  String get chromeMacOther =>
+      'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.';
 
   @override
   String get chromeLocked => 'Chrome access locked';
@@ -230,11 +249,11 @@ class AppLocalizationsLt extends AppLocalizations {
   }
 
   @override
-  String get chromeOtherSites => 'Allow other HTTPS sites until AuthPass quits';
+  String get chromeOtherSites => 'Allow other HTTPS sites';
 
   @override
   String get chromeOtherSitesInfo =>
-      'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.';
+      'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to stop filling on websites. Disconnecting Chrome restores the default.';
 
   @override
   String get chromeRegistrationFailed =>
@@ -248,12 +267,16 @@ class AppLocalizationsLt extends AppLocalizations {
       'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?';
 
   @override
+  String get chromeRepairDetailsMac =>
+      'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?';
+
+  @override
   String get chromeWindowsHelper =>
       'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.';
 
   @override
   String get chromeMacHelper =>
-      'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.';
+      'Install the AuthPass extension in Chrome. Register the helper once, then pair your Chrome profile.';
 
   @override
   String get chromeAutofill => 'Chrome autofill';

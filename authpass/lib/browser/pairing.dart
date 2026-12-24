@@ -151,14 +151,16 @@ class Profile {
   Future<bool> save(
     String method,
     Set<Database> databases,
-    ChromeFiles files,
-  ) async =>
+    ChromeFiles files, {
+    required bool otherSites,
+  }) async =>
       await demoChannel.invokeMethod<bool>(method, {
         'app': app,
         'files': files.identity(databases),
         'scope': databases.map((db) => db.name).join(','),
         'frequency': presence.frequency.name,
         'configured': presence.configured.toString(),
+        'otherSites': otherSites.toString(),
       }) ==
       true;
 }
@@ -194,10 +196,11 @@ class Demo extends ChangeNotifier {
   final String run;
   final String origin;
   final ChromeFiles _files;
-  bool _otherSites = false;
+  bool _otherSites = true;
   bool get otherSites => _otherSites;
 
-  // Additional sites require a fresh opt-in on each launch and pairing.
+  // Other HTTPS sites are allowed by default. Turning this off limits
+  // fills to the pairing origin until it is turned back on.
   void setOtherSites(bool value) {
     if (busy || saving || locked || profile?.scope.isNotEmpty != true) {
       return;
@@ -261,12 +264,22 @@ class Demo extends ChangeNotifier {
       }
       final scope = saved['scope']!.split(',').map(_files.resolve).toSet();
       final frequency = Frequency.values.byName(saved['frequency']!);
-      if (saved.length != 5 ||
+      // Grants written before the site preference existed carry five
+      // entries and keep the current default. Newer grants add a sixth.
+      final otherSites = switch (saved['otherSites']) {
+        null => true,
+        'true' => true,
+        'false' => false,
+        _ => throw const FormatException(),
+      };
+      if ((saved.length != 5 && saved.length != 6) ||
+          (saved.length == 6) != saved.containsKey('otherSites') ||
           saved['files'] != _files.identity(scope) ||
           saved['app']!.isEmpty ||
           saved['configured'] != 'true') {
         throw const FormatException();
       }
+      _otherSites = otherSites;
       profile = Profile(run, origin, configured, restored: frequency)
         ..app = saved['app']
         .._scope = Set.unmodifiable(scope);
@@ -447,11 +460,45 @@ class Demo extends ChangeNotifier {
     notifyListeners();
     try {
       if (await current.presence.change(next) && current == profile) {
-        if (!await current.save('update', current.scope, _files) &&
+        if (!await current.save(
+              'update',
+              current.scope,
+              _files,
+              otherSites: _otherSites,
+            ) &&
             current == profile) {
           storageError = true;
           lock();
         }
+      }
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
+
+  @NonNls
+  Future<void> changeOtherSites(bool value) async {
+    final current = profile;
+    if (current == null || current.scope.isEmpty || saving || busy) {
+      return;
+    }
+    setOtherSites(value);
+    if (current != profile || _otherSites != value) {
+      return;
+    }
+    saving = true;
+    notifyListeners();
+    try {
+      if (!await current.save(
+            'update',
+            current.scope,
+            _files,
+            otherSites: _otherSites,
+          ) &&
+          current == profile) {
+        storageError = true;
+        lock();
       }
     } finally {
       saving = false;
@@ -517,7 +564,12 @@ class Demo extends ChangeNotifier {
     }
     if (!await _open(attempt._selected) ||
         profile != attempt ||
-        !await attempt.save('remember', attempt._selected, _files) ||
+        !await attempt.save(
+          'remember',
+          attempt._selected,
+          _files,
+          otherSites: _otherSites,
+        ) ||
         profile != attempt ||
         !checkFiles()) {
       return false;
@@ -542,7 +594,7 @@ class Demo extends ChangeNotifier {
 
   @NonNls
   Future<void> forget() async {
-    _otherSites = false;
+    _otherSites = true;
     _timeout?.cancel();
     _close();
     _unlock?.complete(false);
