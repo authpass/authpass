@@ -2234,6 +2234,24 @@
   "@databasePath": {
     "description": ""
   },
+  "databaseStorageDevice": "This device",
+  "@databaseStorageDevice": {
+    "description": "Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage."
+  },
+  "databaseStorageUrl": "Web address",
+  "@databaseStorageUrl": {
+    "description": "Shown below the path of a database file which was opened from a URL, in place of the name of a cloud storage."
+  },
+  "databaseStorageAccount": "Signed in as {account}",
+  "@databaseStorageAccount": {
+    "description": "Shown below the name of the cloud storage of a database file. This is the account used in AuthPass. It is not necessarily the owner of the file, because the file can be shared.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "user@example.com"
+      }
+    }
+  },
   "databaseColor": "Color",
   "@databaseColor": {
     "description": ""

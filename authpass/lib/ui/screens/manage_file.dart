@@ -178,7 +178,10 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                 ),
                 ListTile(
                   title: Text(loc.databasePath),
-                  subtitle: Text(_file!.fileSource.displayPath),
+                  subtitle: _FileLocation(
+                    key: ValueKey(_file!.fileSource.uuid),
+                    fileSource: _file!.fileSource,
+                  ),
                   trailing: SaveFileAsDialogButton(
                     file: _file!,
                     onSave: (fileSave) {
@@ -399,6 +402,44 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       }
     }
     return ret;
+  }
+}
+
+/// Path, storage and, as soon as it is known, the account of a file.
+class _FileLocation extends StatefulWidget {
+  const _FileLocation({super.key, required this.fileSource});
+
+  final FileSource fileSource;
+
+  @override
+  _FileLocationState createState() => _FileLocationState();
+}
+
+class _FileLocationState extends State<_FileLocation> {
+  late final Future<String?> _account = widget.fileSource.loadStorageAccount();
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final storageName = widget.fileSource.storageName(loc);
+    return FutureBuilder<String?>(
+      future: _account,
+      builder: (context, snapshot) {
+        final account = snapshot.data;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.fileSource.displayPath),
+            if (storageName != null) ...[
+              Text(storageName),
+            ],
+            if (account != null && account.isNotEmpty) ...[
+              Text(loc.databaseStorageAccount(account)),
+            ],
+          ],
+        );
+      },
+    );
   }
 }
 

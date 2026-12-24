@@ -73,6 +73,9 @@ class AuthPassCloudBloc with ChangeNotifier {
   HttpRequestSender? _requestSender;
   AuthPassCloudClient? _client;
   _StoredToken? _storedToken;
+
+  /// Email address of the user [_storedToken] belongs to, once loaded.
+  String? _accountEmail;
   final _tokenLock = Lock();
   Future<AuthPassCloudClient> get client => _getClient();
 
@@ -142,6 +145,7 @@ class AuthPassCloudBloc with ChangeNotifier {
   Future<void> _saveToken(_StoredToken? token) async {
     await _tokenLock.synchronized(() async {
       _storedToken = token;
+      _accountEmail = null;
       final f = await _getStorageFile();
       if (token == null) {
         await f.delete();
@@ -255,6 +259,26 @@ class AuthPassCloudBloc with ChangeNotifier {
         createdAt: null,
       ),
     );
+  }
+
+  /// Email address of the signed in user, or null if nobody is signed in.
+  /// Personal data, must never be logged.
+  Future<String?> loadAccountEmail() async {
+    final token = await _loadToken();
+    if (token == null || !token.isConfirmed) {
+      return null;
+    }
+    if (_accountEmail case final email?) {
+      return email;
+    }
+    final client = await _getClient();
+    final user = await client.userGet().requireSuccess();
+    if (user.emails.isEmpty || !identical(token, _storedToken)) {
+      return null;
+    }
+    return _accountEmail = user.emails
+        .map((e) => e.address)
+        .join(', '); // NON-NLS
   }
 
   Future<bool> checkConfirmed() async {

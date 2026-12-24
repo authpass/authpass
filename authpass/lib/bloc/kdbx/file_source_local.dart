@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
@@ -20,6 +21,8 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 final _logger = Logger('file_source_local');
 
 const fileSystem = LocalFileSystem();
+
+const _androidProviderPrefix = 'com.android.'; // NON-NLS
 
 class FileSourceLocal extends FileSource {
   FileSourceLocal(
@@ -146,6 +149,20 @@ class FileSourceLocal extends FileSource {
 
   @override
   String get displayPath => filePickerInfo?.uri ?? file.absolute.path;
+
+  @override
+  String? storageName(AppLocalizations loc) {
+    if (filePickerIdentifier == null) {
+      return loc.databaseStorageDevice;
+    }
+    // The system file picker also offers files of cloud storage apps. Only the
+    // document providers which are part of Android are known to be local.
+    final uri = Uri.tryParse(filePickerInfo?.uri ?? CharConstants.empty);
+    if (uri != null && uri.host.startsWith(_androidProviderPrefix)) {
+      return loc.databaseStorageDevice;
+    }
+    return null;
+  }
 
   @override
   String get displayNameFromPath =>
