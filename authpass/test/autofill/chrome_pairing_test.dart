@@ -152,15 +152,24 @@ void main() {
   });
 
   // Sends one message like the helper does and returns the answer, if any.
-  Future<Object?> send(Map<String, Object> message) async {
+  // The connection opens at once, even if the message waits for [after].
+  Future<Object?> send(
+    Map<String, Object> message, {
+    Future<void>? after,
+  }) async {
     final visible = PreviewVisibility(true);
     addTearDown(visible.dispose);
     final input = StreamController<List<int>>();
     final body = utf8.encode(jsonEncode(message));
-    input.add([
+    final frame = [
       ...Uint8List.sublistView(Uint32List.fromList([body.length])),
       ...body,
-    ]);
+    ];
+    if (after == null) {
+      input.add(frame);
+    } else {
+      unawaited(after.then((_) => input.add(frame)));
+    }
     Object? answer;
     await handle(
       DemoConnection(
@@ -201,6 +210,20 @@ void main() {
     demo.start();
     expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
     expect(commits, 2);
+  });
+
+  test('an old connection cannot replace the key of a new attempt', () async {
+    const ask = {'discover': true, 'pairing': 2};
+    demo.start();
+    final later = Completer<void>();
+    final old = send(ask, after: later.future);
+    await demo.forget();
+    demo.start();
+    expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
+    later.complete();
+    expect(await old, {'run': 'run'});
+    expect(commits, 1);
+    expect(await send(hello), {'app': 'session'});
   });
 
   test('never pairs with an extension that skips the commitment', () async {

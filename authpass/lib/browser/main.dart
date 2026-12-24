@@ -198,9 +198,14 @@ Future<void> handle(
       return;
     }
     // Before pairing, Chrome asks for our commitment. An answer without one
-    // means that AuthPass isn't waiting, no answer that it is too old.
+    // means that AuthPass isn't waiting, no answer that it is too old. Unlike
+    // the question above, this tells anyone whether AuthPass is waiting.
     if (data.length == 2 && data['discover'] == true && data['pairing'] == 2) {
-      final commitment = await profile?.commit();
+      // A connection from before a cancelled attempt must not replace the key
+      // of the current one.
+      final commitment = demo.profile == profile
+          ? await profile?.commit()
+          : null;
       if (!closed) {
         await socket.send(
           Frame.encode({

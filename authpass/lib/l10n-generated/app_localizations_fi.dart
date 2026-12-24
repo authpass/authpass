@@ -180,7 +180,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get chromeExtensionTooOld =>
-      'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then click Compare codes there again.';
+      'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.';
 
   @override
   String get chromeUpdateExtension => 'Update the extension';

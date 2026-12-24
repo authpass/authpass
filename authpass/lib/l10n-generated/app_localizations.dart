@@ -418,10 +418,10 @@ abstract class AppLocalizations {
   /// **'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.'**
   String get chromeExtensionOutdated;
 
-  /// Shown while AuthPass waits for Chrome, if an old version of the Chrome extension tried to pair. “Compare codes” is a button in the extension, which is only available in English. Below the message is the button “Update the extension”
+  /// Shown while AuthPass waits for Chrome, if an old version of the Chrome extension tried to pair. Below the message is the button “Update the extension”
   ///
   /// In en, this message translates to:
-  /// **'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then click Compare codes there again.'**
+  /// **'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.'**
   String get chromeExtensionTooOld;
 
   /// Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store

@@ -188,9 +188,9 @@
   "@chromeExtensionOutdated": {
     "description": "Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”"
   },
-  "chromeExtensionTooOld": "This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then click Compare codes there again.",
+  "chromeExtensionTooOld": "This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.",
   "@chromeExtensionTooOld": {
-    "description": "Shown while AuthPass waits for Chrome, if an old version of the Chrome extension tried to pair. “Compare codes” is a button in the extension, which is only available in English. Below the message is the button “Update the extension”"
+    "description": "Shown while AuthPass waits for Chrome, if an old version of the Chrome extension tried to pair. Below the message is the button “Update the extension”"
   },
   "chromeUpdateExtension": "Update the extension",
   "@chromeUpdateExtension": {
