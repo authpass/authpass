@@ -323,21 +323,23 @@ void main() {
             ..loadGate = Completer<void>();
         });
 
-        test('is saved or reports a conflict', () async {
-          edit('here');
+        /// The first write of [save] has a conflict, so it downloads the file.
+        Future<T> startSave<T>(Future<T> Function() save) async {
           final conflict = Completer<void>();
           harness.source.duringWrite = () {
             conflict.complete();
             throw StorageConflictException('synthetic');
           };
-          final save = expectLater(
-            harness.bloc.saveFile(harness.file),
-            fails ? completes : throwsA(isA<StorageConflictException>()),
-          );
+          final result = save();
           await conflict.future;
           await pumpEventQueue();
           await changeDuringDownload();
-          await save;
+          return result;
+        }
+
+        test('is saved', () async {
+          edit('here');
+          await startSave(() => harness.bloc.saveFile(harness.file));
           await expectSaved(
             fails ? oldCredentials : newCredentials,
             {
@@ -346,6 +348,27 @@ void main() {
             },
           );
           expect(delegate.confirmed, isEmpty);
+        });
+
+        test('keeps a new entry', () async {
+          late KdbxEntry added;
+          expect(
+            await startSave(
+              () => harness.bloc.addSavedEntry(harness.file, (entry) {
+                added = entry
+                  ..setString(KdbxKeyCommon.URL, PlainValue('added'));
+              }),
+            ),
+            isTrue,
+          );
+          expect(
+            harness.file.body.rootGroup.getAllEntries(),
+            contains(same(added)),
+          );
+          await expectSaved(
+            fails ? oldCredentials : newCredentials,
+            {'added'},
+          );
         });
 
         test('is reloaded or outdated', () async {
@@ -363,6 +386,37 @@ void main() {
         });
       });
     }
+
+    test('does not hide an edit which was not saved', () async {
+      await open(knowsRevisions: false);
+      harness.source
+        ..changeElsewhere(changedElsewhere)
+        ..loadGate = Completer<void>();
+      final conflict = Completer<void>();
+      harness.source.duringWrite = () {
+        conflict.complete();
+        throw StorageConflictException('synthetic');
+      };
+      edit('here');
+      final save = expectLater(
+        harness.bloc.saveFile(harness.file),
+        throwsA(isA<StorageConflictException>()),
+      );
+      await conflict.future;
+      await pumpEventQueue();
+      await overlap(
+        () => changePassword(newCredentials),
+        harness.source.loadGate!.complete,
+        // Too late for the change which is being written.
+        () => harness
+            .entry('Other')
+            .setString(KdbxKeyCommon.URL, PlainValue('later')),
+      );
+      await save;
+      expect(harness.file.isDirty, isTrue);
+      await harness.bloc.saveFile(harness.file);
+      await expectSaved(newCredentials, {'here', 'later'});
+    });
 
     test('does not store the new password early', () async {
       await open();

@@ -3005,6 +3005,17 @@ class KdbxBloc {
     while (file.saveLock.locked) {
       await file.saveLock.synchronized(() {});
     }
+    final current = _openedFileFor(file);
+    if (acceptedAtStart != null &&
+        updateCredentials == null &&
+        current != null &&
+        current.fileSource == fileSource &&
+        !identical(current._acceptedOrigin, acceptedAtStart) &&
+        !file.isDirty) {
+      // Another save has stored everything in the meantime.
+      onWritten?.call();
+      return current._acceptedOrigin;
+    }
     // Another save can have replaced what was downloaded, even with another
     // master password.
     checkCurrent();
