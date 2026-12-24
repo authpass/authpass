@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Check that all packages use the same kdbx version
+        run: authpass/_tools/check_kdbx_versions.sh
       - name: ci-install-deps
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}

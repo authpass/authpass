@@ -4,6 +4,9 @@ import 'package:authpass_autofill_module/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+// The package has no other way to turn off compression.
+// ignore: implementation_imports
+import 'package:kdbx/src/kdbx_header.dart';
 
 /// The lookup the credential provider actually performs.
 ///
@@ -22,13 +25,20 @@ void main() {
   Future<Map<String, Object?>> writeVault(
     String fileUuid,
     String name,
-    Map<String, String> entries,
-  ) async {
+    Map<String, String> entries, {
+    bool compressed = true,
+  }) async {
     final format = KdbxFormat();
     final file = format.create(
       Credentials.composite(ProtectedValue.fromString('pass-$fileUuid'), null),
       name,
     );
+    if (!compressed) {
+      file.header.fields[HeaderFields.CompressionFlags] = HeaderField(
+        HeaderFields.CompressionFlags,
+        Uint8List(4),
+      );
+    }
     for (final entry in entries.entries) {
       final kdbxEntry = KdbxEntry.create(file, file.body.rootGroup);
       file.body.rootGroup.addEntry(kdbxEntry);
@@ -89,6 +99,18 @@ void main() {
         .map((e) => '${e['fileUuid']}:${e['status']}')
         .toList();
     expect(statuses, ['personal:open', 'work:open']);
+  });
+
+  test('opens a vault without compression', () async {
+    final vault = await writeVault('plain', 'Plain', {
+      'Shop': 'https://shop.example/',
+    }, compressed: false);
+    final result = await call('openVaults', {
+      'vaults': [vault],
+    });
+    expect(result, [
+      {'fileUuid': 'plain', 'status': 'open', 'entryCount': 1},
+    ]);
   });
 
   test('a broken vault does not sink the others', () async {
