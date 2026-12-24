@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/password_generator.dart';
@@ -17,6 +18,16 @@ import 'package:provider/provider.dart';
 import 'pairing.dart';
 import 'sample_files.dart';
 import 'smoke.dart';
+
+/// The colors of the Chrome settings, for what isn't part of the usual list.
+ThemeData _chromeTheme(ThemeData theme) => theme.copyWith(
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: AuthPassTheme.primaryColor,
+    brightness: theme.brightness,
+  ),
+  // The dark theme sets a color that is made for its own check mark.
+  checkboxTheme: const CheckboxThemeData(),
+);
 
 /// Lets a person pick the login for one request from Chrome, in the same list
 /// they use in AuthPass.
@@ -39,6 +50,14 @@ class _ChooserState extends State<Chooser> {
   late final _files = widget.demo.databases.values.toList(growable: false);
   bool _creating = false;
   KdbxEntry? _confirming;
+
+  /// Reached with the arrow keys or by searching. None at first, so that a
+  /// stray Return fills nothing.
+  KdbxEntry? _highlighted;
+
+  /// The second half of a double-click in Chrome can land on the first login.
+  bool _settled = false;
+  late final Timer _settling;
   bool _remember = false;
   bool _saving = false;
   // Showing that a save failed moves the form down the list. Without a key it
@@ -53,6 +72,10 @@ class _ChooserState extends State<Chooser> {
     super.initState();
     KeyboardHandler.searchInstead = _focusSearch;
     _focusSearch();
+    _settling = Timer(
+      const Duration(milliseconds: 500),
+      () => _settled = true,
+    );
   }
 
   void _focusSearch() {
@@ -62,6 +85,8 @@ class _ChooserState extends State<Chooser> {
         _picker.searchFocus.requestFocus();
       }
     });
+    // Nothing else may need a new frame when the shortcut is pressed.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -70,6 +95,7 @@ class _ChooserState extends State<Chooser> {
     if (KeyboardHandler.searchInstead == _focusSearch) {
       KeyboardHandler.searchInstead = null;
     }
+    _settling.cancel();
     _picker.dispose();
     // Something else in AuthPass can close this screen, such as locking all
     // files. Nobody can answer any more then. Listeners must not run now.
@@ -104,6 +130,10 @@ class _ChooserState extends State<Chooser> {
   void _select(KdbxEntry entry, EntrySelectionType type) {
     // Searching and the arrow keys only highlight.
     if (type != EntrySelectionType.activeOpen) {
+      setState(() => _highlighted = entry);
+      return;
+    }
+    if (!_settled) {
       return;
     }
     setState(() {
@@ -123,16 +153,13 @@ class _ChooserState extends State<Chooser> {
         AppLocalizations.of(context).chromeNoWebsite;
   }
 
-  Widget _back(AppLocalizations loc) => TextButton(
-    onPressed: () {
-      setState(() {
-        _confirming = null;
-        _creating = false;
-      });
-      _focusSearch();
-    },
-    child: Text(loc.chromeBackToLogins),
-  );
+  void _back() {
+    setState(() {
+      _confirming = null;
+      _creating = false;
+    });
+    _focusSearch();
+  }
 
   // Another host on the same domain needs a second look. Any other site
   // could be an imitation, so put both addresses next to each other.
@@ -145,19 +172,13 @@ class _ChooserState extends State<Chooser> {
         Text(loc.chromeConfirmRelated(name, _site(entry))),
       ] else ...[
         Text(loc.chromeElsewhere(name)),
-        const SizedBox(height: 12),
-        Text(
-          loc.chromeSavedFor,
-          style: Theme.of(context).textTheme.labelMedium,
-        ),
-        Text(sites.isEmpty ? loc.chromeNoWebsite : sites),
-        const SizedBox(height: 8),
-        Text(
-          loc.chromeThisWebsite,
-          style: Theme.of(context).textTheme.labelMedium,
-        ),
-        Text(_request.origin),
+        const SizedBox(height: 16),
+        _Addresses({
+          loc.chromeSavedFor: sites.isEmpty ? loc.chromeNoWebsite : sites,
+          loc.chromeThisWebsite: siteLabel(_request.origin) ?? _request.origin,
+        }),
         if (widget.demo.canSave(entry.file)) ...[
+          const SizedBox(height: 8),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -167,17 +188,19 @@ class _ChooserState extends State<Chooser> {
           ),
         ],
       ],
-      const SizedBox(height: 12),
-      FilledButton(
-        key: smokeKey('once'), // NON-NLS
-        onPressed: () => setState(
-          () => related
-              ? _request.choose(entry)
-              : _request.chooseElsewhere(entry, remember: _remember),
+      const SizedBox(height: 16),
+      _Buttons(
+        onBack: _back,
+        main: FilledButton(
+          key: smokeKey('once'), // NON-NLS
+          onPressed: () => setState(
+            () => related
+                ? _request.choose(entry)
+                : _request.chooseElsewhere(entry, remember: _remember),
+          ),
+          child: Text(_remember ? loc.chromeFillRemember : loc.chromeOnce),
         ),
-        child: Text(_remember ? loc.chromeFillRemember : loc.chromeOnce),
       ),
-      _back(loc),
     ];
   }
 
@@ -215,10 +238,8 @@ class _ChooserState extends State<Chooser> {
           key: _form,
           label: widget.demo.label,
           onSave: _saving ? null : _create,
+          onBack: _saving ? null : _back,
         ),
-        if (!_saving) ...[
-          _back(loc),
-        ],
       ];
     }
     return null;
@@ -226,7 +247,8 @@ class _ChooserState extends State<Chooser> {
 
   /// Which website asks. Stays above the list, whatever is on it.
   Widget _bar(AppLocalizations loc, {required bool listing}) {
-    final theme = Theme.of(context);
+    final theme = _chromeTheme(Theme.of(context));
+    final colors = theme.colorScheme;
     final question = switch (_request.step) {
       'both' => loc.chromeFillBoth, // NON-NLS
       'username' => loc.chromeFillUser, // NON-NLS
@@ -236,11 +258,16 @@ class _ChooserState extends State<Chooser> {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(question, style: theme.textTheme.titleMedium),
+        Text(
+          question,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
         SelectableText(
           _request.origin,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.bold,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
           ),
         ),
         if (listing && _picker.matches.isEmpty) ...[
@@ -249,19 +276,43 @@ class _ChooserState extends State<Chooser> {
         ],
         if (widget.demo.saveFailed) ...[
           const SizedBox(height: 4),
-          Text(
-            loc.chromeSaveFailed,
-            style: TextStyle(color: theme.colorScheme.error),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline, size: 20, color: colors.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  loc.chromeSaveFailed,
+                  style: TextStyle(color: colors.error),
+                ),
+              ),
+            ],
           ),
         ],
       ],
     );
+    final site = Row(
+      children: [
+        CircleAvatar(
+          radius: 20,
+          backgroundColor: colors.primaryContainer,
+          foregroundColor: colors.onPrimaryContainer,
+          // Not a padlock, which would promise that the website is safe.
+          child: const Icon(Icons.language),
+        ),
+        // In line with the search field and the logins below.
+        const SizedBox(width: 16),
+        Expanded(child: details),
+      ],
+    );
     final buttons = Wrap(
       alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       children: [
         if (listing && widget.demo.writable.isNotEmpty) ...[
-          TextButton.icon(
+          OutlinedButton.icon(
             onPressed: () => setState(() => _creating = true),
             icon: const Icon(Icons.add),
             label: Text(loc.chromeNewLogin),
@@ -275,23 +326,27 @@ class _ChooserState extends State<Chooser> {
         ),
       ],
     );
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: LayoutBuilder(
-          builder: (_, constraints) => constraints.maxWidth < 560
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [details, buttons],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: details),
-                    const SizedBox(width: 16),
-                    buttons,
-                  ],
-                ),
+    return Theme(
+      data: theme,
+      child: Material(
+        color: colors.surfaceContainer,
+        shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: LayoutBuilder(
+            builder: (_, constraints) => constraints.maxWidth < 560
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [site, const SizedBox(height: 8), buttons],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: site),
+                      const SizedBox(width: 16),
+                      buttons,
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -331,6 +386,7 @@ class _ChooserState extends State<Chooser> {
                             openedKdbxFiles: _files,
                             isAutofillSelector: false,
                             picker: _picker,
+                            selectedEntry: _highlighted,
                             onEntrySelected: _select,
                           ),
                         ),
@@ -338,13 +394,17 @@ class _ChooserState extends State<Chooser> {
                     ),
                   ),
                   if (page != null) ...[
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: ListView(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.all(20),
-                          children: page,
+                    Theme(
+                      data: _chromeTheme(Theme.of(context)),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: ListView(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.all(24),
+                            children: page,
+                          ),
                         ),
                       ),
                     ),
@@ -359,6 +419,77 @@ class _ChooserState extends State<Chooser> {
   );
 }
 
+/// Addresses to compare, in the same style and on the same edge.
+class _Addresses extends StatelessWidget {
+  const _Addresses(this.sites);
+
+  final Map<String, String> sites;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, MapEntry(:key, :value))
+              in sites.entries.indexed) ...[
+            if (index > 0) ...[
+              const Divider(height: 1),
+            ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    key,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Ends a page: back to the logins, or on with [main].
+class _Buttons extends StatelessWidget {
+  const _Buttons({required this.onBack, required this.main});
+
+  final VoidCallback? onBack;
+  final Widget main;
+
+  @override
+  Widget build(BuildContext context) => OverflowBar(
+    alignment: MainAxisAlignment.end,
+    overflowAlignment: OverflowBarAlignment.end,
+    spacing: 8,
+    overflowSpacing: 8,
+    children: [
+      TextButton(
+        onPressed: onBack,
+        child: Text(AppLocalizations.of(context).chromeBackToLogins),
+      ),
+      main,
+    ],
+  );
+}
+
 /// Asks for a login to save for the requesting site. [onSave] is null while
 /// a save is running.
 class NewLogin extends StatefulWidget {
@@ -366,12 +497,14 @@ class NewLogin extends StatefulWidget {
     this.databases, {
     required this.label,
     required this.onSave,
+    required this.onBack,
     super.key,
   });
 
   final List<Database> databases;
   final String Function(Database) label;
   final void Function(Database db, String username, String password)? onSave;
+  final VoidCallback? onBack;
 
   @override
   State<NewLogin> createState() => _NewLoginState();
@@ -496,9 +629,13 @@ class _NewLoginState extends State<NewLogin> {
           ),
           const SizedBox(height: 12),
         ],
-        FilledButton(
-          onPressed: ready ? submit : null,
-          child: Text(loc.chromeSaveFill),
+        const SizedBox(height: 4),
+        _Buttons(
+          onBack: widget.onBack,
+          main: FilledButton(
+            onPressed: ready ? submit : null,
+            child: Text(loc.chromeSaveFill),
+          ),
         ),
       ],
     );
