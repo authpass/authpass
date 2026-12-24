@@ -7,10 +7,6 @@ on:
         description: 'Never Mind'
         required: false
         default: ''
-      mac_autofill:
-        description: 'Put the unfinished AutoFill extension into the macOS app. This uploads it to App Store Connect.'
-        type: boolean
-        default: false
   push:
     branches:
       - 'stable'
@@ -64,10 +60,9 @@ jobs:
       # a key that could create or revoke signing material.
       #
       # Profiles are named because naming them is what makes an expired one
-      # fatal here rather than a signing failure twenty minutes in. All four,
-      # because this one step covers both platforms. The two of the macOS
-      # AutoFill extension only when it is in the build: naming a profile the
-      # secrets file does not have is fatal as well.
+      # fatal here rather than a signing failure twenty minutes in. All six,
+      # because this one step covers both platforms, and the app and its
+      # AutoFill extension each have their own.
       #
       # **Build and upload are two steps, not one.** They used to be one, with
       # the upload nesting `secrets exec` inside this child to get its key. That
@@ -97,12 +92,11 @@ jobs:
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
           RELEASE_PHASE: build
-          AUTHPASS_MAC_AUTOFILL: ${{ inputs.mac_autofill && 'YES' || 'NO' }}
         run: >-
           ./authpass/_tools/ship.sh keychain exec
           --profile ios_appstore --profile ios_appstore_autofill
-          --profile macos_appstore --profile macos_developerid
-          ${{ inputs.mac_autofill && '--profile macos_appstore_autofill --profile macos_developerid_autofill' || '' }}
+          --profile macos_appstore --profile macos_appstore_autofill
+          --profile macos_developerid --profile macos_developerid_autofill
           --only ssh_keys.github_deploy --
           ./authpass/_tools/ci-release.sh ${{ matrix.platform }}
 

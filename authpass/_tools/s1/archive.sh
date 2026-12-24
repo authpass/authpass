@@ -56,6 +56,7 @@ project.save'
 xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner \
   -configuration Release -destination 'generic/platform=macOS' \
   -derivedDataPath "$work/DerivedData" -archivePath "$work/S1.xcarchive" \
-  ARCHS=arm64 OTHER_CODE_SIGN_FLAGS=--timestamp=none archive
+  ARCHS=arm64 OTHER_CODE_SIGN_FLAGS=--timestamp=none \
+  AUTHPASS_MAC_AUTOFILL=NO archive
 app="$work/S1.xcarchive/Products/Applications/AuthPass.app"
 python3 "$tools/check_platform.py" "$app"

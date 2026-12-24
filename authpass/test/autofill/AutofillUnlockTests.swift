@@ -10,6 +10,7 @@ import LocalAuthentication
 final class World: SharedFiles {
   var current = SharedState(vaults: [vault("one"), vault("two")], lockMarker: Data([1]))
   var unreadable = false
+  var prepared = true
   var reuseTime = Duration.seconds(60)
   var clock = Duration.seconds(1000)
   var asleep = Duration.zero
@@ -57,6 +58,7 @@ final class World: SharedFiles {
     if unreadable { throw CocoaError(.fileReadNoPermission) }
     return current
   }
+  func isPrepared() -> Bool { prepared }
   func reuse() -> Duration { reuseTime }
   func path(of vault: SharedVault) throws -> String { "/synthetic/\(vault.fileName)" }
   func watch(_ changed: @escaping @MainActor () -> Void) -> () -> Void {
@@ -111,14 +113,16 @@ final class FakePresence: PresenceCheck {
   var keysWaiting: CheckedContinuation<Void, Never>?
   var holdKeys = false
   private(set) var prompted = false
+  private(set) var reason: TouchIDReason?
   private(set) var invalidated = false
   var staleKeys: Set<String> = []
 
   init(world: World) { self.world = world }
 
   func obstacle() -> AutofillProblem? { world.obstacle }
-  func verify() async throws {
+  func verify(_ reason: TouchIDReason) async throws {
     prompted = true
+    self.reason = reason
     if invalidated { throw AutofillProblem.cancelled }
     if world.touchAtOnce { return }
     try await withCheckedThrowingContinuation { waiting = $0 }
@@ -152,6 +156,10 @@ final class FakeReader: VaultReader {
   var openAnswer: Any?
   var failStart = false
   var fillAnswer: Any? = ["username": "ann", "password": "synthetic"]
+  var signAnswer: Any? = [
+    "credentialId": Data([1]), "userHandle": Data([2]), "authenticatorData": Data([3]),
+    "signature": Data([4]),
+  ]
   var errorCode: String?
   var calls: [(method: String, arguments: [String: Any])] = []
   /// Runs while Dart is "working", to change something meanwhile.
@@ -172,6 +180,12 @@ final class FakeReader: VaultReader {
     if stopped { throw ReaderError(code: "STOPPED") }
     if let errorCode { throw ReaderError(code: errorCode) }
     if method == "fillEntry" { return fillAnswer }
+    if method == "signPasskey" { return signAnswer }
+    if method == "matchPasskeys" {
+      // The same entry as the first below: it has both.
+      return [["fileUuid": "one", "uuid": "a", "label": "Here", "username": "ann@home", "fileName": "One",
+        "credentialId": Data([6])]]
+    }
     return [
       ["fileUuid": "one", "uuid": "a", "label": "Here", "username": "ann", "fileName": "One", "quality": "host"],
       ["fileUuid": "one", "uuid": "b", "label": "Elsewhere", "username": NSNull(), "fileName": "One",
@@ -182,6 +196,7 @@ final class FakeReader: VaultReader {
 }
 
 let entry = EntryID(file: "one", entry: "a")
+let passkey = PasskeyQuery(site: "example.com", clientDataHash: Data([5]), allowed: [Data([1])])
 
 @MainActor
 func expect(
@@ -215,12 +230,14 @@ let appType = ASCredentialServiceIdentifier.IdentifierType(rawValue: 2)!
 @MainActor
 func model(
   _ world: World, _ purpose: AutofillSheetModel.Purpose = .choose,
-  _ requester: Requester = Requester([service("example.com")]),
-  onCancel: @escaping () -> Void = {}, onFill: @escaping (FilledCredential) -> Void = { _ in }
+  _ requester: Requester = Requester([service("example.com")]), passkey: PasskeyQuery? = nil,
+  account: String? = nil,
+  onCancel: @escaping () -> Void = {}, onSign: @escaping (SignedPasskey) -> Void = { _ in },
+  onFill: @escaping (FilledCredential) -> Void = { _ in }
 ) -> AutofillSheetModel {
   AutofillSheetModel(
-    request: AutofillRequest(world.unlock), purpose: purpose, requester: requester, onFill: onFill,
-    onCancel: onCancel)
+    request: AutofillRequest(world.unlock), purpose: purpose, requester: requester,
+    passkey: passkey, account: account, onFill: onFill, onSign: onSign, onCancel: onCancel)
 }
 
 @MainActor
@@ -404,6 +421,10 @@ let tests: [(String, () async throws -> Void)] = [
     let sheet = model(none)
     await sheet.start()
     precondition(sheet.content == .problem(.noDatabases))
+    // Turned on in System Settings, and AuthPass was not used since.
+    none.prepared = false
+    await sheet.start()
+    precondition(sheet.content == .problem(.notPrepared))
     // Such a Mac never has a database to offer, but that is not the reason.
     none.obstacle = .touchIDMissing
     await sheet.start()
@@ -655,6 +676,24 @@ let tests: [(String, () async throws -> Void)] = [
     sheet.cancel()
     await shown.value
   }),
+  ("behind Touch ID the sheet names the site and the clicked account", {
+    let world = World()
+    world.touchAtOnce = false
+    world.configureReader = { $0.errorCode = "NO_MATCH" }
+    let sheet = model(world, .fill(entry), account: "ann")
+    let started = Task { await sheet.start() }
+    await until { world.presences.first?.isWaiting == true }
+    precondition(sheet.content == .working)
+    precondition(sheet.title == "Passwords for example.com" && sheet.account == "ann")
+    world.presences[0].finish()
+    await started.value
+    world.readers[0].errorCode = nil
+    // The list is not only about that account.
+    await sheet.showEntries()
+    precondition(sheet.content == .entries && sheet.account == nil)
+    let query = PasskeyQuery(site: "login.example.com", clientDataHash: Data(), allowed: [])
+    precondition(model(world, passkey: query).title == "Sign in to login.example.com")
+  }),
   ("closing the sheet and filling both end the request", {
     for fills in [false, true] {
       let world = World()
@@ -755,6 +794,137 @@ let tests: [(String, () async throws -> Void)] = [
     world.configureReader = { $0.openAnswer = "nonsense" }
     await expect(.failed) { _ = try await world.unlocked() }
   }),
+  ("every passkey asks for Touch ID, also within the unlocked time", {
+    let world = World()
+    try await world.unlocked().finish()
+    precondition(world.presences[0].reason == .fillPassword)
+    for count in 2...3 {
+      var signed: [SignedPasskey] = []
+      let sheet = model(world, .fill(entry), passkey: passkey, onSign: { signed.append($0) })
+      await sheet.start()
+      precondition(signed.count == 1 && world.presences.count == count)
+      precondition(world.presences.last!.reason == .signIn)
+      precondition(signed[0].credentialID == Data([1]) && signed[0].userHandle == Data([2]))
+      precondition(signed[0].authenticatorData == Data([3]) && signed[0].signature == Data([4]))
+      let sent = world.readers.last!.calls.last!
+      precondition(sent.method == "signPasskey" && sent.arguments.count == 5)
+      precondition(sent.arguments["rpId"] as? String == "example.com")
+      precondition(sent.arguments["allowed"] as? [Data] == [Data([1])])
+      precondition(sent.arguments["clientDataHash"] as? Data == Data([5]))
+      precondition(sent.arguments["fileUuid"] as? String == "one")
+      precondition(sent.arguments["uuid"] as? String == "a")
+    }
+    precondition(world.openReaders == 1, "only the newest unlocked time is kept")
+  }),
+  ("nothing signs without a Touch ID for this very request", {
+    let world = World()
+    try await world.unlocked().finish()
+    let request = try await world.unlocked()
+    precondition(request.isUnlocked && !request.isUserVerified)
+    await expect(.expired) {
+      try await request.sign(passkey, with: entry) { _ in fatalError("signed") }
+    }
+    precondition(!world.readers[0].calls.contains { $0.method == "signPasskey" })
+
+    world.touchAtOnce = false
+    let sheet = model(world, .fill(entry), passkey: passkey, onSign: { _ in fatalError("signed") })
+    let started = Task { await sheet.start() }
+    await until { world.presences.count == 2 && world.presences[1].isWaiting }
+    world.presences[1].finish(.cancelled)
+    await started.value
+    precondition(sheet.content == .problem(.cancelled))
+  }),
+  ("a Touch ID signs for a minute, however long passwords stay unlocked", {
+    let world = World()
+    world.reuseTime = .seconds(300)
+    let request = AutofillRequest(world.unlock)
+    try await request.unlockVaults(forPasskey: true)
+    world.pass(.seconds(59))
+    var signed = 0
+    try await request.sign(passkey, with: entry) { _ in signed += 1 }
+    precondition(signed == 1)
+    world.pass(.seconds(1))
+    await expect(.expired) {
+      try await request.sign(passkey, with: entry) { _ in fatalError("signed") }
+    }
+    precondition(request.isUnlocked)
+  }),
+  ("closing the sheet or locking while a passkey signs answers nothing", {
+    let endings: [((World, AutofillRequest) -> Void, AutofillProblem)] = [
+      ({ $1.finish() }, .cancelled),
+      ({ world, _ in world.lockAuthPass() }, .expired),
+      ({ world, _ in world.lockAuthPass(notify: false) }, .changed),
+      ({ world, _ in world.unlock.interrupt() }, .expired),
+      ({ world, _ in world.screenLocked = true }, .expired),
+    ]
+    for (end, problem) in endings {
+      let world = World()
+      let request = AutofillRequest(world.unlock)
+      try await request.unlockVaults(forPasskey: true)
+      precondition(request.isUserVerified)
+      world.readers[0].during = { end(world, request) }
+      await expect(problem) {
+        try await request.sign(passkey, with: entry) { _ in fatalError("signed") }
+      }
+    }
+  }),
+  ("a passkey that is gone and an unexpected answer sign nothing", {
+    let gone = World()
+    gone.configureReader = { $0.errorCode = "NO_MATCH" }
+    let sheet = model(gone, .fill(entry), passkey: passkey, onSign: { _ in fatalError("signed") })
+    await sheet.start()
+    precondition(sheet.content == .problem(.passkeyNotFound))
+    // A list could offer a password, which cannot answer this request.
+    precondition(AutofillProblem.passkeyNotFound.action == .none)
+
+    let whole: [String: Any] = [
+      "credentialId": Data([1]), "userHandle": Data([2]), "authenticatorData": Data([3]),
+      "signature": Data([4]),
+    ]
+    var bad: [Any?] = [nil, NSNull(), "text", [:] as [String: Any]]
+    for key in whole.keys {
+      for value in [Data(), "text", NSNull()] as [Any] {
+        bad.append(whole.merging([key: value]) { $1 })
+      }
+    }
+    for answer in bad {
+      let world = World()
+      world.configureReader = { $0.signAnswer = answer }
+      let sheet = model(world, .fill(entry), passkey: passkey, onSign: { _ in fatalError("signed") })
+      await sheet.start()
+      precondition(sheet.content == .problem(.failed), "\(String(describing: answer))")
+    }
+  }),
+  ("the list shows passkeys first, and passwords as before", {
+    let world = World()
+    var signed = 0
+    var filled = 0
+    let sheet = model(
+      world, passkey: passkey, onSign: { _ in signed += 1 }, onFill: { _ in filled += 1 })
+    await sheet.start()
+    precondition(sheet.rows.map(\.id.isPasskey) == [true, false, false])
+    // One entry with both is two rows.
+    precondition(sheet.rows[0].id.entry == sheet.rows[1].id.entry && sheet.rows[0].id != sheet.rows[1].id)
+    precondition(Set(sheet.rows.map(\.id)).count == 3)
+
+    for (text, count) in [("HOME here", 1), ("nobody", 0), ("  ", 1)] {
+      sheet.searchText = text
+      await sheet.search()
+      precondition(sheet.rows.filter(\.id.isPasskey).count == count, text)
+    }
+    await sheet.pick(sheet.rows[2])
+    precondition(sheet.unconfirmed != nil && signed == 0 && filled == 0)
+    sheet.unconfirmed = nil
+    await sheet.pick(sheet.rows[0])
+    precondition(signed == 1 && filled == 0 && world.presences.count == 1)
+    // Only the passkey of that row, although the site accepts another one.
+    precondition(world.readers[0].calls.last!.arguments["allowed"] as? [Data] == [Data([6])])
+
+    // Without a passkey request there is no passkey to offer.
+    let passwords = model(world)
+    await passwords.start()
+    precondition(!passwords.rows.contains(where: \.id.isPasskey))
+  }),
   ("record ids are the file and the entry", {
     precondition(EntryID(recordIdentifier: "one:a") == entry)
     for id in [nil, "", "one", ":a", "one:"] {
@@ -772,6 +942,9 @@ let tests: [(String, () async throws -> Void)] = [
     let empty = try files.state()
     precondition(empty == SharedState(vaults: [], lockMarker: nil))
     precondition(files.reuse() == .seconds(60))
+    precondition(!files.isPrepared())
+    try write(AutofillFiles.switchedOnName, "")
+    precondition(files.isPrepared())
     for (text, seconds) in [
       ("{\"reuseSeconds\":0}", 0), ("{\"reuseSeconds\":300}", 300), ("{\"reuseSeconds\":99999}", 0),
       ("{\"reuseSeconds\":-1}", 0), ("broken", 0),
@@ -818,6 +991,12 @@ struct AutofillUnlockTests {
       print("•", name)
       try await test()
     }
-    print("\(tests.count) tests passed")
+    for (name, test) in newPasskeyTests {
+      print("•", name)
+      try await test()
+    }
+    testDisplayName()
+    try await testSocket(in: URL(fileURLWithPath: CommandLine.arguments[1]))
+    print("\(tests.count + newPasskeyTests.count + 3) tests passed")
   }
 }

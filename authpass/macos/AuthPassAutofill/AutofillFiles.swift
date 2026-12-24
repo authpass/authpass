@@ -7,6 +7,7 @@ final class AutofillFiles: SharedFiles {
   static let manifestName = "autofill_manifest.json"
   static let lockMarkerName = "autofill_lock"
   static let settingsName = "autofill_settings.json"
+  static let switchedOnName = "autofill_switched_on"
 
   /// The choices the app offers, in seconds. Anything else asks every time.
   static let reuseChoices = [0, 30, 60, 300]
@@ -24,10 +25,14 @@ final class AutofillFiles: SharedFiles {
   }
 
   static func shared() throws -> AutofillFiles {
+    AutofillFiles(folder: try sharedFolder())
+  }
+
+  static func sharedFolder() throws -> URL {
     guard let group = appGroup,
       let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
     else { throw AutofillProblem.failed }
-    return AutofillFiles(folder: folder)
+    return folder
   }
 
   func state() throws -> SharedState {
@@ -44,6 +49,11 @@ final class AutofillFiles: SharedFiles {
     let manifest = try JSONDecoder().decode(Manifest.self, from: data)
     guard manifest.version == 1 else { throw AutofillProblem.failed }
     return SharedState(vaults: manifest.entries, lockMarker: lockMarker)
+  }
+
+  func isPrepared() -> Bool {
+    FileManager.default.fileExists(
+      atPath: folder.appendingPathComponent(Self.switchedOnName).path)
   }
 
   func reuse() -> Duration {
