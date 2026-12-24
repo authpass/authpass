@@ -14,12 +14,17 @@ passkey provider support (iOS / macOS / Android). Companion document:
   via the QuickType bar. Constraints: ~100–120 MB extension memory cap, the
   main app cannot be assumed running (no IPC), and a strict few-second window
   for the no-UI fill path.
-- **macOS**: system autofill reaches **Safari and native apps only** —
-  Chrome/Firefox always need per-browser WebExtensions. No memory cap, and the
-  main app is usually running, so a thin extension + IPC design works.
-- **Flutter**: a FlutterEngine **cannot** boot inside a macOS `.appex`
-  ([flutter#124755](https://github.com/flutter/flutter/issues/124755)). On iOS
-  it can (Flutter ≥ 3.16, extension-safe framework), but no shipping password
+- **macOS**: system autofill fills passwords in **Safari and native apps only** —
+  Chrome/Firefox need per-browser WebExtensions for them. Passkeys are
+  different: Chrome reaches third-party providers through the system
+  ([macos.md](macos.md)). No memory cap. *Corrected 2026-12-24:* AuthPass cannot
+  be assumed running, since closing its last window quits it.
+- **Flutter**: *corrected 2026-12-24:* a FlutterEngine does not find its Dart
+  code inside a macOS `.appex` by default
+  ([flutter#124755](https://github.com/flutter/flutter/issues/124755)), but
+  works in a local test when given its own `App.framework`. A real, hosted
+  extension is still untested ([macos.md](macos.md)). On iOS it runs
+  (Flutter ≥ 3.16, extension-safe framework), but no shipping password
   manager does it; the ecosystem standard is a thin native Swift extension.
 - **Passkeys**: stored in kdbx via KeePassXC's de-facto `KPEX_PASSKEY_*`
   attribute convention (Strongbox, KeePassium, KeePassDX interoperate). The
@@ -30,11 +35,12 @@ passkey provider support (iOS / macOS / Android). Companion document:
 ## macOS platform facts
 
 - API available macOS 11+ (`ASCredentialProviderViewController` subclasses
-  `NSViewController`). Passkey provision macOS 14+, OTP / text-to-insert
-  macOS 15+ (`ASCredentialProviderExtensionCapabilities` Info.plist keys:
+  `NSViewController`). Passkey provision macOS 14+, OTP macOS 15+
+  (`ASCredentialProviderExtensionCapabilities` Info.plist keys:
   `ProvidesPasswords`, `ProvidesPasskeys`, `ProvidesOneTimeCodes`,
-  `ProvidesTextToInsert`, `ShowsConfigurationUI`,
-  `SupportsConditionalPasskeyRegistration`).
+  `ShowsConfigurationUI`, `SupportsConditionalPasskeyRegistration`).
+  Text-to-insert and the save/generate password requests are not available on
+  macOS (checked in the macOS 27.3 SDK).
 - Entitlement `com.apple.developer.authentication-services.autofill-credential-provider`
   on **both** app and extension. Works for Mac App Store **and** Developer ID
   distribution (Apple DTS confirmed; an Xcode 13 automatic-signing bug required
@@ -43,8 +49,10 @@ passkey provider support (iOS / macOS / Android). Companion document:
   ("AutoFill from"). Helpers: `ASSettingsHelper.openCredentialProviderAppSettings()`
   (14+), `requestToTurnOnCredentialProviderExtension()` (15+).
 - Coverage: Safari + AppKit apps with `NSTextContentType`-tagged fields.
-  Chrome/Edge/Brave/Arc/Firefox do **not** consume the system framework —
-  every desktop password manager also ships browser extensions.
+  Chrome/Edge/Brave/Arc/Firefox do **not** consume the system framework for
+  passwords — every desktop password manager also ships browser extensions.
+  Chrome does use it for passkeys, including third-party providers
+  ([macos.md](macos.md), section 7).
 - No extension memory cap on macOS (jetsam limit −1).
 - macOS 26: FIDO Credential Exchange (CXP/CXF) import/export, WebAuthn Signal
   API (`ASCredentialUpdater`).
@@ -92,9 +100,12 @@ passkey provider support (iOS / macOS / Android). Companion document:
 
 ## Flutter constraints
 
-- macOS: engine cannot locate assets inside `.appex`, sandbox blocks loading
-  the host bundle — [flutter#124755](https://github.com/flutter/flutter/issues/124755)
-  (open). Extension must be native.
+- macOS: by default the engine cannot locate assets inside `.appex`, and an
+  extension cannot load the host bundle —
+  [flutter#124755](https://github.com/flutter/flutter/issues/124755)
+  (open, unchanged since 2023). An `App.framework` inside the extension, passed
+  explicitly, avoids that lookup. It worked in a local test but not yet in a
+  hosted extension, see [macos.md](macos.md).
 - iOS: supported since Flutter 3.16 via the extension-safe framework
   (`bin/cache/artifacts/engine/ios/extension_safe/Flutter.xcframework`);
   `FlutterSharedApplication.application` returns nil in extensions. Known
@@ -115,13 +126,17 @@ passkey provider support (iOS / macOS / Android). Companion document:
 | 1Password 8 | Electron/Rust | native ext | Accessibility "Universal Autofill"; native credential provider since v8.12 (2026) |
 | Strongbox | native Swift/ObjC | ext self-unlocks; Secure-Enclave "Wormhole" to running app | same, since macOS 11 |
 | KeePassium | native Swift (Catalyst on Mac) | ext re-decrypts kdbx itself; "remember final key" skips Argon2 | same |
-| KeePassXC | Qt/C++ | n/a | none — browser extensions + auto-type only |
+| KeePassXC | Qt/C++ | n/a | none released — browser extensions + auto-type; open [PR 13051](https://github.com/keepassxreboot/keepassxc/pull/13051) |
 | Enpass | Qt | ext | browser extensions only |
 
 Pattern: **nobody runs a cross-platform framework inside the appex.** Native
 apps decrypt in-extension; Electron apps use IPC (macOS only).
 
 ## AuthPass current state (relevant findings)
+
+*As of 2026-08-08, before the iOS extension was built. Now outdated here: iOS
+has an app group, `biometric_storage` supports access groups, and a vault
+mirror exists. See [status.md](status.md).*
 
 - **Android autofill** (`deps/autofill_service`): thin MethodChannel plugin;
   Dart flow = engine boots with `initialRoute: /autofill` →
@@ -150,12 +165,12 @@ apps decrypt in-extension; Electron apps use IPC (macOS only).
   (keep only the ideas: channel shim, `resultWithDataset` →
   `ASPasswordCredential`, app group `group.design.codeux.authpass`).
   `origin/ios-autofill-playground` (2020) is older/rougher.
-- **Signing/CI**: fastlane match (private GitLab cert repo, `readonly: true`)
-  with one bundle id per platform; new extension bundle ids + app group +
-  autofill capability need portal + match-repo write access. macOS has no CI;
-  iOS has `ios.yaml` → TestFlight.
-- macOS deployment target 10.15 (needs ≥ 11, realistically 14); iOS 13.0
-  (extension should target 17+).
+- **Signing/CI** (updated 2026-12-24): manual signing with profiles stored
+  encrypted in `secrets/release.yaml`; fastlane match is gone. `ios.yaml`
+  builds and uploads both iOS and macOS. The Developer ID build is notarized
+  from a laptop. New extension ids and profiles need the Apple portal.
+- Deployment targets (updated 2026-12-24): macOS 13.0, the macOS extension
+  needs 14; iOS 15.0, its extension 17.0.
 
 ## Vault access designs for the extension ("how does it get the secret")
 
