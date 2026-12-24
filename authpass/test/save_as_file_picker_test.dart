@@ -170,6 +170,34 @@ void main() {
     expect(file.isDirty, isTrue);
   });
 
+  test('opens only one file picker at a time', () async {
+    final file = harness.file;
+    final first = saveAs();
+    expect(await saveAs(), isNull);
+    final saved = (await first)!;
+
+    expect(picker.written, hasLength(1));
+    expect(harness.bloc.fileForKdbxFile(file).fileSource, saved.fileSource);
+  });
+
+  for (final failed in [false, true]) {
+    test('can be tried again, failed before: $failed', () async {
+      if (failed) {
+        picker.failCreate = true;
+        await expectLater(saveAs(), throwsA(isA<PlatformException>()));
+      } else {
+        picker.cancel = true;
+        expect(await saveAs(), isNull);
+      }
+
+      picker
+        ..cancel = false
+        ..failCreate = false;
+      expect(await saveAs(), isNotNull);
+      expect(picker.written, hasLength(1));
+    });
+  }
+
   group('the next save', () {
     late KdbxFile file;
 
