@@ -44,7 +44,14 @@ try {
     await until(page, `document.readyState === 'complete' && typeof retry !== 'undefined' && !retry.disabled &&
       [...document.images].every(img => img.naturalWidth)`, 'the options page');
     // Hide the scratch grant. Someone installing the extension has no sites.
-    await page('Runtime.evaluate', { expression: 'siteList.replaceChildren(); allSites.checked = singleSites.hidden = false; pin.hidden = true; connected()' });
+    // The page can check the connection again at any time before that.
+    await until(page, `!retry.disabled && (() => {
+      siteList.replaceChildren();
+      allSites.checked = singleSites.hidden = false;
+      pin.hidden = get.hidden = true;
+      connected();
+      return true;
+    })()`, 'an idle page');
     await until(page, `state.dataset.state === 'connected' && link.href === ${JSON.stringify(testPage)}`,
       'the connected state');
     await capture('connected');
