@@ -1,8 +1,8 @@
 # Passkeys in AuthPass: plan
 
 Status: 2026-12-24. Creating passkeys and signing in on Android are built and
-work in Chrome and Samsung Internet on a Samsung phone. Everything else is a
-proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
+work in Chrome, Firefox, Brave, Edge and Samsung Internet on a Samsung phone.
+Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
 Background is in [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
 Chrome*). This document covers the order of work, Android, macOS, iOS, Windows
@@ -243,7 +243,9 @@ test app on the branch `claude/passkey-android-probe`)
 - Tested with the minified release build from Google Play (2602) on that phone,
   in Chrome and Samsung Internet 31, with a closed vault and the master password.
   The page verified the sign-in in both.
-- Not tested: a native app, Firefox, Brave and Edge.
+- Build 2602 also signed in with a new passkey in Firefox 162, Brave 1.101 and Edge
+  159. The page verified all three.
+- Not tested: a native app.
 
 **Creation as built** (2026-12-24)
 
@@ -289,7 +291,7 @@ test app on the branch `claude/passkey-android-probe`)
 - Build 2602 also created a passkey and signed in with it in Firefox 162, Brave
   1.101 and Edge 159, and the page verified each one. Brave needed **Autofill
   using another service** first, see below.
-- With an open vault, build 2602 offered the right account without unlocking. The
+- With an open vault, build 2602 offered the right account in Chrome. The
   fingerprint check after that was cancelled, so this is not a full sign-in.
 - Not tested: a real cloud file, a native app, and a finished sign-in of the
   release build with an open vault.
@@ -301,10 +303,11 @@ test app on the branch `claude/passkey-android-probe`)
   behind "More options". On the A54 with Samsung Pass as the preferred service,
   the user then has to choose another way to save, AuthPass, to use it once, and
   "Create". Samsung Internet starts with Samsung Pass, without "More options".
-- **Autofill using another service** in Chrome skips Google's dialog. With AuthPass
-  as the preferred service as well, only "Create" is left. Without that Chrome
-  setting it is "More options" and "Create". Firefox, Edge and Samsung Internet
-  need only "Create" with their default settings (A54, build 2602).
+- With AuthPass as the preferred service, creating takes "More options" and "Create"
+  in Chrome. **Autofill using another service** in Chrome's settings then skips
+  Google's dialog, so only "Create" is left. Firefox, Edge and Samsung Internet
+  need only "Create" without changing a browser setting (A54, build 2602). Chrome's
+  setting was not tested with Samsung Pass as the preferred service.
 - **Use AuthPass for Android autofill** opens the setting for the preferred
   service, which covers both passwords and passkeys. An app cannot make itself
   the preferred service.

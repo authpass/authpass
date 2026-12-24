@@ -384,25 +384,27 @@ and five-minute reuse. Do not submit the forms.
 | [Unrelated login](https://the-internet.herokuapp.com/login) during reuse | Only Search appeared (37 ms). |
 | [Explicit autocomplete](https://mozilla.github.io/form-fill-examples/autocomplete-all.html) and registration control | On the diagnostic build, focusing current password offered both accounts and Search. Selecting WebAlpha filled the pair. The combined page's new-password field received no offer. |
 
-### Five browsers with release build 2602
+### Other browsers with release build 2602
 
 Checked on the A54 on 2026-12-24, on the
 [explicit autocomplete](https://mozilla.github.io/form-fill-examples/autocomplete-all.html)
-login form. Every fill used Search and **Share once**, because the test database
-had no entry for that site. Chrome was covered [above](#chrome-over-https).
+login form. Every fill ended with **Share once**, because the test database had no
+entry for that site. Brave got there through Search, Firefox through Unlock.
+Chrome was not tested again with this build, see [above](#chrome-over-https).
 
 | Browser | Result |
 | --- | --- |
 | Firefox 162.0.2 | Unlocking and choosing an entry filled username and password. |
 | Brave 1.101 with **Autofill using another service** | Filled username and password. The registration form stayed empty. |
+| Brave 1.101 with its default setting | No offer. |
 | Edge 159 | `unsupported`. Edge has the same setting, but it was off again after both attempts to switch it on and restart. |
 | Samsung Internet 31 | Android recorded no autofill request for AuthPass, even after a restart. The browser has no setting for another service. |
 
 In Brave, a [login form without autocomplete tokens](https://the-internet.herokuapp.com/login)
 got no offer (`unsupported`), although Firefox offered Search there in an earlier
-check. The field plan rejects a password field without a password hint. The code
-of version 1.9.14 accepted any password field, so such sites may stop working for
-existing users.
+check. The likely cause is that the field plan rejects a password field without a
+password hint. The code of version 1.9.14 accepted any password field, so such
+sites may stop working for existing users on Android 12 or later.
 
 ### Search AuthPass in the open vault
 
