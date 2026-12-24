@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:authpass/bloc/app_data.dart';
@@ -275,6 +276,9 @@ void main() {
             'configured': 'true',
           };
         }
+        if (call.method == 'verify') {
+          return true;
+        }
         calls.add(call.method);
         if (call.method == 'forget') {
           return true;
@@ -461,6 +465,37 @@ void main() {
       expect(demo.locked, isTrue);
       await tester.tap(find.text('Disconnect Chrome'));
       expect(calls, contains('forget'));
+    });
+
+    testWidgets('says that an extension installed by hand is outdated', (
+      tester,
+    ) async {
+      final (demo, _, _) = await restore(tester, {'hostStatus': 'installed'});
+      final update = find.text('Update the extension');
+      Future<void> request(String version) async {
+        final step = await demo.profile!.authorize(
+          jsonEncode({
+            'run': demo.run,
+            'app': 'paired',
+            'origin': demo.origin,
+            'step': 'status',
+            'nonce': version.padLeft(36, '0'),
+            'manual': version,
+          }),
+          'valid',
+        );
+        expect(step, 'status');
+        demo.contentsChanged();
+        await tester.pumpAndSettle();
+      }
+
+      expect(update, findsNothing);
+      await request('0.4.0');
+      expect(update, findsOneWidget);
+      // Chrome access stays usable.
+      expect(find.text('Disconnect Chrome'), findsOneWidget);
+      await request(extensionVersion);
+      expect(update, findsNothing);
     });
 
     testWidgets('fits a narrow window with large text', (tester) async {

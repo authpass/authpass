@@ -177,6 +177,15 @@ test('store archive is reproducible and contains only the beta client', async t 
   assert.equal(bytes.readUInt32LE(offset), 0x02014b50);
   const unzip = (...args) => execFileSync('unzip', args);
   assert.deepEqual(unzip('-Z1', archive).toString().trim().split('\n'), expected);
+  // The copy for manual installation differs only in the key for its ID.
+  const manual = join(root, 'manual', execFileSync(process.execPath,
+    [join(import.meta.dirname, 'package.mjs'), join(root, 'manual'), '--manual'], { encoding: 'utf8' }).trim());
+  assert.equal(manual, join(root, 'manual', 'authpass-autofill-chrome-' + manifest.version + '-manual.zip'));
+  assert.deepEqual(unzip('-Z1', manual).toString().trim().split('\n'), expected);
+  assert.deepEqual(JSON.parse(unzip('-p', manual, 'manifest.json')), readManifest());
+  for (const file of expected.filter(name => name !== 'manifest.json')) {
+    assert.deepEqual(unzip('-p', manual, file), unzip('-p', archive, file), file);
+  }
   const read = name => unzip('-p', archive, name);
   assert.deepEqual(JSON.parse(read('manifest.json')), manifest);
   for (const [size, file] of Object.entries(manifest.icons)) {
@@ -481,4 +490,18 @@ test('accept v1 discovery and fail closed on incompatible or malformed hosts', a
   for (const protocol of [0, 2, null, '1']) await assert.rejects(probe({ run, protocol }));
   await assert.rejects(probe({ run, extra: true }));
   await assert.rejects(probe({ run: 'invalid' }));
+});
+
+test('only an extension installed by hand sends its version', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const body = async getSelf => JSON.parse(await runInNewContext(source + `
+    signedRequest({ app: 'app', signing }, 'both', 'https://example.com', 'nonce', 'run').then(r => r.body)`, {
+    TextEncoder, btoa, signing: {}, crypto: { subtle: { sign: async () => new ArrayBuffer(64) } },
+    chrome: { management: { getSelf }, runtime: { getManifest: readManifest } },
+  }));
+  const usual = { run: 'run', app: 'app', origin: 'https://example.com', step: 'both', nonce: 'nonce' };
+  assert.deepEqual(await body(async () => ({ installType: 'normal' })), usual);
+  assert.deepEqual(await body(async () => { throw Error(); }), usual);
+  assert.deepEqual(await body(async () => ({ installType: 'development' })),
+    { ...usual, manual: readManifest().version });
 });

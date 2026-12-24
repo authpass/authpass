@@ -4,22 +4,24 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { withChrome } from '../../../authpass/_tools/s11/chrome.mjs';
-import { assemble, readManifest, storeId } from './extension_key.mjs';
+import { storeId } from './extension_key.mjs';
 
 // This disposable profile has no native registration. Verify both the
-// unpacked development identity and the keyless upload archive.
+// archive for manual installation and the keyless upload archive.
 const [chrome, scratch] = process.argv.slice(2);
 const root = await mkdtemp(join(resolve(scratch), 'store-check-'));
 try {
-  const name = execFileSync(process.execPath, [join(import.meta.dirname, 'package.mjs'), root],
-    { encoding: 'utf8' }).trim();
-  const path = join(root, 'extension');
-  execFileSync('unzip', ['-q', join(root, name), '-d', path]);
-  const local = join(root, 'local');
-  assemble(local, readManifest());
+  const extract = (folder, ...options) => {
+    const name = execFileSync(process.execPath, [join(import.meta.dirname, 'package.mjs'), root, ...options],
+      { encoding: 'utf8' }).trim();
+    execFileSync('unzip', ['-q', join(root, name), '-d', join(root, folder)]);
+    return join(root, folder);
+  };
+  const path = extract('extension');
+  const manual = extract('manual', '--manual');
   await withChrome(chrome, root, async (_, product, api) => {
-    const unpacked = await api.send('Extensions.loadUnpacked', { path: local });
-    assert.equal(unpacked.id, storeId, 'Chrome assigned a different ID to the local build');
+    const unpacked = await api.send('Extensions.loadUnpacked', { path: manual });
+    assert.equal(unpacked.id, storeId, 'Chrome assigned a different ID to the manual installation');
     const { id } = await api.send('Extensions.loadUnpacked', { path });
     assert.notEqual(id, storeId, 'Extracted upload must not carry a local key');
     const { targetInfos } = await api.send('Target.getTargets');

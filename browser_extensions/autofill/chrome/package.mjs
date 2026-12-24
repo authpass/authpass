@@ -3,12 +3,17 @@ import { chmodSync, constants, copyFileSync, mkdirSync, mkdtempSync, readdirSync
 import { join, resolve } from 'node:path';
 import { assemble, readManifest } from './extension_key.mjs';
 
-if (process.argv.length !== 3) throw Error('Usage: node package.mjs OUTPUT_DIRECTORY');
-const output = resolve(process.argv[2]);
+const [directory, option, ...rest] = process.argv.slice(2);
+if (!directory || rest.length || ![undefined, '--manual'].includes(option)) {
+  throw Error('Usage: node package.mjs OUTPUT_DIRECTORY [--manual]');
+}
+const manual = option === '--manual';
+const output = resolve(directory);
 const manifest = readManifest();
-// The Store supplies the identity. Only local builds need the manifest key.
-delete manifest.key;
-const name = 'authpass-autofill-chrome-' + manifest.version + '.zip';
+// The Store supplies the identity. A copy that people load by hand needs the
+// manifest key, or Chrome gives it an ID that AuthPass rejects.
+if (!manual) delete manifest.key;
+const name = 'authpass-autofill-chrome-' + manifest.version + (manual ? '-manual' : '') + '.zip';
 mkdirSync(output, { recursive: true });
 const staging = mkdtempSync(join(output, 'package-'));
 try {
