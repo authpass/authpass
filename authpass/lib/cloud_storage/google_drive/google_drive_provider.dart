@@ -239,6 +239,9 @@ class GoogleDriveProvider extends CloudStorageProvider
   String get displayName => 'Google Drive'; // NON-NLS
 
   @override
+  Future<String?> loadAccountName() async => googleSignIn.currentUser?.email;
+
+  @override
   FileSourceIcon get displayIcon => FileSourceIcon.googleDrive;
 
   @override

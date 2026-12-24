@@ -1,0 +1,186 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/env/_base.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/screens/manage_file.dart';
+// Keep the test host on the same Material library as AuthPassApp.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
+import 'package:mockito/mockito.dart';
+import 'package:provider/provider.dart';
+
+import '../../util/test_util.dart';
+import '../../util/test_util.mocks.dart';
+
+const _email = 'user@example.com';
+
+class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
+  final accountEmail = Completer<String?>();
+
+  @override
+  Future<String?> loadAccountEmail() => accountEmail.future;
+}
+
+void main() {
+  final loc = AppLocalizationsEn();
+
+  FileSourceLocal picked(String uri) => FileSourceLocal(
+    FileSourceLocal.localFile('/cache/vault.kdbx'),
+    uuid: 'picked',
+    filePickerIdentifier: json.encode({
+      'identifier': 'synthetic',
+      'persistable': 'true',
+      'uri': uri,
+      'fileName': 'vault.kdbx',
+    }),
+  );
+
+  (FileSource, _Cloud) cloudFile() {
+    final cloud = _Cloud();
+    final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+      ..authPassCloudBloc = cloud;
+    final source = FileSourceCloudStorage(
+      provider: provider,
+      fileInfo: const {'id': 'file-token', 'name': 'vault.kdbx'},
+      uuid: 'cloud',
+    );
+    return (source, cloud);
+  }
+
+  Future<void> show(WidgetTester tester, FileSource source) async {
+    final bloc = MockKdbxBloc();
+    final opened = KdbxOpenedFile(
+      fileSource: source,
+      openedFile: OpenedFile(
+        (b) => b
+          ..lastOpenedAt = DateTime.utc(2026)
+          ..uuid = source.uuid
+          ..sourceType = OpenedFilesSourceType.CloudStorage
+          ..sourcePath = 'fixture'
+          ..name = 'fixture',
+      ),
+      kdbxFile: TestUtil().createFile(),
+      kdbxFileContent: FileContent(Uint8List(0)),
+    );
+    when(bloc.fileForFileSource(any)).thenReturn(opened);
+    when(bloc.macAutofill).thenReturn(null);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
+          Provider<KdbxBloc>.value(value: bloc),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ManageFile(fileSource: source, onFileSourceChanged: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  final accountLine = find.textContaining('Signed in');
+
+  testWidgets('shows that a local file is on this device', (tester) async {
+    final source = FileSourceLocal(
+      FileSourceLocal.localFile('/data/vault.kdbx'),
+      uuid: 'local',
+    );
+    await show(tester, source);
+
+    expect(find.text(source.displayPath), findsOneWidget);
+    expect(find.text('This device'), findsOneWidget);
+    expect(accountLine, findsNothing);
+  });
+
+  testWidgets('adds the AuthPass Cloud account once it is known', (
+    tester,
+  ) async {
+    final (source, cloud) = cloudFile();
+    await show(tester, source);
+
+    expect(find.text('vault.kdbx'), findsOneWidget);
+    expect(find.text('AuthPass Cloud'), findsOneWidget);
+    expect(accountLine, findsNothing);
+
+    cloud.accountEmail.complete(_email);
+    await tester.pumpAndSettle();
+    expect(find.text('AuthPass Cloud'), findsOneWidget);
+    expect(find.text('Signed in as $_email'), findsOneWidget);
+  });
+
+  testWidgets('shows only the storage without an account', (tester) async {
+    final (source, cloud) = cloudFile();
+    await show(tester, source);
+    cloud.accountEmail.complete(null);
+    await tester.pumpAndSettle();
+
+    expect(find.text('AuthPass Cloud'), findsOneWidget);
+    expect(accountLine, findsNothing);
+  });
+
+  testWidgets('shows and logs no details if the request fails', (tester) async {
+    final logs = <LogRecord>[];
+    final subscription = Logger.root.onRecord.listen(logs.add);
+    addTearDown(subscription.cancel);
+    final (source, cloud) = cloudFile();
+    await show(tester, source);
+    cloud.accountEmail.completeError(StateError('response for $_email'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('AuthPass Cloud'), findsOneWidget);
+    expect(accountLine, findsNothing);
+    expect(find.textContaining('StateError'), findsNothing);
+    expect(
+      logs.map((record) => '${record.message} ${record.error}'),
+      allOf(
+        contains(contains('Unable to load account name')),
+        everyElement(isNot(contains(_email))),
+      ),
+    );
+  });
+
+  test('names the storage of URLs and picked files', () {
+    final url = FileSourceUrl(
+      Uri.parse('https://example.com/vault.kdbx'),
+      uuid: 'url',
+    );
+    expect(url.storageName(loc), 'Web address');
+    expect(
+      picked(
+        'content://com.android.externalstorage.documents/document/1',
+      ).storageName(loc),
+      'This device',
+    );
+    // Offered by the system file picker, but not stored on the device.
+    expect(
+      picked(
+        'content://com.google.android.apps.docs.storage/document/1',
+      ).storageName(loc),
+      isNull,
+    );
+    expect(
+      picked('file:///private/var/mobile/CloudDocs/vault.kdbx').storageName(
+        loc,
+      ),
+      isNull,
+    );
+  });
+}

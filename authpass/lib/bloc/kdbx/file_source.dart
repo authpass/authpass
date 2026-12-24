@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
@@ -53,6 +54,16 @@ abstract class FileSource {
 
   /// Exact path to the file source.
   String get displayPath;
+
+  /// Where the file is stored, for example the name of a cloud storage.
+  /// Returns null if this is not known.
+  String? storageName(AppLocalizations loc) => null;
+
+  /// The account which is used to access the storage. It is not necessarily the
+  /// owner of the file, because files can be shared.
+  ///
+  /// Never throws. Returns null if there is no account or it is not available.
+  Future<String?> loadStorageAccount() async => null;
 
   /// whether this file source supports saving of changes.
   bool get supportsWrite;
@@ -197,6 +208,9 @@ class FileSourceUrl extends FileSource {
     host: url!.host,
     path: url!.path,
   ).toString(); //url.replace(queryParameters: <String, dynamic>{}, fragment: '').toString();
+
+  @override
+  String storageName(AppLocalizations loc) => loc.databaseStorageUrl;
 
   @override
   String get displayNameFromPath => path.basenameWithoutExtension(url!.path);

@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/safe_file_write.dart';
 import 'package:file/file.dart';
 import 'package:logging/logging.dart';
@@ -51,6 +52,20 @@ class FileSourceCloudStorage extends FileSource {
 
   @override
   String get displayPath => provider.displayPath(fileInfo);
+
+  @override
+  String storageName(AppLocalizations loc) => provider.displayName;
+
+  @override
+  Future<String?> loadStorageAccount() async {
+    try {
+      return await provider.loadAccountName();
+    } catch (e) {
+      // Only log the type, the message can contain the response.
+      _logger.info('Unable to load account name. (${e.runtimeType})');
+      return null;
+    }
+  }
 
   @NonNls
   File _cacheFile(Directory cacheDir) => cacheDir.childFile('$uuid.cache-v2');

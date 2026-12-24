@@ -1926,6 +1926,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get databasePath => 'Chemin d\'accès';
 
   @override
+  String get databaseStorageDevice => 'This device';
+
+  @override
+  String get databaseStorageUrl => 'Web address';
+
+  @override
+  String databaseStorageAccount(String account) {
+    return 'Signed in as $account';
+  }
+
+  @override
   String get databaseColor => 'Couleur';
 
   @override

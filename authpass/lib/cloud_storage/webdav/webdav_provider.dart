@@ -163,6 +163,12 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   @override
   String get displayName => 'WebDAV'; // NON-NLS
 
+  @override
+  Future<String?> loadAccountName() async {
+    final client = await requireAuthenticatedClient();
+    return client.credentials.username;
+  }
+
   Uri _uriForEntity(WebDavClient client, CloudStorageEntity? entity) {
     final uri = Uri.parse(client.credentials.baseUrl);
     if (entity != null) {
