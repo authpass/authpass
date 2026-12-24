@@ -20,6 +20,8 @@ class SuiteTests(unittest.TestCase):
             (["authpass/test/autofill/AutofillOutcomesTests.java"], {"android"}),
             (["authpass/test/autofill/AutofillOutcomesTests.swift"], {"ios"}),
             (["authpass/ios/Runner/AppDelegate.swift"], {"ios"}),
+            (["autofill_module/pubspec.lock"], {"ios", "analyze"}),
+            (["autofill_module/build_ios_framework.sh"], {"ios"}),
             (["authpass/test/entry_details_test.dart"], {"unit", "analyze"}),
             (["authpass/_tools/windows/vm/bootstrap.ps1", "CLAUDE.md"], {"windows_vm"}),
             (["authpass/_tools/windows/vm/test_vm.py"], {"windows_vm"}),
