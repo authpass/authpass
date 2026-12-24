@@ -111,10 +111,15 @@ dependencies:
   # of failing every read, writes are synced and renamed into place, and the
   # keystore calls moved off the main thread. Also Swift Package Manager
   # support, which takes this plugin off the list flutter warns about.
-  biometric_storage: ^6.0.0-dev.7
+  #
+  # dev.13 creates the key outside StrongBox when StrongBox cannot create it or
+  # cannot use the one it created.
+  biometric_storage: ^6.0.0-dev.13
   uuid: ^4.3.3
   url_launcher: ^6.0.2
   font_awesome_flutter: ^11.0.0
+  authpass_passkey:
+    path: ../authpass_passkey
   authpass_totp:
     path: ../authpass_totp
   otpauth_migration: #^0.0.7

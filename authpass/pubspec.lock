@@ -137,6 +137,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  authpass_passkey:
+    dependency: "direct main"
+    description:
+      path: "../authpass_passkey"
+      relative: true
+    source: path
+    version: "1.0.0"
   authpass_totp:
     dependency: "direct main"
     description:
@@ -186,10 +193,10 @@ packages:
     dependency: "direct main"
     description:
       name: biometric_storage
-      sha256: "689cdb591165d73c20b1d471fd19e695c651bbe69385c3b641356e86ebf3bc02"
+      sha256: acc49d67c5d6ff6f256973deec3f230ee53fb36aff4cc90df429782115e4405b
       url: "https://pub.dev"
     source: hosted
-    version: "6.0.0-dev.9"
+    version: "6.0.0-dev.13"
   boolean_selector:
     dependency: transitive
     description:

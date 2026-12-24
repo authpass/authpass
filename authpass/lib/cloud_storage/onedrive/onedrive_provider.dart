@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_models.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/uuid_util.dart';
@@ -16,7 +17,7 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 final _logger = Logger('onedrive_provider');
 
-class OneDriveProvider extends CloudStorageProviderClientBase<oauth2.Client> {
+class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
   OneDriveProvider({required this.env, required super.helper});
 
   @NonNls
@@ -50,7 +51,7 @@ class OneDriveProvider extends CloudStorageProviderClientBase<oauth2.Client> {
   bool isSupported() => env.oauthRedirectUriSupported;
 
   @override
-  Future<oauth2.Client?> clientFromAuthenticationFlow<
+  Future<OAuthClient?> clientFromAuthenticationFlow<
     TF extends UserAuthenticationPromptResult,
     UF extends UserAuthenticationPromptData<TF>
   >(prompt) async {
@@ -59,7 +60,6 @@ class OneDriveProvider extends CloudStorageProviderClientBase<oauth2.Client> {
       Uri.parse(_oauthEndpoint),
       Uri.parse(_oauthToken),
       //      secret: env.secrets.microsoftClientSecret,
-      onCredentialsRefreshed: _onCredentialsRefreshed,
     );
     final authUrl = grant.getAuthorizationUrl(
       Uri.parse(env.oauthRedirectUri!),
@@ -77,9 +77,9 @@ class OneDriveProvider extends CloudStorageProviderClientBase<oauth2.Client> {
       _logger.warning('User cancelled authorization. (did not provide code)');
       return null;
     }
-    final client = await grant.handleAuthorizationCode(code);
-    _onCredentialsRefreshed(client.credentials);
-    return client;
+    final credentials = await OAuthClient.login(grant, code);
+    _onCredentialsRefreshed(credentials);
+    return _createClient(credentials);
   }
 
   void _onCredentialsRefreshed(oauth2.Credentials credentials) {
@@ -88,15 +88,15 @@ class OneDriveProvider extends CloudStorageProviderClientBase<oauth2.Client> {
   }
 
   @override
-  oauth2.Client clientWithStoredCredentials(String stored) {
-    final credentials = oauth2.Credentials.fromJson(stored);
-    return oauth2.Client(
-      credentials,
-      identifier: env.secrets!.microsoftClientId,
-      //      secret: env.secrets.dropboxSecret,
-      onCredentialsRefreshed: _onCredentialsRefreshed,
-    );
-  }
+  OAuthClient clientWithStoredCredentials(String stored) =>
+      _createClient(oauth2.Credentials.fromJson(stored));
+
+  OAuthClient _createClient(oauth2.Credentials credentials) => OAuthClient(
+    credentials,
+    identifier: env.secrets!.microsoftClientId,
+    //      secret: env.secrets.dropboxSecret,
+    onCredentialsRefreshed: _onCredentialsRefreshed,
+  );
 
   @override
   FileSourceIcon get displayIcon => FileSourceIcon.oneDrive;

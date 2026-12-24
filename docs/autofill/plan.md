@@ -3,6 +3,7 @@
 Status: proposal, 2026-08-08. Phase 0 done (go, see below).
 Background and sources: [research.md](research.md).
 Portal checklist: [provisioning.md](provisioning.md).
+macOS in detail: [macos.md](macos.md).
 
 ## Goal
 
@@ -82,9 +83,10 @@ below so it can be added later without a redesign.
    with or without a passkey, still import silently. Whether a staged
    operation is new or a change is decided at merge time, against the main
    file as it is then: a sync can have created the entry meanwhile, and then
-   it is shown as a diff too. **The merge must be safe first**: issue #439
-   records silent data loss on several paths of `KdbxFile.merge`
-   (kdbx.dart issues #22–#27); this staging merge waits for those fixes.
+   it is shown as a diff too. The merge fixes this waited for (issue #439,
+   kdbx.dart issues #22–#27) have shipped. A merge still keeps one whole
+   version of an entry edited on both sides, so new passkeys get their own
+   entry ([passkeys.md](passkeys.md)).
    Timeliness: reminder in the extension UI while
    staging is pending
    (KeePassium 2.4 ships this pattern); optional AuthPass Cloud silent push as
@@ -95,14 +97,16 @@ below so it can be added later without a redesign.
    master-password-equivalent secret), ad-hoc per-credential keychain records
    (a second serialization format; the mini-kdbx reuses the entry model and
    merge machinery), and relying on waking the main app (unsupported for this
-   extension type; BGTask/push are best-effort only).
+   extension type on iOS; BGTask/push are best-effort only. On macOS, shipping
+   extensions do start their app, see [macos.md](macos.md)).
 
    Known system-routed write flows to plan for: passkey registration
    (iOS 17+), automatic passkey upgrades (iOS 18+, skip in v1), password
    save/update + strong-password generation (**iOS 26.2**:
    `ASSavePasswordRequest` / `ASGeneratePasswordsRequest`,
    `SupportsSavePasswordCredentials` — 1Password/Enpass/RoboForm already
-   ship it; fast-follow after the MVP), and Signal-API maintenance reports
+   ship it; fast-follow after the MVP; not available on macOS), and
+   Signal-API maintenance reports
    (iOS 26: passkey rename/removal hints, unused-password reports —
    background, optional). TOTP setup never routes through the extension —
    registering the app as an `otpauth://` handler is a separate cheap win.
@@ -214,27 +218,37 @@ Build notes worth keeping (all three cost time to rediscover):
 
 ### Phase 5 — macOS (≈ 4–6 weeks, after iOS ships)
 
-- Deployment target 10.15 → 14 (Podfile + pbxproj); macOS extension target in
-  the SPM+CocoaPods hybrid project; AppKit (or SwiftUI, shared with iOS)
-  picker UI; same headless module, key cache and group container.
-- match profiles for the macOS extension id; verify MAS review passes.
-- Optional fast path: local-socket/XPC to the running app (skip Face ID when
-  the vault is open); "app not running" already handled by the shared
-  self-unlock model. **Order with the Chrome extension**: the Chrome
-  extension (agent-access phase 1, human autofill) comes first and builds
-  this socket, with its peer check (spike S1); phase 5 then adds the
-  extension's role to it rather than designing a second channel.
-- Once this extension exposes the vault to the system, an AI agent's
-  browser on the same Mac may reach it through the system route, which
-  AuthPass cannot tell apart by Chrome profile. Agents then need their own
-  macOS user, or the provider off where they run (agent-access
-  autofill-and-save.md, *Passkeys in Chrome*, and spike S15).
-- Out of scope here: Chrome/Firefox on macOS (needs a WebExtension + native
-  messaging — separate project, now designed in
+The detailed plan is [macos.md](macos.md) (2026-12-24). It keeps the design
+below and wins where the two differ. A prototype showed that Flutter runs in a
+real macOS extension.
+
+- Deployment target 14 for the extension only, the app stays at 13; macOS
+  extension target in the SPM+CocoaPods hybrid project; SwiftUI picker UI; same
+  headless module, key cache and group container.
+- App Store and Developer ID profiles for the macOS extension id; verify MAS
+  review passes.
+- Later: local socket to the app, for creating passkeys and for Macs without
+  Touch ID. Touch ID is needed again after a short time, as on Android. "App not running" is already handled by
+  the shared self-unlock model. **Order with the Chrome extension**: the Chrome
+  extension (agent-access phase 1, human autofill) comes first and builds a
+  socket with a peer check (spike S1); phase 5 then reuses that code on a second
+  socket, since the first one admits only the Chrome helper.
+- Once this extension offers passkeys, an AI agent's Chrome on the same Mac can
+  reach them through the system route: Chrome uses system passkey providers by
+  design (S15, [macos.md](macos.md#7-chrome-on-macos-s15), hands-on test still
+  open). AuthPass probably cannot tell Chrome profiles apart there. Agents then
+  need their own macOS user, or the provider off where they run (agent-access
+  autofill-and-save.md, *Passkeys in Chrome*).
+- Out of scope here: passwords in Chrome/Firefox on macOS (needs a WebExtension
+  and native messaging — separate project, now designed in
   [docs/agent-access/autofill-and-save.md](../agent-access/autofill-and-save.md),
   *Human autofill in Chrome*).
 
-### Later — passkeys (separate plan when scheduled)
+### Later — passkeys
+
+The separate plan is [passkeys.md](passkeys.md). It covers Android, macOS, iOS,
+Windows, Linux and the Chrome extension, and sets the order: Android, macOS,
+then iOS.
 
 Order of attack per research: shared pure-Dart authenticator core +
 `KPEX_PASSKEY_*` layer (~3–4 weeks, no platform dependency) →

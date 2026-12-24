@@ -10,10 +10,10 @@ pins=${4:?sample pins}
 stage="$out/runner"
 mkdir "$stage"
 mkdir "$stage/authpass"
-for dependency in deps authpass_totp autofill_shared; do
+for dependency in deps authpass_passkey authpass_totp autofill_shared; do
   ln -s "$PWD/../$dependency" "$stage/$dependency"
 done
-git ls-files -z -- macos assets lib hook src pubspec.yaml pubspec.lock l10n.yaml \
+git ls-files -z -- macos ios/AuthPassAutofill assets lib hook src pubspec.yaml pubspec.lock l10n.yaml \
   | rsync -a --from0 --files-from=- . "$stage/authpass/"
 ln -s "$PWD/_tools" "$stage/authpass/_tools"
 cd "$stage/authpass"

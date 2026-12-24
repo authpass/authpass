@@ -433,6 +433,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get quickUnlockSetupCanceled => 'Quick Unlock setup was cancelled.';
 
   @override
+  String get quickUnlockSetupFailed =>
+      'Could not save your password for Quick Unlock. You will need to enter it next time.';
+
+  @override
   String openFileProgress(Object fileName, Object current, Object totalCount) {
     return 'Opening $fileName … ($current / $totalCount)';
   }
@@ -841,6 +845,34 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get autofillRememberFailed =>
       'AuthPass couldn’t confirm the app link was saved. Check your vault.';
+
+  @override
+  String get passkeys => 'Passkeys';
+
+  @override
+  String passkeyNotFound(String site) {
+    return 'No passkey for $site in the open databases.';
+  }
+
+  @override
+  String get passkeyRefused =>
+      'AuthPass couldn’t verify that this app may use the passkey.';
+
+  @override
+  String get passkeyFailed =>
+      'AuthPass couldn’t sign in with this passkey. Try again.';
+
+  @override
+  String get passkeyScreenLock =>
+      'Set a screen lock on this device to use this passkey.';
+
+  @override
+  String get androidPasskeysOn =>
+      'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.';
+
+  @override
+  String get androidPasskeysOff =>
+      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your databases.';
 
   @override
   String get copiedToClipboard => 'הועתק ללוח הגזירים.';
