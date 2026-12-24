@@ -165,16 +165,21 @@ void main() {
     expect(find.text('a.txt'), findsOneWidget);
   });
 
-  testWidgets('an empty TOTP field does not show an error', (tester) async {
+  /// Shows an entry with [fields].
+  Future<void> showEntry(
+    WidgetTester tester,
+    Map<String, StringValue> fields,
+  ) async {
     await initializeDateFormatting('en');
     tester.view.physicalSize = const Size(1000, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     final file = TestUtil().createFile();
-    final entry = KdbxEntry.create(file, file.body.rootGroup)
-      ..setString(KdbxKey('otp'), ProtectedValue.fromString(''))
-      ..setString(KdbxKey('TOTP Seed'), ProtectedValue.fromString('MZXW6'));
+    final entry = KdbxEntry.create(file, file.body.rootGroup);
+    for (final MapEntry(:key, :value) in fields.entries) {
+      entry.setString(KdbxKey(key), value);
+    }
     file.body.rootGroup.addEntry(entry);
     final kdbxBloc = _RecordingKdbxBloc();
     final openedFile = KdbxOpenedFile(
@@ -206,6 +211,13 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('an empty TOTP field does not show an error', (tester) async {
+    await showEntry(tester, {
+      'otp': ProtectedValue.fromString(''),
+      'TOTP Seed': ProtectedValue.fromString('MZXW6'),
+    });
     final loc = AppLocalizationsEn();
     expect(find.byType(OtpFieldEntryEditor), findsOneWidget);
     expect(
@@ -215,6 +227,22 @@ void main() {
     // Stops the timer of the code.
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final name in ['OTPAuth', 'otpauth', 'TOTP Seed']) {
+    testWidgets('$name cannot be added as a custom field', (tester) async {
+      await showEntry(tester, {});
+      final fields = find.byType(EntryField).evaluate().length;
+      tester
+          .widget<AddFieldButton>(find.byType(AddFieldButton))
+          .onAddField(KdbxKey(name));
+      await tester.pump();
+      expect(
+        find.text(AppLocalizationsEn().entryFieldNameReserved),
+        findsOneWidget,
+      );
+      expect(find.byType(EntryField), findsNWidgets(fields));
+    });
+  }
 
   testWidgets('leaving the entry details hands the entry to the bloc', (
     tester,

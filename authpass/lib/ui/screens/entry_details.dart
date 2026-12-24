@@ -882,6 +882,10 @@ class _EntryDetailsState extends State<EntryDetails> {
                       widget.fields,
                       secret.toUri().toString(),
                     );
+                  } else if (commonFields.isTotp(key)) {
+                    // These have no editor to enter a value.
+                    context.showSnackBar(loc.entryFieldNameReserved);
+                    return;
                   } else {
                     if (widget.fields.getString(key) != null ||
                         _pendingEdits.containsKey(key) ||
