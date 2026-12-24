@@ -96,6 +96,13 @@ if ($LASTEXITCODE) {
 if ($LASTEXITCODE) { throw 'Failed to stage portable release' }
 $portable = "$work\Portable AuthPass"
 Copy-Item 'build\_authpass\windows\release\authpass' $portable -Recurse
+# The uninstaller deletes itself last, after its first process has ended. A
+# setup that starts too early would get another uninstaller name.
+function Uninstall {
+    Run-Setup "$target\unins000.exe" ''
+    for ($i = 0; (Test-Path "$target\unins000.exe") -and $i -lt 60; $i++) { Start-Sleep -Milliseconds 500 }
+    if (Test-Path "$target\unins000.exe") { throw 'Uninstaller did not finish' }
+}
 Phase 'Testing fresh install, upgrade, host identity and uninstall'
 foreach ($pass in 1,2) {
     Run-Setup $setup "/CURRENTUSER /DIR=""$target"""
@@ -149,7 +156,7 @@ foreach ($pass in 1,2) {
     }
     if ((Get-Item $key).GetValue('') -ne $manifest) { throw 'Upgrade lost registration' }
 }
-Run-Setup "$target\unins000.exe" ''
+Uninstall
 if ((Test-Path $key) -and (Get-Item $key).GetValue('')) { throw 'Registration left after uninstall' }
 if (Test-Path "$target\authpass-bridge.exe") { throw 'Helper left after uninstall' }
 Phase 'Checking uninstall preserves a different installation'
@@ -157,7 +164,7 @@ Run-Setup $setup "/CURRENTUSER /DIR=""$target"""
 $other = "$work\Other\app.authpass.demo.json"
 [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo').Dispose()
 Set-Item -Path $key -Value $other
-Run-Setup "$target\unins000.exe" ''
+Uninstall
 if ((Get-Item $key).GetValue('') -ne $other) { throw 'Removed unrelated registration' }
 Remove-Item $key
 Write-Host 'Verified release installer, upgrade and owned registration cleanup'
