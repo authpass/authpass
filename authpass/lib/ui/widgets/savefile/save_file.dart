@@ -1,4 +1,5 @@
 import 'dart:io' as io;
+import 'dart:typed_data';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -10,7 +11,6 @@ import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
@@ -18,7 +18,6 @@ import 'package:logging/logging.dart';
 import 'package:macos_secure_bookmarks/macos_secure_bookmarks.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
-import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('manage_file');
 
@@ -57,7 +56,21 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
       subtitle: Text(widget.subtitle ?? widget.cs!.displayName),
       onTap: () async {
         _logger.fine('saving. ${widget.local}');
-        if (widget.local) {
+        if (widget.local &&
+            (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid)) {
+          final saving = kdbxBloc.saveAsPickedFile(
+            widget.file,
+            _createWithFilePicker,
+          );
+          // [onSave] shows errors, but it must not be called after a cancel.
+          final canceled = await saving.then(
+            (saved) => saved == null,
+            onError: (Object _) => false,
+          );
+          if (!canceled) {
+            widget.onSave(saving.then((saved) => saved!));
+          }
+        } else if (widget.local) {
           final fs = await _selectLocalFileSource();
           if (fs != null) {
             widget.onSave(kdbxBloc.saveAs(widget.file, fs));
@@ -74,38 +87,17 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
     );
   }
 
-  Future<FileSource?> _selectLocalFileSource() async {
-    if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-      final fileInfo = await FileSourceLocal.createFileInNewTempDirectory(
-        path.basenameWithoutExtension(widget.file.fileSource.displayPath) +
+  Future<FileSource?> _createWithFilePicker(Uint8List bytes) =>
+      FileSourceLocal.createWithFilePicker(
+        fileName:
+            path.basenameWithoutExtension(widget.file.fileSource.displayPath) +
             AppConstants.kdbxExtension,
-        (tempFile) async {
-          return await FilePickerWritable().openFileForCreate(
-            fileName:
-                path.basenameWithoutExtension(
-                  widget.file.fileSource.displayPath,
-                ) +
-                AppConstants.kdbxExtension,
-            writer: (file) async {
-              _logger.fine('Writing placeholder into $file');
-              await file.writeAsString(nonNls('<placeholder>'));
-            },
-          );
-        },
+        bytes: bytes,
+        uuid: AppDataBloc.createUuid(),
+        databaseName: widget.file.fileSource.displayName,
       );
 
-      if (fileInfo == null) {
-        _logger.info('User cancelled file picker.');
-        return null;
-      }
-      _logger.fine('writing to ${fileInfo.uri} / ${fileInfo.fileName}');
-      return FileSourceLocal(
-        FileSourceLocal.localFile(fileInfo.fileName!),
-        databaseName: widget.file.fileSource.displayName,
-        uuid: AppDataBloc.createUuid(),
-        filePickerIdentifier: fileInfo.toJsonString(),
-      );
-    }
+  Future<FileSource?> _selectLocalFileSource() async {
     final loc = AppLocalizations.of(context);
     final pathFile = await getSaveLocation(
       suggestedName: path.basename(widget.file.fileSource.displayPath),

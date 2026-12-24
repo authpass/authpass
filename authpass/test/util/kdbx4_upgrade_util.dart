@@ -178,6 +178,12 @@ class RecordingMirror extends Fake implements AutofillMirror {
   }
 
   @override
+  Future<bool> removeFile(
+    String fileUuid, {
+    bool removeKeyOnFailure = false,
+  }) async => true;
+
+  @override
   Future<void> markLocked() async {}
 
   @override
