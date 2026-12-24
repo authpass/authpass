@@ -39,11 +39,16 @@ fi
 
 token="${ARTIFACT_TOKEN}"
 
+# A runner occasionally cannot reach the server. Retry timeouts, refused
+# connections and 5xx. A 4xx is the server's answer and fails right away.
+retry_options=(--connect-timeout 30 --retry 5 --retry-connrefused)
+
 # `| cat` is for the progress bar: curl hides it while the response goes to a
 # terminal. `pipefail` above keeps a refused upload from ending in `cat`'s zero.
 curl --request POST \
     --url https://data.authpass.app/data/artifact.push \
     --fail \
+    "${retry_options[@]}" \
     --progress-bar \
     --form token="${token}" \
     --form upload="@${upload_file}" \
@@ -66,6 +71,7 @@ if [ -f "${manifest_file}" ]; then
   curl --request POST \
       --url https://data.authpass.app/data/artifact.push \
       --fail \
+      "${retry_options[@]}" \
       --form token="${token}" \
       --form upload="@${manifest_file}" \
       --form filename="${remote_name}.manifest.json"
