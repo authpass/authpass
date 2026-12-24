@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'pairing.dart';
@@ -124,6 +124,13 @@ Future<void> startDriver(
         exit(6);
       }
       stdout.writeln('every');
+      continue;
+    }
+    if (command.startsWith('query ')) {
+      await _rendered('query');
+      final field = _keys['query']!.currentWidget! as TextField;
+      field.controller!.text = command.substring(6);
+      await WidgetsBinding.instance.endOfFrame;
       continue;
     }
     if (command == 'wait-for-confirmation') {

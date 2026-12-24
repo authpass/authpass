@@ -151,14 +151,16 @@ class Profile {
   Future<bool> save(
     String method,
     Set<Database> databases,
-    ChromeFiles files,
-  ) async =>
+    ChromeFiles files, {
+    required bool otherSites,
+  }) async =>
       await demoChannel.invokeMethod<bool>(method, {
         'app': app,
         'files': files.identity(databases),
         'scope': databases.map((db) => db.name).join(','),
         'frequency': presence.frequency.name,
         'configured': presence.configured.toString(),
+        'otherSites': otherSites.toString(),
       }) ==
       true;
 }
@@ -174,8 +176,23 @@ class Request {
   bool _cancelled = false;
   bool get cancelled => _cancelled;
 
+  /// The one login a person confirmed for this site although it is saved for
+  /// a different one, or for none.
+  KdbxEntry? get elsewhere => _elsewhere;
+  KdbxEntry? _elsewhere;
+  bool get remember => _remember;
+  bool _remember = false;
+
   void choose(KdbxEntry entry) {
     if (!choice.isCompleted) {
+      choice.complete(entry);
+    }
+  }
+
+  void chooseElsewhere(KdbxEntry entry, {required bool remember}) {
+    if (!choice.isCompleted) {
+      _elsewhere = entry;
+      _remember = remember;
       choice.complete(entry);
     }
   }
@@ -194,10 +211,11 @@ class Demo extends ChangeNotifier {
   final String run;
   final String origin;
   final ChromeFiles _files;
-  bool _otherSites = false;
+  bool _otherSites = true;
   bool get otherSites => _otherSites;
 
-  // Additional sites require a fresh opt-in on each launch and pairing.
+  // Other HTTPS sites are allowed by default. Turning this off limits
+  // fills to the pairing origin until it is turned back on.
   void setOtherSites(bool value) {
     if (busy || saving || locked || profile?.scope.isNotEmpty != true) {
       return;
@@ -261,12 +279,22 @@ class Demo extends ChangeNotifier {
       }
       final scope = saved['scope']!.split(',').map(_files.resolve).toSet();
       final frequency = Frequency.values.byName(saved['frequency']!);
-      if (saved.length != 5 ||
+      // Grants written before the site preference existed carry five
+      // entries and keep the current default. Newer grants add a sixth.
+      final otherSites = switch (saved['otherSites']) {
+        null => true,
+        'true' => true,
+        'false' => false,
+        _ => throw const FormatException(),
+      };
+      if ((saved.length != 5 && saved.length != 6) ||
+          (saved.length == 6) != saved.containsKey('otherSites') ||
           saved['files'] != _files.identity(scope) ||
           saved['app']!.isEmpty ||
           saved['configured'] != 'true') {
         throw const FormatException();
       }
+      _otherSites = otherSites;
       profile = Profile(run, origin, configured, restored: frequency)
         ..app = saved['app']
         .._scope = Set.unmodifiable(scope);
@@ -315,7 +343,14 @@ class Demo extends ChangeNotifier {
       for (final file in databases.values) {
         _watchers.add(
           file.dirtyObjectsChanged.listen(
-            (_) => invalidate(),
+            (_) {
+              // A background refresh also announces itself here. It replaces
+              // logins in place and leaves the file clean, so an approval
+              // would otherwise carry over to contents nobody saw.
+              if (!writing) {
+                invalidate();
+              }
+            },
             onDone: invalidate,
           ),
         );
@@ -351,7 +386,7 @@ class Demo extends ChangeNotifier {
   }
 
   bool checkFiles() {
-    if (locked) {
+    if (locked || writing) {
       return false;
     }
     if (!_files.current(databases)) {
@@ -433,6 +468,7 @@ class Demo extends ChangeNotifier {
     }
     _unlock?.complete(true);
     _unlock = null;
+    saveFailed = false;
     notifyListeners();
     return true;
   }
@@ -447,7 +483,12 @@ class Demo extends ChangeNotifier {
     notifyListeners();
     try {
       if (await current.presence.change(next) && current == profile) {
-        if (!await current.save('update', current.scope, _files) &&
+        if (!await current.save(
+              'update',
+              current.scope,
+              _files,
+              otherSites: _otherSites,
+            ) &&
             current == profile) {
           storageError = true;
           lock();
@@ -459,8 +500,42 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  @NonNls
+  Future<void> changeOtherSites(bool value) async {
+    final current = profile;
+    if (current == null || current.scope.isEmpty || saving || busy) {
+      return;
+    }
+    setOtherSites(value);
+    if (current != profile || _otherSites != value) {
+      return;
+    }
+    saving = true;
+    notifyListeners();
+    try {
+      if (!await current.save(
+            'update',
+            current.scope,
+            _files,
+            otherSites: _otherSites,
+          ) &&
+          current == profile) {
+        storageError = true;
+        lock();
+      }
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
+
   Request? get pending => _pending;
   set pending(Request? value) {
+    // The finished request showed the failure. One that happened after a
+    // fill, with no window open, stays until the next request has shown it.
+    if (value == null && _pending != null) {
+      saveFailed = false;
+    }
     _pending = value;
     notifyListeners();
   }
@@ -517,7 +592,12 @@ class Demo extends ChangeNotifier {
     }
     if (!await _open(attempt._selected) ||
         profile != attempt ||
-        !await attempt.save('remember', attempt._selected, _files) ||
+        !await attempt.save(
+          'remember',
+          attempt._selected,
+          _files,
+          otherSites: _otherSites,
+        ) ||
         profile != attempt ||
         !checkFiles()) {
       return false;
@@ -534,15 +614,107 @@ class Demo extends ChangeNotifier {
       checkFiles() &&
       session.candidates(databases).any((item) => identical(item, entry)) &&
       allowsSite(pending?.origin ?? origin) &&
-      matchingUrl(
-            HumanAutofillMatcher(frameOrigin: pending?.origin ?? origin),
-            entry,
-          ) !=
-          null;
+      (identical(pending?.elsewhere, entry) ||
+          matchingUrl(
+                HumanAutofillMatcher(frameOrigin: pending?.origin ?? origin),
+                entry,
+              ) !=
+              null);
+
+  Completer<void>? _write;
+
+  /// Whether AuthPass is saving a login or website of its own.
+  bool get writing => _write != null;
+
+  /// Completes when no such save is running any more.
+  Future<void> get written => _write?.future ?? Future.value();
+
+  /// The last attempt to save a login or website did not work.
+  bool saveFailed = false;
+
+  bool canSave(KdbxFile file) => !locked && !writing && _files.canSave(file);
+
+  /// Paired databases that can take a new login. One saved to a root that is
+  /// excluded from searching could not be filled afterwards.
+  List<Database> get writable => [
+    for (final db in databases.entries) ...[
+      if (canSave(db.value) &&
+          db.value.body.rootGroup.enableSearching.get() != false) ...[
+        db.key,
+      ],
+    ],
+  ];
+
+  /// Runs a save of our own. Until it ends the file counts as changed, which
+  /// blocks every request but keeps the session. Any other change still ends
+  /// the session afterwards.
+  Future<T?> _save<T extends Object>(
+    KdbxFile? file,
+    Future<T?> Function(KdbxFile file) save,
+  ) async {
+    if (file == null || !canSave(file) || !checkFiles()) {
+      saveFailed = true;
+      notifyListeners();
+      return null;
+    }
+    final before = generation;
+    final session = profile;
+    final write = _write = Completer<void>();
+    saveFailed = false;
+    T? result;
+    try {
+      result = await save(file);
+      // The file announces our own change asynchronously. Let that arrive
+      // before other announcements count again.
+      await Future<void>.delayed(Duration.zero);
+    } catch (_) {
+      // Reported below. Never log it: it could quote what was being saved.
+      result = null;
+    } finally {
+      _write = null;
+      saveFailed = result == null && profile == session;
+      if (before == generation) {
+        checkFiles();
+      }
+      notifyListeners();
+      write.complete();
+    }
+    return before == generation ? result : null;
+  }
+
+  Future<void> rememberSite(KdbxEntry entry, String site) async {
+    // Disconnecting or locking right after the fill also drops this.
+    if (!locked) {
+      await _save(
+        entry.file,
+        (_) async => await _files.addWebsite(entry, site) ? true : null,
+      );
+    }
+  }
+
+  Future<KdbxEntry?> createLogin(
+    Request request,
+    Database db, {
+    required String username,
+    required String password,
+  }) async {
+    if (_pending != request) {
+      return null;
+    }
+    return _save(
+      databases[db],
+      (file) => _files.createLogin(
+        file,
+        origin: request.origin,
+        username: username,
+        password: password,
+      ),
+    );
+  }
 
   @NonNls
   Future<void> forget() async {
-    _otherSites = false;
+    _otherSites = true;
     _timeout?.cancel();
     _close();
     _unlock?.complete(false);
@@ -556,6 +728,7 @@ class Demo extends ChangeNotifier {
     }
     _pending?._cancel();
     _pending = null;
+    saveFailed = false;
     saving = true;
     notifyListeners();
     storageError = await demoChannel.invokeMethod<bool>('forget') != true;

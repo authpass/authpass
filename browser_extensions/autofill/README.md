@@ -7,7 +7,11 @@ tests and [store materials](chrome/store/README.md). Add sibling browser
 directories when another target exists. Put a different extension alongside
 `autofill/`. The [desktop integration](../../authpass/lib/browser)
 ships in both Mac exports and in the Windows installer and portable ZIP.
-Connecting a Chrome profile remains optional. See the
+Connecting a Chrome profile remains optional. Test with the
+[Windows beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
+or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip)
+and follow the [Windows beta guide](../../authpass/_tools/chrome_fill/BETA.md#windows-desktop-beta).
+For other options see the
 [desktop releases and test kits](../../authpass/_tools/chrome_fill/README.md).
 
 ## Build a Chrome upload
@@ -22,6 +26,9 @@ node browser_extensions/autofill/chrome/extension_test.mjs "$out"
 node browser_extensions/autofill/chrome/package.mjs "$out/release"
 node browser_extensions/autofill/chrome/check_store.mjs "$chrome" "$out"
 ```
+
+The upload requests no website access at install time. The test kits add
+the local sample site to their own copy of the manifest.
 
 The last check needs the Chrome executable in `chrome`. It verifies the
 interactive build's ID in Chrome and loads the extracted upload ZIP in
@@ -136,3 +143,12 @@ asynchronous, times out or returns an unexpected version, publication stops.
 Use `status` and inspect the dashboard before retrying. The
 [status API](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus)
 does not identify the version of an unsubmitted draft.
+
+## Help page
+
+When someone chooses **Pair Chrome**, AuthPass opens
+`https://authpass.app/docs/chrome-autofill/` in Chrome. Its text and script
+live in the [website repository](https://github.com/authpass/authpass.app-website).
+`chrome/manifest.json` lets only that site find the extension and open
+`pair.html`. With the extension in the same Chrome profile, the page goes
+straight there. Otherwise it explains the steps.

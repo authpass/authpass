@@ -23,7 +23,8 @@ export function readManifest() {
 }
 
 // Keep the same allowlist for the signed app, the smoke tests and the store.
-// Embed the field icon so no extension resources are exposed to websites.
+// Embed the field icon so no extension resources are exposed to the sites
+// people sign in to. Only the help page on authpass.app may open pair.html.
 export function assemble(directory, manifest) {
   mkdirSync(directory);
   const files = ['site.js', 'fields.js', 'profile.js', 'pair.html', 'pair.css',
@@ -70,6 +71,12 @@ function buildUnpacked(manifest, resource, extension, mode) {
   if (mode === '--chooser-smoke' && id === storeId) {
     throw Error('Smoke build cannot use the Chrome Web Store ID');
   }
+  // Test kits serve a sample page on this computer. The Store package must
+  // never request this host.
+  manifest.host_permissions = ['https://login.example.com/*'];
+  manifest.content_scripts = [{
+    matches: manifest.host_permissions, js: ['site.js', 'fields.js', 'button.js'], run_at: 'document_end',
+  }];
   assemble(extension, manifest);
   writeFileSync(resource, key, { flag: 'wx' });
   console.log('chrome-extension://' + id + '/');

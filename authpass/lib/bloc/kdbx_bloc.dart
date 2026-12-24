@@ -2131,19 +2131,22 @@ class KdbxBloc {
   static const _customDataSaveCount = 'codeux.design.authpass.save';
 
   /// Wrapper around [file.save()], which adds a bit of meta data
-  /// before storing it.
+  /// before storing it, unless [stampSettings] is false.
   Future<T> _saveFileToBytes<T>(
     KdbxFile file,
-    FileSaveCallback<T> saveBytes,
-  ) async {
-    final generator = file.body.meta.generator.get();
-    if (generator == null || generator.isEmpty) {
-      file.body.meta.generator.set(nonNls('AuthPass (save)'));
+    FileSaveCallback<T> saveBytes, {
+    bool stampSettings = true,
+  }) async {
+    if (stampSettings) {
+      final generator = file.body.meta.generator.get();
+      if (generator == null || generator.isEmpty) {
+        file.body.meta.generator.set(nonNls('AuthPass (save)'));
+      }
+      final String saveCounter =
+          file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
+      final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
+      file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
     }
-    final String saveCounter =
-        file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
-    final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
-    file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
     return await file.saveTo((bytes) async {
       if (_hasAutofillMirror) {
         _autofillKeys[bytes] = file.transformedKeyCredentials;
@@ -2173,41 +2176,112 @@ class KdbxBloc {
 
   @NonNls
   Future<bool> addAutofillLink(KdbxEntry entry, String link) async {
-    final file = entry.file;
-    if (!canAddAutofillLink(file) ||
-        !link.startsWith('androidapp://') ||
-        entry.isRemovedByMerge ||
-        entry.isInRecycleBin() ||
-        entry.autofillUrls.contains(link)) {
+    if (!link.startsWith('androidapp://') || !_canLink(entry, link)) {
       return false;
     }
-    var index = 1;
-    var key = KdbxKey('KP2A_URL');
-    while (entry.getString(key) != null) {
-      key = KdbxKey('KP2A_URL_${index++}');
+    return _addAutofillUrl(entry, link);
+  }
+
+  /// Adds the website a person confirmed for [entry] in Chrome. It becomes
+  /// the main URL if there is none yet, and never replaces one.
+  @NonNls
+  Future<bool> addAutofillWebsite(KdbxEntry entry, String origin) async {
+    if (!origin.startsWith('https://') || !_canLink(entry, origin)) {
+      return false;
     }
-    final value = PlainValue(link);
-    entry.setString(key, value);
+    return _addAutofillUrl(
+      entry,
+      origin,
+      asMain: entry.getString(KdbxKeyCommon.URL)?.getText()?.isEmpty ?? true,
+    );
+  }
+
+  bool _canLink(KdbxEntry entry, String url) =>
+      canAddAutofillLink(entry.file) &&
+      !entry.isRemovedByMerge &&
+      !entry.isInRecycleBin() &&
+      !entry.autofillUrls.contains(url);
+
+  /// Creates and saves a login for [origin]. Returns null, and leaves no
+  /// entry behind, if storage did not accept it.
+  @NonNls
+  Future<KdbxEntry?> createAutofillLogin(
+    KdbxFile file, {
+    required String origin,
+    required String username,
+    required String password,
+  }) async {
+    if (!canAddAutofillLink(file)) {
+      return null;
+    }
+    final entry = createEntry(file: file);
+    final created = _newEntries.remove(entry)!;
+    entry
+      ..setString(KdbxKeyCommon.TITLE, PlainValue(Uri.parse(origin).host))
+      ..setString(KdbxKeyCommon.URL, PlainValue(origin))
+      ..setString(KdbxKeyCommon.USER_NAME, PlainValue(username))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString(password));
+    if (await _saveAutofill(file)) {
+      return entry;
+    }
+    final parent = created.parent;
+    final parentUntouched = _groupData(parent) == created.parentData;
+    file.deletePermanently(entry);
+    file.markClean([
+      entry,
+      if (parentUntouched) ...[parent],
+    ]);
+    return null;
+  }
+
+  /// Whether storage has the current state of [file]. Never merges.
+  Future<bool> _saveAutofill(KdbxFile file) async {
     var written = false;
     try {
+      // A failed save would leave a stamp behind as an unsaved change of the
+      // settings, which nothing can take back.
       await _markedSave(
         file,
-        () =>
-            _saveFile(file, allowMerge: false, onWritten: () => written = true),
+        () => _saveFile(
+          file,
+          allowMerge: false,
+          stampSettings: false,
+          onWritten: () => written = true,
+        ),
       );
       return true;
     } catch (_) {
       // Analytics or mirror updates can fail after storage acknowledged
       // the write. Rolling it back in memory would undo it on the next save.
-      if (written) {
-        return true;
-      }
-      // Do not leave a failed link active, or undo a subsequent user edit.
-      if (identical(entry.getString(key), value)) {
-        entry.removeString(key);
-      }
-      return false;
+      return written;
     }
+  }
+
+  @NonNls
+  Future<bool> _addAutofillUrl(
+    KdbxEntry entry,
+    String url, {
+    bool asMain = false,
+  }) async {
+    var index = 1;
+    var key = KdbxKey('KP2A_URL');
+    if (asMain) {
+      key = KdbxKeyCommon.URL;
+    } else {
+      while (entry.getString(key) != null) {
+        key = KdbxKey('KP2A_URL_${index++}');
+      }
+    }
+    final value = PlainValue(url);
+    entry.setString(key, value);
+    if (await _saveAutofill(entry.file)) {
+      return true;
+    }
+    // Do not leave a failed link active, or undo a subsequent user edit.
+    if (identical(entry.getString(key), value)) {
+      entry.removeString(key);
+    }
+    return false;
   }
 
   Future<FileContent> saveFile(
@@ -2228,6 +2302,7 @@ class KdbxBloc {
     FileSource? toFileSource,
     Credentials? updateCredentials,
     bool allowMerge = true,
+    bool stampSettings = true,
     VoidCallback? onWritten,
   }) async {
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
@@ -2293,6 +2368,7 @@ class KdbxBloc {
       final ret = await _saveFileToBytes(
         file,
         (bytes) => write(bytes, mergedOrigin: origin),
+        stampSettings: stampSettings,
       );
       elapsed.stop();
       await _syncAutofillMirrorAfterSave(file, ret.content);
