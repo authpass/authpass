@@ -37,6 +37,42 @@ class _RecordingDelegate extends Fake implements KdbxBlocDelegate {
       confirmed.add(fileSource);
 }
 
+class _GatedFormat extends KdbxFormat {
+  var _holdNext = false;
+  final _started = Completer<void>();
+  final _gate = Completer<void>();
+  final _finished = Completer<void>();
+
+  /// Holds back the first file which is decrypted after [start].
+  Future<void> hold(void Function() start) async {
+    _holdNext = true;
+    start();
+    await _started.future;
+  }
+
+  /// Returns once that file was decrypted.
+  Future<void> release() async {
+    _gate.complete();
+    await _finished.future;
+    await pumpEventQueue();
+  }
+
+  @override
+  Future<KdbxFile> read(Uint8List input, Credentials credentials) async {
+    if (!_holdNext) {
+      return super.read(input, credentials);
+    }
+    _holdNext = false;
+    _started.complete();
+    await _gate.future;
+    try {
+      return await super.read(input, credentials);
+    } finally {
+      _finished.complete();
+    }
+  }
+}
+
 /// The master password is changed, but the save fails.
 void main() {
   late Uint8List original;
@@ -62,11 +98,12 @@ void main() {
   late _RecordingQuickUnlock quickUnlock;
   late _RecordingDelegate delegate;
 
-  Future<void> open({bool knowsRevisions = true}) async {
+  Future<void> open({bool knowsRevisions = true, KdbxFormat? format}) async {
     quickUnlock = _RecordingQuickUnlock();
     harness = await UpgradeHarness.create(
       UpgradeFileSource(original)..knowsRevisions = knowsRevisions,
       quickUnlock: quickUnlock,
+      format: format,
     );
     harness.bloc.delegate = delegate = _RecordingDelegate();
     await harness.bloc
@@ -386,6 +423,77 @@ void main() {
         });
       });
     }
+
+    group('which is still decrypting the changed file', () {
+      late _GatedFormat format;
+
+      setUp(() async {
+        format = _GatedFormat();
+        await open(knowsRevisions: false, format: format);
+        harness.source
+          ..comparesContent = true
+          ..changeElsewhere(changedElsewhere);
+      });
+
+      Future<bool> addEntry() => harness.bloc.addSavedEntry(
+        harness.file,
+        (entry) => entry.setString(KdbxKeyCommon.URL, PlainValue('added')),
+      );
+
+      for (final fails in [false, true]) {
+        for (final early in [false, true]) {
+          test('is saved (the change fails: $fails, '
+              'decrypted during it: $early)', () async {
+            late Future<bool> added;
+            await format.hold(() => added = addEntry());
+            final change = overlap(
+              () => changePassword(newCredentials),
+              () {},
+              () async {
+                if (early) {
+                  await format.release();
+                }
+                if (fails) {
+                  throw StateError('offline');
+                }
+              },
+            );
+            await (fails ? expectLater(change, throwsStateError) : change);
+            if (!early) {
+              await format.release();
+            }
+            expect(await added, isTrue);
+            expect(
+              harness.file.body.rootGroup.getAllEntries().map(
+                (entry) => entry.getString(KdbxKeyCommon.URL)?.getText(),
+              ),
+              contains('added'),
+            );
+            await expectSaved(
+              fails ? oldCredentials : newCredentials,
+              {'added', 'elsewhere'},
+            );
+            expect(delegate.confirmed, isEmpty);
+          });
+        }
+      }
+
+      test('does not stand in for a password change', () async {
+        edit('here');
+        late Future<void> change;
+        await format.hold(
+          () => change = expectLater(
+            changePassword(newCredentials),
+            throwsA(isA<StorageConflictException>()),
+          ),
+        );
+        await harness.bloc.saveFile(harness.file);
+        await format.release();
+        await change;
+        await expectSaved(oldCredentials, {'here', 'elsewhere'});
+        expect(delegate.confirmed, isEmpty);
+      });
+    });
 
     test('does not hide an edit which was not saved', () async {
       await open(knowsRevisions: false);

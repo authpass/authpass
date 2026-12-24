@@ -2992,6 +2992,22 @@ class KdbxBloc {
       }
     }
 
+    /// What storage has now, if another save or a reload replaced the revision
+    /// we started from and nothing is left to save. Null otherwise, and always
+    /// for a password change, which only its own write can store.
+    FileContent? storedByOther() {
+      final current = _openedFileFor(file);
+      if (acceptedAtStart == null ||
+          updateCredentials != null ||
+          current == null ||
+          current.fileSource != fileSource ||
+          identical(current._acceptedOrigin, acceptedAtStart) ||
+          file.isDirty) {
+        return null;
+      }
+      return current._acceptedOrigin;
+    }
+
     final content = await fileSource.content(updateCache: false).last;
     if (content.source != FileContentSource.origin) {
       throw StorageConflictException('Origin unavailable'); // NON-NLS
@@ -3005,16 +3021,9 @@ class KdbxBloc {
     while (file.saveLock.locked) {
       await file.saveLock.synchronized(() {});
     }
-    final current = _openedFileFor(file);
-    if (acceptedAtStart != null &&
-        updateCredentials == null &&
-        current != null &&
-        current.fileSource == fileSource &&
-        !identical(current._acceptedOrigin, acceptedAtStart) &&
-        !file.isDirty) {
-      // Another save has stored everything in the meantime.
+    if (storedByOther() case final stored?) {
       onWritten?.call();
-      return current._acceptedOrigin;
+      return stored;
     }
     // Another save can have replaced what was downloaded, even with another
     // master password.
@@ -3026,6 +3035,14 @@ class KdbxBloc {
     final MergeContext mergeResult;
     final bool passwordChanged;
     try {
+      // The same again, as another save can have started while decrypting.
+      while (file.saveLock.locked) {
+        await file.saveLock.synchronized(() {});
+      }
+      if (storedByOther() case final stored?) {
+        onWritten?.call();
+        return stored;
+      }
       checkCurrent();
       if (acceptedAtStart != null &&
           _deferDuplicateRepair(openedAtStart!, remoteFile)) {

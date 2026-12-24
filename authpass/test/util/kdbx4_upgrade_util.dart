@@ -48,6 +48,9 @@ class UpgradeFileSource extends FileSource {
   /// False for a storage which overwrites whatever is there.
   bool knowsRevisions = true;
 
+  /// Compares the stored file before it is written, like a local file.
+  bool comparesContent = false;
+
   /// Holds back a download until it completes.
   Completer<void>? loadGate;
   final written = <Uint8List>[];
@@ -94,6 +97,10 @@ class UpgradeFileSource extends FileSource {
     }
     return _metadata;
   }
+
+  @override
+  Future<bool> wasReplaced(FileContent accepted) async =>
+      comparesContent && !ByteUtils.eq(stored, accepted.content);
 
   @override
   bool get supportsWrite => !readOnly;
