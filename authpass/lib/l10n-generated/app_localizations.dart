@@ -1504,13 +1504,13 @@ abstract class AppLocalizations {
   /// Android message when a website or app wants to create a passkey for an account that already has one in the open databases.
   ///
   /// In en, this message translates to:
-  /// **'Your database already has a passkey for this account. If it doesn’t work, delete it in AuthPass and try again.'**
+  /// **'Your database already has a passkey for this account.'**
   String get passkeyExists;
 
   /// Android message when creating a passkey failed because the database could not be saved, for example without an internet connection.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass couldn’t save the passkey, so it wasn’t created. Try again.'**
+  /// **'AuthPass couldn’t save the passkey. Try again.'**
   String get passkeyNotSaved;
 
   /// Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked.

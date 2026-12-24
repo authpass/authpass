@@ -256,21 +256,29 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
      * request leaves the password menu alone, a site can make both at once. */
     internal fun passkeyChannel(): MethodChannel? = if (available()) channel else null
 
-    internal fun nextVaultVersion() = ++vaultVersion
+    // A replaced window can still be saving, so this is not the session's window.
+    private var passkeySaver: Activity? = null
+
+    internal fun beginPasskeySave(activity: Activity) {
+        passkeySaver = activity
+    }
+
+    /** Whoever opened a vault before this has an old copy of it. */
+    internal fun endPasskeySave(activity: Activity) {
+        if (passkeySaver === activity) passkeySaver = null
+        vaultVersion++
+        passkeySession.release()
+        if (picker != null) revoke() else invalidate()
+    }
 
     /** Creating a passkey reveals no secrets and always verifies the user, so
      * password reuse does not matter here. The app's own lock does. */
-    internal fun passkeyWriter(): PasskeyWriter {
+    internal fun passkeyWriter(asking: Activity): PasskeyWriter {
+        if (passkeySaver != null && passkeySaver !== asking) return PasskeyWriter.Nobody
         if (launchers.values.none { it.holdsVault || it.visible }) return PasskeyWriter.Window
         val messenger = launcherChannel
         return if (launchers.size == 1 && launcherLock?.eligible == true && messenger != null)
             PasskeyWriter.Launcher(messenger) else PasskeyWriter.Nobody
-    }
-
-    /** Engines kept for passwords or a sign-in do not know the new passkey. */
-    internal fun passkeySaved() {
-        passkeySession.release()
-        if (picker != null) revoke()
     }
 
     private fun available() = open && (picker != null || (launchers.size == 1 && launcherLock?.eligible == true)) &&

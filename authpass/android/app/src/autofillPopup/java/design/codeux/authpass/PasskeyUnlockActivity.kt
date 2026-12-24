@@ -92,19 +92,15 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper, PasskeySaver {
     private fun create(engine: FlutterEngine, missing: (String?) -> Unit) {
         val passkey = newPasskey(intent) ?: return finish()
         PasskeyCreation(
-            this, signal, engine.popupChannel(), passkey,
+            this, signal, engine.popupChannel(), passkey, unlockedNow = true,
             mayWrite = ::onlyWriter,
             undisturbed = ::onlyWriter,
-            saving = {
-                saving = true
-                // Another window that is open now must not save over this one.
-                version = app.nextVaultVersion()
-            },
+            saving = { saving = true },
             noVault = { missing("") },
         ).start()
     }
 
-    private fun onlyWriter() = app.vaultVersion == version && app.passkeyWriter() === PasskeyWriter.Window
+    private fun onlyWriter() = app.vaultVersion == version && app.passkeyWriter(this) === PasskeyWriter.Window
 
     // Closing the window would stop its engine in the middle of saving.
     @Deprecated("Deprecated in Java")

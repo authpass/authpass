@@ -9,9 +9,9 @@ import android.view.ContextThemeWrapper
 import androidx.annotation.RequiresApi
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
-import androidx.credentials.exceptions.domerrors.DomError
+import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.domerrors.InvalidStateError
-import androidx.credentials.exceptions.domerrors.NotAllowedError
 import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.provider.PendingIntentHandler
@@ -20,7 +20,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val ES256 = -7
-// Includes an upload. The sheet stays usable, but nobody should wait longer.
+// Includes a download and an upload. The sheet stays usable, but nobody should wait longer.
 private const val SAVE_MS = 60_000L
 
 /** The site that wants a passkey, or null if AuthPass cannot create one for it.
@@ -89,6 +89,9 @@ internal class PasskeyCreation(
     private val signal: CancellationSignal,
     private val channel: MethodChannel,
     private val passkey: NewPasskey,
+    /** Whether the vaults were unlocked for this request. A vault that was open
+     * already says nothing about who is there now. */
+    private val unlockedNow: Boolean,
     /** Whether [channel] is the only writer. */
     private val mayWrite: () -> Boolean,
     /** Whether nobody else can have read the vault while it was saved. */
@@ -101,7 +104,7 @@ internal class PasskeyCreation(
 
     fun start() = channel.ask(app.handler, "passkeyVaults", emptyMap(), 10_000) { data ->
         if (gone) return@ask
-        val vaults = PasskeyVault.list(data)
+        val vaults = PasskeyVault.list(data)?.map { PasskeyVault(it.id, it.name, unlockedNow && it.verified) }
         if (vaults.isNullOrEmpty()) return@ask noVault()
         verifyPasskeyCaller(passkey.caller, passkey.site, passkey.request.clientDataHash, app.handler) { proof ->
             when {
@@ -152,33 +155,35 @@ internal class PasskeyCreation(
             }
         }
         saving()
+        app.beginPasskeySave(activity)
         channel.ask(app.handler, "passkeyCreate", args, SAVE_MS) { data ->
             val result = data as? Map<*, *>
             val json = result?.get("response") as? String
             val error = result?.get("error")
             Log.i(TAG, if (json != null) "passkey created" else "passkey not created: $error")
-            // A vault opened before this has no copy of the new passkey.
-            app.passkeySaved()
+            // The app may have read the vault before it was saved. Its next
+            // save would then remove the passkey, so the site must not use it.
+            val safe = undisturbed()
+            app.endPasskeySave(activity)
             when {
                 gone -> Unit
-                // The app may have read the vault before it was saved. Its next
-                // save would then remove the passkey, so the site must not use it.
-                json != null && undisturbed() -> {
+                json != null && safe -> {
                     val answer = Intent()
                     PendingIntentHandler.setCreateCredentialResponse(answer, CreatePublicKeyCredentialResponse(json))
                     activity.setResult(Activity.RESULT_OK, answer)
                     activity.finish()
                 }
-                error == "registered" -> refuse(InvalidStateError())
-                error == "exists" -> refuse(NotAllowedError())
+                error == "registered" -> refuse(CreatePublicKeyCredentialDomException(InvalidStateError()))
+                // Browsers report it as NotAllowedError, like any refusal.
+                error == "exists" -> refuse(CreateCredentialCancellationException())
                 else -> fail(R.string.passkey_not_saved)
             }
         }
     }
 
-    private fun refuse(error: DomError) {
+    private fun refuse(error: CreateCredentialException) {
         val answer = Intent()
-        PendingIntentHandler.setCreateCredentialException(answer, CreatePublicKeyCredentialDomException(error))
+        PendingIntentHandler.setCreateCredentialException(answer, error)
         activity.setResult(Activity.RESULT_OK, answer)
         fail(R.string.passkey_exists)
     }

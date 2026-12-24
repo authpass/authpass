@@ -374,6 +374,19 @@ class _NewEntry {
   final String parentData;
 }
 
+/// See [KdbxBloc.refreshForSavedEntry].
+class _MergedState {
+  _MergedState({
+    required this.credentials,
+    required this.settings,
+    required this.objects,
+  });
+
+  final Credentials credentials;
+  final bool settings;
+  final Map<KdbxObject, DateTime?> objects;
+}
+
 class OpenedKdbxFiles {
   OpenedKdbxFiles(Map<FileSource, KdbxOpenedFile> files)
     : _files = Map.unmodifiable(files);
@@ -2211,9 +2224,9 @@ class KdbxBloc {
   }
 
   /// Like [canAddAutofillLink], but a waiting download does not matter. The
-  /// save merges it first, and nobody is editing here. Neither do unsaved
-  /// settings: the app saves those at once, so they are only left over from a
-  /// failed save, which always counts itself there.
+  /// save merges it first, and nobody is editing here. Neither does the save
+  /// counter, which a failed save leaves changed. Any other unsaved setting
+  /// does, above all a master password whose change could not be saved.
   bool canAddSavedEntry(KdbxFile file) {
     final opened = _openedFileFor(file);
     return opened != null &&
@@ -2221,9 +2234,58 @@ class KdbxBloc {
         opened.openedFile.autofillEnabledOrDefault &&
         file.duplicateUuidsOnOpen.isEmpty &&
         _pendingForms[file]?.isNotEmpty != true &&
-        file.dirtyObjects.isEmpty &&
+        _hasNoOwnEdits(file) &&
         !file.saveLock.locked &&
         (_activeSaves[file] ?? 0) == 0;
+  }
+
+  /// What [refreshForSavedEntry] left unsaved. Merging marks what it changed,
+  /// although that already is where the file lives.
+  final _merged = Expando<_MergedState>();
+
+  bool _hasNoOwnEdits(KdbxFile file) {
+    final meta = file.body.meta;
+    if (file.dirtyObjects.isEmpty && !meta.isDirty) {
+      return true;
+    }
+    final merged = _merged[file];
+    return merged != null &&
+        identical(merged.credentials, file.credentials) &&
+        (merged.settings || !meta.isDirty) &&
+        // An edit after the merge changes the time.
+        file.dirtyObjects.every(
+          (object) =>
+              merged.objects.containsKey(object) &&
+              merged.objects[object] == object.times.lastModificationTime.get(),
+        );
+  }
+
+  /// Merges what the file contains where it lives, so that a decision about a
+  /// new entry is not made on an old copy. Returns whether [addSavedEntry] can
+  /// follow. False without a connection to a cloud file.
+  Future<bool> refreshForSavedEntry(KdbxFile file) async {
+    final opened = _openedFileFor(file);
+    if (opened == null || !canAddSavedEntry(file)) {
+      return false;
+    }
+    try {
+      if (await reload(opened).last == ReloadStatus.error) {
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+    _merged[file] = _MergedState(
+      credentials: file.credentials,
+      settings: file.body.meta.isDirty,
+      objects: Map.identity()
+        ..addEntries([
+          for (final object in file.dirtyObjects) ...[
+            MapEntry(object, object.times.lastModificationTime.get()),
+          ],
+        ]),
+    );
+    return canAddSavedEntry(file);
   }
 
   /// Adds an entry to the root group and saves it where the file lives.
@@ -2239,6 +2301,7 @@ class KdbxBloc {
       return false;
     }
     final group = file.body.rootGroup;
+    final groupWasClean = !file.dirtyObjects.contains(group);
     final entry = KdbxEntry.create(file, group);
     fill(entry);
     group.addEntry(entry);
@@ -2257,7 +2320,7 @@ class KdbxBloc {
       return true;
     }
     if (_openedFileFor(file) != null && !entry.isRemovedByMerge) {
-      final untouched = _groupData(group) == groupData;
+      final untouched = groupWasClean && _groupData(group) == groupData;
       file.deletePermanently(entry);
       file.markClean([
         entry,

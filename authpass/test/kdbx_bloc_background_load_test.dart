@@ -17,6 +17,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
+import 'package:clock/clock.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter/services.dart' show PlatformException;
@@ -568,7 +569,7 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
 
   @override
   Future<FileContent> loadFile(Map<String, String?> fileInfo) async =>
-      FileContent(bytes, _metadata);
+      offline ? throw StateError('offline') : FileContent(bytes, _metadata);
 
   @override
   Future<Map<String, dynamic>> saveFile(
@@ -880,6 +881,56 @@ void main() {
       final expected = unorderedEquals(['cached', 'other device', 'new']);
       expect(titles(saved), expected);
       expect(titles(file), expected);
+    });
+
+    test('see a change made on another device first', () async {
+      final (file, provider) = await openCloud();
+      await saveElsewhere(provider);
+      expect(await bloc.refreshForSavedEntry(file), isTrue);
+      expect(titles(file), unorderedEquals(['cached', 'other device']));
+      // A failed upload does not turn the merge into an edit of the user.
+      provider.offline = true;
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      expect(titles(file), unorderedEquals(['cached', 'other device']));
+      expect(await bloc.refreshForSavedEntry(file), isFalse);
+      provider.offline = false;
+      expect(await bloc.refreshForSavedEntry(file), isTrue);
+      expect(await bloc.addSavedEntry(file, fill), isTrue);
+      expect(file.isDirty, isFalse);
+      final saved = await _format.read(provider.bytes, _credentials);
+      expect(titles(saved), unorderedEquals(['cached', 'other device', 'new']));
+    });
+
+    test('wait for an edit made after the merge', () async {
+      final (file, provider) = await openCloud();
+      await saveElsewhere(provider);
+      expect(await bloc.refreshForSavedEntry(file), isTrue);
+      await withClock(
+        Clock.fixed(DateTime.now().add(const Duration(minutes: 1))),
+        () async {
+          for (final entry in file.body.rootGroup.getAllEntries()) {
+            entry.setString(_title, PlainValue('typed'));
+          }
+        },
+      );
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      expect(provider.savedAgainst, isEmpty);
+    });
+
+    test('do not finish a failed change of the password', () async {
+      final (file, provider) = await openCloud();
+      provider.offline = true;
+      await expectLater(
+        bloc.saveFile(
+          file,
+          updateCredentials: Credentials(ProtectedValue.fromString('next')),
+        ),
+        throwsStateError,
+      );
+      provider.offline = false;
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      await _format.read(provider.bytes, _credentials);
+      expect(provider.revision, 1);
     });
 
     test('are gone again if they were not uploaded', () async {

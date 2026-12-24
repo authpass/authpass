@@ -98,7 +98,7 @@ class PasskeyActivity : Activity(), PasskeySaver {
 
     private fun create() {
         val passkey = newPasskey(intent) ?: return finish()
-        val channel = when (val writer = app.passkeyWriter()) {
+        val channel = when (val writer = app.passkeyWriter(this)) {
             is PasskeyWriter.Launcher -> writer.channel
             PasskeyWriter.Window -> return unlock()
             PasskeyWriter.Nobody -> {
@@ -107,8 +107,8 @@ class PasskeyActivity : Activity(), PasskeySaver {
             }
         }
         PasskeyCreation(
-            this, signal, channel, passkey,
-            mayWrite = { (app.passkeyWriter() as? PasskeyWriter.Launcher)?.channel === channel },
+            this, signal, channel, passkey, unlockedNow = false,
+            mayWrite = { (app.passkeyWriter(this) as? PasskeyWriter.Launcher)?.channel === channel },
             // The app itself saved it, even if it was locked meanwhile.
             undisturbed = { true },
             saving = {

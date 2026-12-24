@@ -4,6 +4,7 @@ import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:authpass_passkey/passkey_request.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -120,31 +121,48 @@ class AndroidPasskeys {
     if (request.rpId != site) {
       return const {'error': 'failed'};
     }
-    final known = [
-      for (final (_, passkey) in _find(site)) ...[passkey],
-    ];
-    if (known.any(request.excludes)) {
+    final file = AndroidAutofillRequest.eligibleVaults(
+      _bloc,
+    ).where((file) => _id(file) == vault).firstOrNull;
+    if (file == null || !await _bloc.refreshForSavedEntry(file)) {
+      return const {'error': 'failed'};
+    }
+    final known = _find(site).toList();
+    if (known.any((item) => request.excludes(item.$2))) {
       return const {'error': 'registered'};
     }
-    if (known.any(request.isSameAccount)) {
+    for (final (entry, passkey) in known) {
+      if (!request.isSameAccount(passkey)) {
+        continue;
+      }
+      if (_isRetry(entry, createdAt)) {
+        return {'response': await request.respond(passkey, origin: origin)};
+      }
       return const {'error': 'exists'};
     }
     final passkey = request.generate(username: _clean(request.username));
     // Nothing may fail after the vault was saved.
     final response = await request.respond(passkey, origin: origin);
-    final file = AndroidAutofillRequest.eligibleVaults(
-      _bloc,
-    ).where((file) => _id(file) == vault).firstOrNull;
-    final saved =
-        file != null &&
-        await _bloc.addSavedEntry(file, (entry) {
-          entry
-            ..setString(KdbxKeyCommon.TITLE, PlainValue(site))
-            ..setString(KdbxKeyCommon.USER_NAME, PlainValue(passkey.username))
-            ..setString(KdbxKeyCommon.URL, PlainValue('https://$site'));
-          KdbxPasskey.write(entry, passkey, origin: createdAt);
-        });
+    final saved = await _bloc.addSavedEntry(file, (entry) {
+      entry
+        ..setString(KdbxKeyCommon.TITLE, PlainValue(site))
+        ..setString(KdbxKeyCommon.USER_NAME, PlainValue(passkey.username))
+        ..setString(KdbxKeyCommon.URL, PlainValue('https://$site'));
+      KdbxPasskey.write(entry, passkey, origin: createdAt);
+    });
     return saved ? {'response': response} : const {'error': 'failed'};
+  }
+
+  /// Android can lose the answer after the vault was saved, for example when it
+  /// ends the browser's dialog to free memory. The site never saw that passkey
+  /// and does not list it, so trying again returns it instead of refusing.
+  /// Only for a short time: later on, the user expects a new key.
+  bool _isRetry(KdbxEntry entry, String createdAt) {
+    final created = entry.times.creationTime.get();
+    return created != null &&
+        clock.now().difference(created).abs() < const Duration(minutes: 10) &&
+        _plain(entry, KdbxPasskey.origin) == createdAt &&
+        _bloc.canAddSavedEntry(entry.file);
   }
 
   String _id(KdbxFile file) => _bloc.fileForKdbxFile(file).openedFile.uuid;

@@ -813,11 +813,11 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get passkeyExists =>
-      'Your database already has a passkey for this account. If it doesn’t work, delete it in AuthPass and try again.';
+      'Your database already has a passkey for this account.';
 
   @override
   String get passkeyNotSaved =>
-      'AuthPass couldn’t save the passkey, so it wasn’t created. Try again.';
+      'AuthPass couldn’t save the passkey. Try again.';
 
   @override
   String get passkeyBusy =>

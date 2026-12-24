@@ -10,6 +10,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/passkey.dart';
+import 'package:clock/clock.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -256,6 +257,7 @@ void main() {
     setUp(() {
       saves = true;
       when(bloc.canAddSavedEntry(any)).thenReturn(true);
+      when(bloc.refreshForSavedEntry(any)).thenAnswer((_) async => true);
       when(bloc.fileForKdbxFile(any)).thenAnswer((_) => files.values.single);
       when(bloc.addSavedEntry(any, any)).thenAnswer((call) async {
         if (saves) {
@@ -325,6 +327,34 @@ void main() {
         await run(creation(userId: 'AQIE')),
         contains('response'),
       );
+    });
+
+    test('returns the same passkey if the answer was lost', () async {
+      Object? id(Map<String, String> result) =>
+          (jsonDecode(result['response']!) as Map<String, Object?>)['id'];
+      final first = await run(creation());
+      expect(id(await run(creation())), id(first));
+      verify(bloc.addSavedEntry(any, any)).called(1);
+      // Not for another origin, during a save, or much later.
+      expect(await run(creation(), origin: 'android:a'), {'error': 'exists'});
+      when(bloc.canAddSavedEntry(any)).thenReturn(false);
+      expect(await run(creation()), {'error': 'exists'});
+      when(bloc.canAddSavedEntry(any)).thenReturn(true);
+      final later = DateTime.now().add(const Duration(minutes: 11));
+      expect(await withClock(Clock.fixed(later), () => run(creation())), {
+        'error': 'exists',
+      });
+    });
+
+    test('decides on the current state of the vault', () async {
+      when(bloc.refreshForSavedEntry(any)).thenAnswer((_) async {
+        add(create());
+        return true;
+      });
+      expect(await run(creation()), {'error': 'exists'});
+      when(bloc.refreshForSavedEntry(any)).thenAnswer((_) async => false);
+      expect(await run(creation(userId: 'AQIE')), {'error': 'failed'});
+      verifyNever(bloc.addSavedEntry(any, any));
     });
 
     test('answers only after the vault was saved', () async {
