@@ -15,6 +15,14 @@ class PreviewVisibility extends ValueNotifier<bool> {
   /// The back button of the settings.
   final backFocus = FocusNode(debugLabel: 'Back to AuthPass'); // NON-NLS
 
+  void focusBack() {
+    final context = backFocus.context;
+    // Not behind an open dialog.
+    if (context != null && (ModalRoute.isCurrentOf(context) ?? false)) {
+      backFocus.requestFocus();
+    }
+  }
+
   bool? _before;
   bool _requested = false;
 

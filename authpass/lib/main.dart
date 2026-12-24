@@ -607,7 +607,6 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     );
   }
 
-  // TODO maybe support more than language code?
   ThemeMode? _toThemeMode(AppDataTheme? theme) {
     if (theme == null) {
       return null;

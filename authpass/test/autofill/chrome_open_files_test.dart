@@ -508,7 +508,7 @@ void main() {
       messenger.setMockMethodCallHandler(demoChannel, (call) async {
         calls.add(call.method);
         if (call.method == 'openGuide' || call.method == 'forget') {
-          return call.method == 'forget' ? true : null;
+          return call.method == 'forget' ? replies['forget'] != 'failed' : null;
         }
         if (call.method == 'offer') {
           return {'app': 'session', 'code': '5EF0EDDB'};
@@ -557,6 +557,41 @@ void main() {
         'openGuide',
       ]);
       expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('can remove the helper when the pairing is stuck', (
+      tester,
+    ) async {
+      final (demo, _) = await open(tester, {
+        'hostStatus': 'installed',
+        'forget': 'failed',
+        'removeHost': 'removed',
+      });
+      await pair(tester);
+      await tester.pump(const Duration(seconds: 91));
+      await tester.pumpAndSettle();
+      expect(demo.storageError, isTrue);
+      // There is no Pair Chrome to choose.
+      expect(find.textContaining('Pairing took too long.'), findsNothing);
+      await tester.tap(find.text('Remove registration'));
+      await tester.pumpAndSettle();
+      expect(find.text('Helper registration removed.'), findsOneWidget);
+    });
+
+    testWidgets('explains the folder window with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final (_, calls) = await open(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'folder',
+      });
+      await tester.ensureVisible(find.text('Pair Chrome'));
+      await pair(tester);
+      // An overflow fails the test.
+      expect(find.byType(FolderPicture), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, isNot(contains('chooseHost')));
     });
 
     testWidgets('explains the folder window before it opens', (tester) async {
@@ -657,6 +692,47 @@ void main() {
       expect(find.textContaining('Could not register'), findsOneWidget);
       expect(demo.profile, isNull);
     });
+  });
+
+  testWidgets('F6 leads to the back arrow, but not behind a dialog', (
+    tester,
+  ) async {
+    final visible = shown();
+    final demo = Demo(
+      'run',
+      'https://login.example.com',
+      OpenFiles(_Bloc()),
+      configured: true,
+    );
+    addTearDown(demo.dispose);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(demoChannel, (_) async => 'installed');
+    addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
+    final panel = ValueNotifier<Widget?>(ChromePanel(demo, visible));
+    addTearDown(panel.dispose);
+    await tester.pumpWidget(
+      ChromeWorkspace(const MaterialApp(home: Text('Vault')), panel, visible),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      ui.showDialog<void>(
+        context: visible.backFocus.context!,
+        builder: (_) => const ui.AlertDialog(title: Text('Question')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+    await tester.pumpAndSettle();
+    expect(visible.backFocus.hasFocus, isFalse);
+    ui.Navigator.of(visible.backFocus.context!).pop();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+    await tester.pumpAndSettle();
+    expect(visible.backFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Vault'), findsOneWidget);
   });
 
   testWidgets('Keyboard switching works in both directions', (

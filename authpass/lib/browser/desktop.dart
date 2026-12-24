@@ -123,9 +123,9 @@ class ChromeWorkspace extends StatelessWidget {
             bindings: {
               if (shown || showSwitch) ...{
                 // Each nested navigator keeps Tab within its current route.
-                const SingleActivator(LogicalKeyboardKey.f6): () =>
-                    (showSwitch ? visible.switchFocus : visible.backFocus)
-                        .requestFocus(),
+                const SingleActivator(LogicalKeyboardKey.f6): showSwitch
+                    ? visible.switchFocus.requestFocus
+                    : visible.focusBack,
               },
               if (panel.value != null) ...{
                 SingleActivator(

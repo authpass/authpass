@@ -81,6 +81,7 @@ class _SetupState extends State<Setup> {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(loc.chromeFolderTitle),
           content: SizedBox(
             width: 360,
@@ -116,6 +117,7 @@ class _SetupState extends State<Setup> {
       final repair = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(loc.chromeRepair),
           content: Text(
             Platform.isWindows
@@ -289,7 +291,10 @@ class _SetupState extends State<Setup> {
       if (demo.fileError && (profile == null || demo.ready)) ...[
         Notice(loc.chromeReopen, error: true),
       ],
-      if (demo.expired && profile == null && !demo.saving) ...[
+      if (demo.expired &&
+          profile == null &&
+          !demo.saving &&
+          !demo.storageError) ...[
         Notice(loc.chromePairingExpired, error: true),
       ],
       if (broken) ...[
@@ -363,17 +368,21 @@ class _SetupState extends State<Setup> {
         ],
       ),
       Hint(loc.chromeAfterStart),
-      if (!smoke && hostStatus == nonNls('installed')) ...[
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            onPressed: () => register(remove: true),
-            child: Text(loc.chromeRemove),
-          ),
-        ),
-      ],
+      ..._unregister(loc),
     ];
   }
+
+  List<Widget> _unregister(AppLocalizations loc) => [
+    if (!smoke && !widget.demo.saving && hostStatus == nonNls('installed')) ...[
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          onPressed: () => register(remove: true),
+          child: Text(loc.chromeRemove),
+        ),
+      ),
+    ],
+  ];
 
   List<Widget> _paired(AppLocalizations loc, Profile profile) {
     final demo = widget.demo;
@@ -433,6 +442,8 @@ class _SetupState extends State<Setup> {
           child: Text(
             _groups(profile.code!),
             key: smokeKey('comparison'), // NON-NLS
+            // Chrome shows the groups in this order in every language.
+            textDirection: TextDirection.ltr,
             style: theme.textTheme.displayMedium?.copyWith(
               color: theme.colorScheme.onPrimaryContainer,
               fontFamily: AuthPassTheme.monoFontFamily,
@@ -569,6 +580,10 @@ class _SetupState extends State<Setup> {
                     ),
                   ],
                 ),
+                // Also when resetting fails.
+                if (profile == null) ...[
+                  ..._unregister(loc),
+                ],
               ] else if (profile == null && demo.saving) ...[
                 StateHeader(Icons.extension_outlined, loc.chromeDisconnecting),
               ] else if (profile == null) ...[
