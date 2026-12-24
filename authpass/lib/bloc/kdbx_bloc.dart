@@ -985,6 +985,9 @@ class KdbxBloc {
   // separate holds for multiple screens displaying the same database.
   final _pendingForms = Expando<Set<Object>>();
   final _needsReconciliation = Expando<bool>();
+
+  /// How many upgrades of a database failed although storage can have them.
+  final _unconfirmedUpgrades = Expando<int>();
   final _backgroundRevision = Expando<Object>();
 
   /// Release the hold once the editor commits its fields or is disposed.
@@ -1753,6 +1756,7 @@ class KdbxBloc {
         // The file source has logged the error. Storage can have the upgraded
         // file anyway, so the next save has to look at it first.
         _needsReconciliation[plan.original] = true;
+        _unconfirmedUpgrades[file] = (_unconfirmedUpgrades[file] ?? 0) + 1;
         throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.notSaved);
       }
       // A save can be waiting for this lock, with an edit made during the
@@ -3116,6 +3120,7 @@ class KdbxBloc {
     _markSaveAttempted(file.kdbxFile);
     final startingContent =
         _openedFileFor(file.kdbxFile)?._acceptedOrigin ?? file._acceptedOrigin;
+    final unconfirmedUpgrades = _unconfirmedUpgrades[file.kdbxFile];
     yield ReloadStatus.downloading;
     final reloadedContent = await file.fileSource.content().last;
     assert(reloadedContent.source == FileContentSource.origin);
@@ -3129,6 +3134,15 @@ class KdbxBloc {
         file.kdbxFile.credentials,
       );
       remoteFile = (await readKdbxFile(kdbxFormat, readArgs)).file!;
+      if (await _replaceWithUpgraded(
+        file,
+        startingContent,
+        reloadedContent,
+        remoteFile,
+      )) {
+        yield ReloadStatus.merged;
+        return;
+      }
     }
 
     // Keep the merge and its revision together with respect to saveTo. A
@@ -3156,11 +3170,47 @@ class KdbxBloc {
         reloadedContent,
         replacesVaultBytes: false,
       );
+      if (_unconfirmedUpgrades[file.kdbxFile] != unconfirmedUpgrades) {
+        // This was downloaded before the upgrade could reach storage.
+        _needsReconciliation[reloadedContent] = true;
+      }
       return remoteFile == null
           ? ReloadStatus.didNotChange
           : ReloadStatus.merged;
     });
     yield status;
+  }
+
+  /// Replaces a KDBX 3 database without unsaved changes if [stored] was
+  /// upgraded by another device. Returns false if it has to be merged.
+  ///
+  /// A merge would leave nothing to save, and AutoFill only gets a copy of
+  /// bytes which were read or written as a whole.
+  Future<bool> _replaceWithUpgraded(
+    KdbxOpenedFile file,
+    FileContent accepted,
+    FileContent origin,
+    KdbxFile stored,
+  ) async {
+    final kdbxFile = file.kdbxFile;
+    bool isCurrent() {
+      final current = _openedFileFor(kdbxFile);
+      return current != null &&
+          current.fileSource == file.fileSource &&
+          identical(current._acceptedOrigin, accepted) &&
+          _pendingForms[kdbxFile]?.isNotEmpty != true &&
+          !kdbxFile.isDirty &&
+          !kdbxFile.saveLock.locked;
+    }
+
+    if (kdbxFile.header.version >= KdbxVersion.V4 ||
+        stored.header.version < KdbxVersion.V4 ||
+        !isCurrent() ||
+        stored.duplicateUuidsOnOpen.isNotEmpty ||
+        kdbxFile.findDuplicateUuidObjects().isNotEmpty) {
+      return false;
+    }
+    return _replaceWithOrigin(_openedFileFor(kdbxFile)!, origin, isCurrent);
   }
 
   Future<AttachmentProvider> attachmentProviderForFileSource(

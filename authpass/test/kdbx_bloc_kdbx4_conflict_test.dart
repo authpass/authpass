@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -139,32 +140,45 @@ void main() {
     expect(harness.mirror.opened, hasLength(3));
   });
 
-  test('stays usable if the merged file cannot be written', () async {
-    final harness = await UpgradeHarness.open(original);
-    harness.source
-      ..changeElsewhere(upgraded)
-      ..conflictOnWrite = true;
-    edit(harness, 'here');
-    await expectLater(
-      harness.bloc.saveFile(harness.file),
-      throwsA(isA<Exception>()),
-    );
-    expect(harness.source.written, isEmpty);
-    expect(harness.source.stored, upgraded);
-    expect(harness.file.isDirty, isTrue);
-    expect(harness.mirror.opened, isEmpty);
-    // The bytes AutoFill could copy are still the ones which were opened.
-    expect(harness.opened.kdbxFileContent.content, original);
-    expect(harness.bloc.holdsAutofillKeyFor(original), isFalse);
+  for (final conflict in [true, false]) {
+    test('stays usable if the merged file cannot be written '
+        '(another conflict: $conflict)', () async {
+      final harness = await UpgradeHarness.open(original);
+      var attempts = 0;
+      harness.source
+        ..changeElsewhere(upgraded)
+        ..conflictOnWrite = conflict
+        // The first write is refused before this. Only the merged file gets
+        // here.
+        ..duringWrite = () {
+          attempts++;
+          throw StateError('offline');
+        };
+      edit(harness, 'here');
+      await expectLater(
+        harness.bloc.saveFile(harness.file),
+        conflict ? throwsA(isA<StorageConflictException>()) : throwsStateError,
+      );
+      expect(attempts, conflict ? 0 : 1);
+      expect(harness.source.written, isEmpty);
+      expect(harness.source.stored, upgraded);
+      expect(harness.file.isDirty, isTrue);
+      // The open database already has both edits.
+      expect(urlsOf(harness.file), containsAll(['here', 'elsewhere']));
+      // AutoFill must not get a file which is not stored.
+      expect(harness.opened.kdbxFileContent.content, original);
+      expect(harness.mirror.opened, isEmpty);
 
-    // Both edits are still there, and so is the upgrade.
-    edit(harness, 'later');
-    harness.source.conflictOnWrite = false;
-    await harness.bloc.saveFile(harness.file);
-    await expectStored(harness, {'later', 'elsewhere'});
-    expectSaved(harness);
-    expect(harness.mirror.opened, hasLength(1));
-  });
+      edit(harness, 'later');
+      harness.source
+        ..conflictOnWrite = false
+        ..duringWrite = null;
+      await harness.bloc.saveFile(harness.file);
+      await expectStored(harness, {'later', 'elsewhere'});
+      expectSaved(harness);
+      expect(harness.mirror.opened, hasLength(1));
+    });
+  }
 
   test('stays usable if the response of the merged file is lost', () async {
     final harness = await UpgradeHarness.open(original);
@@ -319,6 +333,70 @@ void main() {
     );
     await harness.bloc.saveFile(harness.file);
     await expectStored(harness, {'here', 'elsewhere'});
+    expectSaved(harness);
+  });
+
+  test('a reload without edits gives AutoFill a copy', () async {
+    final harness = await UpgradeHarness.open(original);
+    final file = harness.file;
+    final entry = harness.entry();
+    harness.source.changeElsewhere(upgraded);
+    expect(
+      await harness.bloc.reload(harness.opened).last,
+      ReloadStatus.merged,
+    );
+    expect(harness.source.written, isEmpty);
+    expectSaved(harness);
+    expect(urlsOf(harness.mirror.opened.single), contains('elsewhere'));
+    // The same objects stay open, for the screens which show them.
+    expect(harness.file, same(file));
+    expect(harness.entry(), same(entry));
+
+    edit(harness, 'here');
+    await harness.bloc.saveFile(file);
+    await expectStored(harness, {'here', 'elsewhere'});
+    expectSaved(harness);
+  });
+
+  test('an edit while a reload decrypts the upgraded file', () async {
+    final harness = await UpgradeHarness.open(original);
+    harness.source.changeElsewhere(upgraded);
+    await for (final status in harness.bloc.reload(harness.opened)) {
+      if (status == ReloadStatus.decrypting) {
+        // Lands once the reload goes on.
+        scheduleMicrotask(() => edit(harness, 'here'));
+      }
+    }
+    expect(harness.file.isDirty, isTrue);
+    await harness.bloc.saveFile(harness.file);
+    await expectStored(harness, {'here', 'elsewhere'});
+    expectSaved(harness);
+  });
+
+  test('a reload during an upgrade with a lost response', () async {
+    final harness = await UpgradeHarness.open(original);
+    harness.source.knowsRevisions = false;
+    final plan = await harness.bloc.prepareKdbx4Upgrade(harness.file);
+    final gate = harness.source.loadGate = Completer<void>();
+    // Downloads the old file, but only gets it after the upgrade.
+    final reload = harness.bloc.reload(harness.opened).last;
+    await pumpEventQueue();
+    harness.source
+      ..loadGate = null
+      ..loseResponse = true;
+    await expectLater(
+      harness.bloc.upgradeToKdbx4(plan),
+      throwsA(isA<Kdbx4UpgradeException>()),
+    );
+    harness.source.loseResponse = false;
+    gate.complete();
+    expect(await reload, ReloadStatus.didNotChange);
+
+    edit(harness, 'here');
+    await harness.bloc.saveFile(harness.file);
+    final stored = await harness.readStored();
+    expect(stored.header.version, KdbxVersion.V4);
+    expect(urlsOf(stored), contains('here'));
     expectSaved(harness);
   });
 

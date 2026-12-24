@@ -66,8 +66,10 @@ class UpgradeFileSource extends FileSource {
     if (offline) {
       throw StateError('offline');
     }
+    // A slow response still has what was stored when it was requested.
+    final content = FileContent(stored, _metadata);
     await loadGate?.future;
-    yield FileContent(stored, _metadata);
+    yield content;
   }
 
   @override
