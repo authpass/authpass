@@ -122,10 +122,10 @@ logs, errors or analytics.
 and account name. The private key is hidden from the normal custom field list.
 This is built, as one read-only row. No passkey field appears in the list, and
 no custom field can be given one of their names. A passkey that cannot be read
-gets a message instead of its site and account name. The user can remove a
-passkey after a confirmation. It takes effect when the entry is saved. The
-entry's history can still hold the passkey, within the database's history
-limits.
+gets a message instead of its site and account name. Tapping the row explains
+what a passkey is and how it is tied to its site. The user can remove a passkey
+after a confirmation. It takes effect when the entry is saved. The entry's
+history can still hold the passkey, within the database's history limits.
 
 ## Android
 

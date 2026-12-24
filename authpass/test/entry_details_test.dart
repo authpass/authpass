@@ -2070,6 +2070,42 @@ void main() {
 
     final passkeyRow = find.byType(EntryPasskeyRow);
 
+    testWidgets('tapping a passkey explains it without changing the entry', (
+      tester,
+    ) async {
+      final loc = AppLocalizationsEn();
+      await pumpEntry(tester, extra: passkeyFields());
+      // As large as the values of the other fields.
+      final site = tester.widget<RichText>(
+        find.descendant(
+          of: find.text('example.com'),
+          matching: find.byType(RichText),
+        ),
+      );
+      final title = tester.widget<EditableText>(
+        find.descendant(
+          of: fieldNamed('Title'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(site.text.style?.fontSize, title.style.fontSize);
+
+      await tester.tap(find.text('example.com'));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.entryPasskeyInfoTitle), findsOneWidget);
+      expect(
+        find.text(loc.entryPasskeyInfoSite('example.com')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.entryPasskeyInfoTitle), findsNothing);
+      // Nothing changed, so leaving does not ask to discard.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryDetailsScreen), findsNothing);
+    });
+
     testWidgets('a declined confirmation keeps the passkey', (tester) async {
       final entry = await pumpEntry(tester, extra: passkeyFields());
       await removePasskey(tester, 'Cancel');
@@ -2178,6 +2214,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(tester.getRect(passkeyRow).right, lessThanOrEqualTo(320));
+      await tester.tap(find.text('example.com'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
       await removePasskey(
         tester,
         AppLocalizationsEn().entryPasskeyRemoveConfirm,

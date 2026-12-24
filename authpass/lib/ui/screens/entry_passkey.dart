@@ -68,6 +68,39 @@ class EntryPasskeyRow extends StatelessWidget {
     }
   }
 
+  Future<void> _showInfo(BuildContext context) => showDialog<void>(
+    context: context,
+    routeSettings: const RouteSettings(name: '/dialog/passkeyInfo'),
+    builder: (context) {
+      final loc = AppLocalizations.of(context);
+      final site = passkey.site;
+      return AlertDialog(
+        scrollable: true,
+        title: Text(loc.entryPasskeyInfoTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            Text(loc.entryPasskeyInfoBody),
+            Text(
+              site == null
+                  ? loc.entryPasskeyUnreadable
+                  : loc.entryPasskeyInfoSite(site),
+            ),
+            Text(loc.entryPasskeyInfoAccounts),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -78,21 +111,37 @@ class EntryPasskeyRow extends StatelessWidget {
         children: [
           Expanded(
             child: MergeSemantics(
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  filled: true,
-                  prefixIcon: const Icon(Icons.key),
-                  labelText: loc.entryPasskeyLabel,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(site ?? loc.entryPasskeyUnreadable),
-                    if (passkey.username.isNotEmpty) ...[
-                      Text(passkey.username),
-                    ],
-                  ],
-                ),
+              child: Stack(
+                children: [
+                  InputDecorator(
+                    decoration: InputDecoration(
+                      filled: true,
+                      prefixIcon: const Icon(Icons.key),
+                      suffixIcon: const Icon(Icons.info_outline),
+                      labelText: loc.entryPasskeyLabel,
+                    ),
+                    child: DefaultTextStyle.merge(
+                      // The text size of the other fields.
+                      style: Theme.of(context).textTheme.bodyLarge,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(site ?? loc.entryPasskeyUnreadable),
+                          if (passkey.username.isNotEmpty) ...[
+                            Text(passkey.username),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  // On top, because the fill would cover the tap highlight.
+                  Positioned.fill(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(onTap: () => _showInfo(context)),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

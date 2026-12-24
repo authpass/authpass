@@ -1578,6 +1578,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get entryPasskeyLabel => 'Passkey';
 
   @override
+  String get entryPasskeyInfoTitle => 'About this passkey';
+
+  @override
+  String get entryPasskeyInfoBody =>
+      'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.';
+
+  @override
+  String entryPasskeyInfoSite(String site) {
+    return 'This passkey only works for $site. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.';
+  }
+
+  @override
+  String get entryPasskeyInfoAccounts =>
+      'Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.';
+
+  @override
   String get entryPasskeyRemoveAction => 'Remove passkey';
 
   @override

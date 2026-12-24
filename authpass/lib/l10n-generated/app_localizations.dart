@@ -2792,6 +2792,30 @@ abstract class AppLocalizations {
   /// **'Passkey'**
   String get entryPasskeyLabel;
 
+  /// Title of a dialog that explains passkeys. It opens when the user taps the passkey in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'About this passkey'**
+  String get entryPasskeyInfoTitle;
+
+  /// First paragraph of the dialog that explains passkeys in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.'**
+  String get entryPasskeyInfoBody;
+
+  /// Second paragraph of the dialog that explains passkeys in the entry details. Website and user name are the regular entry fields.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey only works for {site}. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.'**
+  String entryPasskeyInfoSite(String site);
+
+  /// Last paragraph of the dialog that explains passkeys in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.'**
+  String get entryPasskeyInfoAccounts;
+
   /// Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry.
   ///
   /// In en, this message translates to:

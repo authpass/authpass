@@ -1918,6 +1918,28 @@
   "@entryPasskeyLabel": {
     "description": "Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry."
   },
+  "entryPasskeyInfoTitle": "About this passkey",
+  "@entryPasskeyInfoTitle": {
+    "description": "Title of a dialog that explains passkeys. It opens when the user taps the passkey in the entry details."
+  },
+  "entryPasskeyInfoBody": "A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.",
+  "@entryPasskeyInfoBody": {
+    "description": "First paragraph of the dialog that explains passkeys in the entry details."
+  },
+  "entryPasskeyInfoSite": "This passkey only works for {site}. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.",
+  "@entryPasskeyInfoSite": {
+    "description": "Second paragraph of the dialog that explains passkeys in the entry details. Website and user name are the regular entry fields.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "entryPasskeyInfoAccounts": "Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.",
+  "@entryPasskeyInfoAccounts": {
+    "description": "Last paragraph of the dialog that explains passkeys in the entry details."
+  },
   "entryPasskeyRemoveAction": "Remove passkey",
   "@entryPasskeyRemoveAction": {
     "description": "Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry."
