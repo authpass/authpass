@@ -8,7 +8,6 @@ release notes. Untagged entries go everywhere.
 
 * [android] Sign in with passkeys and create new ones on Android 14 or later.
 * [android, ios, macos, linux, windows] Turn off Share usage statistics in Preferences. Usage reports exclude vault contents, filenames and error messages.
-* [android, ios] AutoFill statistics never record which apps or websites you use.
 * [web] Remove analytics from the web vault.
 * Open the vault even when Quick Unlock cannot save its password.
 * [android] Quick Unlock works on more devices with StrongBox hardware.
