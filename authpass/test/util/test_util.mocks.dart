@@ -541,6 +541,33 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i13.Future<bool>);
 
   @override
+  bool canAddSavedEntry(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(
+            Invocation.method(#canAddSavedEntry, [file]),
+            returnValue: false,
+          )
+          as bool);
+
+  @override
+  _i13.Future<bool> refreshForSavedEntry(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(
+            Invocation.method(#refreshForSavedEntry, [file]),
+            returnValue: _i13.Future<bool>.value(false),
+          )
+          as _i13.Future<bool>);
+
+  @override
+  _i13.Future<bool> addSavedEntry(
+    _i9.KdbxFile? file,
+    void Function(_i9.KdbxEntry)? fill,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#addSavedEntry, [file, fill]),
+            returnValue: _i13.Future<bool>.value(false),
+          )
+          as _i13.Future<bool>);
+
+  @override
   _i13.Future<_i12.FileContent> saveFile(
     _i9.KdbxFile? file, {
     _i11.FileSource? toFileSource,

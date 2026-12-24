@@ -1,7 +1,8 @@
 # Passkeys in AuthPass: plan
 
 Status: 2026-12-24. Signing in on Android is built and works on a Samsung phone.
-Everything else is a proposal. This is the separate
+Creating passkeys on Android is built and works on an emulator. Everything else
+is a proposal. This is the separate
 passkey plan that [plan.md](plan.md) asks for. Background is in
 [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
@@ -95,7 +96,8 @@ password `CredentialMatcher`, which is deliberately lenient.
 
 **Creating.** These rules apply on every platform:
 
-- Use ES256 if the site accepts it. Otherwise fail with `NotSupportedError`.
+- Use ES256 if the site accepts it. Otherwise fail with `NotSupportedError`, or
+  do not offer AuthPass where the system allows that.
 - If the site lists a passkey we already hold (`excludeCredentials`), ask the
   user first and only then answer `InvalidStateError`. An immediate refusal
   would tell the site which accounts exist.
@@ -228,6 +230,39 @@ test app on the branch `claude/passkey-android-probe`)
   passkey, open vault with a fingerprint, and Quick Unlock. Each asked the user
   only once.
 - Not tested: a native app, other browsers and a minified release build.
+
+**Creation as built** (2026-12-24)
+
+- Android's sheet shows one "AuthPass" row, whatever the state of the vault.
+  Database names and existing accounts show only after the user was checked.
+- A site that does not accept ES256 does not get AuthPass offered, so that
+  another password manager can answer. Automatic creation without a request of
+  the user is refused.
+- If the app has a vault open, the app saves, after a fingerprint or PIN.
+  Otherwise the unlock window opens the vault, saves and closes. Entering the
+  password or Quick Unlock there is the check. Only one passkey is saved at a
+  time. If neither can write safely, a message says to open AuthPass.
+- AuthPass loads the current file before it decides or saves. A vault with
+  unsaved edits, or a cloud vault without a connection, is refused.
+- The entry goes to the root group, with the site as title and URL, the account
+  name and the origin in `AUTHPASS_PASSKEY_ORIGIN`.
+- Android can end the browser's dialog to free memory while the user types the
+  password. The answer is then lost although the passkey was saved. If the same
+  site or app asks again for the same account within ten minutes, it gets that
+  passkey. Later it is refused as a duplicate, and the user has to delete the
+  entry first.
+- Tested on the Android 16 emulator with Chrome 128. The page verified each new
+  passkey and a sign-in with one of them. Covered: closed and open vault, a lost
+  answer, an account the site already lists (`InvalidStateError`), a duplicate in
+  another open vault, choosing between two vaults, a file that changed on disk,
+  cancelling, and a missing file followed by a retry.
+- Loading the current file may take 50 seconds. Once saving has started, AuthPass
+  waits for the result, says so after 20 seconds, and gives up only after five
+  minutes. Closing the window earlier stops its engine in the middle of saving,
+  and a late write could overwrite a retry. A save that took 75 seconds worked on
+  the emulator.
+- Not tested: a real phone, a real cloud file, a native app, other browsers and a
+  minified release build. Entry details do not show passkeys yet.
 
 **Limits to explain to users**
 
