@@ -236,8 +236,8 @@ Build notes worth keeping (all three cost time to rediscover):
 
 ### Later — passkeys
 
-The separate plan is [passkeys.md](passkeys.md). It covers Android, Windows,
-Linux and the Chrome extension.
+The separate plan is [passkeys.md](passkeys.md). It covers Android, macOS,
+Windows, Linux and the Chrome extension.
 
 Order of attack per research: shared pure-Dart authenticator core +
 `KPEX_PASSKEY_*` layer (~3–4 weeks, no platform dependency) →

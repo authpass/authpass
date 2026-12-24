@@ -4,7 +4,8 @@ Status: proposal, 2026-12-24. Nothing here is implemented. This is the separate
 passkey plan that [plan.md](plan.md) asks for. Background is in
 [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
-Chrome*). This document covers the order of work, Android, Windows and Linux.
+Chrome*). This document covers the order of work, Android, macOS, Windows and
+Linux.
 
 ## Summary
 
@@ -14,23 +15,28 @@ how a request reaches AuthPass.
 | Platform | Route | Can we build it now? |
 |---|---|---|
 | Android 14+ | System API, `CredentialProviderService` | Yes. Covers apps and browsers that use Credential Manager |
+| macOS 14+ | System AutoFill extension | Yes, but AuthPass has no macOS AutoFill extension yet. It has to be built first |
+| Chrome on macOS and Windows | AuthPass extension | Probably, after a compatibility test. It conflicts with some other password managers |
 | Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
-| Chrome on Windows and macOS | AuthPass extension | Probably, after a compatibility test. It conflicts with some other password managers |
 | Chrome on Linux | AuthPass extension | Only after Linux gets the desktop helper the extension talks to |
 | Linux system-wide | `credentialsd` and the desktop portal | No. There is no released interface for password managers |
-| iOS and macOS | AutoFill extension | Follows the extensions in [plan.md](plan.md) |
+| iOS 17+ | System AutoFill extension | Yes, on top of the existing iOS extension in [plan.md](plan.md) |
 
-Recommended order:
+Order:
 
 1. Shared core
 2. Android sign-in, then creating passkeys on Android
-3. Windows system provider, Store build first
-4. Chrome extension on Windows and macOS
-5. Linux helper and extension; adopt the system interface once it exists
+3. macOS system provider, for Safari and native apps
+4. Chrome extension on macOS, if Chrome does not reach the system provider
+5. Windows: system provider in the Store build, and the Chrome extension
+6. Linux helper and extension; adopt the system interface once it exists
 
-Windows comes before the extension because the system checks the site for us
-and the provider also serves other browsers and apps. The extension has to
-replace functions inside web pages and repeat the browser's security checks.
+iOS has no fixed place yet. It can share the macOS work.
+
+A system provider comes before the extension on each platform because the
+system checks the site for us and the provider also serves other browsers and
+apps. The extension has to replace functions inside web pages and repeat the
+browser's security checks.
 
 ## Shared core
 
@@ -151,6 +157,36 @@ this, and test Samsung's extra selection screens.
 - Bitwarden users [report](https://github.com/bitwarden/android/issues/5499)
   that Samsung phones sometimes lose the selected provider.
 
+## macOS
+
+macOS 14 or later can ask a password manager's AutoFill extension for passkeys.
+Safari and native apps use this. AuthPass has such an extension on iOS only, so
+the macOS one (phase 5 in [plan.md](plan.md)) must be built first.
+
+**First question: does Chrome use it too?** Run spike S15 before building
+anything. Enable an existing password manager in macOS settings, disable its
+browser extension and try a test site in Chrome. If Chrome offers that manager,
+the macOS extension covers Chrome as well and the next section is not needed
+on macOS.
+
+**Design**
+
+- Add the `ProvidesPasskeys` capability and handle sign-in and registration
+  requests. macOS checks the site and supplies the client data hash.
+- The extension must be native Swift, because Flutter cannot run inside a macOS
+  extension ([flutter#124755](https://github.com/flutter/flutter/issues/124755)).
+  The shared Dart core therefore runs in the AuthPass app, and the extension
+  asks it to sign.
+- Reuse the connection built for the Chrome extension, with a separate role and
+  its own check of who is calling. That connection currently needs Apple
+  Silicon and macOS 15.
+- Touch ID or the device password verifies the user.
+- New passkeys are saved by the app, which is the only writer of the vault.
+
+**Open question.** What happens when AuthPass is not running? Either the
+extension can start the app, or it tells the user to open it, or signing needs
+a second implementation in Swift. Settle this in the prototype.
+
 ## Windows
 
 Windows 11 can route passkey requests from browsers and apps to a third-party
@@ -197,7 +233,7 @@ and provides [headers](https://github.com/microsoft/webauthn) and a
 Yes, the new extension in `browser_extensions/autofill/` can support passkeys.
 It already has what they need: a paired connection to the desktop app, and
 device authentication on macOS and Windows. It currently ships for Chrome on
-those two systems.
+those two systems. Passkeys come to macOS first, then Windows.
 
 **How it would work.** A script replaces `navigator.credentials.get` and
 `create` in the page and sends the request to the app. The app checks it, asks
@@ -273,14 +309,16 @@ ones: 3–4 for the core, 5–8 for Android.
 | 1 | Shared core | M | Signs with keys made by KeePassXC and KeePassDX, and both can use ours |
 | 2 | Android sign-in | L | Works with open and locked vaults, in Chrome and in a native app |
 | 3 | Android creation | M | New passkeys survive sync conflicts and a stopped app |
-| 4 | Windows prototype | S | The Store package registers and signs in from Chrome, Edge and Firefox |
-| 5 | Windows provider | L | Sign-in and creation work with Windows Hello |
-| 6 | Extension compatibility test (S14, S16) | S | Known results with and without other password managers |
-| 7 | Extension passkeys | L | Passes the checklist in autofill-and-save.md |
-| 8 | Linux helper, passwords first | L | Chrome on Linux fills passwords, then uses passkeys |
+| 4 | Chrome tests on macOS (S15, then S14 and S16) | S | We know whether Chrome uses the system provider, and how the extension behaves beside other password managers |
+| 5 | macOS prototype | S | A native extension gets a signature from the app, and the closed-app case is settled |
+| 6 | macOS provider | L | Sign-in and creation work in Safari and a native app |
+| 7 | Chrome extension passkeys on macOS, if S15 shows they are needed | L | Passes the checklist in autofill-and-save.md |
+| 8 | Windows prototype | S | The Store package registers and signs in from Chrome, Edge and Firefox |
+| 9 | Windows provider, and the extension on Windows | L | Sign-in and creation work with Windows Hello |
+| 10 | Linux helper, passwords first | L | Chrome on Linux fills passwords, then uses passkeys |
 
-Steps 0, 4 and 6 answer questions that could change the plan. Steps 4 and 6 can
-run while Android is being built. Steps 2, 3, 5 and 7 each need a security
+Steps 0, 4, 5 and 8 answer questions that could change the plan. Step 4 can run
+while Android is being built. Steps 2, 3, 6, 7, 9 and 10 each need a security
 review before release.
 
 ## Tests
@@ -306,7 +344,6 @@ review before release.
 
 | Question | Recommendation |
 |---|---|
-| Which platform first? | Android |
 | Which Android browsers are trusted? | Start with the five in `BrowserSignatures`, then add more on request. [Google's list](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json) has 82 apps |
 | Is Windows support limited to the Store build at first? | Yes |
 | Should the extension ask for access to all sites? | No, keep per-site approval |
