@@ -338,7 +338,20 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     if (credentialsJson == null) {
       return null;
     }
-    return clientWithStoredCredentials(credentialsJson);
+    try {
+      return clientWithStoredCredentials(credentialsJson);
+    } catch (e, stackTrace) {
+      // Parse errors quote their input, so neither log nor rethrow `e`: it can
+      // contain the tokens or password. Treating the user as signed out lets
+      // them log in again, which replaces the unreadable value.
+      _logger.severe(
+        'Unable to read stored credentials for $id (${e.runtimeType}). '
+        'Treating as signed out.',
+        null,
+        stackTrace,
+      );
+      return null;
+    }
   }
 
   @override
@@ -350,6 +363,10 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     return isAuthenticated;
   }
 
+  /// Creates a client from the value previously passed to [storeCredentials].
+  /// May throw if [stored] is malformed. The caller must not expose that
+  /// exception, because it can contain [stored].
+  @protected
   CLIENT clientWithStoredCredentials(String stored);
 
   Future<CLIENT?> clientFromAuthenticationFlow<

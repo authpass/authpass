@@ -371,6 +371,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickUnlockSetupCanceled => 'Quick Unlock setup was cancelled.';
 
   @override
+  String get quickUnlockSetupFailed =>
+      'Could not save your password for Quick Unlock. You will need to enter it next time.';
+
+  @override
   String openFileProgress(Object fileName, Object current, Object totalCount) {
     return '正在准备 $fileName …\n已完成($current / $totalCount)';
   }

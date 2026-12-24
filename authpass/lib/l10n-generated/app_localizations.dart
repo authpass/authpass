@@ -760,6 +760,12 @@ abstract class AppLocalizations {
   /// **'Quick Unlock setup was cancelled.'**
   String get quickUnlockSetupCanceled;
 
+  /// The vault was opened or saved, but the device's biometric key store failed to save its credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your password for Quick Unlock. You will need to enter it next time.'**
+  String get quickUnlockSetupFailed;
+
   /// Progress shown while files are loaded during quick unlock.
   ///
   /// In en, this message translates to:
