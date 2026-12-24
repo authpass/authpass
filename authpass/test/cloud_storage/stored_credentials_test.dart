@@ -19,21 +19,24 @@ import 'package:logging_appenders/logging_appenders.dart';
 
 import '../util/test_util.dart';
 
-/// Part of every synthetic secret, so that an excerpt is detected as well.
-const _marker = 'synthetic';
+/// The only character in [_secret], so that any excerpt of it is detected.
+const _marker = '§';
+
+/// Synthetic value for every secret.
+const _secret = '§§§§§§§§§§§§';
 
 const _oAuthCredentials = <String, dynamic>{
-  'accessToken': 'synthetic-access',
+  'accessToken': _secret,
   'tokenEndpoint': 'https://example.com/token',
   'scopes': <String>[],
   'expiration': null,
-  'refreshToken': 'synthetic-refresh',
+  'refreshToken': _secret,
 };
 
 const _webDavCredentials = <String, dynamic>{
   'baseUrl': 'https://example.com/',
-  'username': 'synthetic-user',
-  'password': 'synthetic-password',
+  'username': _secret,
+  'password': _secret,
 };
 
 String _truncate(String value) => value.substring(0, value.length - 2);
@@ -177,6 +180,17 @@ void main() {
         expect(await provider.loadSavedAuth(), isTrue);
       });
 
+      test('ignores stored credentials which are not a string', () async {
+        final provider = create(env, helper);
+        secureStorage[credentialsStore] = json.encode({provider.id: valid});
+
+        expect(await provider.loadSavedAuth(), isFalse);
+        expect(await openFileErrorText(provider), isNot(contains(_marker)));
+        final logs = formattedLogs();
+        expect(logs, contains('are not a string'));
+        expect(logs, isNot(contains(_marker)));
+      });
+
       test('recovers from a malformed credentials store', () async {
         final provider = create(env, helper);
         await helper.saveCredentials(provider.id, json.encode(valid));
@@ -204,7 +218,7 @@ void main() {
       json.encode({
         'isConfirmed': true,
         'createdAt': '2026-01-01T00:00:00.000Z',
-        'authToken': 'synthetic-auth-token',
+        'authToken': _secret,
       }),
     );
     final bloc = AuthPassCloudBloc(

@@ -57,7 +57,15 @@ class CloudStorageHelper implements CloudStorageHelperBase {
 
   @override
   Future<String?> loadCredentials(String cloudStorageId) async {
-    return (await _readDataMap())[cloudStorageId] as String?;
+    final Object? credentials = (await _readDataMap())[cloudStorageId];
+    if (credentials is String?) {
+      return credentials;
+    }
+    _logger.severe(
+      'Stored credentials for $cloudStorageId are not a string '
+      '(${credentials.runtimeType}). Ignoring them.',
+    );
+    return null;
   }
 
   @override
