@@ -22,6 +22,9 @@ def suites_for(path):
         dart_input = path.endswith((".dart", "/analysis_options.yaml", "/pubspec.yaml",
                                     "/pubspec.lock", "/pubspec_overrides.yaml"))
         return {"chrome"} | (DART if dart_input else set())
+    if path == "autofill_module/pubspec.lock":
+        # The analyze job compares the kdbx versions of all packages.
+        return {"ios", "analyze"}
     if path.startswith(("authpass/ios/", "authpass/test_driver/", "autofill_module/")):
         return {"ios"} | (DART if path.endswith(".dart") else set())
     if path.startswith("authpass/android/"):

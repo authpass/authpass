@@ -221,10 +221,10 @@ packages:
     dependency: "direct main"
     description:
       name: kdbx
-      sha256: "1d17fd3a593fe173136fab9bb708f498bfa904ff0f69b9fc393d282789b83539"
+      sha256: a7bc2b8ebdbf7573ea82c70fb3b02f45c19e092db56c418ff25c6144f8d80c1f
       url: "https://pub.dev"
     source: hosted
-    version: "2.7.0"
+    version: "2.9.0"
   lints:
     dependency: "direct dev"
     description:

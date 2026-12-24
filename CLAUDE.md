@@ -19,6 +19,8 @@ Run each Dart or Flutter command in the package that owns the code. Each package
   - `linux/` — desktop entry, AppStream metainfo and icon. Nothing in this repository references these files, so whatever consumes them is external (a distro or flatpak packaging repo); do not assume `debian/` or `snap/` build them.
 - **Nothing publishes any store listing.** No script or workflow passes `--metadata`; every release uploads the binary and leaves the listing alone, so listings are maintained by hand in each console. That is how a store limit went stale unnoticed for years — see issue #418.
 
+All packages lock the same version of `kdbx`, because the AutoFill extension has to read what the app writes. When updating it, change every package. CI checks this with `authpass/_tools/check_kdbx_versions.sh`.
+
 Note: `deps/` submodules are normally consumed as *published pub packages*, not path deps. `pubspec.yaml` has many commented-out `dependency_overrides` pointing at `../deps/...` and at absolute paths under `/Users/herbert/dev/`. Uncomment those only when deliberately developing against a local checkout; never commit them enabled.
 
 ## Commands
