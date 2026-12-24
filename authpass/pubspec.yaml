@@ -118,6 +118,8 @@ dependencies:
   uuid: ^4.3.3
   url_launcher: ^6.0.2
   font_awesome_flutter: ^11.0.0
+  authpass_passkey:
+    path: ../authpass_passkey
   authpass_totp:
     path: ../authpass_totp
   otpauth_migration: #^0.0.7

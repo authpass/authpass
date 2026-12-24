@@ -1,6 +1,7 @@
 # Passkeys in AuthPass: plan
 
-Status: proposal, 2026-12-24. Nothing here is implemented. This is the separate
+Status: 2026-12-24. Signing in on Android is built and works on an emulator.
+Everything else is a proposal. This is the separate
 passkey plan that [plan.md](plan.md) asks for. Background is in
 [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
@@ -179,10 +180,53 @@ a button that opens the system screen (`createSettingsPendingIntent()`).
 Existing users probably have to select AuthPass again after the update. Test
 this, and test Samsung's extra selection screens.
 
+**Prototype results** (2026-12-24, Android 16 emulator, Chrome 128, a separate
+test app on the branch `claude/passkey-android-probe`)
+
+- Android lists the app as a provider. Creating a passkey and signing in work in
+  Chrome, with the passkey in a KDBX file and `authpass_passkey/` signing in a
+  Flutter engine without a view. The test page checks each signature itself.
+- From a stopped app, the matching entry was found in 0.7 seconds. The test
+  vault is tiny and has a cheap key, so a real vault will take longer.
+- A locked vault shows "Unlock", then the matching entry. Unlocking and signing
+  in ask for the PIN separately, twice in a row. Decide whether one check can
+  count for both.
+- One of 22 sign-ins failed because Android cancelled the PIN prompt at once.
+  The likely cause is asking in `onCreate`, before the activity is in front. The
+  failure could not be repeated, so this is unproven. Ask from
+  `onTopResumedActivityChanged`, and offer a retry when the system cancels.
+- Not tested: a Samsung phone, fingerprint, native apps, other browsers, and
+  the step after unlocking up to the finished sign-in.
+
+**Sign-in as built** (2026-12-24)
+
+- One check covers both steps. Quick Unlock or a master password entered for a
+  request also confirms it, for that request, caller and site only, for 60
+  seconds. A key file alone does not count, and neither does a vault that was
+  already open.
+- With an open vault but no match, "Unlock" is still offered while another
+  vault included in AutoFill is closed.
+- Screen off closes the unlock window. It also closes after two minutes.
+- `include` statements in `assetlinks.json` are not followed. Apps of sites that
+  use them are refused.
+- The `Action` that opens AuthPass is not there yet.
+- Tested in AuthPass on the Android 16 emulator with Chrome 128. The page
+  verified all five completed sign-ins: open vault, locked vault with one
+  password entry, one allowed passkey, rotating during the check, and a vault
+  that locked while the list was showing. Cancelling and choosing again works.
+  An unknown passkey shows a message, and screen off closes that window.
+- Not tested: Quick Unlock, a real phone, Samsung's own selector, a native app,
+  other browsers, current Chrome and a minified release build.
+
 **Limits to explain to users**
 
-- Chrome may need **Autofill using another service** turned on. Whether that
-  affects passkeys is a question for the prototype.
+- Passkeys in Chrome do not need **Autofill using another service** and AuthPass
+  does not have to be the preferred service. Being turned on under *Additional
+  services* is enough (tested on Android 16).
+- Chrome 128 asks other password managers only while Google has switched on
+  `WebAuthenticationAndroidCredMan` remotely. This changed between two starts of
+  Chrome, and it then said "No passkeys available" without asking AuthPass. The
+  later tests forced it on. The current Chrome source no longer has this switch.
 - Bitwarden users [report](https://github.com/bitwarden/android/issues/5499)
   that Samsung phones sometimes lose the selected provider.
 
@@ -344,7 +388,7 @@ ones: 3–4 for the core, 5–8 for Android.
 
 | # | Step | Size | Done when |
 |---|---|---|---|
-| 0 | Android prototype, thrown away afterwards | S | AuthPass is listed on One UI and signs in to a test site with one synthetic passkey |
+| 0 | Android prototype, thrown away afterwards | S | Works on an emulator, see [Android](#android). Still to do: listed on One UI and signs in there |
 | 1 | Shared core | M | Signs with keys made by KeePassXC and KeePassDX, and both can use ours |
 | 2 | Android sign-in | L | Works with open and locked vaults, in Chrome and in a native app |
 | 3 | Android creation | M | New passkeys survive sync conflicts and a stopped app |
