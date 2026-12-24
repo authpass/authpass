@@ -1,8 +1,8 @@
 # macOS AutoFill extension: investigation and plan
 
 Status: design accepted and tried in a throwaway prototype on 2026-12-24
-([results](#prototype-results)). Phases 1 and 2 are written, but
-releases are built without the extension. This expands phase 5 of
+([results](#prototype-results)). Phases 1 and 2 are written, and
+every build contains the extension. This expands phase 5 of
 [plan.md](plan.md): passwords first, passkeys afterwards
 ([passkeys.md](passkeys.md)).
 
@@ -112,7 +112,7 @@ it, and option A does not need one.
 | Situation | Passwords (phase 2) | Passkeys (phase 4) |
 |---|---|---|
 | Database open in AuthPass | Choose, Touch ID, filled. For a short time after that, AuthPass does not ask again, but Safari may ([when](#prototype-results)) | Touch ID every time. Creating saves through the app |
-| AuthPass quit or locked | The same. The app does not start | Sign-in is the same. Creating starts AuthPass and asks to unlock it |
+| AuthPass quit or locked | The same. The app does not start | Sign-in is the same. Creating offers to open AuthPass and waits until it is unlocked |
 | Database closed in AuthPass | "Open AuthPass to use AutoFill" and an **Open AuthPass** button | The same |
 | Mac without Touch ID | A message that this needs Touch ID, until phase 3 | The same |
 | Old database format (kdbx 3) | Not offered, as on iOS | Not offered |
@@ -386,8 +386,9 @@ Phase 4 needs the shared passkey core from [passkeys.md](passkeys.md). Phases 2,
 ### Phases 1 and 2 as built
 
 - **Switch:** `AUTHPASS_MAC_AUTOFILL` in `macos/Runner/Configs/Autofill.xcconfig`.
-  macOS offers an extension as soon as the app contains one, so a release leaves
-  it out until the switch is on. Debug and Profile builds always contain it.
+  On in every build since 1.10.0. macOS offers an extension as soon as the app
+  contains one, so `AUTHPASS_MAC_AUTOFILL=NO _tools/build-macos.sh` is the way to
+  release without it.
 - **Project:** `macos/add_autofill_target.rb` creates the target. Run it again
   after adding a Swift file.
 - **Unlock code:** `macos/AuthPassAutofill/AutofillUnlock.swift`, without Touch
@@ -421,9 +422,6 @@ What remains, on purpose or for later:
   could still be closed, but its engine would stay until macOS ends the extension.
 - macOS 26.2 can name an app by its id instead of a website. AuthPass then lists
   all entries and asks before it fills one.
-- A passkey must not use the short time. `AutofillRequest.isUserVerified` says
-  whether Touch ID confirmed this very request. Phase 4 also needs a way to always
-  ask, and its own call for signing.
 
 Tested by hand on 2026-12-24, mostly in Safari on github.com, with macOS 27, a
 development build and a made-up vault:
@@ -449,6 +447,131 @@ constraints, not by its frame.
 
 Not tested by hand: sleep, changed fingerprints, Macs without Touch ID, macOS 14,
 15 and 26, Intel, and signed release builds.
+
+### Phase 4, signing in with passkeys, as built
+
+- **Finding and signing:** `matchPasskeys` and `signPasskey` in
+  `autofill_module/lib/main.dart`, with the code of `authpass_passkey` that
+  Android uses. The private key never leaves Dart. The iOS extension can call the
+  same two.
+- **Touch ID:** every sheet that can answer with a passkey starts with it, also
+  within the short time. `AutofillRequest.sign` refuses unless it confirmed this
+  very request. It then starts a new short time for passwords.
+- **Suggestions:** the app gives macOS the site, user name, credential id and user
+  handle of each passkey. Apple requires these. They are not secret, but they
+  leave the encrypted vault, like the user names of passwords already do. iOS does
+  not get them until its extension can sign in.
+- **A clicked suggestion** can only be answered with that passkey. If it is gone,
+  the sheet says so and offers no list.
+- **The list** shows the passkeys of the site first, then its passwords. An entry
+  with both has two rows.
+- **Creating** is described [below](#creating-passkeys-as-built).
+- **While Touch ID is asked for,** the window shows the AuthPass logo, the site and,
+  for a clicked suggestion, the user name. The Touch ID prompt names neither. The
+  window cannot be hidden: macOS only lets the extension ask while it is open.
+- **Turned on, but not prepared:** macOS does not tell the app when the user turns
+  AutoFill on. The app looks when it starts and when the user returns to it, copies
+  the open databases and then leaves the file `autofill_switched_on` in the app
+  group. Without that file and without a database the window says "Almost ready"
+  and asks to open AuthPass.
+
+The last two also apply to passwords.
+
+**Tested by hand** on 2026-12-24 with a development build, macOS 27.0.1, Safari
+and a local test page:
+
+- Safari listed both passkeys of the vault. After Touch ID the page confirmed the
+  signature, user, challenge, site and user verification.
+- When the page allowed only one passkey, Safari offered only that one.
+- With the vault opened before AuthPass was turned on in System Settings, Safari
+  found no passkey until the user returned to AuthPass. The window now says
+  "Almost ready" in that case.
+- The window behind Touch ID shows the logo, the site and the user name.
+- Signing in also works with AuthPass closed.
+
+Still needed before a release:
+
+- The same test in other apps and with a signed release.
+- The icon. System Settings and Safari showed an empty one for the development
+  build, although the app and the extension both contain it.
+
+**Security review** of signing in, 2026-12-24, on commit `53f81cc2`: nothing critical
+or high. Three findings are fixed:
+
+- A damaged RSA passkey could stop new suggestions and break the list of its site.
+- A passkey chosen from the list now only signs with the credential id of that row.
+- One Touch ID can sign with a passkey for one minute, even if passwords stay
+  unlocked longer.
+
+### Creating passkeys, as built
+
+Needs macOS 15. Before that, the window says so.
+
+1. A website asks for a passkey and the user chooses AuthPass in the system's
+   window. The extension shows the site and the account.
+2. The extension asks the app which open databases can store a passkey. With one,
+   it goes straight to Touch ID. With several, the user chooses first.
+3. After Touch ID it sends the request to the app. The app creates the key, saves it
+   in a new entry and only then answers. The private key never leaves the app.
+
+If AuthPass is closed or locked, the window offers to open it, stays open and
+continues once a database is unlocked. It then waits for a click before Touch ID,
+because the user may still be in AuthPass.
+
+- **Which databases:** open, writable, without unsaved changes, with AutoFill on and
+  with a copy for the extension. Without a copy this Mac could not sign in with the
+  new passkey.
+- **One passkey per account.** If the site lists one we have, macOS gets the matching
+  error, after Touch ID. If the site does not mention it, the window says that there
+  is one already.
+- **Lost answer:** if the window closes while the app saves, the passkey stays in the
+  database. Trying again within ten minutes returns the same one. Android does the
+  same, with the same code (`lib/autofill/open_passkeys.dart`).
+
+**The connection** is a Unix socket in the app group folder, `app.sock`. Code:
+`macos/Shared/`, `PasskeyListener.swift` in the app, `AppConnection.swift` in the
+extension and `lib/autofill/mac_passkeys.dart`.
+
+- **What proves who is there** is a random key in the keychain of our app group. Only
+  programs signed by us, with a provisioning profile for the group, can read it. The
+  app creates it and it never leaves this Mac. The app must know that Touch ID was
+  asked for. The extension must know that the key it hands to the site is ours.
+- Each side adds a random number to every connection. Both numbers and the key make
+  two new keys, one for the question and one for the answer. Both messages are
+  encrypted and authenticated with them (HKDF-SHA256, ChaCha20-Poly1305), so nobody
+  can read, change or repeat them. Code: `macos/Shared/SecureConversation.swift`.
+- **The check of the calling process is only a first filter**: our team, the exact id,
+  a release channel (or a development signature in a debug build) and the place inside
+  the app. It asks the kernel who used the other end last. A program can connect,
+  write and then replace itself with our real one, so it passes. The review below
+  found this.
+- The socket and folder of the Chrome bridge are separate, so the Chrome helper cannot
+  reach this one.
+- Another program of the user can still delete or replace the socket. Then creating
+  does not work until the user returns to AuthPass, which opens it again.
+- The app can do two things over it: list the names of databases that can store a
+  passkey, and create one. It never sends an entry.
+- `_tools/check_mac_peers.sh` checks with a signed development build that the two
+  accept each other, and that the app refuses the same program from another place and
+  the real extension without the key. It also checks that a program without our
+  profile does not get the key.
+
+**Tested by hand** on 2026-12-24 with a development build, macOS 27.0.1, Safari and a
+local test page:
+
+- A new passkey passed the page's checks, was in the database afterwards and could
+  sign in.
+- A passkey the page already knew was refused after Touch ID, without a second entry.
+- With AuthPass closed, the window asked to unlock the database and continued by
+  itself.
+
+**Security review** of creating, 2026-12-24, on commit `8091d023`. One high finding:
+the check of the calling process could be passed by a stranger, in both directions.
+The key described above fixes it. Three low findings are fixed too: a socket somebody
+else removed, connections that never ended, and account names with hidden characters.
+
+Still needed before a release: a review of these fixes, a signed release, and a
+native app.
 
 ## First prototype
 

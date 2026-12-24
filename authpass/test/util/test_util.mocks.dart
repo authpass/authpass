@@ -4,24 +4,25 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
-import 'dart:async' as _i13;
-import 'dart:typed_data' as _i14;
-import 'dart:ui' as _i15;
+import 'dart:async' as _i14;
+import 'dart:typed_data' as _i15;
+import 'dart:ui' as _i16;
 
 import 'package:authpass/autofill/autofill_identities.dart' as _i8;
 import 'package:authpass/autofill/autofill_mirror.dart' as _i7;
 import 'package:authpass/bloc/analytics.dart' as _i4;
 import 'package:authpass/bloc/app_data.dart' as _i3;
-import 'package:authpass/bloc/kdbx/file_content.dart' as _i12;
-import 'package:authpass/bloc/kdbx/file_source.dart' as _i11;
+import 'package:authpass/bloc/kdbx/file_content.dart' as _i13;
+import 'package:authpass/bloc/kdbx/file_source.dart' as _i12;
+import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart' as _i11;
 import 'package:authpass/bloc/kdbx_bloc.dart' as _i6;
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart'
-    as _i19;
+    as _i20;
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart' as _i5;
-import 'package:authpass/cloud_storage/cloud_storage_provider.dart' as _i18;
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart' as _i19;
 import 'package:authpass/env/_base.dart' as _i2;
-import 'package:authpass/l10n-generated/app_localizations.dart' as _i16;
-import 'package:flutter_async_utils/flutter_async_utils.dart' as _i17;
+import 'package:authpass/l10n-generated/app_localizations.dart' as _i17;
+import 'package:flutter_async_utils/flutter_async_utils.dart' as _i18;
 import 'package:kdbx/kdbx.dart' as _i9;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:rxdart/rxdart.dart' as _i10;
@@ -104,24 +105,30 @@ class _FakeKdbxOpenedFile_10 extends _i1.SmartFake
     : super(parent, parentInvocation);
 }
 
-class _FakeFileSource_11 extends _i1.SmartFake implements _i11.FileSource {
-  _FakeFileSource_11(Object parent, Invocation parentInvocation)
+class _FakeKdbx4UpgradePlan_11 extends _i1.SmartFake
+    implements _i11.Kdbx4UpgradePlan {
+  _FakeKdbx4UpgradePlan_11(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeKdbxEntry_12 extends _i1.SmartFake implements _i9.KdbxEntry {
-  _FakeKdbxEntry_12(Object parent, Invocation parentInvocation)
+class _FakeFileSource_12 extends _i1.SmartFake implements _i12.FileSource {
+  _FakeFileSource_12(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeFileContent_13 extends _i1.SmartFake implements _i12.FileContent {
-  _FakeFileContent_13(Object parent, Invocation parentInvocation)
+class _FakeKdbxEntry_13 extends _i1.SmartFake implements _i9.KdbxEntry {
+  _FakeKdbxEntry_13(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeAttachmentProvider_14 extends _i1.SmartFake
+class _FakeFileContent_14 extends _i1.SmartFake implements _i13.FileContent {
+  _FakeFileContent_14(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
+class _FakeAttachmentProvider_15 extends _i1.SmartFake
     implements _i6.AttachmentProvider {
-  _FakeAttachmentProvider_14(Object parent, Invocation parentInvocation)
+  _FakeAttachmentProvider_15(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
@@ -216,13 +223,13 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i9.KdbxFormat);
 
   @override
-  Iterable<MapEntry<_i11.FileSource, _i9.KdbxFile>>
+  Iterable<MapEntry<_i12.FileSource, _i9.KdbxFile>>
   get openedFilesWithSources =>
       (super.noSuchMethod(
             Invocation.getter(#openedFilesWithSources),
-            returnValue: <MapEntry<_i11.FileSource, _i9.KdbxFile>>[],
+            returnValue: <MapEntry<_i12.FileSource, _i9.KdbxFile>>[],
           )
-          as Iterable<MapEntry<_i11.FileSource, _i9.KdbxFile>>);
+          as Iterable<MapEntry<_i12.FileSource, _i9.KdbxFile>>);
 
   @override
   _i6.OpenedKdbxFiles get openedFiles =>
@@ -263,12 +270,12 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as bool);
 
   @override
-  _i13.Stream<void> get duplicateUuidsPendingChanged =>
+  _i14.Stream<void> get duplicateUuidsPendingChanged =>
       (super.noSuchMethod(
             Invocation.getter(#duplicateUuidsPendingChanged),
-            returnValue: _i13.Stream<void>.empty(),
+            returnValue: _i14.Stream<void>.empty(),
           )
-          as _i13.Stream<void>);
+          as _i14.Stream<void>);
 
   @override
   int get newEntryCount =>
@@ -282,7 +289,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   );
 
   @override
-  bool holdsAutofillKeyFor(_i14.Uint8List? bytes) =>
+  bool holdsAutofillKeyFor(_i15.Uint8List? bytes) =>
       (super.noSuchMethod(
             Invocation.method(#holdsAutofillKeyFor, [bytes]),
             returnValue: false,
@@ -302,35 +309,53 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   );
 
   @override
-  _i13.Future<_i6.KdbxOpenedFile> updateOpenedFile(
+  _i14.Future<_i6.KdbxOpenedFile> updateOpenedFile(
     _i6.KdbxOpenedFile? file,
     _i6.OpenedFileUpdater? updater,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#updateOpenedFile, [file, updater]),
-            returnValue: _i13.Future<_i6.KdbxOpenedFile>.value(
+            returnValue: _i14.Future<_i6.KdbxOpenedFile>.value(
               _FakeKdbxOpenedFile_10(
                 this,
                 Invocation.method(#updateOpenedFile, [file, updater]),
               ),
             ),
           )
-          as _i13.Future<_i6.KdbxOpenedFile>);
+          as _i14.Future<_i6.KdbxOpenedFile>);
 
   @override
-  _i13.Future<void> retryAutofillRemovals() =>
+  _i14.Future<void> refreshAutofill() =>
+      (super.noSuchMethod(
+            Invocation.method(#refreshAutofill, []),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
+          )
+          as _i14.Future<void>);
+
+  @override
+  _i14.Future<void> followMacAutofillSwitch(bool? isOn) =>
+      (super.noSuchMethod(
+            Invocation.method(#followMacAutofillSwitch, [isOn]),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
+          )
+          as _i14.Future<void>);
+
+  @override
+  _i14.Future<void> retryAutofillRemovals() =>
       (super.noSuchMethod(
             Invocation.method(#retryAutofillRemovals, []),
-            returnValue: _i13.Future<void>.value(),
-            returnValueForMissingStub: _i13.Future<void>.value(),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
           )
-          as _i13.Future<void>);
+          as _i14.Future<void>);
 
   @override
   bool verifyForResume(
     _i9.KdbxFile? file,
     String? password,
-    _i14.Uint8List? keyFile,
+    _i15.Uint8List? keyFile,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#verifyForResume, [file, password, keyFile]),
@@ -339,10 +364,10 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as bool);
 
   @override
-  _i13.Stream<_i6.OpenFileResult> openFileWithPassword(
-    _i11.FileSource? file, {
+  _i14.Stream<_i6.OpenFileResult> openFileWithPassword(
+    _i12.FileSource? file, {
     required String? password,
-    _i14.Uint8List? keyFile,
+    _i15.Uint8List? keyFile,
     bool? addToQuickUnlock = false,
   }) =>
       (super.noSuchMethod(
@@ -355,13 +380,13 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
                 #addToQuickUnlock: addToQuickUnlock,
               },
             ),
-            returnValue: _i13.Stream<_i6.OpenFileResult>.empty(),
+            returnValue: _i14.Stream<_i6.OpenFileResult>.empty(),
           )
-          as _i13.Stream<_i6.OpenFileResult>);
+          as _i14.Stream<_i6.OpenFileResult>);
 
   @override
-  _i13.Stream<_i6.OpenFileResult> openFile(
-    _i11.FileSource? file,
+  _i14.Stream<_i6.OpenFileResult> openFile(
+    _i12.FileSource? file,
     _i9.Credentials? credentials, {
     bool? addToQuickUnlock = false,
   }) =>
@@ -371,17 +396,17 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               [file, credentials],
               {#addToQuickUnlock: addToQuickUnlock},
             ),
-            returnValue: _i13.Stream<_i6.OpenFileResult>.empty(),
+            returnValue: _i14.Stream<_i6.OpenFileResult>.empty(),
           )
-          as _i13.Stream<_i6.OpenFileResult>);
+          as _i14.Stream<_i6.OpenFileResult>);
 
   @override
-  _i15.VoidCallback holdBackgroundRefresh(_i9.KdbxFile? file) =>
+  _i16.VoidCallback holdBackgroundRefresh(_i9.KdbxFile? file) =>
       (super.noSuchMethod(
             Invocation.method(#holdBackgroundRefresh, [file]),
             returnValue: () {},
           )
-          as _i15.VoidCallback);
+          as _i16.VoidCallback);
 
   @override
   Object? backgroundRevision(_i9.KdbxFile? file) =>
@@ -397,29 +422,56 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as Set<_i9.KdbxUuid>);
 
   @override
-  void returnPendingDuplicateUuidReport(_i11.FileSource? file) =>
+  void returnPendingDuplicateUuidReport(_i12.FileSource? file) =>
       super.noSuchMethod(
         Invocation.method(#returnPendingDuplicateUuidReport, [file]),
         returnValueForMissingStub: null,
       );
 
   @override
-  _i13.Future<List<_i9.KdbxUuid>> repairDuplicateUuidEntries(
+  _i14.Future<List<_i9.KdbxUuid>> repairDuplicateUuidEntries(
     _i9.KdbxFile? file,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#repairDuplicateUuidEntries, [file]),
-            returnValue: _i13.Future<List<_i9.KdbxUuid>>.value(
+            returnValue: _i14.Future<List<_i9.KdbxUuid>>.value(
               <_i9.KdbxUuid>[],
             ),
           )
-          as _i13.Future<List<_i9.KdbxUuid>>);
+          as _i14.Future<List<_i9.KdbxUuid>>);
 
   @override
-  _i13.Future<void> continueLoadInBackground(
-    _i13.StreamIterator<_i6.OpenFileResult>? openIt, {
+  void checkKdbx4Upgrade(_i9.KdbxFile? file) => super.noSuchMethod(
+    Invocation.method(#checkKdbx4Upgrade, [file]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  _i14.Future<_i11.Kdbx4UpgradePlan> prepareKdbx4Upgrade(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(
+            Invocation.method(#prepareKdbx4Upgrade, [file]),
+            returnValue: _i14.Future<_i11.Kdbx4UpgradePlan>.value(
+              _FakeKdbx4UpgradePlan_11(
+                this,
+                Invocation.method(#prepareKdbx4Upgrade, [file]),
+              ),
+            ),
+          )
+          as _i14.Future<_i11.Kdbx4UpgradePlan>);
+
+  @override
+  _i14.Future<int> upgradeToKdbx4(_i11.Kdbx4UpgradePlan? plan) =>
+      (super.noSuchMethod(
+            Invocation.method(#upgradeToKdbx4, [plan]),
+            returnValue: _i14.Future<int>.value(0),
+          )
+          as _i14.Future<int>);
+
+  @override
+  _i14.Future<void> continueLoadInBackground(
+    _i14.StreamIterator<_i6.OpenFileResult>? openIt, {
     required String? debugName,
-    required _i11.FileSource? fileSource,
+    required _i12.FileSource? fileSource,
   }) =>
       (super.noSuchMethod(
             Invocation.method(
@@ -427,10 +479,10 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               [openIt],
               {#debugName: debugName, #fileSource: fileSource},
             ),
-            returnValue: _i13.Future<void>.value(),
-            returnValueForMissingStub: _i13.Future<void>.value(),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
           )
-          as _i13.Future<void>);
+          as _i14.Future<void>);
 
   @override
   bool hasQuickUnlockOpen() =>
@@ -441,42 +493,42 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as bool);
 
   @override
-  _i13.Future<int> reopenQuickUnlock(
-    _i16.AppLocalizations? loc, [
-    _i17.TaskProgress? progress,
+  _i14.Future<int> reopenQuickUnlock(
+    _i17.AppLocalizations? loc, [
+    _i18.TaskProgress? progress,
   ]) =>
       (super.noSuchMethod(
             Invocation.method(#reopenQuickUnlock, [loc, progress]),
-            returnValue: _i13.Future<int>.value(0),
+            returnValue: _i14.Future<int>.value(0),
           )
-          as _i13.Future<int>);
+          as _i14.Future<int>);
 
   @override
-  _i13.Future<void> close(_i9.KdbxFile? file) =>
+  _i14.Future<void> close(_i9.KdbxFile? file) =>
       (super.noSuchMethod(
             Invocation.method(#close, [file]),
-            returnValue: _i13.Future<void>.value(),
-            returnValueForMissingStub: _i13.Future<void>.value(),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
           )
-          as _i13.Future<void>);
+          as _i14.Future<void>);
 
   @override
-  _i13.Future<void> closeAllFiles({required bool? clearQuickUnlock}) =>
+  _i14.Future<void> closeAllFiles({required bool? clearQuickUnlock}) =>
       (super.noSuchMethod(
             Invocation.method(#closeAllFiles, [], {
               #clearQuickUnlock: clearQuickUnlock,
             }),
-            returnValue: _i13.Future<void>.value(),
-            returnValueForMissingStub: _i13.Future<void>.value(),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
           )
-          as _i13.Future<void>);
+          as _i14.Future<void>);
 
   @override
-  _i13.Future<_i11.FileSource> createFile({
+  _i14.Future<_i12.FileSource> createFile({
     required String? password,
     required String? databaseName,
     bool? openAfterCreate = false,
-    _i18.CloudStorageSaveTarget? target,
+    _i19.CloudStorageSaveTarget? target,
   }) =>
       (super.noSuchMethod(
             Invocation.method(#createFile, [], {
@@ -485,8 +537,8 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               #openAfterCreate: openAfterCreate,
               #target: target,
             }),
-            returnValue: _i13.Future<_i11.FileSource>.value(
-              _FakeFileSource_11(
+            returnValue: _i14.Future<_i12.FileSource>.value(
+              _FakeFileSource_12(
                 this,
                 Invocation.method(#createFile, [], {
                   #password: password,
@@ -497,13 +549,13 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               ),
             ),
           )
-          as _i13.Future<_i11.FileSource>);
+          as _i14.Future<_i12.FileSource>);
 
   @override
   _i9.KdbxEntry createEntry({_i9.KdbxFile? file, _i9.KdbxGroup? group}) =>
       (super.noSuchMethod(
             Invocation.method(#createEntry, [], {#file: file, #group: group}),
-            returnValue: _FakeKdbxEntry_12(
+            returnValue: _FakeKdbxEntry_13(
               this,
               Invocation.method(#createEntry, [], {#file: file, #group: group}),
             ),
@@ -533,12 +585,37 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as bool);
 
   @override
-  _i13.Future<bool> addAutofillLink(_i9.KdbxEntry? entry, String? link) =>
+  _i14.Future<bool> addAutofillLink(_i9.KdbxEntry? entry, String? link) =>
       (super.noSuchMethod(
             Invocation.method(#addAutofillLink, [entry, link]),
-            returnValue: _i13.Future<bool>.value(false),
+            returnValue: _i14.Future<bool>.value(false),
           )
-          as _i13.Future<bool>);
+          as _i14.Future<bool>);
+
+  @override
+  _i14.Future<bool> addAutofillWebsite(_i9.KdbxEntry? entry, String? origin) =>
+      (super.noSuchMethod(
+            Invocation.method(#addAutofillWebsite, [entry, origin]),
+            returnValue: _i14.Future<bool>.value(false),
+          )
+          as _i14.Future<bool>);
+
+  @override
+  _i14.Future<_i9.KdbxEntry?> createAutofillLogin(
+    _i9.KdbxFile? file, {
+    required String? origin,
+    required String? username,
+    required String? password,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #createAutofillLogin,
+              [file],
+              {#origin: origin, #username: username, #password: password},
+            ),
+            returnValue: _i14.Future<_i9.KdbxEntry?>.value(),
+          )
+          as _i14.Future<_i9.KdbxEntry?>);
 
   @override
   bool canAddSavedEntry(_i9.KdbxFile? file) =>
@@ -549,28 +626,28 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as bool);
 
   @override
-  _i13.Future<bool> refreshForSavedEntry(_i9.KdbxFile? file) =>
+  _i14.Future<bool> refreshForSavedEntry(_i9.KdbxFile? file) =>
       (super.noSuchMethod(
             Invocation.method(#refreshForSavedEntry, [file]),
-            returnValue: _i13.Future<bool>.value(false),
+            returnValue: _i14.Future<bool>.value(false),
           )
-          as _i13.Future<bool>);
+          as _i14.Future<bool>);
 
   @override
-  _i13.Future<bool> addSavedEntry(
+  _i14.Future<bool> addSavedEntry(
     _i9.KdbxFile? file,
     void Function(_i9.KdbxEntry)? fill,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#addSavedEntry, [file, fill]),
-            returnValue: _i13.Future<bool>.value(false),
+            returnValue: _i14.Future<bool>.value(false),
           )
-          as _i13.Future<bool>);
+          as _i14.Future<bool>);
 
   @override
-  _i13.Future<_i12.FileContent> saveFile(
+  _i14.Future<_i13.FileContent> saveFile(
     _i9.KdbxFile? file, {
-    _i11.FileSource? toFileSource,
+    _i12.FileSource? toFileSource,
     _i9.Credentials? updateCredentials,
   }) =>
       (super.noSuchMethod(
@@ -582,8 +659,8 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
                 #updateCredentials: updateCredentials,
               },
             ),
-            returnValue: _i13.Future<_i12.FileContent>.value(
-              _FakeFileContent_13(
+            returnValue: _i14.Future<_i13.FileContent>.value(
+              _FakeFileContent_14(
                 this,
                 Invocation.method(
                   #saveFile,
@@ -596,7 +673,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               ),
             ),
           )
-          as _i13.Future<_i12.FileContent>);
+          as _i14.Future<_i13.FileContent>);
 
   @override
   _i6.KdbxOpenedFile fileForKdbxFile(_i9.KdbxFile? file) =>
@@ -610,40 +687,40 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i6.KdbxOpenedFile);
 
   @override
-  _i6.KdbxOpenedFile? fileForFileSource(_i11.FileSource? fileSource) =>
+  _i6.KdbxOpenedFile? fileForFileSource(_i12.FileSource? fileSource) =>
       (super.noSuchMethod(Invocation.method(#fileForFileSource, [fileSource]))
           as _i6.KdbxOpenedFile?);
 
   @override
-  _i11.FileSource? fileSourceForKdbxFile(_i9.KdbxFile? file) =>
+  _i12.FileSource? fileSourceForKdbxFile(_i9.KdbxFile? file) =>
       (super.noSuchMethod(Invocation.method(#fileSourceForKdbxFile, [file]))
-          as _i11.FileSource?);
+          as _i12.FileSource?);
 
   @override
-  _i13.Future<_i6.KdbxOpenedFile> saveAs(
+  _i14.Future<_i6.KdbxOpenedFile> saveAs(
     _i6.KdbxOpenedFile? oldFile,
-    _i11.FileSource? output,
+    _i12.FileSource? output,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#saveAs, [oldFile, output]),
-            returnValue: _i13.Future<_i6.KdbxOpenedFile>.value(
+            returnValue: _i14.Future<_i6.KdbxOpenedFile>.value(
               _FakeKdbxOpenedFile_10(
                 this,
                 Invocation.method(#saveAs, [oldFile, output]),
               ),
             ),
           )
-          as _i13.Future<_i6.KdbxOpenedFile>);
+          as _i14.Future<_i6.KdbxOpenedFile>);
 
   @override
-  _i13.Future<_i6.KdbxOpenedFile> saveAsNewFile(
+  _i14.Future<_i6.KdbxOpenedFile> saveAsNewFile(
     _i6.KdbxOpenedFile? oldFile,
-    _i18.CloudStorageSelectorSaveResult? createFileInfo,
-    _i18.CloudStorageProvider? cs,
+    _i19.CloudStorageSelectorSaveResult? createFileInfo,
+    _i19.CloudStorageProvider? cs,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#saveAsNewFile, [oldFile, createFileInfo, cs]),
-            returnValue: _i13.Future<_i6.KdbxOpenedFile>.value(
+            returnValue: _i14.Future<_i6.KdbxOpenedFile>.value(
               _FakeKdbxOpenedFile_10(
                 this,
                 Invocation.method(#saveAsNewFile, [
@@ -654,20 +731,20 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               ),
             ),
           )
-          as _i13.Future<_i6.KdbxOpenedFile>);
+          as _i14.Future<_i6.KdbxOpenedFile>);
 
   @override
-  _i13.Future<_i11.FileSource> saveLocally(_i11.FileSource? source) =>
+  _i14.Future<_i12.FileSource> saveLocally(_i12.FileSource? source) =>
       (super.noSuchMethod(
             Invocation.method(#saveLocally, [source]),
-            returnValue: _i13.Future<_i11.FileSource>.value(
-              _FakeFileSource_11(
+            returnValue: _i14.Future<_i12.FileSource>.value(
+              _FakeFileSource_12(
                 this,
                 Invocation.method(#saveLocally, [source]),
               ),
             ),
           )
-          as _i13.Future<_i11.FileSource>);
+          as _i14.Future<_i12.FileSource>);
 
   @override
   _i9.KdbxEntry? findEntryByUuid(String? uuid) =>
@@ -681,32 +758,32 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   );
 
   @override
-  _i13.Stream<_i6.ReloadStatus> reload(_i6.KdbxOpenedFile? file) =>
+  _i14.Stream<_i6.ReloadStatus> reload(_i6.KdbxOpenedFile? file) =>
       (super.noSuchMethod(
             Invocation.method(#reload, [file]),
-            returnValue: _i13.Stream<_i6.ReloadStatus>.empty(),
+            returnValue: _i14.Stream<_i6.ReloadStatus>.empty(),
           )
-          as _i13.Stream<_i6.ReloadStatus>);
+          as _i14.Stream<_i6.ReloadStatus>);
 
   @override
-  _i13.Future<_i6.AttachmentProvider> attachmentProviderForFileSource(
+  _i14.Future<_i6.AttachmentProvider> attachmentProviderForFileSource(
     _i9.KdbxFile? file,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#attachmentProviderForFileSource, [file]),
-            returnValue: _i13.Future<_i6.AttachmentProvider>.value(
-              _FakeAttachmentProvider_14(
+            returnValue: _i14.Future<_i6.AttachmentProvider>.value(
+              _FakeAttachmentProvider_15(
                 this,
                 Invocation.method(#attachmentProviderForFileSource, [file]),
               ),
             ),
           )
-          as _i13.Future<_i6.AttachmentProvider>);
+          as _i14.Future<_i6.AttachmentProvider>);
 
   @override
-  _i19.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
+  _i20.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
       (super.noSuchMethod(Invocation.method(#attachmentInfo, [binary]))
-          as _i19.AuthPassExternalAttachment?);
+          as _i20.AuthPassExternalAttachment?);
 
   @override
   bool attachmentIsFromCloud(_i9.KdbxBinary? binary) =>
