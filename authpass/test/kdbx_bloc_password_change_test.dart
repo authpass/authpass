@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -298,6 +299,70 @@ void main() {
       expectOpenWith(oldCredentials);
       expect(delegate.confirmed, isEmpty);
     });
+
+    for (final fails in [false, true]) {
+      group('which is still downloading (the change fails: $fails)', () {
+        /// The download ends while the new password is being written.
+        Future<void> changeDuringDownload() async {
+          final change = overlap(
+            () => changePassword(newCredentials),
+            harness.source.loadGate!.complete,
+            () {
+              if (fails) {
+                throw StateError('offline');
+              }
+            },
+          );
+          await (fails ? expectLater(change, throwsStateError) : change);
+        }
+
+        setUp(() async {
+          await open(knowsRevisions: false);
+          harness.source
+            ..changeElsewhere(changedElsewhere)
+            ..loadGate = Completer<void>();
+        });
+
+        test('is saved or reports a conflict', () async {
+          edit('here');
+          final conflict = Completer<void>();
+          harness.source.duringWrite = () {
+            conflict.complete();
+            throw StorageConflictException('synthetic');
+          };
+          final save = expectLater(
+            harness.bloc.saveFile(harness.file),
+            fails ? completes : throwsA(isA<StorageConflictException>()),
+          );
+          await conflict.future;
+          await pumpEventQueue();
+          await changeDuringDownload();
+          await save;
+          await expectSaved(
+            fails ? oldCredentials : newCredentials,
+            {
+              'here',
+              if (fails) ...{'elsewhere'},
+            },
+          );
+          expect(delegate.confirmed, isEmpty);
+        });
+
+        test('is reloaded or outdated', () async {
+          final reload = expectLater(
+            harness.bloc.reload(harness.opened).last,
+            completion(
+              fails ? ReloadStatus.merged : ReloadStatus.didNotChange,
+            ),
+          );
+          await pumpEventQueue();
+          await changeDuringDownload();
+          await reload;
+          expectOpenWith(fails ? oldCredentials : newCredentials);
+          expect(delegate.confirmed, isEmpty);
+        });
+      });
+    }
 
     test('does not store the new password early', () async {
       await open();

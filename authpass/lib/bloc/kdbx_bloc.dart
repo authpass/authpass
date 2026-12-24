@@ -1023,6 +1023,9 @@ class KdbxBloc {
   /// Decrypts what is stored for the open [file]. The result has another
   /// master password if a failed change of it did reach storage. See
   /// [_adoptStoredCredentials].
+  ///
+  /// Must not be called during a save. While the master password is being
+  /// changed, [file] has the new one, which is taken back if that fails.
   Future<KdbxFile> _readStored(KdbxFile file, Uint8List bytes) async {
     final credentials = file.credentials;
     try {
@@ -1046,8 +1049,7 @@ class KdbxBloc {
   /// Returns whether [file] had another one. Then [_passwordChangeConfirmed]
   /// has to follow.
   ///
-  /// Must not be called during a save. While the master password is being
-  /// changed, [file] has the new one, which is taken back if that fails.
+  /// Must not be called during a save, like [_readStored].
   bool _adoptStoredCredentials(KdbxFile file, KdbxFile stored) {
     if (identical(stored.credentials, file.credentials)) {
       return false;
@@ -3000,6 +3002,12 @@ class KdbxBloc {
       checkCurrent();
       return persist(origin: content);
     }
+    while (file.saveLock.locked) {
+      await file.saveLock.synchronized(() {});
+    }
+    // Another save can have replaced what was downloaded, even with another
+    // master password.
+    checkCurrent();
     // Another file than the open one never got a password which failed.
     final remoteFile = acceptedAtStart == null
         ? await kdbxFormat.read(content.content, file.credentials)
@@ -3269,6 +3277,18 @@ class KdbxBloc {
       remoteFile = null;
     } else {
       yield ReloadStatus.decrypting;
+      while (file.kdbxFile.saveLock.locked) {
+        await file.kdbxFile.saveLock.synchronized(() {});
+      }
+      if (!identical(
+        _openedFileFor(file.kdbxFile)?._acceptedOrigin,
+        startingContent,
+      )) {
+        // A save has replaced what was downloaded, maybe even with another
+        // master password.
+        yield ReloadStatus.didNotChange;
+        return;
+      }
       try {
         remoteFile = await _replaceWithUpgraded(
           file,
@@ -3356,9 +3376,7 @@ class KdbxBloc {
     FileContent origin,
   ) async {
     final kdbxFile = file.kdbxFile;
-    Future<KdbxFile> read() => _readStored(kdbxFile, origin.content);
-
-    final stored = await read();
+    final stored = await _readStored(kdbxFile, origin.content);
     bool isCurrent() {
       final current = _openedFileFor(kdbxFile);
       return current != null &&
@@ -3387,7 +3405,7 @@ class KdbxBloc {
       return null;
     }
     // The comparison changed the first one.
-    return read();
+    return kdbxFormat.read(origin.content, stored.credentials);
   }
 
   Future<AttachmentProvider> attachmentProviderForFileSource(

@@ -311,11 +311,17 @@ class _GatedKdbxFormat extends KdbxFormat {
 class _SaveGatedKdbxFormat extends KdbxFormat {
   final serialized = Completer<void>();
   final resumeSave = Completer<void>();
+  final reloadReading = Completer<void>();
+  final resumeReload = Completer<void>();
   final reloadRead = Completer<void>();
   bool trackReload = false;
 
   @override
   Future<KdbxFile> read(Uint8List input, Credentials credentials) async {
+    if (trackReload) {
+      reloadReading.complete();
+      await resumeReload.future;
+    }
     final file = await super.read(input, credentials);
     if (trackReload) {
       reloadRead.complete();
@@ -1381,10 +1387,13 @@ void main() {
           (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
       source.gate.complete();
 
-      final save = bloc.saveFile(opened.kdbxFile);
-      await format.serialized.future;
+      // A reload waits for a save, but one can start while it is decrypting.
       format.trackReload = true;
       final reload = bloc.reload(opened).last;
+      await format.reloadReading.future;
+      final save = bloc.saveFile(opened.kdbxFile);
+      await format.serialized.future;
+      format.resumeReload.complete();
       await format.reloadRead.future;
       await Future<void>.delayed(Duration.zero);
       format.resumeSave.complete();
