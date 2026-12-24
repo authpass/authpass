@@ -15,6 +15,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
+import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
@@ -1083,6 +1084,26 @@ class KdbxBloc {
     return _acceptBackgroundChange(source, origin, exact: false);
   }
 
+  /// Replaces an open database without unsaved changes with [origin]. Returns
+  /// false if [isCurrent] does not hold any more after [origin] was decrypted.
+  Future<bool> _replaceWithOrigin(
+    KdbxOpenedFile opened,
+    FileContent origin,
+    bool Function() isCurrent,
+  ) async {
+    final file = opened.kdbxFile;
+    final refresh = await file.prepareRefresh(origin.content);
+    if (!isCurrent() || refresh.apply() == null) {
+      return false;
+    }
+    if (_hasAutofillMirror) {
+      _autofillKeys[origin.content] = file.transformedKeyCredentials;
+      _forgetAutofillKey(opened.kdbxFileContent);
+    }
+    await _acceptBackgroundChange(opened.fileSource, origin, exact: true);
+    return true;
+  }
+
   Future<KdbxOpenedFile> _acceptBackgroundChange(
     FileSource source,
     FileContent origin, {
@@ -1570,6 +1591,217 @@ class KdbxBloc {
       if (size != null && size >= 0) {
         meta.historyMaxSize.set(size);
       }
+    }
+  }
+
+  /// Throws a [Kdbx4UpgradeException] if [file] cannot be upgraded right now.
+  void checkKdbx4Upgrade(KdbxFile file) => _checkKdbx4Upgrade(file);
+
+  /// [ownSaves] is the number of active saves which belong to the upgrade.
+  KdbxOpenedFile _checkKdbx4Upgrade(KdbxFile file, {int ownSaves = 0}) {
+    final opened = _openedFileFor(file);
+    if (opened == null) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+    }
+    if (file.header.version >= KdbxVersion.V4) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.alreadyUpgraded);
+    }
+    if (!opened.fileSource.supportsWrite) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.readOnly);
+    }
+    if (file.saveLock.locked || (_activeSaves[file] ?? 0) > ownSaves) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+    }
+    if (file.isDirty || _pendingForms[file]?.isNotEmpty == true) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.unsavedChanges);
+    }
+    if (file.findDuplicateUuidObjects().isNotEmpty) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.duplicateEntries);
+    }
+    return opened;
+  }
+
+  /// Loads the current file from where it is stored, so that a copy can be
+  /// made of exactly that file before [upgradeToKdbx4].
+  ///
+  /// A newer version in storage replaces the open one. There are no unsaved
+  /// changes which could get lost.
+  Future<Kdbx4UpgradePlan> prepareKdbx4Upgrade(KdbxFile file) async {
+    final opened = _checkKdbx4Upgrade(file);
+    KdbxOpenedFile checkCurrent() {
+      final current = _checkKdbx4Upgrade(file);
+      if (current.fileSource != opened.fileSource ||
+          !identical(current._acceptedOrigin, opened._acceptedOrigin)) {
+        throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+      }
+      return current;
+    }
+
+    final origin = await _loadForKdbx4Upgrade(opened.fileSource);
+    final current = checkCurrent();
+    if (ByteUtils.eq(origin.content, current._acceptedOrigin.content) &&
+        ByteUtils.eq(origin.content, current.kdbxFileContent.content)) {
+      // The same bytes can have a new revision.
+      _recordAcceptedContent(current, origin, replacesVaultBytes: false);
+      return Kdbx4UpgradePlan(file: file, original: origin);
+    }
+    final bool replaced;
+    try {
+      replaced = await _replaceWithOrigin(current, origin, () {
+        checkCurrent();
+        return true;
+      });
+    } on Kdbx4UpgradeException {
+      rethrow;
+    } catch (error, stackTrace) {
+      // The message can contain a part of the decrypted file.
+      _logger.severe(
+        'Unable to open the current file. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.unavailable);
+    }
+    if (!replaced) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+    }
+    // Another device can have upgraded it.
+    _checkKdbx4Upgrade(file);
+    return Kdbx4UpgradePlan(file: file, original: origin);
+  }
+
+  Future<FileContent> _loadForKdbx4Upgrade(FileSource source) async {
+    try {
+      final origin = await source.content(updateCache: false).last;
+      if (origin.source == FileContentSource.origin) {
+        return origin;
+      }
+    } catch (error, stackTrace) {
+      _logger.warning('Unable to load the current file.', error, stackTrace);
+    }
+    throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.unavailable);
+  }
+
+  /// Converts a second instance of the database, compares it with the original
+  /// and only then saves it. Returns the number of entries it contains.
+  ///
+  /// Throws a [Kdbx4UpgradeException] if it was not saved. The open database
+  /// is not touched before storage has acknowledged the new file, so it is
+  /// then still the old one.
+  Future<int> upgradeToKdbx4(Kdbx4UpgradePlan plan) async {
+    _checkKdbx4Upgrade(plan.file);
+    return _markedSave(plan.file, () => _upgradeToKdbx4(plan));
+  }
+
+  Future<int> _upgradeToKdbx4(Kdbx4UpgradePlan plan) async {
+    final file = plan.file;
+    KdbxOpenedFile checkCurrent() {
+      final opened = _checkKdbx4Upgrade(file, ownSaves: 1);
+      if (!identical(opened._acceptedOrigin, plan.original)) {
+        throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+      }
+      return opened;
+    }
+
+    final source = checkCurrent().fileSource;
+    // Saving the copy can take a while, and not every storage notices by
+    // itself that it is about to overwrite a newer file.
+    final origin = await _loadForKdbx4Upgrade(source);
+    if (!ByteUtils.eq(origin.content, plan.originalBytes)) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+    }
+    checkCurrent();
+    final converted = await convertToKdbx4(
+      kdbxFormat,
+      plan.originalBytes,
+      file.credentials,
+    );
+    checkCurrent();
+    // Decrypt what will replace the open database now, because nothing may
+    // fail any more once the file is written.
+    final KdbxRefresh refresh;
+    try {
+      refresh = await file.prepareRefresh(converted.bytes);
+    } catch (error, stackTrace) {
+      checkCurrent();
+      _logger.severe(
+        'Unable to open the upgraded file. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.checkFailed);
+    }
+    checkCurrent();
+
+    final elapsed = Stopwatch()..start();
+    final saved = await file.saveLock.synchronized(() async {
+      final FileContent saved;
+      try {
+        saved = await source.contentWrite(
+          converted.bytes,
+          metadata: origin.metadata,
+          useCachedMetadata: false,
+        );
+      } on StorageConflictException {
+        throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+      } catch (_) {
+        // The file source has logged the error.
+        throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.notSaved);
+      }
+      // A save can be waiting for this lock, with an edit made during the
+      // write. It must not turn the stored file into KDBX 3 again.
+      file.header.upgrade(KdbxVersion.V4.major);
+      final current = _openedFileFor(file);
+      if (current != null) {
+        _recordAcceptedContent(current, saved);
+      }
+      return saved;
+    });
+    analytics.events.trackSave();
+    analytics.trackTiming('saveFile', elapsed.elapsedMilliseconds);
+
+    // It can have been closed or locked during the write.
+    if (_openedFileFor(file) != null) {
+      await _openUpgradedFile(file, refresh, source, saved);
+    }
+    return converted.entryCount;
+  }
+
+  /// Replaces the open database after its upgraded file [saved] was written.
+  Future<void> _openUpgradedFile(
+    KdbxFile file,
+    KdbxRefresh refresh,
+    FileSource source,
+    FileContent saved,
+  ) async {
+    var replaced = false;
+    try {
+      replaced = refresh.apply() != null;
+    } catch (error, stackTrace) {
+      _logger.severe(
+        'Unable to show the upgraded file. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+    }
+    if (!replaced) {
+      // Edited during the write. The header is upgraded already, so the next
+      // save adds the edit to the new file.
+      file.body.meta.headerHash.remove();
+      return;
+    }
+    if (_hasAutofillMirror) {
+      _autofillKeys[saved.content] = file.transformedKeyCredentials;
+    }
+    try {
+      await _acceptBackgroundChange(source, saved, exact: true);
+    } catch (error, stackTrace) {
+      // The file is upgraded and saved. This must not look like a failure.
+      _logger.severe(
+        'Unable to update the app after the upgrade. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
     }
   }
 
@@ -2377,15 +2609,9 @@ class KdbxBloc {
         // The counter of a failed save. The next save merges.
         return true;
       }
-      final refresh = await file.prepareRefresh(origin.content);
-      if (!isCurrent() || refresh.apply() == null) {
+      if (!await _replaceWithOrigin(opened, origin, isCurrent)) {
         return false;
       }
-      if (_hasAutofillMirror) {
-        _autofillKeys[origin.content] = file.transformedKeyCredentials;
-        _forgetAutofillKey(opened.kdbxFileContent);
-      }
-      await _acceptBackgroundChange(source, origin, exact: true);
     } catch (_) {
       // The file source has logged a failed download.
       return false;
