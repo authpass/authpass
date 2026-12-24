@@ -1,9 +1,5 @@
 {
   "@@locale": "en",
-  "chromeSetupTitle": "Chrome setup",
-  "@chromeSetupTitle": {
-    "description": "Chrome autofill setup in AuthPass preferences for setup title"
-  },
   "chromeRegister": "Register helper",
   "@chromeRegister": {
     "description": "Chrome autofill setup in AuthPass preferences for register"
@@ -12,9 +8,9 @@
   "@chromeRemove": {
     "description": "Chrome autofill setup in AuthPass preferences for remove"
   },
-  "chromeInstalled": "Helper registered. Open the AuthPass extension in Chrome.",
+  "chromeInstalled": "Helper registered. You can use AuthPass in Chrome again.",
   "@chromeInstalled": {
-    "description": "Chrome autofill setup in AuthPass preferences for installed"
+    "description": "Shown after repairing the connection of an already paired Chrome"
   },
   "chromeRemoved": "Helper registration removed.",
   "@chromeRemoved": {
@@ -64,13 +60,33 @@
   "@chromeConnect": {
     "description": "Chrome autofill setup in AuthPass preferences for connect"
   },
-  "chromeChoose": "Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Start with test logins in this beta.",
-  "@chromeChoose": {
-    "description": "Chrome autofill setup in AuthPass preferences for choose"
+  "chromeStartTest": "Start with test logins in this beta.",
+  "@chromeStartTest": {
+    "description": "Below the title “Connect a Chrome profile”"
   },
-  "chromeRegisterFirst": "Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.",
-  "@chromeRegisterFirst": {
-    "description": "Explains the one-time helper registration before pairing Chrome"
+  "chromeAddExtension": "Add the AuthPass extension to Chrome",
+  "@chromeAddExtension": {
+    "description": "Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”"
+  },
+  "chromeAddExtensionInfo": "Chrome opens the AuthPass page, which leads you through it.",
+  "@chromeAddExtensionInfo": {
+    "description": "Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”"
+  },
+  "chromePairStep": "Pair Chrome with AuthPass",
+  "@chromePairStep": {
+    "description": "Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”"
+  },
+  "chromePairStepInfo": "Both show the same code. Compare it, then choose the databases Chrome may use.",
+  "@chromePairStepInfo": {
+    "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
+  },
+  "chromeAfterStart": "AuthPass asks you to unlock Chrome access after each start.",
+  "@chromeAfterStart": {
+    "description": "Note below the two steps to connect Chrome. After each start of AuthPass"
+  },
+  "chromeGetExtension": "Get the extension",
+  "@chromeGetExtension": {
+    "description": "Link that opens the setup page for the AuthPass extension in Chrome"
   },
   "chromeHelloUnavailable": "Windows Hello is unavailable. Set it up and restart AuthPass to pair.",
   "@chromeHelloUnavailable": {
@@ -87,6 +103,10 @@
   "chromePair": "Pair Chrome",
   "@chromePair": {
     "description": "Chrome autofill setup in AuthPass preferences for pair"
+  },
+  "chromePairingExpired": "Pairing took too long. Choose Pair Chrome to try again.",
+  "@chromePairingExpired": {
+    "description": "Shown after nobody finished pairing Chrome within the time limit"
   },
   "chromePaired": "Chrome paired",
   "@chromePaired": {
@@ -120,6 +140,10 @@
   "@chromeSelectDatabases": {
     "description": "Chrome autofill setup in AuthPass preferences for select databases"
   },
+  "chromeSelectOne": "Choose at least one database.",
+  "@chromeSelectOne": {
+    "description": "Shown while the button to confirm the pairing is disabled because no database is selected"
+  },
   "chromeCodesMatch": "Codes match · Pair",
   "@chromeCodesMatch": {
     "description": "Chrome autofill setup in AuthPass preferences for codes match"
@@ -136,6 +160,10 @@
   "@chromeCompareFind": {
     "description": "Where to find the Compare codes button. AuthPass also opens a help page in Chrome. Options is an entry in Chrome’s own menu."
   },
+  "chromeNotFoundWindows": "AuthPass couldn’t open Chrome. It needs Google Chrome installed for all users, in C:\\Program Files.",
+  "@chromeNotFoundWindows": {
+    "description": "Shown on Windows if Chrome could not be started to continue the pairing"
+  },
   "chromeFolderTitle": "One click in the next window",
   "@chromeFolderTitle": {
     "description": "Title of the dialog shown before the macOS folder picker opens"
@@ -144,9 +172,25 @@
   "@chromeFolderDetails": {
     "description": "Explains the macOS folder picker. The button in the picker is always the English text Register helper."
   },
-  "chromeMacOther": "Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.",
-  "@chromeMacOther": {
-    "description": "Shown on macOS when another AuthPass copy registered the native messaging helper"
+  "chromeOtherCopy": "Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.",
+  "@chromeOtherCopy": {
+    "description": "Shown if another AuthPass copy registered the native messaging helper of a paired Chrome"
+  },
+  "chromeOtherCopyBlocked": "Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.",
+  "@chromeOtherCopyBlocked": {
+    "description": "Shown if another AuthPass copy registered the native messaging helper of a paired Chrome and only that copy can remove it"
+  },
+  "chromeHelperMissing": "Chrome can’t reach AuthPass any more. Choose Register helper to fix this.",
+  "@chromeHelperMissing": {
+    "description": "Shown if the native messaging helper of a paired Chrome is not registered"
+  },
+  "chromeExtensionOutdated": "Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.",
+  "@chromeExtensionOutdated": {
+    "description": "Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”"
+  },
+  "chromeUpdateExtension": "Update the extension",
+  "@chromeUpdateExtension": {
+    "description": "Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store"
   },
   "chromeLocked": "Chrome access locked",
   "@chromeLocked": {
@@ -241,7 +285,7 @@
   "@chromeEvery": {
     "description": "Device verification for a Chrome fill for every"
   },
-  "chromeRecent": "After 15 minutes",
+  "chromeRecent": "Every 15 minutes",
   "@chromeRecent": {
     "description": "Device verification for a Chrome fill for recent"
   },
@@ -288,21 +332,34 @@
       }
     }
   },
-  "chromeRecentHint": "Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.",
-  "@chromeRecentHint": {
-    "description": "Chrome autofill setup in AuthPass preferences for recent hint"
+  "chromeOpenPaired": "Open the database you paired from your last opened files. If it’s already open, save your changes.",
+  "@chromeOpenPaired": {
+    "description": "Shown instead of the unlock button while a database paired with Chrome is closed or has unsaved changes"
   },
-  "chromeFillBoth": "Fill username and password in Chrome?",
+  "chromeOpenPairedFor": "Chrome is waiting for a login for {origin}. You’ll continue here afterwards.",
+  "@chromeOpenPairedFor": {
+    "description": "Shown while a database paired with Chrome is closed and a website asks for a login",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeOpenDatabase": "Open database",
+  "@chromeOpenDatabase": {
+    "description": "Button that leads to the databases in AuthPass"
+  },
+  "chromeFillBoth": "Fill a login in Chrome",
   "@chromeFillBoth": {
-    "description": "Chrome account chooser after a site requests a login for fill both"
+    "description": "Title above the address of the website that asks for a username and password"
   },
-  "chromeFillUser": "Fill username in Chrome?",
+  "chromeFillUser": "Fill a username in Chrome",
   "@chromeFillUser": {
-    "description": "Chrome account chooser after a site requests a login for fill user"
+    "description": "Title above the address of the website that asks for a username"
   },
-  "chromeFillPassword": "Fill password in Chrome?",
+  "chromeFillPassword": "Fill a password in Chrome",
   "@chromeFillPassword": {
-    "description": "Chrome account chooser after a site requests a login for fill password"
+    "description": "Title above the address of the website that asks for a password"
   },
   "chromeConfirmRelated": "Use {username} saved for {site} here?",
   "@chromeConfirmRelated": {
@@ -364,13 +421,13 @@
       }
     }
   },
-  "chromeOtherSites": "Allow other HTTPS sites",
+  "chromeOtherSites": "Fill logins on websites",
   "@chromeOtherSites": {
     "description": "Saved site access for the paired Chrome profile"
   },
-  "chromeOtherSitesInfo": "On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to stop filling on websites. Disconnecting Chrome restores the default.",
+  "chromeOtherSitesInfo": "On by default. You check the website and choose each login in AuthPass. While this is off, Chrome can’t fill logins on websites. Disconnecting Chrome restores the default.",
   "@chromeOtherSitesInfo": {
-    "description": "Explains default access on other HTTPS sites and how to limit it"
+    "description": "Explains the switch that lets the paired Chrome profile ask for logins on websites"
   },
   "chromeRegistrationFailed": "Could not register the helper. Check the installation and remove any previous registration from its original app.",
   "@chromeRegistrationFailed": {
@@ -387,14 +444,6 @@
   "chromeRepairDetailsMac": "Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?",
   "@chromeRepairDetailsMac": {
     "description": "Ask before replacing the native messaging helper of another AuthPass copy on macOS"
-  },
-  "chromeWindowsHelper": "Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.",
-  "@chromeWindowsHelper": {
-    "description": "Windows native host registration instructions"
-  },
-  "chromeMacHelper": "Install the AuthPass extension in Chrome. Register the helper once, then pair your Chrome profile.",
-  "@chromeMacHelper": {
-    "description": "macOS native host registration instructions"
   },
   "chromeAutofill": "Chrome autofill",
   "@chromeAutofill": {

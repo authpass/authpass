@@ -79,7 +79,7 @@ Used to identify the document that asked for a login and to cancel the request i
 **Host permission justification** (optional `https://*/*`)
 
 ```text
-The extension has no site access when installed. It uses optional access only to show an AuthPass button in login fields, so the user can ask for a login from the form. After pairing, the extension asks once whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in fields. It sends nothing until the user clicks the button. The toolbar button works without this access.
+The extension has no site access when installed. It uses optional access only to show an AuthPass button in login fields, so the user can ask for a login from the form. After pairing, the extension asks whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in fields. It sends nothing until the user clicks the button. The toolbar button works without this access.
 ```
 
 **Remote code** — No, I am not using remote code.
@@ -124,14 +124,14 @@ with the exact build you tested if it is newer. Use build 2508 or later.
 Earlier builds block other HTTPS sites until a tester changes a setting.
 
 ```text
-The extension needs the AuthPass desktop app. No account is required.
+The extension needs the AuthPass desktop app. No account is required. This page shows every step with pictures: https://authpass.app/docs/chrome-extension-windows/
 
-You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable version of Google Chrome installed for all users, so that chrome.exe is in C:\Program Files\Google\Chrome\Application. AuthPass refuses other copies of Chrome, and the extension then shows "AuthPass unavailable".
+You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable version of Google Chrome installed for all users, so that chrome.exe is in C:\Program Files\Google\Chrome\Application. AuthPass refuses other copies of Chrome, and the extension then shows "Can’t reach AuthPass".
 
 1. Install https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2508.exe. This beta installer is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
 2. In AuthPass, create a new password database. Add an entry with website https://web.authpass.app/autofill-test.html, user name sam@example.invalid and any made-up password. Save, and keep the database open.
-3. In AuthPass, open Preferences > Chrome autofill. Choose Register helper, then Pair Chrome.
-4. In Chrome, click the AuthPass button in the toolbar. Its page opens because Chrome is not paired yet. Choose Compare codes. If AuthPass shows the same code, select your database there, choose "Codes match · Pair" and confirm with Windows Hello. The extension then asks whether to show AuthPass in login fields. Choose Not now to try the toolbar first.
+3. In AuthPass, open Preferences > Chrome autofill. Choose Pair Chrome. AuthPass opens a help page in Chrome.
+4. In Chrome, click the AuthPass button in the toolbar. Its page opens because Chrome is not paired yet. Choose Compare codes. If AuthPass shows the same code, keep your database selected there, choose "Codes match · Pair" and confirm with Windows Hello. The extension then asks whether to show AuthPass in login fields. Choose Not now to try the toolbar first.
 5. Open https://web.authpass.app/autofill-test.html and click the AuthPass button in the Chrome toolbar. AuthPass comes to the front and shows https://web.authpass.app. Choose the login.
 6. Both fields are filled and the form is not submitted. Choose Clear fields.
 7. Optional: in the extension options, turn on "On all websites" under "Show AuthPass in login fields" and approve Chrome's prompt. Reload the page and click into the empty username field to see the button.
@@ -148,6 +148,10 @@ Watch or, on a Mac with neither, the Mac password.
 - Keep the item in draft until both platforms pass with real device
   authentication. Test a fresh installation, pairing, Chrome and app
   restarts, disconnection and removal with the actual distribution builds.
+- Publish the [Windows guide](https://authpass.app/docs/chrome-extension-windows/)
+  that the test instructions link to. Its pictures must match the build that
+  reviewers install. Once the extension is listed, remove the note there that
+  the store doesn't have it yet.
 - Turn on 2-Step Verification for the publisher's Google account.
 - Check that the [live test page](https://web.authpass.app/autofill-test.html)
   matches the [reviewed form](../../../../authpass/web/autofill-test.html).

@@ -136,12 +136,6 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
-  /// Chrome autofill setup in AuthPass preferences for setup title
-  ///
-  /// In en, this message translates to:
-  /// **'Chrome setup'**
-  String get chromeSetupTitle;
-
   /// Chrome autofill setup in AuthPass preferences for register
   ///
   /// In en, this message translates to:
@@ -154,10 +148,10 @@ abstract class AppLocalizations {
   /// **'Remove registration'**
   String get chromeRemove;
 
-  /// Chrome autofill setup in AuthPass preferences for installed
+  /// Shown after repairing the connection of an already paired Chrome
   ///
   /// In en, this message translates to:
-  /// **'Helper registered. Open the AuthPass extension in Chrome.'**
+  /// **'Helper registered. You can use AuthPass in Chrome again.'**
   String get chromeInstalled;
 
   /// Chrome autofill setup in AuthPass preferences for removed
@@ -232,17 +226,47 @@ abstract class AppLocalizations {
   /// **'Connect a Chrome profile'**
   String get chromeConnect;
 
-  /// Chrome autofill setup in AuthPass preferences for choose
+  /// Below the title “Connect a Chrome profile”
   ///
   /// In en, this message translates to:
-  /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Start with test logins in this beta.'**
-  String get chromeChoose;
+  /// **'Start with test logins in this beta.'**
+  String get chromeStartTest;
 
-  /// Explains the one-time helper registration before pairing Chrome
+  /// Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”
   ///
   /// In en, this message translates to:
-  /// **'Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.'**
-  String get chromeRegisterFirst;
+  /// **'Add the AuthPass extension to Chrome'**
+  String get chromeAddExtension;
+
+  /// Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome opens the AuthPass page, which leads you through it.'**
+  String get chromeAddExtensionInfo;
+
+  /// Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Chrome with AuthPass'**
+  String get chromePairStep;
+
+  /// Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Both show the same code. Compare it, then choose the databases Chrome may use.'**
+  String get chromePairStepInfo;
+
+  /// Note below the two steps to connect Chrome. After each start of AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass asks you to unlock Chrome access after each start.'**
+  String get chromeAfterStart;
+
+  /// Link that opens the setup page for the AuthPass extension in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Get the extension'**
+  String get chromeGetExtension;
 
   /// Chrome autofill setup in AuthPass preferences for hello unavailable
   ///
@@ -267,6 +291,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pair Chrome'**
   String get chromePair;
+
+  /// Shown after nobody finished pairing Chrome within the time limit
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing took too long. Choose Pair Chrome to try again.'**
+  String get chromePairingExpired;
 
   /// Chrome autofill setup in AuthPass preferences for paired
   ///
@@ -316,6 +346,12 @@ abstract class AppLocalizations {
   /// **'Choose the databases this profile may use.'**
   String get chromeSelectDatabases;
 
+  /// Shown while the button to confirm the pairing is disabled because no database is selected
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one database.'**
+  String get chromeSelectOne;
+
   /// Chrome autofill setup in AuthPass preferences for codes match
   ///
   /// In en, this message translates to:
@@ -340,6 +376,12 @@ abstract class AppLocalizations {
   /// **'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.'**
   String get chromeCompareFind;
 
+  /// Shown on Windows if Chrome could not be started to continue the pairing
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t open Chrome. It needs Google Chrome installed for all users, in C:\\Program Files.'**
+  String get chromeNotFoundWindows;
+
   /// Title of the dialog shown before the macOS folder picker opens
   ///
   /// In en, this message translates to:
@@ -352,11 +394,35 @@ abstract class AppLocalizations {
   /// **'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.'**
   String get chromeFolderDetails;
 
-  /// Shown on macOS when another AuthPass copy registered the native messaging helper
+  /// Shown if another AuthPass copy registered the native messaging helper of a paired Chrome
   ///
   /// In en, this message translates to:
   /// **'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.'**
-  String get chromeMacOther;
+  String get chromeOtherCopy;
+
+  /// Shown if another AuthPass copy registered the native messaging helper of a paired Chrome and only that copy can remove it
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.'**
+  String get chromeOtherCopyBlocked;
+
+  /// Shown if the native messaging helper of a paired Chrome is not registered
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.'**
+  String get chromeHelperMissing;
+
+  /// Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”
+  ///
+  /// In en, this message translates to:
+  /// **'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.'**
+  String get chromeExtensionOutdated;
+
+  /// Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store
+  ///
+  /// In en, this message translates to:
+  /// **'Update the extension'**
+  String get chromeUpdateExtension;
 
   /// Chrome autofill setup in AuthPass preferences for locked
   ///
@@ -493,7 +559,7 @@ abstract class AppLocalizations {
   /// Device verification for a Chrome fill for recent
   ///
   /// In en, this message translates to:
-  /// **'After 15 minutes'**
+  /// **'Every 15 minutes'**
   String get chromeRecent;
 
   /// Device verification for a Chrome fill for never
@@ -538,28 +604,40 @@ abstract class AppLocalizations {
   /// **'Unlock to choose a login for {origin}'**
   String chromeUnlockFor(String origin);
 
-  /// Chrome autofill setup in AuthPass preferences for recent hint
+  /// Shown instead of the unlock button while a database paired with Chrome is closed or has unsaved changes
   ///
   /// In en, this message translates to:
-  /// **'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.'**
-  String get chromeRecentHint;
+  /// **'Open the database you paired from your last opened files. If it’s already open, save your changes.'**
+  String get chromeOpenPaired;
 
-  /// Chrome account chooser after a site requests a login for fill both
+  /// Shown while a database paired with Chrome is closed and a website asks for a login
   ///
   /// In en, this message translates to:
-  /// **'Fill username and password in Chrome?'**
+  /// **'Chrome is waiting for a login for {origin}. You’ll continue here afterwards.'**
+  String chromeOpenPairedFor(String origin);
+
+  /// Button that leads to the databases in AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Open database'**
+  String get chromeOpenDatabase;
+
+  /// Title above the address of the website that asks for a username and password
+  ///
+  /// In en, this message translates to:
+  /// **'Fill a login in Chrome'**
   String get chromeFillBoth;
 
-  /// Chrome account chooser after a site requests a login for fill user
+  /// Title above the address of the website that asks for a username
   ///
   /// In en, this message translates to:
-  /// **'Fill username in Chrome?'**
+  /// **'Fill a username in Chrome'**
   String get chromeFillUser;
 
-  /// Chrome account chooser after a site requests a login for fill password
+  /// Title above the address of the website that asks for a password
   ///
   /// In en, this message translates to:
-  /// **'Fill password in Chrome?'**
+  /// **'Fill a password in Chrome'**
   String get chromeFillPassword;
 
   /// Chrome account chooser after a site requests a login for confirm related
@@ -601,13 +679,13 @@ abstract class AppLocalizations {
   /// Saved site access for the paired Chrome profile
   ///
   /// In en, this message translates to:
-  /// **'Allow other HTTPS sites'**
+  /// **'Fill logins on websites'**
   String get chromeOtherSites;
 
-  /// Explains default access on other HTTPS sites and how to limit it
+  /// Explains the switch that lets the paired Chrome profile ask for logins on websites
   ///
   /// In en, this message translates to:
-  /// **'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to stop filling on websites. Disconnecting Chrome restores the default.'**
+  /// **'On by default. You check the website and choose each login in AuthPass. While this is off, Chrome can’t fill logins on websites. Disconnecting Chrome restores the default.'**
   String get chromeOtherSitesInfo;
 
   /// Error when updating the local Chrome native host
@@ -633,18 +711,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?'**
   String get chromeRepairDetailsMac;
-
-  /// Windows native host registration instructions
-  ///
-  /// In en, this message translates to:
-  /// **'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.'**
-  String get chromeWindowsHelper;
-
-  /// macOS native host registration instructions
-  ///
-  /// In en, this message translates to:
-  /// **'Install the AuthPass extension in Chrome. Register the helper once, then pair your Chrome profile.'**
-  String get chromeMacHelper;
 
   /// Desktop preference that opens Chrome autofill settings
   ///

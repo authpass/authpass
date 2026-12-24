@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -10,18 +11,20 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
 import 'frame.dart';
 import 'group.dart';
+import 'look.dart';
 import 'open_files.dart';
 import 'pairing.dart';
+import 'panel.dart';
 import 'presence.dart';
 import 'request_screen.dart';
 import 'sample_files.dart';
 import 'settings.dart';
-import 'setup.dart';
 import 'smoke.dart';
 import 'windows/main.dart' as windows;
 
@@ -61,6 +64,7 @@ Future<void> _serve(
   Future<Stream<DemoConnection>> Function() bind, {
   required OpenFiles files,
   required PreviewVisibility visible,
+  required SimpleJsonPersistenceWithDefault<AppData> preferences,
   required void Function(Demo, Widget) attach,
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
@@ -92,46 +96,11 @@ Future<void> _serve(
   } else {
     await demo.restore();
   }
-  final panel = MaterialApp(
-    debugShowCheckedModeBanner: false,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    theme: ThemeData(
-      colorSchemeSeed: AuthPassTheme.primaryColor,
-      useMaterial3: true,
-    ),
-    home: ListenableBuilder(
-      listenable: demo,
-      builder: (context, _) {
-        final loc = AppLocalizations.of(context);
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              smoke
-                  ? 'AuthPass  ·  Simulated authentication' // NON-NLS
-                  : loc.chromeAutofill,
-            ),
-            actions: [
-              if (demo.profile?.scope.isNotEmpty ?? false) ...[
-                if (!demo.locked) ...[
-                  TextButton(
-                    key: smokeKey('lock'), // NON-NLS
-                    onPressed: demo.lock,
-                    child: Text(loc.chromeLock),
-                  ),
-                ],
-                TextButton(
-                  key: smokeKey('disconnect'), // NON-NLS
-                  onPressed: demo.forget,
-                  child: Text(loc.chromeDisconnect),
-                ),
-              ],
-            ],
-          ),
-          body: Setup(demo),
-        );
-      },
-    ),
+  final panel = ChromePanel(
+    demo,
+    visible,
+    appData: preferences.cachedValue,
+    appDataChanged: preferences.onValueChanged,
   );
   attach(demo, panel);
 
@@ -165,6 +134,7 @@ Future<void> handle(
   final generation = demo.generation;
   var reserved = false;
   var pairing = false;
+  var paired = false;
   var delivered = false;
   var waiting = false;
   var asked = false;
@@ -277,6 +247,10 @@ Future<void> handle(
     final Map<String, Object> reply;
     if (step == 'pair') {
       pairing = true;
+      if (_headed) {
+        // Somebody just clicked in Chrome. That is where to return to.
+        await demoChannel.invokeMethod<void>('requested');
+      }
       final challenge = await demo.confirm(profile);
       if (challenge == null) {
         return;
@@ -287,6 +261,7 @@ Future<void> handle(
       if (!await demo.activate(profile)) {
         return;
       }
+      paired = true;
       reply = {'paired': true};
     } else if (step == 'status') {
       reply = {'paired': true, 'locked': demo.locked};
@@ -299,7 +274,8 @@ Future<void> handle(
         if (_headed) {
           await demoChannel.invokeMethod<void>('activate');
         }
-        if (!await unlocked.timeout(const Duration(seconds: 90)) ||
+        // Leave time to open a paired database first.
+        if (!await unlocked.timeout(const Duration(minutes: 5)) ||
             closed ||
             demo.profile != profile ||
             generation != demo.generation ||
@@ -372,6 +348,10 @@ Future<void> handle(
     }
     await socket.send(Frame.encode({'sealed': sealed}));
     delivered = true;
+    if (paired && _headed && visible.value) {
+      // Chrome has one more question.
+      await demoChannel.invokeMethod<void>('dismiss');
+    }
     if (active case Request(remember: true, :final elsewhere?)) {
       remember = elsewhere;
     }

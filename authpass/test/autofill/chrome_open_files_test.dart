@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:authpass/bloc/app_data.dart';
@@ -7,13 +9,12 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/main.dart' show ChromeWorkspace;
 import 'package:authpass/browser/open_files.dart';
 import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/panel.dart';
 import 'package:authpass/browser/pictures.dart';
 import 'package:authpass/browser/presence.dart';
 import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/browser/settings.dart';
-import 'package:authpass/browser/setup.dart';
-import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 // Match the enclosing PreferencesScreen's Material and theme.
 // ignore: deprecated_member_use
@@ -22,10 +23,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart' as ui;
+import 'package:rxdart/rxdart.dart';
 
 class _Bloc extends Fake implements KdbxBloc {
+  final _files = BehaviorSubject.seeded(OpenedKdbxFiles({}));
+
   @override
-  OpenedKdbxFiles openedFiles = OpenedKdbxFiles({});
+  OpenedKdbxFiles get openedFiles => _files.value;
+  set openedFiles(OpenedKdbxFiles files) => _files.add(files);
+
+  @override
+  ValueStream<OpenedKdbxFiles> get openedFilesChanged => _files.stream;
 
   Future<void> publish(
     KdbxFile file, {
@@ -51,6 +59,9 @@ class _Bloc extends Fake implements KdbxBloc {
     });
   }
 }
+
+OpenedKdbxFiles together(OpenedKdbxFiles a, OpenedKdbxFiles b) =>
+    OpenedKdbxFiles(Map.fromEntries([...a.entries, ...b.entries]));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -103,8 +114,9 @@ void main() {
     await bloc.publish(original, uuid: 'other');
     expect(await files.open(grant), isNull);
     await bloc.publish(sample());
-    expect(grant.label, startsWith('Same name · sample.kdbx · '));
-    expect(files.available.single.label, isNot(grant.label));
+    expect(grant.label, 'Same name · sample.kdbx');
+    expect(files.available.single.label, grant.label);
+    expect(files.available.single, isNot(grant));
     expect(await files.open(grant), isNull);
     await bloc.publish(original, enabled: false);
     expect(files.available, isEmpty);
@@ -113,6 +125,18 @@ void main() {
     original.body.rootGroup.name.set('changed');
     expect(files.current({grant: original}), isFalse);
     expect(files.available, isEmpty);
+  });
+
+  test('only databases with the same name show an identifier', () async {
+    final bloc = _Bloc();
+    final files = OpenFiles(bloc);
+    await bloc.publish(sample());
+    final first = bloc.openedFiles;
+    await bloc.publish(sample(), uuid: 'other');
+    bloc.openedFiles = together(first, bloc.openedFiles);
+    final labels = files.available.map((db) => db.label).toSet();
+    expect(labels, hasLength(2));
+    expect(labels, everyElement(startsWith('Same name · sample.kdbx · ')));
   });
 
   test(
@@ -160,15 +184,23 @@ void main() {
       expect(demo.locked, isTrue);
       expect(demo.available, isEmpty);
       final waiting = demo.requestUnlock();
+      // Another database does not help, but it does not hurt either.
+      await bloc.publish(sample(), uuid: 'other');
+      demo.filesChanged();
+      bloc.openedFiles = empty;
+      demo.filesChanged();
+      expect(demo.requestedUnlock, isTrue);
+      expect(demo.ready, isFalse);
       bloc.openedFiles = opened;
-      demo.filesChanged(onlyAdded: OpenFiles.onlyAdded(empty, opened));
+      demo.filesChanged();
+      expect(demo.ready, isTrue);
       expect(demo.requestedUnlock, isTrue);
       expect(await demo.unlock(), isTrue);
       expect(await waiting, isTrue);
       demo.lock();
       final cancelled = demo.requestUnlock();
       bloc.openedFiles = empty;
-      demo.filesChanged(onlyAdded: OpenFiles.onlyAdded(opened, empty));
+      demo.filesChanged();
       expect(await cancelled, isFalse);
       bloc.openedFiles = opened;
       expect(await files.open(grant), same(file));
@@ -182,6 +214,10 @@ void main() {
       expect(demo.locked, isTrue);
       expect(await demo.unlock(), isFalse);
       expect(demo.profile!.scope, {grant});
+      expect(demo.fileError, isTrue);
+      bloc.openedFiles = opened;
+      demo.filesChanged();
+      expect(demo.fileError, isFalse);
     },
   );
 
@@ -202,57 +238,283 @@ void main() {
     await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
     expect(find.text('Browser settings'), findsOneWidget);
-    await tester.tap(find.text('Back to AuthPass'));
+    expect(find.byType(TextButton), findsNothing);
+    // The panel has its own way back.
+    visible.value = false;
     await tester.pumpAndSettle();
     expect(find.byType(ListTile), findsOneWidget);
     expect(find.byType(TextButton), findsNothing);
   });
 
-  testWidgets('A missing helper needs explicit confirmation before repair', (
-    tester,
-  ) async {
-    final demo = Demo(
-      'run',
-      'https://login.example.com',
-      OpenFiles(_Bloc()),
-      configured: false,
-    );
-    addTearDown(demo.dispose);
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final calls = <String>[];
-    messenger.setMockMethodCallHandler(demoChannel, (call) async {
-      calls.add(call.method);
-      return switch (call.method) {
-        'hostStatus' => 'installed',
-        'registerHost' => 'stale',
-        'repairHost' => 'installed',
-        _ => fail('Unexpected method'),
-      };
+  PreviewVisibility shown() {
+    final visible = PreviewVisibility(true);
+    addTearDown(visible.dispose);
+    return visible;
+  }
+
+  group('A paired Chrome', () {
+    Future<(Demo, _Bloc, List<String>)> restore(
+      WidgetTester tester,
+      Map<String, String> replies, {
+      PreviewVisibility? visible,
+      Stream<AppData>? preferences,
+    }) async {
+      final bloc = _Bloc();
+      await tester.runAsync(() => bloc.publish(sample()));
+      final files = OpenFiles(bloc);
+      final grant = files.available.single;
+      final calls = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(demoChannel, (call) async {
+        if (call.method == 'restore') {
+          return {
+            'scope': grant.name,
+            'app': 'paired',
+            'frequency': 'recent',
+            'files': files.identity({grant}),
+            'configured': 'true',
+          };
+        }
+        if (call.method == 'verify') {
+          return true;
+        }
+        calls.add(call.method);
+        if (call.method == 'forget') {
+          return true;
+        }
+        return replies[call.method] ?? fail('Unexpected ${call.method}');
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
+      final demo = Demo(
+        'run',
+        'https://login.example.com',
+        files,
+        configured: true,
+      );
+      addTearDown(demo.dispose);
+      await demo.restore();
+      await tester.pumpWidget(
+        ChromePanel(demo, visible ?? shown(), appDataChanged: preferences),
+      );
+      await tester.pumpAndSettle();
+      return (demo, bloc, calls);
+    }
+
+    testWidgets('offers to register a missing helper after a confirmation', (
+      tester,
+    ) async {
+      final (_, _, calls) = await restore(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'stale',
+        'repairHost': 'installed',
+      });
+      final register = find.text('Register helper');
+      await tester.tap(register);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, ['hostStatus', 'registerHost']);
+      await tester.tap(register);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(ui.FilledButton, 'Repair registration'),
+      );
+      await tester.pumpAndSettle();
+      expect(calls, [
+        'hostStatus',
+        'registerHost',
+        'registerHost',
+        'repairHost',
+      ]);
+      expect(find.textContaining('Helper registered.'), findsOneWidget);
+      expect(register, findsNothing);
     });
-    addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
-    await tester.pumpWidget(
-      ui.MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: ui.Scaffold(body: Setup(demo)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final register = find.text('Register helper');
-    await tester.tap(register);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(calls, ['hostStatus', 'registerHost']);
-    await tester.tap(register);
-    await tester.pumpAndSettle();
-    expect(calls, ['hostStatus', 'registerHost', 'registerHost']);
-    await tester.tap(
-      find.widgetWithText(ui.FilledButton, 'Repair registration'),
-    );
-    await tester.pumpAndSettle();
-    expect(calls, ['hostStatus', 'registerHost', 'registerHost', 'repairHost']);
-    expect(find.textContaining('Helper registered.'), findsOneWidget);
+
+    testWidgets('leads to a closed database and continues once it is open', (
+      tester,
+    ) async {
+      final visible = PreviewVisibility(false);
+      addTearDown(visible.dispose);
+      final (demo, bloc, _) = await restore(tester, {
+        'hostStatus': 'installed',
+      }, visible: visible);
+      expect(find.text('Register helper'), findsNothing);
+      expect(find.text('Unlock'), findsOneWidget);
+      final files = bloc.openedFiles;
+      bloc.openedFiles = OpenedKdbxFiles({});
+      showRequests(demo, GlobalKey<NavigatorState>(), visible);
+      final waiting = demo.requestUnlock('https://shop.example');
+      await tester.pumpAndSettle();
+      expect(visible.value, isTrue);
+      expect(find.text('Unlock'), findsNothing);
+      expect(find.textContaining('https://shop.example'), findsOneWidget);
+      await tester.tap(find.text('Open database'));
+      expect(visible.value, isFalse);
+      bloc.openedFiles = files;
+      demo.filesChanged();
+      await tester.pumpAndSettle();
+      expect(visible.value, isTrue);
+      expect(find.text('Unlock'), findsOneWidget);
+      demo.lock();
+      expect(await waiting, isFalse);
+    });
+
+    testWidgets('continues once unsaved changes are saved', (tester) async {
+      final (demo, bloc, _) = await restore(tester, {
+        'hostStatus': 'installed',
+      });
+      OpenFiles(bloc).watch(
+        onFiles: demo.filesChanged,
+        onContents: demo.contentsChanged,
+      );
+      final file = bloc.openedFiles.values.single.kdbxFile;
+      file.body.rootGroup.name.set('Edited');
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock'), findsNothing);
+      final visible = PreviewVisibility(false);
+      addTearDown(visible.dispose);
+      showRequests(demo, GlobalKey<NavigatorState>(), visible);
+      final waiting = demo.requestUnlock('https://shop.example');
+      visible.value = false;
+      await tester.runAsync(
+        () => file.saveTo((bytes) async {
+          // Like KdbxBloc, which announces the save while it still runs.
+          bloc.openedFiles = together(bloc.openedFiles, OpenedKdbxFiles({}));
+          await Future<void>.delayed(Duration.zero);
+          expect(demo.ready, isFalse);
+          return bytes;
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(demo.requestedUnlock, isTrue);
+      expect(visible.value, isTrue);
+      expect(find.text('Unlock'), findsOneWidget);
+      // Editing again keeps the request, too.
+      file.body.rootGroup.name.set('Edited again');
+      await tester.pumpAndSettle();
+      expect(demo.requestedUnlock, isTrue);
+      expect(find.text('Unlock'), findsNothing);
+      demo.lock();
+      expect(await waiting, isFalse);
+    });
+
+    testWidgets('looks at the registration again when the settings open', (
+      tester,
+    ) async {
+      final visible = PreviewVisibility(false);
+      addTearDown(visible.dispose);
+      final replies = {'hostStatus': 'installed'};
+      final (_, _, calls) = await restore(tester, replies, visible: visible);
+      replies['hostStatus'] = 'stale';
+      visible.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Register helper'), findsOneWidget);
+      visible.value = false;
+      await tester.pumpAndSettle();
+      expect(calls, ['hostStatus', 'hostStatus']);
+      // Registering would be refused.
+      replies['hostStatus'] = 'blocked';
+      visible.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Register helper'), findsNothing);
+      expect(find.textContaining('Remove registration'), findsOneWidget);
+    });
+
+    ui.ThemeData theme(WidgetTester tester) =>
+        ui.Theme.of(tester.element(find.text('Chrome autofill')));
+
+    testWidgets('follows the preferences of AuthPass', (tester) async {
+      final preferences = StreamController<AppData>();
+      addTearDown(preferences.close);
+      await restore(tester, {
+        'hostStatus': 'installed',
+      }, preferences: preferences.stream);
+      expect(theme(tester).brightness, Brightness.light);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pumpAndSettle();
+      expect(theme(tester).brightness, Brightness.dark);
+      preferences.add(
+        AppData(
+          (b) => b
+            ..theme = AppDataTheme.light
+            ..themeFontSizeFactor = 1.5
+            ..themeVisualDensity = -2
+            ..localeOverride = 'de',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(theme(tester).brightness, Brightness.light);
+      expect(theme(tester).visualDensity.vertical, -2);
+      final page = tester.element(find.byType(ui.Scaffold));
+      expect(MediaQuery.textScalerOf(page).scale(10), 15);
+      expect(Localizations.localeOf(page), const Locale('de'));
+    });
+
+    testWidgets('closes with the arrow and can be disconnected while locked', (
+      tester,
+    ) async {
+      final visible = shown();
+      final (demo, _, calls) = await restore(tester, {
+        'hostStatus': 'installed',
+      }, visible: visible);
+      await tester.tap(find.byTooltip('Back to AuthPass'));
+      expect(visible.value, isFalse);
+      // Also while locked.
+      expect(demo.locked, isTrue);
+      await tester.tap(find.text('Disconnect Chrome'));
+      expect(calls, contains('forget'));
+    });
+
+    testWidgets('says that an extension installed by hand is outdated', (
+      tester,
+    ) async {
+      final (demo, _, _) = await restore(tester, {'hostStatus': 'installed'});
+      final update = find.text('Update the extension');
+      Future<void> request(String version) async {
+        final step = await demo.profile!.authorize(
+          jsonEncode({
+            'run': demo.run,
+            'app': 'paired',
+            'origin': demo.origin,
+            'step': 'status',
+            'nonce': version.padLeft(36, '0'),
+            'manual': version,
+          }),
+          'valid',
+        );
+        expect(step, 'status');
+        demo.contentsChanged();
+        await tester.pumpAndSettle();
+      }
+
+      expect(update, findsNothing);
+      await request('0.4.0');
+      expect(update, findsOneWidget);
+      // Chrome access stays usable.
+      expect(find.text('Disconnect Chrome'), findsOneWidget);
+      await request(extensionVersion);
+      expect(update, findsNothing);
+    });
+
+    testWidgets('fits a narrow window with large text', (tester) async {
+      tester.view.physicalSize = const Size(360, 500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final preferences = StreamController<AppData>();
+      addTearDown(preferences.close);
+      final (demo, _, _) = await restore(tester, {
+        'hostStatus': 'missing',
+      }, preferences: preferences.stream);
+      preferences.add(AppData((b) => b.themeFontSizeFactor = 2));
+      unawaited(demo.requestUnlock('https://a-long-website-name.example.com'));
+      // An overflow fails the test.
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Disconnect Chrome'));
+      demo.lock();
+      await tester.pumpAndSettle();
+    });
   });
 
   group('Pair Chrome', () {
@@ -260,10 +522,15 @@ void main() {
     // panel, which happens at launch, may only ever read the status.
     Future<(Demo, List<String>)> open(
       WidgetTester tester,
-      Map<String, String> replies,
-    ) async {
+      Map<String, String> replies, {
+      int databases = 1,
+    }) async {
       final bloc = _Bloc();
-      await tester.runAsync(() => bloc.publish(sample()));
+      for (var i = 0; i < databases; i++) {
+        final before = bloc.openedFiles;
+        await tester.runAsync(() => bloc.publish(sample(), uuid: '$i'));
+        bloc.openedFiles = together(before, bloc.openedFiles);
+      }
       final demo = Demo(
         'run',
         'https://login.example.com',
@@ -275,8 +542,11 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(demoChannel, (call) async {
         calls.add(call.method);
-        if (call.method == 'openGuide') {
-          return null;
+        if (call.method == 'openGuide' || call.method == 'forget') {
+          return call.method == 'forget' ? replies['forget'] != 'failed' : null;
+        }
+        if (call.method == 'offer') {
+          return {'app': 'session', 'code': '5EF0EDDB'};
         }
         return replies[call.method] ?? fail('Unexpected ${call.method}');
       });
@@ -284,13 +554,12 @@ void main() {
       // Also cancels the pairing timeout.
       addTearDown(demo.dispose);
       await tester.pumpWidget(
-        ui.MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: ui.Scaffold(body: Setup(demo)),
-        ),
+        ChromePanel(demo, shown()),
       );
       await tester.pumpAndSettle();
       expect(calls, ['hostStatus']);
+      // Pairing takes care of that.
+      expect(find.text('Register helper'), findsNothing);
       expect(find.byType(ui.AlertDialog), findsNothing);
       return (demo, calls);
     }
@@ -303,7 +572,7 @@ void main() {
     testWidgets('starts at once with a registered helper', (tester) async {
       final (demo, calls) = await open(tester, {'hostStatus': 'installed'});
       await pair(tester);
-      expect(calls, ['hostStatus', 'hostStatus', 'openGuide']);
+      expect(calls.take(3), ['hostStatus', 'hostStatus', 'openGuide']);
       expect(demo.profile, isNotNull);
       expect(find.byType(ComparePicture), findsOneWidget);
       expect(find.textContaining('choose Options'), findsOneWidget);
@@ -314,10 +583,50 @@ void main() {
         'hostStatus': 'missing',
         'registerHost': 'installed',
       });
-      expect(find.textContaining('will first register'), findsOneWidget);
+      expect(find.text('Remove registration'), findsNothing);
       await pair(tester);
-      expect(calls, ['hostStatus', 'hostStatus', 'registerHost', 'openGuide']);
+      expect(calls.take(4), [
+        'hostStatus',
+        'hostStatus',
+        'registerHost',
+        'openGuide',
+      ]);
       expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('can remove the helper when the pairing is stuck', (
+      tester,
+    ) async {
+      final (demo, _) = await open(tester, {
+        'hostStatus': 'installed',
+        'forget': 'failed',
+        'removeHost': 'removed',
+      });
+      await pair(tester);
+      await tester.pump(const Duration(seconds: 91));
+      await tester.pumpAndSettle();
+      expect(demo.storageError, isTrue);
+      // There is no Pair Chrome to choose.
+      expect(find.textContaining('Pairing took too long.'), findsNothing);
+      await tester.tap(find.text('Remove registration'));
+      await tester.pumpAndSettle();
+      expect(find.text('Helper registration removed.'), findsOneWidget);
+    });
+
+    testWidgets('explains the folder window with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final (_, calls) = await open(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'folder',
+      });
+      await tester.ensureVisible(find.text('Pair Chrome'));
+      await pair(tester);
+      // An overflow fails the test.
+      expect(find.byType(FolderPicture), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, isNot(contains('chooseHost')));
     });
 
     testWidgets('explains the folder window before it opens', (tester) async {
@@ -335,7 +644,8 @@ void main() {
       await pair(tester);
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(calls.sublist(calls.length - 2), ['chooseHost', 'openGuide']);
+      // The screen reads the status again when it changes.
+      expect(calls, containsAllInOrder(['chooseHost', 'openGuide']));
       expect(demo.profile, isNotNull);
     });
 
@@ -355,8 +665,57 @@ void main() {
         find.widgetWithText(ui.FilledButton, 'Repair registration'),
       );
       await tester.pumpAndSettle();
-      expect(calls.sublist(calls.length - 2), ['repairHost', 'openGuide']);
+      expect(calls, containsAllInOrder(['repairHost', 'openGuide']));
       expect(demo.profile, isNotNull);
+    });
+
+    Future<void> compare(WidgetTester tester, Demo demo) async {
+      await pair(tester);
+      await demo.profile!.offer({
+        'run': 'run',
+        'signing': 'profile',
+        'box': 'recipient',
+      });
+      unawaited(demo.confirm(demo.profile!));
+      await tester.pumpAndSettle();
+      expect(find.text('5EF0 EDDB'), findsOneWidget);
+    }
+
+    VoidCallback? confirm(WidgetTester tester) => tester
+        .widget<ui.FilledButton>(
+          find.widgetWithText(ui.FilledButton, 'Codes match · Pair'),
+        )
+        .onPressed;
+
+    testWidgets('selects the only database', (tester) async {
+      final (demo, _) = await open(tester, {'hostStatus': 'installed'});
+      expect(find.text('Remove registration'), findsOneWidget);
+      await compare(tester, demo);
+      expect(confirm(tester), isNotNull);
+      await tester.tap(find.text('Same name · sample.kdbx'));
+      await tester.pumpAndSettle();
+      expect(confirm(tester), isNull);
+      expect(find.text('Choose at least one database.'), findsOneWidget);
+    });
+
+    testWidgets('leaves the choice between databases open', (tester) async {
+      final (demo, _) = await open(tester, {
+        'hostStatus': 'installed',
+      }, databases: 2);
+      await compare(tester, demo);
+      expect(confirm(tester), isNull);
+      expect(find.text('Choose at least one database.'), findsOneWidget);
+    });
+
+    testWidgets('says that nobody answered in time', (tester) async {
+      final (demo, _) = await open(tester, {'hostStatus': 'installed'});
+      await pair(tester);
+      await tester.pump(const Duration(seconds: 91));
+      await tester.pumpAndSettle();
+      expect(demo.profile, isNull);
+      expect(find.textContaining('Pairing took too long.'), findsOneWidget);
+      await pair(tester);
+      expect(find.textContaining('Pairing took too long.'), findsNothing);
     });
 
     testWidgets('stops when registration fails', (tester) async {
@@ -368,6 +727,47 @@ void main() {
       expect(find.textContaining('Could not register'), findsOneWidget);
       expect(demo.profile, isNull);
     });
+  });
+
+  testWidgets('F6 leads to the back arrow, but not behind a dialog', (
+    tester,
+  ) async {
+    final visible = shown();
+    final demo = Demo(
+      'run',
+      'https://login.example.com',
+      OpenFiles(_Bloc()),
+      configured: true,
+    );
+    addTearDown(demo.dispose);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(demoChannel, (_) async => 'installed');
+    addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
+    final panel = ValueNotifier<Widget?>(ChromePanel(demo, visible));
+    addTearDown(panel.dispose);
+    await tester.pumpWidget(
+      ChromeWorkspace(const MaterialApp(home: Text('Vault')), panel, visible),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      ui.showDialog<void>(
+        context: visible.backFocus.context!,
+        builder: (_) => const ui.AlertDialog(title: Text('Question')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+    await tester.pumpAndSettle();
+    expect(visible.backFocus.hasFocus, isFalse);
+    ui.Navigator.of(visible.backFocus.context!).pop();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+    await tester.pumpAndSettle();
+    expect(visible.backFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Vault'), findsOneWidget);
   });
 
   testWidgets('Keyboard switching works in both directions', (

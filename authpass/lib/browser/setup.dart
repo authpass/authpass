@@ -2,18 +2,29 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
+import 'package:authpass/utils/dialog_utils.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+import 'look.dart';
 import 'pairing.dart';
 import 'pictures.dart';
 import 'presence.dart';
 import 'smoke.dart';
 
 class Setup extends StatefulWidget {
-  Setup(this.demo) : super(key: ObjectKey(demo.profile));
+  Setup(this.demo, {required this.openDatabase, this.visible})
+    : super(key: ObjectKey(demo.profile));
 
   final Demo demo;
+
+  /// Leads to the databases in AuthPass.
+  final VoidCallback openDatabase;
+
+  /// Whether these settings are on screen. They stay built while hidden.
+  final ValueListenable<bool>? visible;
 
   @override
   State<Setup> createState() => _SetupState();
@@ -23,12 +34,31 @@ class _SetupState extends State<Setup> {
   final selected = <Database>{};
   Frequency frequency = Frequency.recent;
   String? installation;
+  bool installationFailed = false;
   String? hostStatus;
 
   @override
   void initState() {
     super.initState();
+    // With only one database there is nothing to choose.
+    if (widget.demo.available case [final only]) {
+      selected.add(only);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkHost());
+    widget.visible?.addListener(_shown);
+  }
+
+  @override
+  void dispose() {
+    widget.visible?.removeListener(_shown);
+    super.dispose();
+  }
+
+  // Another copy may have changed the registration since launch.
+  void _shown() {
+    if (widget.visible!.value) {
+      unawaited(_checkHost());
+    }
   }
 
   // The panel is built at launch, before anyone opens it. Only look here.
@@ -52,6 +82,7 @@ class _SetupState extends State<Setup> {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(loc.chromeFolderTitle),
           content: SizedBox(
             width: 360,
@@ -87,6 +118,7 @@ class _SetupState extends State<Setup> {
       final repair = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(loc.chromeRepair),
           content: Text(
             Platform.isWindows
@@ -116,6 +148,10 @@ class _SetupState extends State<Setup> {
         if (result == nonNls('installed') || result == nonNls('removed')) {
           hostStatus = remove ? nonNls('missing') : nonNls('installed');
         }
+        installationFailed = !const {
+          'installed', // NON-NLS
+          'removed', // NON-NLS
+        }.contains(result);
         installation = switch (result) {
           'installed' => loc.chromeInstalled, // NON-NLS
           'removed' => loc.chromeRemoved, // NON-NLS
@@ -139,17 +175,34 @@ class _SetupState extends State<Setup> {
         return;
       }
     }
-    if (mounted) {
+    if (await _openGuide() && mounted) {
       widget.demo.start();
-      try {
-        await demoChannel.invokeMethod<void>('openGuide'); // NON-NLS
-      } on Exception catch (_) {
-        // The waiting text also says how to get there by hand.
-      }
     }
   }
 
-  Widget settings(Profile profile) {
+  /// Opens the page in Chrome that continues there. Returns whether pairing
+  /// can go on.
+  Future<bool> _openGuide() async {
+    try {
+      await demoChannel.invokeMethod<void>('openGuide'); // NON-NLS
+    } on Exception catch (_) {
+      // The helper accepts the same Chrome only. Waiting would be in vain.
+      if (Platform.isWindows) {
+        if (mounted) {
+          setState(() {
+            installationFailed = true;
+            installation = AppLocalizations.of(context).chromeNotFoundWindows;
+          });
+        }
+        return false;
+      }
+      // The waiting text also says how to get there by hand.
+    }
+    return true;
+  }
+
+  /// When to ask before filling.
+  Widget _frequency(Profile profile) {
     final loc = AppLocalizations.of(context);
     final presence = profile.presence;
     final paired = profile.scope.isNotEmpty;
@@ -157,166 +210,290 @@ class _SetupState extends State<Setup> {
       listenable: presence,
       builder: (_, _) {
         final current = paired ? presence.frequency : frequency;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 12),
-            Text(
-              smoke
-                  ? 'Simulate authentication before filling in Chrome' // NON-NLS
-                  : Platform.isWindows
-                  ? loc.chromeAskWindows
-                  : loc.chromeAskMac,
-            ),
-            const SizedBox(height: 6),
-            SegmentedButton<Frequency>(
-              showSelectedIcon: false,
-              segments: [
-                for (final option in Frequency.values) ...[
-                  ButtonSegment(
-                    value: option,
-                    label: Text(option.label(loc), key: smokeKey(option.name)),
-                  ),
-                ],
-              ],
-              selected: {current},
-              onSelectionChanged:
-                  !presence.configured ||
-                      presence.checking ||
-                      widget.demo.saving
-                  ? null
-                  : (choice) {
-                      if (paired) {
-                        unawaited(widget.demo.changeFrequency(choice.single));
-                      } else {
-                        setState(() => frequency = choice.single);
-                      }
-                    },
-            ),
-            if (current == Frequency.never) ...[
-              Text(loc.chromeNeverWarning),
-            ] else ...[
+        return Padding(
+          padding: cardPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
               Text(
-                loc.chromeBetweenChecks,
+                smoke
+                    ? 'Simulate authentication before filling in Chrome' // NON-NLS
+                    : Platform.isWindows
+                    ? loc.chromeAskWindows
+                    : loc.chromeAskMac,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
+              SegmentedButton<Frequency>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final option in Frequency.values) ...[
+                    ButtonSegment(
+                      value: option,
+                      label: Text(
+                        option.label(loc),
+                        key: smokeKey(option.name),
+                      ),
+                    ),
+                  ],
+                ],
+                selected: {current},
+                onSelectionChanged:
+                    !presence.configured ||
+                        presence.checking ||
+                        widget.demo.saving
+                    ? null
+                    : (choice) {
+                        if (paired) {
+                          unawaited(widget.demo.changeFrequency(choice.single));
+                        } else {
+                          setState(() => frequency = choice.single);
+                        }
+                      },
+              ),
+              if (current == Frequency.never) ...[
+                Notice(
+                  loc.chromeNeverWarning,
+                  error: true,
+                  icon: Icons.warning_amber,
+                ),
+              ] else ...[
+                Hint(loc.chromeBetweenChecks),
+              ],
+              if (presence.failed && paired) ...[
+                Notice(loc.chromeFailed, error: true),
+              ],
             ],
-            if (presence.failed && paired) ...[
-              Text(loc.chromeFailed),
-            ],
-          ],
+          ),
         );
       },
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// What went wrong or changed, whatever the state is.
+  List<Widget> _notices(AppLocalizations loc) {
     final demo = widget.demo;
-    final loc = AppLocalizations.of(context);
     final profile = demo.profile;
-    final title = Theme.of(context).textTheme.headlineSmall;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(20),
+    final installing = !smoke && !demo.saving && !demo.requestedUnlock;
+    // Pairing registers the helper by itself. Offer it only to a paired
+    // Chrome that can't reach AuthPass any more.
+    final broken =
+        installing &&
+        profile != null &&
+        profile.scope.isNotEmpty &&
+        hostStatus != null &&
+        hostStatus != nonNls('installed');
+    return [
+      // A failed save can also end the session and close the chooser.
+      if (demo.saveFailed) ...[
+        Notice(loc.chromeSaveFailed, error: true),
+      ],
+      // Without the database, the state already says what to do.
+      if (demo.fileError && (profile == null || demo.ready)) ...[
+        Notice(loc.chromeReopen, error: true),
+      ],
+      if (demo.expired &&
+          profile == null &&
+          !demo.saving &&
+          !demo.storageError) ...[
+        Notice(loc.chromePairingExpired, error: true),
+      ],
+      if (profile?.outdated ?? false) ...[
+        Notice(loc.chromeExtensionOutdated),
+        PageActions(
           children: [
-            // A failed save can also end the session and close the chooser.
-            if (demo.saveFailed) ...[
-              Text(
-                loc.chromeSaveFailed,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+            OutlinedButton.icon(
+              onPressed: () => unawaited(
+                DialogUtils.openUrl(
+                  'https://authpass.app/docs/chrome-extension-manual/', // NON-NLS
+                ),
+              ),
+              icon: const Icon(Icons.open_in_new),
+              label: Text(loc.chromeUpdateExtension),
+            ),
+          ],
+        ),
+      ],
+      if (broken) ...[
+        Notice(
+          switch (hostStatus) {
+            'missing' => loc.chromeHelperMissing, // NON-NLS
+            'stale' => loc.chromeOtherCopy, // NON-NLS
+            _ => loc.chromeOtherCopyBlocked,
+          },
+          error: true,
+        ),
+        // Registering never replaces a blocked one.
+        if (hostStatus != nonNls('blocked')) ...[
+          PageActions(
+            children: [
+              OutlinedButton(
+                onPressed: () => register(remove: false),
+                child: Text(loc.chromeRegister),
               ),
             ],
-            if (demo.fileError) ...[
-              Text(
-                loc.chromeReopen,
-              ),
-            ],
-            if (demo.storageError) ...[
-              Text(loc.chromePairingUnavailable, style: title),
-              Text(
-                Platform.isWindows
-                    ? loc.chromeResetWindows
-                    : loc.chromeResetMac,
-              ),
-              FilledButton(
-                key: smokeKey('reset'), // NON-NLS
-                onPressed: demo.saving ? null : demo.forget,
-                child: Text(loc.chromeReset),
-              ),
-            ] else if (profile == null && demo.saving) ...[
-              Text(loc.chromeDisconnecting),
-            ] else if (profile == null) ...[
-              Text(loc.chromeConnect, style: title),
-              Text(
-                loc.chromeChoose,
-              ),
-              if (!demo.configured) ...[
-                Text(
-                  Platform.isWindows
+          ),
+        ],
+      ],
+      if (installing) ...[
+        if (installation case final message?) ...[
+          Notice(message, error: installationFailed),
+        ],
+      ],
+    ];
+  }
+
+  List<Widget> _connect(AppLocalizations loc) {
+    final demo = widget.demo;
+    return [
+      StateHeader(
+        Icons.extension_outlined,
+        loc.chromeConnect,
+        details: loc.chromeStartTest,
+      ),
+      SettingsCard(
+        children: [
+          _Step(
+            1,
+            title: loc.chromeAddExtension,
+            details: loc.chromeAddExtensionInfo,
+            action: OutlinedButton.icon(
+              onPressed: () => unawaited(_openGuide()),
+              icon: const Icon(Icons.open_in_new),
+              label: Text(loc.chromeGetExtension),
+            ),
+          ),
+          _Step(
+            2,
+            title: loc.chromePairStep,
+            details: loc.chromePairStepInfo,
+            problem: !demo.configured
+                ? Platform.isWindows
                       ? loc.chromeHelloUnavailable
-                      : loc.chromeTouchUnavailable,
-                ),
-              ] else if (demo.available.isEmpty) ...[
-                Text(loc.chromeOpenFirst),
-              ],
-              // Windows registers without asking for a folder.
-              if (!Platform.isWindows && hostStatus == nonNls('missing')) ...[
-                const SizedBox(height: 12),
-                Text(loc.chromeRegisterFirst),
-              ],
-              const SizedBox(height: 20),
-              FilledButton(
-                key: smokeKey('start'), // NON-NLS
-                onPressed: demo.available.isEmpty || !demo.configured
-                    ? null
-                    : () => unawaited(_pair()),
-                child: Text(loc.chromePair),
+                      : loc.chromeTouchUnavailable
+                : demo.available.isEmpty
+                ? loc.chromeOpenFirst
+                : null,
+            action: FilledButton(
+              key: smokeKey('start'), // NON-NLS
+              onPressed: demo.available.isEmpty || !demo.configured
+                  ? null
+                  : () => unawaited(_pair()),
+              child: Text(loc.chromePair),
+            ),
+          ),
+        ],
+      ),
+      Hint(loc.chromeAfterStart),
+      ..._unregister(loc),
+    ];
+  }
+
+  List<Widget> _unregister(AppLocalizations loc) => [
+    if (!smoke && !widget.demo.saving && hostStatus == nonNls('installed')) ...[
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          onPressed: () => register(remove: true),
+          child: Text(loc.chromeRemove),
+        ),
+      ),
+    ],
+  ];
+
+  List<Widget> _paired(AppLocalizations loc, Profile profile) {
+    final demo = widget.demo;
+    final theme = Theme.of(context);
+    return [
+      StateHeader(
+        Icons.check,
+        loc.chromePaired,
+        details: loc.chromeAllowed(
+          profile.scope.map(demo.label).join(', '), // NON-NLS
+        ),
+        action: OutlinedButton.icon(
+          key: smokeKey('lock'), // NON-NLS
+          onPressed: demo.lock,
+          icon: const Icon(Icons.lock_outline),
+          label: Text(loc.chromeLock),
+        ),
+      ),
+      Text(loc.chromeField),
+      SettingsCard(
+        children: [
+          if (!smoke) ...[
+            SwitchListTile(
+              contentPadding: cardPadding,
+              title: Text(
+                loc.chromeOtherSites,
+                style: theme.textTheme.titleMedium,
               ),
-            ] else if (profile.scope.isNotEmpty && demo.locked) ...[
-              _Unlock(demo, profile, key: ValueKey(demo.generation)),
-            ] else if (profile.scope.isNotEmpty) ...[
-              Text(loc.chromePaired, style: title),
-              Text(
-                loc.chromeAllowed(
-                  profile.scope.map(demo.label).join(', '), // NON-NLS
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(loc.chromeField),
-              Text(loc.chromeChangeScope),
-              if (!smoke) ...[
-                SwitchListTile(
-                  title: Text(loc.chromeOtherSites),
-                  subtitle: Text(loc.chromeOtherSitesInfo),
-                  value: demo.otherSites,
-                  onChanged: demo.saving || demo.busy
-                      ? null
-                      : (value) => unawaited(demo.changeOtherSites(value)),
-                ),
-              ],
-              settings(profile),
-            ] else ...[
-              if (profile.awaitingStorage) ...[
-                Text(loc.chromeWaitingForStorage, style: title),
-                Text(loc.chromeStorageHint),
-              ] else if (profile.confirmed) ...[
-                Text(loc.chromeConfirmPairing, style: title),
-              ] else if (profile.comparing) ...[
-                Text(loc.chromeCompare, style: title),
+              subtitle: Hint(loc.chromeOtherSitesInfo),
+              value: demo.otherSites,
+              onChanged: demo.saving || demo.busy
+                  ? null
+                  : (value) => unawaited(demo.changeOtherSites(value)),
+            ),
+          ],
+          _frequency(profile),
+          _Disconnect(demo),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _compare(AppLocalizations loc, Profile profile) {
+    final demo = widget.demo;
+    final theme = Theme.of(context);
+    return [
+      Text(loc.chromeCompare, style: theme.textTheme.headlineSmall),
+      Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          // The page in Chrome shows it in the same groups.
+          child: Text(
+            _groups(profile.code!),
+            key: smokeKey('comparison'), // NON-NLS
+            // Chrome shows the groups in this order in every language.
+            textDirection: TextDirection.ltr,
+            style: theme.textTheme.displayMedium?.copyWith(
+              color: theme.colorScheme.onPrimaryContainer,
+              fontFamily: AuthPassTheme.monoFontFamily,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 4,
+            ),
+          ),
+        ),
+      ),
+      SettingsCard(
+        children: [
+          Padding(
+            padding: cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Text(
-                  profile.code!,
-                  key: smokeKey('comparison'), // NON-NLS
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  loc.chromeSelectDatabases,
+                  style: theme.textTheme.titleMedium,
                 ),
-                Text(loc.chromeSelectDatabases),
+                const SizedBox(height: 4),
                 for (final database in demo.available) ...[
                   CheckboxListTile(
                     dense: true,
+                    // Leaves room for the buttons in the smallest window.
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
                     key: smokeKey(database.label.toLowerCase()),
-                    title: Text(database.label),
+                    title: Text(
+                      database.label,
+                      style: theme.textTheme.bodyLarge,
+                    ),
                     value: selected.contains(database),
                     onChanged: (value) => setState(() {
                       if (value == true) {
@@ -327,128 +504,306 @@ class _SetupState extends State<Setup> {
                     }),
                   ),
                 ],
-                settings(profile),
-                const SizedBox(height: 8),
-                FilledButton(
-                  key: smokeKey('approve'), // NON-NLS
-                  onPressed: !profile.canApprove(selected)
-                      ? null
-                      : () => profile.approve(selected, frequency),
-                  child: Text(loc.chromeCodesMatch),
-                ),
-              ] else ...[
-                Text(
-                  loc.chromeWaiting,
-                  key: smokeKey('waiting'), // NON-NLS
-                  style: title,
-                ),
-                Text(loc.chromeCompareHint),
-                const SizedBox(height: 16),
-                const ComparePicture(),
-                const SizedBox(height: 16),
-                Text(loc.chromeCompareFind),
+                if (selected.isEmpty) ...[
+                  Hint(loc.chromeSelectOne),
+                ],
               ],
-              TextButton(
-                key: smokeKey('stop'), // NON-NLS
-                onPressed: demo.forget,
-                child: Text(loc.cancel),
-              ),
-            ],
-            if (!smoke &&
-                !demo.saving &&
-                !demo.requestedUnlock &&
-                (profile == null || profile.scope.isNotEmpty)) ...[
-              const Divider(height: 32),
-              Text(
-                loc.chromeSetupTitle,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                Platform.isWindows
-                    ? loc.chromeWindowsHelper
-                    : hostStatus == nonNls('stale')
-                    ? loc.chromeMacOther
-                    : loc.chromeMacHelper,
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    onPressed: () => register(remove: false),
-                    child: Text(loc.chromeRegister),
-                  ),
-                  if (profile == null) ...[
-                    TextButton(
-                      onPressed: () => register(remove: true),
-                      child: Text(loc.chromeRemove),
+            ),
+          ),
+          _frequency(profile),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _pairing(AppLocalizations loc, Profile profile) => [
+    if (profile.awaitingStorage) ...[
+      StateHeader(
+        Icons.sync,
+        loc.chromeWaitingForStorage,
+        details: loc.chromeStorageHint,
+      ),
+    ] else if (profile.confirmed) ...[
+      StateHeader(Icons.lock_outline, loc.chromeConfirmPairing),
+    ] else if (profile.comparing) ...[
+      ..._compare(loc, profile),
+    ] else ...[
+      StateHeader(
+        Icons.extension_outlined,
+        loc.chromeWaiting,
+        details: loc.chromeCompareHint,
+        key: smokeKey('waiting'), // NON-NLS
+      ),
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: const ComparePicture(),
+        ),
+      ),
+      Hint(loc.chromeCompareFind),
+    ],
+    PageActions(
+      children: [
+        TextButton(
+          key: smokeKey('stop'), // NON-NLS
+          onPressed: widget.demo.forget,
+          child: Text(loc.cancel),
+        ),
+        if (profile.comparing &&
+            !profile.confirmed &&
+            !profile.awaitingStorage) ...[
+          FilledButton(
+            key: smokeKey('approve'), // NON-NLS
+            onPressed: !profile.canApprove(selected)
+                ? null
+                : () => profile.approve(selected, frequency),
+            child: Text(loc.chromeCodesMatch),
+          ),
+        ],
+      ],
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final demo = widget.demo;
+    final loc = AppLocalizations.of(context);
+    final profile = demo.profile;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 592),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              ..._notices(loc),
+              if (demo.storageError) ...[
+                StateHeader(
+                  Icons.error_outline,
+                  loc.chromePairingUnavailable,
+                  details: Platform.isWindows
+                      ? loc.chromeResetWindows
+                      : loc.chromeResetMac,
+                ),
+                PageActions(
+                  children: [
+                    FilledButton(
+                      key: smokeKey('reset'), // NON-NLS
+                      onPressed: demo.saving ? null : demo.forget,
+                      child: Text(loc.chromeReset),
                     ),
                   ],
+                ),
+                // Also when resetting fails.
+                if (profile == null) ...[
+                  ..._unregister(loc),
                 ],
-              ),
-              if (installation case final message?) ...[Text(message)],
+              ] else if (profile == null && demo.saving) ...[
+                StateHeader(Icons.extension_outlined, loc.chromeDisconnecting),
+              ] else if (profile == null) ...[
+                ..._connect(loc),
+              ] else if (profile.scope.isEmpty) ...[
+                ..._pairing(loc, profile),
+              ] else if (demo.locked) ...[
+                _Unlock(
+                  demo,
+                  profile,
+                  openDatabase: widget.openDatabase,
+                  key: ValueKey(demo.generation),
+                ),
+              ] else ...[
+                ..._paired(loc, profile),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// The code in two groups, which are easier to compare.
+String _groups(String code) => [
+  code.substring(0, code.length ~/ 2),
+  code.substring(code.length ~/ 2),
+].join(' '); // NON-NLS
+
+class _Step extends StatelessWidget {
+  const _Step(
+    this.number, {
+    required this.title,
+    required this.details,
+    required this.action,
+    this.problem,
+  });
+
+  final int number;
+  final String title;
+  final String details;
+  final Widget action;
+
+  /// Why this step isn't possible yet.
+  final String? problem;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: cardPadding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 14,
+            backgroundColor: theme.colorScheme.primaryContainer,
+            foregroundColor: theme.colorScheme.onPrimaryContainer,
+            child: Text(
+              number.toString(),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Beside(
+                  action: action,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(title, style: theme.textTheme.titleMedium),
+                      Hint(details),
+                    ],
+                  ),
+                ),
+                if (problem case final problem?) ...[
+                  Notice(problem),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ends the pairing. The last row of a [SettingsCard].
+class _Disconnect extends StatelessWidget {
+  const _Disconnect(this.demo);
+
+  final Demo demo;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return Padding(
+      padding: cardPadding,
+      child: Beside(
+        action: TextButton(
+          key: smokeKey('disconnect'), // NON-NLS
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: demo.forget,
+          child: Text(loc.chromeDisconnect),
+        ),
+        child: Hint(loc.chromeChangeScope),
+      ),
+    );
+  }
+}
+
 class _Unlock extends StatelessWidget {
-  const _Unlock(this.demo, this.profile, {super.key});
+  const _Unlock(
+    this.demo,
+    this.profile, {
+    required this.openDatabase,
+    super.key,
+  });
 
   final Demo demo;
   final Profile profile;
+  final VoidCallback openDatabase;
 
   @override
   Widget build(BuildContext context) {
     final scope = profile.scope;
     final loc = AppLocalizations.of(context);
     final presence = profile.presence;
+    final ready = demo.ready;
+    // A closed database has no name here.
+    final open = scope.where(demo.available.contains);
     return ListenableBuilder(
       listenable: presence,
       builder: (_, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
         children: [
-          Text(
+          StateHeader(
+            Icons.lock_outline,
             loc.chromeLocked,
             key: smokeKey('locked'), // NON-NLS
-            style: Theme.of(context).textTheme.headlineSmall,
+            details: open.isEmpty
+                ? null
+                : loc.chromePairedNames(
+                    open.map(demo.label).join(', '), // NON-NLS
+                  ),
           ),
-          Text(
-            loc.chromePairedNames(scope.map(demo.label).join(', ')), // NON-NLS
-          ),
-          if (!demo.available.toSet().containsAll(scope)) ...[
-            Text(loc.chromeRecentHint),
+          if (presence.failed) ...[
+            Notice(loc.chromeFailed, error: true),
           ],
           if (demo.requestedUnlock) ...[
-            Text(
-              loc.chromeUnlockFor(demo.unlockSite!),
+            Notice(
+              ready
+                  ? loc.chromeUnlockFor(demo.unlockSite!)
+                  : loc.chromeOpenPairedFor(demo.unlockSite!),
+              icon: Icons.language,
+              strong: demo.unlockSite,
               key: smokeKey('requested'), // NON-NLS
             ),
           ],
-          if (presence.failed) ...[
-            Text(loc.chromeFailed),
+          if (!ready) ...[
+            Text(loc.chromeOpenPaired),
           ],
-          const SizedBox(height: 16),
-          FilledButton(
-            key: smokeKey('unlock'), // NON-NLS
-            onPressed:
-                demo.opening ||
-                    !demo.available.toSet().containsAll(scope) ||
-                    presence.checking ||
-                    !demo.configured
-                ? null
-                : () => unawaited(demo.unlock()),
-            child: Text(demo.opening ? loc.chromeOpening : loc.chromeUnlock),
+          PageActions(
+            children: [
+              if (demo.requestedUnlock ||
+                  presence.checking ||
+                  demo.opening) ...[
+                TextButton(
+                  key: smokeKey('cancel-unlock'), // NON-NLS
+                  onPressed: demo.lock,
+                  child: Text(loc.cancel),
+                ),
+              ],
+              if (ready) ...[
+                FilledButton(
+                  key: smokeKey('unlock'), // NON-NLS
+                  onPressed:
+                      demo.opening || presence.checking || !demo.configured
+                      ? null
+                      : () => unawaited(demo.unlock()),
+                  child: Text(
+                    demo.opening ? loc.chromeOpening : loc.chromeUnlock,
+                  ),
+                ),
+              ] else ...[
+                FilledButton(
+                  onPressed: openDatabase,
+                  child: Text(loc.chromeOpenDatabase),
+                ),
+              ],
+            ],
           ),
-          if (demo.requestedUnlock || presence.checking || demo.opening) ...[
-            TextButton(
-              key: smokeKey('cancel-unlock'), // NON-NLS
-              onPressed: demo.lock,
-              child: Text(loc.cancel),
-            ),
-          ],
+          SettingsCard(children: [_Disconnect(demo)]),
         ],
       ),
     );
