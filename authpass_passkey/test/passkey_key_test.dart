@@ -125,6 +125,30 @@ void main() {
     expect(PasskeyKey.fromPem(key.toPem()).toPem(), key.toPem());
   });
 
+  test('an RSA key whose numbers do not fit is damaged', () {
+    final der = base64.decode(
+      _compact(rsaPem)
+          .replaceAll('-----BEGINPRIVATEKEY-----', '')
+          .replaceAll('-----ENDPRIVATEKEY-----', ''),
+    );
+    final info = DerReader(der).readSequence()
+      ..readInteger()
+      ..readSequence();
+    final numbers = DerReader(info.read(DerTag.octetString)).readSequence()
+      ..readInteger()
+      ..readInteger()
+      ..readInteger();
+    final exponent = bigIntToBytes(numbers.readInteger());
+    final start = [
+      for (var i = 0; i <= der.length - exponent.length; i++) ...[
+        if (equalBytes(der.sublist(i, i + exponent.length), exponent)) ...[i],
+      ],
+    ].single;
+    // An even one has no inverse.
+    der[start + exponent.length - 1] &= 0xfe;
+    expect(() => PasskeyKey.fromPem(_pem(der)), throwsFormatException);
+  });
+
   test('damaged keys fail without revealing their content', () {
     final sanitized = throwsA(
       isA<FormatException>().having((e) => e.source, 'source', isNull),

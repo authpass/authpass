@@ -2,7 +2,8 @@
 
 Status: 2026-12-24. Creating passkeys and signing in on Android are built and
 work in Chrome, Firefox, Brave, Edge and Samsung Internet on a Samsung phone.
-Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
+Both are also built for the Mac and work in Safari with a development build, see
+[macos.md](macos.md#creating-passkeys-as-built). Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
 Background is in [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
 Chrome*). This document covers the order of work, Android, macOS, iOS, Windows
@@ -16,7 +17,7 @@ how a request reaches AuthPass.
 | Platform | Route | Can we build it now? |
 |---|---|---|
 | Android 14+ | System API, `CredentialProviderService` | Yes. Covers apps and browsers that use Credential Manager |
-| macOS 14+, creating from 15 | System AutoFill extension | Yes, but AuthPass has no macOS AutoFill extension yet. It has to be built first |
+| macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in and creating are written, not released |
 | Chrome on macOS and Windows | AuthPass extension | Probably, after a compatibility test. It conflicts with some other password managers |
 | Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
 | Chrome on Linux | AuthPass extension | Only after Linux gets the desktop helper the extension talks to |
@@ -327,8 +328,8 @@ test app on the branch `claude/passkey-android-probe`)
 ## macOS
 
 macOS 14 or later can ask a password manager's AutoFill extension for passkeys.
-Safari and native apps use this. AuthPass has such an extension on iOS only, so
-the macOS one must be built first. [macos.md](macos.md) has the design.
+Safari and native apps use this. [macos.md](macos.md) has the design, and
+[what is built](macos.md#phase-4-signing-in-with-passkeys-as-built).
 
 **Chrome probably uses it too.** Chrome's source and Apple's documentation say
 so ([details and a hands-on test](macos.md#7-chrome-on-macos-s15)). If the test
@@ -345,10 +346,11 @@ confirms it, the Chrome extension does not need passkeys on macOS.
   passwords does not apply.
 - *Creating a passkey:* a website or app asks for one, macOS offers AuthPass and
   the extension shows the prompt. The AuthPass app then saves it, because it is
-  the only writer of the vault. If AuthPass is closed, the extension starts it.
-- That needs a connection between the extension and the app, which can reuse
-  code from the Chrome extension's connection. It requires macOS 15, so macOS 14
-  can sign in with passkeys but not create them.
+  the only writer of the vault. If AuthPass is closed, the extension offers to
+  open it.
+- The [connection](macos.md#creating-passkeys-as-built) between the extension and
+  the app requires macOS 15, so macOS 14 can sign in with passkeys but not create
+  them.
 
 ## iOS
 

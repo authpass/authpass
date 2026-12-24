@@ -27,6 +27,10 @@ dependencies:
   autofill_shared:
     path: ../autofill_shared
 
+  # Signs in with passkeys, with the same code as the app on Android.
+  authpass_passkey:
+    path: ../authpass_passkey
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

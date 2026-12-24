@@ -1,0 +1,103 @@
+import 'package:authpass/autofill/autofill_identities.dart';
+import 'package:authpass/autofill/mac_autofill.dart';
+import 'package:authpass/utils/platform.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+
+import '../util/passkey_fixture.dart';
+
+/// What the app tells iOS and macOS about its entries.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const channel = MethodChannel('test/autofill_identities');
+  late List<MethodCall> calls;
+  late AutofillIdentities identities;
+  late KdbxFile vault;
+
+  KdbxEntry add(String title) {
+    final entry = KdbxEntry.create(vault, vault.body.rootGroup);
+    vault.body.rootGroup.addEntry(entry);
+    return entry
+      ..setString(KdbxKeyCommon.TITLE, PlainValue(title))
+      ..setString(KdbxKeyCommon.USER_NAME, PlainValue('entry user'));
+  }
+
+  Future<Map<Object?, Object?>> publish() async {
+    await vault.save();
+    await identities.publish({'one': vault});
+    return calls.single.arguments as Map<Object?, Object?>;
+  }
+
+  setUp(() {
+    calls = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return true;
+        });
+    identities = AutofillIdentities(channel: channel)
+      ..macAutofill = const MacAutofill(appGroup: 'group', container: '/none');
+    vault = KdbxFormat().create(
+      Credentials(ProtectedValue.fromString('synthetic')),
+      'Private',
+    );
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  test('macOS hears about passkeys, without their keys', () async {
+    final passkey = generatePasskey();
+    final entry = add('Shop');
+    KdbxPasskey.write(entry, passkey);
+    final unnamed = add('No name');
+    KdbxPasskey.write(unnamed, generatePasskey(username: ''));
+    final sent = await publish();
+    final passkeys = (sent['passkeys']! as List<Object?>)
+        .cast<Map<Object?, Object?>>();
+    expect(passkeys.first, {
+      'relyingParty': 'example.com',
+      'user': 'jane',
+      'credentialId': passkey.credentialId,
+      'userHandle': passkey.userHandle,
+      'recordIdentifier': 'one:${entry.uuid.uuid}',
+    });
+    expect(passkeys.map((e) => e['user']), ['jane', 'entry user']);
+  });
+
+  test('deleted and damaged passkeys are not offered', () async {
+    final deleted = add('Deleted');
+    KdbxPasskey.write(deleted, generatePasskey());
+    vault.deleteEntry(deleted);
+    final damaged = add('Damaged')
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'));
+    KdbxPasskey.write(damaged, generatePasskey());
+    damaged.setString(
+      KdbxPasskey.privateKey,
+      ProtectedValue.fromString('broken'),
+    );
+    final sent = await publish();
+    expect(sent['passkeys'], isEmpty);
+    // Its password still is.
+    expect(sent['identities'], [
+      {
+        'serviceIdentifier': 'example.com',
+        'user': 'entry user',
+        'recordIdentifier': 'one:${damaged.uuid.uuid}',
+      },
+    ]);
+  });
+
+  test('nothing is published without an extension', () async {
+    identities.macAutofill = null;
+    KdbxPasskey.write(add('Shop'), generatePasskey());
+    await vault.save();
+    await identities.publish({'one': vault});
+    expect(calls, isEmpty);
+  }, skip: AuthPassPlatform.isIOS);
+}
