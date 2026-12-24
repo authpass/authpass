@@ -214,7 +214,7 @@ Build notes worth keeping (all three cost time to rediscover):
 
 ### Phase 5 — macOS (≈ 4–6 weeks, after iOS ships)
 
-- Deployment target 10.15 → 14 (Podfile + pbxproj); macOS extension target in
+- Deployment target 13 → 14 (Podfile + pbxproj); macOS extension target in
   the SPM+CocoaPods hybrid project; AppKit (or SwiftUI, shared with iOS)
   picker UI; same headless module, key cache and group container.
 - match profiles for the macOS extension id; verify MAS review passes.
@@ -236,8 +236,9 @@ Build notes worth keeping (all three cost time to rediscover):
 
 ### Later — passkeys
 
-The separate plan is [passkeys.md](passkeys.md). It covers Android, macOS,
-Windows, Linux and the Chrome extension.
+The separate plan is [passkeys.md](passkeys.md). It covers Android, macOS, iOS,
+Windows, Linux and the Chrome extension, and sets the order: Android, macOS,
+then iOS.
 
 Order of attack per research: shared pure-Dart authenticator core +
 `KPEX_PASSKEY_*` layer (~3–4 weeks, no platform dependency) →

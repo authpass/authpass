@@ -4,8 +4,8 @@ Status: proposal, 2026-12-24. Nothing here is implemented. This is the separate
 passkey plan that [plan.md](plan.md) asks for. Background is in
 [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
-Chrome*). This document covers the order of work, Android, macOS, Windows and
-Linux.
+Chrome*). This document covers the order of work, Android, macOS, iOS, Windows
+and Linux.
 
 ## Summary
 
@@ -28,10 +28,9 @@ Order:
 2. Android sign-in, then creating passkeys on Android
 3. macOS system provider, for Safari and native apps
 4. Chrome extension on macOS, if Chrome does not reach the system provider
-5. Windows: system provider in the Store build, and the Chrome extension
-6. Linux helper and extension; adopt the system interface once it exists
-
-iOS has no fixed place yet. It can share the macOS work.
+5. iOS passkeys, in the AutoFill extension that already fills passwords
+6. Windows: system provider in the Store build, and the Chrome extension
+7. Linux helper and extension; adopt the system interface once it exists
 
 A system provider comes before the extension on each platform because the
 system checks the site for us and the provider also serves other browsers and
@@ -187,6 +186,20 @@ on macOS.
 extension can start the app, or it tells the user to open it, or signing needs
 a second implementation in Swift. Settle this in the prototype.
 
+## iOS
+
+iOS 17 or later. The AutoFill extension already fills passwords, so this adds
+passkeys to it after macOS.
+
+- The request handling and system screens can be shared with macOS.
+- Signing works differently. The iOS extension cannot reach the running app, but
+  it can run Flutter, so the shared Dart core runs inside the extension.
+- The extension never writes the vault. It stages a new passkey, and the app
+  merges it the next time it opens (decision 8 in [plan.md](plan.md)). Until
+  then the extension must be able to sign in with the staged passkey.
+- Tell the user when a new passkey is still waiting to be merged, because it is
+  not in the vault or its backups yet.
+
 ## Windows
 
 Windows 11 can route passkey requests from browsers and apps to a third-party
@@ -313,13 +326,14 @@ ones: 3–4 for the core, 5–8 for Android.
 | 5 | macOS prototype | S | A native extension gets a signature from the app, and the closed-app case is settled |
 | 6 | macOS provider | L | Sign-in and creation work in Safari and a native app |
 | 7 | Chrome extension passkeys on macOS, if S15 shows they are needed | L | Passes the checklist in autofill-and-save.md |
-| 8 | Windows prototype | S | The Store package registers and signs in from Chrome, Edge and Firefox |
-| 9 | Windows provider, and the extension on Windows | L | Sign-in and creation work with Windows Hello |
-| 10 | Linux helper, passwords first | L | Chrome on Linux fills passwords, then uses passkeys |
+| 8 | iOS passkeys | M | Sign-in and creation work in Safari and an app, and a staged passkey reaches the vault |
+| 9 | Windows prototype | S | The Store package registers and signs in from Chrome, Edge and Firefox |
+| 10 | Windows provider, and the extension on Windows | L | Sign-in and creation work with Windows Hello |
+| 11 | Linux helper, passwords first | L | Chrome on Linux fills passwords, then uses passkeys |
 
-Steps 0, 4, 5 and 8 answer questions that could change the plan. Step 4 can run
-while Android is being built. Steps 2, 3, 6, 7, 9 and 10 each need a security
-review before release.
+Steps 0, 4, 5 and 9 answer questions that could change the plan. Step 4 can run
+while Android is being built. Steps 2, 3, 6, 7, 8, 10 and 11 each need a
+security review before release.
 
 ## Tests
 
