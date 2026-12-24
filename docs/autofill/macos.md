@@ -1,8 +1,8 @@
 # macOS AutoFill extension: investigation and plan
 
 Status: design accepted and tried in a throwaway prototype on 2026-12-24
-([results](#prototype-results)). Phases 1 and 2 are written, but
-releases are built without the extension. This expands phase 5 of
+([results](#prototype-results)). Phases 1 and 2 are written, and
+every build contains the extension. This expands phase 5 of
 [plan.md](plan.md): passwords first, passkeys afterwards
 ([passkeys.md](passkeys.md)).
 
@@ -386,8 +386,9 @@ Phase 4 needs the shared passkey core from [passkeys.md](passkeys.md). Phases 2,
 ### Phases 1 and 2 as built
 
 - **Switch:** `AUTHPASS_MAC_AUTOFILL` in `macos/Runner/Configs/Autofill.xcconfig`.
-  macOS offers an extension as soon as the app contains one, so a release leaves
-  it out until the switch is on. Debug and Profile builds always contain it.
+  On in every build since 1.10.0. macOS offers an extension as soon as the app
+  contains one, so `AUTHPASS_MAC_AUTOFILL=NO _tools/build-macos.sh` is the way to
+  release without it.
 - **Project:** `macos/add_autofill_target.rb` creates the target. Run it again
   after adding a Swift file.
 - **Unlock code:** `macos/AuthPassAutofill/AutofillUnlock.swift`, without Touch
