@@ -2136,7 +2136,7 @@
   },
   "entryFieldNameReserved": "That name is reserved for one-time passwords. Choose another name.",
   "@entryFieldNameReserved": {
-    "description": "Shown when a regular entry field is renamed to a name used for TOTP data."
+    "description": "Shown when a regular entry field is added with, or renamed to, a name used for TOTP data."
   },
   "entryFieldNameReservedPasskey": "That name is reserved for passkeys. Choose another name.",
   "@entryFieldNameReservedPasskey": {

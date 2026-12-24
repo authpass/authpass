@@ -24,7 +24,8 @@ dependencies:
   # 2.8.0 for in-place refresh of clean cached vaults and safe merges.
   # 2.9.0 converts all dates in an upgrade to KDBX 4, and reads such files
   # without compression.
-  kdbx: ^2.9.0
+  # 2.10.0 keeps the data added by KDBX 4.1 and the protection of empty fields.
+  kdbx: ^2.10.0
 #  argon2_ffi: ^1.0.0+2
   argon2_ffi:
     git:
