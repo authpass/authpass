@@ -10,6 +10,12 @@
   "optional_host_permissions": ["https://*/*"],
   "background": { "service_worker": "worker-0.5.1.js" },
   "options_page": "pair.html",
+  "web_accessible_resources": [
+    { "resources": ["pair.html", "icon16.png"], "matches": ["https://authpass.app/*"] }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; frame-ancestors 'none'"
+  },
   "action": {
     "default_title": "AuthPass · Fill a login or open settings",
     "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png" }

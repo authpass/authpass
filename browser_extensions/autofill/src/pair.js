@@ -113,6 +113,11 @@ button.onclick = async () => {
   }
 };
 retry.onclick = restore;
+// People leave this page to start or set up AuthPass. Look again when they
+// return, unless the page already offers to pair.
+addEventListener('focus', () => {
+  if (state.dataset.state === 'attention' && button.hidden && !retry.disabled) void restore();
+});
 chrome.commands.getAll().then(commands => {
   const shortcut = commands.find(c => c.name === '_execute_action')?.shortcut;
   if (shortcut) {

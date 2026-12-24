@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'pairing.dart';
+import 'pictures.dart';
 import 'presence.dart';
 import 'smoke.dart';
 
@@ -45,6 +46,42 @@ class _SetupState extends State<Setup> {
     var result = await demoChannel.invokeMethod<String>(
       remove ? 'removeHost' : 'registerHost', // NON-NLS
     );
+    // The first time, macOS asks for the folder. Say what to click there.
+    if (mounted && result == nonNls('folder')) {
+      final loc = AppLocalizations.of(context);
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(loc.chromeFolderTitle),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(loc.chromeFolderDetails),
+                const SizedBox(height: 16),
+                const FolderPicture(),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(loc.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(loc.dialogContinue),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || proceed != true) {
+        return nonNls('cancelled');
+      }
+      result = await demoChannel.invokeMethod<String>('chooseHost'); // NON-NLS
+    }
     if (mounted && result == nonNls('stale')) {
       final loc = AppLocalizations.of(context);
       final repair = await showDialog<bool>(
@@ -104,6 +141,11 @@ class _SetupState extends State<Setup> {
     }
     if (mounted) {
       widget.demo.start();
+      try {
+        await demoChannel.invokeMethod<void>('openGuide'); // NON-NLS
+      } on Exception catch (_) {
+        // The waiting text also says how to get there by hand.
+      }
     }
   }
 
@@ -294,6 +336,10 @@ class _SetupState extends State<Setup> {
                   style: title,
                 ),
                 Text(loc.chromeCompareHint),
+                const SizedBox(height: 16),
+                const ComparePicture(),
+                const SizedBox(height: 16),
+                Text(loc.chromeCompareFind),
               ],
               TextButton(
                 key: smokeKey('stop'), // NON-NLS
@@ -313,6 +359,8 @@ class _SetupState extends State<Setup> {
               Text(
                 Platform.isWindows
                     ? loc.chromeWindowsHelper
+                    : hostStatus == nonNls('stale')
+                    ? loc.chromeMacOther
                     : loc.chromeMacHelper,
               ),
               Wrap(

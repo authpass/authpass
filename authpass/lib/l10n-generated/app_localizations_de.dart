@@ -127,6 +127,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Click Compare codes in Chrome within 90 seconds.';
 
   @override
+  String get chromeCompareFind =>
+      'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.';
+
+  @override
+  String get chromeFolderTitle => 'One click in the next window';
+
+  @override
+  String get chromeFolderDetails =>
+      'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.';
+
+  @override
+  String get chromeMacOther =>
+      'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.';
+
+  @override
   String get chromeLocked => 'Chrome access locked';
 
   @override
@@ -261,7 +276,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chromeMacHelper =>
-      'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.';
+      'Install the AuthPass extension in Chrome. Register the helper once, then pair your Chrome profile.';
 
   @override
   String get chromeAutofill => 'Chrome autofill';

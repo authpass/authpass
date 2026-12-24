@@ -131,9 +131,14 @@ struct ChromeHost {
     }
 
     // Reuse the confirmed folder when possible. Only a request from the
-    // person may call this, because it can open the folder picker.
-    static func update(remove: Bool, repair: Bool = false) -> String {
+    // person may call this, because it can open the folder picker. The
+    // first registration returns "folder" instead, so the app can explain
+    // the picker before asking again with explained set.
+    static func update(remove: Bool, repair: Bool = false, explained: Bool = false) -> String {
         guard let (folder, destination) = savedFolder() else {
+#if AUTHPASS_CHROME_RELEASE
+            if !remove, !repair, !explained { return "folder" }
+#endif
             return chooseFolder(remove: remove, repair: repair)
         }
         defer { folder.stopAccessingSecurityScopedResource() }
@@ -158,6 +163,16 @@ struct ChromeHost {
         return remove ? "removed" : "installed"
     }
 
+    // Open the pairing page in Chrome itself, whatever the default browser
+    // is. Chrome picks the profile. Test kits use their own Chrome profile.
+    static func openGuide() {
+#if AUTHPASS_CHROME_RELEASE
+        guard let chrome = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome"),
+              let page = URL(string: "https://authpass.app/docs/chrome-autofill/") else { return }
+        NSWorkspace.shared.open([page], withApplicationAt: chrome, configuration: NSWorkspace.OpenConfiguration())
+#endif
+    }
+
     // The sandbox redirects NSHomeDirectory to the app container. Use the
     // account's actual home to constrain the picker, never to grant access.
     private static func accountHome() -> URL? {
@@ -176,8 +191,8 @@ struct ChromeHost {
         guard let home = accountHome() else { return "failed" }
         let destination = Destination.chrome(home: home)
         let message = remove
-            ? "Chrome’s helper file lives in this folder. It is already open here — click Remove registration to delete it for all Chrome profiles of this Mac user. Disconnect Chrome in AuthPass to revoke pairing."
-            : "Chrome needs a small file in this folder so it can talk to AuthPass. The right folder is already open here — click Register helper to continue. This is a one-time step for all Chrome profiles of this Mac user, and only a paired profile can request logins."
+            ? "Click Remove registration to continue."
+            : "Click Register helper to continue."
 #else
         var destination = Destination.demo(beside: Bundle.main.bundleURL.deletingLastPathComponent())
         var message = "Select the test profile’s NativeMessagingHosts folder."

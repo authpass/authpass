@@ -115,10 +115,12 @@ async function start(tab) {
     finish(request);
   }
 }
-chrome.action.onClicked.addListener(tab => {
-  if (eligible(tab)) return start(tab);
+// Without a pairing there is nothing to fill. Show how to connect instead.
+async function clicked(tab) {
+  if (eligible(tab) && await profileStore().catch(() => {})) return start(tab);
   return chrome.runtime.openOptionsPage();
-});
+}
+chrome.action.onClicked.addListener(clicked);
 
 chrome.runtime.onConnect.addListener(async page => {
   const sender = page.sender;

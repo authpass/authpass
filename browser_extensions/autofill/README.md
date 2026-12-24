@@ -143,3 +143,12 @@ asynchronous, times out or returns an unexpected version, publication stops.
 Use `status` and inspect the dashboard before retrying. The
 [status API](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus)
 does not identify the version of an unsubmitted draft.
+
+## Help page
+
+When someone chooses **Pair Chrome**, AuthPass opens
+`https://authpass.app/docs/chrome-autofill/` in Chrome. Its text and script
+live in the [website repository](https://github.com/authpass/authpass.app-website).
+`chrome/manifest.json` lets only that site find the extension and open
+`pair.html`. With the extension in the same Chrome profile, the page goes
+straight there. Otherwise it explains the steps.

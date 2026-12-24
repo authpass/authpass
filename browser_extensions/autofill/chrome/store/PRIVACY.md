@@ -38,6 +38,10 @@ Chrome. You still choose each login yourself. To stop filling on websites,
 turn off **Allow other HTTPS sites** in AuthPass. The app saves your choice
 and keeps it when you quit. Disconnecting Chrome restores the default.
 
+When you choose **Pair Chrome**, AuthPass opens a help page on
+authpass.app in Chrome. That site can check whether this extension is
+installed and open its pairing page. No other website can.
+
 The extension does not keep a password database, send data to AuthPass
 servers, use analytics, or share or sell your information to third parties.
 

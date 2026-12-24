@@ -125,7 +125,7 @@ You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable vers
 1. Install https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2508.exe. This beta installer is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
 2. In AuthPass, create a new password database. Add an entry with website https://web.authpass.app/autofill-test.html, user name sam@example.invalid and any made-up password. Save, and keep the database open.
 3. In AuthPass, open Preferences > Chrome autofill. Choose Register helper, then Pair Chrome.
-4. In Chrome, open the options of this extension and choose Compare codes. If AuthPass shows the same code, select your database there, choose "Codes match · Pair" and confirm with Windows Hello.
+4. In Chrome, click the AuthPass button in the toolbar. Its page opens because Chrome is not paired yet. Choose Compare codes. If AuthPass shows the same code, select your database there, choose "Codes match · Pair" and confirm with Windows Hello.
 5. Open https://web.authpass.app/autofill-test.html and click the AuthPass button in the Chrome toolbar. AuthPass comes to the front and shows https://web.authpass.app. Choose the login.
 6. Both fields are filled and the form is not submitted. Choose Clear fields.
 7. Optional: in the extension options, add web.authpass.app under "Show AuthPass in login fields" and approve Chrome's prompt. Reload the page and click into the empty username field to see the button.

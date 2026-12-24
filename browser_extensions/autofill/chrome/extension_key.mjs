@@ -23,7 +23,8 @@ export function readManifest() {
 }
 
 // Keep the same allowlist for the signed app, the smoke tests and the store.
-// Embed the field icon so no extension resources are exposed to websites.
+// Embed the field icon so no extension resources are exposed to the sites
+// people sign in to. Only the help page on authpass.app may open pair.html.
 export function assemble(directory, manifest) {
   mkdirSync(directory);
   const files = ['site.js', 'fields.js', 'profile.js', 'pair.html', 'pair.css',

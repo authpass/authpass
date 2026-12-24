@@ -8,6 +8,7 @@ import 'package:authpass/browser/main.dart'
     show ChromeWorkspace, PreviewVisibility;
 import 'package:authpass/browser/open_files.dart';
 import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/pictures.dart';
 import 'package:authpass/browser/presence.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/browser/settings.dart';
@@ -274,6 +275,9 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(demoChannel, (call) async {
         calls.add(call.method);
+        if (call.method == 'openGuide') {
+          return null;
+        }
         return replies[call.method] ?? fail('Unexpected ${call.method}');
       });
       addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
@@ -299,8 +303,10 @@ void main() {
     testWidgets('starts at once with a registered helper', (tester) async {
       final (demo, calls) = await open(tester, {'hostStatus': 'installed'});
       await pair(tester);
-      expect(calls, ['hostStatus', 'hostStatus']);
+      expect(calls, ['hostStatus', 'hostStatus', 'openGuide']);
       expect(demo.profile, isNotNull);
+      expect(find.byType(ComparePicture), findsOneWidget);
+      expect(find.textContaining('choose Options'), findsOneWidget);
     });
 
     testWidgets('registers a missing helper first', (tester) async {
@@ -310,7 +316,26 @@ void main() {
       });
       expect(find.textContaining('will first register'), findsOneWidget);
       await pair(tester);
-      expect(calls, ['hostStatus', 'hostStatus', 'registerHost']);
+      expect(calls, ['hostStatus', 'hostStatus', 'registerHost', 'openGuide']);
+      expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('explains the folder window before it opens', (tester) async {
+      final (demo, calls) = await open(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'folder',
+        'chooseHost': 'installed',
+      });
+      await pair(tester);
+      expect(find.byType(FolderPicture), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, isNot(contains('chooseHost')));
+      expect(demo.profile, isNull);
+      await pair(tester);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(calls.sublist(calls.length - 2), ['chooseHost', 'openGuide']);
       expect(demo.profile, isNotNull);
     });
 
@@ -330,7 +355,7 @@ void main() {
         find.widgetWithText(ui.FilledButton, 'Repair registration'),
       );
       await tester.pumpAndSettle();
-      expect(calls.last, 'repairHost');
+      expect(calls.sublist(calls.length - 2), ['repairHost', 'openGuide']);
       expect(demo.profile, isNotNull);
     });
 

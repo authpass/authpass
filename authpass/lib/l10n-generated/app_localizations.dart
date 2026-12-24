@@ -334,6 +334,30 @@ abstract class AppLocalizations {
   /// **'Click Compare codes in Chrome within 90 seconds.'**
   String get chromeCompareHint;
 
+  /// Where to find the Compare codes button. AuthPass also opens a help page in Chrome. Options is an entry in Chrome’s own menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.'**
+  String get chromeCompareFind;
+
+  /// Title of the dialog shown before the macOS folder picker opens
+  ///
+  /// In en, this message translates to:
+  /// **'One click in the next window'**
+  String get chromeFolderTitle;
+
+  /// Explains the macOS folder picker. The button in the picker is always the English text Register helper.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.'**
+  String get chromeFolderDetails;
+
+  /// Shown on macOS when another AuthPass copy registered the native messaging helper
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.'**
+  String get chromeMacOther;
+
   /// Chrome autofill setup in AuthPass preferences for locked
   ///
   /// In en, this message translates to:
@@ -544,10 +568,10 @@ abstract class AppLocalizations {
   /// **'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.'**
   String get chromeWindowsHelper;
 
-  /// macOS native host folder picker instructions
+  /// macOS native host registration instructions
   ///
   /// In en, this message translates to:
-  /// **'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.'**
+  /// **'Install the AuthPass extension in Chrome. Register the helper once, then pair your Chrome profile.'**
   String get chromeMacHelper;
 
   /// Desktop preference that opens Chrome autofill settings
