@@ -6,6 +6,7 @@ release notes. Untagged entries go everywhere.
 
 ## 1.10.0
 
+* [android] AutoFill: search for or pick a login right at the login field. Android 12 or later.
 * [android] Sign in with passkeys and create new ones on Android 14 or later.
 * [android, ios, macos, linux, windows] Turn off Share usage statistics in Preferences. Usage reports exclude vault contents, filenames and error messages.
 * [web] Remove analytics from the web vault.
