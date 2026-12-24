@@ -1124,10 +1124,11 @@ void main() {
       provider.offline = true;
       expect(await bloc.addSavedEntry(file, fill), isFalse);
       expect(titles(file), ['cached']);
-      expect(file.dirtyObjects, isEmpty);
+      expect(file.isDirty, isFalse);
       expect(file.body.deletedObjects, isEmpty);
       // Nothing is left over that could block the next attempt.
       provider.offline = false;
+      expect(bloc.canAddAutofillLink(file), isTrue);
       expect(await bloc.addSavedEntry(file, fill), isTrue);
       final saved = await _format.read(provider.bytes, _credentials);
       expect(titles(saved), unorderedEquals(['cached', 'new']));
