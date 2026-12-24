@@ -12,6 +12,9 @@ class PreviewVisibility extends ValueNotifier<bool> {
     debugLabel: 'Chrome workspace switch', // NON-NLS
   );
 
+  /// The back button of the settings.
+  final backFocus = FocusNode(debugLabel: 'Back to AuthPass'); // NON-NLS
+
   bool? _before;
   bool _requested = false;
 
@@ -21,6 +24,7 @@ class PreviewVisibility extends ValueNotifier<bool> {
   @override
   void dispose() {
     switchFocus.dispose();
+    backFocus.dispose();
     super.dispose();
   }
 

@@ -66,6 +66,7 @@ Future<void> _listen(
     Platform.isWindows ? windows.bind : _bindMac,
     files: files,
     visible: visible,
+    preferences: bloc.appDataBloc.store,
     closeSample: smoke
         ? () async {
             await bloc.close(
@@ -109,21 +110,22 @@ class ChromeWorkspace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: chromeLocalizations,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (_, _) => ListenableBuilder(
       listenable: Listenable.merge([panel, visible]),
       builder: (context, _) {
         final shown = visible.value && panel.value != null;
-        final showSwitch = shown || (showPreviewSwitch && panel.value != null);
+        final showSwitch = showPreviewSwitch && panel.value != null;
         return BrowserSettings(
           open: panel.value == null ? null : () => visible.value = true,
           child: CallbackShortcuts(
             bindings: {
-              if (showSwitch) ...{
+              if (shown || showSwitch) ...{
                 // Each nested navigator keeps Tab within its current route.
                 const SingleActivator(LogicalKeyboardKey.f6): () =>
-                    visible.switchFocus.requestFocus(),
+                    (showSwitch ? visible.switchFocus : visible.backFocus)
+                        .requestFocus(),
               },
               if (panel.value != null) ...{
                 SingleActivator(

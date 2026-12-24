@@ -60,9 +60,29 @@
   "@chromeConnect": {
     "description": "Chrome autofill setup in AuthPass preferences for connect"
   },
-  "chromeChoose": "Add the AuthPass extension to Chrome, then choose Pair Chrome. AuthPass asks you to unlock Chrome access after each start. Start with test logins in this beta.",
-  "@chromeChoose": {
-    "description": "First steps above the Pair Chrome button"
+  "chromeStartTest": "Start with test logins in this beta.",
+  "@chromeStartTest": {
+    "description": "Below the title “Connect a Chrome profile”"
+  },
+  "chromeAddExtension": "Add the AuthPass extension to Chrome",
+  "@chromeAddExtension": {
+    "description": "Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”"
+  },
+  "chromeAddExtensionInfo": "Chrome opens the AuthPass page, which leads you through it.",
+  "@chromeAddExtensionInfo": {
+    "description": "Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”"
+  },
+  "chromePairStep": "Pair Chrome with AuthPass",
+  "@chromePairStep": {
+    "description": "Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”"
+  },
+  "chromePairStepInfo": "Both show the same code. Compare it, then choose the databases Chrome may use.",
+  "@chromePairStepInfo": {
+    "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
+  },
+  "chromeAfterStart": "AuthPass asks you to unlock Chrome access after each start.",
+  "@chromeAfterStart": {
+    "description": "Note below the two steps to connect Chrome. After each start of AuthPass"
   },
   "chromeGetExtension": "Get the extension",
   "@chromeGetExtension": {

@@ -8,15 +8,13 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/main.dart' show ChromeWorkspace;
 import 'package:authpass/browser/open_files.dart';
 import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/panel.dart';
 import 'package:authpass/browser/pictures.dart';
 import 'package:authpass/browser/presence.dart';
 import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/browser/settings.dart';
-import 'package:authpass/browser/setup.dart';
-import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
 // Match the enclosing PreferencesScreen's Material and theme.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -239,18 +237,26 @@ void main() {
     await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
     expect(find.text('Browser settings'), findsOneWidget);
-    await tester.tap(find.text('Back to AuthPass'));
+    expect(find.byType(TextButton), findsNothing);
+    // The panel has its own way back.
+    visible.value = false;
     await tester.pumpAndSettle();
     expect(find.byType(ListTile), findsOneWidget);
     expect(find.byType(TextButton), findsNothing);
   });
 
+  PreviewVisibility shown() {
+    final visible = PreviewVisibility(true);
+    addTearDown(visible.dispose);
+    return visible;
+  }
+
   group('A paired Chrome', () {
     Future<(Demo, _Bloc, List<String>)> restore(
       WidgetTester tester,
       Map<String, String> replies, {
-      VoidCallback? openDatabase,
-      ValueListenable<bool>? visible,
+      PreviewVisibility? visible,
+      Stream<AppData>? preferences,
     }) async {
       final bloc = _Bloc();
       await tester.runAsync(() => bloc.publish(sample()));
@@ -270,6 +276,9 @@ void main() {
           };
         }
         calls.add(call.method);
+        if (call.method == 'forget') {
+          return true;
+        }
         return replies[call.method] ?? fail('Unexpected ${call.method}');
       });
       addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
@@ -282,19 +291,7 @@ void main() {
       addTearDown(demo.dispose);
       await demo.restore();
       await tester.pumpWidget(
-        ui.MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: ui.Scaffold(
-            body: ListenableBuilder(
-              listenable: demo,
-              builder: (_, _) => Setup(
-                demo,
-                openDatabase: openDatabase ?? () {},
-                visible: visible,
-              ),
-            ),
-          ),
-        ),
+        ChromePanel(demo, visible ?? shown(), appDataChanged: preferences),
       );
       await tester.pumpAndSettle();
       return (demo, bloc, calls);
@@ -333,18 +330,15 @@ void main() {
     testWidgets('leads to a closed database and continues once it is open', (
       tester,
     ) async {
-      var opened = 0;
-      final (demo, bloc, _) = await restore(
-        tester,
-        {'hostStatus': 'installed'},
-        openDatabase: () => opened++,
-      );
+      final visible = PreviewVisibility(false);
+      addTearDown(visible.dispose);
+      final (demo, bloc, _) = await restore(tester, {
+        'hostStatus': 'installed',
+      }, visible: visible);
       expect(find.text('Register helper'), findsNothing);
       expect(find.text('Unlock'), findsOneWidget);
       final files = bloc.openedFiles;
       bloc.openedFiles = OpenedKdbxFiles({});
-      final visible = PreviewVisibility(false);
-      addTearDown(visible.dispose);
       showRequests(demo, GlobalKey<NavigatorState>(), visible);
       final waiting = demo.requestUnlock('https://shop.example');
       await tester.pumpAndSettle();
@@ -352,8 +346,7 @@ void main() {
       expect(find.text('Unlock'), findsNothing);
       expect(find.textContaining('https://shop.example'), findsOneWidget);
       await tester.tap(find.text('Open database'));
-      expect(opened, 1);
-      visible.value = false;
+      expect(visible.value, isFalse);
       bloc.openedFiles = files;
       demo.filesChanged();
       await tester.pumpAndSettle();
@@ -405,7 +398,7 @@ void main() {
     testWidgets('looks at the registration again when the settings open', (
       tester,
     ) async {
-      final visible = ValueNotifier(false);
+      final visible = PreviewVisibility(false);
       addTearDown(visible.dispose);
       final replies = {'hostStatus': 'installed'};
       final (_, _, calls) = await restore(tester, replies, visible: visible);
@@ -422,6 +415,70 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Register helper'), findsNothing);
       expect(find.textContaining('Remove registration'), findsOneWidget);
+    });
+
+    ui.ThemeData theme(WidgetTester tester) =>
+        ui.Theme.of(tester.element(find.text('Chrome autofill')));
+
+    testWidgets('follows the preferences of AuthPass', (tester) async {
+      final preferences = StreamController<AppData>();
+      addTearDown(preferences.close);
+      await restore(tester, {
+        'hostStatus': 'installed',
+      }, preferences: preferences.stream);
+      expect(theme(tester).brightness, Brightness.light);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pumpAndSettle();
+      expect(theme(tester).brightness, Brightness.dark);
+      preferences.add(
+        AppData(
+          (b) => b
+            ..theme = AppDataTheme.light
+            ..themeFontSizeFactor = 1.5
+            ..themeVisualDensity = -2
+            ..localeOverride = 'de',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(theme(tester).brightness, Brightness.light);
+      expect(theme(tester).visualDensity.vertical, -2);
+      final page = tester.element(find.byType(ui.Scaffold));
+      expect(MediaQuery.textScalerOf(page).scale(10), 15);
+      expect(Localizations.localeOf(page), const Locale('de'));
+    });
+
+    testWidgets('closes with the arrow and can be disconnected while locked', (
+      tester,
+    ) async {
+      final visible = shown();
+      final (demo, _, calls) = await restore(tester, {
+        'hostStatus': 'installed',
+      }, visible: visible);
+      await tester.tap(find.byTooltip('Back to AuthPass'));
+      expect(visible.value, isFalse);
+      // Also while locked.
+      expect(demo.locked, isTrue);
+      await tester.tap(find.text('Disconnect Chrome'));
+      expect(calls, contains('forget'));
+    });
+
+    testWidgets('fits a narrow window with large text', (tester) async {
+      tester.view.physicalSize = const Size(360, 500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final preferences = StreamController<AppData>();
+      addTearDown(preferences.close);
+      final (demo, _, _) = await restore(tester, {
+        'hostStatus': 'missing',
+      }, preferences: preferences.stream);
+      preferences.add(AppData((b) => b.themeFontSizeFactor = 2));
+      unawaited(demo.requestUnlock('https://a-long-website-name.example.com'));
+      // An overflow fails the test.
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Disconnect Chrome'));
+      demo.lock();
+      await tester.pumpAndSettle();
     });
   });
 
@@ -462,15 +519,7 @@ void main() {
       // Also cancels the pairing timeout.
       addTearDown(demo.dispose);
       await tester.pumpWidget(
-        ui.MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: ui.Scaffold(
-            body: ListenableBuilder(
-              listenable: demo,
-              builder: (_, _) => Setup(demo, openDatabase: () {}),
-            ),
-          ),
-        ),
+        ChromePanel(demo, shown()),
       );
       await tester.pumpAndSettle();
       expect(calls, ['hostStatus']);
