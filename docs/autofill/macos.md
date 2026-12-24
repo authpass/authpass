@@ -262,13 +262,13 @@ Keep the app at 13.0 and set **only the extension to 14.0**.
 
 ### Only the maintainer can do this
 
-In the Apple developer portal, team `64ZPC769JY`:
+**All done 2026-12-24**, in the Apple developer portal, team `64ZPC769JY`:
 
 1. App ID `design.codeux.authpass`: enable **AutoFill Credential Provider** and
    **App Groups**, then select `group.design.codeux.authpass`.
 2. Register App ID `design.codeux.authpass.autofill` with the same two
    capabilities and the same group.
-3. **Done 2026-12-24**, for the prototype: `design.codeux.authpass.debug` and
+3. For development: `design.codeux.authpass.debug` and
    `design.codeux.authpass.debug.autofill`, both with the two capabilities and
    a separate group, `group.design.codeux.authpass.debug`.
 4. Create four profiles: Mac App Store and Developer ID, each for the app and
