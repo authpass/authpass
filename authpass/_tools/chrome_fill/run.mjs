@@ -139,13 +139,13 @@ async function automate(origin, args) {
 
 async function checkBrowser(root, origin, args, stage) {
   await withChrome(chrome, root, async (_, product, api) => {
-    // Keep the extension ID, profile and native registration across updates.
-    const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
-    assert.equal(loaded.id, id, 'Unexpected demo extension');
-    // Chrome can answer before its first tab exists.
+    // Find the blank tab first. A new extension opens its page in there.
     const target = await until('first tab', async () =>
       (await api.send('Target.getTargets')).targetInfos.find(t =>
         t.type === 'page' && t.url === 'about:blank'));
+    // Keep the extension ID, profile and native registration across updates.
+    const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
+    assert.equal(loaded.id, id, 'Unexpected demo extension');
     const page = await api.attach(target.targetId);
     await page('Page.bringToFront');
     console.log(product + ' connected');
