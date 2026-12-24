@@ -1,7 +1,9 @@
 // Shared by Runner and the AuthPassAutofill extension.
 //
-// Development builds have an id and an app group of their own, so testing
-// cannot reach the vaults and keys of an installed AuthPass.
+// Development builds have an id and an app group of their own, so they do not
+// share files with an installed AuthPass. They do share its keychain group, see
+// DebugProfile.entitlements: only the storage namespace of
+// lib/env/development.dart keeps their quick unlock apart.
 
 AUTHPASS_APP_ID = design.codeux.authpass
 AUTHPASS_APP_ID[config=Debug] = design.codeux.authpass.debug

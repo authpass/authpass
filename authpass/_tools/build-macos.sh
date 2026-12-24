@@ -106,8 +106,13 @@ python3 _tools/chrome_fill/check_release.py "$ARCHIVE/Products/Applications/Auth
   ${check+"${check[@]}"}
 
 echo "==> xcodebuild -exportArchive"
+cp macos/ExportOptions.plist "$payload/export.plist"
+if [ "$AUTHPASS_MAC_AUTOFILL" = YES ]; then
+  /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:design.codeux.authpass.autofill string 'AuthPass macOS AutoFill AppStore'" \
+    "$payload/export.plist"
+fi
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUTPUT" \
-  -exportOptionsPlist macos/ExportOptions.plist
+  -exportOptionsPlist "$payload/export.plist"
 
 pkgutil --expand-full "$OUTPUT/AuthPass.pkg" "$payload/expanded"
 python3 _tools/chrome_fill/check_release.py \

@@ -31,7 +31,9 @@ rsync -a --delete --exclude .dart_tool --exclude build --exclude .ios \
 cd "$output/src/autofill_module"
 
 "$flutter" pub get --enforce-lockfile || {
-  echo "warning: the pinned packages of autofill_module do not fit this Flutter version" >&2
+  echo "the pinned packages of autofill_module do not fit this Flutter version" >&2
+  # This code opens databases, so a release takes only reviewed packages.
+  [[ $mode != release ]] || exit 1
   "$flutter" pub get
 }
 "$flutter" assemble --output="$output/flutter" \
