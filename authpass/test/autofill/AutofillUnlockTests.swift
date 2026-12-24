@@ -10,6 +10,7 @@ import LocalAuthentication
 final class World: SharedFiles {
   var current = SharedState(vaults: [vault("one"), vault("two")], lockMarker: Data([1]))
   var unreadable = false
+  var prepared = true
   var reuseTime = Duration.seconds(60)
   var clock = Duration.seconds(1000)
   var asleep = Duration.zero
@@ -57,6 +58,7 @@ final class World: SharedFiles {
     if unreadable { throw CocoaError(.fileReadNoPermission) }
     return current
   }
+  func isPrepared() -> Bool { prepared }
   func reuse() -> Duration { reuseTime }
   func path(of vault: SharedVault) throws -> String { "/synthetic/\(vault.fileName)" }
   func watch(_ changed: @escaping @MainActor () -> Void) -> () -> Void {
@@ -228,12 +230,13 @@ let appType = ASCredentialServiceIdentifier.IdentifierType(rawValue: 2)!
 func model(
   _ world: World, _ purpose: AutofillSheetModel.Purpose = .choose,
   _ requester: Requester = Requester([service("example.com")]), passkey: PasskeyQuery? = nil,
+  account: String? = nil,
   onCancel: @escaping () -> Void = {}, onSign: @escaping (SignedPasskey) -> Void = { _ in },
   onFill: @escaping (FilledCredential) -> Void = { _ in }
 ) -> AutofillSheetModel {
   AutofillSheetModel(
     request: AutofillRequest(world.unlock), purpose: purpose, requester: requester,
-    passkey: passkey, onFill: onFill, onSign: onSign, onCancel: onCancel)
+    passkey: passkey, account: account, onFill: onFill, onSign: onSign, onCancel: onCancel)
 }
 
 @MainActor
@@ -417,6 +420,10 @@ let tests: [(String, () async throws -> Void)] = [
     let sheet = model(none)
     await sheet.start()
     precondition(sheet.content == .problem(.noDatabases))
+    // Turned on in System Settings, and AuthPass was not used since.
+    none.prepared = false
+    await sheet.start()
+    precondition(sheet.content == .problem(.notPrepared))
     // Such a Mac never has a database to offer, but that is not the reason.
     none.obstacle = .touchIDMissing
     await sheet.start()
@@ -668,6 +675,24 @@ let tests: [(String, () async throws -> Void)] = [
     sheet.cancel()
     await shown.value
   }),
+  ("behind Touch ID the sheet names the site and the clicked account", {
+    let world = World()
+    world.touchAtOnce = false
+    world.configureReader = { $0.errorCode = "NO_MATCH" }
+    let sheet = model(world, .fill(entry), account: "ann")
+    let started = Task { await sheet.start() }
+    await until { world.presences.first?.isWaiting == true }
+    precondition(sheet.content == .working)
+    precondition(sheet.title == "Passwords for example.com" && sheet.account == "ann")
+    world.presences[0].finish()
+    await started.value
+    world.readers[0].errorCode = nil
+    // The list is not only about that account.
+    await sheet.showEntries()
+    precondition(sheet.content == .entries && sheet.account == nil)
+    let query = PasskeyQuery(site: "login.example.com", clientDataHash: Data(), allowed: [])
+    precondition(model(world, passkey: query).title == "Sign in to login.example.com")
+  }),
   ("closing the sheet and filling both end the request", {
     for fills in [false, true] {
       let world = World()
@@ -886,6 +911,7 @@ let tests: [(String, () async throws -> Void)] = [
     let world = World()
     var cancelled = false
     let sheet = model(world, .createPasskey, onCancel: { cancelled = true })
+    precondition(sheet.content == .problem(.cannotCreatePasskeys))
     await sheet.start()
     precondition(sheet.content == .problem(.cannotCreatePasskeys))
     precondition(world.presences.isEmpty && world.readers.isEmpty)
@@ -909,6 +935,9 @@ let tests: [(String, () async throws -> Void)] = [
     let empty = try files.state()
     precondition(empty == SharedState(vaults: [], lockMarker: nil))
     precondition(files.reuse() == .seconds(60))
+    precondition(!files.isPrepared())
+    try write(AutofillFiles.switchedOnName, "")
+    precondition(files.isPrepared())
     for (text, seconds) in [
       ("{\"reuseSeconds\":0}", 0), ("{\"reuseSeconds\":300}", 300), ("{\"reuseSeconds\":99999}", 0),
       ("{\"reuseSeconds\":-1}", 0), ("broken", 0),

@@ -468,6 +468,16 @@ Not tested by hand: sleep, changed fingerprints, Macs without Touch ID, macOS 14
 - **Creating** a passkey only shows a message that it does not work yet.
   `ProvidesPasskeys` stands for both signing in and creating, so macOS may offer
   AuthPass for new passkeys too.
+- **While Touch ID is asked for,** the window shows the AuthPass logo, the site and,
+  for a clicked suggestion, the user name. The Touch ID prompt names neither. The
+  window cannot be hidden: macOS only lets the extension ask while it is open.
+- **Turned on, but not prepared:** macOS does not tell the app when the user turns
+  AutoFill on. The app looks when it starts and when the user returns to it, copies
+  the open databases and then leaves the file `autofill_switched_on` in the app
+  group. Without that file and without a database the window says "Almost ready"
+  and asks to open AuthPass.
+
+The last two also apply to passwords.
 
 **Tested by hand** on 2026-12-24 with a development build, macOS 27.0.1, Safari
 and a local test page:
@@ -476,8 +486,8 @@ and a local test page:
   signature, user, challenge, site and user verification.
 - When the page allowed only one passkey, Safari offered only that one.
 - With the vault opened before AuthPass was turned on in System Settings, Safari
-  found no passkey until the user returned to AuthPass. The app only looks at the
-  setting then. The extension's message says to open AuthPass.
+  found no passkey until the user returned to AuthPass. "Almost ready" was added
+  after this test.
 
 Still needed before a release:
 

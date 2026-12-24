@@ -80,6 +80,9 @@ class AutofillMirror {
   @NonNls
   static const settingsFileName = 'autofill_settings.json';
 
+  @NonNls
+  static const switchedOnFileName = 'autofill_switched_on';
+
   // Only the app writes. Serialize its read-modify-publish sequences so two
   // vaults cannot replace the same manifest from different starting points.
   static final _writes = Lock();
@@ -299,6 +302,28 @@ class AutofillMirror {
       await moved.rename(marker.path);
     } catch (e, stackTrace) {
       _logger.warning('Unable to change the lock marker.', e, stackTrace);
+    }
+  }
+
+  /// Leaves a note that the app knows whether AutoFill is on.
+  ///
+  /// macOS can start the extension before the app has noticed. Without the note
+  /// the extension says that AuthPass has to be opened first, instead of that
+  /// there is no database. Never throws: only that message depends on it.
+  Future<void> noteSwitchedOn(bool isOn) async {
+    try {
+      final dir = await container();
+      if (dir == null) {
+        return;
+      }
+      final note = File(p.join(dir.path, switchedOnFileName));
+      if (isOn) {
+        await note.create();
+      } else if (note.existsSync()) {
+        await note.delete();
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to note the AutoFill switch.', e, stackTrace);
     }
   }
 

@@ -79,7 +79,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
     guard let wanted = Suggestion(credentialRequest) else { return cancel(.failed) }
     show(
-      wanted.entry.map { .fill($0) } ?? .choose, for: wanted.requester, passkey: wanted.passkey)
+      wanted.entry.map { .fill($0) } ?? .choose, for: wanted.requester, passkey: wanted.passkey,
+      account: wanted.entry == nil ? nil : credentialRequest.credentialIdentity.user)
   }
 
   /// Passwords and passkeys. One-time codes have a type of their own, and later
@@ -116,7 +117,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   // MARK: - the sheet and the answer
 
   private func show(
-    _ purpose: AutofillSheetModel.Purpose, for requester: Requester, passkey: PasskeyQuery? = nil
+    _ purpose: AutofillSheetModel.Purpose, for requester: Requester, passkey: PasskeyQuery? = nil,
+    account: String? = nil
   ) {
     request?.finish()
     guard case .success(let unlock) = AutofillSystem.unlock else { return cancel(.failed) }
@@ -124,6 +126,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     self.request = request
     let model = AutofillSheetModel(
       request: request, purpose: purpose, requester: requester, passkey: passkey,
+      account: account,
       onFill: { [weak self] in self?.complete($0) },
       onSign: { [weak self] in
         guard let passkey else { return }

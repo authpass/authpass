@@ -1264,6 +1264,18 @@ abstract class AppLocalizations {
   /// **'Use Touch ID to fill from your databases.'**
   String get macAutofillWindowLocked;
 
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNotPrepared.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost ready'**
+  String get macAutofillWindowNotPreparedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNotPreparedTitle. Shown if AuthPass was not used since the user turned it on in System Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'You turned on AutoFill, but AuthPass has not prepared your databases for it yet. Open AuthPass, unlock your database if it is locked, then try again here.'**
+  String get macAutofillWindowNotPrepared;
+
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNoDatabases.
   ///
   /// In en, this message translates to:

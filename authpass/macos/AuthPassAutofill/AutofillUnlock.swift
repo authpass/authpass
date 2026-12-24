@@ -11,6 +11,8 @@ import Foundation
 enum AutofillProblem: Error, Equatable, CaseIterable {
   /// The user closed the Touch ID prompt or the sheet.
   case cancelled
+  /// AuthPass was not used since the user turned it on in System Settings.
+  case notPrepared
   /// AuthPass shares no database: none is open there, or none is switched on.
   case noDatabases
   /// The cached keys do not open the databases any more.
@@ -83,6 +85,8 @@ struct Moment {
 @MainActor
 protocol SharedFiles: AnyObject {
   func state() throws -> SharedState
+  /// Whether AuthPass has noticed that it was turned on in System Settings.
+  func isPrepared() -> Bool
   /// How long one Touch ID is good for. Zero asks every time.
   func reuse() -> Duration
   func path(of vault: SharedVault) throws -> String
@@ -540,7 +544,7 @@ final class AutofillRequest {
     let presence = environment.makePresence()
     guard !before.vaults.isEmpty else {
       // Without Touch ID the app cannot store a key, so it shares nothing.
-      throw presence.obstacle() ?? .noDatabases
+      throw presence.obstacle() ?? (environment.files.isPrepared() ? .noDatabases : .notPrepared)
     }
     let interruptions = unlock.interruptions
 

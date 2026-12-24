@@ -667,6 +667,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Use Touch ID to fill from your databases.';
 
   @override
+  String get macAutofillWindowNotPreparedTitle => 'Almost ready';
+
+  @override
+  String get macAutofillWindowNotPrepared =>
+      'You turned on AutoFill, but AuthPass has not prepared your databases for it yet. Open AuthPass, unlock your database if it is locked, then try again here.';
+
+  @override
   String get macAutofillWindowNoDatabasesTitle =>
       'Open AuthPass to use AutoFill';
 

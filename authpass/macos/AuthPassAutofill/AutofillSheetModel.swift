@@ -29,6 +29,8 @@ final class AutofillSheetModel: ObservableObject {
   let requester: Requester
   /// Set if a passkey can answer. Then every sheet starts with Touch ID.
   let passkey: PasskeyQuery?
+  /// User name of the clicked suggestion. Nil once the list is shown instead.
+  private(set) var account: String?
 
   private let request: AutofillRequest
   private var purpose: Purpose
@@ -42,7 +44,7 @@ final class AutofillSheetModel: ObservableObject {
 
   init(
     request: AutofillRequest, purpose: Purpose, requester: Requester,
-    passkey: PasskeyQuery? = nil,
+    passkey: PasskeyQuery? = nil, account: String? = nil,
     onFill: @escaping (FilledCredential) -> Void,
     onSign: @escaping (SignedPasskey) -> Void,
     onCancel: @escaping () -> Void
@@ -51,10 +53,21 @@ final class AutofillSheetModel: ObservableObject {
     self.purpose = purpose
     self.requester = requester
     self.passkey = passkey
+    self.account = account
     self.onFill = onFill
     self.onSign = onSign
     self.onCancel = onCancel
     request.onSessionEnd = { [weak self] in self?.sessionEnded() }
+    // Known at once, so do not show anything else first.
+    if case .createPasskey = purpose { show(.cannotCreatePasskeys) }
+  }
+
+  var title: String {
+    if let passkey {
+      return autofillText("SignInTo", ["site": passkey.site])
+    }
+    return requester.name.map { autofillText("PasswordsFor", ["site": $0]) }
+      ?? autofillText("Passwords")
   }
 
   func start() async {
@@ -84,6 +97,7 @@ final class AutofillSheetModel: ObservableObject {
   /// The suggestion did not work out. Offer the list instead.
   func showEntries() async {
     purpose = .choose
+    account = nil
     // The Touch ID of this sheet still counts, even with "ask every time".
     guard request.isUnlocked else {
       await start()
@@ -211,6 +225,7 @@ extension AutofillProblem {
   var title: String {
     switch self {
     case .cancelled, .expired: return autofillText("LockedTitle")
+    case .notPrepared: return autofillText("NotPreparedTitle")
     case .noDatabases: return autofillText("NoDatabasesTitle")
     case .outdatedKeys: return autofillText("OutdatedKeysTitle")
     case .changed: return autofillText("ChangedTitle")
@@ -230,6 +245,7 @@ extension AutofillProblem {
   var message: String {
     switch self {
     case .cancelled, .expired: return autofillText("Locked")
+    case .notPrepared: return autofillText("NotPrepared")
     case .noDatabases: return autofillText("NoDatabases")
     case .outdatedKeys: return autofillText("OutdatedKeys")
     case .changed: return autofillText("Changed")
@@ -253,7 +269,7 @@ extension AutofillProblem {
       return .unlock
     case .entryNotForSite, .entryWithoutPassword:
       return .showEntries
-    case .noDatabases, .outdatedKeys, .touchIDMissing:
+    case .notPrepared, .noDatabases, .outdatedKeys, .touchIDMissing:
       return .openAuthPass
     case .touchIDNotSetUp, .passkeyNotFound, .cannotCreatePasskeys:
       return .none

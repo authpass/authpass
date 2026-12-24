@@ -11,9 +11,7 @@ struct AutofillSheet: View {
     VStack(spacing: 0) {
       switch model.content {
       case .working:
-        ProgressView()
-          .controlSize(.small)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+        WorkingView(title: model.title, account: model.account, appIcon: appIcon)
       case .problem(let problem):
         ProblemView(problem: problem, appIcon: appIcon)
       case .entries:
@@ -32,22 +30,11 @@ struct AutofillSheet: View {
     }
   }
 
-  private var title: String {
-    if let passkey = model.passkey {
-      return autofillText("SignInTo", ["site": passkey.site])
-    }
-    return model.requester.name.map { autofillText("PasswordsFor", ["site": $0]) }
-      ?? autofillText("Passwords")
-  }
-
   private var entries: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         AppIcon(image: appIcon, size: 28)
-        Text(title)
-          .font(.headline)
-          .lineLimit(1)
-          .truncationMode(.head)
+        Title(text: model.title)
       }
       TextField(autofillText("Search"), text: $model.searchText)
         .textFieldStyle(.roundedBorder)
@@ -174,6 +161,42 @@ private struct EntryView: View {
     }
     .lineLimit(1)
     .padding(.vertical, 2)
+  }
+}
+
+/// Behind the Touch ID prompt, which names neither the site nor the account.
+private struct WorkingView: View {
+  let title: String
+  let account: String?
+  let appIcon: NSImage
+
+  var body: some View {
+    VStack(spacing: 8) {
+      AppIcon(image: appIcon, size: 64)
+      Title(text: title)
+      if let account, !account.isEmpty {
+        Text(verbatim: account)
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+      }
+      ProgressView()
+        .controlSize(.small)
+        .padding(.top, 8)
+    }
+    .padding(24)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+private struct Title: View {
+  let text: String
+
+  var body: some View {
+    Text(verbatim: text)
+      .font(.headline)
+      .lineLimit(1)
+      // The end of an address says whose site it is.
+      .truncationMode(.head)
   }
 }
 
