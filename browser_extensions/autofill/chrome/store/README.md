@@ -151,6 +151,12 @@ Watch or, on a Mac with neither, the Mac password.
 - Keep the item in draft until both platforms pass with real device
   authentication. Test a fresh installation, pairing, Chrome and app
   restarts, disconnection and removal with the actual distribution builds.
+- Release AuthPass 1.10.0 for Windows and Mac. Then link the released
+  installer in the test instructions above instead of the test build, and
+  update the note below them about the Mac.
+- Put the downloads for Windows and Mac on the
+  [Chrome help page](https://authpass.app/docs/chrome-autofill/) and remove
+  "beta" there. The description and the extension send people to it for AuthPass.
 - Publish the [Windows guide](https://authpass.app/docs/chrome-extension-windows/)
   that the test instructions link to. Its pictures must match the build that
   reviewers install. Once the extension is listed, remove the note there that
