@@ -1,8 +1,9 @@
 # macOS AutoFill extension: investigation and plan
 
 Status: design accepted and tried in a throwaway prototype on 2026-12-24
-([results](#prototype-results)). Nothing is implemented in AuthPass yet. This
-expands phase 5 of [plan.md](plan.md): passwords first, passkeys afterwards
+([results](#prototype-results)). Phase 1 added the extension target. It cannot
+fill yet, and releases are built without it. This expands phase 5 of
+[plan.md](plan.md): passwords first, passkeys afterwards
 ([passkeys.md](passkeys.md)).
 
 Statements are marked **confirmed** (source, code or test linked), or
