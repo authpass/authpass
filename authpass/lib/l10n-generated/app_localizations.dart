@@ -3176,6 +3176,72 @@ abstract class AppLocalizations {
   /// **'That name is reserved for one-time passwords. Choose another name.'**
   String get entryFieldNameReserved;
 
+  /// Shown when a custom entry field is added with, or renamed to, a name used for passkey data.
+  ///
+  /// In en, this message translates to:
+  /// **'That name is reserved for passkeys. Choose another name.'**
+  String get entryFieldNameReservedPasskey;
+
+  /// Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get entryPasskeyLabel;
+
+  /// Title of a dialog that explains passkeys. It opens when the user taps the passkey in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'About this passkey'**
+  String get entryPasskeyInfoTitle;
+
+  /// First paragraph of the dialog that explains passkeys in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.'**
+  String get entryPasskeyInfoBody;
+
+  /// Second paragraph of the dialog that explains passkeys in the entry details. Website and user name are the regular entry fields.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey only works for {site}. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.'**
+  String entryPasskeyInfoSite(String site);
+
+  /// Last paragraph of the dialog that explains passkeys in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.'**
+  String get entryPasskeyInfoAccounts;
+
+  /// Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove passkey'**
+  String get entryPasskeyRemoveAction;
+
+  /// Title of the confirmation dialog for removing a passkey from an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this passkey?'**
+  String get entryPasskeyRemoveTitle;
+
+  /// Text of the confirmation dialog for removing a passkey from an entry. Until the user saves the entry, they can still discard the change.
+  ///
+  /// In en, this message translates to:
+  /// **'You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.'**
+  String get entryPasskeyRemoveBody;
+
+  /// Button that confirms removing a passkey from an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get entryPasskeyRemoveConfirm;
+
+  /// Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey is incomplete, damaged or not supported.'**
+  String get entryPasskeyUnreadable;
+
   ///
   ///
   /// In en, this message translates to:

@@ -47,6 +47,22 @@ void main() {
     expect(KdbxPasskey.read(entry), isNull);
   });
 
+  test('knows every field it writes and the older names', () {
+    KdbxPasskey.write(entry, generate(), origin: 'https://login.example.com');
+    for (final field in entry.stringEntries) {
+      expect(KdbxPasskey.isField(field.key), isTrue, reason: field.key.key);
+    }
+    for (final name in [
+      'KPEX_PASSKEY_GENERATED_USER_ID',
+      'KPXC_PASSKEY_USERNAME',
+      'kpex_passkey_private_key_pem',
+    ]) {
+      expect(KdbxPasskey.isField(KdbxKey(name)), isTrue, reason: name);
+    }
+    expect(KdbxPasskey.isField(KdbxKeyCommon.PASSWORD), isFalse);
+    expect(KdbxPasskey.isField(KdbxKey('KPEX_PASSKEY_OTHER')), isFalse);
+  });
+
   test('remembers a verified origin beside the shared fields', () {
     KdbxPasskey.write(entry, generate(), origin: 'https://login.example.com');
     expect(

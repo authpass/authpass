@@ -17,6 +17,7 @@ import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/password_list_drawer.dart';
@@ -70,6 +71,9 @@ class EntryViewModel implements Comparable<EntryViewModel> {
   final KdbxEntry entry;
 
   late final String? website = _normalizeUrl();
+
+  /// Read on demand, because only the entry details show it.
+  late final EntryPasskey? passkey = EntryPasskey.of(entry);
   final String? label;
   final String _labelComparable;
   final List<String> groupNames;
