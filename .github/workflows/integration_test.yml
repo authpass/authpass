@@ -45,6 +45,8 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.suites), 'ios')
     runs-on: macos-latest
+    # It takes up to 35 minutes. A job which hangs blocks a runner for hours.
+    timeout-minutes: 60
 
     strategy:
       matrix:
@@ -116,7 +118,11 @@ jobs:
     - name: Run iOS integration tests
       if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
       working-directory: authpass
-      run: ~/deps/flutter/bin/flutter test integration_test
+      timeout-minutes: 25
+      # Tries again if Flutter hangs before the first test. Call Flutter
+      # directly again once https://github.com/flutter/flutter/issues/181771
+      # is fixed in the version we use, see the script.
+      run: python3 ../.github/ci/ios_integration_test.py ~/deps/flutter/bin/flutter test integration_test
 
 
   # Android was the one platform with no runtime coverage at all: the kdbx-open
