@@ -6,12 +6,13 @@ release notes. Untagged entries go everywhere.
 
 ## 1.10.0
 
-* [android] AutoFill: search for or pick a login right at the login field. Android 12 or later.
-* [android] Sign in with passkeys and create new ones on Android 14 or later.
-* [android, ios, macos, linux, windows] Turn off Share usage statistics in Preferences. Usage reports exclude vault contents, filenames and error messages.
+* [android] AutoFill: pick a login right at the login field. Android 12 or later.
+* [android] Create and use passkeys. Android 14 or later.
+* [android] Locks after 5 idle minutes or when the screen turns off. Android 12 or later.
+* [android, ios, macos, linux, windows] Turn off usage statistics in Preferences. Reports exclude vault contents, filenames and error messages.
 * [web] Remove analytics from the web vault.
-* Open the vault even when Quick Unlock cannot save its password.
-* [android] Quick Unlock works on more devices with StrongBox hardware.
+* Open the vault even if Quick Unlock cannot save its password.
+* [android] Quick Unlock works on more devices.
 * Scrollbars can be dragged again. [#553](https://github.com/authpass/authpass/issues/553)
 
 ## 1.9.14
