@@ -21,9 +21,10 @@ internal sealed interface PasskeyProof {
 }
 
 private const val LINKS_TIMEOUT_MS = 5_000
+private const val LINKS_TOTAL_MS = 10_000L
 private const val LINKS_LIMIT = 512 * 1024
 private val hostLabel = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
-private val linkWorker = Executors.newSingleThreadExecutor()
+private val linkWorker = Executors.newCachedThreadPool()
 
 /** Accepts only plain host names, so that nothing else can shape the URL. */
 internal fun isPasskeyHost(rpId: String): Boolean {
@@ -63,6 +64,7 @@ internal fun appOrigin(digest: ByteArray) =
     "android:apk-key-hash:" + Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
 
 private fun fetchLinks(rpId: String): String? {
+    val start = System.nanoTime()
     val connection = URL("https://$rpId/.well-known/assetlinks.json").openConnection() as HttpURLConnection
     return try {
         // The file must come from the site itself.
@@ -79,6 +81,7 @@ private fun fetchLinks(rpId: String): String? {
                 if (count < 0) break
                 buffer.write(chunk, 0, count)
                 if (buffer.size() > LINKS_LIMIT) return null
+                if (System.nanoTime() - start > LINKS_TOTAL_MS * 1_000_000) return null
             }
             buffer.toByteArray()
         }
@@ -123,14 +126,20 @@ internal fun verifyPasskeyCaller(
     val certificates = (signing.signingCertificateHistory + signer)
         .map { fingerprint(sha256(it)) }.toSet()
     val origin = appOrigin(sha256(signer))
+    // A slow site must not keep the user waiting. Only the first answer counts.
+    var answered = false
+    fun answer(allowed: Boolean) {
+        if (answered) return
+        answered = true
+        if (allowed) done(PasskeyProof.App(origin)) else refuse("not listed by the site")
+    }
+    handler.postDelayed({ answer(false) }, LINKS_TOTAL_MS)
     linkWorker.execute {
         val allowed = try {
             fetchLinks(rpId)?.let { assetLinksAllow(it, caller.packageName, certificates) } == true
         } catch (_: java.io.IOException) {
             false
         }
-        handler.post {
-            if (allowed) done(PasskeyProof.App(origin)) else refuse("not listed by the site")
-        }
+        handler.post { answer(allowed) }
     }
 }

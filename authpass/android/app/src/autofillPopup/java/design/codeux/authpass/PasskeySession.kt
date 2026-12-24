@@ -44,8 +44,12 @@ internal class PasskeyRow(val id: String, val username: String, val title: Strin
     }
 }
 
+private val siteName = Regex("[a-z0-9._-]{1,253}")
+
+/** The site is shown before the caller is verified, so it must not be able to
+ * carry a message. Browsers always pass a lowercase ASCII host name. */
 internal fun passkeySite(request: String): String? = try {
-    JSONObject(request).optString("rpId").takeIf(String::isNotEmpty)
+    JSONObject(request).optString("rpId").takeIf(siteName::matches)
 } catch (_: JSONException) {
     null
 }
@@ -75,13 +79,17 @@ internal class PasskeySession(private val handler: Handler) {
     private class Held(val engine: FlutterEngine, val grant: PasskeyGrant)
 
     private var held: Held? = null
+    // Offered to Android, but the closing window still owns the engine.
+    private var pending: PasskeyGrant? = null
     private val expire = Runnable { release() }
     private var window = WeakReference<Activity>(null)
     private val close = Runnable { closeWindow() }
 
-    /** The window may hold an open vault, so it must not outlive the request. */
+    /** The window may hold an open vault, so it must not outlive the request.
+     * A new request replaces the old one and closes its window. */
     fun track(activity: Activity) {
         handler.removeCallbacks(close)
+        window.get()?.takeIf { it !== activity && !it.isFinishing }?.finish()
         window = WeakReference(activity)
         handler.postDelayed(close, WINDOW_MS)
     }
@@ -93,6 +101,7 @@ internal class PasskeySession(private val handler: Handler) {
     }
 
     fun closeWindow() {
+        pending = null
         handler.removeCallbacks(close)
         window.get()?.finish()
         window.clear()
@@ -103,7 +112,18 @@ internal class PasskeySession(private val handler: Handler) {
         SystemClock.elapsedRealtime() + REQUEST_MS,
     )
 
-    fun retain(engine: FlutterEngine, grant: PasskeyGrant) {
+    fun expect(grant: PasskeyGrant?) {
+        pending = grant
+    }
+
+    /** Whether the engine for this choice is still about to arrive. */
+    fun expects(token: String?, caller: String, site: String) =
+        pending?.accepts(token, caller, site, SystemClock.elapsedRealtime()) == true
+
+    /** False if nobody waits for this engine any more. */
+    fun retain(engine: FlutterEngine, grant: PasskeyGrant): Boolean {
+        if (pending !== grant) return false
+        pending = null
         release()
         val value = Held(engine, grant)
         held = value
@@ -112,10 +132,13 @@ internal class PasskeySession(private val handler: Handler) {
             if (call.method == "open" && call.arguments != true && held === value) release()
         }
         handler.postDelayed(expire, REQUEST_MS)
+        return true
     }
 
     /** Ownership moves to the caller, who must call [finish]. */
     fun take(token: String?, caller: String, site: String): Pair<FlutterEngine, PasskeyGrant>? {
+        // Too late now. The user will unlock again.
+        if (expects(token, caller, site)) pending = null
         val value = held ?: return null
         if (!value.grant.accepts(token, caller, site, SystemClock.elapsedRealtime())) return null
         held = null
@@ -172,13 +195,14 @@ internal fun MethodChannel.passkeys(
 internal fun PopupApplication.signPasskey(
     channel: MethodChannel,
     request: String,
+    site: String,
     id: String,
     proof: PasskeyProof,
     reply: (String?) -> Unit,
 ) {
     // Checking the caller can take a while. The phone may be locked by now.
     if (!deviceUnlocked()) return reply(null)
-    val args = mutableMapOf<String, Any?>("request" to request, "id" to id)
+    val args = mutableMapOf<String, Any?>("request" to request, "site" to site, "id" to id)
     when (proof) {
         is PasskeyProof.Browser -> args["hash"] = proof.hash
         is PasskeyProof.App -> args["origin"] = proof.origin

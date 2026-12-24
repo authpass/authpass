@@ -77,7 +77,7 @@ class PasskeyCallerTest {
     }
 
     @Test
-    fun grantIsBoundToRequestCallerSiteAndTime() {
+    fun grantIsBoundToTokenCallerSiteAndTime() {
         val grant = PasskeyGrant("com.android.chrome", "example.com", setOf("a"), 100)
         val token = grant.token
         assertTrue(grant.accepts(token, "com.android.chrome", "example.com", 99))
@@ -106,5 +106,17 @@ class PasskeyCallerTest {
         assertEquals("example.com", passkeySite("""{"rpId":"example.com"}"""))
         assertNull(passkeySite("""{"challenge":"a"}"""))
         assertNull(passkeySite("no json"))
+        // Web developers use localhost, and a browser may allow underscores.
+        for (site in listOf("localhost", "xn--bcher-kva.example", "my_app.example.com")) {
+            assertEquals(site, passkeySite("""{"rpId":"$site"}"""))
+        }
+    }
+
+    @Test
+    fun siteCannotCarryAMessage() {
+        for (site in listOf("", "call us now", "a.example\\nb", "\u202eelpmaxe.com", "Example.com",
+            "a/b", "a".repeat(254))) {
+            assertNull(site, passkeySite("""{"rpId":"$site"}"""))
+        }
     }
 }

@@ -57,14 +57,19 @@ class AndroidPasskeys {
     );
   }
 
-  /// Returns the response for the site, or null if the passkey is gone.
+  /// Returns the response for the site, or null if the passkey is gone. The
+  /// native side verified the caller for [site], so the request must name it.
   Future<String?> sign(
     String json,
     String id, {
+    required String site,
     Uint8List? clientDataHash,
     String? origin,
   }) async {
     final request = PasskeyRequest.parse(json);
+    if (request.rpId != site) {
+      return null;
+    }
     for (final (_, passkey) in _find(request)) {
       if (handle(passkey) == id) {
         return request.sign(

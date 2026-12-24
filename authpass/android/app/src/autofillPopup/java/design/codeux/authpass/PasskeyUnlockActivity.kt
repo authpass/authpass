@@ -23,7 +23,8 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
     private val app get() = application as PopupApplication
     private val signal = CancellationSignal()
     private var completed: PasskeyGrant? = null
-    private var busy = false
+    // Two screens can ask at once, while one replaces the other.
+    private val questions = ArrayDeque<MethodChannel.Result>()
 
     override fun createFlutterFragment(): FlutterFragment =
         FlutterFragment.NewEngineFragmentBuilder(PopupUnlockFragment::class.java)
@@ -50,8 +51,7 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
         val grant = completed ?: return false
         completed = null
         if (!isFinishing || isChangingConfigurations || !app.deviceUnlocked()) return false
-        app.passkeySession.retain(engine, grant)
-        return true
+        return app.passkeySession.retain(engine, grant)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -65,15 +65,19 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             if (call.method != "unlocked") return@setMethodCallHandler result.notImplemented()
-            if (busy || isFinishing || isDestroyed) return@setMethodCallHandler result.success(null)
-            busy = true
-            // Replies with the site if there is nothing to offer for it.
-            val missing = { site: String? ->
-                busy = false
-                result.success(site)
-            }
-            if (intent.action == PASSKEY_GET) sign(flutterEngine, missing) else offer(flutterEngine, missing)
+            if (isFinishing || isDestroyed) return@setMethodCallHandler result.success(null)
+            questions.add(result)
+            if (questions.size == 1) answer(flutterEngine)
         }
+    }
+
+    private fun answer(engine: FlutterEngine) {
+        // Replies with the site if there is nothing to offer for it.
+        val missing = { site: String? ->
+            questions.removeFirst().success(site)
+            if (questions.isNotEmpty()) answer(engine)
+        }
+        if (intent.action == PASSKEY_GET) sign(engine, missing) else offer(engine, missing)
     }
 
     private fun offer(engine: FlutterEngine, missing: (String?) -> Unit) {
@@ -93,6 +97,7 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
             PendingIntentHandler.setBeginGetCredentialResponse(data, offerPasskeys(rows, option, grant))
             setResult(RESULT_OK, data)
             completed = grant
+            app.passkeySession.expect(grant)
             finish()
         }
     }
@@ -114,7 +119,7 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
                     explain(R.string.passkey_refused)
                     return@verifyPasskeyCaller finish()
                 }
-                fun answer() = app.signPasskey(channel, option.requestJson, id, proof) { json ->
+                fun answer() = app.signPasskey(channel, option.requestJson, site, id, proof) { json ->
                     if (isFinishing || isDestroyed) return@signPasskey
                     if (json != null) returnPasskey(json) else explain(R.string.passkey_failed)
                     finish()

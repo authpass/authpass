@@ -158,7 +158,12 @@ void main() {
     add(create(username: 'ben'));
     final id = passkeys.matches(request()).first['id']! as String;
     final hash = Uint8List(32);
-    final json = await passkeys.sign(request(), id, clientDataHash: hash);
+    final json = await passkeys.sign(
+      request(),
+      id,
+      site: site,
+      clientDataHash: hash,
+    );
     final response = jsonDecode(json!) as Map<String, dynamic>;
     expect(
       response['id'],
@@ -170,13 +175,24 @@ void main() {
       await passkeys.sign(
         request(rpId: 'example.org'),
         id,
+        site: 'example.org',
+        clientDataHash: hash,
+      ),
+      isNull,
+    );
+    // The caller was verified for another site than the request names.
+    expect(
+      await passkeys.sign(
+        request(),
+        id,
+        site: 'example.org',
         clientDataHash: hash,
       ),
       isNull,
     );
     file.deleteEntry(entry);
     expect(
-      await passkeys.sign(request(), id, clientDataHash: hash),
+      await passkeys.sign(request(), id, site: site, clientDataHash: hash),
       isNull,
     );
   });
@@ -232,7 +248,7 @@ void main() {
               as List<Object?>;
       final row = rows.single! as Map<Object?, Object?>;
       expect(row['verified'], isA<bool>());
-      final args = {'request': request(), 'id': row['id']};
+      final args = {'request': request(), 'site': site, 'id': row['id']};
       expect(
         await invoke('passkeySign', {...args, 'hash': Uint8List(32)}),
         isA<String>(),

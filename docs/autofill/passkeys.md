@@ -203,10 +203,14 @@ test app on the branch `claude/passkey-android-probe`)
 - One check covers both steps. Quick Unlock or a master password entered for a
   request also confirms it, for that request, caller and site only, for 60
   seconds. A key file alone does not count, and neither does a vault that was
-  already open.
+  already open. The password reuse setting does not change these 60 seconds.
 - With an open vault but no match, "Unlock" is still offered while another
   vault included in AutoFill is closed.
-- Screen off closes the unlock window. It also closes after two minutes.
+- Screen off closes the unlock window. It also closes after two minutes, or
+  when another passkey request opens its own window.
+- The site name is shown before the caller is verified. AuthPass ignores
+  requests whose `rpId` contains anything but lowercase letters, digits, dots,
+  hyphens and underscores.
 - `include` statements in `assetlinks.json` are not followed. Apps of sites that
   use them are refused.
 - The `Action` that opens AuthPass is not there yet.
@@ -215,6 +219,9 @@ test app on the branch `claude/passkey-android-probe`)
   password entry, one allowed passkey, rotating during the check, and a vault
   that locked while the list was showing. Cancelling and choosing again works.
   An unknown passkey shows a message, and screen off closes that window.
+- Tested again after the second review: open and locked vault, choosing at once
+  after unlocking, a second vault without a match, and a new request while an
+  older window is open.
 - Not tested: Quick Unlock, a real phone, Samsung's own selector, a native app,
   other browsers, current Chrome and a minified release build.
 

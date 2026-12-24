@@ -87,13 +87,24 @@ class PasskeyActivity : Activity() {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         if (!isTopResumedActivity || started || isFinishing) return
         started = true
+        begin()
+    }
+
+    private fun begin(tries: Int = 0) {
+        if (isFinishing || isDestroyed) return
         val request = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: return finish()
         val option = request.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull()
         val id = intent.getStringExtra(PASSKEY_ID)
         val site = option?.let { passkeySite(it.requestJson) }
         if (option == null || id == null || site == null) return finish()
         val caller = request.callingAppInfo.packageName
-        val session = app.passkeySession.take(intent.getStringExtra(PASSKEY_GRANT), caller, site)
+        val token = intent.getStringExtra(PASSKEY_GRANT)
+        // Android can close the unlock window later than the user chooses.
+        if (tries < 20 && app.passkeySession.expects(token, caller, site)) {
+            app.handler.postDelayed({ begin(tries + 1) }, 100)
+            return
+        }
+        val session = app.passkeySession.take(token, caller, site)
         val channel = if (session != null) {
             taken = session.first
             session.first.popupChannel()
@@ -103,7 +114,7 @@ class PasskeyActivity : Activity() {
             if (proof == null) return@verifyPasskeyCaller refused()
             // Unlocking the vault for this request was the user check.
             if (session?.second?.verified(id) == true) {
-                return@verifyPasskeyCaller sign(channel, option.requestJson, id, proof)
+                return@verifyPasskeyCaller sign(channel, option.requestJson, site, id, proof)
             }
             verifyUser(site, intent.getStringExtra(PASSKEY_ACCOUNT), signal) { check ->
                 when {
@@ -112,14 +123,14 @@ class PasskeyActivity : Activity() {
                     // Without a screen lock, the vault's password has to do.
                     check == UserCheck.UNAVAILABLE -> unlock()
                     session == null && app.passkeyChannel() !== channel -> unlock()
-                    else -> sign(channel, option.requestJson, id, proof)
+                    else -> sign(channel, option.requestJson, site, id, proof)
                 }
             }
         }
     }
 
-    private fun sign(channel: MethodChannel, request: String, id: String, proof: PasskeyProof) {
-        app.signPasskey(channel, request, id, proof) { json ->
+    private fun sign(channel: MethodChannel, request: String, site: String, id: String, proof: PasskeyProof) {
+        app.signPasskey(channel, request, site, id, proof) { json ->
             if (isFinishing || isDestroyed) return@signPasskey
             if (json != null) returnPasskey(json) else explain(R.string.passkey_failed)
             finish()
