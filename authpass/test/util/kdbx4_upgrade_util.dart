@@ -20,18 +20,20 @@ import 'test_util.dart';
 
 /// A storage which knows revisions, like most cloud storages.
 class UpgradeFileSource extends FileSource {
-  UpgradeFileSource(this.stored, {Uint8List? cached})
-    : super(
-        databaseName: 'Synthetic',
-        uuid: 'upgrade-source',
-        initialCachedContent: cached == null
-            ? null
-            : FileContent(
-                cached,
-                <String, dynamic>{'revision': 0},
-                FileContentSource.cache,
-              ),
-      );
+  UpgradeFileSource(
+    this.stored, {
+    Uint8List? cached,
+    super.uuid = 'upgrade-source',
+  }) : super(
+         databaseName: 'Synthetic',
+         initialCachedContent: cached == null
+             ? null
+             : FileContent(
+                 cached,
+                 <String, dynamic>{'revision': 0},
+                 FileContentSource.cache,
+               ),
+       );
 
   Uint8List stored;
   int revision = 1;
@@ -178,6 +180,12 @@ class RecordingMirror extends Fake implements AutofillMirror {
   }
 
   @override
+  Future<bool> removeFile(
+    String fileUuid, {
+    bool removeKeyOnFailure = false,
+  }) async => true;
+
+  @override
   Future<void> markLocked() async {}
 
   @override
@@ -204,6 +212,7 @@ class UpgradeHarness {
   static Future<UpgradeHarness> create(
     UpgradeFileSource source, {
     KdbxFormat? format,
+    QuickUnlockStorage? quickUnlock,
   }) async {
     final mirror = RecordingMirror();
     final bloc = KdbxBloc(
@@ -212,7 +221,7 @@ class UpgradeHarness {
       analytics: _FakeAnalytics(),
       cloudStorageBloc: _FakeCloudStorageBloc(),
       kdbxFormat: format ?? KdbxFormat(),
-      quickUnlockStorage: UntouchedQuickUnlock(),
+      quickUnlockStorage: quickUnlock ?? UntouchedQuickUnlock(),
       autofillMirror: mirror,
     );
     return UpgradeHarness._(source, bloc, mirror);

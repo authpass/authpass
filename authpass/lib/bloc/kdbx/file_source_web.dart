@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:kdbx/kdbx.dart' show ByteUtils;
 import 'package:web/web.dart' as web;
 
 class FileSourceWeb extends FileSource {
@@ -38,6 +39,17 @@ class FileSourceWeb extends FileSource {
   Stream<FileContent> load() async* {
     final bytes = await _SimpleKeyValueStore.instance.read(_keyBytes);
     yield FileContent(bytes);
+  }
+
+  /// Another tab can have saved it.
+  @override
+  Future<bool> wasReplaced(FileContent accepted) async {
+    try {
+      final stored = await _SimpleKeyValueStore.instance.read(_keyBytes);
+      return !ByteUtils.eq(stored, accepted.content);
+    } on LoadFileNotFoundException {
+      return false;
+    }
   }
 
   @override

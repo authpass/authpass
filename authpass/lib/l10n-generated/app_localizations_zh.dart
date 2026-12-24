@@ -2206,6 +2206,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get changeMasterPasswordSuccess => '成功保存主密码。';
 
   @override
+  String changeMasterPasswordConfirmed(String fileName) {
+    return 'The earlier change of the master password for $fileName was saved after all. Use the new password from now on.';
+  }
+
+  @override
   String get changeMasterPasswordScreenTitle => '更改主密码';
 
   @override
