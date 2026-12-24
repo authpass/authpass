@@ -618,7 +618,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillWindowNoDatabases =>
-      'No database is available. Open one in AuthPass, and check that AutoFill is on for it.';
+      'Unlock your database in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the database in AuthPass. AutoFill has to be on, and a database older than KDBX 4 has to be upgraded.';
 
   @override
   String get macAutofillWindowOutdatedKeysTitle =>

@@ -1180,10 +1180,10 @@ abstract class AppLocalizations {
   /// **'Open AuthPass to use AutoFill'**
   String get macAutofillWindowNoDatabasesTitle;
 
-  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNoDatabasesTitle.
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNoDatabasesTitle. KDBX is the name of the file format.
   ///
   /// In en, this message translates to:
-  /// **'No database is available. Open one in AuthPass, and check that AutoFill is on for it.'**
+  /// **'Unlock your database in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the database in AuthPass. AutoFill has to be on, and a database older than KDBX 4 has to be upgraded.'**
   String get macAutofillWindowNoDatabases;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowOutdatedKeys.
