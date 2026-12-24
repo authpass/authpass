@@ -178,6 +178,9 @@ refinement — KeePassium does resolve shared bookmarks in the extension).
 
 ## Passkeys
 
+The plan is in [passkeys.md](passkeys.md), which also covers Windows and Linux.
+Where it differs from these notes (key types, the user-verified flag), it wins.
+
 - **Storage**: `KPEX_PASSKEY_CREDENTIAL_ID` (protected, base64url),
   `KPEX_PASSKEY_PRIVATE_KEY_PEM` (protected, **PKCS#8** PEM),
   `KPEX_PASSKEY_USER_HANDLE` (protected), `KPEX_PASSKEY_RELYING_PARTY`,

@@ -234,7 +234,10 @@ Build notes worth keeping (all three cost time to rediscover):
   [docs/agent-access/autofill-and-save.md](../agent-access/autofill-and-save.md),
   *Human autofill in Chrome*).
 
-### Later — passkeys (separate plan when scheduled)
+### Later — passkeys
+
+The separate plan is [passkeys.md](passkeys.md). It covers Android, Windows,
+Linux and the Chrome extension.
 
 Order of attack per research: shared pure-Dart authenticator core +
 `KPEX_PASSKEY_*` layer (~3–4 weeks, no platform dependency) →

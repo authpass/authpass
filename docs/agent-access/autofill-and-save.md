@@ -473,6 +473,8 @@ operating system's passkey providers is spike S15. Browser-extension
 password managers step in front of the page's WebAuthn call instead;
 KeePassXC-Browser does this with KeePassXC. AuthPass's extension can do the
 same, and nearly everything it needs is already in this plan.
+[passkeys.md](../autofill/passkeys.md) sets the order across platforms,
+including the Windows system provider and Linux.
 
 **How it works:**
 
