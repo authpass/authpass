@@ -76,6 +76,7 @@ void main() {
       kdbxFileContent: FileContent(Uint8List(0)),
     );
     when(bloc.fileForFileSource(any)).thenReturn(opened);
+    when(bloc.macAutofill).thenReturn(null);
     await tester.pumpWidget(
       MultiProvider(
         providers: [
