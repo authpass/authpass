@@ -73,7 +73,9 @@ final class Presence {
             return
         }
         active = context
-        context.evaluatePolicy(method, localizedReason: reason) { success, _ in
+        // The system ends its sentence with a period of its own.
+        let sentence = reason.hasSuffix(".") ? String(reason.dropLast()) : reason
+        context.evaluatePolicy(method, localizedReason: sentence) { success, _ in
             DispatchQueue.main.async {
                 guard self.active === context else {
                     reply(false)
