@@ -17,7 +17,7 @@ require 'xcodeproj'
 TARGET_NAME = 'AuthPassAutofill'
 # The passkey-ready API starts here. The app itself stays at 13.0.
 DEPLOYMENT_TARGET = '14.0'
-# The profile a release signs the extension with. See docs/apple-signing.md.
+# The profile a release signs the extension with. See docs/autofill/macos.md.
 EXTENSION_PROFILE = 'AuthPass macOS AutoFill AppStore'
 EMBED_PHASE = 'Embed App Extensions'
 # Compiled from the iOS extension, so both platforms run the same code.

@@ -32,9 +32,6 @@
 	<dict>
 		<key>design.codeux.authpass</key>
 		<string>AuthPass macOS DeveloperID</string>
-		<!-- Unused in a build without the extension. -->
-		<key>design.codeux.authpass.autofill</key>
-		<string>AuthPass macOS AutoFill DeveloperID</string>
 	</dict>
 
 	<key>manageAppVersionAndBuildNumber</key>
