@@ -8,7 +8,8 @@
 #   _tools/check_mac_peers.sh
 #
 # Puts a test program into the extension for a moment and starts AuthPass Debug.
-# Quit AuthPass Debug before. Creates no passkey.
+# Quit AuthPass Debug before. Creates no passkey. AuthPass cannot answer while it
+# asks for Touch ID, so cancel that.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -62,13 +63,17 @@ func run() throws {
     !Peer(identifier: identifier, location: app.appendingPathComponent("x"))
       .isConnected(to: socket.descriptor))
   socket.setTimeout(10)
+  let start = ContinuousClock.now
   let key = strange ? SymmetricKey(size: .bits256) : try ConnectionKey.load(accessGroup: group)
   do {
     let answer = try SecureConversation.ask(
       ["method": "vaults", "arguments": [:] as [String: Any]], over: socket, key: key)
     print(answer["vaults"] is [Any] && answer["isOpen"] is Bool ? "accepted" : "unexpected answer")
+  } catch LocalSocket.Failure.broken {
+    // Closed without an answer, or too slow.
+    print(ContinuousClock.now - start < .seconds(9) ? "refused" : "no answer in time")
   } catch {
-    print("refused")
+    print("failed: \(error)")
   }
 }
 if #available(macOS 15.0, *) {
@@ -116,10 +121,12 @@ ditto "$extension" "$work/AuthPassAutofill.appex"
 "$app/Contents/MacOS/AuthPass" >"$work/app.log" 2>&1 &
 pid=$!
 
-for _ in {1..40}; do
+echo "If AuthPass Debug asks for Touch ID, press Cancel."
+end=$((SECONDS + 60))
+while ((SECONDS < end)); do
   sleep 0.5
   result=$("$program" "$app" 2>&1 || true)
-  [[ $result == "failed: notConnected" ]] || break
+  [[ $result == "failed: notConnected" || $result == "no answer in time" ]] || break
 done
 keyless=$("$program" "$app" strange-key 2>&1 || true)
 stranger=$("$work/stranger" "$group" 2>&1 || true)
@@ -129,5 +136,6 @@ echo "extension without the key: $keyless"
 echo "stranger who wants the key: ${stranger:-did not start}"
 echo "same program elsewhere: $elsewhere"
 grep -a "\[passkeys\]" "$work/app.log" || true
-[[ $result == accepted && $keyless == refused && $elsewhere == refused ]]
-[[ $stranger != "got the key" ]]
+# In one, because the bash of macOS does not stop at a failed [[ before.
+[[ $result == accepted && $keyless == refused && $elsewhere == refused &&
+  $stranger != "got the key" ]]

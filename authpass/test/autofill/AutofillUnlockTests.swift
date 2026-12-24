@@ -461,6 +461,15 @@ let tests: [(String, () async throws -> Void)] = [
     let failing = model(unreadable)
     await failing.start()
     precondition(failing.content == .problem(.failed))
+
+    // Only a window which is all about a passkey blames the passkey.
+    let query = PasskeyQuery(site: "example.com", clientDataHash: Data(), allowed: [])
+    let list = model(unreadable, .choose, passkey: query)
+    await list.start()
+    precondition(list.content == .problem(.failed))
+    let suggested = model(unreadable, .fill(entry), passkey: query)
+    await suggested.start()
+    precondition(suggested.content == .problem(.passkeyFailed))
   }),
   ("a request without UI never prompts, even if the time runs out right then", {
     let world = World()

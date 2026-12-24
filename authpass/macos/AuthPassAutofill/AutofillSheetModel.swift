@@ -75,7 +75,11 @@ final class AutofillSheetModel: ObservableObject {
     unconfirmed = nil
     content = .working
     await run(step) { [self] in
-      try await request.unlockVaults(forPasskey: passkey != nil)
+      if case .fill = purpose, passkey != nil {
+        try await namingPasskey { try await request.unlockVaults(forPasskey: true) }
+      } else {
+        try await request.unlockVaults(forPasskey: passkey != nil)
+      }
       switch purpose {
       case .fill(let entry):
         if let passkey {
@@ -152,9 +156,21 @@ final class AutofillSheetModel: ObservableObject {
   }
 
   private func sign(_ passkey: PasskeyQuery, with entry: EntryID) async throws {
-    try await request.sign(passkey, with: entry) { signed in
-      request.finish()
-      onSign(signed)
+    try await namingPasskey {
+      try await request.sign(passkey, with: entry) { signed in
+        request.finish()
+        onSign(signed)
+      }
+    }
+  }
+
+  /// The window can also offer passwords, so only some steps are about a passkey.
+  private func namingPasskey(_ action: () async throws -> Void) async throws {
+    do {
+      try await action()
+    } catch {
+      let problem = error as? AutofillProblem ?? .failed
+      throw problem == .failed ? .passkeyFailed : problem
     }
   }
 
@@ -202,7 +218,7 @@ final class AutofillSheetModel: ObservableObject {
     unavailable = []
     unconfirmed = nil
     searchText = ""
-    content = .problem(problem == .failed && passkey != nil ? .passkeyFailed : problem)
+    content = .problem(problem)
   }
 
   private func nextStep() -> Int {

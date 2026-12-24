@@ -179,6 +179,16 @@ let newPasskeyTests: [(String, @MainActor () async throws -> Void)] = [
     }
     await window.model.start()
     precondition(window.model.content == .form && window.prompts.isEmpty)
+
+    // Any answer starts the time again.
+    let unsteady = Window(FakeApp(.none))
+    unsteady.app.error = AppNotVerified()
+    unsteady.onPause = { [unowned unsteady] in
+      unsteady.app.error = unsteady.pauses % 20 == 0 ? nil : AppNotVerified()
+      if unsteady.pauses == 100 { unsteady.app.open = [ready] }
+    }
+    await unsteady.model.start()
+    precondition(unsteady.model.content == .form && unsteady.pauses == 100)
   }),
   ("what cannot work is said before Touch ID", {
     let algorithm = Window(

@@ -550,8 +550,10 @@ extension and `lib/autofill/mac_passkeys.dart`.
   reach this one.
 - Another program of the user can still delete or replace the socket. Then creating
   does not work until the user returns to AuthPass, which opens it again. The window
-  offers that, and says after half a minute that something is wrong. A program that holds the lock file `app.sock.lock` keeps AuthPass from
-  listening for as long as it runs. Neither gets it an answer or a passkey.
+  offers that. If something else answers on the socket, it says after half a minute
+  that something is wrong. A program that holds the lock file `app.sock.lock` keeps
+  AuthPass from listening for as long as it runs. Neither gets it an answer or a
+  passkey.
 - The app can do two things over it: list the names of databases that can store a
   passkey, and create one. It never sends an entry.
 - `_tools/check_mac_peers.sh` checks with a signed development build that the two

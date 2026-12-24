@@ -60,11 +60,7 @@ final class PasskeyListener {
     if source != nil {
       // Somebody may have deleted or replaced the socket or the key. Then the
       // extension cannot reach us.
-      if file != nil, file == Self.inode(of: path),
-        let key, key == (try? ConnectionKey.load(accessGroup: group))
-      {
-        return
-      }
+      if file != nil, file == Self.inode(of: path), isKeyCurrent { return }
       source?.cancel()
       source = nil
     }
@@ -95,6 +91,18 @@ final class PasskeyListener {
     self.source = source
     file = Self.inode(of: path)
     self.key = key
+  }
+
+  /// Only a missing or another key counts. The keychain can also be out of reach
+  /// for a moment, and that must not end a connection which works.
+  private var isKeyCurrent: Bool {
+    do {
+      return try ConnectionKey.load(accessGroup: group) == key
+    } catch ConnectionKey.Failure.keychain(let status) {
+      return status != errSecItemNotFound && status != errSecDecode
+    } catch {
+      return true
+    }
   }
 
   private static func inode(of path: String) -> ino_t? {
