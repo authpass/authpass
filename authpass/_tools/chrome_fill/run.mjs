@@ -61,6 +61,21 @@ async function installPrevious() {
     'pair.js', 'icon16.png', 'icon32.png', 'icon48.png', 'icon128.png']) {
     await writeFile(join(extension, name), file('src/' + name));
   }
+  // AuthPass no longer pairs with this version. Teach its pairing page the
+  // current offer, so that the rest of it can still hand over to an update.
+  let pair = file('src/pair.js').toString();
+  for (const [before, after] of [
+    ['const run = await discoverRun();\n  const signing', `const run = await discoverRun();
+  const { commitment } = await chrome.runtime.sendNativeMessage(
+    'app.authpass.demo', { discover: true, pairing: 2 });
+  const signing`],
+    ['const hello = {\n    run,', 'const hello = {\n    run, commitment,'],
+    ['AuthPass demo 1', 'AuthPass demo 2'],
+  ]) {
+    assert.equal(pair.split(before).length, 2, 'Unexpected pairing page');
+    pair = pair.replace(before, after);
+  }
+  await writeFile(join(extension, 'pair.js'), pair);
   const logo = 'data:image/png;base64,' + file('src/icon32.png').toString('base64');
   await writeFile(join(extension, manifest.background.service_worker), file('src/worker.js'));
   await writeFile(join(extension, 'button.js'),

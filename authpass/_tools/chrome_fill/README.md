@@ -464,9 +464,13 @@ above covers the actual keystroke and clicking the Chrome menu.
 ## Pairing and database scope
 
 The demo has one human profile per build. AuthPass opens a 90-second pairing
-window, which starts over once when the comparison code appears. The
-extension setup tab generates Ed25519 signing and X25519 key agreement keys.
-The Runner accepts one offer and generates a new X25519 key.
+window, which starts over once when the comparison code appears. The Runner
+generates a new X25519 key and first sends only a commitment, the SHA-256 of
+that public key and the run ID. The extension setup tab then generates Ed25519
+signing and X25519 key agreement keys and sends their public parts with the
+commitment. The Runner accepts one such offer and answers with its public key,
+which the extension checks against the commitment before it shows a code.
+Neither side can choose a key that depends on the other one.
 Both sides use HKDF-SHA256 with the run ID and all three public keys in the
 salt. Separate labels derive the displayed comparison code and the AES-GCM
 reply key. The comparison code never crosses the native messaging bridge.

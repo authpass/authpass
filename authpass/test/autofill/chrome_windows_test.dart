@@ -29,7 +29,7 @@ class _MemoryStore implements PairingStore {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('Windows smoke pairing uses the v1 envelope and forgets keys', () async {
+  test('Windows smoke pairing uses the v2 envelope and forgets keys', () async {
     final original = demoChannel;
     addTearDown(() => demoChannel = original);
     final store = _MemoryStore();
@@ -38,12 +38,29 @@ void main() {
     final profile = Profile('run', origin, true);
     final signing = await Ed25519().newKeyPair();
     final box = await X25519().newKeyPair();
+    final commitment = (await profile.commit())!;
     final hello = {
       'run': 'run',
+      'commitment': commitment,
       'signing': base64Encode((await signing.extractPublicKey()).bytes),
       'box': base64Encode((await box.extractPublicKey()).bytes),
     };
+    // A failed offer must not reveal the key.
+    for (final wrong in [
+      {'commitment': base64Encode(List.filled(32, 0))},
+      {'run': 'other'},
+      {'box': base64Encode(List.filled(31, 9))},
+    ]) {
+      await expectLater(
+        demoChannel.invokeMethod<Object>('offer', {...hello, ...wrong}),
+        throwsFormatException,
+      );
+    }
     final app = (await profile.offer(hello))!;
+    final promise = await Sha256().hash(
+      utf8.encode(['AuthPass pairing 2', 'run', app].join('\n')),
+    );
+    expect(commitment, base64Encode(promise.bytes));
     final shared = await X25519().sharedSecretKey(
       keyPair: box,
       remotePublicKey: SimplePublicKey(
@@ -55,7 +72,7 @@ void main() {
       secretKey: shared,
       nonce: utf8.encode(
         [
-          'AuthPass demo 1',
+          'AuthPass demo 2',
           'run',
           app,
           hello['signing'],
@@ -143,5 +160,28 @@ void main() {
       await demoChannel.invokeMapMethod<String, String>('restore'),
       isEmpty,
     );
+  });
+
+  test('Windows forgets a key that nobody used', () async {
+    final channel = WindowsChannel(_MemoryStore(), simulated: true);
+    Future<String?> commit() =>
+        channel.invokeMethod<String>('commit', {'run': 'run'});
+    final first = await commit();
+    final offer = {
+      'run': 'run',
+      'commitment': first!,
+      'signing': base64Encode(List.filled(32, 9)),
+      'box': base64Encode(List.filled(32, 9)),
+    };
+    await channel.invokeMethod<bool>('forget');
+    await expectLater(
+      channel.invokeMethod<Object>('offer', offer),
+      throwsFormatException,
+    );
+    // Cancelling while the key is made must not leave it behind.
+    final late = expectLater(commit(), throwsFormatException);
+    await channel.invokeMethod<bool>('forget');
+    await late;
+    expect(await commit(), isNot(first));
   });
 }

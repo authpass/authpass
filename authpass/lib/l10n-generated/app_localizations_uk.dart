@@ -179,6 +179,10 @@ class AppLocalizationsUk extends AppLocalizations {
       'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.';
 
   @override
+  String get chromeExtensionTooOld =>
+      'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.';
+
+  @override
   String get chromeUpdateExtension => 'Update the extension';
 
   @override
