@@ -26,8 +26,9 @@ the test login. Check both fields, then click **Clear fields**.
 
 The links change with each build. Check the [installer version](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe.txt)
 or [portable version](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip.txt)
-and record the build you tested. Use **1.10.0 build 2608** or later.
-Earlier builds ignore an extension that was installed by hand.
+and record the build you tested. Extension 0.6.0 or later needs a build after
+**1.10.0 build 2629** to pair. Extension 0.5.2 needs build 2608 to 2629.
+Builds before 2608 ignore an extension that was installed by hand.
 Disconnect Chrome and remove the registration before switching copies.
 
 ## Local test kit
