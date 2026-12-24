@@ -893,8 +893,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     final kdbxBloc = Provider.of<KdbxBloc>(context);
     final isDirty = kdbxBloc.openedFiles.entries.any(
       (element) =>
-          element.key.supportsWrite &&
-          element.value.kdbxFile.dirtyObjects.isNotEmpty,
+          element.key.supportsWrite && element.value.kdbxFile.hasChangesToSave,
     );
     final loc = AppLocalizations.of(context);
     return AppBar(
@@ -914,7 +913,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                       final savedFiles = <String>[];
                       for (final entry in kdbxBloc.openedFiles.entries) {
                         if (entry.key.supportsWrite &&
-                            entry.value.kdbxFile.dirtyObjects.isNotEmpty) {
+                            entry.value.kdbxFile.hasChangesToSave) {
                           await kdbxBloc.saveFile(entry.value.kdbxFile);
                           savedFiles.add(entry.key.displayName);
                         }
@@ -1306,7 +1305,7 @@ class _PasswordListContentState extends State<PasswordListContent>
   List<Widget>? _buildListPrefix() {
     final kdbxBloc = Provider.of<KdbxBloc>(context);
     final unsupportedWrite = kdbxBloc.openedFilesWithSources.firstOrNullWhere(
-      (f) => f.value.dirtyObjects.isNotEmpty && !f.key.supportsWrite,
+      (f) => f.value.hasChangesToSave && !f.key.supportsWrite,
     );
     if (unsupportedWrite == null) {
       return null;
