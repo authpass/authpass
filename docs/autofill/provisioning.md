@@ -39,10 +39,9 @@ checklist reads completely.
 The `group.` prefix is mandatory on iOS — Apple rejects anything else and adds
 the team id itself. **macOS works differently**: a sandboxed app needs the
 group prefixed with the team id, authorized by an embedded provisioning
-profile, or distributed via the Mac App Store. Since AuthPass ships both MAS
-and Developer ID builds, the macOS extension in phase 5 may need
-`64ZPC769JY.group.design.codeux.authpass` instead — see
-`Env.autofillAppGroupIdentifier`.
+profile, or distributed via the Mac App Store. The macOS extension uses the same
+`group.` name with a profile that lists it, because names that start with the
+team id do not work for sharing the cached keys ([macos.md](macos.md)).
 
 ## 2. Extension App IDs
 
