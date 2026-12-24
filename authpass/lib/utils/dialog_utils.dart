@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
@@ -29,12 +30,14 @@ class DialogUtils {
     String? title,
     String? content, {
     List<Widget>? moreActions,
+    bool barrierDismissible = true,
     @NonNls String routeName = '/dialog/alert/',
     @NonNls required String routeAppend,
   }) {
     final materialLoc = MaterialLocalizations.of(context);
     return showDialog<dynamic>(
       context: context,
+      barrierDismissible: barrierDismissible,
       routeSettings: RouteSettings(name: routeName + routeAppend),
       builder: (context) {
         return AlertDialog(
@@ -60,6 +63,18 @@ class DialogUtils {
       context,
       loc.genericErrorDialogTitle,
       loc.genericErrorDialogBody(loc.databaseAutofill),
+    );
+  }
+
+  /// Tells why a database could not be saved.
+  static Future<void> showSaveError(BuildContext context, Object error) async {
+    final loc = AppLocalizations.of(context);
+    await showErrorDialog(
+      context,
+      loc.errorWhileSavingTitle,
+      error is StoredFileUnreadableException
+          ? loc.errorWhileSavingUnreadable(error.fileName, loc.saveAs)
+          : loc.errorWhileSavingBody(error),
     );
   }
 

@@ -161,6 +161,10 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
   }
 
   @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>
+      previousMetadata?[_METADATA_CTAG] != null;
+
+  @override
   Future<Map<String, dynamic>> saveEntity(
     CloudStorageEntity file,
     Uint8List bytes,

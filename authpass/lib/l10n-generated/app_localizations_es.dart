@@ -1875,6 +1875,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String errorWhileSavingUnreadable(String fileName, String saveAs) {
+    return '$fileName was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"$saveAs\".';
+  }
+
+  @override
   String get databaseDoesNotSupportSaving =>
       'Lo sentimos, esta base de datos no se puede guardar. Por favor, abra una base de datos local o utilice \"Guardar como\".';
 
@@ -2380,6 +2385,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get changeMasterPasswordSuccess =>
       'Contraseña maestra guardada correctamente.';
+
+  @override
+  String changeMasterPasswordConfirmed(String fileName) {
+    return 'The earlier change of the master password for $fileName was saved after all. Use the new password from now on.';
+  }
 
   @override
   String get changeMasterPasswordScreenTitle => 'Cambiar contraseña maestra';

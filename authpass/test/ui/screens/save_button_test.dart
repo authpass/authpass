@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -150,6 +152,58 @@ void main() {
         );
       });
     }
+
+    testWidgets('$name tells why a file is not saved, and saves the others', (
+      tester,
+    ) async {
+      final second = UpgradeFileSource(Uint8List(0), uuid: 'second');
+      final harness = (await tester.runAsync(() async {
+        final bytes = await (await createFile()).save();
+        final harness = await UpgradeHarness.open(bytes);
+        second.stored = await (KdbxFormat().create(
+          credentials,
+          'Second',
+        )).save();
+        await harness.bloc.openFile(second, credentials).last;
+        final other = await KdbxFormat().read(bytes, credentials);
+        other.credentials = Credentials(ProtectedValue.fromString('unknown'));
+        harness.source.changeElsewhere(await other.save());
+        return harness;
+      }))!;
+      final stored = harness.source.stored;
+      await show(tester, harness, screen());
+      final secondFile = harness.bloc.fileForFileSource(second)!.kdbxFile;
+      await tester.runAsync(() async {
+        harness.entry().setString(KdbxKeyCommon.USER_NAME, PlainValue('here'));
+        secondFile.body.meta.databaseName.set('Renamed');
+        await pumpEventQueue();
+      });
+      await tester.pump();
+      expect(save, findsOneWidget);
+
+      await tester.runAsync(() async {
+        await tester.tap(save);
+        for (var i = 0; i < 500 && secondFile.isDirty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        // The other file can come last.
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(secondFile.isDirty, isFalse);
+      expect(second.written, hasLength(1));
+      expect(harness.source.stored, stored);
+      expect(harness.file.isDirty, isTrue);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining('could not open the new'), findsOneWidget);
+      expect(find.textContaining('"Save In..."'), findsOneWidget);
+      expect(find.textContaining('Exception'), findsNothing);
+      await tester.tap(find.text('OK'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(AlertDialog), findsNothing);
+    });
 
     testWidgets('$name ignores the save counter of a failed save', (
       tester,

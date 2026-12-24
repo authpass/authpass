@@ -27,6 +27,7 @@ import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/backup_warning_banner.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
+import 'package:authpass/ui/widgets/savefile/save_changed_files.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/cache_manager.dart';
@@ -908,27 +909,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                       Icons.save,
                       semanticLabel: loc.saveButtonLabel,
                     ),
-                    onPressed: () async {
-                      final scaffold = ScaffoldMessenger.of(context);
-                      final savedFiles = <String>[];
-                      for (final entry in kdbxBloc.openedFiles.entries) {
-                        if (entry.key.supportsWrite &&
-                            entry.value.kdbxFile.hasChangesToSave) {
-                          await kdbxBloc.saveFile(entry.value.kdbxFile);
-                          savedFiles.add(entry.key.displayName);
-                        }
-                      }
-                      scaffold.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            loc.savedFiles(
-                              savedFiles.length,
-                              savedFiles.join(Nls.COMMA_SPACE),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+                    onPressed: () => saveChangedFiles(context),
                   ),
                 ),
               ],
