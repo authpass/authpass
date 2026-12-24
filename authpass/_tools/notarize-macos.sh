@@ -52,11 +52,15 @@ done
 : "${APPLE_DEVELOPER_ID_P12_PASSWORD:?not set by secrets exec}"
 
 P12="$APPLE_DEVELOPER_ID_P12_PATH"
-PROFILE="${APPLE_PROFILE_MACOS_DEVELOPERID_PATH:?}"
+PROFILES=("${APPLE_PROFILE_MACOS_DEVELOPERID_PATH:?}")
 
 if [ ! -d "$ARCHIVE" ]; then
   echo "missing $ARCHIVE — run _tools/build-macos.sh first" >&2
   exit 1
+fi
+# An extension is signed against a profile of its own.
+if [ -d "$ARCHIVE/Products/Applications/AuthPass.app/Contents/PlugIns/AuthPassAutofill.appex" ]; then
+  PROFILES+=("${APPLE_PROFILE_MACOS_DEVELOPERID_AUTOFILL_PATH:?the archive contains the AutoFill extension}")
 fi
 if [ ! -f "$NOTARY_KEY" ]; then
   echo "missing $NOTARY_KEY" >&2
@@ -90,11 +94,11 @@ fact() {
 
 KEYCHAIN="$HOME/Library/Keychains/authpass-notarize-$$.keychain-db"
 KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
-INSTALLED_PROFILE=""
+INSTALLED_PROFILES=()
 
 cleanup() {
   security delete-keychain "$KEYCHAIN" 2>/dev/null || true
-  [ -n "$INSTALLED_PROFILE" ] && rm -f "$INSTALLED_PROFILE"
+  rm -f ${INSTALLED_PROFILES+"${INSTALLED_PROFILES[@]}"}
 }
 trap cleanup EXIT INT TERM
 
@@ -107,13 +111,15 @@ security import "$P12" -k "$KEYCHAIN" -P "$APPLE_DEVELOPER_ID_P12_PASSWORD" \
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
 security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
 
-echo "==> installing the Developer ID provisioning profile"
+echo "==> installing the Developer ID provisioning profiles"
 PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
 mkdir -p "$PROFILE_DIR"
-uuid=$(security cms -D -i "$PROFILE" | plutil -extract UUID raw -)
-INSTALLED_PROFILE="$PROFILE_DIR/$uuid.provisionprofile"
-cp "$PROFILE" "$INSTALLED_PROFILE"
-echo "    $(basename "$PROFILE") -> $uuid"
+for profile in "${PROFILES[@]}"; do
+  uuid=$(security cms -D -i "$profile" | plutil -extract UUID raw -)
+  INSTALLED_PROFILES+=("$PROFILE_DIR/$uuid.provisionprofile")
+  cp "$profile" "$PROFILE_DIR/$uuid.provisionprofile"
+  echo "    $(basename "$profile") -> $uuid"
+done
 
 rm -rf "$OUTPUT"
 echo "==> xcodebuild -exportArchive (developer-id)"

@@ -1,0 +1,100 @@
+import 'package:flutter/widgets.dart';
+
+import 'chooser.dart';
+import 'pairing.dart';
+
+/// Whether the Chrome settings cover AuthPass. A request from Chrome moves
+/// between the two and puts back what was open before.
+class PreviewVisibility extends ValueNotifier<bool> {
+  PreviewVisibility(super.value);
+
+  final switchFocus = FocusNode(
+    debugLabel: 'Chrome workspace switch', // NON-NLS
+  );
+
+  bool? _before;
+  bool _requested = false;
+
+  /// Another screen covered the request, or closed it.
+  bool _left = false;
+
+  @override
+  void dispose() {
+    switchFocus.dispose();
+    super.dispose();
+  }
+
+  void toggle() => value = !value;
+
+  /// Shows what the current request needs next.
+  void _request({required bool settings}) {
+    _before ??= value;
+    _left = false;
+    value = _requested = settings;
+  }
+
+  /// Ends the current request. Returns whether the person was still at it.
+  bool restore() {
+    final before = _before;
+    _before = null;
+    if (before == null || value != _requested) {
+      return false;
+    }
+    value = before;
+    return !_left;
+  }
+}
+
+/// Opens each request from Chrome on top of whatever AuthPass has open, and
+/// the Chrome settings when they need to be unlocked first.
+void showRequests(
+  Demo demo,
+  GlobalKey<NavigatorState> navigator,
+  PreviewVisibility visible,
+) {
+  var unlocking = false;
+  Request? shown;
+  Route<void>? route;
+
+  void close() {
+    if (route case final open?) {
+      visible._left = !open.isCurrent;
+      if (open.isActive) {
+        open.navigator?.removeRoute(open);
+      }
+    }
+    route = null;
+  }
+
+  demo.addListener(() {
+    final unlock = demo.requestedUnlock;
+    if (unlock && !unlocking) {
+      visible._request(settings: true);
+    }
+    unlocking = unlock;
+
+    final request = demo.locked ? null : demo.pending;
+    if (identical(request, shown)) {
+      return;
+    }
+    close();
+    shown = request;
+    if (request == null) {
+      return;
+    }
+    visible._request(settings: false);
+    final app = navigator.currentState;
+    if (app == null) {
+      demo.cancel(request);
+      return;
+    }
+    // Without a transition: this answers a click in another window.
+    final next = route = PageRouteBuilder<void>(
+      settings: const RouteSettings(name: '/chromeRequest'), // NON-NLS
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) => Chooser(demo, request),
+    );
+    app.push(next);
+  });
+}
