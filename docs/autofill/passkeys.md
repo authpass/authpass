@@ -262,8 +262,11 @@ test app on the branch `claude/passkey-android-probe`)
   answer, an account the site already lists (`InvalidStateError`), a duplicate in
   another open vault, choosing between two vaults, a file that changed on disk,
   cancelling, and a missing file followed by a retry.
-- Known gap: if storage takes longer than 60 seconds, the passkey is reported as
-  not saved. A write that still finishes later could overwrite a retry.
+- Loading the current file may take 50 seconds. Once saving has started, AuthPass
+  waits for the result, says so after 20 seconds, and gives up only after five
+  minutes. Closing the window earlier stops its engine in the middle of saving,
+  and a late write could overwrite a retry. A save that took 75 seconds worked on
+  the emulator.
 - Not tested: a real phone, a real cloud file, a native app, other browsers and a
   minified release build.
 

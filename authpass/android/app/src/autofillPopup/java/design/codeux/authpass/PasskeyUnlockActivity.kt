@@ -167,6 +167,7 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper, PasskeySaver {
 
     override fun onDestroy() {
         signal.cancel()
+        app.passkeySaveLost(this)
         app.passkeySession.untrack(this)
         super.onDestroy()
     }

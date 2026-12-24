@@ -20,8 +20,11 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val ES256 = -7
-// Includes a download and an upload. The sheet stays usable, but nobody should wait longer.
-private const val SAVE_MS = 60_000L
+// Closing the unlock window stops its engine. A write that storage already has
+// could then still finish and replace what the next attempt saved. Dart limits
+// the time before it writes, so this is only for storage that never answers.
+private const val SAVE_MS = 300_000L
+private const val SLOW_MS = 20_000L
 
 /** The site that wants a passkey, or null if AuthPass cannot create one for it.
  * AuthPass is not offered then, so that another provider can answer. */
@@ -155,8 +158,10 @@ internal class PasskeyCreation(
             }
         }
         saving()
-        app.beginPasskeySave(activity)
-        channel.ask(app.handler, "passkeyCreate", args, SAVE_MS) { data ->
+        val slow = Runnable { if (!gone) activity.explain(R.string.passkey_slow) }
+        app.handler.postDelayed(slow, SLOW_MS)
+        val stop = channel.ask(app.handler, "passkeyCreate", args, SAVE_MS) { data ->
+            app.handler.removeCallbacks(slow)
             val result = data as? Map<*, *>
             val json = result?.get("response") as? String
             val error = result?.get("error")
@@ -179,6 +184,7 @@ internal class PasskeyCreation(
                 else -> fail(R.string.passkey_not_saved)
             }
         }
+        app.beginPasskeySave(activity, channel, stop)
     }
 
     private fun refuse(error: CreateCredentialException) {

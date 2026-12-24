@@ -881,6 +881,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'AuthPass couldn’t save the passkey. Try again.';
 
   @override
+  String get passkeySlow => 'AuthPass is still saving a passkey. Please wait.';
+
+  @override
   String get passkeyBusy =>
       'Open AuthPass and unlock your database there, then try again.';
 

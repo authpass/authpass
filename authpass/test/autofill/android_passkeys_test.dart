@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/autofill/android_passkeys.dart';
@@ -355,6 +356,36 @@ void main() {
       when(bloc.refreshForSavedEntry(any)).thenAnswer((_) async => false);
       expect(await run(creation(userId: 'AQIE')), {'error': 'failed'});
       verifyNever(bloc.addSavedEntry(any, any));
+    });
+
+    testWidgets('gives up on a slow download but never on a slow save', (
+      tester,
+    ) async {
+      Map<String, String>? result;
+      final download = Completer<bool>();
+      when(
+        bloc.refreshForSavedEntry(any),
+      ).thenAnswer((_) => download.future);
+      unawaited(run(creation()).then((value) => result = value));
+      await tester.pump(const Duration(seconds: 49));
+      expect(result, isNull);
+      await tester.pump(const Duration(seconds: 2));
+      expect(result, {'error': 'failed'});
+      download.complete(true);
+      await tester.pump();
+      verifyNever(bloc.addSavedEntry(any, any));
+
+      result = null;
+      final saved = Completer<bool>();
+      when(bloc.refreshForSavedEntry(any)).thenAnswer((_) async => true);
+      when(bloc.addSavedEntry(any, any)).thenAnswer((_) => saved.future);
+      unawaited(run(creation()).then((value) => result = value));
+      await tester.pump(const Duration(minutes: 4));
+      verify(bloc.addSavedEntry(any, any)).called(1);
+      expect(result, isNull);
+      saved.complete(true);
+      await tester.pump();
+      expect(result, contains('response'));
     });
 
     test('answers only after the vault was saved', () async {

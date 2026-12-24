@@ -168,14 +168,15 @@ internal class PasskeySession(private val handler: Handler) {
     }
 }
 
-/** Calls Dart and always replies once, with null after a failure or timeout. */
+/** Calls Dart and always replies once, with null after a failure or timeout.
+ * The result stops waiting, for an engine that is gone and will not reply. */
 internal fun MethodChannel.ask(
     handler: Handler,
     method: String,
     args: Map<String, Any?>,
     timeout: Long,
     reply: (Any?) -> Unit,
-) {
+): () -> Unit {
     var done = false
     fun finish(value: Any?) {
         if (done) return
@@ -188,6 +189,7 @@ internal fun MethodChannel.ask(
         override fun error(code: String, message: String?, details: Any?) = finish(null)
         override fun notImplemented() = finish(null)
     })
+    return { finish(null) }
 }
 
 internal fun MethodChannel.passkeys(
@@ -195,8 +197,10 @@ internal fun MethodChannel.passkeys(
     request: String,
     timeout: Long,
     reply: (List<PasskeyRow>?) -> Unit,
-) = ask(handler, "passkeyMatches", mapOf("request" to request), timeout) {
-    reply(PasskeyRow.list(it))
+) {
+    ask(handler, "passkeyMatches", mapOf("request" to request), timeout) {
+        reply(PasskeyRow.list(it))
+    }
 }
 
 internal fun PopupApplication.signPasskey(

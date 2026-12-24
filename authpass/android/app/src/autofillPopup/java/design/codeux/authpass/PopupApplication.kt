@@ -230,9 +230,11 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         launchers.remove(engine)?.dispose()
         if (owner.get() !== engine) return
         revoke()
+        val save = passkeySave?.takeIf { it.channel === launcherChannel }
         launcherChannel = null
         owner.clear()
         foreground = false
+        save?.stop()
     }
 
     internal fun unlockState(id: Int): UnlockState {
@@ -257,15 +259,25 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     internal fun passkeyChannel(): MethodChannel? = if (available()) channel else null
 
     // A replaced window can still be saving, so this is not the session's window.
-    private var passkeySaver: Activity? = null
+    private class PasskeySave(val activity: Activity, val channel: MethodChannel, val stop: () -> Unit)
 
-    internal fun beginPasskeySave(activity: Activity) {
-        passkeySaver = activity
+    private var passkeySave: PasskeySave? = null
+    internal val passkeySaving get() = passkeySave != null
+
+    internal fun beginPasskeySave(activity: Activity, channel: MethodChannel, stop: () -> Unit) {
+        passkeySave = PasskeySave(activity, channel, stop)
+    }
+
+    /** The engine of this window is gone. Storage may still finish what it was
+     * given, so leave it a moment before anyone else opens the vault. */
+    internal fun passkeySaveLost(activity: Activity) {
+        val save = passkeySave?.takeIf { it.activity === activity } ?: return
+        handler.postDelayed({ save.stop() }, 10_000)
     }
 
     /** Whoever opened a vault before this has an old copy of it. */
     internal fun endPasskeySave(activity: Activity) {
-        if (passkeySaver === activity) passkeySaver = null
+        if (passkeySave?.activity === activity) passkeySave = null
         vaultVersion++
         passkeySession.release()
         if (picker != null) revoke() else invalidate()
@@ -274,7 +286,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     /** Creating a passkey reveals no secrets and always verifies the user, so
      * password reuse does not matter here. The app's own lock does. */
     internal fun passkeyWriter(asking: Activity): PasskeyWriter {
-        if (passkeySaver != null && passkeySaver !== asking) return PasskeyWriter.Nobody
+        if (passkeySave != null && passkeySave?.activity !== asking) return PasskeyWriter.Nobody
         if (launchers.values.none { it.holdsVault || it.visible }) return PasskeyWriter.Window
         val messenger = launcherChannel
         return if (launchers.size == 1 && launcherLock?.eligible == true && messenger != null)
