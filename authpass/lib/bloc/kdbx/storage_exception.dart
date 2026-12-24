@@ -40,3 +40,16 @@ class StorageUnknownException extends StorageException {
   StorageUnknownException(String details, {String? errorBody})
     : super._(StorageExceptionType.unknown, details, errorBody: errorBody);
 }
+
+/// A save found another version of the file which cannot be opened, for example
+/// because its master password was changed elsewhere. Nothing was overwritten.
+class StoredFileUnreadableException extends StorageException {
+  /// Only the type of [cause] is kept, as its text could quote the file.
+  StoredFileUnreadableException(this.fileName, Object cause)
+    : super._(
+        StorageExceptionType.unknown,
+        'Cannot read the stored file: ${cause.runtimeType}', // NON-NLS
+      );
+
+  final String fileName;
+}

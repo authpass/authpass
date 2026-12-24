@@ -8,6 +8,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/ui/widgets/savefile/save_changed_files.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/error_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -510,27 +511,7 @@ class _GroupListFlatContentState extends State<GroupListFlatContent> {
                         semanticLabel: loc.saveButtonLabel,
                       ),
                       tooltip: loc.saveButtonLabel,
-                      onPressed: () async {
-                        final scaffold = ScaffoldMessenger.of(context);
-                        final savedFiles = <String>[];
-                        for (final entry in kdbxBloc.openedFiles.entries) {
-                          if (entry.key.supportsWrite &&
-                              entry.value.kdbxFile.hasChangesToSave) {
-                            await kdbxBloc.saveFile(entry.value.kdbxFile);
-                            savedFiles.add(entry.key.displayName);
-                          }
-                        }
-                        scaffold.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              loc.savedFiles(
-                                savedFiles.length,
-                                savedFiles.join(Nls.COMMA_SPACE),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: () => saveChangedFiles(context),
                     ),
                   ),
                 ],

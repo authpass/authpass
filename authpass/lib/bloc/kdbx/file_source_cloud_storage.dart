@@ -9,6 +9,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/safe_file_write.dart';
 import 'package:file/file.dart';
+import 'package:kdbx/kdbx.dart' show ByteUtils;
 import 'package:logging/logging.dart';
 import 'package:logging_appenders/logging_appenders.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -213,6 +214,19 @@ class FileSourceCloudStorage extends FileSource {
     final metadata = await provider.saveFile(fileInfo, bytes, previousMetadata);
     await _writeCache(FileContent(bytes, metadata));
     return metadata;
+  }
+
+  @override
+  Future<bool> wasReplaced(FileContent accepted) async {
+    if (provider.refusesOutdatedWrite(accepted.metadata)) {
+      return false;
+    }
+    try {
+      final stored = await provider.loadFile(fileInfo);
+      return !ByteUtils.eq(stored.content, accepted.content);
+    } on LoadFileNotFoundException {
+      return false;
+    }
   }
 
   @override

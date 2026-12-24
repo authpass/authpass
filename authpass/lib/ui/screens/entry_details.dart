@@ -473,20 +473,15 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
           await kdbxBloc.saveFile(file);
         } on StorageException catch (e, stackTrace) {
           _logger.warning('Error while saving database.', e, stackTrace);
-          await DialogUtils.showErrorDialog(
-            context,
-            loc.errorWhileSavingTitle,
-            loc.errorWhileSavingBody(e),
-          );
+          if (!mounted) {
+            rethrow;
+          }
+          await DialogUtils.showSaveError(context, e);
           return;
         } catch (e, stackTrace) {
           _logger.severe('Error while saving database.', e, stackTrace);
           if (mounted) {
-            await DialogUtils.showErrorDialog(
-              context,
-              loc.errorWhileSavingTitle,
-              loc.errorWhileSavingBody(e),
-            );
+            await DialogUtils.showSaveError(context, e);
           }
           rethrow;
         }

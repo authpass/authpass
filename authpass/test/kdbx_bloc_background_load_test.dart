@@ -311,11 +311,17 @@ class _GatedKdbxFormat extends KdbxFormat {
 class _SaveGatedKdbxFormat extends KdbxFormat {
   final serialized = Completer<void>();
   final resumeSave = Completer<void>();
+  final reloadReading = Completer<void>();
+  final resumeReload = Completer<void>();
   final reloadRead = Completer<void>();
   bool trackReload = false;
 
   @override
   Future<KdbxFile> read(Uint8List input, Credentials credentials) async {
+    if (trackReload) {
+      reloadReading.complete();
+      await resumeReload.future;
+    }
     final file = await super.read(input, credentials);
     if (trackReload) {
       reloadRead.complete();
@@ -577,6 +583,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   final savedAgainst = <Map<String, dynamic>?>[];
 
   Map<String, dynamic> get _metadata => {'revision': revision};
+
+  @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) => true;
 
   @override
   String get id => 'revision-checking';
@@ -1211,7 +1220,7 @@ void main() {
     );
 
     test(
-      'failed reload does not replace an accepted null precondition',
+      'failed reload does not let a save replace the unreadable file',
       () async {
         final versions = await twoVersions();
         final source = _GatedFileSource(
@@ -1228,8 +1237,17 @@ void main() {
           throwsA(isA<Error>()),
         );
         expect(source.lastContent!.metadata, {'revision': 'unreadable'});
+        // A save must not replace what could not be read.
+        await expectLater(
+          bloc.saveFile(opened.kdbxFile),
+          throwsA(isA<StoredFileUnreadableException>()),
+        );
+        expect(source.writtenBytes, isEmpty);
+        source
+          ..remote = versions.remote
+          ..remoteMetadata = {'revision': 'readable'};
         await bloc.saveFile(opened.kdbxFile);
-        expect(source.writtenMetadata.single, isNull);
+        expect(source.writtenMetadata.single, {'revision': 'readable'});
       },
     );
 
@@ -1375,10 +1393,13 @@ void main() {
           (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
       source.gate.complete();
 
-      final save = bloc.saveFile(opened.kdbxFile);
-      await format.serialized.future;
+      // A reload waits for a save, but one can start while it is decrypting.
       format.trackReload = true;
       final reload = bloc.reload(opened).last;
+      await format.reloadReading.future;
+      final save = bloc.saveFile(opened.kdbxFile);
+      await format.serialized.future;
+      format.resumeReload.complete();
       await format.reloadRead.future;
       await Future<void>.delayed(Duration.zero);
       format.resumeSave.complete();
