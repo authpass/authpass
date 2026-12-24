@@ -102,6 +102,9 @@ class AndroidPasskeys {
     ],
   ];
 
+  /// How long loading the current vault may take before creating a passkey.
+  static const refreshLimit = Duration(seconds: 50);
+
   /// Creates a passkey in a new entry of [vault] and saves it. The user must
   /// have agreed and been verified, because the outcome tells the site whether
   /// it is known here.
@@ -124,7 +127,12 @@ class AndroidPasskeys {
     final file = AndroidAutofillRequest.eligibleVaults(
       _bloc,
     ).where((file) => _id(file) == vault).firstOrNull;
-    if (file == null || !await _bloc.refreshForSavedEntry(file)) {
+    // Only this part has a time limit. A write which storage already has could
+    // still finish later, and replace what the next attempt saved.
+    if (file == null ||
+        !await _bloc
+            .refreshForSavedEntry(file)
+            .timeout(refreshLimit, onTimeout: () => false)) {
       return const {'error': 'failed'};
     }
     final known = _find(site).toList();

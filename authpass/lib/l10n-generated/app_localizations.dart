@@ -1621,6 +1621,12 @@ abstract class AppLocalizations {
   /// **'AuthPass couldn’t save the passkey. Try again.'**
   String get passkeyNotSaved;
 
+  /// Android message while saving a new passkey takes unusually long, for example with a slow connection.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass is still saving a passkey. Please wait.'**
+  String get passkeySlow;
+
   /// Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked.
   ///
   /// In en, this message translates to:

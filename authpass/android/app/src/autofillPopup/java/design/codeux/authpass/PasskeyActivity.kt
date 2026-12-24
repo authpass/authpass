@@ -102,7 +102,7 @@ class PasskeyActivity : Activity(), PasskeySaver {
             is PasskeyWriter.Launcher -> writer.channel
             PasskeyWriter.Window -> return unlock()
             PasskeyWriter.Nobody -> {
-                explain(R.string.passkey_busy)
+                explain(if (app.passkeySaving) R.string.passkey_slow else R.string.passkey_busy)
                 return finish()
             }
         }

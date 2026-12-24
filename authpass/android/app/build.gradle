@@ -165,6 +165,7 @@ android {
         defaultConfig.resValue 'string', 'passkey_exists', strings.passkeyExists
         defaultConfig.resValue 'string', 'passkey_not_saved', strings.passkeyNotSaved
         defaultConfig.resValue 'string', 'passkey_busy', strings.passkeyBusy
+        defaultConfig.resValue 'string', 'passkey_slow', strings.passkeySlow
     }
     lint {
         checkReleaseBuilds false

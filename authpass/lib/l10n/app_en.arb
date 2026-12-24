@@ -991,6 +991,10 @@
   "@passkeyNotSaved": {
     "description": "Android message when creating a passkey failed because the database could not be saved, for example without an internet connection."
   },
+  "passkeySlow": "AuthPass is still saving a passkey. Please wait.",
+  "@passkeySlow": {
+    "description": "Android message while saving a new passkey takes unusually long, for example with a slow connection."
+  },
   "passkeyBusy": "Open AuthPass and unlock your database there, then try again.",
   "@passkeyBusy": {
     "description": "Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked."
