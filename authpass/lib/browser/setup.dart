@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'pairing.dart';
+import 'pictures.dart';
 import 'presence.dart';
 import 'smoke.dart';
 
@@ -22,18 +23,76 @@ class _SetupState extends State<Setup> {
   final selected = <Database>{};
   Frequency frequency = Frequency.recent;
   String? installation;
+  String? hostStatus;
 
-  Future<void> register({required bool remove}) async {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkHost());
+  }
+
+  // The panel is built at launch, before anyone opens it. Only look here.
+  // Registering or repairing needs a click.
+  Future<void> _checkHost() async {
+    final result = await demoChannel.invokeMethod<String>(
+      'hostStatus', // NON-NLS
+    );
+    if (mounted) {
+      setState(() => hostStatus = result);
+    }
+  }
+
+  Future<String?> register({required bool remove}) async {
     var result = await demoChannel.invokeMethod<String>(
       remove ? 'removeHost' : 'registerHost', // NON-NLS
     );
+    // The first time, macOS asks for the folder. Say what to click there.
+    if (mounted && result == nonNls('folder')) {
+      final loc = AppLocalizations.of(context);
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(loc.chromeFolderTitle),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(loc.chromeFolderDetails),
+                const SizedBox(height: 16),
+                const FolderPicture(),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(loc.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(loc.dialogContinue),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || proceed != true) {
+        return nonNls('cancelled');
+      }
+      result = await demoChannel.invokeMethod<String>('chooseHost'); // NON-NLS
+    }
     if (mounted && result == nonNls('stale')) {
       final loc = AppLocalizations.of(context);
       final repair = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(loc.chromeRepair),
-          content: Text(loc.chromeRepairDetails),
+          content: Text(
+            Platform.isWindows
+                ? loc.chromeRepairDetails
+                : loc.chromeRepairDetailsMac,
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -47,13 +106,16 @@ class _SetupState extends State<Setup> {
         ),
       );
       if (!mounted || repair != true) {
-        return;
+        return result;
       }
       result = await demoChannel.invokeMethod<String>('repairHost'); // NON-NLS
     }
     if (mounted) {
       final loc = AppLocalizations.of(context);
       setState(() {
+        if (result == nonNls('installed') || result == nonNls('removed')) {
+          hostStatus = remove ? nonNls('missing') : nonNls('installed');
+        }
         installation = switch (result) {
           'installed' => loc.chromeInstalled, // NON-NLS
           'removed' => loc.chromeRemoved, // NON-NLS
@@ -61,6 +123,29 @@ class _SetupState extends State<Setup> {
           _ => loc.chromeRegistrationFailed,
         };
       });
+    }
+    return result;
+  }
+
+  Future<void> _pair() async {
+    // Another copy may have changed the registration since launch.
+    await _checkHost();
+    if (!mounted) {
+      return;
+    }
+    if (hostStatus != nonNls('installed')) {
+      final result = await register(remove: false);
+      if (!mounted || result != nonNls('installed')) {
+        return;
+      }
+    }
+    if (mounted) {
+      widget.demo.start();
+      try {
+        await demoChannel.invokeMethod<void>('openGuide'); // NON-NLS
+      } on Exception catch (_) {
+        // The waiting text also says how to get there by hand.
+      }
     }
   }
 
@@ -137,6 +222,13 @@ class _SetupState extends State<Setup> {
           shrinkWrap: true,
           padding: const EdgeInsets.all(20),
           children: [
+            // A failed save can also end the session and close the chooser.
+            if (demo.saveFailed) ...[
+              Text(
+                loc.chromeSaveFailed,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
             if (demo.fileError) ...[
               Text(
                 loc.chromeReopen,
@@ -170,12 +262,17 @@ class _SetupState extends State<Setup> {
               ] else if (demo.available.isEmpty) ...[
                 Text(loc.chromeOpenFirst),
               ],
+              // Windows registers without asking for a folder.
+              if (!Platform.isWindows && hostStatus == nonNls('missing')) ...[
+                const SizedBox(height: 12),
+                Text(loc.chromeRegisterFirst),
+              ],
               const SizedBox(height: 20),
               FilledButton(
                 key: smokeKey('start'), // NON-NLS
                 onPressed: demo.available.isEmpty || !demo.configured
                     ? null
-                    : demo.start,
+                    : () => unawaited(_pair()),
                 child: Text(loc.chromePair),
               ),
             ] else if (profile.scope.isNotEmpty && demo.locked) ...[
@@ -197,7 +294,7 @@ class _SetupState extends State<Setup> {
                   value: demo.otherSites,
                   onChanged: demo.saving || demo.busy
                       ? null
-                      : demo.setOtherSites,
+                      : (value) => unawaited(demo.changeOtherSites(value)),
                 ),
               ],
               settings(profile),
@@ -246,6 +343,10 @@ class _SetupState extends State<Setup> {
                   style: title,
                 ),
                 Text(loc.chromeCompareHint),
+                const SizedBox(height: 16),
+                const ComparePicture(),
+                const SizedBox(height: 16),
+                Text(loc.chromeCompareFind),
               ],
               TextButton(
                 key: smokeKey('stop'), // NON-NLS
@@ -265,6 +366,8 @@ class _SetupState extends State<Setup> {
               Text(
                 Platform.isWindows
                     ? loc.chromeWindowsHelper
+                    : hostStatus == nonNls('stale')
+                    ? loc.chromeMacOther
                     : loc.chromeMacHelper,
               ),
               Wrap(

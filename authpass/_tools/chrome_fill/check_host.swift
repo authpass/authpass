@@ -56,7 +56,9 @@ struct CheckHost {
             }
         }
         precondition(!manager.fileExists(atPath: manifest.path))
+        precondition(host.status(in: folder) == .missing)
         try manager.createSymbolicLink(at: manifest, withDestinationURL: folder.appendingPathComponent("absent"))
+        precondition(host.status(in: folder) == .blocked)
         try rejectExisting()
         try manager.removeItem(at: manifest)
         let foreign = Data("{}".utf8)
@@ -64,6 +66,7 @@ struct CheckHost {
         for existing in [manifest, variant] {
             try foreign.write(to: existing, options: .withoutOverwriting)
             if manager.fileExists(atPath: manifest.path) {
+                precondition(host.status(in: folder) == .blocked)
                 try rejectExisting()
             }
             let preserved = try Data(contentsOf: existing)
@@ -73,6 +76,7 @@ struct CheckHost {
         try register(remove: true)
         try register(remove: false)
         try register(remove: false)
+        precondition(host.status(in: folder) == .installed)
         let installed = try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any]
         precondition(installed?["path"] as? String == host.helper.path)
         precondition(installed?["allowed_origins"] as? [String] == [host.origin])
@@ -80,6 +84,8 @@ struct CheckHost {
         moved["path"] = folder.appendingPathComponent("another-copy").path
         let previous = try JSONSerialization.data(withJSONObject: moved)
         try previous.write(to: manifest)
+        // Another copy's file is reported, never replaced by looking at it.
+        precondition(host.status(in: folder) == .stale)
         do {
             try register(remove: true)
             fatalError("Removed another installation")
@@ -87,6 +93,7 @@ struct CheckHost {
         let unchanged = try Data(contentsOf: manifest)
         precondition(unchanged == previous)
         try register(remove: false)
+        precondition(host.status(in: folder) == .installed)
         try register(remove: true)
         precondition(!manager.fileExists(atPath: manifest.path))
         if case .demo = destination {

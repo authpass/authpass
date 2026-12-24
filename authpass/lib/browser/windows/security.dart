@@ -16,6 +16,9 @@ typedef _Int = int Function();
 final startMonitor = library.lookupFunction<_Query, _Int>(
   'startMonitor', // NON-NLS
 );
+final hostStatus = library.lookupFunction<_Query, _Int>(
+  'hostStatus', // NON-NLS
+);
 final registerHost = library
     .lookupFunction<Int32 Function(Int32), int Function(int)>(
       'registerHost', // NON-NLS
@@ -31,6 +34,9 @@ final elapsed = library.lookupFunction<Uint64 Function(), _Int>(
 );
 final activate = library.lookupFunction<Void Function(), void Function()>(
   'activate', // NON-NLS
+);
+final dismiss = library.lookupFunction<Void Function(), void Function()>(
+  'dismiss', // NON-NLS
 );
 final cancelHello = library
     .lookupFunction<Void Function(Int32), void Function(int)>(
