@@ -6,6 +6,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/logging_utils.dart';
@@ -178,7 +179,10 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                 ),
                 ListTile(
                   title: Text(loc.databasePath),
-                  subtitle: Text(_file!.fileSource.displayPath),
+                  subtitle: _FileLocation(
+                    key: ValueKey(_file!.fileSource.uuid),
+                    fileSource: _file!.fileSource,
+                  ),
                   trailing: SaveFileAsDialogButton(
                     file: _file!,
                     onSave: (fileSave) {
@@ -209,7 +213,9 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     setState(() {});
                   },
                 ),
-                if (AuthPassPlatform.isIOS || android) ...[
+                if (AuthPassPlatform.isIOS ||
+                    _kdbxBloc.macAutofill != null ||
+                    android) ...[
                   SwitchListTile(
                     secondary: const Icon(Icons.password),
                     title: Text(loc.databaseAutofill),
@@ -228,7 +234,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                         canAutofill &&
                         _file!.openedFile.autofillEnabledOrDefault,
                     onChanged: !canAutofill
-                        ? null
+                        ? (task == null ? (_) => _upgradeToKdbx4() : null)
                         : (enabled) async {
                             try {
                               _file = await _kdbxBloc.updateOpenedFile(
@@ -269,20 +275,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                           tooltip: loc.databaseKdbxUpgradeVersion(
                             KdbxVersion.V4,
                           ),
-                          onPressed: asyncTaskCallback((progress) async {
-                            _file!.kdbxFile.upgrade(KdbxVersion.V4.major);
-                            await _kdbxBloc.saveFile(_file!.kdbxFile);
-                            if (!context.mounted) {
-                              return;
-                            }
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  loc.databaseKdbxUpgradeSuccessful,
-                                ),
-                              ),
-                            );
-                          }),
+                          onPressed: task == null ? _upgradeToKdbx4 : null,
                         )
                       : null,
                 ),
@@ -369,6 +362,21 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
     );
   }
 
+  Future<void> _upgradeToKdbx4() async {
+    await offerKdbx4Upgrade(
+      context,
+      kdbxBloc: _kdbxBloc,
+      file: _file!.kdbxFile,
+      runWithProgress: (task, label) =>
+          asyncRunTask((progress) => task(), label: label),
+    );
+    if (mounted) {
+      setState(() {
+        _file = _kdbxBloc.fileForFileSource(widget.fileSource) ?? _file;
+      });
+    }
+  }
+
   @NonNls
   String _debugKdfType(KdbxFile file) {
     final cipher = file.header.cipher;
@@ -397,6 +405,44 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       }
     }
     return ret;
+  }
+}
+
+/// Path, storage and, as soon as it is known, the account of a file.
+class _FileLocation extends StatefulWidget {
+  const _FileLocation({super.key, required this.fileSource});
+
+  final FileSource fileSource;
+
+  @override
+  _FileLocationState createState() => _FileLocationState();
+}
+
+class _FileLocationState extends State<_FileLocation> {
+  late final Future<String?> _account = widget.fileSource.loadStorageAccount();
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final storageName = widget.fileSource.storageName(loc);
+    return FutureBuilder<String?>(
+      future: _account,
+      builder: (context, snapshot) {
+        final account = snapshot.data;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.fileSource.displayPath),
+            if (storageName != null) ...[
+              Text(storageName),
+            ],
+            if (account != null && account.isNotEmpty) ...[
+              Text(loc.databaseStorageAccount(account)),
+            ],
+          ],
+        );
+      },
+    );
   }
 }
 

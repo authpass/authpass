@@ -64,9 +64,11 @@ Team `64ZPC769JY`.
 | Apple Distribution | `MKK2855C7U` | 2027-08-10 |
 | 3rd Party Mac Developer Installer | `WJPHRR6CJ7` | 2027-01-24 |
 | `AuthPass iOS AppStore` (`…authpass.ios`) | `73903dfd-e7e7-457d-8951-80c8a363b935` | 2027-08-10 |
-| `AuthPass macOS AppStore` (`…authpass`) | `0d395894-b9b8-4243-9e5e-5762c3866db0` | 2027-08-10 |
+| `AuthPass macOS AppStore` (`…authpass`) | `50f37f21-9723-490e-92ed-a9fd4acfd332` | 2027-08-10 |
+| `AuthPass macOS AutoFill AppStore` (`…authpass.autofill`) | `7eb9344c-2739-49cb-a35d-0345adb8fdce` | 2027-08-10 |
 | Developer ID Application | `3V8HC7P269` | 2031-08-11 |
-| `AuthPass macOS DeveloperID` (`…authpass`) | `8d47a2fd-02f4-41ac-bb7d-ba09a9a27ab5` | 2031-08-09 |
+| `AuthPass macOS DeveloperID` (`…authpass`) | `d4ab4635-a935-4718-a33b-7cfb5125a144` | 2031-08-11 |
+| `AuthPass macOS AutoFill DeveloperID` (`…authpass.autofill`) | `51c3507e-e48c-4582-95b0-92070f884f82` | 2031-08-11 |
 
 A profile cannot outlive the certificate it references, so a profile and its
 certificate roll together. The installer certificate expires on its own

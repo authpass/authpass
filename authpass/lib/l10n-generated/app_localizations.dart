@@ -136,12 +136,6 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
-  /// Chrome autofill setup in AuthPass preferences for setup title
-  ///
-  /// In en, this message translates to:
-  /// **'Chrome setup'**
-  String get chromeSetupTitle;
-
   /// Chrome autofill setup in AuthPass preferences for register
   ///
   /// In en, this message translates to:
@@ -154,10 +148,10 @@ abstract class AppLocalizations {
   /// **'Remove registration'**
   String get chromeRemove;
 
-  /// Chrome autofill setup in AuthPass preferences for installed
+  /// Shown after repairing the connection of an already paired Chrome
   ///
   /// In en, this message translates to:
-  /// **'Helper registered. Open the AuthPass extension in Chrome.'**
+  /// **'Helper registered. You can use AuthPass in Chrome again.'**
   String get chromeInstalled;
 
   /// Chrome autofill setup in AuthPass preferences for removed
@@ -172,10 +166,10 @@ abstract class AppLocalizations {
   /// **'Ask for Windows Hello before filling in Chrome'**
   String get chromeAskWindows;
 
-  /// Chrome autofill setup in AuthPass preferences for ask mac
+  /// Chrome autofill setup in AuthPass preferences for ask mac. The password is used only on a Mac with neither Touch ID nor a paired Watch.
   ///
   /// In en, this message translates to:
-  /// **'Ask for Touch ID or Apple Watch before filling in Chrome'**
+  /// **'Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome'**
   String get chromeAskMac;
 
   /// Chrome autofill setup in AuthPass preferences for between checks
@@ -211,7 +205,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for reset mac
   ///
   /// In en, this message translates to:
-  /// **'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.'**
+  /// **'Check Keychain access and Touch ID, Apple Watch or your Mac password. Reset the pairing to connect again.'**
   String get chromeResetMac;
 
   /// Chrome autofill setup in AuthPass preferences for reset
@@ -232,11 +226,47 @@ abstract class AppLocalizations {
   /// **'Connect a Chrome profile'**
   String get chromeConnect;
 
-  /// Chrome autofill setup in AuthPass preferences for choose
+  /// Below the title “Connect a Chrome profile”
   ///
   /// In en, this message translates to:
-  /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.'**
-  String get chromeChoose;
+  /// **'AuthPass then fills in your logins on websites.'**
+  String get chromeConnectInfo;
+
+  /// Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”
+  ///
+  /// In en, this message translates to:
+  /// **'Add the AuthPass extension to Chrome'**
+  String get chromeAddExtension;
+
+  /// Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome opens the AuthPass page, which leads you through it.'**
+  String get chromeAddExtensionInfo;
+
+  /// Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Chrome with AuthPass'**
+  String get chromePairStep;
+
+  /// Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Both show the same code. Compare it, then choose the databases Chrome may use.'**
+  String get chromePairStepInfo;
+
+  /// Note below the two steps to connect Chrome. After each start of AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass asks you to unlock Chrome access after each start.'**
+  String get chromeAfterStart;
+
+  /// Link that opens the setup page for the AuthPass extension in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Get the extension'**
+  String get chromeGetExtension;
 
   /// Chrome autofill setup in AuthPass preferences for hello unavailable
   ///
@@ -247,7 +277,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for touch unavailable
   ///
   /// In en, this message translates to:
-  /// **'Set up Touch ID or Apple Watch and restart AuthPass to pair.'**
+  /// **'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.'**
   String get chromeTouchUnavailable;
 
   /// Chrome autofill setup in AuthPass preferences for open first
@@ -261,6 +291,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pair Chrome'**
   String get chromePair;
+
+  /// Shown after nobody finished pairing Chrome within the time limit
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing took too long. Choose Pair Chrome to try again.'**
+  String get chromePairingExpired;
 
   /// Chrome autofill setup in AuthPass preferences for paired
   ///
@@ -310,6 +346,12 @@ abstract class AppLocalizations {
   /// **'Choose the databases this profile may use.'**
   String get chromeSelectDatabases;
 
+  /// Shown while the button to confirm the pairing is disabled because no database is selected
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one database.'**
+  String get chromeSelectOne;
+
   /// Chrome autofill setup in AuthPass preferences for codes match
   ///
   /// In en, this message translates to:
@@ -327,6 +369,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click Compare codes in Chrome within 90 seconds.'**
   String get chromeCompareHint;
+
+  /// Where to find the Compare codes button. AuthPass also opens a help page in Chrome. Options is an entry in Chrome’s own menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.'**
+  String get chromeCompareFind;
+
+  /// Shown on Windows if Chrome could not be started to continue the pairing
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t open Chrome. It needs Google Chrome installed for all users, in C:\\Program Files.'**
+  String get chromeNotFoundWindows;
+
+  /// Title of the dialog shown before the macOS folder picker opens
+  ///
+  /// In en, this message translates to:
+  /// **'One click in the next window'**
+  String get chromeFolderTitle;
+
+  /// Explains the macOS folder picker. The button in the picker is always the English text Register helper.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.'**
+  String get chromeFolderDetails;
+
+  /// Shown if another AuthPass copy registered the native messaging helper of a paired Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.'**
+  String get chromeOtherCopy;
+
+  /// Shown if another AuthPass copy registered the native messaging helper of a paired Chrome and only that copy can remove it
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.'**
+  String get chromeOtherCopyBlocked;
+
+  /// Shown if the native messaging helper of a paired Chrome is not registered
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.'**
+  String get chromeHelperMissing;
+
+  /// Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”
+  ///
+  /// In en, this message translates to:
+  /// **'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.'**
+  String get chromeExtensionOutdated;
+
+  /// Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store
+  ///
+  /// In en, this message translates to:
+  /// **'Update the extension'**
+  String get chromeUpdateExtension;
 
   /// Chrome autofill setup in AuthPass preferences for locked
   ///
@@ -364,11 +460,89 @@ abstract class AppLocalizations {
   /// **'Waiting for AuthPass to finish…'**
   String get chromeFinishing;
 
-  /// Chrome account chooser after a site requests a login for no logins
+  /// Chrome account chooser: shown above the list of all logins when none is saved for the website
   ///
   /// In en, this message translates to:
-  /// **'No matching logins in the selected databases.'**
+  /// **'No login is saved for this website. You can still choose another one.'**
   String get chromeNoLogins;
+
+  /// Chrome account chooser: last item below the logins saved for the website. Lists all logins this browser may use and starts a search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all logins'**
+  String get chromeSearch;
+
+  /// Chrome account chooser: button to save a new login for the website
+  ///
+  /// In en, this message translates to:
+  /// **'New login'**
+  String get chromeNewLogin;
+
+  /// Chrome account chooser: explanation above the user name and password fields
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass saves this login for the website, then fills it in Chrome.'**
+  String get chromeNewLoginDetails;
+
+  /// Chrome account chooser: button to save the new login and fill it in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Save and fill'**
+  String get chromeSaveFill;
+
+  /// Chrome account chooser: label of the list of databases to save the new login in
+  ///
+  /// In en, this message translates to:
+  /// **'Save to'**
+  String get chromeSaveTo;
+
+  /// Chrome account chooser: shown after saving a new login or a remembered website failed
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.'**
+  String get chromeSaveFailed;
+
+  /// Chrome account chooser: warning before filling a login that is saved for a different website or for none
+  ///
+  /// In en, this message translates to:
+  /// **'{username} isn’t saved for this website. Compare the addresses and only continue if you trust this one.'**
+  String chromeElsewhere(String username);
+
+  /// Chrome account chooser: label above the website the login is saved for
+  ///
+  /// In en, this message translates to:
+  /// **'Saved for'**
+  String get chromeSavedFor;
+
+  /// Chrome account chooser: label above the address of the website asking for a login
+  ///
+  /// In en, this message translates to:
+  /// **'This website'**
+  String get chromeThisWebsite;
+
+  /// Chrome account chooser: shown instead of an address if the login has none
+  ///
+  /// In en, this message translates to:
+  /// **'No website'**
+  String get chromeNoWebsite;
+
+  /// Chrome account chooser: checkbox to add the website to the login
+  ///
+  /// In en, this message translates to:
+  /// **'Remember this website for this login'**
+  String get chromeRememberSite;
+
+  /// Chrome account chooser: button to fill the login and add the website to it
+  ///
+  /// In en, this message translates to:
+  /// **'Fill and remember'**
+  String get chromeFillRemember;
+
+  /// Chrome account chooser: button to go back to the list of logins
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get chromeBackToLogins;
 
   /// Chrome account chooser after a site requests a login for once
   ///
@@ -385,7 +559,7 @@ abstract class AppLocalizations {
   /// Device verification for a Chrome fill for recent
   ///
   /// In en, this message translates to:
-  /// **'After 15 minutes'**
+  /// **'Every 15 minutes'**
   String get chromeRecent;
 
   /// Device verification for a Chrome fill for never
@@ -430,35 +604,41 @@ abstract class AppLocalizations {
   /// **'Unlock to choose a login for {origin}'**
   String chromeUnlockFor(String origin);
 
-  /// Chrome autofill setup in AuthPass preferences for recent hint
+  /// Shown instead of the unlock button while a database paired with Chrome is closed or has unsaved changes
   ///
   /// In en, this message translates to:
-  /// **'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.'**
-  String get chromeRecentHint;
+  /// **'Open the database you paired from your last opened files. If it’s already open, save your changes.'**
+  String get chromeOpenPaired;
 
-  /// Chrome account chooser after a site requests a login for fill both
+  /// Shown while a database paired with Chrome is closed and a website asks for a login
   ///
   /// In en, this message translates to:
-  /// **'Fill username and password in Chrome?'**
+  /// **'Chrome is waiting for a login for {origin}. You’ll continue here afterwards.'**
+  String chromeOpenPairedFor(String origin);
+
+  /// Button that leads to the databases in AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Open database'**
+  String get chromeOpenDatabase;
+
+  /// Title above the address of the website that asks for a username and password
+  ///
+  /// In en, this message translates to:
+  /// **'Fill a login in Chrome'**
   String get chromeFillBoth;
 
-  /// Chrome account chooser after a site requests a login for fill user
+  /// Title above the address of the website that asks for a username
   ///
   /// In en, this message translates to:
-  /// **'Fill username in Chrome?'**
+  /// **'Fill a username in Chrome'**
   String get chromeFillUser;
 
-  /// Chrome account chooser after a site requests a login for fill password
+  /// Title above the address of the website that asks for a password
   ///
   /// In en, this message translates to:
-  /// **'Fill password in Chrome?'**
+  /// **'Fill a password in Chrome'**
   String get chromeFillPassword;
-
-  /// Chrome account chooser after a site requests a login for other logins
-  ///
-  /// In en, this message translates to:
-  /// **'Other logins on {domain}'**
-  String chromeOtherLogins(String domain);
 
   /// Chrome account chooser after a site requests a login for confirm related
   ///
@@ -496,16 +676,16 @@ abstract class AppLocalizations {
   /// **'Closed database · {id}'**
   String chromeClosed(String id);
 
-  /// Session-only opt-in for the paired Chrome profile
+  /// Saved site access for the paired Chrome profile
   ///
   /// In en, this message translates to:
-  /// **'Allow other HTTPS sites until AuthPass quits'**
+  /// **'Fill logins on websites'**
   String get chromeOtherSites;
 
-  /// Explains on-demand access on other sites in the private beta
+  /// Explains the switch that lets the paired Chrome profile ask for logins on websites
   ///
   /// In en, this message translates to:
-  /// **'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.'**
+  /// **'On by default. You check the website and choose each login in AuthPass. While this is off, Chrome can’t fill logins on websites. Disconnecting Chrome restores the default.'**
   String get chromeOtherSitesInfo;
 
   /// Error when updating the local Chrome native host
@@ -514,7 +694,7 @@ abstract class AppLocalizations {
   /// **'Could not register the helper. Check the installation and remove any previous registration from its original app.'**
   String get chromeRegistrationFailed;
 
-  /// Windows Chrome helper registration repair dialog title and confirmation button
+  /// Chrome helper registration repair dialog title and confirmation button
   ///
   /// In en, this message translates to:
   /// **'Repair registration'**
@@ -526,17 +706,11 @@ abstract class AppLocalizations {
   /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?'**
   String get chromeRepairDetails;
 
-  /// Windows native host registration instructions
+  /// Ask before replacing the native messaging helper of another AuthPass copy on macOS
   ///
   /// In en, this message translates to:
-  /// **'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.'**
-  String get chromeWindowsHelper;
-
-  /// macOS native host folder picker instructions
-  ///
-  /// In en, this message translates to:
-  /// **'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.'**
-  String get chromeMacHelper;
+  /// **'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?'**
+  String get chromeRepairDetailsMac;
 
   /// Desktop preference that opens Chrome autofill settings
   ///
@@ -915,6 +1089,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
   String timeoutMinutes(int count);
+
+  /// macOS preference which opens the System Settings page for password AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill in Safari and other apps'**
+  String get macAutofillTitle;
+
+  /// Shown below macAutofillTitle while macOS does not use AuthPass for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Click to turn it on. Needs Touch ID.'**
+  String get macAutofillOff;
+
+  /// Shown below macAutofillTitle while macOS uses AuthPass for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.'**
+  String get macAutofillOn;
+
+  /// macOS preference. Its values are 'Ask every time' (reuseDisabled), 30 seconds, 1 minute and 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for Touch ID again after'**
+  String get macAutofillReuseTitle;
+
+  /// Explains macAutofillReuseTitle in the dialog with its choices.
+  ///
+  /// In en, this message translates to:
+  /// **'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.'**
+  String get macAutofillReuseHelp;
+
+  /// Shown with macAutofillReuseHelp. Use the names macOS has for these settings in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'Safari may still ask for Touch ID itself. To change that, open System Settings › Touch ID & Password and look for “Use Touch ID for autofilling passwords”.'**
+  String get macAutofillSafariHelp;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title above the list of entries. {site} is the website or app which asks for a password.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords for {site}'**
+  String macAutofillWindowPasswordsFor(String site);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title above the list of entries if macOS does not say which app asks.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords'**
+  String get macAutofillWindowPasswords;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Placeholder of the search field above the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all entries'**
+  String get macAutofillWindowSearch;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown in place of the list if no entry is saved for the website.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching entries. You can search for another one.'**
+  String get macAutofillWindowNoMatch;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown in place of the list if a search has no result.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found.'**
+  String get macAutofillWindowNothingFound;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Below the list. These databases have to be opened in AuthPass once before AutoFill can use them. {databases} is a list of names.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in AuthPass to use again: {databases}'**
+  String macAutofillWindowUnavailable(String databases);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a security warning, see macAutofillWindowOtherSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill somewhere else?'**
+  String get macAutofillWindowOtherSiteTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Security warning before a password is filled into a website or app it is not saved for. "It" is the website or app.
+  ///
+  /// In en, this message translates to:
+  /// **'“{entry}” is not saved for {site}. Only continue if you trust it with this password.'**
+  String macAutofillWindowOtherSite(String entry, String site);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which fills the password in spite of the warning macAutofillWindowOtherSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill Anyway'**
+  String get macAutofillWindowFillAnyway;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which closes the window or the warning without filling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get macAutofillWindowCancel;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which fills the selected entry into the website or app.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get macAutofillWindowFill;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which asks for Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get macAutofillWindowUnlock;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which goes from an error message to the list of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Entries'**
+  String get macAutofillWindowShowEntries;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which closes the window and starts AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass'**
+  String get macAutofillWindowOpenAuthPass;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown for an entry without a title.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get macAutofillWindowUntitled;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown for an entry without a user name.
+  ///
+  /// In en, this message translates to:
+  /// **'No user name'**
+  String get macAutofillWindowNoUserName;
+
+  /// macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to fill a password.” Look at how other apps end that sentence in your language. Do not add a period.
+  ///
+  /// In en, this message translates to:
+  /// **'fill a password'**
+  String get macAutofillWindowTouchIdReason;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass is locked'**
+  String get macAutofillWindowLockedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Touch ID to fill from your databases.'**
+  String get macAutofillWindowLocked;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNoDatabases.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass to use AutoFill'**
+  String get macAutofillWindowNoDatabasesTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNoDatabasesTitle. KDBX is the name of the file format.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock your database in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the database in AuthPass. AutoFill has to be on, and a database older than KDBX 4 has to be upgraded.'**
+  String get macAutofillWindowNoDatabases;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowOutdatedKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your database in AuthPass'**
+  String get macAutofillWindowOutdatedKeysTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowOutdatedKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It has to be opened there once before AutoFill can use it again.'**
+  String get macAutofillWindowOutdatedKeys;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your databases have changed'**
+  String get macAutofillWindowChangedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowChangedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass was locked, or a database was saved or closed. Unlock to continue.'**
+  String get macAutofillWindowChanged;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill needs Touch ID'**
+  String get macAutofillWindowTouchIdMissingTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This Mac has no Touch ID, or it cannot be used right now. You can copy the password from AuthPass.'**
+  String get macAutofillWindowTouchIdMissing;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID is not set up'**
+  String get macAutofillWindowTouchIdNotSetUpTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdNotSetUpTitle. Use the names macOS has for these settings in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again.'**
+  String get macAutofillWindowTouchIdNotSetUp;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID is locked'**
+  String get macAutofillWindowTouchIdLockedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock your Mac and unlock it with your password. Then try again.'**
+  String get macAutofillWindowTouchIdLocked;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID is not connected'**
+  String get macAutofillWindowTouchIdDisconnectedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdDisconnectedTitle. Shown while a MacBook is closed, so “open” means its lid.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your keyboard with Touch ID, or open your Mac, and try again.'**
+  String get macAutofillWindowTouchIdDisconnected;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdNotRecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID did not recognize you'**
+  String get macAutofillWindowTouchIdNotRecognizedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdNotRecognizedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again.'**
+  String get macAutofillWindowTouchIdNotRecognized;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowEntryNotForSite.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry does not match'**
+  String get macAutofillWindowEntryNotForSiteTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowEntryNotForSiteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It was removed, or its website changed. Choose another entry from the list.'**
+  String get macAutofillWindowEntryNotForSite;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowEntryWithoutPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry has no password'**
+  String get macAutofillWindowEntryWithoutPasswordTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowEntryWithoutPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add one in AuthPass, or choose another entry.'**
+  String get macAutofillWindowEntryWithoutPassword;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not fill'**
+  String get macAutofillWindowFailedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again, or copy the password from AuthPass.'**
+  String get macAutofillWindowFailed;
 
   /// Android could not update a vault timeout preference.
   ///
@@ -1471,10 +1927,10 @@ abstract class AppLocalizations {
   /// **'No passkey for {site} in the open databases.'**
   String passkeyNotFound(String site);
 
-  /// Android message when a passkey sign-in is refused because the requesting app is an unknown browser or is not listed by the website.
+  /// Android message when signing in with a passkey or creating one is refused because the requesting app is an unknown browser or is not listed by the website.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass couldn’t verify that this app may use the passkey.'**
+  /// **'AuthPass couldn’t verify that this app may use passkeys for this site.'**
   String get passkeyRefused;
 
   /// Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked.
@@ -1486,13 +1942,49 @@ abstract class AppLocalizations {
   /// Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it.
   ///
   /// In en, this message translates to:
-  /// **'Set a screen lock on this device to use this passkey.'**
+  /// **'Set a screen lock on this device to use passkeys.'**
   String get passkeyScreenLock;
+
+  /// Title of an Android dialog that lists the open databases when a website or app wants to create a passkey. The user taps the database that should store it.
+  ///
+  /// In en, this message translates to:
+  /// **'Save passkey in'**
+  String get passkeyChooseDatabase;
+
+  /// Android message when a website or app wants to create a passkey, but no open database can store it.
+  ///
+  /// In en, this message translates to:
+  /// **'None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.'**
+  String get passkeyNoDatabase;
+
+  /// Android message when a website or app wants to create a passkey for an account that already has one in the open databases.
+  ///
+  /// In en, this message translates to:
+  /// **'Your database already has a passkey for this account.'**
+  String get passkeyExists;
+
+  /// Android message when creating a passkey failed because the database could not be saved, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t save the passkey. Try again.'**
+  String get passkeyNotSaved;
+
+  /// Android message while saving a new passkey takes unusually long, for example with a slow connection.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass is still saving a passkey. Please wait.'**
+  String get passkeySlow;
+
+  /// Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass and unlock your database there, then try again.'**
+  String get passkeyBusy;
 
   /// Status in Android autofill settings when AuthPass is turned on as a passkey provider.
   ///
   /// In en, this message translates to:
-  /// **'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.'**
+  /// **'Android can sign in with passkeys from your databases and save new ones.'**
   String get androidPasskeysOn;
 
   /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
@@ -2750,6 +3242,72 @@ abstract class AppLocalizations {
   /// **'That name is reserved for one-time passwords. Choose another name.'**
   String get entryFieldNameReserved;
 
+  /// Shown when a custom entry field is added with, or renamed to, a name used for passkey data.
+  ///
+  /// In en, this message translates to:
+  /// **'That name is reserved for passkeys. Choose another name.'**
+  String get entryFieldNameReservedPasskey;
+
+  /// Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get entryPasskeyLabel;
+
+  /// Title of a dialog that explains passkeys. It opens when the user taps the passkey in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'About this passkey'**
+  String get entryPasskeyInfoTitle;
+
+  /// First paragraph of the dialog that explains passkeys in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.'**
+  String get entryPasskeyInfoBody;
+
+  /// Second paragraph of the dialog that explains passkeys in the entry details. Website and user name are the regular entry fields.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey only works for {site}. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.'**
+  String entryPasskeyInfoSite(String site);
+
+  /// Last paragraph of the dialog that explains passkeys in the entry details.
+  ///
+  /// In en, this message translates to:
+  /// **'Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.'**
+  String get entryPasskeyInfoAccounts;
+
+  /// Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove passkey'**
+  String get entryPasskeyRemoveAction;
+
+  /// Title of the confirmation dialog for removing a passkey from an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this passkey?'**
+  String get entryPasskeyRemoveTitle;
+
+  /// Text of the confirmation dialog for removing a passkey from an entry. Until the user saves the entry, they can still discard the change.
+  ///
+  /// In en, this message translates to:
+  /// **'You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.'**
+  String get entryPasskeyRemoveBody;
+
+  /// Button that confirms removing a passkey from an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get entryPasskeyRemoveConfirm;
+
+  /// Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey is incomplete, damaged or not supported.'**
+  String get entryPasskeyUnreadable;
+
   ///
   ///
   /// In en, this message translates to:
@@ -2870,6 +3428,24 @@ abstract class AppLocalizations {
   /// **'Path'**
   String get databasePath;
 
+  /// Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get databaseStorageDevice;
+
+  /// Shown below the path of a database file which was opened from a URL, in place of the name of a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Web address'**
+  String get databaseStorageUrl;
+
+  /// Shown below the name of the cloud storage of a database file. This is the account used in AuthPass. It is not necessarily the owner of the file, because the file can be shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {account}'**
+  String databaseStorageAccount(String account);
+
   ///
   ///
   /// In en, this message translates to:
@@ -2930,11 +3506,113 @@ abstract class AppLocalizations {
   /// **'Upgrade to {versionName}'**
   String databaseKdbxUpgradeVersion(Object versionName);
 
-  ///
+  /// Title of the dialog shown before a database is converted from the file format KDBX 3 to KDBX 4.
   ///
   /// In en, this message translates to:
-  /// **'Successfully upgraded file and saved.'**
-  String get databaseKdbxUpgradeSuccessful;
+  /// **'Upgrade to KDBX 4?'**
+  String get kdbx4UpgradeDialogTitle;
+
+  /// Explains what the upgrade of a database to KDBX 4 means for the user.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.'**
+  String get kdbx4UpgradeDialogMessage;
+
+  /// Recommended button in the KDBX 4 upgrade dialog. The user chooses where to save a copy of the current file, then the upgrade starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy first'**
+  String get kdbx4UpgradeCopyAction;
+
+  /// Button in the KDBX 4 upgrade dialog, which starts the upgrade right away.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade without a copy'**
+  String get kdbx4UpgradeWithoutCopyAction;
+
+  /// Progress message while the current version of a database is loaded, before it is upgraded to KDBX 4.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the current file'**
+  String get kdbx4UpgradeLoading;
+
+  /// Progress message while a database is upgraded to KDBX 4 and compared with the original.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrading and checking'**
+  String get kdbx4UpgradeRunning;
+
+  /// Shown after a database was upgraded to KDBX 4, checked and saved.
+  ///
+  /// In en, this message translates to:
+  /// **'{numEntries, plural, =0 {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, nothing was lost.} =1 {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, your entry is unchanged.} other {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, all {numEntries} entries are unchanged.}}'**
+  String kdbx4UpgradeSuccessful(int numEntries);
+
+  /// Title of the dialog shown if a database was not upgraded to KDBX 4. The message below it explains why.
+  ///
+  /// In en, this message translates to:
+  /// **'Database not upgraded'**
+  String get kdbx4UpgradeFailedTitle;
+
+  /// Reason why a database was not upgraded to KDBX 4: it was opened from a place AuthPass cannot write to.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.'**
+  String get kdbx4UpgradeReadOnly;
+
+  /// Reason why a database was not upgraded to KDBX 4: the user edited it and did not save yet.
+  ///
+  /// In en, this message translates to:
+  /// **'This database has unsaved changes. Save them first, then upgrade.'**
+  String get kdbx4UpgradeUnsavedChanges;
+
+  /// Reason why a database was not upgraded to KDBX 4: see duplicateEntriesDialogMessage. AuthPass offers the repair when the database is opened.
+  ///
+  /// In en, this message translates to:
+  /// **'This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.'**
+  String get kdbx4UpgradeDuplicateEntries;
+
+  /// Reason why a database was not upgraded to KDBX 4: the file could not be loaded from where it is stored, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not load the current version of this database. Check your connection and try again.'**
+  String get kdbx4UpgradeUnavailable;
+
+  /// Reason why a database was not upgraded to KDBX 4: it already was, probably on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This database already uses KDBX 4. AuthPass has opened the current version.'**
+  String get kdbx4UpgradeAlreadyUpgraded;
+
+  /// Reason why a database was not upgraded to KDBX 4: it changed here or on another device while the upgrade was running.
+  ///
+  /// In en, this message translates to:
+  /// **'The database was changed or saved in the meantime. Nothing was upgraded. Please try again.'**
+  String get kdbx4UpgradeChanged;
+
+  /// Reason why a database was not upgraded to KDBX 4: the automatic check found a difference or could not read the upgraded file.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.'**
+  String get kdbx4UpgradeCheckFailed;
+
+  /// Reason why a database was not upgraded to KDBX 4: writing the file failed, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'The upgraded file could not be saved. AuthPass keeps using the old version. Check your connection and try again.'**
+  String get kdbx4UpgradeNotSaved;
+
+  /// Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but that failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy could not be saved, so the database was not upgraded.'**
+  String get kdbx4UpgradeCopyFailed;
+
+  /// Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but chose the open file. The upgrade would overwrite that copy.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the database itself. Choose another name or folder for the copy.'**
+  String get kdbx4UpgradeCopySameFile;
 
   ///
   ///

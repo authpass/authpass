@@ -1,9 +1,5 @@
 {
   "@@locale": "en",
-  "chromeSetupTitle": "Chrome setup",
-  "@chromeSetupTitle": {
-    "description": "Chrome autofill setup in AuthPass preferences for setup title"
-  },
   "chromeRegister": "Register helper",
   "@chromeRegister": {
     "description": "Chrome autofill setup in AuthPass preferences for register"
@@ -12,9 +8,9 @@
   "@chromeRemove": {
     "description": "Chrome autofill setup in AuthPass preferences for remove"
   },
-  "chromeInstalled": "Helper registered. Open the AuthPass extension in Chrome.",
+  "chromeInstalled": "Helper registered. You can use AuthPass in Chrome again.",
   "@chromeInstalled": {
-    "description": "Chrome autofill setup in AuthPass preferences for installed"
+    "description": "Shown after repairing the connection of an already paired Chrome"
   },
   "chromeRemoved": "Helper registration removed.",
   "@chromeRemoved": {
@@ -24,9 +20,9 @@
   "@chromeAskWindows": {
     "description": "Chrome autofill setup in AuthPass preferences for ask windows"
   },
-  "chromeAskMac": "Ask for Touch ID or Apple Watch before filling in Chrome",
+  "chromeAskMac": "Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome",
   "@chromeAskMac": {
-    "description": "Chrome autofill setup in AuthPass preferences for ask mac"
+    "description": "Chrome autofill setup in AuthPass preferences for ask mac. The password is used only on a Mac with neither Touch ID nor a paired Watch."
   },
   "chromeBetweenChecks": "Between checks, another program controlling this profile could request a fill.",
   "@chromeBetweenChecks": {
@@ -48,7 +44,7 @@
   "@chromeResetWindows": {
     "description": "Chrome autofill setup in AuthPass preferences for reset windows"
   },
-  "chromeResetMac": "Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.",
+  "chromeResetMac": "Check Keychain access and Touch ID, Apple Watch or your Mac password. Reset the pairing to connect again.",
   "@chromeResetMac": {
     "description": "Chrome autofill setup in AuthPass preferences for reset mac"
   },
@@ -64,15 +60,39 @@
   "@chromeConnect": {
     "description": "Chrome autofill setup in AuthPass preferences for connect"
   },
-  "chromeChoose": "Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.",
-  "@chromeChoose": {
-    "description": "Chrome autofill setup in AuthPass preferences for choose"
+  "chromeConnectInfo": "AuthPass then fills in your logins on websites.",
+  "@chromeConnectInfo": {
+    "description": "Below the title “Connect a Chrome profile”"
+  },
+  "chromeAddExtension": "Add the AuthPass extension to Chrome",
+  "@chromeAddExtension": {
+    "description": "Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”"
+  },
+  "chromeAddExtensionInfo": "Chrome opens the AuthPass page, which leads you through it.",
+  "@chromeAddExtensionInfo": {
+    "description": "Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”"
+  },
+  "chromePairStep": "Pair Chrome with AuthPass",
+  "@chromePairStep": {
+    "description": "Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”"
+  },
+  "chromePairStepInfo": "Both show the same code. Compare it, then choose the databases Chrome may use.",
+  "@chromePairStepInfo": {
+    "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
+  },
+  "chromeAfterStart": "AuthPass asks you to unlock Chrome access after each start.",
+  "@chromeAfterStart": {
+    "description": "Note below the two steps to connect Chrome. After each start of AuthPass"
+  },
+  "chromeGetExtension": "Get the extension",
+  "@chromeGetExtension": {
+    "description": "Link that opens the setup page for the AuthPass extension in Chrome"
   },
   "chromeHelloUnavailable": "Windows Hello is unavailable. Set it up and restart AuthPass to pair.",
   "@chromeHelloUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for hello unavailable"
   },
-  "chromeTouchUnavailable": "Set up Touch ID or Apple Watch and restart AuthPass to pair.",
+  "chromeTouchUnavailable": "Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.",
   "@chromeTouchUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for touch unavailable"
   },
@@ -83,6 +103,10 @@
   "chromePair": "Pair Chrome",
   "@chromePair": {
     "description": "Chrome autofill setup in AuthPass preferences for pair"
+  },
+  "chromePairingExpired": "Pairing took too long. Choose Pair Chrome to try again.",
+  "@chromePairingExpired": {
+    "description": "Shown after nobody finished pairing Chrome within the time limit"
   },
   "chromePaired": "Chrome paired",
   "@chromePaired": {
@@ -116,6 +140,10 @@
   "@chromeSelectDatabases": {
     "description": "Chrome autofill setup in AuthPass preferences for select databases"
   },
+  "chromeSelectOne": "Choose at least one database.",
+  "@chromeSelectOne": {
+    "description": "Shown while the button to confirm the pairing is disabled because no database is selected"
+  },
   "chromeCodesMatch": "Codes match · Pair",
   "@chromeCodesMatch": {
     "description": "Chrome autofill setup in AuthPass preferences for codes match"
@@ -127,6 +155,42 @@
   "chromeCompareHint": "Click Compare codes in Chrome within 90 seconds.",
   "@chromeCompareHint": {
     "description": "Chrome autofill setup in AuthPass preferences for compare hint"
+  },
+  "chromeCompareFind": "Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.",
+  "@chromeCompareFind": {
+    "description": "Where to find the Compare codes button. AuthPass also opens a help page in Chrome. Options is an entry in Chrome’s own menu."
+  },
+  "chromeNotFoundWindows": "AuthPass couldn’t open Chrome. It needs Google Chrome installed for all users, in C:\\Program Files.",
+  "@chromeNotFoundWindows": {
+    "description": "Shown on Windows if Chrome could not be started to continue the pairing"
+  },
+  "chromeFolderTitle": "One click in the next window",
+  "@chromeFolderTitle": {
+    "description": "Title of the dialog shown before the macOS folder picker opens"
+  },
+  "chromeFolderDetails": "Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.",
+  "@chromeFolderDetails": {
+    "description": "Explains the macOS folder picker. The button in the picker is always the English text Register helper."
+  },
+  "chromeOtherCopy": "Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.",
+  "@chromeOtherCopy": {
+    "description": "Shown if another AuthPass copy registered the native messaging helper of a paired Chrome"
+  },
+  "chromeOtherCopyBlocked": "Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.",
+  "@chromeOtherCopyBlocked": {
+    "description": "Shown if another AuthPass copy registered the native messaging helper of a paired Chrome and only that copy can remove it"
+  },
+  "chromeHelperMissing": "Chrome can’t reach AuthPass any more. Choose Register helper to fix this.",
+  "@chromeHelperMissing": {
+    "description": "Shown if the native messaging helper of a paired Chrome is not registered"
+  },
+  "chromeExtensionOutdated": "Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.",
+  "@chromeExtensionOutdated": {
+    "description": "Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”"
+  },
+  "chromeUpdateExtension": "Update the extension",
+  "@chromeUpdateExtension": {
+    "description": "Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store"
   },
   "chromeLocked": "Chrome access locked",
   "@chromeLocked": {
@@ -152,9 +216,66 @@
   "@chromeFinishing": {
     "description": "Chrome account chooser after a site requests a login for finishing"
   },
-  "chromeNoLogins": "No matching logins in the selected databases.",
+  "chromeNoLogins": "No login is saved for this website. You can still choose another one.",
   "@chromeNoLogins": {
-    "description": "Chrome account chooser after a site requests a login for no logins"
+    "description": "Chrome account chooser: shown above the list of all logins when none is saved for the website"
+  },
+  "chromeSearch": "Search all logins",
+  "@chromeSearch": {
+    "description": "Chrome account chooser: last item below the logins saved for the website. Lists all logins this browser may use and starts a search."
+  },
+  "chromeNewLogin": "New login",
+  "@chromeNewLogin": {
+    "description": "Chrome account chooser: button to save a new login for the website"
+  },
+  "chromeNewLoginDetails": "AuthPass saves this login for the website, then fills it in Chrome.",
+  "@chromeNewLoginDetails": {
+    "description": "Chrome account chooser: explanation above the user name and password fields"
+  },
+  "chromeSaveFill": "Save and fill",
+  "@chromeSaveFill": {
+    "description": "Chrome account chooser: button to save the new login and fill it in Chrome"
+  },
+  "chromeSaveTo": "Save to",
+  "@chromeSaveTo": {
+    "description": "Chrome account chooser: label of the list of databases to save the new login in"
+  },
+  "chromeSaveFailed": "AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.",
+  "@chromeSaveFailed": {
+    "description": "Chrome account chooser: shown after saving a new login or a remembered website failed"
+  },
+  "chromeElsewhere": "{username} isn’t saved for this website. Compare the addresses and only continue if you trust this one.",
+  "@chromeElsewhere": {
+    "description": "Chrome account chooser: warning before filling a login that is saved for a different website or for none",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeSavedFor": "Saved for",
+  "@chromeSavedFor": {
+    "description": "Chrome account chooser: label above the website the login is saved for"
+  },
+  "chromeThisWebsite": "This website",
+  "@chromeThisWebsite": {
+    "description": "Chrome account chooser: label above the address of the website asking for a login"
+  },
+  "chromeNoWebsite": "No website",
+  "@chromeNoWebsite": {
+    "description": "Chrome account chooser: shown instead of an address if the login has none"
+  },
+  "chromeRememberSite": "Remember this website for this login",
+  "@chromeRememberSite": {
+    "description": "Chrome account chooser: checkbox to add the website to the login"
+  },
+  "chromeFillRemember": "Fill and remember",
+  "@chromeFillRemember": {
+    "description": "Chrome account chooser: button to fill the login and add the website to it"
+  },
+  "chromeBackToLogins": "Back",
+  "@chromeBackToLogins": {
+    "description": "Chrome account chooser: button to go back to the list of logins"
   },
   "chromeOnce": "Fill once",
   "@chromeOnce": {
@@ -164,7 +285,7 @@
   "@chromeEvery": {
     "description": "Device verification for a Chrome fill for every"
   },
-  "chromeRecent": "After 15 minutes",
+  "chromeRecent": "Every 15 minutes",
   "@chromeRecent": {
     "description": "Device verification for a Chrome fill for recent"
   },
@@ -211,30 +332,34 @@
       }
     }
   },
-  "chromeRecentHint": "Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.",
-  "@chromeRecentHint": {
-    "description": "Chrome autofill setup in AuthPass preferences for recent hint"
+  "chromeOpenPaired": "Open the database you paired from your last opened files. If it’s already open, save your changes.",
+  "@chromeOpenPaired": {
+    "description": "Shown instead of the unlock button while a database paired with Chrome is closed or has unsaved changes"
   },
-  "chromeFillBoth": "Fill username and password in Chrome?",
-  "@chromeFillBoth": {
-    "description": "Chrome account chooser after a site requests a login for fill both"
-  },
-  "chromeFillUser": "Fill username in Chrome?",
-  "@chromeFillUser": {
-    "description": "Chrome account chooser after a site requests a login for fill user"
-  },
-  "chromeFillPassword": "Fill password in Chrome?",
-  "@chromeFillPassword": {
-    "description": "Chrome account chooser after a site requests a login for fill password"
-  },
-  "chromeOtherLogins": "Other logins on {domain}",
-  "@chromeOtherLogins": {
-    "description": "Chrome account chooser after a site requests a login for other logins",
+  "chromeOpenPairedFor": "Chrome is waiting for a login for {origin}. You’ll continue here afterwards.",
+  "@chromeOpenPairedFor": {
+    "description": "Shown while a database paired with Chrome is closed and a website asks for a login",
     "placeholders": {
-      "domain": {
+      "origin": {
         "type": "String"
       }
     }
+  },
+  "chromeOpenDatabase": "Open database",
+  "@chromeOpenDatabase": {
+    "description": "Button that leads to the databases in AuthPass"
+  },
+  "chromeFillBoth": "Fill a login in Chrome",
+  "@chromeFillBoth": {
+    "description": "Title above the address of the website that asks for a username and password"
+  },
+  "chromeFillUser": "Fill a username in Chrome",
+  "@chromeFillUser": {
+    "description": "Title above the address of the website that asks for a username"
+  },
+  "chromeFillPassword": "Fill a password in Chrome",
+  "@chromeFillPassword": {
+    "description": "Title above the address of the website that asks for a password"
   },
   "chromeConfirmRelated": "Use {username} saved for {site} here?",
   "@chromeConfirmRelated": {
@@ -296,13 +421,13 @@
       }
     }
   },
-  "chromeOtherSites": "Allow other HTTPS sites until AuthPass quits",
+  "chromeOtherSites": "Fill logins on websites",
   "@chromeOtherSites": {
-    "description": "Session-only opt-in for the paired Chrome profile"
+    "description": "Saved site access for the paired Chrome profile"
   },
-  "chromeOtherSitesInfo": "Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.",
+  "chromeOtherSitesInfo": "On by default. You check the website and choose each login in AuthPass. While this is off, Chrome can’t fill logins on websites. Disconnecting Chrome restores the default.",
   "@chromeOtherSitesInfo": {
-    "description": "Explains on-demand access on other sites in the private beta"
+    "description": "Explains the switch that lets the paired Chrome profile ask for logins on websites"
   },
   "chromeRegistrationFailed": "Could not register the helper. Check the installation and remove any previous registration from its original app.",
   "@chromeRegistrationFailed": {
@@ -310,19 +435,15 @@
   },
   "chromeRepair": "Repair registration",
   "@chromeRepair": {
-    "description": "Windows Chrome helper registration repair dialog title and confirmation button"
+    "description": "Chrome helper registration repair dialog title and confirmation button"
   },
   "chromeRepairDetails": "Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?",
   "@chromeRepairDetails": {
     "description": "Ask before replacing a missing Windows native messaging helper after moving AuthPass"
   },
-  "chromeWindowsHelper": "Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.",
-  "@chromeWindowsHelper": {
-    "description": "Windows native host registration instructions"
-  },
-  "chromeMacHelper": "Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.",
-  "@chromeMacHelper": {
-    "description": "macOS native host folder picker instructions"
+  "chromeRepairDetailsMac": "Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?",
+  "@chromeRepairDetailsMac": {
+    "description": "Ask before replacing the native messaging helper of another AuthPass copy on macOS"
   },
   "chromeAutofill": "Chrome autofill",
   "@chromeAutofill": {
@@ -545,6 +666,109 @@
     "description": "Android auto-lock and autofill reuse time in minutes.",
     "placeholders": {"count": {"type": "int"}}
   },
+  "macAutofillTitle": "AutoFill in Safari and other apps",
+  "@macAutofillTitle": {"description": "macOS preference which opens the System Settings page for password AutoFill."},
+  "macAutofillOff": "Off. Click to turn it on. Needs Touch ID.",
+  "@macAutofillOff": {"description": "Shown below macAutofillTitle while macOS does not use AuthPass for AutoFill."},
+  "macAutofillOn": "On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.",
+  "@macAutofillOn": {"description": "Shown below macAutofillTitle while macOS uses AuthPass for AutoFill."},
+  "macAutofillReuseTitle": "Ask for Touch ID again after",
+  "@macAutofillReuseTitle": {"description": "macOS preference. Its values are 'Ask every time' (reuseDisabled), 30 seconds, 1 minute and 5 minutes."},
+  "macAutofillReuseHelp": "The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.",
+  "@macAutofillReuseHelp": {"description": "Explains macAutofillReuseTitle in the dialog with its choices."},
+  "macAutofillSafariHelp": "Safari may still ask for Touch ID itself. To change that, open System Settings › Touch ID & Password and look for “Use Touch ID for autofilling passwords”.",
+  "@macAutofillSafariHelp": {"description": "Shown with macAutofillReuseHelp. Use the names macOS has for these settings in your language."},
+  "macAutofillWindowPasswordsFor": "Passwords for {site}",
+  "@macAutofillWindowPasswordsFor": {
+    "description": "macOS AutoFill window, shown over Safari and other apps. Title above the list of entries. {site} is the website or app which asks for a password.",
+    "placeholders": {"site": {"type": "String"}}
+  },
+  "macAutofillWindowPasswords": "Passwords",
+  "@macAutofillWindowPasswords": {"description": "macOS AutoFill window, shown over Safari and other apps. Title above the list of entries if macOS does not say which app asks."},
+  "macAutofillWindowSearch": "Search all entries",
+  "@macAutofillWindowSearch": {"description": "macOS AutoFill window, shown over Safari and other apps. Placeholder of the search field above the list."},
+  "macAutofillWindowNoMatch": "No matching entries. You can search for another one.",
+  "@macAutofillWindowNoMatch": {"description": "macOS AutoFill window, shown over Safari and other apps. Shown in place of the list if no entry is saved for the website."},
+  "macAutofillWindowNothingFound": "Nothing found.",
+  "@macAutofillWindowNothingFound": {"description": "macOS AutoFill window, shown over Safari and other apps. Shown in place of the list if a search has no result."},
+  "macAutofillWindowUnavailable": "Open in AuthPass to use again: {databases}",
+  "@macAutofillWindowUnavailable": {
+    "description": "macOS AutoFill window, shown over Safari and other apps. Below the list. These databases have to be opened in AuthPass once before AutoFill can use them. {databases} is a list of names.",
+    "placeholders": {"databases": {"type": "String"}}
+  },
+  "macAutofillWindowOtherSiteTitle": "Fill somewhere else?",
+  "@macAutofillWindowOtherSiteTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a security warning, see macAutofillWindowOtherSite."},
+  "macAutofillWindowOtherSite": "“{entry}” is not saved for {site}. Only continue if you trust it with this password.",
+  "@macAutofillWindowOtherSite": {
+    "description": "macOS AutoFill window, shown over Safari and other apps. Security warning before a password is filled into a website or app it is not saved for. \"It\" is the website or app.",
+    "placeholders": {"entry": {"type": "String"}, "site": {"type": "String"}}
+  },
+  "macAutofillWindowFillAnyway": "Fill Anyway",
+  "@macAutofillWindowFillAnyway": {"description": "macOS AutoFill window, shown over Safari and other apps. Button which fills the password in spite of the warning macAutofillWindowOtherSite."},
+  "macAutofillWindowCancel": "Cancel",
+  "@macAutofillWindowCancel": {"description": "macOS AutoFill window, shown over Safari and other apps. Button which closes the window or the warning without filling."},
+  "macAutofillWindowFill": "Fill",
+  "@macAutofillWindowFill": {"description": "macOS AutoFill window, shown over Safari and other apps. Button which fills the selected entry into the website or app."},
+  "macAutofillWindowUnlock": "Unlock",
+  "@macAutofillWindowUnlock": {"description": "macOS AutoFill window, shown over Safari and other apps. Button which asks for Touch ID."},
+  "macAutofillWindowShowEntries": "Show Entries",
+  "@macAutofillWindowShowEntries": {"description": "macOS AutoFill window, shown over Safari and other apps. Button which goes from an error message to the list of entries."},
+  "macAutofillWindowOpenAuthPass": "Open AuthPass",
+  "@macAutofillWindowOpenAuthPass": {"description": "macOS AutoFill window, shown over Safari and other apps. Button which closes the window and starts AuthPass."},
+  "macAutofillWindowUntitled": "Untitled",
+  "@macAutofillWindowUntitled": {"description": "macOS AutoFill window, shown over Safari and other apps. Shown for an entry without a title."},
+  "macAutofillWindowNoUserName": "No user name",
+  "@macAutofillWindowNoUserName": {"description": "macOS AutoFill window, shown over Safari and other apps. Shown for an entry without a user name."},
+  "macAutofillWindowTouchIdReason": "fill a password",
+  "@macAutofillWindowTouchIdReason": {"description": "macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to fill a password.” Look at how other apps end that sentence in your language. Do not add a period."},
+  "macAutofillWindowLockedTitle": "AuthPass is locked",
+  "@macAutofillWindowLockedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowLocked."},
+  "macAutofillWindowLocked": "Use Touch ID to fill from your databases.",
+  "@macAutofillWindowLocked": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowLockedTitle."},
+  "macAutofillWindowNoDatabasesTitle": "Open AuthPass to use AutoFill",
+  "@macAutofillWindowNoDatabasesTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNoDatabases."},
+  "macAutofillWindowNoDatabases": "Unlock your database in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the database in AuthPass. AutoFill has to be on, and a database older than KDBX 4 has to be upgraded.",
+  "@macAutofillWindowNoDatabases": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNoDatabasesTitle. KDBX is the name of the file format."},
+  "macAutofillWindowOutdatedKeysTitle": "Open your database in AuthPass",
+  "@macAutofillWindowOutdatedKeysTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowOutdatedKeys."},
+  "macAutofillWindowOutdatedKeys": "It has to be opened there once before AutoFill can use it again.",
+  "@macAutofillWindowOutdatedKeys": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowOutdatedKeysTitle."},
+  "macAutofillWindowChangedTitle": "Your databases have changed",
+  "@macAutofillWindowChangedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowChanged."},
+  "macAutofillWindowChanged": "AuthPass was locked, or a database was saved or closed. Unlock to continue.",
+  "@macAutofillWindowChanged": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowChangedTitle."},
+  "macAutofillWindowTouchIdMissingTitle": "AutoFill needs Touch ID",
+  "@macAutofillWindowTouchIdMissingTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdMissing."},
+  "macAutofillWindowTouchIdMissing": "This Mac has no Touch ID, or it cannot be used right now. You can copy the password from AuthPass.",
+  "@macAutofillWindowTouchIdMissing": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdMissingTitle."},
+  "macAutofillWindowTouchIdNotSetUpTitle": "Touch ID is not set up",
+  "@macAutofillWindowTouchIdNotSetUpTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdNotSetUp."},
+  "macAutofillWindowTouchIdNotSetUp": "Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again.",
+  "@macAutofillWindowTouchIdNotSetUp": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdNotSetUpTitle. Use the names macOS has for these settings in your language."},
+  "macAutofillWindowTouchIdLockedTitle": "Touch ID is locked",
+  "@macAutofillWindowTouchIdLockedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdLocked."},
+  "macAutofillWindowTouchIdLocked": "Lock your Mac and unlock it with your password. Then try again.",
+  "@macAutofillWindowTouchIdLocked": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdLockedTitle."},
+  "macAutofillWindowTouchIdDisconnectedTitle": "Touch ID is not connected",
+  "@macAutofillWindowTouchIdDisconnectedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdDisconnected."},
+  "macAutofillWindowTouchIdDisconnected": "Connect your keyboard with Touch ID, or open your Mac, and try again.",
+  "@macAutofillWindowTouchIdDisconnected": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdDisconnectedTitle. Shown while a MacBook is closed, so “open” means its lid."},
+  "macAutofillWindowTouchIdNotRecognizedTitle": "Touch ID did not recognize you",
+  "@macAutofillWindowTouchIdNotRecognizedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdNotRecognized."},
+  "macAutofillWindowTouchIdNotRecognized": "Try again.",
+  "@macAutofillWindowTouchIdNotRecognized": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdNotRecognizedTitle."},
+  "macAutofillWindowEntryNotForSiteTitle": "This entry does not match",
+  "@macAutofillWindowEntryNotForSiteTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowEntryNotForSite."},
+  "macAutofillWindowEntryNotForSite": "It was removed, or its website changed. Choose another entry from the list.",
+  "@macAutofillWindowEntryNotForSite": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowEntryNotForSiteTitle."},
+  "macAutofillWindowEntryWithoutPasswordTitle": "This entry has no password",
+  "@macAutofillWindowEntryWithoutPasswordTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowEntryWithoutPassword."},
+  "macAutofillWindowEntryWithoutPassword": "Add one in AuthPass, or choose another entry.",
+  "@macAutofillWindowEntryWithoutPassword": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowEntryWithoutPasswordTitle."},
+  "macAutofillWindowFailedTitle": "AuthPass could not fill",
+  "@macAutofillWindowFailedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowFailed."},
+  "macAutofillWindowFailed": "Something went wrong. Try again, or copy the password from AuthPass.",
+  "@macAutofillWindowFailed": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowFailedTitle."},
   "timeoutUpdateFailed": "Couldn’t change the lock settings.",
   "@timeoutUpdateFailed": {"description": "Android could not update a vault timeout preference."},
   "unlockDrafts": "Your changes are still open. Unlock each vault to continue.",
@@ -891,19 +1115,43 @@
       }
     }
   },
-  "passkeyRefused": "AuthPass couldn’t verify that this app may use the passkey.",
+  "passkeyRefused": "AuthPass couldn’t verify that this app may use passkeys for this site.",
   "@passkeyRefused": {
-    "description": "Android message when a passkey sign-in is refused because the requesting app is an unknown browser or is not listed by the website."
+    "description": "Android message when signing in with a passkey or creating one is refused because the requesting app is an unknown browser or is not listed by the website."
   },
   "passkeyFailed": "AuthPass couldn’t sign in with this passkey. Try again.",
   "@passkeyFailed": {
     "description": "Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked."
   },
-  "passkeyScreenLock": "Set a screen lock on this device to use this passkey.",
+  "passkeyScreenLock": "Set a screen lock on this device to use passkeys.",
   "@passkeyScreenLock": {
     "description": "Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it."
   },
-  "androidPasskeysOn": "Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.",
+  "passkeyChooseDatabase": "Save passkey in",
+  "@passkeyChooseDatabase": {
+    "description": "Title of an Android dialog that lists the open databases when a website or app wants to create a passkey. The user taps the database that should store it."
+  },
+  "passkeyNoDatabase": "None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.",
+  "@passkeyNoDatabase": {
+    "description": "Android message when a website or app wants to create a passkey, but no open database can store it."
+  },
+  "passkeyExists": "Your database already has a passkey for this account.",
+  "@passkeyExists": {
+    "description": "Android message when a website or app wants to create a passkey for an account that already has one in the open databases."
+  },
+  "passkeyNotSaved": "AuthPass couldn’t save the passkey. Try again.",
+  "@passkeyNotSaved": {
+    "description": "Android message when creating a passkey failed because the database could not be saved, for example without an internet connection."
+  },
+  "passkeySlow": "AuthPass is still saving a passkey. Please wait.",
+  "@passkeySlow": {
+    "description": "Android message while saving a new passkey takes unusually long, for example with a slow connection."
+  },
+  "passkeyBusy": "Open AuthPass and unlock your database there, then try again.",
+  "@passkeyBusy": {
+    "description": "Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked."
+  },
+  "androidPasskeysOn": "Android can sign in with passkeys from your databases and save new ones.",
   "@androidPasskeysOn": {
     "description": "Status in Android autofill settings when AuthPass is turned on as a passkey provider."
   },
@@ -1890,6 +2138,56 @@
   "@entryFieldNameReserved": {
     "description": "Shown when a regular entry field is renamed to a name used for TOTP data."
   },
+  "entryFieldNameReservedPasskey": "That name is reserved for passkeys. Choose another name.",
+  "@entryFieldNameReservedPasskey": {
+    "description": "Shown when a custom entry field is added with, or renamed to, a name used for passkey data."
+  },
+  "entryPasskeyLabel": "Passkey",
+  "@entryPasskeyLabel": {
+    "description": "Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry."
+  },
+  "entryPasskeyInfoTitle": "About this passkey",
+  "@entryPasskeyInfoTitle": {
+    "description": "Title of a dialog that explains passkeys. It opens when the user taps the passkey in the entry details."
+  },
+  "entryPasskeyInfoBody": "A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.",
+  "@entryPasskeyInfoBody": {
+    "description": "First paragraph of the dialog that explains passkeys in the entry details."
+  },
+  "entryPasskeyInfoSite": "This passkey only works for {site}. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.",
+  "@entryPasskeyInfoSite": {
+    "description": "Second paragraph of the dialog that explains passkeys in the entry details. Website and user name are the regular entry fields.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "entryPasskeyInfoAccounts": "Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.",
+  "@entryPasskeyInfoAccounts": {
+    "description": "Last paragraph of the dialog that explains passkeys in the entry details."
+  },
+  "entryPasskeyRemoveAction": "Remove passkey",
+  "@entryPasskeyRemoveAction": {
+    "description": "Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry."
+  },
+  "entryPasskeyRemoveTitle": "Remove this passkey?",
+  "@entryPasskeyRemoveTitle": {
+    "description": "Title of the confirmation dialog for removing a passkey from an entry."
+  },
+  "entryPasskeyRemoveBody": "You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.",
+  "@entryPasskeyRemoveBody": {
+    "description": "Text of the confirmation dialog for removing a passkey from an entry. Until the user saves the entry, they can still discard the change."
+  },
+  "entryPasskeyRemoveConfirm": "Remove",
+  "@entryPasskeyRemoveConfirm": {
+    "description": "Button that confirms removing a passkey from an entry."
+  },
+  "entryPasskeyUnreadable": "This passkey is incomplete, damaged or not supported.",
+  "@entryPasskeyUnreadable": {
+    "description": "Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey."
+  },
   "promptDialogPasteActionTooltip": "Paste from Clipboard",
   "@promptDialogPasteActionTooltip": {
     "description": ""
@@ -1985,6 +2283,24 @@
   "@databasePath": {
     "description": ""
   },
+  "databaseStorageDevice": "This device",
+  "@databaseStorageDevice": {
+    "description": "Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage."
+  },
+  "databaseStorageUrl": "Web address",
+  "@databaseStorageUrl": {
+    "description": "Shown below the path of a database file which was opened from a URL, in place of the name of a cloud storage."
+  },
+  "databaseStorageAccount": "Signed in as {account}",
+  "@databaseStorageAccount": {
+    "description": "Shown below the name of the cloud storage of a database file. This is the account used in AuthPass. It is not necessarily the owner of the file, because the file can be shared.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "user@example.com"
+      }
+    }
+  },
   "databaseColor": "Color",
   "@databaseColor": {
     "description": ""
@@ -2028,9 +2344,83 @@
       "versionName": {}
     }
   },
-  "databaseKdbxUpgradeSuccessful": "Successfully upgraded file and saved.",
-  "@databaseKdbxUpgradeSuccessful": {
-    "description": ""
+  "kdbx4UpgradeDialogTitle": "Upgrade to KDBX 4?",
+  "@kdbx4UpgradeDialogTitle": {
+    "description": "Title of the dialog shown before a database is converted from the file format KDBX 3 to KDBX 4."
+  },
+  "kdbx4UpgradeDialogMessage": "AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.",
+  "@kdbx4UpgradeDialogMessage": {
+    "description": "Explains what the upgrade of a database to KDBX 4 means for the user."
+  },
+  "kdbx4UpgradeCopyAction": "Save a copy first",
+  "@kdbx4UpgradeCopyAction": {
+    "description": "Recommended button in the KDBX 4 upgrade dialog. The user chooses where to save a copy of the current file, then the upgrade starts."
+  },
+  "kdbx4UpgradeWithoutCopyAction": "Upgrade without a copy",
+  "@kdbx4UpgradeWithoutCopyAction": {
+    "description": "Button in the KDBX 4 upgrade dialog, which starts the upgrade right away."
+  },
+  "kdbx4UpgradeLoading": "Loading the current file",
+  "@kdbx4UpgradeLoading": {
+    "description": "Progress message while the current version of a database is loaded, before it is upgraded to KDBX 4."
+  },
+  "kdbx4UpgradeRunning": "Upgrading and checking",
+  "@kdbx4UpgradeRunning": {
+    "description": "Progress message while a database is upgraded to KDBX 4 and compared with the original."
+  },
+  "kdbx4UpgradeSuccessful": "{numEntries, plural, =0 {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, nothing was lost.} =1 {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, your entry is unchanged.} other {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, all {numEntries} entries are unchanged.}}",
+  "@kdbx4UpgradeSuccessful": {
+    "description": "Shown after a database was upgraded to KDBX 4, checked and saved.",
+    "placeholders": {
+      "numEntries": {
+        "type": "int",
+        "example": "123"
+      }
+    }
+  },
+  "kdbx4UpgradeFailedTitle": "Database not upgraded",
+  "@kdbx4UpgradeFailedTitle": {
+    "description": "Title of the dialog shown if a database was not upgraded to KDBX 4. The message below it explains why."
+  },
+  "kdbx4UpgradeReadOnly": "AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.",
+  "@kdbx4UpgradeReadOnly": {
+    "description": "Reason why a database was not upgraded to KDBX 4: it was opened from a place AuthPass cannot write to."
+  },
+  "kdbx4UpgradeUnsavedChanges": "This database has unsaved changes. Save them first, then upgrade.",
+  "@kdbx4UpgradeUnsavedChanges": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the user edited it and did not save yet."
+  },
+  "kdbx4UpgradeDuplicateEntries": "This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.",
+  "@kdbx4UpgradeDuplicateEntries": {
+    "description": "Reason why a database was not upgraded to KDBX 4: see duplicateEntriesDialogMessage. AuthPass offers the repair when the database is opened."
+  },
+  "kdbx4UpgradeUnavailable": "AuthPass could not load the current version of this database. Check your connection and try again.",
+  "@kdbx4UpgradeUnavailable": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the file could not be loaded from where it is stored, for example without an internet connection."
+  },
+  "kdbx4UpgradeAlreadyUpgraded": "This database already uses KDBX 4. AuthPass has opened the current version.",
+  "@kdbx4UpgradeAlreadyUpgraded": {
+    "description": "Reason why a database was not upgraded to KDBX 4: it already was, probably on another device."
+  },
+  "kdbx4UpgradeChanged": "The database was changed or saved in the meantime. Nothing was upgraded. Please try again.",
+  "@kdbx4UpgradeChanged": {
+    "description": "Reason why a database was not upgraded to KDBX 4: it changed here or on another device while the upgrade was running."
+  },
+  "kdbx4UpgradeCheckFailed": "AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.",
+  "@kdbx4UpgradeCheckFailed": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the automatic check found a difference or could not read the upgraded file."
+  },
+  "kdbx4UpgradeNotSaved": "The upgraded file could not be saved. AuthPass keeps using the old version. Check your connection and try again.",
+  "@kdbx4UpgradeNotSaved": {
+    "description": "Reason why a database was not upgraded to KDBX 4: writing the file failed, for example without an internet connection."
+  },
+  "kdbx4UpgradeCopyFailed": "The copy could not be saved, so the database was not upgraded.",
+  "@kdbx4UpgradeCopyFailed": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but that failed."
+  },
+  "kdbx4UpgradeCopySameFile": "This is the database itself. Choose another name or folder for the copy.",
+  "@kdbx4UpgradeCopySameFile": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but chose the open file. The upgrade would overwrite that copy."
   },
   "databaseReload": "Reload and Merge",
   "@databaseReload": {

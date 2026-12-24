@@ -4,6 +4,9 @@ import 'package:authpass_autofill_module/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+// The package has no other way to turn off compression.
+// ignore: implementation_imports
+import 'package:kdbx/src/kdbx_header.dart';
 
 /// The lookup the credential provider actually performs.
 ///
@@ -22,13 +25,20 @@ void main() {
   Future<Map<String, Object?>> writeVault(
     String fileUuid,
     String name,
-    Map<String, String> entries,
-  ) async {
+    Map<String, String> entries, {
+    bool compressed = true,
+  }) async {
     final format = KdbxFormat();
     final file = format.create(
       Credentials.composite(ProtectedValue.fromString('pass-$fileUuid'), null),
       name,
     );
+    if (!compressed) {
+      file.header.fields[HeaderFields.CompressionFlags] = HeaderField(
+        HeaderFields.CompressionFlags,
+        Uint8List(4),
+      );
+    }
     for (final entry in entries.entries) {
       final kdbxEntry = KdbxEntry.create(file, file.body.rootGroup);
       file.body.rootGroup.addEntry(kdbxEntry);
@@ -91,6 +101,18 @@ void main() {
     expect(statuses, ['personal:open', 'work:open']);
   });
 
+  test('opens a vault without compression', () async {
+    final vault = await writeVault('plain', 'Plain', {
+      'Shop': 'https://shop.example/',
+    }, compressed: false);
+    final result = await call('openVaults', {
+      'vaults': [vault],
+    });
+    expect(result, [
+      {'fileUuid': 'plain', 'status': 'open', 'entryCount': 1},
+    ]);
+  });
+
   test('a broken vault does not sink the others', () async {
     final broken = Map<String, Object?>.from(vaultArgs.first)
       ..['path'] = '${tmp.path}/missing.kdbx';
@@ -102,6 +124,25 @@ void main() {
             .cast<Map<Object?, Object?>>();
     expect(result.first['status'], AutofillErrors.noVault);
     expect(result.last['status'], 'open');
+
+    // A damaged copy is reported the same way, whatever the parser throws.
+    final bytes = File(vaultArgs.first['path']! as String).readAsBytesSync();
+    final damaged = Map<String, Object?>.from(vaultArgs.first)
+      ..['path'] = '${tmp.path}/damaged.kdbx';
+    for (final content in [
+      bytes.sublist(0, bytes.length ~/ 2),
+      Uint8List.fromList(bytes)..[bytes.length - 20] ^= 0xff,
+    ]) {
+      File('${tmp.path}/damaged.kdbx').writeAsBytesSync(content);
+      final answer =
+          (await call('openVaults', {
+                    'vaults': [damaged, vaultArgs.last],
+                  })
+                  as List<Object?>)
+              .cast<Map<Object?, Object?>>();
+      expect(answer.first['status'], AutofillErrors.failed);
+      expect(answer.last['status'], 'open');
+    }
 
     // and the surviving vault is still searchable
     final matches = await call('matchEntries', {
@@ -149,6 +190,90 @@ void main() {
             as Map<Object?, Object?>);
     expect(credential['password'], 'secret-Google account');
     expect(credential['username'], 'user@Google account');
+  });
+
+  Future<List<Map<Object?, Object?>>> search(
+    String query, [
+    List<String> identifiers = const [],
+  ]) async =>
+      (await call('searchEntries', {'query': query, 'identifiers': identifiers})
+              as List<Object?>)
+          .cast<Map<Object?, Object?>>();
+
+  test('search finds words in any order and puts this site first', () async {
+    await call('openVaults', {'vaults': vaultArgs});
+    final found = await search('google user@', ['https://accounts.google.com']);
+    expect(found.map((e) => e['label']), ['Google account', 'Google mail']);
+    expect(found.map((e) => e['quality']), ['host', 'registrableDomain']);
+
+    final all = await search('', ['contoso.example']);
+    expect(all, hasLength(4));
+    expect(all.first['label'], 'Other');
+    expect(all.skip(1).map((e) => e['quality']), everyElement(isNull));
+    expect(await search('google nothing'), isEmpty);
+    for (final entry in all) {
+      expect(entry.keys, isNot(contains('password')));
+    }
+  });
+
+  Matcher throwsCode(String code) =>
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', code));
+
+  test('fills a suggestion only while the entry matches the site', () async {
+    await call('openVaults', {'vaults': vaultArgs});
+    final entry = (await search('google account')).single;
+    Future<Object?> fill(List<String>? identifiers) => call('fillEntry', {
+      'fileUuid': 'work',
+      'uuid': entry['uuid'],
+      if (identifiers != null) ...{'identifiers': identifiers},
+    });
+
+    const expected = {
+      'username': 'user@Google account',
+      'password': 'secret-Google account',
+    };
+    expect(await fill(['accounts.google.com']), expected);
+    await expectLater(
+      fill(['https://example.org']),
+      throwsCode(AutofillErrors.noMatch),
+    );
+    // No site at all is not the same as leaving the check out.
+    await expectLater(fill([]), throwsCode(AutofillErrors.noMatch));
+    expect(await fill(null), expected);
+    await expectLater(
+      call('fillEntry', {'fileUuid': 'work', 'uuid': 'missing'}),
+      throwsCode(AutofillErrors.noMatch),
+    );
+    await call('close');
+    await expectLater(fill(null), throwsCode(AutofillErrors.notOpen));
+  });
+
+  test('missing fields are null, never empty', () async {
+    final format = KdbxFormat();
+    final file = format.create(
+      Credentials(ProtectedValue.fromString('synthetic')),
+      'Empty',
+    );
+    final entry = KdbxEntry.create(file, file.body.rootGroup);
+    file.body.rootGroup.addEntry(entry);
+    entry.setString(KdbxKeyCommon.USER_NAME, PlainValue(''));
+    final path = '${tmp.path}/empty.kdbx';
+    File(path).writeAsBytesSync(await file.save());
+    final credentials = file.transformedKeyCredentials!;
+    await call('openVaults', {
+      'vaults': [
+        {
+          'fileUuid': 'empty',
+          'path': path,
+          'transformedKey': Uint8List.fromList(credentials.transformedKey),
+          'kdfFingerprint': credentials.kdfFingerprint,
+        },
+      ],
+    });
+    expect(
+      await call('fillEntry', {'fileUuid': 'empty', 'uuid': entry.uuid.uuid}),
+      {'username': null, 'password': null},
+    );
   });
 
   test('an unmatched request returns nothing rather than everything', () async {

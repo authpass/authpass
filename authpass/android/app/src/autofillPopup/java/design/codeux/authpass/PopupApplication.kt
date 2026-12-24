@@ -64,6 +64,16 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     internal val handler = Handler(Looper.getMainLooper())
     internal val passkeySession = PasskeySession(handler)
+
+    /** Who may name a website when asking for a passkey. Do not use this list for
+     * passwords, because it has apps that are not browsers. */
+    internal val passkeyApps by lazy {
+        resources.openRawResource(R.raw.passkey_apps).bufferedReader().use { it.readText() }
+    }
+
+    /** Changes whenever a vault may have been saved by someone else. */
+    internal var vaultVersion = 0
+        private set
     private val lookupBudget = LookupBudget()
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
@@ -159,6 +169,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     return@setMethodCallHandler result.success(ok)
                 }
                 "open" -> {
+                    if (call.arguments == true) vaultVersion++
                     guard.files(call.arguments == true)
                     if (call.arguments != true || picker != null) revoke()
                     if (call.arguments == true) {
@@ -226,9 +237,11 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         launchers.remove(engine)?.dispose()
         if (owner.get() !== engine) return
         revoke()
+        val save = passkeySave?.takeIf { it.channel === launcherChannel }
         launcherChannel = null
         owner.clear()
         foreground = false
+        save?.stop()
     }
 
     internal fun unlockState(id: Int): UnlockState {
@@ -251,6 +264,41 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     /** The open vault, under the same limits as for passwords. A passkey
      * request leaves the password menu alone, a site can make both at once. */
     internal fun passkeyChannel(): MethodChannel? = if (available()) channel else null
+
+    // A replaced window can still be saving, so this is not the session's window.
+    private class PasskeySave(val activity: Activity, val channel: MethodChannel, val stop: () -> Unit)
+
+    private var passkeySave: PasskeySave? = null
+    internal val passkeySaving get() = passkeySave != null
+
+    internal fun beginPasskeySave(activity: Activity, channel: MethodChannel, stop: () -> Unit) {
+        passkeySave = PasskeySave(activity, channel, stop)
+    }
+
+    /** The engine of this window is gone. Storage may still finish what it was
+     * given, so leave it a moment before anyone else opens the vault. */
+    internal fun passkeySaveLost(activity: Activity) {
+        val save = passkeySave?.takeIf { it.activity === activity } ?: return
+        handler.postDelayed({ save.stop() }, 10_000)
+    }
+
+    /** Whoever opened a vault before this has an old copy of it. */
+    internal fun endPasskeySave(activity: Activity) {
+        if (passkeySave?.activity === activity) passkeySave = null
+        vaultVersion++
+        passkeySession.release()
+        if (picker != null) revoke() else invalidate()
+    }
+
+    /** Creating a passkey reveals no secrets and always verifies the user, so
+     * password reuse does not matter here. The app's own lock does. */
+    internal fun passkeyWriter(asking: Activity): PasskeyWriter {
+        if (passkeySave != null && passkeySave?.activity !== asking) return PasskeyWriter.Nobody
+        if (launchers.values.none { it.holdsVault || it.visible }) return PasskeyWriter.Window
+        val messenger = launcherChannel
+        return if (launchers.size == 1 && launcherLock?.eligible == true && messenger != null)
+            PasskeyWriter.Launcher(messenger) else PasskeyWriter.Nobody
+    }
 
     private fun available() = open && (picker != null || (launchers.size == 1 && launcherLock?.eligible == true)) &&
         SystemClock.elapsedRealtime() < deadline && unlocked()

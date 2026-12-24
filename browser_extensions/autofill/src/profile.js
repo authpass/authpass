@@ -44,12 +44,28 @@ async function discoverRun() {
   return reply.run;
 }
 
+// Chrome updates copies from the store by itself, but not one that somebody
+// installed by hand. Give AuthPass its version, so it can say when to update.
+const manualVersion = Promise.resolve(chrome.management?.getSelf()).then(
+  self => self?.installType === 'development' ? chrome.runtime.getManifest().version : undefined,
+  () => undefined);
+
 async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run) {
   const body = JSON.stringify({
     run: run ?? await discoverRun(), app: profile.app, origin, step, nonce,
+    manual: await manualVersion,
   });
   const signature = await crypto.subtle.sign('Ed25519', profile.signing, bytes(body));
   return { body, signature: encode(signature) };
+}
+
+// Rejects unless AuthPass still recognizes this pairing.
+async function pairingStatus(profile, run) {
+  const request = await signedRequest(profile, 'status', DEMO_ORIGIN, crypto.randomUUID(), run);
+  const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', request);
+  const status = await openReply(profile, request, reply);
+  if (status.paired !== true || typeof status.locked !== 'boolean') throw Error();
+  return status;
 }
 
 async function openReply(profile, request, reply) {

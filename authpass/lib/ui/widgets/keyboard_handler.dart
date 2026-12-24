@@ -26,6 +26,10 @@ class KeyboardHandler extends StatefulWidget {
   final Widget child;
   final bool systemWideShortcuts;
 
+  /// Set while something covers the list which the system-wide shortcut would
+  /// search, and has a search of its own.
+  static VoidCallback? searchInstead;
+
   static bool get supportsSystemWideShortcuts =>
       AuthPassPlatform.isMacOS ||
       AuthPassPlatform.isWindows ||
@@ -96,6 +100,10 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
         keyDownHandler: (hotKey) {
           _logger.fine('received global hotkey $hotKey');
           WindowManager.instance.show();
+          if (KeyboardHandler.searchInstead case final search?) {
+            search();
+            return;
+          }
           final context = _actionsKey.currentContext;
           if (context == null) {
             _logger.warning('Unable to find context to invoke global action.');

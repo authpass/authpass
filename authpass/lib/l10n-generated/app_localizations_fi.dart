@@ -11,9 +11,6 @@ class AppLocalizationsFi extends AppLocalizations {
   AppLocalizationsFi([String locale = 'fi']) : super(locale);
 
   @override
-  String get chromeSetupTitle => 'Chrome setup';
-
-  @override
   String get chromeRegister => 'Register helper';
 
   @override
@@ -21,7 +18,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get chromeInstalled =>
-      'Helper registered. Open the AuthPass extension in Chrome.';
+      'Helper registered. You can use AuthPass in Chrome again.';
 
   @override
   String get chromeRemoved => 'Helper registration removed.';
@@ -32,7 +29,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get chromeAskMac =>
-      'Ask for Touch ID or Apple Watch before filling in Chrome';
+      'Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome';
 
   @override
   String get chromeBetweenChecks =>
@@ -54,7 +51,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get chromeResetMac =>
-      'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.';
+      'Check Keychain access and Touch ID, Apple Watch or your Mac password. Reset the pairing to connect again.';
 
   @override
   String get chromeReset => 'Reset pairing';
@@ -66,8 +63,29 @@ class AppLocalizationsFi extends AppLocalizations {
   String get chromeConnect => 'Connect a Chrome profile';
 
   @override
-  String get chromeChoose =>
-      'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.';
+  String get chromeConnectInfo =>
+      'AuthPass then fills in your logins on websites.';
+
+  @override
+  String get chromeAddExtension => 'Add the AuthPass extension to Chrome';
+
+  @override
+  String get chromeAddExtensionInfo =>
+      'Chrome opens the AuthPass page, which leads you through it.';
+
+  @override
+  String get chromePairStep => 'Pair Chrome with AuthPass';
+
+  @override
+  String get chromePairStepInfo =>
+      'Both show the same code. Compare it, then choose the databases Chrome may use.';
+
+  @override
+  String get chromeAfterStart =>
+      'AuthPass asks you to unlock Chrome access after each start.';
+
+  @override
+  String get chromeGetExtension => 'Get the extension';
 
   @override
   String get chromeHelloUnavailable =>
@@ -75,13 +93,17 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get chromeTouchUnavailable =>
-      'Set up Touch ID or Apple Watch and restart AuthPass to pair.';
+      'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.';
 
   @override
   String get chromeOpenFirst => 'Open a database in AuthPass first.';
 
   @override
   String get chromePair => 'Pair Chrome';
+
+  @override
+  String get chromePairingExpired =>
+      'Pairing took too long. Choose Pair Chrome to try again.';
 
   @override
   String get chromePaired => 'Chrome paired';
@@ -113,6 +135,9 @@ class AppLocalizationsFi extends AppLocalizations {
       'Choose the databases this profile may use.';
 
   @override
+  String get chromeSelectOne => 'Choose at least one database.';
+
+  @override
   String get chromeCodesMatch => 'Codes match · Pair';
 
   @override
@@ -121,6 +146,40 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get chromeCompareHint =>
       'Click Compare codes in Chrome within 90 seconds.';
+
+  @override
+  String get chromeCompareFind =>
+      'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.';
+
+  @override
+  String get chromeNotFoundWindows =>
+      'AuthPass couldn’t open Chrome. It needs Google Chrome installed for all users, in C:\\Program Files.';
+
+  @override
+  String get chromeFolderTitle => 'One click in the next window';
+
+  @override
+  String get chromeFolderDetails =>
+      'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.';
+
+  @override
+  String get chromeOtherCopy =>
+      'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.';
+
+  @override
+  String get chromeOtherCopyBlocked =>
+      'Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.';
+
+  @override
+  String get chromeHelperMissing =>
+      'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.';
+
+  @override
+  String get chromeExtensionOutdated =>
+      'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.';
+
+  @override
+  String get chromeUpdateExtension => 'Update the extension';
 
   @override
   String get chromeLocked => 'Chrome access locked';
@@ -141,7 +200,51 @@ class AppLocalizationsFi extends AppLocalizations {
   String get chromeFinishing => 'Waiting for AuthPass to finish…';
 
   @override
-  String get chromeNoLogins => 'No matching logins in the selected databases.';
+  String get chromeNoLogins =>
+      'No login is saved for this website. You can still choose another one.';
+
+  @override
+  String get chromeSearch => 'Search all logins';
+
+  @override
+  String get chromeNewLogin => 'New login';
+
+  @override
+  String get chromeNewLoginDetails =>
+      'AuthPass saves this login for the website, then fills it in Chrome.';
+
+  @override
+  String get chromeSaveFill => 'Save and fill';
+
+  @override
+  String get chromeSaveTo => 'Save to';
+
+  @override
+  String get chromeSaveFailed =>
+      'AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.';
+
+  @override
+  String chromeElsewhere(String username) {
+    return '$username isn’t saved for this website. Compare the addresses and only continue if you trust this one.';
+  }
+
+  @override
+  String get chromeSavedFor => 'Saved for';
+
+  @override
+  String get chromeThisWebsite => 'This website';
+
+  @override
+  String get chromeNoWebsite => 'No website';
+
+  @override
+  String get chromeRememberSite => 'Remember this website for this login';
+
+  @override
+  String get chromeFillRemember => 'Fill and remember';
+
+  @override
+  String get chromeBackToLogins => 'Back';
 
   @override
   String get chromeOnce => 'Fill once';
@@ -150,7 +253,7 @@ class AppLocalizationsFi extends AppLocalizations {
   String get chromeEvery => 'Before every fill';
 
   @override
-  String get chromeRecent => 'After 15 minutes';
+  String get chromeRecent => 'Every 15 minutes';
 
   @override
   String get chromeNever => 'Never';
@@ -182,22 +285,25 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
-  String get chromeRecentHint =>
-      'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.';
+  String get chromeOpenPaired =>
+      'Open the database you paired from your last opened files. If it’s already open, save your changes.';
 
   @override
-  String get chromeFillBoth => 'Fill username and password in Chrome?';
-
-  @override
-  String get chromeFillUser => 'Fill username in Chrome?';
-
-  @override
-  String get chromeFillPassword => 'Fill password in Chrome?';
-
-  @override
-  String chromeOtherLogins(String domain) {
-    return 'Other logins on $domain';
+  String chromeOpenPairedFor(String origin) {
+    return 'Chrome is waiting for a login for $origin. You’ll continue here afterwards.';
   }
+
+  @override
+  String get chromeOpenDatabase => 'Open database';
+
+  @override
+  String get chromeFillBoth => 'Fill a login in Chrome';
+
+  @override
+  String get chromeFillUser => 'Fill a username in Chrome';
+
+  @override
+  String get chromeFillPassword => 'Fill a password in Chrome';
 
   @override
   String chromeConfirmRelated(String username, String site) {
@@ -230,11 +336,11 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
-  String get chromeOtherSites => 'Allow other HTTPS sites until AuthPass quits';
+  String get chromeOtherSites => 'Fill logins on websites';
 
   @override
   String get chromeOtherSitesInfo =>
-      'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.';
+      'On by default. You check the website and choose each login in AuthPass. While this is off, Chrome can’t fill logins on websites. Disconnecting Chrome restores the default.';
 
   @override
   String get chromeRegistrationFailed =>
@@ -248,12 +354,8 @@ class AppLocalizationsFi extends AppLocalizations {
       'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?';
 
   @override
-  String get chromeWindowsHelper =>
-      'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.';
-
-  @override
-  String get chromeMacHelper =>
-      'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.';
+  String get chromeRepairDetailsMac =>
+      'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?';
 
   @override
   String get chromeAutofill => 'Chrome autofill';
@@ -463,6 +565,174 @@ class AppLocalizationsFi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get macAutofillTitle => 'AutoFill in Safari and other apps';
+
+  @override
+  String get macAutofillOff => 'Off. Click to turn it on. Needs Touch ID.';
+
+  @override
+  String get macAutofillOn =>
+      'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.';
+
+  @override
+  String get macAutofillReuseTitle => 'Ask for Touch ID again after';
+
+  @override
+  String get macAutofillReuseHelp =>
+      'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.';
+
+  @override
+  String get macAutofillSafariHelp =>
+      'Safari may still ask for Touch ID itself. To change that, open System Settings › Touch ID & Password and look for “Use Touch ID for autofilling passwords”.';
+
+  @override
+  String macAutofillWindowPasswordsFor(String site) {
+    return 'Passwords for $site';
+  }
+
+  @override
+  String get macAutofillWindowPasswords => 'Passwords';
+
+  @override
+  String get macAutofillWindowSearch => 'Search all entries';
+
+  @override
+  String get macAutofillWindowNoMatch =>
+      'No matching entries. You can search for another one.';
+
+  @override
+  String get macAutofillWindowNothingFound => 'Nothing found.';
+
+  @override
+  String macAutofillWindowUnavailable(String databases) {
+    return 'Open in AuthPass to use again: $databases';
+  }
+
+  @override
+  String get macAutofillWindowOtherSiteTitle => 'Fill somewhere else?';
+
+  @override
+  String macAutofillWindowOtherSite(String entry, String site) {
+    return '“$entry” is not saved for $site. Only continue if you trust it with this password.';
+  }
+
+  @override
+  String get macAutofillWindowFillAnyway => 'Fill Anyway';
+
+  @override
+  String get macAutofillWindowCancel => 'Cancel';
+
+  @override
+  String get macAutofillWindowFill => 'Fill';
+
+  @override
+  String get macAutofillWindowUnlock => 'Unlock';
+
+  @override
+  String get macAutofillWindowShowEntries => 'Show Entries';
+
+  @override
+  String get macAutofillWindowOpenAuthPass => 'Open AuthPass';
+
+  @override
+  String get macAutofillWindowUntitled => 'Untitled';
+
+  @override
+  String get macAutofillWindowNoUserName => 'No user name';
+
+  @override
+  String get macAutofillWindowTouchIdReason => 'fill a password';
+
+  @override
+  String get macAutofillWindowLockedTitle => 'AuthPass is locked';
+
+  @override
+  String get macAutofillWindowLocked =>
+      'Use Touch ID to fill from your databases.';
+
+  @override
+  String get macAutofillWindowNoDatabasesTitle =>
+      'Open AuthPass to use AutoFill';
+
+  @override
+  String get macAutofillWindowNoDatabases =>
+      'Unlock your database in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the database in AuthPass. AutoFill has to be on, and a database older than KDBX 4 has to be upgraded.';
+
+  @override
+  String get macAutofillWindowOutdatedKeysTitle =>
+      'Open your database in AuthPass';
+
+  @override
+  String get macAutofillWindowOutdatedKeys =>
+      'It has to be opened there once before AutoFill can use it again.';
+
+  @override
+  String get macAutofillWindowChangedTitle => 'Your databases have changed';
+
+  @override
+  String get macAutofillWindowChanged =>
+      'AuthPass was locked, or a database was saved or closed. Unlock to continue.';
+
+  @override
+  String get macAutofillWindowTouchIdMissingTitle => 'AutoFill needs Touch ID';
+
+  @override
+  String get macAutofillWindowTouchIdMissing =>
+      'This Mac has no Touch ID, or it cannot be used right now. You can copy the password from AuthPass.';
+
+  @override
+  String get macAutofillWindowTouchIdNotSetUpTitle => 'Touch ID is not set up';
+
+  @override
+  String get macAutofillWindowTouchIdNotSetUp =>
+      'Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again.';
+
+  @override
+  String get macAutofillWindowTouchIdLockedTitle => 'Touch ID is locked';
+
+  @override
+  String get macAutofillWindowTouchIdLocked =>
+      'Lock your Mac and unlock it with your password. Then try again.';
+
+  @override
+  String get macAutofillWindowTouchIdDisconnectedTitle =>
+      'Touch ID is not connected';
+
+  @override
+  String get macAutofillWindowTouchIdDisconnected =>
+      'Connect your keyboard with Touch ID, or open your Mac, and try again.';
+
+  @override
+  String get macAutofillWindowTouchIdNotRecognizedTitle =>
+      'Touch ID did not recognize you';
+
+  @override
+  String get macAutofillWindowTouchIdNotRecognized => 'Try again.';
+
+  @override
+  String get macAutofillWindowEntryNotForSiteTitle =>
+      'This entry does not match';
+
+  @override
+  String get macAutofillWindowEntryNotForSite =>
+      'It was removed, or its website changed. Choose another entry from the list.';
+
+  @override
+  String get macAutofillWindowEntryWithoutPasswordTitle =>
+      'This entry has no password';
+
+  @override
+  String get macAutofillWindowEntryWithoutPassword =>
+      'Add one in AuthPass, or choose another entry.';
+
+  @override
+  String get macAutofillWindowFailedTitle => 'AuthPass could not fill';
+
+  @override
+  String get macAutofillWindowFailed =>
+      'Something went wrong. Try again, or copy the password from AuthPass.';
 
   @override
   String get timeoutUpdateFailed => 'Couldn’t change the lock settings.';
@@ -795,7 +1065,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get passkeyRefused =>
-      'AuthPass couldn’t verify that this app may use the passkey.';
+      'AuthPass couldn’t verify that this app may use passkeys for this site.';
 
   @override
   String get passkeyFailed =>
@@ -803,11 +1073,33 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get passkeyScreenLock =>
-      'Set a screen lock on this device to use this passkey.';
+      'Set a screen lock on this device to use passkeys.';
+
+  @override
+  String get passkeyChooseDatabase => 'Save passkey in';
+
+  @override
+  String get passkeyNoDatabase =>
+      'None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.';
+
+  @override
+  String get passkeyExists =>
+      'Your database already has a passkey for this account.';
+
+  @override
+  String get passkeyNotSaved =>
+      'AuthPass couldn’t save the passkey. Try again.';
+
+  @override
+  String get passkeySlow => 'AuthPass is still saving a passkey. Please wait.';
+
+  @override
+  String get passkeyBusy =>
+      'Open AuthPass and unlock your database there, then try again.';
 
   @override
   String get androidPasskeysOn =>
-      'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.';
+      'Android can sign in with passkeys from your databases and save new ones.';
 
   @override
   String get androidPasskeysOff =>
@@ -1544,6 +1836,46 @@ class AppLocalizationsFi extends AppLocalizations {
       'That name is reserved for one-time passwords. Choose another name.';
 
   @override
+  String get entryFieldNameReservedPasskey =>
+      'That name is reserved for passkeys. Choose another name.';
+
+  @override
+  String get entryPasskeyLabel => 'Passkey';
+
+  @override
+  String get entryPasskeyInfoTitle => 'About this passkey';
+
+  @override
+  String get entryPasskeyInfoBody =>
+      'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.';
+
+  @override
+  String entryPasskeyInfoSite(String site) {
+    return 'This passkey only works for $site. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.';
+  }
+
+  @override
+  String get entryPasskeyInfoAccounts =>
+      'Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.';
+
+  @override
+  String get entryPasskeyRemoveAction => 'Remove passkey';
+
+  @override
+  String get entryPasskeyRemoveTitle => 'Remove this passkey?';
+
+  @override
+  String get entryPasskeyRemoveBody =>
+      'You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.';
+
+  @override
+  String get entryPasskeyRemoveConfirm => 'Remove';
+
+  @override
+  String get entryPasskeyUnreadable =>
+      'This passkey is incomplete, damaged or not supported.';
+
+  @override
   String get promptDialogPasteActionTooltip => 'Liitä leikepöydältä';
 
   @override
@@ -1615,6 +1947,17 @@ class AppLocalizationsFi extends AppLocalizations {
   String get databasePath => 'Polku';
 
   @override
+  String get databaseStorageDevice => 'This device';
+
+  @override
+  String get databaseStorageUrl => 'Web address';
+
+  @override
+  String databaseStorageAccount(String account) {
+    return 'Signed in as $account';
+  }
+
+  @override
   String get databaseColor => 'Väri';
 
   @override
@@ -1653,8 +1996,81 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
-  String get databaseKdbxUpgradeSuccessful =>
-      'Tiedosto päivitettiin onnistuneesti ja tallennettu.';
+  String get kdbx4UpgradeDialogTitle => 'Upgrade to KDBX 4?';
+
+  @override
+  String get kdbx4UpgradeDialogMessage =>
+      'AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.';
+
+  @override
+  String get kdbx4UpgradeCopyAction => 'Save a copy first';
+
+  @override
+  String get kdbx4UpgradeWithoutCopyAction => 'Upgrade without a copy';
+
+  @override
+  String get kdbx4UpgradeLoading => 'Loading the current file';
+
+  @override
+  String get kdbx4UpgradeRunning => 'Upgrading and checking';
+
+  @override
+  String kdbx4UpgradeSuccessful(int numEntries) {
+    String _temp0 = intl.Intl.pluralLogic(
+      numEntries,
+      locale: localeName,
+      other:
+          'Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, all $numEntries entries are unchanged.',
+      one:
+          'Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, your entry is unchanged.',
+      zero:
+          'Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, nothing was lost.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get kdbx4UpgradeFailedTitle => 'Database not upgraded';
+
+  @override
+  String get kdbx4UpgradeReadOnly =>
+      'AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.';
+
+  @override
+  String get kdbx4UpgradeUnsavedChanges =>
+      'This database has unsaved changes. Save them first, then upgrade.';
+
+  @override
+  String get kdbx4UpgradeDuplicateEntries =>
+      'This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.';
+
+  @override
+  String get kdbx4UpgradeUnavailable =>
+      'AuthPass could not load the current version of this database. Check your connection and try again.';
+
+  @override
+  String get kdbx4UpgradeAlreadyUpgraded =>
+      'This database already uses KDBX 4. AuthPass has opened the current version.';
+
+  @override
+  String get kdbx4UpgradeChanged =>
+      'The database was changed or saved in the meantime. Nothing was upgraded. Please try again.';
+
+  @override
+  String get kdbx4UpgradeCheckFailed =>
+      'AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.';
+
+  @override
+  String get kdbx4UpgradeNotSaved =>
+      'The upgraded file could not be saved. AuthPass keeps using the old version. Check your connection and try again.';
+
+  @override
+  String get kdbx4UpgradeCopyFailed =>
+      'The copy could not be saved, so the database was not upgraded.';
+
+  @override
+  String get kdbx4UpgradeCopySameFile =>
+      'This is the database itself. Choose another name or folder for the copy.';
 
   @override
   String get databaseReload => 'Päivitä ja yhdistä';

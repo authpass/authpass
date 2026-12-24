@@ -13,7 +13,8 @@ python3 check_platform.py "$out/S1 Test/AuthPass.app"
 export S1_BUNDLE
 S1_BUNDLE=$(plutil -extract CFBundleIdentifier raw "$fixture/Info.plist")
 mkdir "$work"
-(cd ../.. && git archive HEAD macos ios/AuthPassAutofill) | tar -xf - -C "$work"
+(cd ../.. && git archive HEAD macos ios/AuthPassAutofill \
+  ios/Runner/AutofillIdentityChannel.swift) | tar -xf - -C "$work"
 mkdir -p "$work/_tools/chrome_fill"
 cp ../chrome_fill/{Demo,Host,Presence}.swift "$work/_tools/chrome_fill/"
 cp pubspec.yaml main.dart ../../lib/browser/group.dart "$work/"
@@ -55,6 +56,7 @@ project.save'
 xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner \
   -configuration Release -destination 'generic/platform=macOS' \
   -derivedDataPath "$work/DerivedData" -archivePath "$work/S1.xcarchive" \
-  ARCHS=arm64 OTHER_CODE_SIGN_FLAGS=--timestamp=none archive
+  ARCHS=arm64 OTHER_CODE_SIGN_FLAGS=--timestamp=none \
+  AUTHPASS_MAC_AUTOFILL=NO archive
 app="$work/S1.xcarchive/Products/Applications/AuthPass.app"
 python3 "$tools/check_platform.py" "$app"

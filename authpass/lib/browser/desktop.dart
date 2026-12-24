@@ -1,9 +1,13 @@
 part of 'main.dart';
 
-Widget attach(KdbxBloc bloc, Widget app) {
+Widget attach(
+  KdbxBloc bloc,
+  GlobalKey<NavigatorState> navigator,
+  Widget app,
+) {
   final panel = ValueNotifier<Widget?>(null);
   final visible = PreviewVisibility(smoke);
-  unawaited(_run(bloc, panel, visible));
+  unawaited(_run(bloc, navigator, panel, visible));
   return ChromeWorkspace(
     app,
     panel,
@@ -15,6 +19,7 @@ Widget attach(KdbxBloc bloc, Widget app) {
 
 Future<void> _run(
   KdbxBloc bloc,
+  GlobalKey<NavigatorState> navigator,
   ValueNotifier<Widget?> panel,
   PreviewVisibility visible,
 ) async {
@@ -25,7 +30,7 @@ Future<void> _run(
     if (await demoChannel.invokeMethod<bool>(nonNls('smoke')) != smoke) {
       return;
     }
-    await _listen(bloc, panel, visible);
+    await _listen(bloc, navigator, panel, visible);
   } on Object {
     // Platform errors can contain private paths. Keep the vault usable.
   } finally {
@@ -36,6 +41,7 @@ Future<void> _run(
 
 Future<void> _listen(
   KdbxBloc bloc,
+  GlobalKey<NavigatorState> navigator,
   ValueNotifier<Widget?> panel,
   PreviewVisibility visible,
 ) async {
@@ -55,10 +61,12 @@ Future<void> _listen(
     }
     stdout.writeln('Opened both samples in AuthPass'); // NON-NLS
   }
+  final files = OpenFiles(bloc, samples: samples);
   await _serve(
     Platform.isWindows ? windows.bind : _bindMac,
-    files: OpenFiles(bloc, samples: samples),
+    files: files,
     visible: visible,
+    preferences: bloc.appDataBloc.store,
     closeSample: smoke
         ? () async {
             await bloc.close(
@@ -73,21 +81,11 @@ Future<void> _listen(
     reopenSample: smoke ? () => openSample(Database.personal) : null,
     attach: (demo, widget) {
       panel.value = widget;
-      var prompting = false;
-      demo.addListener(() {
-        final next = demo.pending != null || demo.requestedUnlock;
-        if (next && !prompting) {
-          visible.value = true;
-        }
-        prompting = next;
-      });
-      var previous = bloc.openedFiles;
-      bloc.openedFilesChanged.listen((current) {
-        if (!identical(previous, current)) {
-          demo.filesChanged(onlyAdded: OpenFiles.onlyAdded(previous, current));
-          previous = current;
-        }
-      });
+      showRequests(demo, navigator, visible);
+      files.watch(
+        onFiles: demo.filesChanged,
+        onContents: demo.contentsChanged,
+      );
       if (Platform.isWindows) {
         windows.monitor(demo);
       }
@@ -95,31 +93,7 @@ Future<void> _listen(
   );
 }
 
-class PreviewVisibility extends ValueNotifier<bool> {
-  PreviewVisibility(super.value);
-
-  final switchFocus = FocusNode(
-    debugLabel: 'Chrome workspace switch', // NON-NLS
-  );
-
-  @override
-  void dispose() {
-    switchFocus.dispose();
-    super.dispose();
-  }
-
-  void toggle() => value = !value;
-
-  Future<void> dismissIfShown() async {
-    // On Mac, dismiss hides the entire application. A withdrawal or timeout
-    // must not interrupt someone who switched back to open their vault.
-    if (value) {
-      await demoChannel.invokeMethod<void>('dismiss'); // NON-NLS
-    }
-  }
-}
-
-// Keep the app's Navigator mounted while Chrome shows the chooser.
+// Keep the app's Navigator mounted while the Chrome settings are open.
 class ChromeWorkspace extends StatelessWidget {
   const ChromeWorkspace(
     this.app,
@@ -136,21 +110,22 @@ class ChromeWorkspace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: chromeLocalizations,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (_, _) => ListenableBuilder(
       listenable: Listenable.merge([panel, visible]),
       builder: (context, _) {
         final shown = visible.value && panel.value != null;
-        final showSwitch = shown || (showPreviewSwitch && panel.value != null);
+        final showSwitch = showPreviewSwitch && panel.value != null;
         return BrowserSettings(
           open: panel.value == null ? null : () => visible.value = true,
           child: CallbackShortcuts(
             bindings: {
-              if (showSwitch) ...{
+              if (shown || showSwitch) ...{
                 // Each nested navigator keeps Tab within its current route.
-                const SingleActivator(LogicalKeyboardKey.f6): () =>
-                    visible.switchFocus.requestFocus(),
+                const SingleActivator(LogicalKeyboardKey.f6): showSwitch
+                    ? visible.switchFocus.requestFocus
+                    : visible.focusBack,
               },
               if (panel.value != null) ...{
                 SingleActivator(
@@ -175,7 +150,7 @@ class ChromeWorkspace extends StatelessWidget {
                         focusNode: visible.switchFocus,
                         onPressed: visible.toggle,
                         style: TextButton.styleFrom(
-                          backgroundColor: const Color(0xff00564e),
+                          backgroundColor: AuthPassTheme.primaryColor,
                           foregroundColor: Colors.white,
                           shape: const RoundedRectangleBorder(),
                         ),

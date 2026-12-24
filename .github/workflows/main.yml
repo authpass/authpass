@@ -73,13 +73,19 @@ jobs:
       if: ${{ startsWith(matrix.flavor, 'playstore') }}
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
-    - name: install ndk
-#      run: 'yes | sdkmanager "ndk;21.0.6113669"'
-      run: echo "y" | sudo "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;21.0.6113669" --sdk_root="${ANDROID_SDK_ROOT}"
     - name: ci-install-deps
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
       run: "./authpass/_tools/ci-install-deps.sh android"
+    # Compiling cnativeapi's C++ takes over a minute per architecture. The build
+    # checks the files and settings behind each result before reusing it.
+    - name: Cache compiled native assets
+      # Release branches and tags compile everything themselves.
+      if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
+      uses: actions/cache@v4
+      with:
+        path: authpass/.dart_tool/hooks_runner
+        key: native-assets-${{ runner.os }}-${{ github.job }}-${{ hashFiles('authpass/pubspec.lock', 'authpass/_tools/_flutter_version.sh', 'authpass/android/gradle.properties') }}
     # The keystore is named because the file holds two, and the amazon flavor
     # is the one signed with the other. The api key is named for the same
     # reason and used by nothing here — cux_ship materializes what the file

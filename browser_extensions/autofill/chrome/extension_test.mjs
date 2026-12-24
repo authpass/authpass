@@ -26,6 +26,7 @@ test('interactive builds pin the Store origin and isolate simulated authenticati
     assert.equal(manifest.key, key.toString('base64'));
     assert.equal(origin, 'chrome-extension://' + extensionId(key) + '/');
     assert.deepEqual(manifest.host_permissions, ['https://login.example.com/*']);
+    assert.deepEqual(manifest.content_scripts[0].matches, manifest.host_permissions);
     assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
     assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging', 'activeTab', 'scripting']);
     const files = await readdir(directory);
@@ -138,13 +139,20 @@ test('release verifies the ZIP and only submits a confirmed upload of this versi
   assert.equal(calls.length, before);
 });
 
-test('store archive is reproducible and contains only the beta client', async t => {
+test('store archive is reproducible and contains only the client', async t => {
   const root = await mkdtemp(join(process.argv[2], 'store-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const manifest = readManifest();
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert(manifest.description.length <= 132 && manifest.name.length <= 75);
-  assert.deepEqual(manifest.content_scripts[0].matches, manifest.host_permissions);
+  assert.equal(manifest.name, 'AuthPass Password Manager');
+  // Only the local test kit may reach its sample page.
+  assert.equal(manifest.host_permissions, undefined);
+  assert.equal(manifest.content_scripts, undefined);
+  // Only the help page may find and open the pairing page. Nobody may frame it.
+  assert.deepEqual(manifest.web_accessible_resources,
+    [{ resources: ['pair.html', 'icon16.png'], matches: ['https://authpass.app/*'] }]);
+  assert.match(manifest.content_security_policy.extension_pages, /frame-ancestors 'none'/);
   delete manifest.key;
   function build(name) {
     const output = join(root, name);
@@ -167,6 +175,15 @@ test('store archive is reproducible and contains only the beta client', async t 
   assert.equal(bytes.readUInt32LE(offset), 0x02014b50);
   const unzip = (...args) => execFileSync('unzip', args);
   assert.deepEqual(unzip('-Z1', archive).toString().trim().split('\n'), expected);
+  // The copy for manual installation differs only in the key for its ID.
+  const manual = join(root, 'manual', execFileSync(process.execPath,
+    [join(import.meta.dirname, 'package.mjs'), join(root, 'manual'), '--manual'], { encoding: 'utf8' }).trim());
+  assert.equal(manual, join(root, 'manual', 'authpass-autofill-chrome-' + manifest.version + '-manual.zip'));
+  assert.deepEqual(unzip('-Z1', manual).toString().trim().split('\n'), expected);
+  assert.deepEqual(JSON.parse(unzip('-p', manual, 'manifest.json')), readManifest());
+  for (const file of expected.filter(name => name !== 'manifest.json')) {
+    assert.deepEqual(unzip('-p', manual, file), unzip('-p', archive, file), file);
+  }
   const read = name => unzip('-p', archive, name);
   assert.deepEqual(JSON.parse(read('manifest.json')), manifest);
   for (const [size, file] of Object.entries(manifest.icons)) {
@@ -193,13 +210,18 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
     'xn--bad.org', 'local.localhost', 'login.example.com', 'foo..com', 'foo.org.', 'https://*/*']) {
     assert.equal(fieldPattern(host), undefined, host);
   }
-  grant('https://*/*', 'https://*.example.com/*', 'https://login.example.com/*');
+  grant('https://*.example.com/*', 'https://login.example.com/*');
   await syncFields();
   assert.equal(scripts.size, 0);
   assert.equal(await fieldAllowed(origin), false);
+  const sample = 'https://login.example.com:8443';
+  assert.equal(await fieldAllowed(sample), false);
+  const kit = await testWorker({ ...readManifest(), host_permissions: ['https://login.example.com/*'] });
+  assert.equal(await kit.fieldAllowed(sample), true);
   await grant(pattern);
   const [script] = scripts.values();
   assert.deepEqual([...script.matches], [pattern]);
+  assert.deepEqual([...script.js], ['site.js', 'fields.js', 'button.js']);
   assert.equal(script.allFrames, false);
   assert.equal(await fieldAllowed(origin), true);
   assert.equal(await fieldAllowed(origin + ':8444'), false);
@@ -218,20 +240,68 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
   assert.equal(scripts.size, 0);
 });
 
-async function testWorker() {
+test('access to all sites offers the button everywhere and ending it keeps single sites', async () => {
+  const { fieldAllowed, reserve, active, revoke, scripts, grant, messages } = await testWorker();
+  const all = 'https://*/*';
+  const single = 'https://accounts.example.com';
+  const other = 'https://signin.example.org';
+  await grant(single + '/*');
+  await grant(all);
+  const [script] = scripts.values();
+  assert.deepEqual([...script.matches], [all]);
+  // The test kit injects its sample page itself.
+  assert.deepEqual([...script.excludeMatches], ['https://login.example.com/*']);
+  for (const origin of [single, other]) {
+    assert.equal(await fieldAllowed(origin), true, origin);
+  }
+  for (const origin of ['http://signin.example.org', other + ':8444', 'https://127.0.0.1', 'https://localhost',
+    'https://xn--bad.org', 'https://login.example.com', 'https://login.example.com:8443']) {
+    assert.equal(await fieldAllowed(origin), false, origin);
+  }
+  function request(origin) {
+    const request = reserve({ id: 8 });
+    request.field = true;
+    request.origin = origin;
+    return request;
+  }
+  // Removing one of two grants for a site changes nothing there.
+  const kept = request(single);
+  await revoke(single + '/*');
+  assert.equal(active(), kept);
+  assert.deepEqual([...messages.pop().matches], [all]);
+  await grant(single + '/*');
+  await revoke(all);
+  assert.equal(active(), kept);
+  assert.deepEqual([...scripts.get(script.id).matches], [single + '/*']);
+  assert.deepEqual([...messages.pop().matches], [single + '/*']);
+  assert.equal(await fieldAllowed(other), false);
+  await grant(all);
+  request(other);
+  await revoke(all);
+  assert(!active());
+});
+
+async function testWorker(manifest = readManifest()) {
   const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
   const common = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8');
   const injections = [];
   const event = { addListener() {} };
+  const profile = { stored: undefined, opened: 0 };
   const scripts = new Map();
   const origins = new Set();
-  let added, removed;
+  const messages = [];
+  let added, removed, installed, received;
   const url = 'https://login.example.com:8444/path?test=true';
   const tab = { id: 8, active: true, url, status: 'complete' };
   const chrome = {
-    action: { onClicked: event, setBadgeText: async () => {}, setTitle: async () => {} },
-    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [] },
-    runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: readManifest },
+    action: { onClicked: event, setBadgeText: async () => {}, setTitle: async ({ title }) => { profile.title = title; } },
+    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [tab],
+      sendMessage: async (_, message) => { messages.push(message); } },
+    runtime: { onConnect: event, onStartup: event, getManifest: () => manifest,
+      onInstalled: { addListener(callback) { installed = callback; } },
+      onMessage: { addListener(callback) { received = callback; } },
+      getURL: path => 'chrome-extension://id/' + path,
+      openOptionsPage: async () => { profile.opened++; } },
     permissions: {
       getAll: async () => ({ origins: [...origins] }),
       onAdded: { addListener(callback) { added = callback; } },
@@ -251,16 +321,28 @@ async function testWorker() {
       unregisterContentScripts: async ({ ids }) => scripts.delete(ids[0]),
       async executeScript(args) {
         injections.push(args);
-        return [{ result: false }];
+        return [{ result: Boolean(profile.form) }];
       },
     },
   };
   const worker = runInNewContext(common + '\n' + source +
-    '\n({siteFor, start, fieldPattern, syncFields, fieldAllowed, reserve, active: () => pending})', {
-    chrome, URL, importScripts() {}, setTimeout, clearTimeout,
+    '\n({siteFor, start, clicked, unanswered, fieldPattern, syncFields, fieldAllowed, reserve, active: () => pending})', {
+    // An open request must not keep the test process waiting for its timeout.
+    chrome, URL, importScripts() {}, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, profileStore: async () => profile.stored,
+    pairingStatus: async () => {
+      if (!profile.status) throw Error();
+      return profile.status;
+    },
   });
   return {
-    ...worker, scripts, injections, tab, url,
+    ...worker, profile, scripts, injections, messages, tab, url,
+    install: reason => installed({ reason }),
+    // Only the synchronous answers of the worker.
+    ask: (message, url = 'chrome-extension://id/pair.html') => {
+      let answer;
+      received(message, { url }, reply => { answer = reply; });
+      return answer;
+    },
     grant: (...patterns) => {
       patterns.forEach(pattern => origins.add(pattern));
       return added({ origins: patterns });
@@ -294,6 +376,107 @@ test('a toolbar action only injects into an eligible HTTPS document', async () =
   assert.equal(injections[1].args[0], url);
 });
 
+test('the toolbar shows how to connect until this profile is paired', async () => {
+  const { clicked, injections, profile, tab } = await testWorker();
+  await clicked(tab);
+  assert.equal(profile.opened, 1);
+  assert.equal(injections.length, 0);
+  profile.stored = {};
+  await clicked({ ...tab, url: 'chrome://newtab/' });
+  assert.equal(profile.opened, 2);
+  profile.form = true;
+  await clicked(tab);
+  assert.equal(profile.opened, 2);
+  assert.equal(injections.length, 2);
+});
+
+test('only a new installation opens the extension page', async () => {
+  const { install, profile } = await testWorker();
+  for (const reason of ['update', 'chrome_update', 'shared_module_update']) await install(reason);
+  assert.equal(profile.opened, 0);
+  await install('install');
+  assert.equal(profile.opened, 1);
+});
+
+test('a page loses its button as soon as nothing allows it any more', async () => {
+  const read = file => readFile(join(import.meta.dirname, '../src', file), 'utf8');
+  const listeners = {};
+  let receive;
+  let watching = false;
+  const element = () => ({
+    style: {}, append() {}, prepend() {}, setAttribute() {}, addEventListener() {}, remove() {},
+  });
+  class Observer {
+    observe() { watching = true; }
+    disconnect() { watching = false; }
+  }
+  class HTMLInputElement {
+    type = 'text';
+    value = '';
+  }
+  const page = {
+    origin: 'https://accounts.example.com', URL, AbortController, HTMLInputElement, MutationObserver: Observer,
+    addEventListener() {}, inspectLogin: () => undefined,
+    document: {
+      activeElement: null, createElement: element, createTextNode: data => ({ data }),
+      addEventListener(type, listener, { signal }) {
+        listeners[type] = listener;
+        signal.addEventListener('abort', () => delete listeners[type]);
+      },
+    },
+    location: { href: 'https://accounts.example.com/sign-in' }, fieldLogo: '',
+    chrome: {
+      extension: { inIncognitoContext: false },
+      runtime: { onMessage: { addListener(callback) { receive = callback; } }, getManifest: readManifest },
+    },
+  };
+  page.window = page.top = page;
+  runInNewContext(await read('site.js') + await read('button.js'), page);
+  const focus = () => listeners.focusin?.({ target: new HTMLInputElement() });
+  focus();
+  assert(watching);
+  receive({ matches: ['https://*/*'] });
+  receive({ matches: ['https://accounts.example.com/*'] });
+  assert(watching);
+  receive({ matches: ['https://signin.example.org/*'] });
+  assert(!watching);
+  assert.deepEqual(Object.keys(listeners), []);
+});
+
+test('a page without a sign-in form opens the extension page', async () => {
+  const { clicked, active, ask, profile, tab } = await testWorker();
+  assert.equal(ask('no-form'), false);
+  profile.stored = {};
+  await clicked(tab);
+  assert.equal(profile.opened, 1);
+  assert(!active());
+  assert.match(profile.title, /No sign-in form/);
+  // The page explains it once. No other page can ask.
+  assert.equal(ask('no-form', 'https://example.com/pair.html'), undefined);
+  assert.equal(ask('no-form'), true);
+  assert.equal(ask('no-form'), false);
+  // Nobody expects a form on a page Chrome keeps to itself.
+  await clicked({ ...tab, url: 'chrome://newtab/' });
+  assert.equal(ask('no-form'), false);
+});
+
+test('an unanswered request opens the extension page unless AuthPass confirms the pairing', async () => {
+  const { unanswered, reserve, active, profile, tab } = await testWorker();
+  profile.stored = {};
+  profile.status = { paired: true, locked: false };
+  await unanswered(reserve(tab));
+  assert.equal(profile.opened, 0);
+  assert(!active());
+  assert.match(profile.title, /did not fill/);
+  profile.status = undefined;
+  const request = reserve(tab);
+  await unanswered(request);
+  assert.equal(profile.opened, 1);
+  // A finished request must not open it again.
+  await unanswered(request);
+  assert.equal(profile.opened, 1);
+});
+
 test('accept v1 discovery and fail closed on incompatible or malformed hosts', async () => {
   const run = '01234567-89ab-4567-89ab-0123456789ab';
   const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
@@ -305,4 +488,18 @@ test('accept v1 discovery and fail closed on incompatible or malformed hosts', a
   for (const protocol of [0, 2, null, '1']) await assert.rejects(probe({ run, protocol }));
   await assert.rejects(probe({ run, extra: true }));
   await assert.rejects(probe({ run: 'invalid' }));
+});
+
+test('only an extension installed by hand sends its version', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const body = async getSelf => JSON.parse(await runInNewContext(source + `
+    signedRequest({ app: 'app', signing }, 'both', 'https://example.com', 'nonce', 'run').then(r => r.body)`, {
+    TextEncoder, btoa, signing: {}, crypto: { subtle: { sign: async () => new ArrayBuffer(64) } },
+    chrome: { management: { getSelf }, runtime: { getManifest: readManifest } },
+  }));
+  const usual = { run: 'run', app: 'app', origin: 'https://example.com', step: 'both', nonce: 'nonce' };
+  assert.deepEqual(await body(async () => ({ installType: 'normal' })), usual);
+  assert.deepEqual(await body(async () => { throw Error(); }), usual);
+  assert.deepEqual(await body(async () => ({ installType: 'development' })),
+    { ...usual, manual: readManifest().version });
 });

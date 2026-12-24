@@ -30,7 +30,10 @@ sealed class PasskeyKey {
   /// Throws a [FormatException] for damaged or unsupported keys.
   factory PasskeyKey.fromPem(String pem) {
     final text = pem.replaceAll(RegExp(r'\s'), '');
-    if (!text.startsWith(_pemBegin) || !text.endsWith(_pemEnd)) {
+    // The markers must not share their dashes, or nothing lies between them.
+    if (text.length < _pemBegin.length + _pemEnd.length ||
+        !text.startsWith(_pemBegin) ||
+        !text.endsWith(_pemEnd)) {
       throw const FormatException('Not a PKCS#8 private key');
     }
     final Uint8List der;

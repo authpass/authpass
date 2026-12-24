@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -17,12 +18,8 @@ class OpenFiles implements ChromeFiles {
   // The automated target additionally restricts access to pinned fixtures.
   final SampleFiles? samples;
 
-  static bool onlyAdded(OpenedKdbxFiles before, OpenedKdbxFiles after) =>
-      after.length > before.length &&
-      before.entries.every((e) => identical(after[e.key], e.value));
-
   Map<Database, KdbxFile> get _current {
-    final files = <Database, KdbxFile>{};
+    final files = <({String id, String label, KdbxFile file})>[];
     for (final item in bloc.openedFiles.values) {
       final file = item.kdbxFile;
       if (file.isDirty || !item.openedFile.autofillEnabledOrDefault) {
@@ -49,17 +46,62 @@ class OpenFiles implements ChromeFiles {
         final basename = source is FileSourceLocal
             ? source.file.basename
             : ''; // NON-NLS
-        // Even separate copies with the same title and basename need a
-        // stable distinction. Never put full paths in the Hello prompt.
+        // Never put full paths in the Hello prompt.
         label = [
           title.isEmpty ? browserStrings.chromeDatabase : title,
           if (basename.isNotEmpty && basename != title) ...[basename],
-          id.substring(0, 6),
         ].join(' · '); // NON-NLS
       }
-      files[Database(id, label)] = file;
+      files.add((id: id, label: label, file: file));
     }
-    return files;
+    // Separate copies with the same title and basename need a stable
+    // distinction. Otherwise it is only noise next to the pairing code.
+    return {
+      for (final (:id, :label, :file) in files) ...{
+        Database(
+          id,
+          files.where((other) => other.label == label).length > 1
+              ? '$label · ${id.substring(0, 6)}' // NON-NLS
+              : label,
+        ): file,
+      },
+    };
+  }
+
+  /// Reports when files open or close, and separately when one is edited or
+  /// saved. [KdbxBloc] announces a save before the file counts as saved.
+  void watch({
+    required void Function() onFiles,
+    required void Function() onContents,
+  }) {
+    final watched = Map<KdbxFile, StreamSubscription<void>>.identity();
+    void follow(OpenedKdbxFiles current) {
+      final open = Set<KdbxFile>.identity()
+        ..addAll(current.values.map((item) => item.kdbxFile));
+      watched.removeWhere((file, subscription) {
+        if (open.contains(file)) {
+          return false;
+        }
+        unawaited(subscription.cancel());
+        return true;
+      });
+      for (final file in open) {
+        watched.putIfAbsent(
+          file,
+          () => file.dirtyObjectsChanged.listen((_) => onContents()),
+        );
+      }
+    }
+
+    var previous = bloc.openedFiles;
+    follow(previous);
+    bloc.openedFilesChanged.listen((current) {
+      if (!identical(previous, current)) {
+        previous = current;
+        follow(current);
+        onFiles();
+      }
+    });
   }
 
   @override
@@ -86,6 +128,27 @@ class OpenFiles implements ChromeFiles {
     final files = _current;
     return opened.entries.every((e) => identical(files[e.key], e.value));
   }
+
+  @override
+  bool canSave(KdbxFile file) =>
+      samples == null && bloc.canAddAutofillLink(file);
+
+  @override
+  Future<bool> addWebsite(KdbxEntry entry, String origin) =>
+      bloc.addAutofillWebsite(entry, origin);
+
+  @override
+  Future<KdbxEntry?> createLogin(
+    KdbxFile file, {
+    required String origin,
+    required String username,
+    required String password,
+  }) => bloc.createAutofillLogin(
+    file,
+    origin: origin,
+    username: username,
+    password: password,
+  );
 
   @override
   void release(KdbxFile file) {

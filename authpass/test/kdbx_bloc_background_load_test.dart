@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Color;
 
 import 'package:authpass/autofill/autofill_mirror.dart';
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
@@ -476,6 +477,16 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   Completer<void>? resumeRemoval;
   final clearStarted = Completer<void>();
   final resumeClear = Completer<void>();
+  int locks = 0;
+  int clears = 0;
+
+  @override
+  MacAutofill? macAutofill;
+
+  @override
+  Future<void> markLocked() async {
+    locks++;
+  }
 
   @override
   Future<bool> syncFile({
@@ -514,6 +525,7 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
 
   @override
   Future<bool> clear() async {
+    clears++;
     if (!clearStarted.isCompleted) {
       clearStarted.complete();
     }
@@ -552,6 +564,10 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
 
   Uint8List bytes;
   var revision = 1;
+  var offline = false;
+
+  /// Delays downloads started while it is set.
+  Completer<void>? hold;
   final savedAgainst = <Map<String, dynamic>?>[];
 
   Map<String, dynamic> get _metadata => {'revision': revision};
@@ -566,8 +582,14 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   String displayNameFromPath(Map<String, String?> fileInfo) => 'vault';
 
   @override
-  Future<FileContent> loadFile(Map<String, String?> fileInfo) async =>
-      FileContent(bytes, _metadata);
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async {
+    final content = FileContent(bytes, _metadata);
+    if (offline) {
+      throw StateError('offline');
+    }
+    await hold?.future;
+    return content;
+  }
 
   @override
   Future<Map<String, dynamic>> saveFile(
@@ -576,6 +598,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
     Map<String, dynamic>? previousMetadata,
   ) async {
     savedAgainst.add(previousMetadata);
+    if (offline) {
+      throw StateError('offline');
+    }
     if (previousMetadata?['revision'] != revision) {
       throw StorageException.conflict('revision $revision');
     }
@@ -808,6 +833,340 @@ void main() {
       expect(await bloc.addAutofillLink(entry, link), isFalse);
       expect(entry.getString(alias), isNull);
       expect(source.written, same(original));
+      expect(entry.file.isDirty, isFalse);
+      source.rejectWrite = false;
+      expect(await bloc.addAutofillLink(entry, link), isTrue);
+    });
+
+    const site = 'https://shop.example.net';
+    test('a website never replaces the saved one', () async {
+      expect(await bloc.addAutofillWebsite(entry, link), isFalse);
+      expect(await bloc.addAutofillWebsite(entry, site), isTrue);
+      expect(await bloc.addAutofillWebsite(entry, site), isFalse);
+      expect(entry.getString(alias)?.getText(), site);
+      expect(
+        entry.getString(KdbxKeyCommon.URL)?.getText(),
+        'https://example.org',
+      );
+      expect(entry.file.isDirty, isFalse);
+    });
+
+    test('a website fills an empty main address', () async {
+      entry.setString(KdbxKeyCommon.URL, PlainValue(''));
+      await bloc.saveFile(entry.file);
+      expect(await bloc.addAutofillWebsite(entry, site), isTrue);
+      expect(entry.getString(KdbxKeyCommon.URL)?.getText(), site);
+      expect(entry.getString(alias), isNull);
+    });
+
+    test('a rejected website leaves the login as it was', () async {
+      final past = DateTime.utc(2020);
+      entry.setString(KdbxKeyCommon.URL, PlainValue(''));
+      await bloc.saveFile(entry.file);
+      entry.times.lastModificationTime.set(past);
+      final revisions = entry.history.length;
+      source.rejectWrite = true;
+      expect(await bloc.addAutofillWebsite(entry, site), isFalse);
+      expect(entry.getString(KdbxKeyCommon.URL)?.getText(), '');
+      expect(entry.file.isDirty, isFalse);
+      // Neither may win a merge against an edit from another device.
+      expect(entry.times.lastModificationTime.get(), past);
+      expect(entry.history, hasLength(revisions));
+    });
+
+    test('a rejected website keeps an edit made meanwhile', () async {
+      source.rejectWrite = true;
+      final adding = bloc.addAutofillWebsite(entry, site);
+      entry.setString(_title, PlainValue('User edit'));
+      expect(await adding, isFalse);
+      expect(entry.getString(alias), isNull);
+      expect(entry.getString(_title)?.getText(), 'User edit');
+      expect(entry.file.dirtyObjects, contains(entry));
+    });
+
+    Future<KdbxEntry?> create() => bloc.createAutofillLogin(
+      entry.file,
+      origin: site,
+      username: 'new@example.net',
+      password: 'secret',
+    );
+
+    test('a new login is saved before it is returned', () async {
+      final created = await create();
+      expect(created, isNotNull);
+      expect(entry.file.isDirty, isFalse);
+      final saved = await _format.read(source.written!, _credentials);
+      final result = saved.body.rootGroup.getAllEntries().singleWhere(
+        (e) => e.uuid == created!.uuid,
+      );
+      String? text(KdbxKey key) => result.getString(key)?.getText();
+      expect(text(KdbxKeyCommon.TITLE), 'shop.example.net');
+      expect(text(KdbxKeyCommon.URL), site);
+      expect(text(KdbxKeyCommon.USER_NAME), 'new@example.net');
+      expect(text(KdbxKeyCommon.PASSWORD), 'secret');
+      expect(
+        result.getString(KdbxKeyCommon.PASSWORD),
+        isA<ProtectedValue>(),
+      );
+    });
+
+    test('a rejected new login leaves nothing behind', () async {
+      final original = source.written;
+      source.rejectWrite = true;
+      expect(await create(), isNull);
+      expect(entry.file.body.rootGroup.getAllEntries(), [entry]);
+      // Includes the settings, which no save button would offer to save.
+      expect(entry.file.isDirty, isFalse);
+      expect(source.written, same(original));
+      source.rejectWrite = false;
+      expect(await create(), isNotNull);
+      final saved = await _format.read(source.written!, _credentials);
+      expect(saved.body.rootGroup.getAllEntries(), hasLength(2));
+    });
+
+    test('a new login never submits another edit', () async {
+      final original = source.written;
+      entry.setString(_title, PlainValue('User edit'));
+      expect(await create(), isNull);
+      expect(source.written, same(original));
+    });
+
+    test('an analytics error cannot roll back a new login', () async {
+      bloc.dispose();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        analytics: _FakeAnalytics(throwFromTrackTiming: true),
+      );
+      final opened =
+          (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+      final created = await bloc.createAutofillLogin(
+        opened.kdbxFile,
+        origin: site,
+        username: 'new@example.net',
+        password: 'secret',
+      );
+      expect(created, isNotNull);
+      expect(opened.kdbxFile.isDirty, isFalse);
+      final saved = await _format.read(source.written!, _credentials);
+      expect(
+        saved.body.rootGroup.getAllEntries().map((e) => e.uuid),
+        contains(created!.uuid),
+      );
+    });
+  });
+
+  group('entries saved for another app', () {
+    void fill(KdbxEntry entry) => entry.setString(_title, PlainValue('new'));
+
+    Iterable<String?> titles(KdbxFile file) => file.body.rootGroup
+        .getAllEntries()
+        .map((entry) => entry.getString(_title)?.getText());
+
+    setUp(() async {
+      bloc.dispose();
+      await newBloc(appDataBloc: _FakeAppDataBloc(autofillEnabled: true));
+    });
+
+    Future<(KdbxFile, _PlainFileSource)> openPlain() async {
+      final source = _PlainFileSource()..written = (await twoVersions()).cached;
+      final opened =
+          (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+      return (opened.kdbxFile, source);
+    }
+
+    Future<(KdbxFile, _RevisionCheckingProvider)> openCloud() async {
+      final directory = await MemoryFileSystem.test().currentDirectory
+          .createTemp();
+      final provider = _RevisionCheckingProvider(
+        _CachePaths(directory),
+        (await twoVersions()).cached,
+      );
+      final source = FileSourceCloudStorage(
+        uuid: 'cloud',
+        provider: provider,
+        fileInfo: const {'id': 'remote'},
+      );
+      final opened =
+          (await bloc.openFile(source, _credentials).last).kdbxOpenedFile!;
+      return (opened.kdbxFile, provider);
+    }
+
+    Future<void> saveElsewhere(_RevisionCheckingProvider provider) async {
+      final other = await _format.read(provider.bytes, _credentials);
+      final group = other.body.rootGroup;
+      group.addEntry(
+        KdbxEntry.create(other, group)
+          ..setString(_title, PlainValue('other device')),
+      );
+      provider
+        ..bytes = await other.save()
+        ..revision += 1;
+    }
+
+    test('are in the stored file', () async {
+      final (file, source) = await openPlain();
+      expect(await bloc.addSavedEntry(file, fill), isTrue);
+      expect(file.isDirty, isFalse);
+      final saved = await _format.read(source.written!, _credentials);
+      expect(titles(saved), unorderedEquals(['cached', 'new']));
+    });
+
+    test('survive a change made on another device', () async {
+      final (file, provider) = await openCloud();
+      await saveElsewhere(provider);
+      expect(await bloc.addSavedEntry(file, fill), isTrue);
+      expect(provider.savedAgainst, hasLength(2));
+      final saved = await _format.read(provider.bytes, _credentials);
+      final expected = unorderedEquals(['cached', 'other device', 'new']);
+      expect(titles(saved), expected);
+      expect(titles(file), expected);
+    });
+
+    test('see a change made on another device first', () async {
+      final (file, provider) = await openCloud();
+      await saveElsewhere(provider);
+      expect(await bloc.refreshForSavedEntry(file), isTrue);
+      expect(titles(file), unorderedEquals(['cached', 'other device']));
+      expect(file.isDirty, isFalse);
+      // A failed upload does not get in the way of the next try.
+      provider.offline = true;
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      expect(titles(file), unorderedEquals(['cached', 'other device']));
+      expect(await bloc.refreshForSavedEntry(file), isFalse);
+      provider.offline = false;
+      expect(await bloc.refreshForSavedEntry(file), isTrue);
+      expect(await bloc.addSavedEntry(file, fill), isTrue);
+      expect(file.isDirty, isFalse);
+      final saved = await _format.read(provider.bytes, _credentials);
+      expect(titles(saved), unorderedEquals(['cached', 'other device', 'new']));
+    });
+
+    test('do not fail if the vault is refreshed at the same time', () async {
+      for (final changed in [false, true]) {
+        final (first, provider) = await openCloud();
+        final source = bloc.fileForKdbxFile(first).fileSource;
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        if (changed) {
+          await saveElsewhere(provider);
+        }
+        final loads = StreamIterator(bloc.openFile(source, _credentials));
+        expect(await loads.moveNext(), isTrue);
+        final file = loads.current.kdbxOpenedFile!.kdbxFile;
+        final hold = provider.hold = Completer<void>();
+        final refresh = bloc.refreshForSavedEntry(file);
+        await pumpEventQueue();
+        provider.hold = null;
+        while (await loads.moveNext()) {}
+        hold.complete();
+        expect(await refresh, isTrue);
+        expect(
+          titles(file),
+          unorderedEquals(['cached', if (changed) 'other device']),
+        );
+        expect(await bloc.addSavedEntry(file, fill), isTrue);
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+      }
+    });
+
+    test('wait for edits made before, during and after the refresh', () async {
+      final (file, provider) = await openCloud();
+      await saveElsewhere(provider);
+      final refresh = bloc.refreshForSavedEntry(file);
+      final group = file.body.rootGroup;
+      group.addEntry(
+        KdbxEntry.create(file, group)..setString(_title, PlainValue('typed')),
+      );
+      expect(await refresh, isFalse);
+      expect(titles(file), unorderedEquals(['cached', 'typed']));
+      expect(await bloc.refreshForSavedEntry(file), isFalse);
+      expect(provider.savedAgainst, isEmpty);
+    });
+
+    test('do not save a deletion, move or setting of the user', () async {
+      for (final edit in <void Function(KdbxFile file)>[
+        (file) => file.deletePermanently(
+          file.body.rootGroup.getAllEntries().firstWhere(
+            (entry) => entry.getString(_title)?.getText() == 'other device',
+          ),
+        ),
+        (file) => file.deleteEntry(file.body.rootGroup.getAllEntries().first),
+        (file) => file.body.meta.databaseName.set('renamed'),
+      ]) {
+        final (file, provider) = await openCloud();
+        await saveElsewhere(provider);
+        expect(await bloc.refreshForSavedEntry(file), isTrue);
+        edit(file);
+        expect(await bloc.refreshForSavedEntry(file), isFalse);
+        expect(await bloc.addSavedEntry(file, fill), isFalse);
+        expect(provider.savedAgainst, isEmpty);
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+      }
+    });
+
+    test('do not finish a failed change of the password', () async {
+      final (file, provider) = await openCloud();
+      provider.offline = true;
+      await expectLater(
+        bloc.saveFile(
+          file,
+          updateCredentials: Credentials(ProtectedValue.fromString('next')),
+        ),
+        throwsStateError,
+      );
+      provider.offline = false;
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      await _format.read(provider.bytes, _credentials);
+      expect(provider.revision, 1);
+    });
+
+    test('are gone again if they were not uploaded', () async {
+      final (file, provider) = await openCloud();
+      provider.offline = true;
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      expect(titles(file), ['cached']);
+      expect(file.isDirty, isFalse);
+      expect(file.body.deletedObjects, isEmpty);
+      // Nothing is left over that could block the next attempt.
+      provider.offline = false;
+      expect(bloc.canAddAutofillLink(file), isTrue);
+      expect(await bloc.addSavedEntry(file, fill), isTrue);
+      final saved = await _format.read(provider.bytes, _credentials);
+      expect(titles(saved), unorderedEquals(['cached', 'new']));
+    });
+
+    test('never submit another edit or write a read-only file', () async {
+      final (file, source) = await openPlain();
+      final original = source.written;
+      source.readOnly = true;
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      source.readOnly = false;
+      final release = bloc.holdBackgroundRefresh(file);
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      release();
+      file.body.rootGroup.entries.single.setString(_title, PlainValue('typed'));
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      expect(titles(file), ['typed']);
+      expect(source.written, same(original));
+    });
+
+    test('are written one at a time', () async {
+      final (file, _) = await openPlain();
+      final first = bloc.addSavedEntry(file, fill);
+      expect(bloc.canAddSavedEntry(file), isFalse);
+      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      expect(await first, isTrue);
+      expect(bloc.canAddSavedEntry(file), isTrue);
+    });
+
+    test('count as saved if only the statistics fail', () async {
+      bloc.dispose();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        analytics: _FakeAnalytics(throwFromTrackTiming: true),
+      );
+      final (file, _) = await openPlain();
+      expect(await bloc.addSavedEntry(file, fill), isTrue);
+      expect(titles(file), unorderedEquals(['cached', 'new']));
     });
   });
 
@@ -2312,6 +2671,61 @@ void main() {
         await bloc.saveAs(opened, _PlainFileSource());
         expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
       });
+    });
+
+    test('locking tells the macOS extension and keeps its copies', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+      );
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      await bloc.openFile(source, _credentials).first;
+      expect(mirror.locks, 0);
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(mirror.locks, 1);
+      expect(mirror.uuidsWithKey, {source.uuid});
+    });
+
+    test('macOS turning AutoFill on copies what is open, off removes '
+        'every copy', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()
+        ..macAutofill = const MacAutofill(appGroup: 'group.test', container: '')
+        ..canClear = false
+        ..resumeClear.complete();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+      );
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      await bloc.openFile(source, _credentials).first;
+      expect(mirror.synced, ['cached']);
+
+      await bloc.followMacAutofillSwitch(null);
+      expect(mirror.synced, ['cached']);
+      await bloc.followMacAutofillSwitch(true);
+      expect(mirror.synced, ['cached', 'cached']);
+      await bloc.followMacAutofillSwitch(true);
+      expect(mirror.synced, ['cached', 'cached']);
+
+      expect(mirror.clears, 0);
+      await bloc.followMacAutofillSwitch(false);
+      expect(mirror.clears, 1);
+      // The first attempt failed, so it has to be tried again. Then never.
+      mirror.canClear = true;
+      await bloc.followMacAutofillSwitch(false);
+      await bloc.followMacAutofillSwitch(false);
+      expect(mirror.clears, 2);
     });
 
     test('opening a disabled vault revokes a stale mirror', () async {

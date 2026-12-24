@@ -159,7 +159,9 @@ Future<void> startApp(Env env) async {
     isFirstRun: appData.previousFiles.isEmpty,
   );
   runApp(
-    env.featureChromeAutofill ? chrome.attach(deps.kdbxBloc, app) : app,
+    env.featureChromeAutofill
+        ? chrome.attach(deps.kdbxBloc, navigatorKey, app)
+        : app,
   );
 }
 
@@ -321,10 +323,10 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
       }
     }
-    unawaited(_deps.kdbxBloc.retryAutofillRemovals());
+    unawaited(_deps.kdbxBloc.refreshAutofill());
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
-        unawaited(_deps.kdbxBloc.retryAutofillRemovals());
+        unawaited(_deps.kdbxBloc.refreshAutofill());
         unawaited(_deps.analytics.collectAutofillOutcomes());
       },
     );
@@ -508,7 +510,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         theme: _customizeTheme(authPassLightTheme, _appData),
         darkTheme: _customizeTheme(authPassDarkTheme, _appData),
         themeMode: _toThemeMode(_appData?.theme),
-        locale: _parseLocale(_appData?.localeOverride),
+        locale: _appData?.locale,
         //        themeMode: ThemeMode.light,
         builder: (context, child) {
           final mq = MediaQuery.of(context);
@@ -603,18 +605,6 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         //        home: const SelectFileScreen(),
       ),
     );
-  }
-
-  // TODO maybe support more than language code?
-  Locale? _parseLocale(String? localeString) {
-    if (localeString == null) {
-      return null;
-    }
-    final parts = localeString.split(CharConstants.underScore);
-    if (parts.length == 1) {
-      return Locale(parts[0]);
-    }
-    return Locale(parts[0], parts[1]);
   }
 
   ThemeMode? _toThemeMode(AppDataTheme? theme) {

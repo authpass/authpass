@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/autofill/autofill_mirror.dart';
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
@@ -14,6 +15,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
+import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
@@ -34,6 +36,7 @@ import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/file.dart' show File;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
@@ -487,7 +490,15 @@ class KdbxBloc {
   // side of a Save As as the mirror they revoke.
   final _autofillTransitions = Expando<Lock>();
   bool get _hasAutofillMirror =>
-      AuthPassPlatform.isIOS || _autofillMirrorOverride != null;
+      AuthPassPlatform.isIOS ||
+      macAutofill != null ||
+      _autofillMirrorOverride != null;
+
+  /// Set by [refreshAutofill] on a Mac which can use the AutoFill extension.
+  MacAutofill? get macAutofill => autofillMirror.macAutofill;
+
+  /// Whether AuthPass was turned on in System Settings, when last looked at.
+  bool? _macAutofillOn;
 
   /// Only set by tests. [FlutterArgon2] throws while looking up its symbols
   /// outside a real app, which would otherwise make the bloc impossible to
@@ -671,6 +682,42 @@ class KdbxBloc {
       return uuids.length != before;
     });
     delegate?.autofillCopyNotRemoved();
+  }
+
+  /// Called when the app starts and whenever the user returns to it.
+  Future<void> refreshAutofill() async {
+    if (AuthPassPlatform.isMacOS && macAutofill == null) {
+      final mac = await MacAutofill.load();
+      autofillMirror
+        ..macAutofill = mac
+        ..mayPublish = () async =>
+            await autofillIdentities.isEnabled() ?? false;
+      autofillIdentities.macAutofill = mac;
+    }
+    await retryAutofillRemovals();
+    if (macAutofill != null) {
+      await followMacAutofillSwitch(await autofillIdentities.isEnabled());
+    }
+  }
+
+  /// macOS turns AutoFill on and off in System Settings and does not tell us.
+  ///
+  /// Copies the open vaults once it is on, and removes every copy once it is
+  /// off. Null changes nothing: we could not ask.
+  @visibleForTesting
+  Future<void> followMacAutofillSwitch(bool? isOn) async {
+    if (isOn == null || isOn == _macAutofillOn) {
+      return;
+    }
+    if (!isOn) {
+      // Tried again next time if a copy may be left.
+      _macAutofillOn = await autofillMirror.clear() ? false : null;
+      return;
+    }
+    _macAutofillOn = true;
+    for (final file in _openedFiles.value.values.toList()) {
+      await _syncAutofillMirror(file, file.kdbxFileContent.content);
+    }
   }
 
   /// Removes the AutoFill copies which could not be removed when their vault
@@ -938,6 +985,9 @@ class KdbxBloc {
   // separate holds for multiple screens displaying the same database.
   final _pendingForms = Expando<Set<Object>>();
   final _needsReconciliation = Expando<bool>();
+
+  /// How many upgrades of a database failed although storage can have them.
+  final _unconfirmedUpgrades = Expando<int>();
   final _backgroundRevision = Expando<Object>();
 
   /// Release the hold once the editor commits its fields or is disposed.
@@ -1029,12 +1079,32 @@ class KdbxBloc {
       if (_deferDuplicateRepair(opened, remote)) {
         return null;
       }
-      file.merge(remote);
+      mergeStoredFile(file, remote);
     } finally {
       remote.dispose();
     }
     // The merged tree has unsaved work. Only advance the save precondition.
     return _acceptBackgroundChange(source, origin, exact: false);
+  }
+
+  /// Replaces an open database without unsaved changes with [origin]. Returns
+  /// false if [isCurrent] does not hold any more after [origin] was decrypted.
+  Future<bool> _replaceWithOrigin(
+    KdbxOpenedFile opened,
+    FileContent origin,
+    bool Function() isCurrent,
+  ) async {
+    final file = opened.kdbxFile;
+    final refresh = await file.prepareRefresh(origin.content);
+    if (!isCurrent() || refresh.apply() == null) {
+      return false;
+    }
+    if (_hasAutofillMirror) {
+      _autofillKeys[origin.content] = file.transformedKeyCredentials;
+      _forgetAutofillKey(opened.kdbxFileContent);
+    }
+    await _acceptBackgroundChange(opened.fileSource, origin, exact: true);
+    return true;
   }
 
   Future<KdbxOpenedFile> _acceptBackgroundChange(
@@ -1053,11 +1123,24 @@ class KdbxBloc {
     if (exact && _hasAutofillMirror) {
       await _syncAutofillMirror(updated, origin.content);
     }
+    await _updateRecentName(current, updated);
+    return updated;
+  }
+
+  /// Takes over the name of a database which was renamed elsewhere.
+  Future<void> _updateRecentName(
+    KdbxOpenedFile current,
+    KdbxOpenedFile updated,
+  ) async {
+    final source = updated.fileSource;
     if (updated.openedFile.name != current.openedFile.name) {
       // Only carry the name into Recents. A setting could have changed since
       // the cached version was opened, or the file could have been renamed.
       await appDataBloc.update<void>((builder, data) {
-        if (_isCurrentLoad(source, updated)) {
+        final opened = _openedFiles.value[source];
+        if (opened != null &&
+            identical(opened.kdbxFile, updated.kdbxFile) &&
+            opened.openedFile.name == updated.openedFile.name) {
           builder.previousFiles.map(
             (recent) =>
                 recent.uuid == source.uuid &&
@@ -1068,7 +1151,6 @@ class KdbxBloc {
         }
       });
     }
-    return updated;
   }
 
   /// Databases a save has been started on since they were opened.
@@ -1475,7 +1557,7 @@ class KdbxBloc {
       } else {
         repaired.addAll(file.mergeDuplicateUuidEntries());
         if (remoteRepairs.isEmpty) {
-          file.merge(remote);
+          mergeStoredFile(file, remote);
         } else {
           _mergeRepairedOrigin(file, remote);
         }
@@ -1516,7 +1598,7 @@ class KdbxBloc {
       if (size != null && size >= 0) {
         meta.historyMaxSize.set(-1);
       }
-      file.merge(remote);
+      mergeStoredFile(file, remote);
     } finally {
       if (items != null && items >= 0) {
         meta.historyMaxItems.set(items);
@@ -1524,6 +1606,225 @@ class KdbxBloc {
       if (size != null && size >= 0) {
         meta.historyMaxSize.set(size);
       }
+    }
+  }
+
+  /// Throws a [Kdbx4UpgradeException] if [file] cannot be upgraded right now.
+  void checkKdbx4Upgrade(KdbxFile file) => _checkKdbx4Upgrade(file);
+
+  /// [ownSaves] is the number of active saves which belong to the upgrade.
+  KdbxOpenedFile _checkKdbx4Upgrade(KdbxFile file, {int ownSaves = 0}) {
+    final opened = _openedFileFor(file);
+    if (opened == null) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+    }
+    if (file.header.version >= KdbxVersion.V4) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.alreadyUpgraded);
+    }
+    if (!opened.fileSource.supportsWrite) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.readOnly);
+    }
+    if (file.saveLock.locked || (_activeSaves[file] ?? 0) > ownSaves) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+    }
+    if (file.isDirty || _pendingForms[file]?.isNotEmpty == true) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.unsavedChanges);
+    }
+    if (file.findDuplicateUuidObjects().isNotEmpty) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.duplicateEntries);
+    }
+    return opened;
+  }
+
+  /// Loads the current file from where it is stored, so that a copy can be
+  /// made of exactly that file before [upgradeToKdbx4].
+  ///
+  /// A newer version in storage replaces the open one. There are no unsaved
+  /// changes which could get lost.
+  Future<Kdbx4UpgradePlan> prepareKdbx4Upgrade(KdbxFile file) async {
+    final opened = _checkKdbx4Upgrade(file);
+    KdbxOpenedFile checkCurrent() {
+      final current = _checkKdbx4Upgrade(file);
+      if (current.fileSource != opened.fileSource ||
+          !identical(current._acceptedOrigin, opened._acceptedOrigin)) {
+        throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+      }
+      return current;
+    }
+
+    final origin = await _loadForKdbx4Upgrade(opened.fileSource);
+    if (!ByteUtils.eq(origin.content, opened._acceptedOrigin.content)) {
+      // If it cannot replace the open one, the next save has to merge it.
+      _needsReconciliation[opened._acceptedOrigin] = true;
+    }
+    final current = checkCurrent();
+    if (ByteUtils.eq(origin.content, current._acceptedOrigin.content) &&
+        ByteUtils.eq(origin.content, current.kdbxFileContent.content)) {
+      // The same bytes can have a new revision.
+      _recordAcceptedContent(current, origin, replacesVaultBytes: false);
+      return Kdbx4UpgradePlan(file: file, original: origin);
+    }
+    final bool replaced;
+    try {
+      replaced = await _replaceWithOrigin(current, origin, () {
+        checkCurrent();
+        return true;
+      });
+    } on Kdbx4UpgradeException {
+      rethrow;
+    } catch (error, stackTrace) {
+      // The message can contain a part of the decrypted file.
+      _logger.severe(
+        'Unable to open the current file. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.unavailable);
+    }
+    if (!replaced) {
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+    }
+    // Another device can have upgraded it.
+    _checkKdbx4Upgrade(file);
+    return Kdbx4UpgradePlan(file: file, original: origin);
+  }
+
+  Future<FileContent> _loadForKdbx4Upgrade(FileSource source) async {
+    try {
+      final origin = await source.content(updateCache: false).last;
+      if (origin.source == FileContentSource.origin) {
+        return origin;
+      }
+    } catch (error, stackTrace) {
+      _logger.warning('Unable to load the current file.', error, stackTrace);
+    }
+    throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.unavailable);
+  }
+
+  /// Converts a second instance of the database, compares it with the original
+  /// and only then saves it. Returns the number of entries it contains.
+  ///
+  /// Throws a [Kdbx4UpgradeException] if it was not saved. The open database
+  /// is not touched before storage has acknowledged the new file, so it is
+  /// then still the old one.
+  Future<int> upgradeToKdbx4(Kdbx4UpgradePlan plan) async {
+    _checkKdbx4Upgrade(plan.file);
+    return _markedSave(plan.file, () => _upgradeToKdbx4(plan));
+  }
+
+  Future<int> _upgradeToKdbx4(Kdbx4UpgradePlan plan) async {
+    final file = plan.file;
+    KdbxOpenedFile checkCurrent() {
+      final opened = _checkKdbx4Upgrade(file, ownSaves: 1);
+      if (!identical(opened._acceptedOrigin, plan.original)) {
+        throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+      }
+      return opened;
+    }
+
+    final source = checkCurrent().fileSource;
+    // Saving the copy can take a while, and not every storage notices by
+    // itself that it is about to overwrite a newer file.
+    final origin = await _loadForKdbx4Upgrade(source);
+    if (!ByteUtils.eq(origin.content, plan.originalBytes)) {
+      _needsReconciliation[plan.original] = true;
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+    }
+    checkCurrent();
+    final converted = await convertToKdbx4(
+      kdbxFormat,
+      plan.originalBytes,
+      file.credentials,
+    );
+    checkCurrent();
+    // Decrypt what will replace the open database now, because nothing may
+    // fail any more once the file is written.
+    final KdbxRefresh refresh;
+    try {
+      refresh = await file.prepareRefresh(converted.bytes);
+    } catch (error, stackTrace) {
+      checkCurrent();
+      _logger.severe(
+        'Unable to open the upgraded file. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+      throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.checkFailed);
+    }
+    checkCurrent();
+
+    final elapsed = Stopwatch()..start();
+    final saved = await file.saveLock.synchronized(() async {
+      final FileContent saved;
+      try {
+        saved = await source.contentWrite(
+          converted.bytes,
+          metadata: origin.metadata,
+          useCachedMetadata: false,
+        );
+      } on StorageConflictException {
+        throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.changed);
+      } catch (_) {
+        // The file source has logged the error. Storage can have the upgraded
+        // file anyway, so the next save has to look at it first.
+        _needsReconciliation[plan.original] = true;
+        _unconfirmedUpgrades[file] = (_unconfirmedUpgrades[file] ?? 0) + 1;
+        throw const Kdbx4UpgradeException(Kdbx4UpgradeFailure.notSaved);
+      }
+      // A save can be waiting for this lock, with an edit made during the
+      // write. It must not turn the stored file into KDBX 3 again.
+      continueAsKdbx4(file);
+      final current = _openedFileFor(file);
+      if (current != null) {
+        _recordAcceptedContent(current, saved);
+      }
+      return saved;
+    });
+    elapsed.stop();
+
+    // It can have been closed or locked during the write.
+    if (_openedFileFor(file) != null) {
+      await _openUpgradedFile(file, refresh, source, saved);
+    }
+    analytics.events.trackSave();
+    analytics.trackTiming('saveFile', elapsed.elapsedMilliseconds);
+    return converted.entryCount;
+  }
+
+  /// Replaces the open database after its upgraded file [saved] was written.
+  Future<void> _openUpgradedFile(
+    KdbxFile file,
+    KdbxRefresh refresh,
+    FileSource source,
+    FileContent saved,
+  ) async {
+    var replaced = false;
+    try {
+      replaced = refresh.apply() != null;
+    } catch (error, stackTrace) {
+      _logger.severe(
+        'Unable to show the upgraded file. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+    }
+    if (!replaced) {
+      // Edited during the write. The next save adds the edit to the new file,
+      // see [continueAsKdbx4].
+      return;
+    }
+    if (_hasAutofillMirror) {
+      _autofillKeys[saved.content] = file.transformedKeyCredentials;
+    }
+    try {
+      await _acceptBackgroundChange(source, saved, exact: true);
+    } catch (error, stackTrace) {
+      // The file is upgraded and saved. This must not look like a failure.
+      _logger.severe(
+        'Unable to update the app after the upgrade. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
     }
   }
 
@@ -1579,6 +1880,10 @@ class KdbxBloc {
       _logger.warning('Unable to update the autofill mirror.', e, stackTrace);
     }
     await wanted;
+    if (!mirrored && macAutofill != null && _macAutofillOn != true) {
+      // Not turned on, which is no failure.
+      return;
+    }
     analytics.events.trackAutofillMirror(success: mirrored);
   }
 
@@ -1939,6 +2244,9 @@ class KdbxBloc {
       }
       analytics.events.trackCloseAllFiles(count: files.length);
     } else {
+      // The macOS extension must ask for Touch ID again. See above for why the
+      // copies stay.
+      await autofillMirror.markLocked();
       analytics.events.trackLockAllFiles(count: files.length);
     }
   }
@@ -2131,19 +2439,22 @@ class KdbxBloc {
   static const _customDataSaveCount = 'codeux.design.authpass.save';
 
   /// Wrapper around [file.save()], which adds a bit of meta data
-  /// before storing it.
+  /// before storing it, unless [stampSettings] is false.
   Future<T> _saveFileToBytes<T>(
     KdbxFile file,
-    FileSaveCallback<T> saveBytes,
-  ) async {
-    final generator = file.body.meta.generator.get();
-    if (generator == null || generator.isEmpty) {
-      file.body.meta.generator.set(nonNls('AuthPass (save)'));
+    FileSaveCallback<T> saveBytes, {
+    bool stampSettings = true,
+  }) async {
+    if (stampSettings) {
+      final generator = file.body.meta.generator.get();
+      if (generator == null || generator.isEmpty) {
+        file.body.meta.generator.set(nonNls('AuthPass (save)'));
+      }
+      final String saveCounter =
+          file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
+      final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
+      file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
     }
-    final String saveCounter =
-        file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
-    final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
-    file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
     return await file.saveTo((bytes) async {
       if (_hasAutofillMirror) {
         _autofillKeys[bytes] = file.transformedKeyCredentials;
@@ -2173,42 +2484,276 @@ class KdbxBloc {
 
   @NonNls
   Future<bool> addAutofillLink(KdbxEntry entry, String link) async {
-    final file = entry.file;
-    if (!canAddAutofillLink(file) ||
-        !link.startsWith('androidapp://') ||
-        entry.isRemovedByMerge ||
-        entry.isInRecycleBin() ||
-        entry.autofillUrls.contains(link)) {
+    if (!link.startsWith('androidapp://') || !_canLink(entry, link)) {
       return false;
     }
-    var index = 1;
-    var key = KdbxKey('KP2A_URL');
-    while (entry.getString(key) != null) {
-      key = KdbxKey('KP2A_URL_${index++}');
+    return _addAutofillUrl(entry, link);
+  }
+
+  /// Adds the website a person confirmed for [entry] in Chrome. It becomes
+  /// the main URL if there is none yet, and never replaces one.
+  @NonNls
+  Future<bool> addAutofillWebsite(KdbxEntry entry, String origin) async {
+    if (!origin.startsWith('https://') || !_canLink(entry, origin)) {
+      return false;
     }
-    final value = PlainValue(link);
-    entry.setString(key, value);
+    return _addAutofillUrl(
+      entry,
+      origin,
+      asMain: entry.getString(KdbxKeyCommon.URL)?.getText()?.isEmpty ?? true,
+    );
+  }
+
+  bool _canLink(KdbxEntry entry, String url) =>
+      canAddAutofillLink(entry.file) &&
+      !entry.isRemovedByMerge &&
+      !entry.isInRecycleBin() &&
+      !entry.autofillUrls.contains(url);
+
+  /// Creates and saves a login for [origin]. Returns null, and leaves no
+  /// entry behind, if storage did not accept it.
+  @NonNls
+  Future<KdbxEntry?> createAutofillLogin(
+    KdbxFile file, {
+    required String origin,
+    required String username,
+    required String password,
+  }) async {
+    if (!canAddAutofillLink(file)) {
+      return null;
+    }
+    final entry = createEntry(file: file);
+    final created = _newEntries.remove(entry)!;
+    entry
+      ..setString(KdbxKeyCommon.TITLE, PlainValue(Uri.parse(origin).host))
+      ..setString(KdbxKeyCommon.URL, PlainValue(origin))
+      ..setString(KdbxKeyCommon.USER_NAME, PlainValue(username))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString(password));
+    if (await _saveAutofill(file)) {
+      return entry;
+    }
+    final parent = created.parent;
+    final parentUntouched = _groupData(parent) == created.parentData;
+    file.deletePermanently(entry);
+    file.markClean([
+      entry,
+      if (parentUntouched) ...[parent],
+    ]);
+    return null;
+  }
+
+  /// Whether storage has the current state of [file]. Never merges.
+  Future<bool> _saveAutofill(KdbxFile file) async {
     var written = false;
     try {
+      // A failed save would leave a stamp behind as an unsaved change of the
+      // settings, which nothing can take back.
       await _markedSave(
         file,
-        () =>
-            _saveFile(file, allowMerge: false, onWritten: () => written = true),
+        () => _saveFile(
+          file,
+          allowMerge: false,
+          stampSettings: false,
+          onWritten: () => written = true,
+        ),
       );
       return true;
     } catch (_) {
       // Analytics or mirror updates can fail after storage acknowledged
       // the write. Rolling it back in memory would undo it on the next save.
-      if (written) {
-        return true;
-      }
-      // Do not leave a failed link active, or undo a subsequent user edit.
-      if (identical(entry.getString(key), value)) {
-        entry.removeString(key);
-      }
-      return false;
+      return written;
     }
   }
+
+  /// Like [canAddAutofillLink], but a waiting download does not matter. The
+  /// save merges it first, and nobody is editing here. Neither does the save
+  /// counter, which a failed save leaves changed. Any other unsaved setting
+  /// does, above all a master password whose change could not be saved.
+  bool canAddSavedEntry(KdbxFile file) {
+    final opened = _openedFileFor(file);
+    return opened != null &&
+        opened.fileSource.supportsWrite &&
+        opened.openedFile.autofillEnabledOrDefault &&
+        file.duplicateUuidsOnOpen.isEmpty &&
+        _pendingForms[file]?.isNotEmpty != true &&
+        !file.hasChangesToSave &&
+        !file.saveLock.locked &&
+        (_activeSaves[file] ?? 0) == 0;
+  }
+
+  /// Loads the current file from where it lives, so that a decision about a new
+  /// entry is not made on an old copy. Returns whether [addSavedEntry] can
+  /// follow. False without a connection to a cloud file.
+  ///
+  /// This replaces the open copy instead of merging, because a merge leaves
+  /// unsaved changes which look like edits of the user.
+  Future<bool> refreshForSavedEntry(KdbxFile file) async {
+    // The refresh after opening a cached file can finish first. What was
+    // downloaded here may then be older, so start again.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final accepted = _openedFileFor(file)?._acceptedOrigin;
+      if (await _refreshForSavedEntry(file)) {
+        return true;
+      }
+      if (identical(_openedFileFor(file)?._acceptedOrigin, accepted)) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  Future<bool> _refreshForSavedEntry(KdbxFile file) async {
+    final opened = _openedFileFor(file);
+    if (opened == null || !canAddSavedEntry(file)) {
+      return false;
+    }
+    final source = opened.fileSource;
+    final accepted = opened._acceptedOrigin;
+    bool isCurrent() {
+      final current = _openedFileFor(file);
+      return current != null &&
+          current.fileSource == source &&
+          identical(current._acceptedOrigin, accepted) &&
+          canAddSavedEntry(file);
+    }
+
+    try {
+      final origin = await source.content(updateCache: false).last;
+      if (origin.source != FileContentSource.origin || !isCurrent()) {
+        return false;
+      }
+      if (ByteUtils.eq(origin.content, accepted.content)) {
+        return true;
+      }
+      // Without an ETag, only this makes the next save merge the new file.
+      _needsReconciliation[accepted] = true;
+      if (file.isDirty) {
+        // The counter of a failed save. The next save merges.
+        return true;
+      }
+      if (!await _replaceWithOrigin(opened, origin, isCurrent)) {
+        return false;
+      }
+    } catch (_) {
+      // The file source has logged a failed download.
+      return false;
+    }
+    return canAddSavedEntry(file);
+  }
+
+  /// Adds an entry to the root group and saves it where the file lives.
+  /// [fill] must set its fields synchronously.
+  ///
+  /// Returns true only once storage has acknowledged the entry. Otherwise the
+  /// entry is removed again and leaves nothing to save behind.
+  Future<bool> addSavedEntry(
+    KdbxFile file,
+    void Function(KdbxEntry entry) fill,
+  ) async {
+    if (!canAddSavedEntry(file)) {
+      return false;
+    }
+    final group = file.body.rootGroup;
+    final entry = KdbxEntry.create(file, group);
+    fill(entry);
+    group.addEntry(entry);
+    final groupData = _groupData(group);
+    var written = false;
+    try {
+      // As in [_saveAutofill], a failed save must not leave a stamp behind.
+      await _markedSave(
+        file,
+        () => _saveFile(
+          file,
+          stampSettings: false,
+          onWritten: () => written = true,
+        ),
+      );
+    } catch (_) {
+      // Analytics or mirror updates can fail after storage acknowledged the
+      // write. The file source has logged any other error.
+    }
+    if (written && !entry.isRemovedByMerge) {
+      return true;
+    }
+    if (_openedFileFor(file) != null && !entry.isRemovedByMerge) {
+      final untouched = _groupData(group) == groupData;
+      file.deletePermanently(entry);
+      file.markClean([
+        entry,
+        if (untouched) ...[group],
+      ]);
+    }
+    return false;
+  }
+
+  @NonNls
+  Future<bool> _addAutofillUrl(
+    KdbxEntry entry,
+    String url, {
+    bool asMain = false,
+  }) async {
+    var index = 1;
+    var key = KdbxKey('KP2A_URL');
+    if (asMain) {
+      key = KdbxKeyCommon.URL;
+    } else {
+      while (entry.getString(key) != null) {
+        key = KdbxKey('KP2A_URL_${index++}');
+      }
+    }
+    final value = PlainValue(url);
+    final before = _entryData(entry);
+    final previous = entry.getString(key);
+    final history = entry.history.toList();
+    final modified = entry.times.lastModificationTime.get();
+    entry.setString(key, value);
+    if (await _saveAutofill(entry.file)) {
+      return true;
+    }
+    // Do not leave a failed link active, or undo a subsequent user edit.
+    if (identical(entry.getString(key), value)) {
+      entry.setString(key, previous);
+    }
+    if (entry.file.dirtyObjects.contains(entry) &&
+        !entry.isRemovedByMerge &&
+        listEquals(_entryData(entry), before)) {
+      // Nothing else changed, so there is nothing to save either. With its
+      // new time the entry would win a merge against a real edit made on
+      // another device.
+      entry.history
+        ..clear()
+        ..addAll(history);
+      entry.times.lastModificationTime.set(modified);
+      entry.file.markClean([entry]);
+    }
+    return false;
+  }
+
+  @NonNls
+  static const _entryStructureNodes = {'String', 'Binary', 'Times', 'History'};
+
+  /// What a person can edit about [entry], and where it is. Leaves out the
+  /// times and history that every change updates by itself.
+  static List<Object?> _entryData(KdbxEntry entry) => [
+    entry.parent,
+    for (final field in entry.stringEntries) ...[
+      (field.key, field.value),
+    ],
+    for (final binary in entry.binaryEntries) ...[
+      (binary.key, binary.value),
+    ],
+    for (final custom in entry.customData.entries) ...[
+      (custom.key, custom.value),
+    ],
+    entry.times.expires.get(),
+    entry.times.expiryTime.get(),
+    for (final node in entry.node.childElements) ...[
+      if (!_entryStructureNodes.contains(node.name.local)) ...[
+        node.toXmlString(),
+      ],
+    ],
+  ];
 
   Future<FileContent> saveFile(
     KdbxFile file, {
@@ -2228,6 +2773,7 @@ class KdbxBloc {
     FileSource? toFileSource,
     Credentials? updateCredentials,
     bool allowMerge = true,
+    bool stampSettings = true,
     VoidCallback? onWritten,
   }) async {
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
@@ -2269,6 +2815,13 @@ class KdbxBloc {
           (opened != null && opened.fileSource == fileSource
               ? opened._acceptedOrigin
               : acceptedAtStart);
+      if (mergedOrigin == null &&
+          previous != null &&
+          _needsReconciliation[previous] == true) {
+        // Found out while this save waited for its turn. Not every storage
+        // would notice.
+        throw StorageConflictException('Origin has changed'); // NON-NLS
+      }
       final saved = await fileSource.contentWrite(
         bytes,
         metadata: previous?.metadata,
@@ -2293,6 +2846,7 @@ class KdbxBloc {
       final ret = await _saveFileToBytes(
         file,
         (bytes) => write(bytes, mergedOrigin: origin),
+        stampSettings: stampSettings,
       );
       elapsed.stop();
       await _syncAutofillMirrorAfterSave(file, ret.content);
@@ -2344,7 +2898,7 @@ class KdbxBloc {
           _deferDuplicateRepair(openedAtStart!, remoteFile)) {
         throw StorageConflictException('Duplicate entries'); // NON-NLS
       }
-      mergeResult = file.merge(remoteFile);
+      mergeResult = mergeStoredFile(file, remoteFile);
       _invalidateEditors(file);
     } finally {
       remoteFile.dispose();
@@ -2582,6 +3136,7 @@ class KdbxBloc {
     _markSaveAttempted(file.kdbxFile);
     final startingContent =
         _openedFileFor(file.kdbxFile)?._acceptedOrigin ?? file._acceptedOrigin;
+    final unconfirmedUpgrades = _unconfirmedUpgrades[file.kdbxFile];
     yield ReloadStatus.downloading;
     final reloadedContent = await file.fileSource.content().last;
     assert(reloadedContent.source == FileContentSource.origin);
@@ -2590,15 +3145,21 @@ class KdbxBloc {
       remoteFile = null;
     } else {
       yield ReloadStatus.decrypting;
-      final readArgs = KdbxReadArgs(
-        reloadedContent.content,
-        file.kdbxFile.credentials,
+      remoteFile = await _replaceWithUpgraded(
+        file,
+        startingContent,
+        reloadedContent,
       );
-      remoteFile = (await readKdbxFile(kdbxFormat, readArgs)).file!;
+      if (remoteFile == null) {
+        yield ReloadStatus.merged;
+        return;
+      }
     }
 
     // Keep the merge and its revision together with respect to saveTo. A
     // save or another reload may have moved the base while this was reading.
+    KdbxOpenedFile? previous;
+    KdbxOpenedFile? updated;
     final status = await file.kdbxFile.saveLock.synchronized(() {
       final current = _openedFileFor(file.kdbxFile);
       if (current == null ||
@@ -2614,19 +3175,86 @@ class KdbxBloc {
         if (_deferDuplicateRepair(current, remoteFile)) {
           return ReloadStatus.error;
         }
-        file.kdbxFile.merge(remoteFile);
+        final wasKdbx3 = file.kdbxFile.header.version < KdbxVersion.V4;
+        mergeStoredFile(file.kdbxFile, remoteFile);
+        if (wasKdbx3 && file.kdbxFile.header.version >= KdbxVersion.V4) {
+          // Only this copy has everything, and AutoFill needs a save. The merge
+          // can leave nothing unsaved, or only custom data, which is not enough
+          // to offer a save. See [KdbxFileUnsavedChanges.hasChangesToSave].
+          file.kdbxFile.body.meta.modify(() {});
+        }
         _invalidateEditors(file.kdbxFile);
       }
-      _recordAcceptedContent(
+      previous = current;
+      updated = _recordAcceptedContent(
         current,
         reloadedContent,
         replacesVaultBytes: false,
+        databaseName: remoteFile == null
+            ? null
+            : file.kdbxFile.body.meta.databaseName.get(),
       );
+      if (_unconfirmedUpgrades[file.kdbxFile] != unconfirmedUpgrades) {
+        // This was downloaded before the upgrade could reach storage.
+        _needsReconciliation[reloadedContent] = true;
+      }
       return remoteFile == null
           ? ReloadStatus.didNotChange
           : ReloadStatus.merged;
     });
+    if ((previous, updated) case (final before?, final after?)) {
+      await _updateRecentName(before, after);
+    }
     yield status;
+  }
+
+  /// Replaces a KDBX 3 database with [origin] if another device upgraded it,
+  /// and the open one has nothing which is missing there. Otherwise returns
+  /// the decrypted [origin], which has to be merged.
+  ///
+  /// AutoFill only gets a copy of bytes which were read or written as a whole.
+  /// So after a merge it would have to wait for a save.
+  Future<KdbxFile?> _replaceWithUpgraded(
+    KdbxOpenedFile file,
+    FileContent accepted,
+    FileContent origin,
+  ) async {
+    final kdbxFile = file.kdbxFile;
+    Future<KdbxFile> read() async => (await readKdbxFile(
+      kdbxFormat,
+      KdbxReadArgs(origin.content, kdbxFile.credentials),
+    )).file!;
+
+    final stored = await read();
+    bool isCurrent() {
+      final current = _openedFileFor(kdbxFile);
+      return current != null &&
+          current.fileSource == file.fileSource &&
+          identical(current._acceptedOrigin, accepted) &&
+          _pendingForms[kdbxFile]?.isNotEmpty != true &&
+          !kdbxFile.isDirty &&
+          !kdbxFile.saveLock.locked;
+    }
+
+    if (kdbxFile.header.version >= KdbxVersion.V4 ||
+        stored.header.version < KdbxVersion.V4 ||
+        !isCurrent() ||
+        stored.duplicateUuidsOnOpen.isNotEmpty ||
+        kdbxFile.findDuplicateUuidObjects().isNotEmpty) {
+      return stored;
+    }
+    // If this fails, the next save must not overwrite what is stored now.
+    _needsReconciliation[accepted] = true;
+    if (!hasChangesMissingIn(stored, kdbxFile) &&
+        await _replaceWithOrigin(
+          _openedFileFor(kdbxFile)!,
+          origin,
+          isCurrent,
+        )) {
+      return null;
+    }
+    // The comparison changed the first one.
+    return read();
   }
 
   Future<AttachmentProvider> attachmentProviderForFileSource(
@@ -2671,6 +3299,12 @@ class KdbxBloc {
     }
     return ByteUtils.eq(binary.value.sublist(0, cloudId.length), cloudId);
   }
+}
+
+extension KdbxFileUnsavedChanges on KdbxFile {
+  /// Whether to offer the user to save the file. Custom data does not count,
+  /// because a failed save leaves the save counter in there changed.
+  bool get hasChangesToSave => dirtyObjects.isNotEmpty || body.meta.isDirty;
 }
 
 abstract class AttachmentProvider {

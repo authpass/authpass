@@ -5,8 +5,7 @@ body {
 }
 header, .actions, .label { display: flex; align-items: center }
 header { padding: 34px 0 28px; gap: 9px; font-size: 23px; font-weight: 720; letter-spacing: -.8px }
-header span, kbd { padding: 2px 8px; border-radius: 6px; background: #e6e8fa; color: #4a5097 }
-header span { font-size: 13px; font-weight: 600; letter-spacing: 0 }
+kbd { padding: 2px 8px; border-radius: 6px; background: #e6e8fa; color: #4a5097 }
 small { margin-left: auto; font-size: 14px; font-weight: 500; letter-spacing: 0; color: #616684 }
 main { background: white; border: 1px solid #dfe2f0; border-radius: 24px; overflow: hidden;
   box-shadow: 0 12px 40px #33387d0a }
@@ -20,6 +19,7 @@ h1, h2 { margin: 10px 0; line-height: 1.15; letter-spacing: -.04em }
 h1 { font-size: clamp(30px, 3.2vw, 40px) }
 h2 { font-size: 24px; margin-top: 0 }
 p { color: #515875; margin: 0 }
+#pin { font-size: 15px; color: #616684 }
 output:not(:empty) { display: block; font: bold 28px/1.7 ui-monospace, monospace; letter-spacing: .14em; overflow-wrap: anywhere }
 .actions { flex-wrap: wrap; gap: 10px; margin-top: 26px }
 button, a {
@@ -30,8 +30,8 @@ a span { margin-left: 8px }
 button:hover, a:hover { background: #393f94 }
 button:disabled { opacity: .65; cursor: wait }
 :focus-visible { outline: 3px solid #252b85; outline-offset: 3px }
-.actions:has(:is(#pair, a):not([hidden])) #retry { background: transparent; color: #444c99 }
-#retry:hover { text-decoration: underline }
+.actions:has(:is(#pair, a):not([hidden])) #retry, #later { background: transparent; color: #444c99 }
+:is(#retry, #later):hover { text-decoration: underline }
 ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; list-style: none; padding: 0; margin: 30px 0 0 }
 ol li { color: #515875; font-size: 15px; counter-increment: step }
 ol li::before { content: counter(step); float: left; text-align: center; width: 24px; line-height: 24px;
@@ -40,7 +40,16 @@ li b { display: block; font-size: 16px; color: #202441; margin-bottom: 8px }
 kbd { font: 600 14px system-ui; white-space: nowrap }
 .sites { border-top: 1px solid #dfe2f0 }
 .sites p { max-width: 76ch }
-#add-site { margin: 20px 0 12px }
+.switch { display: flex; align-items: center; gap: 12px; width: fit-content; margin: 20px 0 8px;
+  font-weight: 600; cursor: pointer }
+.switch input { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; padding: 3px;
+  border-radius: 13px; background: #7a80a0; cursor: pointer }
+.switch input::before { content: ''; display: block; width: 20px; height: 20px; border-radius: 50%; background: white }
+.switch input:checked { background: #4d55b6 }
+.switch input:checked::before { margin-left: 18px }
+#single-sites { margin-top: 20px }
+#single-sites + p { margin-top: 16px }
+#add-site { margin: 14px 0 12px }
 #add-site label { font-size: 14px; font-weight: 600 }
 #add-site .actions { margin-top: 5px }
 #site { padding: 11px 14px; font: inherit; color: inherit; min-width: 0; width: min(100%, 360px);
@@ -56,6 +65,7 @@ details { padding: 6px 12px; display: inline-block; vertical-align: top }
 details[open] { display: block }
 summary { cursor: pointer; font-weight: 600; width: fit-content }
 details p { margin: 12px 0; overflow-wrap: anywhere }
+details a, details a:hover { font: inherit; padding: 0; background: none; color: #4d55b6; text-decoration: underline }
 .art {
   position: relative; justify-self: center; width: 300px; height: 254px;
   background: radial-gradient(#b3b8f5 1px, transparent 1.4px) center / 15px 15px;

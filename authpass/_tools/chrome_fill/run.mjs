@@ -5,7 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { withChrome } from '../s11/chrome.mjs';
-import { check } from './check.mjs';
+import { check, until } from './check.mjs';
 import { checkDirectLaunch } from './check_bridge.mjs';
 import { visitSample, withSample } from './sample.mjs';
 import { extensionId, storeId } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
@@ -139,11 +139,22 @@ async function automate(origin, args) {
 
 async function checkBrowser(root, origin, args, stage) {
   await withChrome(chrome, root, async (_, product, api) => {
+    // Find the blank tab first. A new extension opens its page in there.
+    const target = await until('first tab', async () =>
+      (await api.send('Target.getTargets')).targetInfos.find(t =>
+        t.type === 'page' && t.url === 'about:blank'));
     // Keep the extension ID, profile and native registration across updates.
     const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
     assert.equal(loaded.id, id, 'Unexpected demo extension');
-    const targets = (await api.send('Target.getTargets')).targetInfos;
-    const target = targets.find(t => t.type === 'page' && t.url === 'about:blank');
+    // Chrome reports an installation each time, which opens the setup page.
+    // Opening later, it would cover the login page and end a request. Version
+    // 0.4.0 has no such page, and Chrome reports nothing when it is replaced.
+    const silent = upgrade && (stage === 'pair' || stage === 'browser-only');
+    if (!silent) {
+      await until('setup page after installation', async () =>
+        (await api.send('Target.getTargets')).targetInfos.some(t =>
+          t.targetId === target.targetId && t.url === 'chrome-extension://' + id + '/pair.html'));
+    }
     const page = await api.attach(target.targetId);
     await page('Page.bringToFront');
     console.log(product + ' connected');

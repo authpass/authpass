@@ -48,7 +48,7 @@ export async function checkPairing(site, page, worker, driver, screen, until, pe
   await until('setup page', () => site('typeof compare === "function" && !button.disabled'));
   await site('button.click(); true');
   await until('denied unsolicited pairing', () =>
-    site('!button.disabled && message.textContent.startsWith("Pairing did not")'));
+    site('!button.disabled && /^(Pairing did not|AuthPass wasn)/.test(message.textContent)'));
 
   async function start() {
     driver.write('start\nwait-for-chrome\n');
@@ -56,13 +56,22 @@ export async function checkPairing(site, page, worker, driver, screen, until, pe
     await site('button.click(); true');
     // Compare the rendered codes via the private test pipe, never the log.
     const code = await until('extension comparison', () => site('code.textContent'));
-    assert(/^[0-9A-F]{8}$/.test(code), 'Unexpected comparison format');
-    driver.write('compare ' + code + '\n');
+    // Version 0.4.0, used for the upgrade test, does not group the code.
+    assert(/^[0-9A-F]{4} ?[0-9A-F]{4}$/.test(code), 'Unexpected comparison format');
+    driver.write('compare ' + code.replace(' ', '') + '\n');
     await until('matching codes', () => screen() === 'matched');
   }
   async function approve(databases) {
     driver.write(databases + '\napprove\n');
-    await until('encrypted pairing acknowledgement', () => site('!link.hidden'));
+    // Version 0.4.0, used for the upgrade test, does not ask about login fields.
+    if (await site('typeof later === "undefined"')) {
+      await until('encrypted pairing acknowledgement', () => site('!link.hidden'));
+    } else {
+      await until('question after pairing', () => site('!later.hidden && !everywhere.hidden && link.hidden'));
+      await site('later.click(); true');
+      assert(await site('later.hidden && everywhere.hidden && !link.hidden && !retry.hidden'));
+      assert(await worker('fieldMatches().then(sites => !sites.includes(ALL_SITES))'), 'Declining granted access');
+    }
     assert.equal(screen(), 'presence', 'Missing pairing authentication');
     assert(await worker('profileStore().then(p => !p.signing.extractable && !p.replies.extractable)'));
   }

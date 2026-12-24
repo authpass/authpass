@@ -26,6 +26,8 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Test selection rules
         run: python3 .github/ci/test_suites.py
+      - name: Test the retry of the iOS tests
+        run: python3 .github/ci/test_ios_integration_test.py
       - name: Select jobs for this diff
         id: select
         env:

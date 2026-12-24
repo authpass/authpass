@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/browser/frame.dart';
+import 'package:authpass/browser/main.dart' show DemoConnection, handle;
 import 'package:authpass/browser/pairing.dart';
 import 'package:authpass/browser/presence.dart';
+import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +33,7 @@ void main() {
   late Directory directory;
   File resource(Database db) => File(p.join(directory.path, db.filename));
   Map<Object?, Object?>? stored;
+  final windows = <String>[];
   late Future<bool> Function() authenticate;
   var writable = true;
   var resetRequired = false;
@@ -61,6 +65,11 @@ void main() {
           return authenticate();
         case 'cancelAuthentication':
           return null;
+        case 'requested' || 'activate' || 'dismiss':
+          windows.add(call.method);
+          return null;
+        case 'seal':
+          return (call.arguments as Map<Object?, Object?>)['reply'];
         case 'configured':
           return false;
         case 'elapsed':
@@ -129,6 +138,78 @@ void main() {
     expect(profile.candidates(demo.databases), isEmpty);
   });
 
+  testWidgets('the time limit starts again with the comparison', (
+    tester,
+  ) async {
+    final profile = await start();
+    await tester.pump(const Duration(seconds: 80));
+    unawaited(demo.confirm(profile));
+    await tester.pump(const Duration(seconds: 80));
+    expect(demo.profile, same(profile));
+    expect(demo.expired, isFalse);
+    await tester.pump(const Duration(seconds: 11));
+    expect(demo.profile, isNull);
+    expect(demo.expired, isTrue);
+    demo.start();
+    expect(demo.expired, isFalse);
+    await demo.forget();
+    expect(demo.expired, isFalse);
+  });
+
+  for (final open in [true, false]) {
+    test('pairing returns to Chrome ${open ? 'if' : 'unless'} its screen '
+        'is still open', () async {
+      windows.clear();
+      final visible = PreviewVisibility(true);
+      addTearDown(visible.dispose);
+      Future<Map<String, dynamic>> ask(String step, String nonce) async {
+        final input = StreamController<List<int>>();
+        final answer = Completer<Map<String, dynamic>>();
+        input.add(
+          Frame.encode({
+            'body': jsonEncode({...request, 'step': step, 'nonce': nonce}),
+            'signature': 'valid',
+          }),
+        );
+        await handle(
+          DemoConnection(
+            input.stream,
+            () async => true,
+            () => true,
+            (bytes) async {
+              final reply = jsonDecode(utf8.decode(bytes.sublist(4)));
+              final sealed = (reply as Map<String, dynamic>)['sealed'];
+              answer.complete(
+                jsonDecode(sealed as String) as Map<String, dynamic>,
+              );
+            },
+            () {},
+          ),
+          demo,
+          visible,
+        );
+        await input.close();
+        return answer.future;
+      }
+
+      final profile = await start();
+      final offer = ask('pair', request['nonce']!);
+      while (!profile.comparing) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      profile.approve({Database.personal}, Frequency.recent);
+      final challenge = (await offer)['challenge'] as String;
+      // Chrome has nothing to show yet.
+      expect(windows, ['requested']);
+      visible.value = open;
+      expect(await ask('stored', challenge), {'paired': true});
+      expect(windows, [
+        'requested',
+        if (open) ...['dismiss'],
+      ]);
+    });
+  }
+
   testWidgets('approval expires if key storage is not confirmed', (
     tester,
   ) async {
@@ -144,6 +225,47 @@ void main() {
     await tester.pump(const Duration(seconds: 91));
     expect(demo.profile, isNull);
   });
+
+  test(
+    'knows an extension that was installed by hand and is outdated',
+    () async {
+      final manifest =
+          jsonDecode(
+                File(
+                  '../browser_extensions/autofill/chrome/manifest.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      expect(extensionVersion, manifest['version']);
+      final profile = await start();
+      var nonce = 0;
+      Future<String?> pair([Map<String, Object?> manual = const {}]) =>
+          profile.authorize(
+            jsonEncode({
+              ...request,
+              'step': 'pair',
+              'nonce': '${nonce++}'.padLeft(36, '0'),
+              ...manual,
+            }),
+            'valid',
+          );
+
+      expect(await pair({'manual': '0.4.10'}), 'pair');
+      expect(profile.outdated, isTrue);
+      for (final invalid in [null, 1, '', '0.4', '0.4.0-beta', '0.4.0\n']) {
+        expect(await pair({'manual': invalid}), isNull, reason: '$invalid');
+      }
+      expect(await pair({'other': '0.4.0'}), isNull);
+      expect(await pair({'manual': extensionVersion}), 'pair');
+      expect(profile.outdated, isFalse);
+      expect(await pair({'manual': '0.10.0'}), 'pair');
+      expect(profile.outdated, isFalse);
+      // Chrome updates copies from its store. Those don't send a version.
+      expect(await pair({'manual': '0.4.0'}), 'pair');
+      expect(await pair(), 'pair');
+      expect(profile.outdated, isFalse);
+    },
+  );
 
   test(
     'no fill before approval and no replacement of a pending offer',
@@ -455,7 +577,7 @@ void main() {
   );
 
   test(
-    'other HTTPS sites require explicit session access and exact ports',
+    'other HTTPS sites are on by default, can be turned off, exact ports',
     () async {
       final profile = await pair(Database.personal);
       var serial = 0;
@@ -471,6 +593,8 @@ void main() {
             allowSite: demo.allowsSite,
           );
       const site = 'https://accounts.example.com:8443';
+      expect(demo.otherSites, isTrue);
+      demo.setOtherSites(false);
       expect(await authorize(site, id: 0), isNull);
       demo.setOtherSites(true);
       expect(await authorize(site, id: 0), isNull);
@@ -501,9 +625,46 @@ void main() {
       expect(demo.allows(profile, entry), isFalse);
       demo.pending = null;
       await demo.forget();
-      expect(demo.allowsSite(site), isFalse);
+      // Disconnecting removes the saved choice, so the default returns.
+      expect(demo.otherSites, isTrue);
+      expect(demo.allowsSite(site), isTrue);
     },
   );
+
+  test(
+    'turning other sites off survives a restart, old grants default on',
+    () async {
+      await pair(Database.personal);
+      await demo.changeOtherSites(false);
+      expect(demo.otherSites, isFalse);
+      expect(stored?['otherSites'], 'false');
+      demo.dispose();
+      demo = Demo('again', origin, files, configured: true);
+      await demo.restore();
+      expect(demo.profile, isNotNull);
+      expect(demo.otherSites, isFalse);
+      expect(demo.allowsSite('https://accounts.example.com'), isFalse);
+      await demo.forget();
+      stored = {
+        'app': 'session',
+        'scope': 'personal',
+        'files': files.identity({Database.personal}),
+        'configured': 'true',
+        'frequency': 'recent',
+      };
+      await demo.restore();
+      expect(demo.profile, isNotNull);
+      expect(demo.otherSites, isTrue);
+    },
+  );
+
+  test('a failed save for other sites blocks access until reset', () async {
+    await pair(Database.personal);
+    writable = false;
+    await demo.changeOtherSites(false);
+    expect(demo.storageError, isTrue);
+    expect(demo.locked, isTrue);
+  });
 
   test('accepts only signed, scoped requests once per nonce', () async {
     final profile = await pair(Database.personal);

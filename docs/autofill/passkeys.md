@@ -1,9 +1,9 @@
 # Passkeys in AuthPass: plan
 
-Status: 2026-12-24. Signing in on Android is built and works on a Samsung phone.
-Everything else is a proposal. This is the separate
-passkey plan that [plan.md](plan.md) asks for. Background is in
-[research.md](research.md). The rules for Chrome on the desktop stay in
+Status: 2026-12-24. Creating passkeys and signing in on Android are built and
+work in Chrome, Firefox, Brave, Edge and Samsung Internet on a Samsung phone.
+Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
+Background is in [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
 Chrome*). This document covers the order of work, Android, macOS, iOS, Windows
 and Linux.
@@ -95,7 +95,8 @@ password `CredentialMatcher`, which is deliberately lenient.
 
 **Creating.** These rules apply on every platform:
 
-- Use ES256 if the site accepts it. Otherwise fail with `NotSupportedError`.
+- Use ES256 if the site accepts it. Otherwise fail with `NotSupportedError`, or
+  do not offer AuthPass where the system allows that.
 - If the site lists a passkey we already hold (`excludeCredentials`), ask the
   user first and only then answer `InvalidStateError`. An immediate refusal
   would tell the site which accounts exist.
@@ -118,6 +119,12 @@ logs, errors or analytics.
 
 **In the app.** Entry details show that an entry has a passkey, with its site
 and account name. The private key is hidden from the normal custom field list.
+This is built, as one read-only row. No passkey field appears in the list, and
+no custom field can be given one of their names. A passkey that cannot be read
+gets a message instead of its site and account name. Tapping the row explains
+what a passkey is and how it is tied to its site. The user can remove a passkey
+after a confirmation. It takes effect when the entry is saved. The entry's
+history can still hold the passkey, within the database's history limits.
 
 ## Android
 
@@ -152,10 +159,16 @@ AutoFill is also excluded here.
 
 **Checking the caller**
 
-- *Browsers:* `callingAppInfo.getOrigin()` with an allowlist of package names
-  and signatures. Generate it from the same source as `BrowserSignatures`, so
-  there is one list. Unknown browsers are refused. If `getOrigin()` throws, stop.
-  Never treat that caller as a native app.
+- *Browsers:* `callingAppInfo.getOrigin()` with the release signers from
+  [Google's list](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json).
+  `_tools/update-passkey-apps.sh` writes them to `passkey_apps.json`. The list
+  has apps that are not browsers, such as Google Play services, which asks for
+  Chrome. Passwords therefore keep the short list in `BrowserSignatures`. Callers
+  that are not listed are refused. If `getOrigin()` throws, stop. Never treat that
+  caller as a native app.
+  A listed app is believed for every website, so AuthPass relies on Play services
+  to check who asked it. Nothing updates the list by itself. Run the script before
+  a release, or an app that Google has removed stays trusted.
   The browser has already checked `rpId` against the page. Do not repeat that
   check, because sites may legitimately use a related domain. Sign the hash the
   browser supplies and return a placeholder for the client data.
@@ -227,13 +240,83 @@ test app on the branch `claude/passkey-android-probe`)
   Samsung Pass. The page verified all four sign-ins: master password, one allowed
   passkey, open vault with a fingerprint, and Quick Unlock. Each asked the user
   only once.
-- Not tested: a native app, other browsers and a minified release build.
+- Tested with the minified release build from Google Play (2602) on that phone,
+  in Chrome and Samsung Internet 31, with a closed vault and the master password.
+  The page verified the sign-in in both.
+- Build 2602 also signed in with a new passkey in Firefox 162, Brave 1.101 and Edge
+  159. The page verified all three.
+- Not tested: a native app.
+
+**Creation as built** (2026-12-24)
+
+- Android's sheet shows one "AuthPass" row, whatever the state of the vault.
+  Database names and existing accounts show only after the user was checked.
+- A site that does not accept ES256 does not get AuthPass offered, so that
+  another password manager can answer. Automatic creation without a request of
+  the user is refused.
+- If the app has a vault open, the app saves, after a fingerprint or PIN.
+  Otherwise the unlock window opens the vault, saves and closes. Entering the
+  password or Quick Unlock there is the check. Only one passkey is saved at a
+  time. If neither can write safely, a message says to open AuthPass.
+- AuthPass loads the current file before it decides or saves. A vault with
+  unsaved edits, or a cloud vault without a connection, is refused.
+- The entry goes to the root group, with the site as title and URL, the account
+  name and the origin in `AUTHPASS_PASSKEY_ORIGIN`.
+- Android can end the browser's dialog to free memory while the user types the
+  password. The answer is then lost although the passkey was saved. If the same
+  site or app asks again for the same account within ten minutes, it gets that
+  passkey. Later it is refused as a duplicate, and the user has to delete the
+  entry first.
+- Tested on the Android 16 emulator with Chrome 128. The page verified each new
+  passkey and a sign-in with one of them. Covered: closed and open vault, a lost
+  answer, an account the site already lists (`InvalidStateError`), a duplicate in
+  another open vault, choosing between two vaults, a file that changed on disk,
+  cancelling, and a missing file followed by a retry.
+- Loading the current file may take 50 seconds. Once saving has started, AuthPass
+  waits for the result, says so after 20 seconds, and gives up only after five
+  minutes. Closing the window earlier stops its engine in the middle of saving,
+  and a late write could overwrite a retry. A save that took 75 seconds worked on
+  the emulator.
+- Tested on a Samsung Galaxy A54 with Android 17 and Chrome 159. The page
+  verified two new passkeys for different accounts and a sign-in, with a closed
+  vault and the master password. It verified a third passkey and a sign-in with an
+  open vault and one fingerprint each. When creating, Google Play services asks
+  for the passkey, not Chrome. AuthPass refused that until it used Google's list.
+- On that phone, an account the site already lists is refused as intended, but
+  the page gets `NotReadableError`. AuthPass sends `InvalidStateError`, so it is
+  probably lost on the way through Play services.
+- The release build 2602 also created a passkey in Chrome and one in Samsung
+  Internet 31, with a closed vault and the master password. The page verified
+  both. Samsung Internet opened Android's own dialog without a Google one first.
+- Build 2602 also created a passkey and signed in with it in Firefox 162, Brave
+  1.101 and Edge 159, and the page verified each one. Brave needed **Autofill
+  using another service** first, see below.
+- With an open vault, build 2602 offered the right account in Chrome. The
+  fingerprint check after that was cancelled, so this is not a full sign-in.
+- Not tested: a real cloud file, a native app, and a finished sign-in of the
+  release build with an open vault.
 
 **Limits to explain to users**
 
-- Passkeys in Chrome do not need **Autofill using another service** and AuthPass
-  does not have to be the preferred service. Being turned on under *Additional
+- With its default settings, Chrome 159 shows Google Password Manager first when
+  creating a passkey, even if AuthPass is the preferred service. AuthPass is
+  behind "More options". On the A54 with Samsung Pass as the preferred service,
+  the user then has to choose another way to save, AuthPass, to use it once, and
+  "Create". Samsung Internet starts with Samsung Pass, without "More options".
+- With AuthPass as the preferred service, creating takes "More options" and "Create"
+  in Chrome. **Autofill using another service** in Chrome's settings then skips
+  Google's dialog, so only "Create" is left. Firefox, Edge and Samsung Internet
+  need only "Create" without changing a browser setting (A54, build 2602). Chrome's
+  setting was not tested with Samsung Pass as the preferred service.
+- **Use AuthPass for Android autofill** opens the setting for the preferred
+  service, which covers both passwords and passkeys. An app cannot make itself
+  the preferred service.
+- Passkeys in Chrome also work without **Autofill using another service** and
+  without AuthPass as the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
+- Brave 1.101 does need **Autofill using another service**. With its default
+  settings, Google's dialog offers only security keys and other devices when
+  creating a passkey, and there is no way to AuthPass.
 - Chrome 128 asks other password managers only while Google has switched on
   `WebAuthenticationAndroidCredMan` remotely. This changed between two starts of
   Chrome, and it then said "No passkeys available" without asking AuthPass. The
@@ -439,7 +522,7 @@ a security review before release.
 
 | Question | Recommendation |
 |---|---|
-| Which Android browsers are trusted? | Start with the five in `BrowserSignatures`, then add more on request. [Google's list](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json) has 82 apps |
+| Which Android browsers are trusted? | Decided: all release apps on Google's list for passkeys, and only the five in `BrowserSignatures` for passwords |
 | Is Windows support limited to the Store build at first? | Yes |
 | Should the extension ask for access to all sites? | No, keep per-site approval |
 | Does entering the vault password count as user verification? | Yes, if entered for that request |

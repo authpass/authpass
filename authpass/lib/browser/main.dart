@@ -2,26 +2,29 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:autofill_shared/credential_matcher.dart';
-import 'package:autofill_shared/human_autofill_matcher.dart';
+import 'package:authpass/theme.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
 import 'frame.dart';
 import 'group.dart';
+import 'look.dart';
 import 'open_files.dart';
 import 'pairing.dart';
+import 'panel.dart';
 import 'presence.dart';
+import 'request_screen.dart';
 import 'sample_files.dart';
 import 'settings.dart';
-import 'setup.dart';
 import 'smoke.dart';
 import 'windows/main.dart' as windows;
 
@@ -61,6 +64,7 @@ Future<void> _serve(
   Future<Stream<DemoConnection>> Function() bind, {
   required OpenFiles files,
   required PreviewVisibility visible,
+  required SimpleJsonPersistenceWithDefault<AppData> preferences,
   required void Function(Demo, Widget) attach,
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
@@ -92,52 +96,22 @@ Future<void> _serve(
   } else {
     await demo.restore();
   }
-  final panel = MaterialApp(
-    debugShowCheckedModeBanner: false,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-    home: ListenableBuilder(
-      listenable: demo,
-      builder: (context, _) {
-        final loc = AppLocalizations.of(context);
-        final request = demo.pending;
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              smoke
-                  ? 'AuthPass  ·  Simulated authentication' // NON-NLS
-                  : loc.chromeAutofill,
-            ),
-            actions: [
-              if (demo.profile?.scope.isNotEmpty ?? false) ...[
-                if (!demo.locked) ...[
-                  TextButton(
-                    key: smokeKey('lock'), // NON-NLS
-                    onPressed: demo.lock,
-                    child: Text(loc.chromeLock),
-                  ),
-                ],
-                TextButton(
-                  key: smokeKey('disconnect'), // NON-NLS
-                  onPressed: demo.forget,
-                  child: Text(loc.chromeDisconnect),
-                ),
-              ],
-            ],
-          ),
-          body: request == null || demo.locked
-              ? Setup(demo)
-              : Chooser(request, () => demo.cancel(request)),
-        );
-      },
-    ),
+  final panel = ChromePanel(
+    demo,
+    visible,
+    appData: preferences.cachedValue,
+    appDataChanged: preferences.onValueChanged,
   );
   attach(demo, panel);
 
   if (smoke) {
     unawaited(
-      startDriver(demo, closeSample: closeSample, reopenSample: reopenSample),
+      startDriver(
+        demo,
+        showSettings: () => visible.value = true,
+        closeSample: closeSample,
+        reopenSample: reopenSample,
+      ),
     );
     stdout.writeln('ready'); // NON-NLS
   }
@@ -160,9 +134,12 @@ Future<void> handle(
   final generation = demo.generation;
   var reserved = false;
   var pairing = false;
+  var paired = false;
   var delivered = false;
   var waiting = false;
+  var asked = false;
   Request? active;
+  KdbxEntry? remember;
   StreamSubscription<List<int>>? subscription;
   final input = Completer<List<int>?>();
   var closed = false;
@@ -220,7 +197,8 @@ Future<void> handle(
       await socket.send(Frame.encode({'run': demo.run}));
       return;
     }
-    if (!demo.locked && !demo.checkFiles()) {
+    // Remembering a website can still be saving after the last fill.
+    if (!demo.locked && !demo.writing && !demo.checkFiles()) {
       return;
     }
     if (profile == null ||
@@ -260,9 +238,19 @@ Future<void> handle(
         generation != demo.generation) {
       return;
     }
+    if (step != 'status' && demo.writing) {
+      await demo.written;
+      if (closed || demo.profile != profile || generation != demo.generation) {
+        return;
+      }
+    }
     final Map<String, Object> reply;
     if (step == 'pair') {
       pairing = true;
+      if (_headed) {
+        // Somebody just clicked in Chrome. That is where to return to.
+        await demoChannel.invokeMethod<void>('requested');
+      }
       final challenge = await demo.confirm(profile);
       if (challenge == null) {
         return;
@@ -273,6 +261,7 @@ Future<void> handle(
       if (!await demo.activate(profile)) {
         return;
       }
+      paired = true;
       reply = {'paired': true};
     } else if (step == 'status') {
       reply = {'paired': true, 'locked': demo.locked};
@@ -280,12 +269,13 @@ Future<void> handle(
       final site =
           (jsonDecode(body) as Map<String, dynamic>)['origin'] as String;
       if (demo.locked) {
-        waiting = true;
+        waiting = asked = true;
         final unlocked = demo.requestUnlock(site);
         if (_headed) {
           await demoChannel.invokeMethod<void>('activate');
         }
-        if (!await unlocked.timeout(const Duration(seconds: 90)) ||
+        // Leave time to open a paired database first.
+        if (!await unlocked.timeout(const Duration(minutes: 5)) ||
             closed ||
             demo.profile != profile ||
             generation != demo.generation ||
@@ -301,13 +291,9 @@ Future<void> handle(
         site,
         step,
         profile.candidates(demo.databases),
-        labels: {
-          for (final db in demo.databases.entries) ...{
-            db.value: demo.label(db.key),
-          },
-        },
       );
       active = request;
+      asked = true;
       demo.pending = request;
       if (_headed) {
         await demoChannel.invokeMethod<void>('activate');
@@ -316,8 +302,9 @@ Future<void> handle(
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('prompt');
       }
+      // Leave time to search, or to type a new login.
       final entry = await request.choice.future.timeout(
-        const Duration(seconds: 90),
+        const Duration(minutes: 5),
       );
       if (closed || demo.profile != profile) {
         return;
@@ -361,6 +348,13 @@ Future<void> handle(
     }
     await socket.send(Frame.encode({'sealed': sealed}));
     delivered = true;
+    if (paired && _headed && visible.value) {
+      // Chrome has one more question.
+      await demoChannel.invokeMethod<void>('dismiss');
+    }
+    if (active case Request(remember: true, :final elsewhere?)) {
+      remember = elsewhere;
+    }
   } on Exception {
     // Drop malformed, timed out and disconnected requests without logging input.
   } finally {
@@ -370,143 +364,37 @@ Future<void> handle(
     if (waiting && demo.requestedUnlock) {
       demo.lock();
     }
-    if (waiting || (active != null && demo.pending == active)) {
+    final ended = waiting || (active != null && demo.pending == active);
+    if (ended) {
       demo.pending = null;
+    }
+    // Also after disconnecting, which already ended the request.
+    final shown = asked && visible.restore();
+    if (ended) {
       if (smoke) {
         // Retire the last chooser's controls before the next request can
         // reuse their test keys, even when the window is about to hide.
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
-      if (_headed && demo.profile == profile && !demo.storageError) {
-        await visible.dismissIfShown();
+      // On Mac, dismiss hides the entire application. A withdrawal or timeout
+      // must not interrupt someone who switched back to open their vault.
+      if (shown && _headed && demo.profile == profile && !demo.storageError) {
+        await demoChannel.invokeMethod<void>('dismiss');
       }
+    }
+    // Start saving before another request can reserve the session. The fill
+    // is done and Chrome is in front again, so a slow or failed save must not
+    // hold up either.
+    Future<void>? remembered;
+    if (remember case final entry?) {
+      remembered = demo.rememberSite(entry, active!.origin);
     }
     if (reserved) {
       demo.releaseSession();
     }
     await subscription?.cancel();
     socket.close();
-  }
-}
-
-class Chooser extends StatefulWidget {
-  Chooser(this.request, this.onCancel) : super(key: ObjectKey(request));
-
-  final Request request;
-  final VoidCallback onCancel;
-
-  @override
-  State<Chooser> createState() => _ChooserState();
-}
-
-class _ChooserState extends State<Chooser> {
-  KdbxEntry? related;
-
-  @override
-  Widget build(BuildContext context) {
-    final request = widget.request;
-    final matcher = HumanAutofillMatcher(frameOrigin: request.origin);
-    final urls = Map<KdbxEntry, String>.identity();
-    final exact = <KdbxEntry>[];
-    final other = <KdbxEntry>[];
-    for (final entry in request.entries) {
-      final url = matchingUrl(matcher, entry);
-      if (url == null) {
-        continue;
-      }
-      final saved = url.trim();
-      final uri = Uri.parse(
-        RegExp('^https?://', caseSensitive: false).hasMatch(saved)
-            ? saved
-            : 'https://$saved', // NON-NLS
-      );
-      final label = request.labels[entry.file];
-      urls[entry] = label == null
-          ? uri.authority
-          : '${uri.authority} · $label'; // NON-NLS
-      if (matcher.matchUrl(url) == CredentialMatchQuality.host) {
-        exact.add(entry);
-      } else {
-        other.add(entry);
-      }
-    }
-    final loc = AppLocalizations.of(context);
-    final question = switch (request.step) {
-      'both' => loc.chromeFillBoth, // NON-NLS
-      'username' => loc.chromeFillUser, // NON-NLS
-      'password' => loc.chromeFillPassword, // NON-NLS
-      _ => throw StateError(request.step),
-    };
-    final selected = related;
-    Widget row(KdbxEntry entry, {bool confirm = false}) {
-      final name = entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!;
-      return ListTile(
-        key: smokeKey(name),
-        leading: const Icon(Icons.person_outline),
-        title: Text(name),
-        subtitle: Text(urls[entry]!),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          if (confirm) {
-            setState(() => related = entry);
-          } else {
-            setState(() => request.choose(entry));
-          }
-        },
-      );
-    }
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text(
-              question,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            SelectableText(request.origin),
-            const SizedBox(height: 16),
-            if (request.choice.isCompleted) ...[
-              Text(loc.chromeFinishing),
-            ] else if (selected == null) ...[
-              if (urls.isEmpty) ...[
-                Text(loc.chromeNoLogins),
-              ],
-              for (final entry in exact) ...[
-                row(entry),
-              ],
-              if (other.isNotEmpty) ...[
-                const Divider(),
-                Text(loc.chromeOtherLogins(matcher.registrableDomain!)),
-                for (final entry in other) ...[
-                  row(entry, confirm: true),
-                ],
-              ],
-            ] else ...[
-              Text(
-                loc.chromeConfirmRelated(
-                  selected.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
-                  urls[selected]!,
-                ),
-              ),
-              FilledButton(
-                key: smokeKey('once'), // NON-NLS
-                onPressed: () => setState(() => request.choose(selected)),
-                child: Text(loc.chromeOnce),
-              ),
-            ],
-            TextButton(
-              key: smokeKey('cancel'), // NON-NLS
-              onPressed: widget.onCancel,
-              child: Text(loc.cancel),
-            ),
-          ],
-        ),
-      ),
-    );
+    await remembered;
   }
 }

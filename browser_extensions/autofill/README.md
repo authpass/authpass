@@ -7,7 +7,11 @@ tests and [store materials](chrome/store/README.md). Add sibling browser
 directories when another target exists. Put a different extension alongside
 `autofill/`. The [desktop integration](../../authpass/lib/browser)
 ships in both Mac exports and in the Windows installer and portable ZIP.
-Connecting a Chrome profile remains optional. See the
+Connecting a Chrome profile remains optional. Test with the
+[Windows beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
+or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip)
+and follow the [Windows beta guide](../../authpass/_tools/chrome_fill/BETA.md#windows-desktop-beta).
+For other options see the
 [desktop releases and test kits](../../authpass/_tools/chrome_fill/README.md).
 
 ## Build a Chrome upload
@@ -23,6 +27,9 @@ node browser_extensions/autofill/chrome/package.mjs "$out/release"
 node browser_extensions/autofill/chrome/check_store.mjs "$chrome" "$out"
 ```
 
+The upload requests no website access at install time. The test kits add
+the local sample site to their own copy of the manifest.
+
 The last check needs the Chrome executable in `chrome`. It verifies the
 interactive build's ID in Chrome and loads the extracted upload ZIP in
 a temporary profile with no native registration. It checks the missing-app
@@ -36,6 +43,29 @@ seekable file so each stored entry has its size in the local header.
 The ZIP contains only the allowlisted client files with a root manifest.
 Run `bash browser_extensions/autofill/icons.sh` with librsvg after changing
 the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
+
+## Build a ZIP for manual installation
+
+Until the extension is in the store, people can load it by hand with the
+[Windows guide](https://authpass.app/docs/chrome-extension-windows/).
+
+```sh
+node browser_extensions/autofill/chrome/package.mjs "$out/release" --manual
+```
+
+This ZIP keeps the manifest key, so Chrome gives it the registered ID and
+AuthPass accepts it. Never upload it to the store. To publish it, push a tag
+with the extension version on a commit from `main`, such as
+`chrome-extension-0.5.1`. The [release workflow](../../.github/workflows/chrome-extension.yml)
+tests and packages it, then creates a GitHub pre-release. Update the version in
+the download link on the installation page. Chrome doesn't update it. The extension therefore tells
+AuthPass its version if it was installed by hand. AuthPass compares it with
+`extensionVersion` in [pairing.dart](../../authpass/lib/browser/pairing.dart)
+and links to the [manual installation page](https://authpass.app/docs/chrome-extension-manual/)
+if it is older. A test keeps that constant and the manifest version equal.
+Once the extension is in the store, change that page to send people there.
+Then increase both versions, so AuthPass tells them to move. Betas before
+this check, such as build 2508, ignore requests from a manual installation.
 
 ## Registered identity
 
@@ -53,17 +83,18 @@ For an older development install, disconnect and remove its registration
 using the old app first, or start with a fresh preview profile. Rebuild
 the app, reset any stale pairing and approve the new synthetic databases.
 See the [submission checklist](chrome/store/README.md#before-submission)
-before requesting review. Keep the beta private. An unlisted link can be
-shared with anyone.
+before requesting review.
 
 ## Test site access
 
 For a headed Chrome check using a fresh profile and no paired app, run
 `node authpass/_tools/chrome_fill/check_sites.mjs "$chrome" "$out"`.
-Approve the single `accounts.example.com` prompt in the test window.
-The launcher maps that host and a subdomain to a loopback fixture. The
-test checks the default state, the approved host, another port, a subdomain,
-and removal on an open page and after reloading. No login is requested.
+Approve two prompts in the test window, first for `accounts.example.com`
+and then for all websites. The launcher maps that host and a subdomain to
+a loopback fixture. The test checks the default state, the approved host,
+another port, a subdomain, and removal on an open page and after reloading.
+It then checks all websites, and that turning them off keeps the single
+site. No login is requested.
 
 The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
 uses synthetic KDBX files. It exercises separate approvals for consecutive
@@ -101,7 +132,7 @@ bridge protocol together. The build never uploads or publishes anything.
 
 Use the [release script](chrome/release.mjs) on macOS or Linux with the
 same tools and checkout used to build the ZIP. CI tests the API calls with
-fake responses. No app build or tag publishes the extension.
+fake responses. No app build or tag publishes the extension to the store.
 
 1. Follow [Google’s setup guide](https://developer.chrome.com/docs/webstore/using-api).
    Enable the Chrome Web Store API and configure a publisher identity.
@@ -136,3 +167,12 @@ asynchronous, times out or returns an unexpected version, publication stops.
 Use `status` and inspect the dashboard before retrying. The
 [status API](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus)
 does not identify the version of an unsubmitted draft.
+
+## Help page
+
+When someone chooses **Pair Chrome**, AuthPass opens
+`https://authpass.app/docs/chrome-autofill/` in Chrome. Its text and script
+live in the [website repository](https://github.com/authpass/authpass.app-website).
+`chrome/manifest.json` lets only that site find the extension and open
+`pair.html`. With the extension in the same Chrome profile, the page goes
+straight there. Otherwise it explains the steps.

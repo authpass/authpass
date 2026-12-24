@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
 
-async function until(label, probe) {
+export async function until(label, probe) {
   for (let attempt = 0; attempt < (process.platform === 'win32' ? 400 : 120); attempt++) {
     const value = await probe();
     if (value) return value;
@@ -41,6 +39,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     assert.equal(version, previous ? '0.4.0' : manifest.version);
     console.log('Verified extension version ' + version);
   }
+  // Version 0.4.0, used for the upgrade test, never sends its version.
+  assert(previous || await worker('manualVersion') === manifest.version,
+    'Chrome does not report a manual installation');
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
@@ -56,19 +57,22 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     })()`);
     await restart(async () => {
       await site('retry.click(); true');
-      await until('closed app', () => site('!retry.disabled && link.hidden && title.textContent === "AuthPass unavailable"'));
+      // The upgrade test begins with version 0.4.0 and its older wording.
+      await until('closed app', () => site(
+        `!retry.disabled && link.hidden && (title.textContent === 'AuthPass unavailable' ||
+          title.textContent === 'Can’t reach AuthPass' && get.hidden)`));
     });
     assert(await site(`chrome.runtime.sendNativeMessage('app.authpass.demo', oldProof)
       .then(() => false, () => true)`), 'Pre-restart signature accepted');
     await site('retry.click(); true');
-    await until('independent reconnect', () =>
-      site('!link.hidden && title.textContent === "AuthPass locked"'));
+    await until('independent reconnect', () => site(
+      '!link.hidden && (title.textContent === "AuthPass locked" || message.textContent.endsWith("unlock first."))'));
     console.log('Same extension detected closed app, rejected stale request and reconnected locked');
     return;
   }
   if (phase === 'browser-only') {
     await until('Chrome-only restart', () =>
-      site('typeof link !== "undefined" && !link.hidden && title.textContent === "AuthPass locked"'));
+      site('typeof link !== "undefined" && !link.hidden && message.textContent.endsWith("unlock first.")'));
     assert(await worker("typeof chrome.scripting?.executeScript === 'function'"),
       'Scripting permission missing after upgrade');
     assert(await worker("typeof siteFor === 'function'"), 'Previous worker still running');
@@ -172,34 +176,31 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await untouched();
     return;
   }
-  // Capture only known, empty preview states in the disposable browser.
-  const shots = process.env.AUTHPASS_STORE_SHOTS;
-  async function capture(name) {
-    const { data } = await page('Page.captureScreenshot', { format: 'png' });
-    await writeFile(join(shots, name + '.png'), Buffer.from(data, 'base64'), { flag: 'wx' });
-  }
-  if (shots) {
-    await page('Emulation.setDeviceMetricsOverride', {
-      width: 1280, height: 800, deviceScaleFactor: 1, mobile: false,
-    });
-    await until('setup artwork', () => site('typeof state !== "undefined" && state.dataset.state === "setup" && ' +
-      '!code.textContent && [...document.images].every(img => img.naturalWidth)'));
-    await capture('connect');
-  }
   await checkPairing(site, page, worker, driver, screen, until);
   assert(await site('state.dataset.state === "connected" && !code.textContent && !link.hidden'));
-  if (shots) await capture('connected');
   await checkBridge(worker, driver, screen, until);
 
   async function visit(path, edit = '') {
     await page('Page.bringToFront');
     const url = origin + path;
+    // A late loading event for this page would end the request that follows.
+    await worker(`{
+      globalThis.loaded = false;
+      const done = (_, change, tab) => {
+        if (change.status !== 'complete' || tab.url !== ${JSON.stringify(url)}) return;
+        chrome.tabs.onUpdated.removeListener(done);
+        globalThis.loaded = true;
+      };
+      chrome.tabs.onUpdated.addListener(done);
+      true;
+    }`);
     await page('Page.navigate', { url });
     await until('fixture', () => site('location.href === ' + JSON.stringify(url) +
       ' && document.readyState === "complete" && typeof submissions === "number"'));
     await until('active tab', () => worker(
       'chrome.tabs.query({active:true}).then(([tab]) => eligible(tab) && tab.url === ' +
         JSON.stringify(url) + ')'));
+    await until('page load in the extension', () => worker('loaded'));
     if (edit) await site(edit + ';true');
   }
 
@@ -277,18 +278,20 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await click('document.querySelector("input")');
   assert(await site('!' + icon));
   const toolbar = 'chrome.tabs.query({active:true}).then(([tab]) => start(tab))';
-  await worker(toolbar);
-  await empty();
-  assert.equal(screen(), 'idle');
-  driver.write('enable-fixture\n');
-  await until('site opt-in', () => screen() === 'enable-fixture');
+  // Pairing allows other sites by default.
   await worker(toolbar);
   await prompt();
   driver.write('cancel\n');
   await empty();
   driver.write('disable-fixture\n');
   await until('site opt-out', () => screen() === 'disable-fixture');
-  console.log('Verified opt-in, toolbar injection and cancellation on a second sample origin');
+  // AuthPass declines the next request without showing the chooser.
+  assert(await worker('chrome.tabs.query({active:true}).then(([tab]) => { start(tab); return Boolean(pending); })'),
+    'The request never started');
+  await until('declined request', () => worker('!pending'));
+  await untouched();
+  assert.equal(screen(), 'disable-fixture');
+  console.log('Verified the default, toolbar injection, cancellation and opt-out on a second sample origin');
 
   const firstInput = 'document.querySelector("input")';
   await visit('/username', `
@@ -327,10 +330,6 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   assert(await site('form.elements.length === 3 && form.elements[1].type === "password"'),
     'Field button changed the host form control order');
   await until('AuthPass field logo', () => site(icon + '.querySelector("img").naturalWidth === 32'));
-  if (shots) {
-    await untouched();
-    await capture('fill');
-  }
   await press('Escape', 27);
   assert(await site('!' + icon), 'Escape did not dismiss the button');
   await click('document.querySelector("input")');
@@ -501,6 +500,22 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     console.log('Filled ' + path + ' without submission');
   }
 
+  // A login saved for another site is found only by searching for it, and
+  // needs its own confirmation before anything reaches the page.
+  for (const step of ['cancel', 'once']) {
+    await begin('/');
+    await prompt();
+    driver.write('query elsewhere\nelsewhere@example.com\nwait-for-confirmation\n');
+    await until('different site confirmation', () => screen() === 'confirm');
+    await untouched();
+    assert(await worker('Boolean(pending?.host && !pending.answered)'), 'Premature release');
+    driver.write(step + '\n');
+    await (step === 'cancel' ? empty() : finished());
+  }
+  assert(await site('inputs === 2 && form.elements[0].value === "elsewhere@example.com"' +
+    ' && form.elements[1].value === "demo-elsewhere"'), 'Searched login did not fill');
+  console.log('Searched for a login of another site and filled it only after confirmation');
+
   await begin('/');
   await prompt();
   driver.write('cancel\n');
@@ -576,6 +591,25 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await begin('/', 'form.elements[1].autocomplete = "cc-csc"');
   await empty();
   console.log('Rejected unsafe and ambiguous forms and masked checkout fields');
+
+  // Chrome hides a page that AuthPass covers completely. Simulate it, as
+  // window sizes and positions differ between machines.
+  await begin('/');
+  await prompt();
+  assert(await worker(`chrome.scripting.executeScript({
+    target: { tabId: pending.tab.id },
+    func: () => {
+      Object.defineProperty(document, 'hidden', { value: true });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      return document.hidden && typeof bindLogin === 'function';
+    },
+  }).then(([{ result }]) => result)`), 'Not covered');
+  await untouched();
+  driver.write('personal@example.com\n');
+  await finished();
+  assert(await site('form.elements[0].value === "personal@example.com" && Boolean(form.elements[1].value)'),
+    'Not filled while covered');
+  console.log('Filled a page that another window covers');
 
   // Property assignment need not queue a mutation or an input event.
   await begin('/', 'form.elements[0].removeAttribute("autocomplete"); form.elements[0].name = "login"');

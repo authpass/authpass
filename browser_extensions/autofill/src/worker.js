@@ -3,18 +3,26 @@ importScripts('site.js', 'profile.js');
 let pending;
 let nextFieldPrompt = 0;
 
-function finish(request, text = '—') {
+function finish(request, text = '—', title = chrome.runtime.getManifest().action.default_title) {
   if (pending !== request) return;
   pending = undefined;
   clearTimeout(request.timer);
   request.page?.disconnect();
   request.host?.disconnect();
   chrome.action.setBadgeText({ text, tabId: request.tab.id }).catch(() => {});
-  chrome.action.setTitle({
-    tabId: request.tab.id,
-    title: text === '!' ? 'Open AuthPass and check the connection in extension options'
-      : chrome.runtime.getManifest().action.default_title,
-  }).catch(() => {});
+  chrome.action.setTitle({ tabId: request.tab.id, title }).catch(() => {});
+}
+
+// Refusing a request in AuthPass and losing the connection look the same
+// here. Open the setup page only if AuthPass does not confirm the pairing.
+async function unanswered(request) {
+  if (pending !== request) return;
+  finish(request, '!', 'AuthPass did not fill this page. Open AuthPass, then try again');
+  try {
+    await pairingStatus(await profileStore());
+  } catch {
+    if (!pending) await chrome.runtime.openOptionsPage();
+  }
 }
 
 function siteFor(tab) {
@@ -28,45 +36,59 @@ const scriptId = 'field-buttons';
 let updating = Promise.resolve();
 function syncFields() {
   updating = updating.catch(() => {}).then(async () => {
-    const matches = await fieldSites();
+    const matches = await fieldMatches();
     const ids = [scriptId];
     const [existing] = await chrome.scripting.getRegisteredContentScripts({ ids });
     if (!matches.length) {
       if (existing) await chrome.scripting.unregisterContentScripts({ ids });
       return;
     }
+    // The local test kit's manifest already covers its sample page.
     const script = {
-      id: scriptId, matches, runAt: 'document_end', allFrames: false,
-      js: chrome.runtime.getManifest().content_scripts[0].js,
+      id: scriptId, matches, excludeMatches: [DEMO_PATTERN], runAt: 'document_end',
+      allFrames: false, js: FIELD_SCRIPTS,
     };
     if (existing) await chrome.scripting.updateContentScripts([script]);
     else await chrome.scripting.registerContentScripts([script]);
   });
   return updating;
 }
-chrome.runtime.onInstalled.addListener(syncFields);
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  // Nothing works before pairing, and Chrome hides the button at first.
+  if (reason === 'install') void chrome.runtime.openOptionsPage();
+  return syncFields();
+});
 chrome.runtime.onStartup.addListener(syncFields);
 // The options tab can close during a prompt, or Chrome may restore a
 // withheld grant directly. Reconcile independently of the options UI.
 chrome.permissions.onAdded.addListener(syncFields);
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.url !== chrome.runtime.getURL('pair.html') || message !== 'sync-fields') return;
+  if (sender.url !== chrome.runtime.getURL('pair.html')) return;
+  if (message === 'no-form') {
+    reply(noForm);
+    noForm = false;
+    return;
+  }
+  if (message !== 'sync-fields') return;
   syncFields().then(() => reply(true), () => reply(false));
   return true;
 });
 
 async function fieldAllowed(origin) {
-  return origin === DEMO_ORIGIN || (await fieldSites()).includes(origin + '/*');
+  return (origin === DEMO_ORIGIN && sampleKit()) || offersField(await fieldMatches(), origin);
 }
 
 chrome.permissions.onRemoved.addListener(async ({ origins }) => {
   if (!origins?.length) return;
-  if (pending?.field && origins.includes(pending.origin + '/*')) finish(pending);
+  const sync = syncFields();
+  const request = pending;
+  if (request?.field && !await fieldAllowed(request.origin)) finish(request);
   // Unregistering cannot remove scripts already loaded. Notify the top
   // frames by tab ID even when Chrome no longer exposes the tab's URL.
-  const sync = syncFields();
+  // A page can keep its button through another grant.
+  const matches = await fieldMatches();
   for (const { id } of await chrome.tabs.query({})) {
-    chrome.tabs.sendMessage(id, { removed: origins }, { frameId: 0 }).catch(() => {});
+    chrome.tabs.sendMessage(id, { matches }, { frameId: 0 }).catch(() => {});
   }
   await sync;
 });
@@ -78,7 +100,7 @@ function eligible(tab) {
 function reserve(tab) {
   const request = { tab };
   pending = request;
-  request.timer = setTimeout(() => finish(request), 90000);
+  request.timer = setTimeout(() => finish(request), 5 * 60000);
   chrome.action.setBadgeText({ text: '…', tabId: tab.id }).catch(() => {});
   return request;
 }
@@ -88,6 +110,7 @@ async function currentDocument(tab) {
   if (frame?.documentLifecycle === 'active' && frame.url === tab.url) return frame.documentId;
 }
 
+// Returns false if the page has no sign-in form to fill.
 async function start(tab) {
   if (pending || !eligible(tab)) return;
   const request = reserve(tab);
@@ -110,15 +133,28 @@ async function start(tab) {
         return true;
       },
     });
-    if (!accepted) finish(request, '!');
+    if (!accepted) {
+      finish(request, '!', 'No sign-in form that AuthPass can fill on this page');
+      return false;
+    }
   } catch {
     finish(request);
   }
 }
-chrome.action.onClicked.addListener(tab => {
-  if (eligible(tab)) return start(tab);
-  return chrome.runtime.openOptionsPage();
-});
+// Whether the extension page still has to explain why nothing was filled.
+let noForm = false;
+
+// Without a pairing or a form there is nothing to fill. Show the connection
+// and what to do next instead.
+async function clicked(tab) {
+  noForm = false;
+  if (eligible(tab) && await profileStore().catch(() => {})) {
+    if (await start(tab) !== false) return;
+    noForm = true;
+  }
+  await chrome.runtime.openOptionsPage();
+}
+chrome.action.onClicked.addListener(clicked);
 
 chrome.runtime.onConnect.addListener(async page => {
   const sender = page.sender;
@@ -153,20 +189,20 @@ chrome.runtime.onConnect.addListener(async page => {
     if (pending !== request || request.document !== sender.documentId) return finish(request);
     await connect(request, step);
   } catch {
-    finish(request, '!');
+    await unanswered(request);
   }
 });
 
 async function connect(request, step) {
   const { page } = request;
   const profile = await profileStore();
-  if (!profile) return finish(request, '!');
+  if (!profile) return unanswered(request);
   const signed = await signedRequest(profile, step, request.origin);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
     void chrome.runtime.lastError;
-    if (!request.answered) finish(request, '!');
+    if (!request.answered) void unanswered(request);
   });
   host.onMessage.addListener(async reply => {
     if (pending !== request || request.answered) return;

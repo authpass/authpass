@@ -13,7 +13,7 @@ mkdir "$stage/authpass"
 for dependency in deps authpass_passkey authpass_totp autofill_shared; do
   ln -s "$PWD/../$dependency" "$stage/$dependency"
 done
-git ls-files -z -- macos ios/AuthPassAutofill assets lib hook src pubspec.yaml pubspec.lock l10n.yaml \
+git ls-files -z -- macos ios/AuthPassAutofill ios/Runner/AutofillIdentityChannel.swift assets lib hook src pubspec.yaml pubspec.lock l10n.yaml \
   | rsync -a --from0 --files-from=- . "$stage/authpass/"
 ln -s "$PWD/_tools" "$stage/authpass/_tools"
 cd "$stage/authpass"
@@ -43,7 +43,8 @@ cd macos
 pod install --deployment
 xcodebuild -quiet -workspace Runner.xcworkspace -scheme Runner -configuration Release \
   -derivedDataPath "$stage/build" -destination 'platform=macOS,arch=arm64' \
-  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+  AUTHPASS_MAC_AUTOFILL=NO build
 ditto "$stage/build/Build/Products/Release/AuthPass.app" "$out/AuthPass.app"
 if [[ $mode == --chooser ]]; then
   # Never ask people to open an editable file inside a signed app bundle.

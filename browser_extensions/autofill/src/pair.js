@@ -3,6 +3,10 @@ const code = document.querySelector('output');
 const message = document.querySelector('#status');
 const link = document.querySelector('a');
 const retry = document.querySelector('#retry');
+const get = document.querySelector('#get');
+const pin = document.querySelector('#pin');
+const everywhere = document.querySelector('#everywhere');
+const later = document.querySelector('#later');
 const title = document.querySelector('h1');
 const state = document.querySelector('#state');
 document.querySelector('#version').textContent = 'Chrome · ' + chrome.runtime.getManifest().version;
@@ -32,11 +36,12 @@ async function compare() {
   const replies = await crypto.subtle.deriveKey(params('replies'), key,
     { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   const comparison = await crypto.subtle.deriveBits(params('compare'), key, 256);
+  // AuthPass shows it in the same groups.
   code.textContent = [...new Uint8Array(comparison, 0, 4)]
-    .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase().replace(/....(?=.)/, '$& ');
   show('pairing', 'Pairing in progress', 'Check the code',
-    'If the codes match, select your sample databases and confirm in AuthPass. Otherwise, cancel in the app.');
-  button.hidden = true;
+    'Switch to AuthPass. If it shows the same code, choose your databases and confirm there. If not, choose Cancel there.');
+  button.hidden = retry.hidden = true;
   const profile = { app, replies, signing: signing.privateKey };
   const proof = await signedRequest(profile, 'pair', DEMO_ORIGIN, crypto.randomUUID(), run);
   const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', proof);
@@ -51,28 +56,67 @@ async function compare() {
 
 function connected(locked = false) {
   button.hidden = true;
-  show('connected', 'Connected to AuthPass', locked ? 'AuthPass locked' : 'Ready to fill',
-    locked ? 'Unlock Chrome access in AuthPass, then request a login on the sample page.'
-      : 'This Chrome profile is paired. Choose a login in AuthPass each time you want to fill the form.');
-  link.href = DEMO_ORIGIN + '/';
+  show('connected', 'Connected to AuthPass', 'Ready to fill',
+    (allSites.checked ? 'Click into an empty login field, then click the AuthPass button.'
+      : 'Click AuthPass in the toolbar on a sign-in page.') +
+    (locked ? ' AuthPass will ask you to unlock first.' : ''));
+  link.href = sampleKit() ? DEMO_ORIGIN + '/' : 'https://web.authpass.app/autofill-test.html';
   link.hidden = false;
 }
+
+// The toolbar opens this page if it found nothing to fill. The worker keeps
+// that until this page can show it.
+async function explainNoForm() {
+  if (state.dataset.state === 'connected' && everywhere.hidden &&
+      await chrome.runtime.sendMessage('no-form').catch(() => {}) === true) {
+    show('connected', 'Connected to AuthPass', 'No empty sign-in form found',
+      'If a username or password is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet.');
+  }
+}
+
+async function showPin() {
+  pin.hidden = (await chrome.action.getUserSettings()).isOnToolbar;
+}
+
+// Ask right after each pairing. The switch below changes the answer later.
+function askEverywhere() {
+  button.hidden = retry.hidden = link.hidden = true;
+  everywhere.hidden = later.hidden = false;
+  show('connected', 'Connected to AuthPass', 'Show AuthPass in login fields?',
+    'A button can appear when you click into an empty login field on any website. Chrome will ask to let AuthPass read and change your data on all websites, because it has to look for sign-in forms there. The toolbar works either way.');
+}
+
+function answered() {
+  everywhere.hidden = later.hidden = true;
+  retry.hidden = false;
+  connected();
+}
+
+everywhere.onclick = async () => {
+  everywhere.disabled = later.disabled = true;
+  const added = await changeSite(ALL_SITES, true);
+  everywhere.disabled = later.disabled = false;
+  answered();
+  if (added) {
+    message.textContent = 'AuthPass now appears when you click into an empty login field. Reload pages that are already open.';
+  }
+};
+later.onclick = answered;
 
 // A local key alone does not mean the app still authorizes this profile.
 async function restore() {
   retry.disabled = button.disabled = true;
-  button.hidden = link.hidden = true;
+  button.hidden = link.hidden = get.hidden = true;
   show('checking', 'Connection', 'Checking AuthPass…', '');
   try {
     const run = await discoverRun();
     const profile = await profileStore();
     if (profile) {
       try {
-        const request = await signedRequest(profile, 'status', DEMO_ORIGIN, crypto.randomUUID(), run);
-        const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', request);
-        const status = await openReply(profile, request, reply);
-        if (status.paired !== true || typeof status.locked !== 'boolean') throw Error();
-        return connected(status.locked);
+        const { locked } = await pairingStatus(profile, run);
+        await sitesShown;
+        connected(locked);
+        return await explainNoForm();
       } catch {
         // A stored key can outlive a disconnected or reset pairing.
         show('attention', 'Connection unconfirmed', 'Check your pairing',
@@ -80,16 +124,20 @@ async function restore() {
       }
     } else {
       show('setup', 'Set up autofill', 'Connect to AuthPass',
-        'Choose Pair Chrome in AuthPass. Then select Compare codes here to link this Chrome profile.');
+        'First choose Preferences → Chrome autofill → Pair Chrome in AuthPass. Then click Compare codes here.');
     }
     button.hidden = false;
   } catch (error) {
     if (error instanceof IncompatibleBridge) {
       show('attention', 'Update required', 'Incompatible versions',
-        'Update the AuthPass desktop beta and extension, then check the connection again.');
+        'Update the AuthPass desktop app and extension, then check the connection again.');
     } else {
-      show('attention', 'Not connected', 'AuthPass unavailable',
-        'Start the AuthPass desktop beta. See Connection help below for setup instructions.');
+      // Someone who has paired before only needs to start AuthPass.
+      const paired = Boolean(await profileStore().catch(() => {}));
+      show('attention', 'Not connected', 'Can’t reach AuthPass', paired
+        ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → Chrome autofill there.'
+        : 'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get AuthPass.');
+      get.hidden = paired;
     }
   } finally {
     button.disabled = button.hidden;
@@ -101,35 +149,48 @@ button.onclick = async () => {
   retry.disabled = button.disabled = true;
   try {
     await compare();
-    connected();
+    if ((await fieldMatches()).includes(ALL_SITES)) connected();
+    else askEverywhere();
   } catch {
     show('attention', 'Not connected', 'Try pairing again',
-      'Pairing did not finish. Cancel any open request in AuthPass, then choose Pair Chrome in the app.');
+      'AuthPass wasn’t waiting for Chrome, or pairing was cancelled or took longer than 90 seconds. Choose Pair Chrome in AuthPass again, then click Compare codes.');
     button.hidden = false;
     button.disabled = false;
   } finally {
     code.textContent = '';
+    retry.hidden = !everywhere.hidden;
     retry.disabled = false;
   }
 };
 retry.onclick = restore;
+// People leave this page to start or set up AuthPass. Look again when they
+// return, unless the page already offers to pair.
+addEventListener('focus', () => {
+  void showPin();
+  void explainNoForm();
+  if (state.dataset.state === 'attention' && button.hidden && !retry.disabled) void restore();
+});
 chrome.commands.getAll().then(commands => {
   const shortcut = commands.find(c => c.name === '_execute_action')?.shortcut;
   if (shortcut) {
     const keys = document.createElement('kbd');
     keys.textContent = shortcut;
-    document.querySelector('#shortcut').replaceChildren('press ', keys);
+    document.querySelector('#shortcut').replaceChildren(' or press ', keys);
   }
 });
-void restore();
+void showPin();
 
 const siteList = document.querySelector('#sites');
 const siteInput = document.querySelector('#site');
 const siteStatus = document.querySelector('#site-status');
 const siteForm = document.querySelector('#add-site');
+const allSites = document.querySelector('#all-sites');
+const singleSites = document.querySelector('#single-sites');
 
 async function showSites() {
   const sites = await fieldSites();
+  // Single sites change nothing while the button appears everywhere.
+  allSites.checked = singleSites.hidden = (await fieldMatches()).includes(ALL_SITES);
   siteList.replaceChildren(...sites.map(pattern => {
     const item = document.createElement('li');
     const host = new URL(pattern).hostname;
@@ -142,24 +203,32 @@ async function showSites() {
   }));
 }
 
+// Returns whether the change took effect.
 async function changeSite(pattern, add) {
   siteStatus.textContent = '';
   const access = { origins: [pattern] };
   try {
-    // Request directly from the submit gesture, before any async work.
+    // Request directly from the user's gesture, before any async work.
     if (add && !await chrome.permissions.request(access)) {
       siteStatus.textContent = 'Site access was not granted.';
-      return;
+      return false;
     }
     if (!add) await chrome.permissions.remove(access);
     if (!await chrome.runtime.sendMessage('sync-fields')) throw Error();
-    const granted = (await fieldSites()).includes(pattern);
-    if (granted !== add) throw Error();
-    siteInput.value = '';
-    siteStatus.textContent = add ? 'Site added. Reload its sign-in page to see the button.'
-      : 'Site removed. You can still use the toolbar.';
+    const { origins } = await chrome.permissions.getAll();
+    if (origins.includes(pattern) !== add) throw Error();
+    if (pattern === ALL_SITES) {
+      siteStatus.textContent = add ? 'On for all websites. Reload open sign-in pages to see the button.'
+        : 'Off for all websites. You can still use the toolbar.';
+    } else {
+      siteInput.value = '';
+      siteStatus.textContent = add ? 'Site added. Reload its sign-in page to see the button.'
+        : 'Site removed. You can still use the toolbar.';
+    }
+    return true;
   } catch {
     siteStatus.textContent = 'Could not update the button. Check site access in Chrome and try again.';
+    return false;
   } finally {
     await showSites();
   }
@@ -174,6 +243,8 @@ siteForm.onsubmit = event => {
   }
   void changeSite(pattern, true);
 };
+allSites.onchange = () => changeSite(ALL_SITES, allSites.checked);
 chrome.permissions.onRemoved.addListener(showSites);
 chrome.permissions.onAdded.addListener(showSites);
-void showSites();
+const sitesShown = showSites();
+void restore();

@@ -1,0 +1,84 @@
+name: release chrome extension
+
+# Publishes the ZIP for manual installation as a GitHub pre-release. Push a
+# tag with the version of the extension, for example chrome-extension-0.5.1.
+# Nothing here uploads to the Chrome Web Store.
+on:
+  push:
+    tags:
+      - 'chrome-extension-*'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      zip: ${{ steps.package.outputs.zip }}
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # The release has to come from main, see below.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the tag
+        run: |
+          version=$(jq -r .version browser_extensions/autofill/chrome/manifest.json)
+          if [[ "$GITHUB_REF_NAME" != "chrome-extension-$version" ]]; then
+            echo "::error::Expected the tag chrome-extension-$version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag a commit that is on main"
+            exit 1
+          fi
+      - name: Test the extension
+        run: node browser_extensions/autofill/chrome/extension_test.mjs "$RUNNER_TEMP"
+      - name: Package for manual installation
+        id: package
+        run: |
+          zip=$(node browser_extensions/autofill/chrome/package.mjs "$RUNNER_TEMP/release" --manual)
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "version=${GITHUB_REF_NAME#chrome-extension-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chrome-extension
+          path: ${{ runner.temp }}/release/${{ steps.package.outputs.zip }}
+          if-no-files-found: error
+
+  # Only this job may write, and it runs no code from the repository.
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: chrome-extension
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ZIP: ${{ needs.package.outputs.zip }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          cat > notes.md <<NOTES
+          The AuthPass extension for Google Chrome, for people who install it by hand.
+          It needs AuthPass 1.10.0 or later for Windows or Mac.
+
+          [How to install, update and replace it](https://authpass.app/docs/chrome-extension-manual/)
+
+          Chrome does not update this copy. AuthPass tells you when it is out of date.
+
+          SHA-256: \`$(sha256sum "$ZIP" | cut -d ' ' -f 1)\`
+          NOTES
+          # Not the latest release. That stays the AuthPass app.
+          gh release create "$GITHUB_REF_NAME" "$ZIP" --verify-tag \
+            --prerelease --latest=false \
+            --title "AuthPass for Chrome $VERSION" --notes-file notes.md

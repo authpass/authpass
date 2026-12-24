@@ -137,6 +137,8 @@ void main() {
     for (final pem in [
       '',
       'secret',
+      '-----BEGIN PRIVATE KEY-----END PRIVATE KEY-----',
+      '-----BEGIN PRIVATE KEY----------END PRIVATE KEY-----',
       ecPem.replaceFirst('MIGH', 'M!GH'),
       ecPem.replaceAll('PRIVATE KEY', 'EC PRIVATE KEY'),
       for (var length = 0; length < 68; length++) ...[

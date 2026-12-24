@@ -45,6 +45,8 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.suites), 'ios')
     runs-on: macos-latest
+    # It takes up to 35 minutes. A job which hangs blocks a runner for hours.
+    timeout-minutes: 60
 
     strategy:
       matrix:
@@ -61,6 +63,8 @@ jobs:
         xcrun swiftc -parse-as-library authpass/ios/Runner/AutofillOutcomes.swift \
           authpass/test/autofill/AutofillOutcomesTests.swift -o "$RUNNER_TEMP/autofill-outcomes-test"
         "$RUNNER_TEMP/autofill-outcomes-test" "$RUNNER_TEMP"
+    - name: Test macOS AutoFill unlocking
+      run: authpass/_tools/test-macos-autofill.sh
     - name: Checkout submodules
       shell: bash
       run: |
@@ -114,7 +118,11 @@ jobs:
     - name: Run iOS integration tests
       if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
       working-directory: authpass
-      run: ~/deps/flutter/bin/flutter test integration_test
+      timeout-minutes: 25
+      # Tries again if Flutter hangs before the first test. Call Flutter
+      # directly again once https://github.com/flutter/flutter/issues/181771
+      # is fixed in the version we use, see the script.
+      run: python3 ../.github/ci/ios_integration_test.py ~/deps/flutter/bin/flutter test integration_test
 
 
   # Android was the one platform with no runtime coverage at all: the kdbx-open
@@ -153,6 +161,13 @@ jobs:
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
       run: "./authpass/_tools/ci-install-deps.sh linux"
+    # Compiling cnativeapi's C++ takes over a minute per architecture. The build
+    # checks the files and settings behind each result before reusing it.
+    - name: Cache compiled native assets
+      uses: actions/cache@v4
+      with:
+        path: authpass/.dart_tool/hooks_runner
+        key: native-assets-${{ runner.os }}-${{ github.job }}-${{ hashFiles('authpass/pubspec.lock', 'authpass/_tools/_flutter_version.sh', 'authpass/android/gradle.properties') }}
     # The emulator is unusably slow without hardware acceleration, and the
     # runner's kvm device is root-only by default.
     - name: Enable KVM

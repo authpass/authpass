@@ -7,6 +7,9 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.util.Log
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.credentials.GetCredentialResponse
@@ -67,13 +70,16 @@ internal fun Activity.returnPasskey(json: String) {
 internal fun Activity.explain(message: Int) =
     Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
 
-/** Signs in with a chosen passkey if its vault is still open. */
+/** Signs in with a chosen passkey if its vault is still open, or creates one in
+ * a vault that is open in the app. */
 @RequiresApi(34)
-class PasskeyActivity : Activity() {
+class PasskeyActivity : Activity(), PasskeySaver {
     private val app get() = application as PopupApplication
     private val signal = CancellationSignal()
     private var started = false
     private var taken: FlutterEngine? = null
+    override var saving = false
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,7 +93,43 @@ class PasskeyActivity : Activity() {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         if (!isTopResumedActivity || started || isFinishing) return
         started = true
-        begin()
+        if (intent.action == PASSKEY_CREATE) create() else begin()
+    }
+
+    private fun create() {
+        val passkey = newPasskey(intent) ?: return finish()
+        val channel = when (val writer = app.passkeyWriter(this)) {
+            is PasskeyWriter.Launcher -> writer.channel
+            PasskeyWriter.Window -> return unlock()
+            PasskeyWriter.Nobody -> {
+                explain(if (app.passkeySaving) R.string.passkey_slow else R.string.passkey_busy)
+                return finish()
+            }
+        }
+        PasskeyCreation(
+            this, signal, channel, passkey, unlockedNow = false,
+            mayWrite = { (app.passkeyWriter(this) as? PasskeyWriter.Launcher)?.channel === channel },
+            // The app itself saved it, even if it was locked meanwhile.
+            undisturbed = { true },
+            saving = {
+                saving = true
+                // Uploading can take a while, and nothing else is on screen.
+                setContentView(FrameLayout(this).apply {
+                    addView(ProgressBar(context), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                })
+            },
+            noVault = {
+                explain(R.string.passkey_no_database)
+                finish()
+            },
+        ).start()
+    }
+
+    // The vault is saved either way. The site should learn of it.
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (!saving) super.onBackPressed()
     }
 
     private fun begin(tries: Int = 0) {
@@ -109,7 +151,7 @@ class PasskeyActivity : Activity() {
             taken = session.first
             session.first.popupChannel()
         } else app.passkeyChannel() ?: return unlock()
-        verifyPasskeyCaller(request.callingAppInfo, site, option.clientDataHash, app.handler) { proof ->
+        verifyPasskeyCaller(request.callingAppInfo, site, option.clientDataHash, app) { proof ->
             if (isFinishing || isDestroyed) return@verifyPasskeyCaller
             if (proof == null) return@verifyPasskeyCaller refused()
             // Unlocking the vault for this request was the user check.
