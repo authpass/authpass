@@ -125,6 +125,18 @@ Future<(Uint8List, KdbxContentDigest)> _upgrade(
   }
 }
 
+/// Makes the next save of [file] write KDBX 4, after its upgraded file was
+/// stored. This is no change of the database, so it does not mark anything as
+/// unsaved.
+@NonNls
+void continueAsKdbx4(KdbxFile file) {
+  file.header.upgrade(KdbxVersion.V4.major);
+  // Only KDBX 3 has it, and it would not fit the new header.
+  file.body.meta.node.children.removeWhere(
+    (child) => child is XmlElement && child.name.local == 'HeaderHash',
+  );
+}
+
 /// Digests of everything a database file contains, to compare two files which
 /// use a different version of the format.
 ///
