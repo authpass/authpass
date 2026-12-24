@@ -23,7 +23,7 @@ GOOD TO KNOW
 • Your logins stay in AuthPass. The extension only gets the one you choose.
 
 WHAT YOU NEED
-• The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/
+• The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/#download
 • Windows 11 with Windows Hello, and Chrome installed for all users.
 • Or an Apple Silicon Mac with macOS 15 or later.
 
@@ -157,6 +157,7 @@ Watch or, on a Mac with neither, the Mac password.
 - Put the downloads for Windows and Mac on the
   [Chrome help page](https://authpass.app/docs/chrome-autofill/) and remove
   "beta" there. The description and the extension send people to it for AuthPass.
+  Keep `#download` in those links. Without it, the page opens the extension.
 - Publish the [Windows guide](https://authpass.app/docs/chrome-extension-windows/)
   that the test instructions link to. Its pictures must match the build that
   reviewers install. Once the extension is listed, remove the note there that
