@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PasskeyCallerTest {
     private val certificate = fingerprint(ByteArray(32) { it.toByte() })
@@ -64,15 +65,44 @@ class PasskeyCallerTest {
     }
 
     @Test
-    fun browserListKeepsPackagesAndSignersTogether() {
-        val apps = JSONObject(BrowserSignatures.allowlist).getJSONArray("apps")
-        assertEquals(5, apps.length())
-        for (index in 0 until apps.length()) {
-            val info = apps.getJSONObject(index).getJSONObject("info")
-            val signer = info.getJSONArray("signatures").getJSONObject(0)
-            assertEquals("release", signer.getString("build"))
-            assertTrue(BrowserSignatures.matches(info.getString("package_name"),
-                signer.getString("cert_fingerprint_sha256")))
+    fun passkeyAppsIncludeTheBrowsersTrustedWithPasswords() {
+        val apps = passkeyApps()
+        for (name in listOf("com.android.chrome", "org.mozilla.firefox", "com.brave.browser",
+            "com.microsoft.emmx", "com.sec.android.app.sbrowser")) {
+            assertTrue(name, apps.getValue(name).any { BrowserSignatures.matches(name, it) })
+        }
+    }
+
+    @Test
+    fun playServicesMayAskForPasskeysButIsNoBrowser() {
+        val name = "com.google.android.gms"
+        val signers = passkeyApps().getValue(name)
+        // The first signer of Play services, which androidx.credentials compares.
+        assertTrue(signers.any { BrowserSignatures.matches("com.android.chrome", it) })
+        assertFalse(BrowserSignatures.known(name))
+        assertFalse(signers.any { BrowserSignatures.matches(name, it) })
+    }
+
+    @Test
+    fun passkeyAppsHaveOnlyReleaseSigners() {
+        val signers = passkeyApps().values.flatten()
+        assertTrue(signers.all { Regex("([0-9A-F]{2}:){31}[0-9A-F]{2}").matches(it) })
+        // Listed as the debug signer of Chrome, but as a release of Play services.
+        assertFalse(signers.any { it.startsWith("19:75:B2:F1") })
+    }
+
+    private fun passkeyApps(): Map<String, List<String>> {
+        val apps = JSONObject(File("src/autofillPopup/res/raw/passkey_apps.json").readText()).getJSONArray("apps")
+        return (0 until apps.length()).associate { index ->
+            val app = apps.getJSONObject(index)
+            assertEquals("android", app.getString("type"))
+            val info = app.getJSONObject("info")
+            val signatures = info.getJSONArray("signatures")
+            info.getString("package_name") to (0 until signatures.length()).map {
+                val signature = signatures.getJSONObject(it)
+                assertEquals("release", signature.getString("build"))
+                signature.getString("cert_fingerprint_sha256")
+            }
         }
     }
 
