@@ -70,15 +70,30 @@ jobs:
           echo "::set-output name=outputfilename::${filename}"
           echo "::set-output name=outputpath::${filename}"
       - name: upload artifact
+        id: upload
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: >-
           ./authpass/_tools/ship.sh secrets exec --keystore upload --api-key upload --
           ./authpass/_tools/upload-artifact.sh ${{ steps.build.outputs.outputfilename }}
-      - uses: docker://lpenz/ghaction-packagecloud:0.4
+      # Existing installations have `debian/ stretch` in their apt sources.
+      # Without this push they silently stop receiving updates.
+      - name: push to packagecloud (debian/stretch, existing installations)
+        uses: docker://lpenz/ghaction-packagecloud:0.4
         with:
           files: ${{ steps.build.outputs.outputpath }}
           repository: authpass/debian/stretch
+        env:
+          PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
+      # The distribution-independent index the install guide points to.
+      # packagecloud refuses a version it already has, so the push above fails
+      # when a build is repeated. This one must still run then.
+      - name: push to packagecloud (any/any, install guide)
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        uses: docker://lpenz/ghaction-packagecloud:0.4
+        with:
+          files: ${{ steps.build.outputs.outputpath }}
+          repository: authpass/any/any
         env:
           PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
       - uses: actions/upload-artifact@v4
