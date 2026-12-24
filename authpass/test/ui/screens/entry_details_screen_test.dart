@@ -10,6 +10,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:clock/clock.dart';
@@ -163,6 +164,85 @@ void main() {
     expect(find.text('b.txt'), findsOneWidget);
     expect(find.text('a.txt'), findsOneWidget);
   });
+
+  /// Shows an entry with [fields].
+  Future<void> showEntry(
+    WidgetTester tester,
+    Map<String, StringValue> fields,
+  ) async {
+    await initializeDateFormatting('en');
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final file = TestUtil().createFile();
+    final entry = KdbxEntry.create(file, file.body.rootGroup);
+    for (final MapEntry(:key, :value) in fields.entries) {
+      entry.setString(KdbxKey(key), value);
+    }
+    file.body.rootGroup.addEntry(entry);
+    final kdbxBloc = _RecordingKdbxBloc();
+    final openedFile = KdbxOpenedFile(
+      fileSource: FileSourceUrl(
+        Uri.parse('https://authpass.app/'),
+        uuid: AppDataBloc.createUuid(),
+      ),
+      openedFile: OpenedFile(
+        (b) => b
+          ..lastOpenedAt = clock.now().toUtc()
+          ..uuid = AppDataBloc.createUuid()
+          ..sourceType = OpenedFilesSourceType.Url
+          ..sourcePath = 'foo'
+          ..name = 'bar',
+      ),
+      kdbxFile: file,
+      kdbxFileContent: FileContent(Uint8List(0)),
+    );
+    when(kdbxBloc.fileForKdbxFile(any)).thenReturn(openedFile);
+    when(kdbxBloc.openedFilesKdbx).thenReturn([file]);
+
+    await tester.pumpWidget(
+      app(
+        entry: entry,
+        kdbxBloc: kdbxBloc,
+        openedFile: openedFile,
+        env: await TestUtil.createEnv(),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('an empty TOTP field does not show an error', (tester) async {
+    await showEntry(tester, {
+      'otp': ProtectedValue.fromString(''),
+      'TOTP Seed': ProtectedValue.fromString('MZXW6'),
+    });
+    final loc = AppLocalizationsEn();
+    expect(find.byType(OtpFieldEntryEditor), findsOneWidget);
+    expect(
+      find.text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody)),
+      findsNothing,
+    );
+    // Stops the timer of the code.
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final name in ['OTPAuth', 'otpauth', 'TOTP Seed']) {
+    testWidgets('$name cannot be added as a custom field', (tester) async {
+      await showEntry(tester, {});
+      final fields = find.byType(EntryField).evaluate().length;
+      tester
+          .widget<AddFieldButton>(find.byType(AddFieldButton))
+          .onAddField(KdbxKey(name));
+      await tester.pump();
+      expect(
+        find.text(AppLocalizationsEn().entryFieldNameReserved),
+        findsOneWidget,
+      );
+      expect(find.byType(EntryField), findsNWidgets(fields));
+    });
+  }
 
   testWidgets('leaving the entry details hands the entry to the bloc', (
     tester,

@@ -409,6 +409,29 @@ void main() {
       expect(entry.getString(renamed), isNull);
     });
 
+    test('a merge changing how an empty value is stored is no conflict', () {
+      for (final (before, after) in [
+        (ProtectedValue.fromString(''), PlainValue('')),
+        (PlainValue(''), ProtectedValue.fromString('')),
+      ]) {
+        entry.setString(password, before);
+        final draft = EntryFieldDraft(entry);
+        draft.setString(password, ProtectedValue.fromString('new'));
+        entry.setString(password, after);
+        expect(draft.commit(), isTrue);
+        expect(entry.getString(password)?.getText(), 'new');
+      }
+    });
+
+    test('a value which was empty before still blocks a stale edit', () {
+      entry.setString(password, ProtectedValue.fromString(''));
+      final draft = EntryFieldDraft(entry);
+      draft.setString(password, ProtectedValue.fromString('mine'));
+      entry.setString(password, ProtectedValue.fromString('theirs'));
+      expect(draft.commit(), isFalse);
+      expect(entry.getString(password)?.getText(), 'theirs');
+    });
+
     test('a newer protected token blocks a stale repair', () {
       final key = KdbxKey('otp');
       entry.setString(
@@ -1200,6 +1223,38 @@ void main() {
       });
       expect(saved!.getString(KdbxKey('Secret')), isA<ProtectedValue>());
       expect(textOf(saved, 'Secret'), 'fresh');
+    });
+
+    // Older versions stored empty passwords like this.
+    testWidgets('a password for an unprotected empty field is protected', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        withPassword: false,
+        extra: {KdbxKeyCommon.PASSWORD: PlainValue('')},
+      );
+      await type(tester, passwordField, 'fresh');
+      await tester.tap(find.widgetWithText(TextFormField, 'title'));
+      await tester.pump();
+      expectShowsNoText(passwordField, 'fresh');
+      await save(tester);
+      expect(textOf(entry, 'Password'), 'fresh');
+      expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+    });
+
+    testWidgets('an empty password can be left unprotected', (tester) async {
+      final entry = await pumpEntry(
+        tester,
+        withPassword: false,
+        extra: {KdbxKeyCommon.PASSWORD: PlainValue('')},
+      );
+      final loc = AppLocalizationsEn();
+      await menu(tester, passwordField, loc.fieldUnprotect);
+      await type(tester, passwordField, 'fresh');
+      await save(tester);
+      expect(textOf(entry, 'Password'), 'fresh');
+      expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<PlainValue>());
     });
 
     testWidgets('a plain field moved to an empty Password becomes protected', (

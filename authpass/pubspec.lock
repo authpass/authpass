@@ -1212,10 +1212,10 @@ packages:
     dependency: "direct main"
     description:
       name: kdbx
-      sha256: a7bc2b8ebdbf7573ea82c70fb3b02f45c19e092db56c418ff25c6144f8d80c1f
+      sha256: e223321f472c8cf94ecc86924ea6f0019a7c592bfaaaa173b629c54fbe73ef0c
       url: "https://pub.dev"
     source: hosted
-    version: "2.9.0"
+    version: "2.10.0"
   leak_tracker:
     dependency: transitive
     description:
