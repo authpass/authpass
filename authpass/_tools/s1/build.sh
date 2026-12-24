@@ -137,12 +137,24 @@ if [[ ${2:-} != --release-host ]]; then
 fi
 plutil -create xml1 "$out/host.plist"
 buddy=/usr/libexec/PlistBuddy
+# Appends, because the app may already belong to a group.
+add_group() {
+  local key=:com.apple.security.application-groups
+  "$buddy" -c "Print $key" "$1" >/dev/null 2>&1 || "$buddy" -c "Add $key array" "$1"
+  "$buddy" -c "Add $key: string $2" "$1"
+}
+if [[ ${2:-} == --release-host && ${AUTHPASS_MAC_AUTOFILL:-NO} == YES ]]; then
+  # Only a release with the AutoFill extension: the profile has to allow both.
+  # Xcode fills in the group, see macos/Runner/Configs/Autofill.xcconfig.
+  "$buddy" -c 'Add :com.apple.developer.authentication-services.autofill-credential-provider bool true' \
+    "$out/app.plist"
+  add_group "$out/app.plist" '$(AUTHPASS_APP_GROUP)'
+fi
 "$buddy" -c 'Add :com.apple.security.app-sandbox bool true' "$out/host.plist"
 cp "$out/host.plist" "$out/runtime.plist"
 "$buddy" -c 'Add :com.apple.security.inherit bool true' "$out/runtime.plist"
 for plist in "$out/app.plist" "$out/host.plist"; do
-  "$buddy" -c 'Add :com.apple.security.application-groups array' \
-    -c "Add :com.apple.security.application-groups:0 string $group" "$plist"
+  add_group "$plist" "$group"
 done
 sign() {
   if [[ -n ${APPLE_KEYCHAIN:-} ]]; then

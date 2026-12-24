@@ -321,10 +321,10 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
       }
     }
-    unawaited(_deps.kdbxBloc.retryAutofillRemovals());
+    unawaited(_deps.kdbxBloc.refreshAutofill());
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
-        unawaited(_deps.kdbxBloc.retryAutofillRemovals());
+        unawaited(_deps.kdbxBloc.refreshAutofill());
         unawaited(_deps.analytics.collectAutofillOutcomes());
       },
     );
