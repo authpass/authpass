@@ -478,7 +478,8 @@ class _GroupListFlatContentState extends State<GroupListFlatContent> {
   Widget build(BuildContext context) {
     final kdbxBloc = Provider.of<KdbxBloc>(context);
     final isDirty = kdbxBloc.openedFiles.entries.any(
-      (element) => element.key.supportsWrite && element.value.kdbxFile.isDirty,
+      (element) =>
+          element.key.supportsWrite && element.value.kdbxFile.hasChangesToSave,
     );
     final loc = AppLocalizations.of(context);
     return Scaffold(
@@ -514,7 +515,7 @@ class _GroupListFlatContentState extends State<GroupListFlatContent> {
                         final savedFiles = <String>[];
                         for (final entry in kdbxBloc.openedFiles.entries) {
                           if (entry.key.supportsWrite &&
-                              entry.value.kdbxFile.isDirty) {
+                              entry.value.kdbxFile.hasChangesToSave) {
                             await kdbxBloc.saveFile(entry.value.kdbxFile);
                             savedFiles.add(entry.key.displayName);
                           }

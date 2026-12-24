@@ -3173,10 +3173,10 @@ class KdbxBloc {
         }
         final wasKdbx3 = file.kdbxFile.header.version < KdbxVersion.V4;
         mergeStoredFile(file.kdbxFile, remoteFile);
-        if (wasKdbx3 &&
-            file.kdbxFile.header.version >= KdbxVersion.V4 &&
-            !file.kdbxFile.isDirty) {
-          // Only this copy has everything, and AutoFill needs a save.
+        if (wasKdbx3 && file.kdbxFile.header.version >= KdbxVersion.V4) {
+          // Only this copy has everything, and AutoFill needs a save. The merge
+          // can leave nothing unsaved, or only custom data, which is not enough
+          // to offer a save. See [KdbxFileUnsavedChanges.hasChangesToSave].
           file.kdbxFile.body.meta.modify(() {});
         }
         _invalidateEditors(file.kdbxFile);
@@ -3295,6 +3295,12 @@ class KdbxBloc {
     }
     return ByteUtils.eq(binary.value.sublist(0, cloudId.length), cloudId);
   }
+}
+
+extension KdbxFileUnsavedChanges on KdbxFile {
+  /// Whether to offer the user to save the file. Custom data does not count,
+  /// because a failed save leaves the save counter in there changed.
+  bool get hasChangesToSave => dirtyObjects.isNotEmpty || body.meta.isDirty;
 }
 
 abstract class AttachmentProvider {

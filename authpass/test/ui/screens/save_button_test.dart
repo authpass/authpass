@@ -38,82 +38,104 @@ class _Diac extends Fake implements DiacBloc {
 }
 
 void main() {
+  final credentials = kdbx3FixtureCredentials();
+  final save = find.byIcon(Icons.save);
   final screens = <String, Widget Function()>{
     'password list': () =>
         PasswordList(selectedEntry: null, onEntrySelected: (_, _) {}),
     'group list': GroupListFlat.new,
   };
-  for (final MapEntry(key: name, value: screen) in screens.entries) {
-    for (final readOnly in [false, if (name == 'password list') true]) {
-      testWidgets('$name offers to save a merged reload '
-          '(read-only: $readOnly)', (tester) async {
-        // Only this device has the entry. The other one upgraded an old copy.
-        final harness = (await tester.runAsync(() async {
-          final credentials = kdbx3FixtureCredentials();
-          final file = await KdbxFormat().read(
-            await createKdbx3Fixture(),
-            credentials,
-          );
-          for (final entry in file.body.rootGroup.getAllEntries()) {
-            // The icon of the fixture is no image which can be shown.
-            entry.customIcon = null;
-          }
-          final original = await file.save();
-          file.body.rootGroup.addEntry(
-            KdbxEntry.create(file, file.body.rootGroup)
-              ..setString(KdbxKeyCommon.TITLE, PlainValue('Only here')),
-          );
-          final harness = await UpgradeHarness.open(await file.save());
-          harness.source
-            ..readOnly = readOnly
-            ..changeElsewhere(
-              (await convertToKdbx4(KdbxFormat(), original, credentials)).bytes,
-            );
-          return harness;
-        }))!;
-        final cloud = _Cloud();
-        addTearDown(cloud.cloudStatus.close);
-        await tester.pumpWidget(
-          MultiProvider(
-            providers: [
-              Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
-              Provider<Analytics>.value(value: _Analytics()),
-              Provider<AppData>.value(value: AppData()),
-              Provider<KdbxBloc>.value(value: harness.bloc),
-              ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),
-              Provider.value(value: CommonFields(AppLocalizationsEn())),
-              Provider.value(value: KeyboardShortcutEvents()),
-              Provider<DiacBloc>.value(value: _Diac()),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: screen(),
-            ),
-          ),
-        );
-        await tester.pump();
-        final save = find.byIcon(Icons.save);
-        expect(save, findsNothing);
-        expect(find.byType(UnsupportedWrite), findsNothing);
 
+  Future<KdbxFile> createFile() async {
+    final file = await KdbxFormat().read(
+      await createKdbx3Fixture(),
+      credentials,
+    );
+    for (final entry in file.body.rootGroup.getAllEntries()) {
+      // The icon of the fixture is no image which can be shown.
+      entry.customIcon = null;
+    }
+    return file;
+  }
+
+  Future<void> show(
+    WidgetTester tester,
+    UpgradeHarness harness,
+    Widget screen,
+  ) async {
+    final cloud = _Cloud();
+    addTearDown(cloud.cloudStatus.close);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
+          Provider<Analytics>.value(value: _Analytics()),
+          Provider<AppData>.value(value: AppData()),
+          Provider<KdbxBloc>.value(value: harness.bloc),
+          ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),
+          Provider.value(value: CommonFields(AppLocalizationsEn())),
+          Provider.value(value: KeyboardShortcutEvents()),
+          Provider<DiacBloc>.value(value: _Diac()),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: screen,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(save, findsNothing);
+    expect(find.byType(UnsupportedWrite), findsNothing);
+  }
+
+  /// Only this device has an entry. The other one upgraded an old copy, and
+  /// with [customData] it also has something which is missing here.
+  Future<UpgradeHarness> openWithEntry({required bool customData}) async {
+    final file = await createFile();
+    final converted = await convertToKdbx4(
+      KdbxFormat(),
+      await file.save(),
+      credentials,
+    );
+    file.body.rootGroup.addEntry(
+      KdbxEntry.create(file, file.body.rootGroup)
+        ..setString(KdbxKeyCommon.TITLE, PlainValue('Only here')),
+    );
+    final harness = await UpgradeHarness.open(await file.save());
+    final other = await KdbxFormat().read(converted.bytes, credentials);
+    // So that a merge does not change the other settings.
+    other.body.meta.settingsChanged.set(
+      harness.file.body.meta.settingsChanged.get(),
+    );
+    if (customData) {
+      other.body.meta.customData['other'] = 'device';
+    }
+    harness.source.changeElsewhere(await other.save());
+    return harness;
+  }
+
+  for (final MapEntry(key: name, value: screen) in screens.entries) {
+    for (final customData in [false, true]) {
+      testWidgets('$name offers to save a merged reload '
+          '(custom data elsewhere: $customData)', (tester) async {
+        final harness = (await tester.runAsync(
+          () => openWithEntry(customData: customData),
+        ))!;
+        await show(tester, harness, screen());
         await tester.runAsync(
           () => harness.bloc.reload(harness.opened).last,
         );
         await tester.pump();
-        if (readOnly) {
-          expect(save, findsNothing);
-          expect(find.byType(UnsupportedWrite), findsOneWidget);
-          return;
-        }
         expect(save, findsOneWidget);
 
         await tester.runAsync(() async {
           await tester.tap(save);
-          while (harness.file.isDirty) {
+          for (var i = 0; i < 500 && harness.file.isDirty; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 10));
           }
         });
+        expect(harness.file.isDirty, isFalse);
         await tester.pumpAndSettle();
         expect(save, findsNothing);
         final stored = (await tester.runAsync(harness.readStored))!;
@@ -124,5 +146,36 @@ void main() {
         );
       });
     }
+
+    testWidgets('$name offers nothing after a login could not be added', (
+      tester,
+    ) async {
+      final harness = (await tester.runAsync(
+        () async => UpgradeHarness.open(await (await createFile()).save()),
+      ))!;
+      await show(tester, harness, screen());
+      harness.source.failWrite = true;
+      final added = await tester.runAsync(
+        () => harness.bloc.addSavedEntry(
+          harness.file,
+          (entry) => entry.setString(KdbxKeyCommon.TITLE, PlainValue('New')),
+        ),
+      );
+      expect(added, isFalse);
+      await tester.pump();
+      expect(save, findsNothing);
+    });
   }
+
+  testWidgets('warns that a merged reload cannot be saved', (tester) async {
+    final harness = (await tester.runAsync(
+      () => openWithEntry(customData: true),
+    ))!;
+    harness.source.readOnly = true;
+    await show(tester, harness, screens['password list']!());
+    await tester.runAsync(() => harness.bloc.reload(harness.opened).last);
+    await tester.pump();
+    expect(save, findsNothing);
+    expect(find.byType(UnsupportedWrite), findsOneWidget);
+  });
 }

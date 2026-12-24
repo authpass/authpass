@@ -437,7 +437,6 @@ void main() {
     'icon': (file) => file.body.meta.addCustomIcon(
       KdbxCustomIcon(uuid: KdbxUuid.random(), data: Uint8List(4)),
     ),
-    'history limit': (file) => file.body.meta.historyMaxItems.set(3),
   };
   for (final MapEntry(key: name, value: change) in onlyHere.entries) {
     test('a reload keeps what only the open file has ($name)', () async {
@@ -477,8 +476,6 @@ void main() {
           expect(stored.body.meta.customData['only'], 'here');
         case 'icon':
           expect(stored.body.meta.customIcons, hasLength(iconsBefore));
-        case 'history limit':
-          expect(stored.body.meta.historyMaxItems.get(), 3);
         default:
           expect(urlsOf(stored), contains('only here'));
       }
@@ -510,6 +507,20 @@ void main() {
     await harness.bloc.reload(harness.opened).last;
     expect(urlsOf(harness.file), contains('here'));
     expect(harness.file.body.rootGroup.getAllEntries(), hasLength(1));
+    expectSaved(harness);
+    expect(harness.mirror.opened, hasLength(1));
+  });
+
+  test('a reload takes over a setting without a date', () async {
+    final harness = await UpgradeHarness.open(original);
+    harness.source.changeElsewhere(
+      await changed(
+        upgraded,
+        (file) => file.body.meta.historyMaxItems.set(3),
+      ),
+    );
+    await harness.bloc.reload(harness.opened).last;
+    expect(harness.file.body.meta.historyMaxItems.get(), 3);
     expectSaved(harness);
     expect(harness.mirror.opened, hasLength(1));
   });
