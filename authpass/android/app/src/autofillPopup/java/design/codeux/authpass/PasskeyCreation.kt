@@ -109,7 +109,7 @@ internal class PasskeyCreation(
         if (gone) return@ask
         val vaults = PasskeyVault.list(data)?.map { PasskeyVault(it.id, it.name, unlockedNow && it.verified) }
         if (vaults.isNullOrEmpty()) return@ask noVault()
-        verifyPasskeyCaller(passkey.caller, passkey.site, passkey.request.clientDataHash, app.handler) { proof ->
+        verifyPasskeyCaller(passkey.caller, passkey.site, passkey.request.clientDataHash, app) { proof ->
             when {
                 gone -> Unit
                 proof == null -> fail(R.string.passkey_refused)

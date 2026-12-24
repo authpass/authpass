@@ -64,6 +64,13 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     internal val handler = Handler(Looper.getMainLooper())
     internal val passkeySession = PasskeySession(handler)
+
+    /** Who may name a website when asking for a passkey. Do not use this list for
+     * passwords, because it has apps that are not browsers. */
+    internal val passkeyApps by lazy {
+        resources.openRawResource(R.raw.passkey_apps).bufferedReader().use { it.readText() }
+    }
+
     /** Changes whenever a vault may have been saved by someone else. */
     internal var vaultVersion = 0
         private set

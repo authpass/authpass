@@ -1,8 +1,7 @@
 # Passkeys in AuthPass: plan
 
-Status: 2026-12-24. Signing in on Android is built and works on a Samsung phone.
-Creating passkeys on Android is built and works on an emulator. Everything else
-is a proposal. This is the separate
+Status: 2026-12-24. Creating passkeys and signing in on Android are built and
+work in Chrome on a Samsung phone. Everything else is a proposal. This is the separate
 passkey plan that [plan.md](plan.md) asks for. Background is in
 [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
@@ -160,10 +159,13 @@ AutoFill is also excluded here.
 
 **Checking the caller**
 
-- *Browsers:* `callingAppInfo.getOrigin()` with an allowlist of package names
-  and signatures. Generate it from the same source as `BrowserSignatures`, so
-  there is one list. Unknown browsers are refused. If `getOrigin()` throws, stop.
-  Never treat that caller as a native app.
+- *Browsers:* `callingAppInfo.getOrigin()` with the release signers from
+  [Google's list](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json).
+  `_tools/update-passkey-apps.sh` writes them to `passkey_apps.json`. The list
+  has apps that are not browsers, such as Google Play services, which asks for
+  Chrome. Passwords therefore keep the short list in `BrowserSignatures`. Callers
+  that are not listed are refused. If `getOrigin()` throws, stop. Never treat that
+  caller as a native app.
   The browser has already checked `rpId` against the page. Do not repeat that
   check, because sites may legitimately use a related domain. Sign the hash the
   browser supplies and return a placeholder for the client data.
@@ -267,10 +269,22 @@ test app on the branch `claude/passkey-android-probe`)
   minutes. Closing the window earlier stops its engine in the middle of saving,
   and a late write could overwrite a retry. A save that took 75 seconds worked on
   the emulator.
-- Not tested: a real phone, a real cloud file, a native app, other browsers and a
-  minified release build.
+- Tested on a Samsung Galaxy A54 with Android 17 and Chrome 159. The page
+  verified two new passkeys for different accounts, and a sign-in with one of
+  them, each with a closed vault and the master password. Here Google Play
+  services asks for the passkey, not Chrome. AuthPass refused that until it used
+  Google's list.
+- On that phone, an account the site already lists is refused as intended, but
+  the page gets `NotReadableError`. AuthPass sends `InvalidStateError`, so it is
+  probably lost on the way through Play services.
+- Not tested: an open vault on a real phone, a real cloud file, a native app,
+  other browsers and a minified release build.
 
 **Limits to explain to users**
+
+- Chrome 159 shows Google Password Manager first when creating a passkey, even if
+  AuthPass is the preferred service. AuthPass is behind "More options". On the
+  A54 with Samsung Pass as the preferred service, it takes one more step.
 
 - Passkeys in Chrome do not need **Autofill using another service** and AuthPass
   does not have to be the preferred service. Being turned on under *Additional
@@ -480,7 +494,7 @@ a security review before release.
 
 | Question | Recommendation |
 |---|---|
-| Which Android browsers are trusted? | Start with the five in `BrowserSignatures`, then add more on request. [Google's list](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json) has 82 apps |
+| Which Android browsers are trusted? | Decided: all release apps on Google's list for passkeys, and only the five in `BrowserSignatures` for passwords |
 | Is Windows support limited to the Store build at first? | Yes |
 | Should the extension ask for access to all sites? | No, keep per-site approval |
 | Does entering the vault password count as user verification? | Yes, if entered for that request |

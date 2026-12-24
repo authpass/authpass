@@ -129,6 +129,7 @@ internal object BrowserSignatures {
 
     // Release signers only, from https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json
     // Unknown browsers and certificate rotations use manual selection with confirmation.
+    // Passkeys trust more apps, see res/raw/passkey_apps.json.
     private val release = mapOf(
         "com.android.chrome" to "F0:FD:6C:5B:41:0F:25:CB:25:C3:B5:33:46:C8:97:2F:AE:30:F8:EE:74:11:DF:91:04:80:AD:6B:2D:60:DB:83",
         "org.mozilla.firefox" to "A7:8B:62:A5:16:5B:44:94:B2:FE:AD:9E:76:A2:80:D2:2D:93:7F:EE:62:51:AE:CE:59:94:46:B2:EA:31:9B:04",
@@ -136,13 +137,6 @@ internal object BrowserSignatures {
         "com.microsoft.emmx" to "01:E1:99:97:10:A8:2C:27:49:B4:D5:0C:44:5D:C8:5D:67:0B:61:36:08:9D:0A:76:6A:73:82:7C:82:A1:EA:C9",
         "com.sec.android.app.sbrowser" to "34:DF:0E:7A:9F:1C:F1:89:2E:45:C0:56:B4:97:3C:D8:1C:CF:14:8A:40:50:D1:1A:EA:4A:C5:A6:5F:90:0A:42"
     )
-
-    /** The same list in the format androidx.credentials expects. */
-    val allowlist by lazy {
-        release.entries.joinToString(",", "{\"apps\":[", "]}") { (name, signer) ->
-            """{"type":"android","info":{"package_name":"$name","signatures":[{"build":"release","cert_fingerprint_sha256":"$signer"}]}}"""
-        }
-    }
 
     fun known(requester: String) = requester in release
     fun matches(requester: String, fingerprint: String) = release[requester] == fingerprint
