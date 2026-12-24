@@ -28,9 +28,10 @@
 	<dict>
 		<key>NSExtensionAttributes</key>
 		<dict>
-			<!-- ProvidesPasskeys joins this once passkeys work. -->
 			<key>ASCredentialProviderExtensionCapabilities</key>
 			<dict>
+				<key>ProvidesPasskeys</key>
+				<true/>
 				<key>ProvidesPasswords</key>
 				<true/>
 			</dict>

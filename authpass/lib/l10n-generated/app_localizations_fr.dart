@@ -598,6 +598,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macAutofillWindowPasswords => 'Passwords';
 
   @override
+  String macAutofillWindowSignInTo(String site) {
+    return 'Sign in to $site';
+  }
+
+  @override
   String get macAutofillWindowSearch => 'Search all entries';
 
   @override
@@ -630,6 +635,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macAutofillWindowFill => 'Fill';
 
   @override
+  String get macAutofillWindowSignIn => 'Sign In';
+
+  @override
   String get macAutofillWindowUnlock => 'Unlock';
 
   @override
@@ -645,7 +653,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macAutofillWindowNoUserName => 'No user name';
 
   @override
+  String get macAutofillWindowPasskey => 'Passkey';
+
+  @override
   String get macAutofillWindowTouchIdReason => 'fill a password';
+
+  @override
+  String get macAutofillWindowTouchIdSignInReason => 'sign in with a passkey';
 
   @override
   String get macAutofillWindowLockedTitle => 'AuthPass is locked';
@@ -728,6 +742,22 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get macAutofillWindowEntryWithoutPassword =>
       'Add one in AuthPass, or choose another entry.';
+
+  @override
+  String get macAutofillWindowPasskeyNotFoundTitle =>
+      'This passkey is not available';
+
+  @override
+  String get macAutofillWindowPasskeyNotFound =>
+      'It was removed or changed in AuthPass. Cancel, and sign in another way.';
+
+  @override
+  String get macAutofillWindowCannotCreatePasskeysTitle =>
+      'AuthPass cannot create passkeys on a Mac yet';
+
+  @override
+  String get macAutofillWindowCannotCreatePasskeys =>
+      'Cancel, and save this passkey somewhere else. Passkeys you created with AuthPass on Android work here.';
 
   @override
   String get macAutofillWindowFailedTitle => 'AuthPass could not fill';

@@ -1,5 +1,7 @@
 import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_passkey/passkey.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
@@ -15,9 +17,10 @@ final _logger = Logger('autofill_identities');
 /// never asked for anything — `prepareCredentialList` is not called and the
 /// extension appears broken. Publishing here is what makes it reachable.
 ///
-/// Only a domain, a username and an opaque record id leave the app. The
-/// password stays in the vault and is read by the extension when a row is
-/// actually picked.
+/// Only a domain, a username and an opaque record id leave the app, and for a
+/// passkey also its credential id and user handle, which the system needs to
+/// find the right one. The password and the private key stay in the vault and
+/// are read by the extension when a row is actually picked.
 class AutofillIdentities {
   AutofillIdentities({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel(_channelName);
@@ -67,6 +70,7 @@ class AutofillIdentities {
       return;
     }
     final identities = <Map<String, String>>[];
+    final passkeys = <Map<String, Object>>[];
     for (final file in filesByUuid.entries) {
       // A vault the extension cannot open must not be advertised. Only kdbx4
       // exposes a transformed key, and without one AutofillMirror refuses to
@@ -95,19 +99,55 @@ class AutofillIdentities {
             ), // NON-NLS
           });
         }
+        // The extension for iOS cannot sign in with passkeys yet.
+        if (macAutofill != null) {
+          final passkey = _passkeyIdentity(file.key, entry, user);
+          if (passkey != null) {
+            passkeys.add(passkey);
+          }
+        }
       }
     }
     try {
       await _channel.invokeMethod<bool>('replaceIdentities', {
         'identities': identities,
+        'passkeys': passkeys, // NON-NLS
       });
-      _logger.fine('published ${identities.length} autofill identities.');
+      _logger.fine(
+        'published ${identities.length} passwords and '
+        '${passkeys.length} passkeys for autofill.',
+      );
     } on PlatformException catch (e, stackTrace) {
       // Never fatal: failing to advertise a credential costs a suggestion, not
       // the user's data, and the surrounding operation is opening or saving a
       // database.
       _logger.warning('Unable to publish autofill identities.', e, stackTrace);
     }
+  }
+
+  /// Null if the entry has no passkey, or a damaged one that cannot sign in.
+  @NonNls
+  static Map<String, Object>? _passkeyIdentity(
+    String fileUuid,
+    KdbxEntry entry,
+    String user,
+  ) {
+    final Passkey? passkey;
+    try {
+      passkey = KdbxPasskey.read(entry);
+    } on FormatException {
+      return null;
+    }
+    if (passkey == null) {
+      return null;
+    }
+    return {
+      'relyingParty': passkey.relyingParty,
+      'user': passkey.username.isEmpty ? user : passkey.username,
+      'credentialId': passkey.credentialId,
+      'userHandle': passkey.userHandle,
+      'recordIdentifier': recordIdentifier(fileUuid, entry.uuid.uuid),
+    };
   }
 
   /// Whether the user has switched AuthPass on as a credential provider.

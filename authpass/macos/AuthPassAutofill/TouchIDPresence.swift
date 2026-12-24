@@ -30,11 +30,15 @@ final class TouchIDPresence: PresenceCheck {
     return error.map { Self.problem(for: $0) } ?? .failed
   }
 
-  func verify() async throws {
+  func verify(_ reason: TouchIDReason) async throws {
+    let text =
+      switch reason {
+      case .fillPassword: autofillText("TouchIdReason")
+      case .signIn: autofillText("TouchIdSignInReason")
+      }
     do {
       try await context.evaluatePolicy(
-        .deviceOwnerAuthenticationWithBiometrics,
-        localizedReason: autofillText("TouchIdReason"))
+        .deviceOwnerAuthenticationWithBiometrics, localizedReason: text)
     } catch {
       throw Self.problem(for: error)
     }

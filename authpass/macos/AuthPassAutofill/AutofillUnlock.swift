@@ -27,6 +27,10 @@ enum AutofillProblem: Error, Equatable, CaseIterable {
   /// The entry is gone, or does not belong to this site.
   case entryNotForSite
   case entryWithoutPassword
+  /// The passkey was removed, or the site does not accept it.
+  case passkeyNotFound
+  /// Only the app can write to a database, and it cannot be asked yet.
+  case cannotCreatePasskeys
   case failed
 }
 
@@ -86,12 +90,18 @@ protocol SharedFiles: AnyObject {
   func watch(_ changed: @escaping @MainActor () -> Void) -> () -> Void
 }
 
+/// What the user confirms, for the text of the prompt.
+enum TouchIDReason {
+  case fillPassword
+  case signIn
+}
+
 /// One Touch ID prompt, and the keys it releases.
 @MainActor
 protocol PresenceCheck: AnyObject {
   /// Why Touch ID cannot work on this Mac right now. Shows nothing.
   func obstacle() -> AutofillProblem?
-  func verify() async throws
+  func verify(_ reason: TouchIDReason) async throws
   func keys(for vaults: [SharedVault]) async throws -> [String: CachedKey]
   /// Closes a waiting prompt. The keys cannot be read afterwards.
   func invalidate()
@@ -147,18 +157,24 @@ struct EntryID: Hashable {
 }
 
 struct EntryRow: Identifiable, Equatable {
-  let id: EntryID
+  /// One entry can have a password and a passkey, and then has two rows.
+  struct ID: Hashable {
+    let entry: EntryID
+    let isPasskey: Bool
+  }
+
+  let id: ID
   let label: String
   let username: String
   let database: String
   let matchesSite: Bool
 
-  init?(_ answer: Any?) {
+  init?(_ answer: Any?, isPasskey: Bool = false) {
     guard let fields = answer as? [String: Any],
       let file = fields["fileUuid"] as? String,
       let entry = fields["uuid"] as? String
     else { return nil }
-    id = EntryID(file: file, entry: entry)
+    id = ID(entry: EntryID(file: file, entry: entry), isPasskey: isPasskey)
     label = fields["label"] as? String ?? ""
     username = fields["username"] as? String ?? ""
     database = fields["fileName"] as? String ?? ""
@@ -189,6 +205,38 @@ struct FilledCredential: Equatable {
       throw AutofillProblem.failed
     }
     self.password = password
+  }
+}
+
+/// A sign-in with a passkey. macOS has checked that the website or app may ask
+/// for this site.
+struct PasskeyQuery: Equatable {
+  /// The `rpId`.
+  let site: String
+  let clientDataHash: Data
+  /// The credential ids the site accepts. Empty if it accepts any.
+  let allowed: [Data]
+
+  fileprivate var arguments: [String: Any] { ["rpId": site, "allowed": allowed] }
+}
+
+struct SignedPasskey: Equatable {
+  let credentialID: Data
+  let userHandle: Data
+  let authenticatorData: Data
+  let signature: Data
+
+  init(_ answer: Any?) throws {
+    guard let fields = answer as? [String: Any],
+      let credentialID = fields["credentialId"] as? Data, !credentialID.isEmpty,
+      let userHandle = fields["userHandle"] as? Data, !userHandle.isEmpty,
+      let authenticatorData = fields["authenticatorData"] as? Data, !authenticatorData.isEmpty,
+      let signature = fields["signature"] as? Data, !signature.isEmpty
+    else { throw AutofillProblem.failed }
+    self.credentialID = credentialID
+    self.userHandle = userHandle
+    self.authenticatorData = authenticatorData
+    self.signature = signature
   }
 }
 
@@ -392,7 +440,8 @@ final class AutofillRequest {
   private(set) var isFinished = false
 
   /// Whether Touch ID confirmed the user for this very request. Passwords do
-  /// not need it. Passkeys will: they must not rely on the unlocked time.
+  /// not need it. Passkeys do, because the site is told that the user was
+  /// verified: they must not rely on the unlocked time.
   private(set) var isUserVerified = false
 
   /// The unlocked time ended while the sheet was open.
@@ -416,17 +465,17 @@ final class AutofillRequest {
     detach()
   }
 
-  /// Uses the unlocked time, or asks for Touch ID.
-  func unlockVaults() async throws {
+  /// Asks for Touch ID. Without `forPasskey`, the unlocked time is enough.
+  func unlockVaults(forPasskey: Bool = false) async throws {
     try stopIfFinished()
     guard presence == nil else { throw AutofillProblem.failed }
     isUserVerified = false
     detach()
-    if let session = unlock.reusable() {
+    if !forPasskey, let session = unlock.reusable() {
       attach(session)
       return
     }
-    try await openAfterTouchID()
+    try await openAfterTouchID(forPasskey ? .signIn : .fillPassword)
   }
 
   func matches(for sites: [String]) async throws -> [EntryRow] {
@@ -449,15 +498,43 @@ final class AutofillRequest {
     complete(credential)
   }
 
-  private func rows(_ method: String, _ arguments: [String: Any]) async throws -> [EntryRow] {
+  func passkeys(for query: PasskeyQuery) async throws -> [EntryRow] {
+    try await rows("matchPasskeys", query.arguments, arePasskeys: true)
+  }
+
+  /// Signs in, only after a Touch ID for this very request. Hands over the
+  /// answer in the same step as the last check.
+  func sign(
+    _ query: PasskeyQuery, with entry: EntryID, complete: (SignedPasskey) -> Void
+  ) async throws {
+    guard let session, isUserVerified else { throw AutofillProblem.expired }
+    var arguments = query.arguments
+    arguments["fileUuid"] = entry.file
+    arguments["uuid"] = entry.entry
+    arguments["clientDataHash"] = query.clientDataHash
+    let signed: SignedPasskey
+    do {
+      signed = try SignedPasskey(await session.call("signPasskey", arguments))
+    } catch AutofillProblem.entryNotForSite {
+      throw AutofillProblem.passkeyNotFound
+    }
+    try stopIfFinished()
+    if let problem = session.check() { throw problem }
+    guard isUserVerified else { throw AutofillProblem.expired }
+    complete(signed)
+  }
+
+  private func rows(
+    _ method: String, _ arguments: [String: Any], arePasskeys: Bool = false
+  ) async throws -> [EntryRow] {
     guard let session else { throw AutofillProblem.expired }
     let answer = try await session.call(method, arguments)
     try stopIfFinished()
     guard let rows = answer as? [Any] else { throw AutofillProblem.failed }
-    return rows.compactMap(EntryRow.init)
+    return rows.compactMap { EntryRow($0, isPasskey: arePasskeys) }
   }
 
-  private func openAfterTouchID() async throws {
+  private func openAfterTouchID(_ reason: TouchIDReason) async throws {
     let environment = unlock.environment
     let before = try environment.files.state()
     let presence = environment.makePresence()
@@ -486,7 +563,7 @@ final class AutofillRequest {
     do {
       // Now, so that it is ready when the user has found the sensor.
       try reader.start()
-      try await presence.verify()
+      try await presence.verify(reason)
       let verifiedAt = environment.now()
       try stopIfChanged()
 

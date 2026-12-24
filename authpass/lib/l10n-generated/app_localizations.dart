@@ -1138,6 +1138,12 @@ abstract class AppLocalizations {
   /// **'Passwords'**
   String get macAutofillWindowPasswords;
 
+  /// macOS AutoFill window, shown over Safari and other apps. Title above the list if the website accepts a passkey. The list can also have passwords.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {site}'**
+  String macAutofillWindowSignInTo(String site);
+
   /// macOS AutoFill window, shown over Safari and other apps. Placeholder of the search field above the list.
   ///
   /// In en, this message translates to:
@@ -1192,6 +1198,12 @@ abstract class AppLocalizations {
   /// **'Fill'**
   String get macAutofillWindowFill;
 
+  /// macOS AutoFill window, shown over Safari and other apps. Button which signs in to the website with the selected passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get macAutofillWindowSignIn;
+
   /// macOS AutoFill window, shown over Safari and other apps. Button which asks for Touch ID.
   ///
   /// In en, this message translates to:
@@ -1222,11 +1234,23 @@ abstract class AppLocalizations {
   /// **'No user name'**
   String get macAutofillWindowNoUserName;
 
+  /// macOS AutoFill window, shown over Safari and other apps. Shown in the list, before the user name, for a passkey instead of a password.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get macAutofillWindowPasskey;
+
   /// macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to fill a password.” Look at how other apps end that sentence in your language. Do not add a period.
   ///
   /// In en, this message translates to:
   /// **'fill a password'**
   String get macAutofillWindowTouchIdReason;
+
+  /// macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to sign in with a passkey.” Look at how other apps end that sentence in your language. Do not add a period.
+  ///
+  /// In en, this message translates to:
+  /// **'sign in with a passkey'**
+  String get macAutofillWindowTouchIdSignInReason;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowLocked.
   ///
@@ -1359,6 +1383,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add one in AuthPass, or choose another entry.'**
   String get macAutofillWindowEntryWithoutPassword;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey is not available'**
+  String get macAutofillWindowPasskeyNotFoundTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyNotFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It was removed or changed in AuthPass. Cancel, and sign in another way.'**
+  String get macAutofillWindowPasskeyNotFound;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowCannotCreatePasskeys.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass cannot create passkeys on a Mac yet'**
+  String get macAutofillWindowCannotCreatePasskeysTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowCannotCreatePasskeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel, and save this passkey somewhere else. Passkeys you created with AuthPass on Android work here.'**
+  String get macAutofillWindowCannotCreatePasskeys;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowFailed.
   ///

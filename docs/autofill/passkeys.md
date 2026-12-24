@@ -16,7 +16,7 @@ how a request reaches AuthPass.
 | Platform | Route | Can we build it now? |
 |---|---|---|
 | Android 14+ | System API, `CredentialProviderService` | Yes. Covers apps and browsers that use Credential Manager |
-| macOS 14+, creating from 15 | System AutoFill extension | Yes, but AuthPass has no macOS AutoFill extension yet. It has to be built first |
+| macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in is written, creating needs a connection to the app first |
 | Chrome on macOS and Windows | AuthPass extension | Probably, after a compatibility test. It conflicts with some other password managers |
 | Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
 | Chrome on Linux | AuthPass extension | Only after Linux gets the desktop helper the extension talks to |
@@ -327,8 +327,8 @@ test app on the branch `claude/passkey-android-probe`)
 ## macOS
 
 macOS 14 or later can ask a password manager's AutoFill extension for passkeys.
-Safari and native apps use this. AuthPass has such an extension on iOS only, so
-the macOS one must be built first. [macos.md](macos.md) has the design.
+Safari and native apps use this. [macos.md](macos.md) has the design, and
+[what is built](macos.md#phase-4-signing-in-with-passkeys-as-built).
 
 **Chrome probably uses it too.** Chrome's source and Apple's documentation say
 so ([details and a hands-on test](macos.md#7-chrome-on-macos-s15)). If the test

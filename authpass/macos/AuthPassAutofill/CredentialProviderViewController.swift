@@ -34,9 +34,33 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     show(.choose, for: Requester(serviceIdentifiers))
   }
 
+  /// The list for a website which also accepts a passkey.
+  override func prepareCredentialList(
+    for serviceIdentifiers: [ASCredentialServiceIdentifier],
+    requestParameters: ASPasskeyCredentialRequestParameters
+  ) {
+    let passkey = PasskeyQuery(
+      site: requestParameters.relyingPartyIdentifier,
+      clientDataHash: requestParameters.clientDataHash,
+      allowed: requestParameters.allowedCredentials)
+    let site = ASCredentialServiceIdentifier(identifier: passkey.site, type: .domain)
+    show(
+      .choose, for: Requester(serviceIdentifiers.isEmpty ? [site] : serviceIdentifiers),
+      passkey: passkey)
+  }
+
+  /// Whoever signs in with passkeys is also offered for new ones, because
+  /// `ProvidesPasskeys` stands for both. So say that it does not work yet.
+  override func prepareInterface(forPasskeyRegistration registrationRequest: any ASCredentialRequest) {
+    show(
+      .createPasskey, for: Requester([registrationRequest.credentialIdentity.serviceIdentifier]))
+  }
+
   /// A clicked suggestion. This one must not show anything.
   override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
     guard let wanted = Suggestion(credentialRequest) else { return cancel(.failed) }
+    // A passkey always needs Touch ID, and there is no way to ask for it here.
+    guard wanted.passkey == nil else { return cancel(.userInteractionRequired) }
     Task {
       do {
         guard let entry = wanted.entry else { throw AutofillProblem.entryNotForSite }
@@ -54,34 +78,57 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
     guard let wanted = Suggestion(credentialRequest) else { return cancel(.failed) }
-    show(wanted.entry.map { .fill($0) } ?? .choose, for: wanted.requester)
+    show(
+      wanted.entry.map { .fill($0) } ?? .choose, for: wanted.requester, passkey: wanted.passkey)
   }
 
-  /// Only password requests are answered. Passkeys and one-time codes have types
-  /// of their own, and later versions of macOS may add more.
+  /// Passwords and passkeys. One-time codes have a type of their own, and later
+  /// versions of macOS may add more.
   private struct Suggestion {
     let entry: EntryID?
     let requester: Requester
+    let passkey: PasskeyQuery?
 
     init?(_ request: any ASCredentialRequest) {
-      guard request.type == .password,
-        let identity = request.credentialIdentity as? ASPasswordCredentialIdentity
-      else { return nil }
-      entry = EntryID(recordIdentifier: identity.recordIdentifier)
-      requester = Requester([identity.serviceIdentifier])
+      requester = Requester([request.credentialIdentity.serviceIdentifier])
+      switch request.type {
+      case .password:
+        guard let identity = request.credentialIdentity as? ASPasswordCredentialIdentity
+        else { return nil }
+        entry = EntryID(recordIdentifier: identity.recordIdentifier)
+        passkey = nil
+      case .passkeyAssertion:
+        // Only the passkey the user clicked can answer, never a list.
+        guard let request = request as? ASPasskeyCredentialRequest,
+          let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity,
+          let entry = EntryID(recordIdentifier: identity.recordIdentifier)
+        else { return nil }
+        self.entry = entry
+        passkey = PasskeyQuery(
+          site: identity.relyingPartyIdentifier, clientDataHash: request.clientDataHash,
+          allowed: [identity.credentialID])
+      default:
+        return nil
+      }
     }
   }
 
   // MARK: - the sheet and the answer
 
-  private func show(_ purpose: AutofillSheetModel.Purpose, for requester: Requester) {
+  private func show(
+    _ purpose: AutofillSheetModel.Purpose, for requester: Requester, passkey: PasskeyQuery? = nil
+  ) {
     request?.finish()
     guard case .success(let unlock) = AutofillSystem.unlock else { return cancel(.failed) }
     let request = AutofillRequest(unlock)
     self.request = request
     let model = AutofillSheetModel(
-      request: request, purpose: purpose, requester: requester,
+      request: request, purpose: purpose, requester: requester, passkey: passkey,
       onFill: { [weak self] in self?.complete($0) },
+      onSign: { [weak self] in
+        guard let passkey else { return }
+        self?.complete($0, for: passkey)
+      },
       onCancel: { [weak self] in self?.cancel(.userCanceled) })
     let host = NSHostingView(
       rootView: AutofillSheet(
@@ -96,6 +143,14 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     extensionContext.completeRequest(
       withSelectedCredential: ASPasswordCredential(
         user: credential.username, password: credential.password))
+  }
+
+  private func complete(_ signed: SignedPasskey, for passkey: PasskeyQuery) {
+    extensionContext.completeAssertionRequest(
+      using: ASPasskeyAssertionCredential(
+        userHandle: signed.userHandle, relyingParty: passkey.site, signature: signed.signature,
+        clientDataHash: passkey.clientDataHash, authenticatorData: signed.authenticatorData,
+        credentialID: signed.credentialID))
   }
 
   private func cancel(_ code: ASExtensionError.Code) {

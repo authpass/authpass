@@ -119,7 +119,7 @@ final class EngineReader: VaultReader {
 
   func call(_ method: String, _ arguments: [String: Any]) async throws -> Any? {
     do {
-      return try await engine.invoke(method, arguments)
+      return Self.fromDart(try await engine.invoke(method, arguments.mapValues(Self.toDart)))
     } catch AutofillEngineError.dart(let code, _) {
       // Without the message, which may name an entry or a file.
       throw ReaderError(code: code)
@@ -128,5 +128,20 @@ final class EngineReader: VaultReader {
 
   func stop() {
     engine.stop()
+  }
+
+  // Flutter has a type of its own for bytes. Nothing outside knows about it.
+
+  private static func toDart(_ value: Any) -> Any {
+    switch value {
+    case let bytes as Data: return FlutterStandardTypedData(bytes: bytes)
+    case let list as [Data]: return list.map { FlutterStandardTypedData(bytes: $0) }
+    default: return value
+    }
+  }
+
+  private static func fromDart(_ answer: Any?) -> Any? {
+    guard let fields = answer as? [String: Any] else { return answer }
+    return fields.mapValues { ($0 as? FlutterStandardTypedData)?.data ?? $0 }
   }
 }

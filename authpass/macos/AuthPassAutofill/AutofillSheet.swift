@@ -5,7 +5,7 @@ struct AutofillSheet: View {
   let appIcon: NSImage
   let openAuthPass: () -> Void
 
-  @State private var selection: EntryID?
+  @State private var selection: EntryRow.ID?
 
   var body: some View {
     VStack(spacing: 0) {
@@ -24,14 +24,27 @@ struct AutofillSheet: View {
     }
     .frame(minWidth: 420, minHeight: 320)
     .task { await model.start() }
+    .onChange(of: model.rows) {
+      // Signing in with a passkey should only need Return.
+      if !model.rows.contains(where: { $0.id == selection }) {
+        selection = model.rows.first.flatMap { $0.id.isPasskey ? $0.id : nil }
+      }
+    }
+  }
+
+  private var title: String {
+    if let passkey = model.passkey {
+      return autofillText("SignInTo", ["site": passkey.site])
+    }
+    return model.requester.name.map { autofillText("PasswordsFor", ["site": $0]) }
+      ?? autofillText("Passwords")
   }
 
   private var entries: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         AppIcon(image: appIcon, size: 28)
-        Text(model.requester.name.map { autofillText("PasswordsFor", ["site": $0]) }
-          ?? autofillText("Passwords"))
+        Text(title)
           .font(.headline)
           .lineLimit(1)
           .truncationMode(.head)
@@ -49,7 +62,7 @@ struct AutofillSheet: View {
         List(model.rows, selection: $selection) { row in
           EntryView(row: row, isSelected: row.id == selection)
         }
-        .contextMenu(forSelectionType: EntryID.self) { _ in
+        .contextMenu(forSelectionType: EntryRow.ID.self) { _ in
         } primaryAction: { ids in
           fill(ids.first)
         }
@@ -87,11 +100,13 @@ struct AutofillSheet: View {
       case .working:
         EmptyView()
       case .entries:
-        Button(autofillText("Fill")) { fill(selection) }
-          .keyboardShortcut(.defaultAction)
-          .buttonStyle(.borderedProminent)
-          .tint(.authPass)
-          .disabled(!model.rows.contains { $0.id == selection })
+        Button(selection?.isPasskey == true ? autofillText("SignIn") : autofillText("Fill")) {
+          fill(selection)
+        }
+        .keyboardShortcut(.defaultAction)
+        .buttonStyle(.borderedProminent)
+        .tint(.authPass)
+        .disabled(!model.rows.contains { $0.id == selection })
       case .problem(let problem):
         switch problem.action {
         case .unlock:
@@ -120,7 +135,7 @@ struct AutofillSheet: View {
     .padding(12)
   }
 
-  private func fill(_ id: EntryID?) {
+  private func fill(_ id: EntryRow.ID?) {
     guard let row = model.rows.first(where: { $0.id == id }) else { return }
     Task { await model.pick(row) }
   }
@@ -128,6 +143,16 @@ struct AutofillSheet: View {
 
 private extension EntryRow {
   var title: String { label.isEmpty ? autofillText("Untitled") : label }
+
+  var details: String {
+    let parts = [
+      id.isPasskey ? autofillText("Passkey") : nil,
+      username.isEmpty ? autofillText("NoUserName") : username,
+      // Two databases can hold entries that look the same otherwise.
+      database,
+    ]
+    return parts.compactMap { $0 }.joined(separator: " — ")
+  }
 }
 
 private struct EntryView: View {
@@ -136,14 +161,13 @@ private struct EntryView: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      Image(systemName: "key.fill")
+      Image(systemName: row.id.isPasskey ? "person.badge.key.fill" : "key.fill")
         // The color of the text can be read on every selection color.
         .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.authPassIcon))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
         Text(row.title)
-        // Two databases can hold entries that look the same otherwise.
-        Text(verbatim: "\(row.username.isEmpty ? autofillText("NoUserName") : row.username) — \(row.database)")
+        Text(verbatim: row.details)
           .font(.caption)
           .foregroundStyle(.secondary)
       }

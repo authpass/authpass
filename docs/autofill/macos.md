@@ -422,9 +422,6 @@ What remains, on purpose or for later:
   could still be closed, but its engine would stay until macOS ends the extension.
 - macOS 26.2 can name an app by its id instead of a website. AuthPass then lists
   all entries and asks before it fills one.
-- A passkey must not use the short time. `AutofillRequest.isUserVerified` says
-  whether Touch ID confirmed this very request. Phase 4 also needs a way to always
-  ask, and its own call for signing.
 
 Tested by hand on 2026-12-24, mostly in Safari on github.com, with macOS 27, a
 development build and a made-up vault:
@@ -450,6 +447,29 @@ constraints, not by its frame.
 
 Not tested by hand: sleep, changed fingerprints, Macs without Touch ID, macOS 14,
 15 and 26, Intel, and signed release builds.
+
+### Phase 4, signing in with passkeys, as built
+
+- **Finding and signing:** `matchPasskeys` and `signPasskey` in
+  `autofill_module/lib/main.dart`, with the code of `authpass_passkey` that
+  Android uses. The private key never leaves Dart. The iOS extension can call the
+  same two.
+- **Touch ID:** every sheet that can answer with a passkey starts with it, also
+  within the short time. `AutofillRequest.sign` refuses unless it confirmed this
+  very request. It then starts a new short time for passwords.
+- **Suggestions:** the app gives macOS the site, user name, credential id and user
+  handle of each passkey. Apple requires these. They are not secret, but they
+  leave the encrypted vault, like the user names of passwords already do. iOS does
+  not get them until its extension can sign in.
+- **A clicked suggestion** can only be answered with that passkey. If it is gone,
+  the sheet says so and offers no list.
+- **The list** shows the passkeys of the site first, then its passwords. An entry
+  with both has two rows.
+- **Creating** a passkey only shows a message that it does not work yet.
+  `ProvidesPasskeys` stands for both signing in and creating, so macOS may offer
+  AuthPass for new passkeys too.
+
+Still needed before a release: a security review.
 
 ## First prototype
 

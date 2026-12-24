@@ -15,6 +15,8 @@ final class AutofillSheetModel: ObservableObject {
     case choose
     /// The user clicked a suggestion.
     case fill(EntryID)
+    /// The user chose AuthPass to save a new passkey.
+    case createPasskey
   }
 
   @Published private(set) var content = Content.working
@@ -25,10 +27,13 @@ final class AutofillSheetModel: ObservableObject {
   @Published var unconfirmed: EntryRow?
 
   let requester: Requester
+  /// Set if a passkey can answer. Then every sheet starts with Touch ID.
+  let passkey: PasskeyQuery?
 
   private let request: AutofillRequest
   private var purpose: Purpose
   private let onFill: (FilledCredential) -> Void
+  private let onSign: (SignedPasskey) -> Void
   private let onCancel: () -> Void
   /// Only the newest search or unlock may change what is shown.
   private var step = 0
@@ -37,18 +42,24 @@ final class AutofillSheetModel: ObservableObject {
 
   init(
     request: AutofillRequest, purpose: Purpose, requester: Requester,
-    onFill: @escaping (FilledCredential) -> Void, onCancel: @escaping () -> Void
+    passkey: PasskeyQuery? = nil,
+    onFill: @escaping (FilledCredential) -> Void,
+    onSign: @escaping (SignedPasskey) -> Void,
+    onCancel: @escaping () -> Void
   ) {
     self.request = request
     self.purpose = purpose
     self.requester = requester
+    self.passkey = passkey
     self.onFill = onFill
+    self.onSign = onSign
     self.onCancel = onCancel
     request.onSessionEnd = { [weak self] in self?.sessionEnded() }
   }
 
   func start() async {
     guard !isStarting else { return }
+    if case .createPasskey = purpose { return show(.cannotCreatePasskeys) }
     isStarting = true
     defer { isStarting = false }
     let step = nextStep()
@@ -56,11 +67,15 @@ final class AutofillSheetModel: ObservableObject {
     unconfirmed = nil
     content = .working
     await run(step) { [self] in
-      try await request.unlockVaults()
+      try await request.unlockVaults(forPasskey: passkey != nil)
       switch purpose {
       case .fill(let entry):
-        try await fill(entry, sites: requester.sites)
-      case .choose:
+        if let passkey {
+          try await sign(passkey, with: entry)
+        } else {
+          try await fill(entry, sites: requester.sites)
+        }
+      case .choose, .createPasskey:
         try await load(step)
       }
     }
@@ -87,7 +102,11 @@ final class AutofillSheetModel: ObservableObject {
 
   func pick(_ row: EntryRow) async {
     guard content == .entries else { return }
-    if row.matchesSite {
+    if row.id.isPasskey {
+      guard let passkey else { return }
+      let step = nextStep()
+      await run(step) { [self] in try await sign(passkey, with: row.id.entry) }
+    } else if row.matchesSite {
       await fillPicked(row, sites: requester.sites)
     } else if requester.name == nil {
       // There is nothing to compare with or to ask about.
@@ -111,13 +130,20 @@ final class AutofillSheetModel: ObservableObject {
 
   private func fillPicked(_ row: EntryRow, sites: [String]?) async {
     let step = nextStep()
-    await run(step) { [self] in try await fill(row.id, sites: sites) }
+    await run(step) { [self] in try await fill(row.id.entry, sites: sites) }
   }
 
   private func fill(_ entry: EntryID, sites: [String]?) async throws {
     try await request.fill(entry, sites: sites) { credential in
       request.finish()
       onFill(credential)
+    }
+  }
+
+  private func sign(_ passkey: PasskeyQuery, with entry: EntryID) async throws {
+    try await request.sign(passkey, with: entry) { signed in
+      request.finish()
+      onSign(signed)
     }
   }
 
@@ -129,10 +155,20 @@ final class AutofillSheetModel: ObservableObject {
       text.isEmpty && !sites.isEmpty
       ? try await request.matches(for: sites)
       : try await request.search(text, sites: sites)
+    let passkeys = try await matchingPasskeys(text)
     guard step == self.step else { return }
-    rows = found
+    rows = passkeys + found
     unavailable = request.unavailable
     content = .entries
+  }
+
+  /// Only those of the site. A passkey can never sign in anywhere else.
+  private func matchingPasskeys(_ text: String) async throws -> [EntryRow] {
+    guard let passkey else { return [] }
+    let words = text.split(whereSeparator: \.isWhitespace)
+    return try await request.passkeys(for: passkey).filter { row in
+      words.allSatisfy { "\(row.label) \(row.username)".localizedCaseInsensitiveContains($0) }
+    }
   }
 
   private func run(_ step: Int, _ action: () async throws -> Void) async {
@@ -185,6 +221,8 @@ extension AutofillProblem {
     case .touchIDNotRecognized: return autofillText("TouchIdNotRecognizedTitle")
     case .entryNotForSite: return autofillText("EntryNotForSiteTitle")
     case .entryWithoutPassword: return autofillText("EntryWithoutPasswordTitle")
+    case .passkeyNotFound: return autofillText("PasskeyNotFoundTitle")
+    case .cannotCreatePasskeys: return autofillText("CannotCreatePasskeysTitle")
     case .failed: return autofillText("FailedTitle")
     }
   }
@@ -202,6 +240,8 @@ extension AutofillProblem {
     case .touchIDNotRecognized: return autofillText("TouchIdNotRecognized")
     case .entryNotForSite: return autofillText("EntryNotForSite")
     case .entryWithoutPassword: return autofillText("EntryWithoutPassword")
+    case .passkeyNotFound: return autofillText("PasskeyNotFound")
+    case .cannotCreatePasskeys: return autofillText("CannotCreatePasskeys")
     case .failed: return autofillText("Failed")
     }
   }
@@ -215,7 +255,7 @@ extension AutofillProblem {
       return .showEntries
     case .noDatabases, .outdatedKeys, .touchIDMissing:
       return .openAuthPass
-    case .touchIDNotSetUp:
+    case .touchIDNotSetUp, .passkeyNotFound, .cannotCreatePasskeys:
       return .none
     }
   }
