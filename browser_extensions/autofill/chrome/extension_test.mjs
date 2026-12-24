@@ -490,6 +490,94 @@ test('accept v1 discovery and fail closed on incompatible or malformed hosts', a
   await assert.rejects(probe({ run: 'invalid' }));
 });
 
+test('pair only with a key that AuthPass fixed before seeing ours', async () => {
+  const run = '01234567-89ab-4567-89ab-0123456789ab';
+  const app = Buffer.alloc(32, 7).toString('base64');
+  // SHA-256 of 'AuthPass pairing 2', run and app, one per line. The app makes
+  // it in Demo.swift on Mac and in windows/channel.dart.
+  const commitment = 'njSV/v33iY1sPnh1s+ARFjEBxgOs5AgS/yKhYdGvvVo=';
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const sent = [];
+  const page = pairing => runInNewContext(source + '\n({ pairingOffer, checkCommitment, IncompatibleBridge })', {
+    TextEncoder, btoa, crypto,
+    chrome: { runtime: { sendNativeMessage: async (_, message) => {
+      sent.push(JSON.parse(JSON.stringify(message)));
+      return message.pairing ? pairing() : { run };
+    } } },
+  });
+  const current = page(() => ({ run, commitment }));
+  const offer = await current.pairingOffer();
+  assert.deepEqual({ ...offer }, { run, commitment });
+  assert.deepEqual(sent, [{ discover: true }, { discover: true, pairing: 2 }]);
+  await current.checkCommitment(offer, app);
+  for (const other of [Buffer.alloc(32, 8).toString('base64'), app + ' ', '', undefined]) {
+    await assert.rejects(current.checkCommitment(offer, other));
+  }
+  await assert.rejects(current.checkCommitment({ ...offer, run: run.replace('0', '1') }, app));
+  // AuthPass is open but not waiting, or somebody else answered.
+  for (const reply of [{ run }, { run: run.replace('0', '1'), commitment }, undefined]) {
+    const { pairingOffer, IncompatibleBridge } = page(() => reply);
+    await assert.rejects(pairingOffer(), error => !(error instanceof IncompatibleBridge));
+  }
+  // An older AuthPass closes the connection. Never pair with it anyway.
+  const old = page(() => { throw Error('Native host has exited.'); });
+  await assert.rejects(old.pairingOffer(), error => error instanceof old.IncompatibleBridge);
+});
+
+test('the pairing page shows no code unless AuthPass kept its commitment', async () => {
+  const read = file => readFile(join(import.meta.dirname, '../src', file), 'utf8');
+  const source = await read('site.js') + await read('profile.js') + await read('pair.js');
+  const run = '01234567-89ab-4567-89ab-0123456789ab';
+  const encode = data => Buffer.from(data).toString('base64');
+  const key = async () => {
+    const { publicKey } = await crypto.subtle.generateKey('X25519', false, ['deriveBits']);
+    return encode(await crypto.subtle.exportKey('raw', publicKey));
+  };
+  const promised = await key();
+  const commitment = encode(await crypto.subtle.digest('SHA-256',
+    Buffer.from(['AuthPass pairing 2', run, promised].join('\n'))));
+
+  async function pair(app) {
+    const elements = {};
+    const element = () => ({ dataset: {}, style: {}, textContent: '', append() {}, replaceChildren() {} });
+    const sent = [];
+    const nothing = { addListener() {} };
+    const page = {
+      TextEncoder, TextDecoder, URL, btoa, atob, crypto, addEventListener() {},
+      document: { querySelector: name => elements[name] ??= element(), createElement: element },
+      // Nothing is stored, so the page only offers to pair.
+      indexedDB: { open() { throw Error('Unavailable'); } },
+      chrome: {
+        action: { getUserSettings: async () => ({ isOnToolbar: true }) },
+        commands: { getAll: async () => [] },
+        permissions: { getAll: async () => ({ origins: [] }), onAdded: nothing, onRemoved: nothing },
+        runtime: { getManifest: readManifest, sendNativeMessage: async (_, message) => {
+          sent.push(Object.keys(message).join());
+          if (message.signing) return { app };
+          if (message.pairing) return { run, commitment };
+          if (message.discover) return { run };
+          throw Error('Native host has exited.');
+        } },
+      },
+    };
+    const compare = runInNewContext(source + '\ncompare', page);
+    await new Promise(resolve => setImmediate(resolve));
+    sent.length = 0;
+    await assert.rejects(compare());
+    return { code: elements.output.textContent, sent };
+  }
+
+  const offer = ['discover', 'discover,pairing', 'run,commitment,signing,box'];
+  // The person has to confirm the code, which this AuthPass never does.
+  const kept = await pair(promised);
+  assert.match(kept.code, /^[0-9A-F]{4} [0-9A-F]{4}$/);
+  assert.deepEqual(kept.sent, [...offer, 'body,signature']);
+  // Another valid key ends the attempt before anybody can compare codes.
+  const broken = await pair(await key());
+  assert.equal(broken.code, '');
+  assert.deepEqual(broken.sent, offer);
+});
+
 test('only an extension installed by hand sends its version', async () => {
   const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
   const body = async getSelf => JSON.parse(await runInNewContext(source + `
