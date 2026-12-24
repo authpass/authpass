@@ -36,16 +36,17 @@ const scriptId = 'field-buttons';
 let updating = Promise.resolve();
 function syncFields() {
   updating = updating.catch(() => {}).then(async () => {
-    const matches = await fieldSites();
+    const matches = await fieldMatches();
     const ids = [scriptId];
     const [existing] = await chrome.scripting.getRegisteredContentScripts({ ids });
     if (!matches.length) {
       if (existing) await chrome.scripting.unregisterContentScripts({ ids });
       return;
     }
+    // The local test kit's manifest already covers its sample page.
     const script = {
-      id: scriptId, matches, runAt: 'document_end', allFrames: false,
-      js: FIELD_SCRIPTS,
+      id: scriptId, matches, excludeMatches: [DEMO_PATTERN], runAt: 'document_end',
+      allFrames: false, js: FIELD_SCRIPTS,
     };
     if (existing) await chrome.scripting.updateContentScripts([script]);
     else await chrome.scripting.registerContentScripts([script]);
@@ -64,17 +65,20 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 async function fieldAllowed(origin) {
-  return (origin === DEMO_ORIGIN && sampleKit()) || (await fieldSites()).includes(origin + '/*');
+  return (origin === DEMO_ORIGIN && sampleKit()) || offersField(await fieldMatches(), origin);
 }
 
 chrome.permissions.onRemoved.addListener(async ({ origins }) => {
   if (!origins?.length) return;
-  if (pending?.field && origins.includes(pending.origin + '/*')) finish(pending);
+  const sync = syncFields();
+  const request = pending;
+  if (request?.field && !await fieldAllowed(request.origin)) finish(request);
   // Unregistering cannot remove scripts already loaded. Notify the top
   // frames by tab ID even when Chrome no longer exposes the tab's URL.
-  const sync = syncFields();
+  // A page can keep its button through another grant.
+  const matches = await fieldMatches();
   for (const { id } of await chrome.tabs.query({})) {
-    chrome.tabs.sendMessage(id, { removed: origins }, { frameId: 0 }).catch(() => {});
+    chrome.tabs.sendMessage(id, { matches }, { frameId: 0 }).catch(() => {});
   }
   await sync;
 });

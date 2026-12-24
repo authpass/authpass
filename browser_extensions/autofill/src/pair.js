@@ -3,6 +3,8 @@ const code = document.querySelector('output');
 const message = document.querySelector('#status');
 const link = document.querySelector('a');
 const retry = document.querySelector('#retry');
+const everywhere = document.querySelector('#everywhere');
+const later = document.querySelector('#later');
 const title = document.querySelector('h1');
 const state = document.querySelector('#state');
 document.querySelector('#version').textContent = 'Chrome · ' + chrome.runtime.getManifest().version;
@@ -58,6 +60,31 @@ function connected(locked = false) {
   link.hidden = false;
 }
 
+// Ask once, right after pairing. The switch below changes the answer later.
+function askEverywhere() {
+  button.hidden = retry.hidden = link.hidden = true;
+  everywhere.hidden = later.hidden = false;
+  show('connected', 'Connected to AuthPass', 'Show AuthPass in login fields?',
+    'A button can appear when you click into an empty login field on any website. Chrome will ask to let AuthPass read and change your data on all websites, because it has to look for sign-in forms there. The toolbar works either way.');
+}
+
+function answered() {
+  everywhere.hidden = later.hidden = true;
+  retry.hidden = false;
+  connected();
+}
+
+everywhere.onclick = async () => {
+  everywhere.disabled = later.disabled = true;
+  const added = await changeSite(ALL_SITES, true);
+  everywhere.disabled = later.disabled = false;
+  answered();
+  if (added) {
+    message.textContent = 'AuthPass now appears when you click into an empty login field. Reload pages that are already open.';
+  }
+};
+later.onclick = answered;
+
 // A local key alone does not mean the app still authorizes this profile.
 async function restore() {
   retry.disabled = button.disabled = true;
@@ -97,7 +124,8 @@ button.onclick = async () => {
   retry.disabled = button.disabled = true;
   try {
     await compare();
-    connected();
+    if ((await fieldMatches()).includes(ALL_SITES)) connected();
+    else askEverywhere();
   } catch {
     show('attention', 'Not connected', 'Try pairing again',
       'Pairing did not finish. Cancel any open request in AuthPass, then choose Pair Chrome in the app.');
@@ -128,9 +156,13 @@ const siteList = document.querySelector('#sites');
 const siteInput = document.querySelector('#site');
 const siteStatus = document.querySelector('#site-status');
 const siteForm = document.querySelector('#add-site');
+const allSites = document.querySelector('#all-sites');
+const singleSites = document.querySelector('#single-sites');
 
 async function showSites() {
   const sites = await fieldSites();
+  // Single sites change nothing while the button appears everywhere.
+  allSites.checked = singleSites.hidden = (await fieldMatches()).includes(ALL_SITES);
   siteList.replaceChildren(...sites.map(pattern => {
     const item = document.createElement('li');
     const host = new URL(pattern).hostname;
@@ -143,24 +175,32 @@ async function showSites() {
   }));
 }
 
+// Returns whether the change took effect.
 async function changeSite(pattern, add) {
   siteStatus.textContent = '';
   const access = { origins: [pattern] };
   try {
-    // Request directly from the submit gesture, before any async work.
+    // Request directly from the user's gesture, before any async work.
     if (add && !await chrome.permissions.request(access)) {
       siteStatus.textContent = 'Site access was not granted.';
-      return;
+      return false;
     }
     if (!add) await chrome.permissions.remove(access);
     if (!await chrome.runtime.sendMessage('sync-fields')) throw Error();
-    const granted = (await fieldSites()).includes(pattern);
-    if (granted !== add) throw Error();
-    siteInput.value = '';
-    siteStatus.textContent = add ? 'Site added. Reload its sign-in page to see the button.'
-      : 'Site removed. You can still use the toolbar.';
+    const { origins } = await chrome.permissions.getAll();
+    if (origins.includes(pattern) !== add) throw Error();
+    if (pattern === ALL_SITES) {
+      siteStatus.textContent = add ? 'On for all websites. Reload open sign-in pages to see the button.'
+        : 'Off for all websites. You can still use the toolbar.';
+    } else {
+      siteInput.value = '';
+      siteStatus.textContent = add ? 'Site added. Reload its sign-in page to see the button.'
+        : 'Site removed. You can still use the toolbar.';
+    }
+    return true;
   } catch {
     siteStatus.textContent = 'Could not update the button. Check site access in Chrome and try again.';
+    return false;
   } finally {
     await showSites();
   }
@@ -175,6 +215,7 @@ siteForm.onsubmit = event => {
   }
   void changeSite(pattern, true);
 };
+allSites.onchange = () => changeSite(ALL_SITES, allSites.checked);
 chrome.permissions.onRemoved.addListener(showSites);
 chrome.permissions.onAdded.addListener(showSites);
 void showSites();

@@ -67,10 +67,12 @@ shared with anyone.
 
 For a headed Chrome check using a fresh profile and no paired app, run
 `node authpass/_tools/chrome_fill/check_sites.mjs "$chrome" "$out"`.
-Approve the single `accounts.example.com` prompt in the test window.
-The launcher maps that host and a subdomain to a loopback fixture. The
-test checks the default state, the approved host, another port, a subdomain,
-and removal on an open page and after reloading. No login is requested.
+Approve two prompts in the test window, first for `accounts.example.com`
+and then for all websites. The launcher maps that host and a subdomain to
+a loopback fixture. The test checks the default state, the approved host,
+another port, a subdomain, and removal on an open page and after reloading.
+It then checks all websites, and that turning them off keeps the single
+site. No login is requested.
 
 The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
 uses synthetic KDBX files. It exercises separate approvals for consecutive

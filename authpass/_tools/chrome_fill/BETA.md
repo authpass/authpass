@@ -17,6 +17,8 @@ separately. Create a test database and save a login for
 Open **Preferences → Chrome autofill → Register helper**. Choose
 **Pair Chrome** in AuthPass and **Compare codes** in the extension options.
 If the codes match, select only the test database and approve with Windows Hello.
+The extension then asks whether to show AuthPass in login fields on all
+websites. Choose either. You can change it on the same page later.
 Other HTTPS sites are allowed by default, so open the
 [test page](https://web.authpass.app/autofill-test.html) and click AuthPass
 in the Chrome toolbar. Verify `https://web.authpass.app` before choosing
@@ -55,7 +57,8 @@ folder. Keep the app, launcher and extension together.
    your Windows account. Use a test user.
 6. Choose **Pair Chrome**. Open the extension options and choose **Compare
    codes**. If the codes differ, cancel. Otherwise select **Personal** in
-   AuthPass, confirm the match and approve the system prompt. Turn off
+   AuthPass, confirm the match and approve the system prompt. Choose
+   **Not now** when the extension asks about login fields. Turn off
    **Allow other HTTPS sites** for this sample-only test.
 7. Click **Open test page** in the extension. In this kit it opens the
    local sample page. Click the AuthPass button

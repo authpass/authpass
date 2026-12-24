@@ -17,6 +17,8 @@ Click AuthPass in the Chrome toolbar and choose a login in the desktop app. Auth
 
 Two accounts on the same site? Pick the right one each time. You can also keep work and personal logins separate by choosing which databases your paired Chrome profile can use.
 
+Want a button right in the login fields? Turn it on for all websites or just the ones you pick. Chrome asks for your permission first. The toolbar works without it.
+
 No match for the site? Search all your logins in AuthPass, or save a new one there and fill it right away.
 
 Your KeePass files stay where they are. There’s no need to import them into Chrome or sign up for another service.
@@ -65,7 +67,7 @@ When the user clicks the toolbar button or presses the shortcut, the extension n
 **scripting justification**
 
 ```text
-Used to check and fill the sign-in form in the current tab when the user asks for a login, and to register the AuthPass button for login fields on sites the user has added in the options. Every script is part of the package.
+Used to check and fill the sign-in form in the current tab when the user asks for a login, and to register the AuthPass button for login fields on the sites the user has allowed, either all HTTPS sites or single ones. Every script is part of the package.
 ```
 
 **webNavigation justification**
@@ -77,7 +79,7 @@ Used to identify the document that asked for a login and to cancel the request i
 **Host permission justification** (optional `https://*/*`)
 
 ```text
-The extension has no site access when installed. Users can add a single HTTPS hostname in the options to show the AuthPass button in that site's login fields. The extension then asks Chrome for that one host. The pattern has to be broad because sign-in pages can be on any host. It is never requested as a whole. The toolbar button works without it.
+The extension has no site access when installed. It uses optional access only to show an AuthPass button in login fields, so the user can ask for a login from the form. After pairing, the extension asks once whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in fields. It sends nothing until the user clicks the button. The toolbar button works without this access.
 ```
 
 **Remote code** — No, I am not using remote code.
@@ -89,7 +91,7 @@ The extension has no site access when installed. Users can add a single HTTPS ho
 | Personally identifiable information | A username filled into a form can be an email address. |
 | Authentication information | The username and password the user chooses, and local pairing keys. |
 | Web history | The origin of the page goes to the local app when the user requests a login. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
-| Website content | The extension looks for sign-in fields on the current page. |
+| Website content | The extension looks for sign-in fields on the current page, and on every page the user allows for the button in login fields. |
 
 The extension sends all of it only to AuthPass on the same computer. A login
 or website the user saves there goes wherever they keep that database, which
@@ -129,10 +131,10 @@ You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable vers
 1. Install https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2508.exe. This beta installer is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
 2. In AuthPass, create a new password database. Add an entry with website https://web.authpass.app/autofill-test.html, user name sam@example.invalid and any made-up password. Save, and keep the database open.
 3. In AuthPass, open Preferences > Chrome autofill. Choose Register helper, then Pair Chrome.
-4. In Chrome, click the AuthPass button in the toolbar. Its page opens because Chrome is not paired yet. Choose Compare codes. If AuthPass shows the same code, select your database there, choose "Codes match · Pair" and confirm with Windows Hello.
+4. In Chrome, click the AuthPass button in the toolbar. Its page opens because Chrome is not paired yet. Choose Compare codes. If AuthPass shows the same code, select your database there, choose "Codes match · Pair" and confirm with Windows Hello. The extension then asks whether to show AuthPass in login fields. Choose Not now to try the toolbar first.
 5. Open https://web.authpass.app/autofill-test.html and click the AuthPass button in the Chrome toolbar. AuthPass comes to the front and shows https://web.authpass.app. Choose the login.
 6. Both fields are filled and the form is not submitted. Choose Clear fields.
-7. Optional: in the extension options, add web.authpass.app under "Show AuthPass in login fields" and approve Chrome's prompt. Reload the page and click into the empty username field to see the button.
+7. Optional: in the extension options, turn on "On all websites" under "Show AuthPass in login fields" and approve Chrome's prompt. Reload the page and click into the empty username field to see the button.
 8. To clean up, choose Disconnect Chrome and Remove registration in AuthPass.
 ```
 

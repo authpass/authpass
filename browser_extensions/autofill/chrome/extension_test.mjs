@@ -203,7 +203,7 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
     'xn--bad.org', 'local.localhost', 'login.example.com', 'foo..com', 'foo.org.', 'https://*/*']) {
     assert.equal(fieldPattern(host), undefined, host);
   }
-  grant('https://*/*', 'https://*.example.com/*', 'https://login.example.com/*');
+  grant('https://*.example.com/*', 'https://login.example.com/*');
   await syncFields();
   assert.equal(scripts.size, 0);
   assert.equal(await fieldAllowed(origin), false);
@@ -233,6 +233,47 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
   assert.equal(scripts.size, 0);
 });
 
+test('access to all sites offers the button everywhere and ending it keeps single sites', async () => {
+  const { fieldAllowed, reserve, active, revoke, scripts, grant, messages } = await testWorker();
+  const all = 'https://*/*';
+  const single = 'https://accounts.example.com';
+  const other = 'https://signin.example.org';
+  await grant(single + '/*');
+  await grant(all);
+  const [script] = scripts.values();
+  assert.deepEqual([...script.matches], [all]);
+  // The test kit injects its sample page itself.
+  assert.deepEqual([...script.excludeMatches], ['https://login.example.com/*']);
+  for (const origin of [single, other]) {
+    assert.equal(await fieldAllowed(origin), true, origin);
+  }
+  for (const origin of ['http://signin.example.org', other + ':8444', 'https://127.0.0.1', 'https://localhost',
+    'https://xn--bad.org', 'https://login.example.com', 'https://login.example.com:8443']) {
+    assert.equal(await fieldAllowed(origin), false, origin);
+  }
+  function request(origin) {
+    const request = reserve({ id: 8 });
+    request.field = true;
+    request.origin = origin;
+    return request;
+  }
+  // Removing one of two grants for a site changes nothing there.
+  const kept = request(single);
+  await revoke(single + '/*');
+  assert.equal(active(), kept);
+  assert.deepEqual([...messages.pop().matches], [all]);
+  await grant(single + '/*');
+  await revoke(all);
+  assert.equal(active(), kept);
+  assert.deepEqual([...scripts.get(script.id).matches], [single + '/*']);
+  assert.deepEqual([...messages.pop().matches], [single + '/*']);
+  assert.equal(await fieldAllowed(other), false);
+  await grant(all);
+  request(other);
+  await revoke(all);
+  assert(!active());
+});
+
 async function testWorker(manifest = readManifest()) {
   const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
   const common = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8');
@@ -241,12 +282,14 @@ async function testWorker(manifest = readManifest()) {
   const profile = { stored: undefined, opened: 0 };
   const scripts = new Map();
   const origins = new Set();
+  const messages = [];
   let added, removed;
   const url = 'https://login.example.com:8444/path?test=true';
   const tab = { id: 8, active: true, url, status: 'complete' };
   const chrome = {
     action: { onClicked: event, setBadgeText: async () => {}, setTitle: async ({ title }) => { profile.title = title; } },
-    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [] },
+    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [tab],
+      sendMessage: async (_, message) => { messages.push(message); } },
     runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: () => manifest,
       openOptionsPage: async () => { profile.opened++; } },
     permissions: {
@@ -282,7 +325,7 @@ async function testWorker(manifest = readManifest()) {
     },
   });
   return {
-    ...worker, profile, scripts, injections, tab, url,
+    ...worker, profile, scripts, injections, messages, tab, url,
     grant: (...patterns) => {
       patterns.forEach(pattern => origins.add(pattern));
       return added({ origins: patterns });

@@ -18,13 +18,18 @@ Chrome provides navigation events so the extension can cancel a pending
 fill when the page changes. The extension does not keep a record of the
 sites you visit.
 
-The extension has no access to any website when you install it. You can
-add individual HTTPS hosts in the extension options to show a button in
-their login fields. The extension then checks the pages on those hosts
-for empty sign-in fields automatically. Chrome stores these permissions
-in your profile. They cover all ports on that host. The extension offers
-the button only on its standard HTTPS port, without checking your accounts.
-Remove a host in the options to stop those offers. This setting is
+The extension has no access to any website when you install it. After
+pairing, it asks once whether to show a button in login fields on all
+websites. You can decline, change this later in the extension options, or
+add only individual HTTPS hosts there. Chrome asks for your permission
+each time.
+
+Where you allow it, the extension checks each HTTPS page for empty sign-in
+fields automatically. This check stays in the page. The extension sends
+nothing about it to AuthPass and does not check your accounts until you
+click the button. Chrome stores the permission in your profile. It covers
+all ports, but the extension offers the button only on the standard HTTPS
+port. Turn it off in the options to stop those offers. This setting is
 independent of pairing and stays in Chrome when you disconnect AuthPass.
 
 When you request a login, the extension sends the page’s origin

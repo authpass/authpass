@@ -184,11 +184,14 @@ registration by itself does not revoke a pairing.
 
 The Manifest V3 package uses Chrome's [native messaging API](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
 The Store package has no site access when installed. Only the kit's unpacked
-extension may use the local sample site. The extension's **Add site**
-control requests optional access for one HTTPS hostname at a time. Chrome's
-grant covers all ports. The client limits the extra field button to port
-443 on that exact hostname. Reload the page after granting access. Removing
-access cancels any in-flight field request. The toolbar action
+extension may use the local sample site. After pairing, the extension asks
+once whether to show its button in login fields on all websites. The same
+choice is a switch in the options. **Add site** requests optional access
+for one HTTPS hostname instead. Chrome's grant covers all ports. The client
+limits the extra field button to port 443, and a single grant to that exact
+hostname. Reload the page after granting access. Turning off all websites
+keeps single sites. Removing the last grant for a page cancels its in-flight
+field request. The toolbar action
 uses [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)
 and `scripting` to check the current document. AuthPass allows
 these requests by default once paired and unlocked. The user can turn off

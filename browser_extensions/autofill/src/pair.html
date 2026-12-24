@@ -25,6 +25,8 @@
         <div class="actions">
           <button id="pair" hidden disabled>Compare codes</button>
           <a hidden>Open test page <span aria-hidden="true">→</span></a>
+          <button id="everywhere" hidden>Show on all websites</button>
+          <button id="later" hidden>Not now</button>
           <button id="retry" disabled>Check connection</button>
         </div>
       </div>
@@ -52,19 +54,26 @@
     </aside>
     <aside class="sites" aria-labelledby="sites-heading">
       <h2 id="sites-heading">Show AuthPass in login fields</h2>
-      <p id="site-help">Add a site to show the button on its HTTPS sign-in forms. Chrome grants access
-        to this host across ports. AuthPass shows the button only on the standard HTTPS port.
-        For one-time access, use the toolbar instead.</p>
-      <form id="add-site">
-        <label for="site">Site hostname</label>
-        <div class="actions">
-          <input id="site" placeholder="accounts.example.com" autocomplete="off" spellcheck="false"
-            autocapitalize="none" aria-describedby="site-help" required>
-          <button>Add site</button>
-        </div>
-      </form>
+      <p id="all-help">A button appears when you click into an empty login field on an HTTPS page.
+        Chrome asks for permission first. The toolbar works without it.</p>
+      <label class="switch">
+        <input type="checkbox" role="switch" id="all-sites" aria-describedby="all-help">
+        On all websites
+      </label>
       <p id="site-status" role="status"></p>
-      <ul id="sites" aria-label="Sites with field buttons"></ul>
+      <div id="single-sites">
+        <p id="site-help">Or add single sites. Chrome grants access to the whole host. AuthPass shows
+          the button only on its standard HTTPS port.</p>
+        <form id="add-site">
+          <label for="site">Site hostname</label>
+          <div class="actions">
+            <input id="site" placeholder="accounts.example.com" autocomplete="off" spellcheck="false"
+              autocapitalize="none" aria-describedby="site-help" required>
+            <button>Add site</button>
+          </div>
+        </form>
+        <ul id="sites" aria-label="Sites with field buttons"></ul>
+      </div>
       <p>You choose each login in AuthPass, whichever way you ask for it. To stop filling on websites,
         turn off <b>Allow other HTTPS sites</b> there.</p>
     </aside>
@@ -82,14 +91,15 @@
       <p>On an Apple Silicon Mac with macOS 15 or later, confirm Chrome’s NativeMessagingHosts folder
         when asked. AuthPass uses Touch ID, Apple Watch or, on a Mac with neither, your Mac password.</p>
       <p>Before moving or removing the app, choose <b>Disconnect Chrome</b> and
-        <b>Remove registration</b> in AuthPass. Sites you add here stay enabled in this
-        Chrome profile until you remove them.</p>
+        <b>Remove registration</b> in AuthPass. The button in login fields stays on in this
+        Chrome profile until you turn it off here.</p>
     </details>
     <details>
       <summary>Privacy</summary>
       <p>AuthPass keeps pairing keys in this Chrome profile. When you request a fill, the extension checks the active sign-in page
         and sends its origin and the requested fields to the desktop app. Only the login details you approve
-        go into the form. The extension never submits the form or sends data to an analytics service.</p>
+        go into the form. Where you turned on the button in login fields, the extension looks for empty sign-in fields
+        on each page. It tells AuthPass nothing about the page until you click the button. The extension never submits the form or sends data to an analytics service.</p>
     </details>
   </footer>
   <script src="site.js"></script>

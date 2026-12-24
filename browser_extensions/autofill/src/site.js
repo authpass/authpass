@@ -4,6 +4,8 @@ const DEMO_ORIGIN = 'https://login.example.com:8443';
 // The local test kit adds this host to its manifest. The Store package has
 // no site access at install time.
 const DEMO_PATTERN = 'https://login.example.com/*';
+// Optional. Chrome asks for it only when the user wants the button everywhere.
+const ALL_SITES = 'https://*/*';
 const FIELD_SCRIPTS = ['site.js', 'fields.js', 'button.js'];
 
 function sampleKit() {
@@ -32,8 +34,21 @@ function fieldPattern(input) {
   return origin + '/*';
 }
 
+// Single sites the user added. They stay when access to all sites ends.
 async function fieldSites() {
   const { origins } = await chrome.permissions.getAll();
   return origins.filter(pattern => pattern.endsWith('/*') &&
     fieldPattern(pattern.slice(0, -2)) === pattern).sort();
+}
+
+// Everywhere the user allowed the field button.
+async function fieldMatches() {
+  const { origins } = await chrome.permissions.getAll();
+  return origins.includes(ALL_SITES) ? [ALL_SITES] : fieldSites();
+}
+
+// Access to all sites still leaves out other ports and unusual hosts.
+function offersField(matches, origin) {
+  const pattern = fieldPattern(origin);
+  return Boolean(pattern) && (matches.includes(ALL_SITES) || matches.includes(pattern));
 }
