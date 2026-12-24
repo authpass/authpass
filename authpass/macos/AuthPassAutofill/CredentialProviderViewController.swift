@@ -9,7 +9,17 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   private var request: AutofillRequest?
 
   override func loadView() {
-    view = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 380))
+    let size = NSSize(width: 460, height: 380)
+    view = NSView(frame: NSRect(origin: .zero, size: size))
+    // macOS sizes the sheet by these and ignores the frame. Without them it is
+    // 0 x 0: nobody can see it, and it blocks the window of the other app.
+    let width = view.widthAnchor.constraint(equalToConstant: size.width)
+    let height = view.heightAnchor.constraint(equalToConstant: size.height)
+    // Not required, in case macOS wants another size.
+    width.priority = .defaultHigh
+    height.priority = .defaultHigh
+    NSLayoutConstraint.activate([width, height])
+    preferredContentSize = size
   }
 
   override func viewDidDisappear() {
