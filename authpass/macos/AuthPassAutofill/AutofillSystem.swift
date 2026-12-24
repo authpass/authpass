@@ -65,10 +65,15 @@ enum AutofillSystem {
 
   private static var screenLockObserver: ScreenLockObserver?
 
-  static func openAuthPass() {
-    // AuthPass.app/Contents/PlugIns/AuthPassAutofill.appex
-    let app = Bundle.main.bundleURL
+  /// The app of AuthPass.app/Contents/PlugIns/AuthPassAutofill.appex.
+  private static var app: URL {
+    Bundle.main.bundleURL
       .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+  }
+
+  static var appIcon: NSImage { NSWorkspace.shared.icon(forFile: app.path) }
+
+  static func openAuthPass() {
     NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
   }
 }

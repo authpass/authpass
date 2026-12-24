@@ -415,7 +415,7 @@ What remains, on purpose or for later:
   whether Touch ID confirmed this very request. Phase 4 also needs a way to always
   ask, and its own call for signing.
 
-Tested by hand on 2026-12-24 in Safari on github.com, with macOS 27, a
+Tested by hand on 2026-12-24, mostly in Safari on github.com, with macOS 27, a
 development build and a made-up vault:
 
 - Filled from an open vault, with AuthPass locked, and with AuthPass quit.
@@ -427,14 +427,16 @@ development build and a made-up vault:
   AuthPass.
 - The list, its search, the message for an entry without a password, and the
   warning before filling an entry of another site.
+- A small native app with a user name and a password field. macOS offered us only
+  in the password field, and both were filled.
+- Locking the screen with the list open removed the list.
 
 This found one bug: the sheet had a size of 0 x 0. It could not be seen, and it
 blocked Safari's window until Esc was pressed. macOS sizes the sheet by its
 constraints, not by its frame.
 
-Not tested by hand: other apps than Safari, sleep and screen lock, changed
-fingerprints, Macs without Touch ID, macOS 14, 15 and 26, Intel, and signed
-release builds.
+Not tested by hand: sleep, changed fingerprints, Macs without Touch ID, macOS 14,
+15 and 26, Intel, and signed release builds.
 
 ## First prototype
 

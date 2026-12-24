@@ -84,7 +84,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       onFill: { [weak self] in self?.complete($0) },
       onCancel: { [weak self] in self?.cancel(.userCanceled) })
     let host = NSHostingView(
-      rootView: AutofillSheet(model: model, openAuthPass: AutofillSystem.openAuthPass))
+      rootView: AutofillSheet(
+        model: model, appIcon: AutofillSystem.appIcon, openAuthPass: AutofillSystem.openAuthPass))
     host.frame = view.bounds
     host.autoresizingMask = [.width, .height]
     view.subviews.forEach { $0.removeFromSuperview() }

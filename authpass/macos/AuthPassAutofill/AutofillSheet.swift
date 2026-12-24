@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AutofillSheet: View {
   @ObservedObject var model: AutofillSheetModel
+  let appIcon: NSImage
   let openAuthPass: () -> Void
 
   @State private var selection: EntryID?
@@ -14,7 +15,7 @@ struct AutofillSheet: View {
           .controlSize(.small)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       case .problem(let problem):
-        ProblemView(problem: problem)
+        ProblemView(problem: problem, appIcon: appIcon)
       case .entries:
         entries
       }
@@ -27,10 +28,13 @@ struct AutofillSheet: View {
 
   private var entries: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(model.requester.name.map { "Passwords for \($0)" } ?? "Passwords")
-        .font(.headline)
-        .lineLimit(1)
-        .truncationMode(.head)
+      HStack(spacing: 8) {
+        AppIcon(image: appIcon, size: 28)
+        Text(model.requester.name.map { "Passwords for \($0)" } ?? "Passwords")
+          .font(.headline)
+          .lineLimit(1)
+          .truncationMode(.head)
+      }
       TextField("Search all entries", text: $model.searchText)
         .textFieldStyle(.roundedBorder)
         .onChange(of: model.searchText) {
@@ -42,7 +46,7 @@ struct AutofillSheet: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         List(model.rows, selection: $selection) { row in
-          EntryView(row: row)
+          EntryView(row: row, isSelected: row.id == selection)
         }
         .contextMenu(forSelectionType: EntryID.self) { _ in
         } primaryAction: { ids in
@@ -84,21 +88,29 @@ struct AutofillSheet: View {
       case .entries:
         Button("Fill") { fill(selection) }
           .keyboardShortcut(.defaultAction)
+          .buttonStyle(.borderedProminent)
+          .tint(.authPass)
           .disabled(!model.rows.contains { $0.id == selection })
       case .problem(let problem):
         switch problem.action {
         case .unlock:
           Button("Unlock") { Task { await model.start() } }
             .keyboardShortcut(.defaultAction)
+            .buttonStyle(.borderedProminent)
+            .tint(.authPass)
         case .showEntries:
           Button("Show Entries") { Task { await model.showEntries() } }
             .keyboardShortcut(.defaultAction)
+            .buttonStyle(.borderedProminent)
+            .tint(.authPass)
         case .openAuthPass:
           Button("Open AuthPass") {
             openAuthPass()
             model.cancel()
           }
           .keyboardShortcut(.defaultAction)
+          .buttonStyle(.borderedProminent)
+          .tint(.authPass)
         case .none:
           EmptyView()
         }
@@ -115,14 +127,21 @@ struct AutofillSheet: View {
 
 private struct EntryView: View {
   let row: EntryRow
+  let isSelected: Bool
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(row.label.isEmpty ? "Untitled" : row.label)
-      // Two databases can hold entries that look the same otherwise.
-      Text("\(row.username.isEmpty ? "No user name" : row.username) — \(row.database)")
-        .font(.caption)
-        .foregroundStyle(.secondary)
+    HStack(spacing: 10) {
+      Image(systemName: "key.fill")
+        // The color of the text can be read on every selection color.
+        .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.authPassIcon))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(row.label.isEmpty ? "Untitled" : row.label)
+        // Two databases can hold entries that look the same otherwise.
+        Text("\(row.username.isEmpty ? "No user name" : row.username) — \(row.database)")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
     }
     .lineLimit(1)
     .padding(.vertical, 2)
@@ -131,9 +150,11 @@ private struct EntryView: View {
 
 private struct ProblemView: View {
   let problem: AutofillProblem
+  let appIcon: NSImage
 
   var body: some View {
     VStack(spacing: 8) {
+      AppIcon(image: appIcon, size: 64)
       Text(problem.title).font(.headline)
       Text(problem.message)
         .foregroundStyle(.secondary)
@@ -143,4 +164,29 @@ private struct ProblemView: View {
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
+}
+
+private struct AppIcon: View {
+  let image: NSImage
+  let size: CGFloat
+
+  var body: some View {
+    Image(nsImage: image)
+      .resizable()
+      .frame(width: size, height: size)
+      .accessibilityHidden(true)
+  }
+}
+
+extension Color {
+  /// AuthPassTheme.primaryColor in lib/theme.dart.
+  fileprivate static let authPass = Color(red: 0x62 / 255, green: 0x6b / 255, blue: 0xc6 / 255)
+
+  /// Lighter in dark mode: shade 300 of AuthPassTheme.primarySwatch.
+  fileprivate static let authPassIcon = Color(
+    nsColor: NSColor(name: nil) { appearance in
+      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        ? NSColor(srgbRed: 0x91 / 255, green: 0x97 / 255, blue: 0xd7 / 255, alpha: 1)
+        : NSColor(Color.authPass)
+    })
 }
