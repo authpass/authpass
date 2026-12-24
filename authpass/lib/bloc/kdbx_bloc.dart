@@ -414,6 +414,11 @@ abstract class KdbxBlocDelegate {
   /// The vault opened, but the user declined to save its credentials.
   void quickUnlockSetupCanceled();
 
+  /// The vault was opened, saved or moved, but the device could not store its
+  /// credentials. Also after a canceled prompt during a Save As, which removes
+  /// the stored record.
+  void quickUnlockSetupFailed();
+
   /// A vault was closed or moved, but its AutoFill copy is still there. It is
   /// removed later, see [KdbxBloc.retryAutofillRemovals].
   void autofillCopyNotRemoved();
@@ -1205,13 +1210,15 @@ class KdbxBloc {
           if (_openedFileFor(kdbxFile) != null) {
             _openedFilesQuickUnlock.add(file);
           }
-        } on AuthException catch (e) {
-          if (e.code != AuthExceptionCode.userCanceled) {
-            rethrow;
-          }
-          if (epoch == _unlockEpoch && _openedFileFor(kdbxFile) != null) {
-            delegate?.quickUnlockSetupCanceled();
-          }
+        } on Exception catch (e, stackTrace) {
+          // The vault is open already. A keystore which cannot store the
+          // password must not lock the user out of it.
+          _quickUnlockNotSaved(
+            e,
+            stackTrace,
+            notify: epoch == _unlockEpoch && _openedFileFor(kdbxFile) != null,
+            onCanceled: () => delegate?.quickUnlockSetupCanceled(),
+          );
         }
       }
       final current = _openedFileFor(kdbxFile);
@@ -1698,6 +1705,42 @@ class KdbxBloc {
       ..addAll(credentials.keys.map((source) => source.uuid));
   }
 
+  /// Quick unlock is a shortcut into a vault which has already been opened,
+  /// saved or moved, so failing to store it never fails that operation.
+  void _quickUnlockNotSaved(
+    Exception error,
+    StackTrace stackTrace, {
+    bool notify = true,
+    void Function()? onCanceled,
+  }) {
+    if (error is AuthException &&
+        error.code == AuthExceptionCode.userCanceled) {
+      _logger.info('User canceled saving quick unlock.');
+      if (notify) {
+        onCanceled?.call();
+      }
+      return;
+    }
+    _logger.severe('Unable to save quick unlock.', error, stackTrace);
+    if (notify) {
+      delegate?.quickUnlockSetupFailed();
+    }
+  }
+
+  /// The stored record still names the file a vault was moved away from. Quick
+  /// unlock would open that old copy on the next start, and the user would edit
+  /// the wrong file. Taking out one vault needs the write which just failed, so
+  /// the whole record goes. The next enrollment stores the other open vaults
+  /// again.
+  Future<void> _forgetQuickUnlockAfterMove() async {
+    try {
+      await quickUnlockStorage.updateQuickUnlockFile({});
+      _storedQuickUnlockIds.clear();
+    } on Exception catch (e, stackTrace) {
+      _logger.severe('Unable to remove quick unlock.', e, stackTrace);
+    }
+  }
+
   bool _isOpen(FileSource file) => _openedFiles.value.containsKey(file);
 
   Future<void> continueLoadInBackground(
@@ -1794,8 +1837,10 @@ class KdbxBloc {
         (false, _) => QuickUnlockResult.success,
       });
       return filesOpened;
-    } on AuthException catch (e, stackTrace) {
-      if (e.code == AuthExceptionCode.userCanceled) {
+    } on Exception catch (e, stackTrace) {
+      // Includes the PlatformException of a keystore which can no longer use
+      // its key. The password still opens the vault.
+      if (e is AuthException && e.code == AuthExceptionCode.userCanceled) {
         analytics.events.trackQuickUnlock(QuickUnlockResult.canceled);
         _logger.info('User canceled quick unlock.');
         return 0;
@@ -2205,13 +2250,10 @@ class KdbxBloc {
       }
       try {
         await _updateQuickUnlockStore(ifRequiredFor: fileSource);
-      } on AuthException catch (e) {
-        if (e.code == AuthExceptionCode.userCanceled) {
-          // Don't retry the new password on an unrelated enrollment.
-          _openedFilesQuickUnlock.remove(fileSource);
-          return;
-        }
-        rethrow;
+      } on Exception catch (e, stackTrace) {
+        // Don't retry the new password on an unrelated enrollment.
+        _openedFilesQuickUnlock.remove(fileSource);
+        _quickUnlockNotSaved(e, stackTrace);
       }
     }
 
@@ -2456,16 +2498,19 @@ class KdbxBloc {
         if (_openedFileFor(newFile.kdbxFile)?.fileSource == output) {
           _openedFilesQuickUnlock.add(output);
         }
-      } on AuthException catch (e, stackTrace) {
-        if (e.code == AuthExceptionCode.userCanceled) {
-          _logger.warning(
-            'User cancelled saving quick unlock. ignoring for now.',
-            e,
-            stackTrace,
-          );
-        } else {
-          rethrow;
+      } on Exception catch (e, stackTrace) {
+        final forget = oldSource.uuid != output.uuid;
+        if (forget) {
+          await _forgetQuickUnlockAfterMove();
         }
+        _quickUnlockNotSaved(
+          e,
+          stackTrace,
+          // Once the record is gone, the password is needed after a cancel too.
+          onCanceled: () => forget
+              ? delegate?.quickUnlockSetupFailed()
+              : delegate?.quickUnlockSetupCanceled(),
+        );
       }
     }
     // Everything else keyed by the source has to follow it too, or [close]
