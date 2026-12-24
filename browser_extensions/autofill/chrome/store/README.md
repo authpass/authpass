@@ -124,7 +124,7 @@ with the exact build you tested if it is newer. Use build 2508 or later.
 Earlier builds block other HTTPS sites until a tester changes a setting.
 
 ```text
-The extension needs the AuthPass desktop app. No account is required.
+The extension needs the AuthPass desktop app. No account is required. This page shows every step with pictures: https://authpass.app/docs/chrome-extension-windows/
 
 You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable version of Google Chrome installed for all users, so that chrome.exe is in C:\Program Files\Google\Chrome\Application. AuthPass refuses other copies of Chrome, and the extension then shows "Can’t reach AuthPass".
 
@@ -148,6 +148,10 @@ Watch or, on a Mac with neither, the Mac password.
 - Keep the item in draft until both platforms pass with real device
   authentication. Test a fresh installation, pairing, Chrome and app
   restarts, disconnection and removal with the actual distribution builds.
+- Publish the [Windows guide](https://authpass.app/docs/chrome-extension-windows/)
+  that the test instructions link to. Its pictures must match the build that
+  reviewers install. Once the extension is listed, remove the note there that
+  the store doesn't have it yet.
 - Turn on 2-Step Verification for the publisher's Google account.
 - Check that the [live test page](https://web.authpass.app/autofill-test.html)
   matches the [reviewed form](../../../../authpass/web/autofill-test.html).
