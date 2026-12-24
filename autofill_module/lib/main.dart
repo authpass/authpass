@@ -207,6 +207,10 @@ class AutofillVaultService {
           'status': e.code,
           'message': e.message,
         });
+      } catch (_) {
+        // A damaged copy throws whatever the parser ran into. Without the
+        // text, which may quote from the file.
+        results.add({'fileUuid': fileUuid, 'status': AutofillErrors.failed});
       }
     }
     return results;

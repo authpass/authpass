@@ -32,6 +32,8 @@ final class AutofillSheetModel: ObservableObject {
   private let onCancel: () -> Void
   /// Only the newest search or unlock may change what is shown.
   private var step = 0
+  /// A second click on Unlock must not replace the one waiting for Touch ID.
+  private var isStarting = false
 
   init(
     request: AutofillRequest, purpose: Purpose, requester: Requester,
@@ -46,6 +48,9 @@ final class AutofillSheetModel: ObservableObject {
   }
 
   func start() async {
+    guard !isStarting else { return }
+    isStarting = true
+    defer { isStarting = false }
     let step = nextStep()
     rows = []
     unconfirmed = nil
@@ -64,7 +69,14 @@ final class AutofillSheetModel: ObservableObject {
   /// The suggestion did not work out. Offer the list instead.
   func showEntries() async {
     purpose = .choose
-    await start()
+    // The Touch ID of this sheet still counts, even with "ask every time".
+    guard request.isUnlocked else {
+      await start()
+      return
+    }
+    let step = nextStep()
+    content = .working
+    await run(step) { [self] in try await load(step) }
   }
 
   func search() async {

@@ -17,7 +17,9 @@ struct Requester: Equatable {
         return Self.address(ofHost: service.identifier)
       case .URL:
         let scheme = URL(string: service.identifier)?.scheme?.lowercased()
-        return scheme == "https" || scheme == "http" ? service.identifier : nil
+        // Swift and Dart find different hosts in an address with a backslash.
+        return (scheme == "https" || scheme == "http") && !service.identifier.contains("\\")
+          ? service.identifier : nil
       default:
         return nil
       }

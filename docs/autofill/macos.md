@@ -409,6 +409,13 @@ What remains, on purpose or for later:
 - Another program that can write to the app group folder could choose a longer
   time, up to 5 minutes, before the user touches the sensor. It cannot fill
   without Touch ID or change what is filled.
+- **Before the switch is turned on:** the texts of the extension are English only,
+  including the warning before filling an entry of another site.
+- A database opened in the first moment after AuthPass started, before macOS told
+  us whether AutoFill is on, gets its copy with the next save or the next time it
+  is opened.
+- Calls into the Dart code have no time limit. If one never answered, the sheet
+  could still be closed, but its engine would stay until macOS ends the extension.
 - macOS 26.2 can name an app by its id instead of a website. AuthPass then lists
   all entries and asks before it fills one.
 - A passkey must not use the short time. `AutofillRequest.isUserVerified` says

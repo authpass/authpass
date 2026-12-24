@@ -319,10 +319,10 @@ void main() {
     await Directory('${marker.path}.next').create();
     final old = DateTime(2020);
     for (var i = 0; i < 2; i++) {
-      await marker.setLastModified(old);
+      marker.setLastModifiedSync(old);
       await mirror.markLocked();
       expect(await marker.readAsString(), second);
-      expect((await marker.lastModified()).isAfter(old), isTrue);
+      expect(marker.lastModifiedSync().isAfter(old), isTrue);
     }
     await marker.delete();
     await mirror.markLocked();

@@ -103,6 +103,25 @@ void main() {
     expect(result.first['status'], AutofillErrors.noVault);
     expect(result.last['status'], 'open');
 
+    // A damaged copy is reported the same way, whatever the parser throws.
+    final bytes = File(vaultArgs.first['path']! as String).readAsBytesSync();
+    final damaged = Map<String, Object?>.from(vaultArgs.first)
+      ..['path'] = '${tmp.path}/damaged.kdbx';
+    for (final content in [
+      bytes.sublist(0, bytes.length ~/ 2),
+      Uint8List.fromList(bytes)..[bytes.length - 20] ^= 0xff,
+    ]) {
+      File('${tmp.path}/damaged.kdbx').writeAsBytesSync(content);
+      final answer =
+          (await call('openVaults', {
+                    'vaults': [damaged, vaultArgs.last],
+                  })
+                  as List<Object?>)
+              .cast<Map<Object?, Object?>>();
+      expect(answer.first['status'], AutofillErrors.failed);
+      expect(answer.last['status'], 'open');
+    }
+
     // and the surviving vault is still searchable
     final matches = await call('matchEntries', {
       'identifiers': ['https://accounts.google.com/'],

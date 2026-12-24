@@ -400,6 +400,8 @@ final class AutofillRequest {
 
   var unavailable: [String] { session?.unavailable ?? [] }
 
+  var isUnlocked: Bool { session != nil }
+
   init(_ unlock: AutofillUnlock) {
     self.unlock = unlock
   }

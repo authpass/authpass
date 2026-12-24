@@ -360,6 +360,18 @@ let tests: [(String, () async throws -> Void)] = [
       precondition(!problem.title.isEmpty && !problem.message.isEmpty)
     }
   }),
+  ("a second Unlock while Touch ID waits changes nothing", {
+    let world = World()
+    world.touchAtOnce = false
+    let sheet = model(world)
+    let first = Task { await sheet.start() }
+    await until { world.presences.first?.isWaiting == true }
+    await sheet.start()
+    precondition(sheet.content == .working && world.presences.count == 1)
+    world.presences[0].finish()
+    await first.value
+    precondition(sheet.content == .entries && sheet.rows.count == 2)
+  }),
   ("every error is shown, closes what was opened and can be closed", {
     for problem in AutofillProblem.allCases {
       let world = World()
@@ -610,6 +622,41 @@ let tests: [(String, () async throws -> Void)] = [
     await sheet.showEntries()
     precondition(sheet.content == .entries)
   }),
+  ("showing the entries does not ask for Touch ID again", {
+    let world = World()
+    world.reuseTime = .zero
+    world.configureReader = { $0.errorCode = "NO_MATCH" }
+    let sheet = model(world, .fill(entry))
+    await sheet.start()
+    guard case .problem = sheet.content else { fatalError("filled") }
+    world.readers[0].errorCode = nil
+    await sheet.showEntries()
+    precondition(sheet.content == .entries && sheet.rows.count == 2)
+    precondition(world.presences.count == 1 && world.readers.count == 1)
+    // Not after AuthPass was locked.
+    world.readers[0].errorCode = "NO_MATCH"
+    await sheet.pick(sheet.rows[0])
+    guard case .problem = sheet.content else { fatalError("filled") }
+    world.lockAuthPass()
+    world.touchAtOnce = false
+    let shown = Task { await sheet.showEntries() }
+    await until { world.presences.count == 2 && world.presences[1].isWaiting }
+    precondition(sheet.rows.isEmpty)
+    sheet.cancel()
+    await shown.value
+  }),
+  ("closing the sheet and filling both end the request", {
+    for fills in [false, true] {
+      let world = World()
+      world.reuseTime = .zero
+      var filled = 0
+      let sheet = model(world, onFill: { _ in filled += 1 })
+      await sheet.start()
+      precondition(world.openReaders == 1)
+      if fills { await sheet.pick(sheet.rows[0]) } else { sheet.cancel() }
+      precondition(filled == (fills ? 1 : 0) && world.openReaders == 0)
+    }
+  }),
   ("an entry of another site needs a confirmation", {
     let world = World()
     var filled: [FilledCredential] = []
@@ -667,6 +714,10 @@ let tests: [(String, () async throws -> Void)] = [
     }
     let page = Requester([service("https://example.com/login?user=ann", .URL)])
     precondition(page.sites == ["https://example.com/login?user=ann"] && page.name == "example.com")
+  }),
+  ("an address Swift and Dart read differently is not a website", {
+    let requester = Requester([service("https://evil.com\\@github.com/", .URL)])
+    precondition(requester.sites.isEmpty && requester.name != "github.com")
   }),
   ("an unexpected answer never fills an empty user name or password", {
     let bad: [Any?] = [
