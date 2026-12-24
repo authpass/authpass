@@ -320,24 +320,29 @@ class IconSelectorFormField extends StatelessWidget {
                 onChanged?.call(change);
               }
             },
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                height: 64,
-                width: 64,
-                child: Align(
-                  alignment: Alignment.center,
-                  child: value.map(
-                    predefined: (predefined) => CenteredIcon(
-                      icon: PredefinedIcons.iconFor(predefined.icon).data,
-                      size: iconSize,
-                      color: theme.primaryColor,
-                    ),
-                    custom: (custom) => Image.memory(
-                      custom.custom.data,
-                      width: iconSize,
-                      height: iconSize,
-                      fit: BoxFit.contain,
+            // Two sizes instead of a padding: a caller may allow less than the
+            // outer one, and the margin has to give way then, not the icon.
+            child: SizedBox.square(
+              dimension: 96,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 64,
+                  // Some glyphs are wider than the font size, and the system
+                  // font size enlarges them further.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: value.map(
+                      predefined: (predefined) => CenteredIcon(
+                        icon: PredefinedIcons.iconFor(predefined.icon).data,
+                        size: iconSize,
+                        color: theme.primaryColor,
+                      ),
+                      custom: (custom) => Image.memory(
+                        custom.custom.data,
+                        width: iconSize,
+                        height: iconSize,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                 ),
