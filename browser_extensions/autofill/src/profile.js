@@ -52,6 +52,15 @@ async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto
   return { body, signature: encode(signature) };
 }
 
+// Rejects unless AuthPass still recognizes this pairing.
+async function pairingStatus(profile, run) {
+  const request = await signedRequest(profile, 'status', DEMO_ORIGIN, crypto.randomUUID(), run);
+  const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', request);
+  const status = await openReply(profile, request, reply);
+  if (status.paired !== true || typeof status.locked !== 'boolean') throw Error();
+  return status;
+}
+
 async function openReply(profile, request, reply) {
   if (typeof reply?.sealed !== 'string' || Object.keys(reply).length !== 1) throw Error();
   const combined = decode(reply.sealed);

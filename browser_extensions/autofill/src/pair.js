@@ -53,7 +53,7 @@ function connected(locked = false) {
   button.hidden = true;
   show('connected', 'Connected to AuthPass', locked ? 'AuthPass locked' : 'Ready to fill',
     locked ? 'Unlock Chrome access in AuthPass, then click AuthPass in the toolbar on a sign-in page.'
-      : 'This Chrome profile is paired. Choose a login in AuthPass each time you want to fill a form.');
+      : 'This Chrome profile is paired. Go to a page with a sign-in form, then click AuthPass in the toolbar.');
   link.href = sampleKit() ? DEMO_ORIGIN + '/' : 'https://web.authpass.app/autofill-test.html';
   link.hidden = false;
 }
@@ -68,11 +68,7 @@ async function restore() {
     const profile = await profileStore();
     if (profile) {
       try {
-        const request = await signedRequest(profile, 'status', DEMO_ORIGIN, crypto.randomUUID(), run);
-        const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', request);
-        const status = await openReply(profile, request, reply);
-        if (status.paired !== true || typeof status.locked !== 'boolean') throw Error();
-        return connected(status.locked);
+        return connected((await pairingStatus(profile, run)).locked);
       } catch {
         // A stored key can outlive a disconnected or reset pairing.
         show('attention', 'Connection unconfirmed', 'Check your pairing',
