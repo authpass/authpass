@@ -35,6 +35,9 @@ final elapsed = library.lookupFunction<Uint64 Function(), _Int>(
 final activate = library.lookupFunction<Void Function(), void Function()>(
   'activate', // NON-NLS
 );
+final noteFront = library.lookupFunction<Void Function(), void Function()>(
+  'noteFront', // NON-NLS
+);
 final dismiss = library.lookupFunction<Void Function(), void Function()>(
   'dismiss', // NON-NLS
 );

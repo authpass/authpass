@@ -683,6 +683,10 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (oldWidget.appData != widget.appData) {
       _updateDismissedBanners(widget.appData);
     }
+    if (widget.picker != null &&
+        oldWidget.selectedEntry != widget.selectedEntry) {
+      _showSelected();
+    }
     if (oldWidget.openedKdbxFiles != widget.openedKdbxFiles) {
       final selected = _groupFilter.groups;
       final live = selected
@@ -771,6 +775,77 @@ class _PasswordListContentState extends State<PasswordListContent>
     return false;
   }
 
+  // Only a picker marks and scrolls to the highlighted login.
+  final _selectedKey = GlobalKey();
+  ScrollController? _scrollController;
+
+  /// Picks the highlighted login. Never one the person can't see.
+  void _pickSelected() {
+    // Return can follow a letter or an arrow key before the list shows their
+    // result. Look at the next frame instead of the last one.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) {
+          _pickShown();
+        }
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _pickShown() {
+    final entry = widget.selectedEntry;
+    if (entry == null) {
+      return;
+    }
+    final row = _selectedKey.currentContext;
+    if (row == null) {
+      _showSelected();
+      return;
+    }
+    final box = row.findRenderObject()!;
+    final viewport = RenderAbstractViewport.of(box);
+    final pixels = Scrollable.of(row).position.pixels;
+    if (pixels <= viewport.getOffsetToReveal(box, 0).offset &&
+        pixels >= viewport.getOffsetToReveal(box, 1).offset) {
+      _selectEntry(entry, EntrySelectionType.activeOpen);
+    } else {
+      _showSelected();
+    }
+  }
+
+  void _showSelected({int attempts = 3}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      if (_selectedKey.currentContext case final row?) {
+        for (final edge in const [
+          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ]) {
+          unawaited(Scrollable.ensureVisible(row, alignmentPolicy: edge));
+        }
+      } else if (_scrollController case final controller?
+          when controller.hasClients && attempts > 0) {
+        // The list only builds rows near the visible ones. Jump to about the
+        // right place, then look again.
+        final entries = _filteredEntries ?? _allEntries!;
+        final idx = entries.indexWhere((a) => a.entry == widget.selectedEntry);
+        if (idx < 0) {
+          return;
+        }
+        final position = controller.position;
+        final height = position.viewportDimension;
+        final end = position.maxScrollExtent;
+        controller.jumpTo(
+          ((end + height) * idx / entries.length - height / 2).clamp(0.0, end),
+        );
+        _showSelected(attempts: attempts - 1);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   void _selectNextEntry(int next) {
     final entries = _filteredEntries ?? _allEntries!;
     if (entries.isEmpty) {
@@ -781,6 +856,11 @@ class _PasswordListContentState extends State<PasswordListContent>
     // https://github.com/flutter/flutter/issues/12319
     if (idx < 0) {
       _selectEntry(entries.first.entry, EntrySelectionType.passiveHighlight);
+    } else if (widget.picker != null) {
+      _selectEntry(
+        entries[(idx + next).clamp(0, entries.length - 1)].entry,
+        EntrySelectionType.passiveHighlight,
+      );
     } else {
       // new Index, modulo entry length to make sure we wrap around the end..
       final newIndex = (idx + next) % entries.length;
@@ -1098,6 +1178,8 @@ class _PasswordListContentState extends State<PasswordListContent>
             AndroidPopupSession.userEdit();
             _updateFilterQuery(newQuery);
           },
+          // Keep the cursor here if Return finds nothing to pick.
+          onEditingComplete: widget.picker == null ? null : _pickSelected,
           autofocus: true,
           decoration: InputDecoration(
             hintText: loc.searchHint,
@@ -1137,7 +1219,8 @@ class _PasswordListContentState extends State<PasswordListContent>
       _filterQuery = query;
       _filteredEntries = entries;
       if (_filteredEntries!.isNotEmpty &&
-          (widget.selectedEntry == null ||
+          (widget.picker != null ||
+              widget.selectedEntry == null ||
               !_filteredEntries!
                   .map((e) => e.entry)
                   .contains(widget.selectedEntry))) {
@@ -1152,6 +1235,9 @@ class _PasswordListContentState extends State<PasswordListContent>
         //                  });
       }
     });
+    if (widget.picker != null) {
+      _showSelected();
+    }
     return entries.length;
   }
 
@@ -1408,7 +1494,7 @@ class _PasswordListContentState extends State<PasswordListContent>
               : AuthPassScrollbar(
                   maybePrimary: true,
                   builder: (context, scrollController) => ListView.builder(
-                    controller: scrollController,
+                    controller: _scrollController = scrollController,
                     itemCount: entries!.length + (showAll ? 2 : 1),
                     itemBuilder: (context, index) {
                       // handle [listPrefix]
@@ -1442,6 +1528,9 @@ class _PasswordListContentState extends State<PasswordListContent>
                       final fileColor = openedFile.openedFile.color;
                       //                _logger.finer('listview item. selectedEntry: ${widget.selectedEntry}');
                       return PasswordEntryListTileWrapper(
+                        key: picking && entry.entry == widget.selectedEntry
+                            ? _selectedKey
+                            : null,
                         entry: entry,
                         fileColor: fileColor,
                         filterQuery: _filterQuery,

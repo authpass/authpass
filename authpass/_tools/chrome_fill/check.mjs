@@ -54,19 +54,22 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     })()`);
     await restart(async () => {
       await site('retry.click(); true');
-      await until('closed app', () => site('!retry.disabled && link.hidden && title.textContent === "AuthPass unavailable"'));
+      // The upgrade test begins with version 0.4.0 and its older wording.
+      await until('closed app', () => site(
+        `!retry.disabled && link.hidden && (title.textContent === 'AuthPass unavailable' ||
+          title.textContent === 'Can’t reach AuthPass' && get.hidden)`));
     });
     assert(await site(`chrome.runtime.sendNativeMessage('app.authpass.demo', oldProof)
       .then(() => false, () => true)`), 'Pre-restart signature accepted');
     await site('retry.click(); true');
-    await until('independent reconnect', () =>
-      site('!link.hidden && title.textContent === "AuthPass locked"'));
+    await until('independent reconnect', () => site(
+      '!link.hidden && (title.textContent === "AuthPass locked" || message.textContent.endsWith("unlock first."))'));
     console.log('Same extension detected closed app, rejected stale request and reconnected locked');
     return;
   }
   if (phase === 'browser-only') {
     await until('Chrome-only restart', () =>
-      site('typeof link !== "undefined" && !link.hidden && title.textContent === "AuthPass locked"'));
+      site('typeof link !== "undefined" && !link.hidden && message.textContent.endsWith("unlock first.")'));
     assert(await worker("typeof chrome.scripting?.executeScript === 'function'"),
       'Scripting permission missing after upgrade');
     assert(await worker("typeof siteFor === 'function'"), 'Previous worker still running');

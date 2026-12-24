@@ -121,6 +121,11 @@ class WindowsChannel extends MethodChannel {
           activate();
         }
         return null;
+      case 'requested':
+        if (!simulated) {
+          noteFront();
+        }
+        return null;
       case 'dismiss':
         if (!simulated) {
           dismiss();
