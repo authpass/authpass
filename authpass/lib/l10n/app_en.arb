@@ -60,8 +60,8 @@
   "@chromeConnect": {
     "description": "Chrome autofill setup in AuthPass preferences for connect"
   },
-  "chromeStartTest": "Start with test logins in this beta.",
-  "@chromeStartTest": {
+  "chromeConnectInfo": "AuthPass then fills in your logins on websites.",
+  "@chromeConnectInfo": {
     "description": "Below the title “Connect a Chrome profile”"
   },
   "chromeAddExtension": "Add the AuthPass extension to Chrome",

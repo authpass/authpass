@@ -5,8 +5,7 @@ body {
 }
 header, .actions, .label { display: flex; align-items: center }
 header { padding: 34px 0 28px; gap: 9px; font-size: 23px; font-weight: 720; letter-spacing: -.8px }
-header span, kbd { padding: 2px 8px; border-radius: 6px; background: #e6e8fa; color: #4a5097 }
-header span { font-size: 13px; font-weight: 600; letter-spacing: 0 }
+kbd { padding: 2px 8px; border-radius: 6px; background: #e6e8fa; color: #4a5097 }
 small { margin-left: auto; font-size: 14px; font-weight: 500; letter-spacing: 0; color: #616684 }
 main { background: white; border: 1px solid #dfe2f0; border-radius: 24px; overflow: hidden;
   box-shadow: 0 12px 40px #33387d0a }

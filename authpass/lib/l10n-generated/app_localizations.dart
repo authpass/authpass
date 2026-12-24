@@ -229,8 +229,8 @@ abstract class AppLocalizations {
   /// Below the title “Connect a Chrome profile”
   ///
   /// In en, this message translates to:
-  /// **'Start with test logins in this beta.'**
-  String get chromeStartTest;
+  /// **'AuthPass then fills in your logins on websites.'**
+  String get chromeConnectInfo;
 
   /// Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”
   ///
