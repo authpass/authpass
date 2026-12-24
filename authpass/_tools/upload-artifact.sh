@@ -39,9 +39,11 @@ fi
 
 token="${ARTIFACT_TOKEN}"
 
-# A runner occasionally cannot reach the server. Retry timeouts, refused
-# connections and 5xx. A 4xx is the server's answer and fails right away.
-retry_options=(--connect-timeout 30 --retry 5 --retry-connrefused)
+# A runner occasionally cannot reach the server, or loses it mid-upload. curl's
+# own idea of a transient error leaves out the second, so retry everything.
+# A refusal then takes half a minute longer to fail. Repeating an upload is
+# safe: the server accepts the same file again.
+retry_options=(--connect-timeout 30 --retry 5 --retry-all-errors)
 
 # `| cat` is for the progress bar: curl hides it while the response goes to a
 # terminal. `pipefail` above keeps a refused upload from ending in `cat`'s zero.
