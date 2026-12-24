@@ -891,19 +891,39 @@
       }
     }
   },
-  "passkeyRefused": "AuthPass couldn’t verify that this app may use the passkey.",
+  "passkeyRefused": "AuthPass couldn’t verify that this app may use passkeys for this site.",
   "@passkeyRefused": {
-    "description": "Android message when a passkey sign-in is refused because the requesting app is an unknown browser or is not listed by the website."
+    "description": "Android message when signing in with a passkey or creating one is refused because the requesting app is an unknown browser or is not listed by the website."
   },
   "passkeyFailed": "AuthPass couldn’t sign in with this passkey. Try again.",
   "@passkeyFailed": {
     "description": "Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked."
   },
-  "passkeyScreenLock": "Set a screen lock on this device to use this passkey.",
+  "passkeyScreenLock": "Set a screen lock on this device to use passkeys.",
   "@passkeyScreenLock": {
     "description": "Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it."
   },
-  "androidPasskeysOn": "Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.",
+  "passkeyChooseDatabase": "Save passkey in",
+  "@passkeyChooseDatabase": {
+    "description": "Title of an Android dialog that lists the open databases when a website or app wants to create a passkey. The user taps the database that should store it."
+  },
+  "passkeyNoDatabase": "None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.",
+  "@passkeyNoDatabase": {
+    "description": "Android message when a website or app wants to create a passkey, but no open database can store it."
+  },
+  "passkeyExists": "Your database already has a passkey for this account.",
+  "@passkeyExists": {
+    "description": "Android message when a website or app wants to create a passkey for an account that already has one in the open databases."
+  },
+  "passkeyNotSaved": "AuthPass couldn’t save the passkey. Try again.",
+  "@passkeyNotSaved": {
+    "description": "Android message when creating a passkey failed because the database could not be saved, for example without an internet connection."
+  },
+  "passkeyBusy": "Open AuthPass and unlock your database there, then try again.",
+  "@passkeyBusy": {
+    "description": "Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked."
+  },
+  "androidPasskeysOn": "Android can sign in with passkeys from your databases and save new ones.",
   "@androidPasskeysOn": {
     "description": "Status in Android autofill settings when AuthPass is turned on as a passkey provider."
   },
@@ -1889,6 +1909,34 @@
   "entryFieldNameReserved": "That name is reserved for one-time passwords. Choose another name.",
   "@entryFieldNameReserved": {
     "description": "Shown when a regular entry field is renamed to a name used for TOTP data."
+  },
+  "entryFieldNameReservedPasskey": "That name is reserved for passkeys. Choose another name.",
+  "@entryFieldNameReservedPasskey": {
+    "description": "Shown when a custom entry field is added with, or renamed to, a name used for passkey data."
+  },
+  "entryPasskeyLabel": "Passkey",
+  "@entryPasskeyLabel": {
+    "description": "Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry."
+  },
+  "entryPasskeyRemoveAction": "Remove passkey",
+  "@entryPasskeyRemoveAction": {
+    "description": "Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry."
+  },
+  "entryPasskeyRemoveTitle": "Remove this passkey?",
+  "@entryPasskeyRemoveTitle": {
+    "description": "Title of the confirmation dialog for removing a passkey from an entry."
+  },
+  "entryPasskeyRemoveBody": "You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.",
+  "@entryPasskeyRemoveBody": {
+    "description": "Text of the confirmation dialog for removing a passkey from an entry. Until the user saves the entry, they can still discard the change."
+  },
+  "entryPasskeyRemoveConfirm": "Remove",
+  "@entryPasskeyRemoveConfirm": {
+    "description": "Button that confirms removing a passkey from an entry."
+  },
+  "entryPasskeyUnreadable": "This passkey is incomplete, damaged or not supported.",
+  "@entryPasskeyUnreadable": {
+    "description": "Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey."
   },
   "promptDialogPasteActionTooltip": "Paste from Clipboard",
   "@promptDialogPasteActionTooltip": {

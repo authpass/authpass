@@ -18,6 +18,7 @@ import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/barcodescan_screen.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
+import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/hud.dart';
@@ -38,6 +39,7 @@ import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/theme_utils.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:authpass_totp/totp.dart';
@@ -677,8 +679,10 @@ class _EntryDetailsState extends State<EntryDetails> {
 
   void _initFields(CommonFields commonFields) {
     final fields = widget.fields;
+    // Passkeys have their own read-only row, so that the private key cannot
+    // be shown, copied or edited here.
     final nonCommonKeys = fields.keys.where(
-      (key) => !commonFields.isCommon(key),
+      (key) => !commonFields.isCommon(key) && !KdbxPasskey.isField(key),
     );
     final oldKeys = _fieldKeys == null
         ? <KdbxKey, GlobalKey<_EntryFieldState>>{}
@@ -719,6 +723,13 @@ class _EntryDetailsState extends State<EntryDetails> {
       _fieldKeys!.removeWhere((f) => keys.contains(f.item2));
       _initFields(Provider.of<CommonFields>(context, listen: false));
     });
+  }
+
+  /// Drops every passkey field from the draft. Like a deleted field, the
+  /// passkey stays in the entry until the form is saved.
+  void _removePasskey() {
+    final keys = widget.fields.keys.where(KdbxPasskey.isField).toList();
+    setState(() => keys.forEach(widget.fields.removeString));
   }
 
   @override
@@ -844,8 +855,19 @@ class _EntryDetailsState extends State<EntryDetails> {
                     ),
                   )
                   .expand((el) => [el, const SizedBox(height: 8)]),
+              // Its fields are gone from the draft once it was removed here.
+              if (vm.passkey case final passkey?
+                  when widget.fields.keys.any(KdbxPasskey.isField)) ...[
+                EntryPasskeyRow(passkey: passkey, onRemove: _removePasskey),
+                const SizedBox(height: 8),
+              ],
               AddFieldButton(
                 onAddField: (key) async {
+                  // The new field would not be listed.
+                  if (KdbxPasskey.isField(key)) {
+                    context.showSnackBar(loc.entryFieldNameReservedPasskey);
+                    return;
+                  }
                   final cf = commonFields[key];
                   if (cf == commonFields.otp) {
                     final secret = await _askForTotpSecret(context);
@@ -1726,6 +1748,10 @@ class _EntryFieldState extends State<EntryField>
     if (_commonFields.isTotp(newKey) ||
         newKey == _commonFields.otpAuthCompat1Settings.key) {
       context.showSnackBar(loc.entryFieldNameReserved);
+      return;
+    }
+    if (KdbxPasskey.isField(newKey)) {
+      context.showSnackBar(loc.entryFieldNameReservedPasskey);
       return;
     }
     // Key equality ignores case. A spelling change still needs a rename.
