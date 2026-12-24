@@ -1,6 +1,7 @@
 # macOS AutoFill extension: investigation and plan
 
-Status: proposal, 2026-12-24. Nothing here is implemented. This expands phase 5
+Status: design accepted 2026-12-24, starting with the prototype. Nothing here is
+implemented. This expands phase 5
 of [plan.md](plan.md): passwords first, passkeys afterwards
 ([passkeys.md](passkeys.md)).
 
@@ -16,7 +17,10 @@ Build the macOS extension like the iOS one:
 - The existing Dart module (`autofill_module/`) runs headless inside it.
 - It opens the mirrored vault with the cached key, after Touch ID.
 
-Filling then works whether AuthPass is running or closed. Later, add a
+After one Touch ID, passwords fill for a short time without asking again, as on
+Android ([Unlocking](#unlocking)).
+
+Filling works whether AuthPass is running or closed. Later, add a
 connection to the app for the two things the extension should not do itself:
 creating passkeys, and serving Macs without Touch ID.
 
@@ -105,7 +109,7 @@ it, and option A does not need one.
 
 | Situation | Passwords (phase 2) | Passkeys (phase 4) |
 |---|---|---|
-| Database open in AuthPass | Touch ID, choose, filled | Same. Creating saves through the app |
+| Database open in AuthPass | Touch ID unless it was used a moment ago, choose, filled | Touch ID every time. Creating saves through the app |
 | AuthPass quit or locked | The same. The app does not start | Sign-in is the same. Creating starts AuthPass and asks to unlock it |
 | Database closed in AuthPass | "Open AuthPass to use AutoFill" and an **Open AuthPass** button | The same |
 | Mac without Touch ID | A message that this needs Touch ID, until phase 3 | The same |
@@ -116,6 +120,45 @@ copy and key, and so does closing everything and forgetting quick unlock.
 Locking deliberately keeps them (**confirmed**, `closeAllFiles` in
 `kdbx_bloc.dart`). Quitting keeps them too (inferred: the Mac app has no code
 that removes them on exit).
+
+### Unlocking
+
+**Decision: work as on Android.** One Touch ID unlocks password filling for a
+short time.
+
+What Android does today (**confirmed**, `LockPolicy.kt`):
+
+- AuthPass locks after 5 minutes without input (choices: immediately to never).
+- After leaving AuthPass or filling, AutoFill works for 60 seconds without
+  another unlock (choices: ask every time, 30 seconds, 1 minute, 5 minutes).
+  Locking ends that time early.
+
+On macOS:
+
+- Use the same choices and the same default of 60 seconds. The time starts at
+  Touch ID and further fills do not extend it.
+- End it when the screen locks, the Mac sleeps, the user locks AuthPass or the
+  database is closed.
+- Passkeys ask for Touch ID each time. Otherwise AuthPass could not honestly
+  tell the site that the user was verified for this request.
+- iOS asks for every fill today. It could get the same setting later.
+
+What others do:
+
+| App | Behavior |
+|---|---|
+| [Strongbox](https://strongbox.reamaze.com/kb/autofill/convenience-auto-unlock-timeout-for-autofill) | Optional time after an unlock in which AutoFill does not ask again, for example 3 minutes. Without it, every fill asks |
+| [1Password](https://support.1password.com/macos-autofill/) | Its app stays unlocked. The prompt at each fill comes from macOS and can be turned off |
+
+**Apple's own prompt.** macOS has a setting, **Use Touch ID for autofilling
+passwords**, which according to 1Password asks at each fill. AuthPass cannot
+change it. The prototype must show whether users then see two prompts.
+
+**Open: where the unlocked state lives.** macOS may end the extension between
+fills, and the state would be lost with it. The prototype has to check this. If
+it does not survive, the running app can hold it once the connection exists
+(phase 3). Until then every fill would ask. Never write an unlocked key to disk
+to work around this.
 
 ## 3. Reusing the Chrome bridge
 
@@ -216,9 +259,9 @@ In the Apple developer portal, team `64ZPC769JY`:
    **App Groups**, then select `group.design.codeux.authpass`.
 2. Register App ID `design.codeux.authpass.autofill` with the same two
    capabilities and the same group.
-3. For the prototype, do the same for a development pair, for example
-   `design.codeux.authpass.debug` and `design.codeux.authpass.debug.autofill`.
-   Use a separate group, `group.design.codeux.authpass.debug`.
+3. **Done 2026-12-24**, for the prototype: `design.codeux.authpass.debug` and
+   `design.codeux.authpass.debug.autofill`, both with the two capabilities and
+   a separate group, `group.design.codeux.authpass.debug`.
 4. Create four profiles: Mac App Store and Developer ID, each for the app and
    the extension. Changing an App ID invalidates its existing profiles.
 5. Store them in `secrets/release.yaml`.
@@ -257,9 +300,12 @@ lists AutoFill Credential Provider for Developer ID as well as the App Store
 - *Letting the extension write the vault.* On macOS the app should create
   passkeys: the extension connects to it, or starts it. macOS then does not
   need the staging file planned for iOS (decision 8 in [plan.md](plan.md)).
-- *Filling without Touch ID because the vault is open.* It would break the
-  verification rule for passkeys, and let an AI agent that controls Safari fill
-  passwords unnoticed.
+- *Using the short unlocked time for passkeys.* It would break the verification
+  rule.
+- *Filling without Touch ID for as long as the vault is open.* An AI agent that
+  controls Safari could fill passwords unnoticed. The short time after Touch ID
+  leaves a smaller version of this risk, so agents still need a separate macOS
+  account or AutoFill turned off.
 
 With option A, sign-in runs the shared Dart core inside the extension on both
 iOS and macOS. Only creating passkeys differs.
@@ -321,7 +367,7 @@ revised here.
 |---|---|---|---|
 | 0 | Prototype (below) | S | Every question in it has a yes or no |
 | 1 | Foundations: development ids, profiles, target script, build, release checks | M | Both release builds contain the signed extension, and notarization and an App Store upload accept it |
-| 2 | Passwords | M–L | Safari and a native app fill from an open vault and with AuthPass quit. It also fills while AuthPass is locked. Closed database, cancel, outdated key and missing Touch ID show the right message. Tested on macOS 14, 15, 26 and 27, and on Intel |
+| 2 | Passwords | M–L | Safari and a native app fill from an open vault and with AuthPass quit. It also fills while AuthPass is locked. The short unlocked time works, or every fill asks if the prototype ruled it out. Closed database, cancel, outdated key and missing Touch ID show the right message. Tested on macOS 14, 15, 26 and 27, and on Intel |
 | 3 | Connection to the app | M | The app and extension accept only each other. The extension starts AuthPass when needed. Macs without Touch ID can fill after approval in the app |
 | 4 | Passkeys | L | Sign-in and creation work in Safari, Chrome and a native app. Sign-in works with AuthPass quit |
 
@@ -344,8 +390,11 @@ It has to answer:
    Repeat with 5000 entries.
 6. Can the extension start its host app, and does Safari's sheet survive that?
 7. Does it also work on an Intel Mac?
+8. Does the extension stay alive between fills, so a second fill within 60
+   seconds needs no Touch ID?
+9. Does macOS show its own Touch ID prompt in addition to ours?
 
-**What the maintainer has to do:** step 3 of the portal list, allow Xcode to
+**What the maintainer has to do:** allow Xcode to
 sign with the development certificate, and turn the extension on in System
 Settings. Preferably in a separate macOS account.
 
@@ -363,27 +412,23 @@ to option B. In that case question 6 becomes the critical one.
 | Many Macs have no Touch ID | Clear message in phase 2, approval in the app in phase 3 |
 | Encrypted copies of vaults remain on disk after AuthPass quits | Same design as iOS. Say so in the setting, and remove them when the database is closed or the setting is switched off |
 | Same ids for development and release builds | Separate ids before the first test |
-| An AI agent on the same Mac can reach the system provider | Touch ID for every fill. Rules in autofill-and-save.md |
+| An AI agent on the same Mac can reach the system provider | Touch ID for every passkey, and for passwords outside the short unlocked time. Rules in autofill-and-save.md |
 
-## Decisions needed
+## Decisions
 
-| Question | Recommendation |
+Made by the maintainer on 2026-12-24.
+
+| Question | Decision |
 |---|---|
 | Run the prototype for option A before anything else? | Yes |
-| Should AutoFill keep working while AuthPass is locked or quit? | Yes, with Touch ID for every fill, as on iOS. Closing the database turns it off |
-| Mac without Touch ID: allow the Mac's password instead? | No. Approve in the app (phase 3), in line with decision P22 for agents |
-| Apple Watch as an alternative to Touch ID? | Not at first. The cached keys are bound to Touch ID |
-| Is every database included by default, as on iOS? | Yes, but only after the user turns AutoFill on for this Mac |
-| Create passkeys only through the app on macOS? | Yes |
+| Should AutoFill keep working while AuthPass is locked or quit? | Yes. Touch ID unlocks passwords for a short time, as on Android. Closing the database turns it off |
+| Mac without Touch ID: allow the Mac's password instead? | Later. Approve in the app (phase 3), in line with decision P22 for agents |
+| Apple Watch as an alternative to Touch ID? | Later. The cached keys are bound to Touch ID |
+| Is every database included by default, as on iOS? | Yes, after the user turns AutoFill on for this Mac. Each database has a switch to exclude it, as on iOS |
+| Who saves a new passkey on macOS? | The app. A website or app asks for a passkey as usual, the extension shows the prompt, and AuthPass saves it, starting first if needed |
 | Extension from macOS 14, app stays at 13? | Yes |
 
-## Other documents that need updates if this is accepted
+## Other documents that still need updates
 
-- [passkeys.md](passkeys.md), *macOS*: says Flutter cannot run in the extension,
-  and that the app therefore signs.
-- [provisioning.md](provisioning.md), step 1: suggests a group name that starts
-  with the team id. It would not work for the cached keys.
-- [autofill-and-save.md](../agent-access/autofill-and-save.md), *Saving back on
-  macOS*: assumes system save requests, which macOS does not have.
 - [apple-signing.md](../apple-signing.md): still describes blackbox. Credentials
   are in `secrets/release.yaml` now.

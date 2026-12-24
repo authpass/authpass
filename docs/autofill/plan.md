@@ -227,7 +227,7 @@ unproven, and wins where the two differ.
 - App Store and Developer ID profiles for the macOS extension id; verify MAS
   review passes.
 - Later: local socket to the app, for creating passkeys and for Macs without
-  Touch ID. Not a way to skip Touch ID. "App not running" is already handled by
+  Touch ID. Touch ID is needed again after a short time, as on Android. "App not running" is already handled by
   the shared self-unlock model. **Order with the Chrome extension**: the Chrome
   extension (agent-access phase 1, human autofill) comes first and builds a
   socket with a peer check (spike S1); phase 5 then reuses that code on a second

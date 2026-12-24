@@ -26,8 +26,9 @@ Order:
 
 1. Shared core
 2. Android sign-in, then creating passkeys on Android
-3. macOS system provider, for Safari and native apps
-4. Chrome extension on macOS, if Chrome does not reach the system provider
+3. macOS system provider, for Safari, native apps and probably Chrome
+4. Chrome extension on macOS, only if a test shows Chrome does not reach the
+   system provider
 5. iOS passkeys, in the AutoFill extension that already fills passwords
 6. Windows: system provider in the Store build, and the Chrome extension
 7. Linux helper and extension; adopt the system interface once it exists
@@ -160,31 +161,26 @@ this, and test Samsung's extra selection screens.
 
 macOS 14 or later can ask a password manager's AutoFill extension for passkeys.
 Safari and native apps use this. AuthPass has such an extension on iOS only, so
-the macOS one (phase 5 in [plan.md](plan.md)) must be built first.
+the macOS one must be built first. [macos.md](macos.md) has the design.
 
-**First question: does Chrome use it too?** Run spike S15 before building
-anything. Enable an existing password manager in macOS settings, disable its
-browser extension and try a test site in Chrome. If Chrome offers that manager,
-the macOS extension covers Chrome as well and the next section is not needed
-on macOS.
+**Chrome probably uses it too.** Chrome's source and Apple's documentation say
+so ([details and a hands-on test](macos.md#7-chrome-on-macos-s15)). If the test
+confirms it, the Chrome extension does not need passkeys on macOS.
 
 **Design**
 
 - Add the `ProvidesPasskeys` capability and handle sign-in and registration
   requests. macOS checks the site and supplies the client data hash.
-- The extension must be native Swift, because Flutter cannot run inside a macOS
-  extension ([flutter#124755](https://github.com/flutter/flutter/issues/124755)).
-  The shared Dart core therefore runs in the AuthPass app, and the extension
-  asks it to sign.
-- Reuse the connection built for the Chrome extension, with a separate role and
-  its own check of who is calling. That connection currently needs Apple
-  Silicon and macOS 15.
-- Touch ID or the device password verifies the user.
-- New passkeys are saved by the app, which is the only writer of the vault.
-
-**Open question.** What happens when AuthPass is not running? Either the
-extension can start the app, or it tells the user to open it, or signing needs
-a second implementation in Swift. Settle this in the prototype.
+- Signing in runs the shared Dart core inside the extension, as on iOS. It works
+  with AuthPass closed. The first prototype has to prove that Flutter runs in a
+  real macOS extension.
+- Touch ID verifies the user for every passkey. The short unlocked time for
+  passwords does not apply.
+- *Creating a passkey:* a website or app asks for one, macOS offers AuthPass and
+  the extension shows the prompt. The AuthPass app then saves it, because it is
+  the only writer of the vault. If AuthPass is closed, the extension starts it.
+- That needs a connection between the extension and the app, which can reuse
+  code from the Chrome extension's connection.
 
 ## iOS
 
@@ -192,9 +188,9 @@ iOS 17 or later. The AutoFill extension already fills passwords, so this adds
 passkeys to it after macOS.
 
 - The request handling and system screens can be shared with macOS.
-- Signing works differently. The iOS extension cannot reach the running app, but
-  it can run Flutter, so the shared Dart core runs inside the extension.
-- The extension never writes the vault. It stages a new passkey, and the app
+- Signing in works the same way, with the shared Dart core inside the extension.
+- Creating differs, because the iOS extension cannot reach or start the app. It
+  never writes the vault. It stages a new passkey, and the app
   merges it the next time it opens (decision 8 in [plan.md](plan.md)). Until
   then the extension must be able to sign in with the staged passkey.
 - Tell the user when a new passkey is still waiting to be merged, because it is
@@ -323,8 +319,8 @@ ones: 3–4 for the core, 5–8 for Android.
 | 2 | Android sign-in | L | Works with open and locked vaults, in Chrome and in a native app |
 | 3 | Android creation | M | New passkeys survive sync conflicts and a stopped app |
 | 4 | Chrome tests on macOS (S15, then S14 and S16) | S | We know whether Chrome uses the system provider, and how the extension behaves beside other password managers |
-| 5 | macOS prototype | S | A native extension gets a signature from the app, and the closed-app case is settled |
-| 6 | macOS provider | L | Sign-in and creation work in Safari and a native app |
+| 5 | macOS prototype and password AutoFill ([macos.md](macos.md), phases 0–3) | L | The extension fills passwords and can reach the app |
+| 6 | macOS passkeys (phase 4 in macos.md) | L | Sign-in and creation work in Safari and a native app |
 | 7 | Chrome extension passkeys on macOS, if S15 shows they are needed | L | Passes the checklist in autofill-and-save.md |
 | 8 | iOS passkeys | M | Sign-in and creation work in Safari and an app, and a staged passkey reaches the vault |
 | 9 | Windows prototype | S | The Store package registers and signs in from Chrome, Edge and Firefox |
@@ -332,8 +328,8 @@ ones: 3–4 for the core, 5–8 for Android.
 | 11 | Linux helper, passwords first | L | Chrome on Linux fills passwords, then uses passkeys |
 
 Steps 0, 4, 5 and 9 answer questions that could change the plan. Step 4 can run
-while Android is being built. Steps 2, 3, 6, 7, 8, 10 and 11 each need a
-security review before release.
+while Android is being built. Steps 2, 3, 5, 6, 7, 8, 10 and 11 each need
+a security review before release.
 
 ## Tests
 
