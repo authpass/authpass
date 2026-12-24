@@ -1693,6 +1693,17 @@ class AppLocalizationsEt extends AppLocalizations {
   String get databasePath => 'Path';
 
   @override
+  String get databaseStorageDevice => 'This device';
+
+  @override
+  String get databaseStorageUrl => 'Web address';
+
+  @override
+  String databaseStorageAccount(String account) {
+    return 'Signed in as $account';
+  }
+
+  @override
   String get databaseColor => 'Color';
 
   @override

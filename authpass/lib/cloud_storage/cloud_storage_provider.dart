@@ -174,6 +174,12 @@ abstract class CloudStorageProvider {
   String get id;
   String get displayName;
   FileSourceIcon get displayIcon;
+
+  /// Email address or user name of the signed in account.
+  /// Returns null if nobody is signed in, or the provider can't tell without
+  /// asking for additional permissions. Throws if the request fails.
+  Future<String?> loadAccountName() async => null;
+
   bool get supportSearch => false;
   Future<bool> loadSavedAuth();
   Future<bool> startAuth<
