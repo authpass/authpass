@@ -195,10 +195,17 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
         case "smoke":
             result(false)
             return
-        case "registerHost", "removeHost":
-            result(ChromeHost.chooseFolder(remove: call.method == "removeHost"))
+        case "registerHost", "repairHost", "removeHost":
+            result(ChromeHost.update(remove: call.method == "removeHost", repair: call.method == "repairHost"))
             return
 #endif
+        case "hostStatus":
+#if P24_SMOKE
+            result("installed")
+#else
+            result(ChromeHost.status().rawValue)
+#endif
+            return
         case "configured":
             result(presence.configured)
             return

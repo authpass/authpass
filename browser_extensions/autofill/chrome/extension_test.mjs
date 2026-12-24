@@ -26,6 +26,7 @@ test('interactive builds pin the Store origin and isolate simulated authenticati
     assert.equal(manifest.key, key.toString('base64'));
     assert.equal(origin, 'chrome-extension://' + extensionId(key) + '/');
     assert.deepEqual(manifest.host_permissions, ['https://login.example.com/*']);
+    assert.deepEqual(manifest.content_scripts[0].matches, manifest.host_permissions);
     assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
     assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging', 'activeTab', 'scripting']);
     const files = await readdir(directory);
@@ -144,7 +145,12 @@ test('store archive is reproducible and contains only the beta client', async t 
   const manifest = readManifest();
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert(manifest.description.length <= 132 && manifest.name.length <= 75);
-  assert.deepEqual(manifest.content_scripts[0].matches, manifest.host_permissions);
+  // Google asks for both of these on a beta listing.
+  assert.match(manifest.name, /\(BETA\)$/);
+  assert.match(manifest.description, /^THIS EXTENSION IS FOR BETA TESTING\./);
+  // Only the local test kit may reach its sample page.
+  assert.equal(manifest.host_permissions, undefined);
+  assert.equal(manifest.content_scripts, undefined);
   delete manifest.key;
   function build(name) {
     const output = join(root, name);
@@ -197,9 +203,14 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
   await syncFields();
   assert.equal(scripts.size, 0);
   assert.equal(await fieldAllowed(origin), false);
+  const sample = 'https://login.example.com:8443';
+  assert.equal(await fieldAllowed(sample), false);
+  const kit = await testWorker({ ...readManifest(), host_permissions: ['https://login.example.com/*'] });
+  assert.equal(await kit.fieldAllowed(sample), true);
   await grant(pattern);
   const [script] = scripts.values();
   assert.deepEqual([...script.matches], [pattern]);
+  assert.deepEqual([...script.js], ['site.js', 'fields.js', 'button.js']);
   assert.equal(script.allFrames, false);
   assert.equal(await fieldAllowed(origin), true);
   assert.equal(await fieldAllowed(origin + ':8444'), false);
@@ -218,7 +229,7 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
   assert.equal(scripts.size, 0);
 });
 
-async function testWorker() {
+async function testWorker(manifest = readManifest()) {
   const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
   const common = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8');
   const injections = [];
@@ -231,7 +242,7 @@ async function testWorker() {
   const chrome = {
     action: { onClicked: event, setBadgeText: async () => {}, setTitle: async () => {} },
     tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [] },
-    runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: readManifest },
+    runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: () => manifest },
     permissions: {
       getAll: async () => ({ origins: [...origins] }),
       onAdded: { addListener(callback) { added = callback; } },

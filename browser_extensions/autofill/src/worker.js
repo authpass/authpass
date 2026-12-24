@@ -37,7 +37,7 @@ function syncFields() {
     }
     const script = {
       id: scriptId, matches, runAt: 'document_end', allFrames: false,
-      js: chrome.runtime.getManifest().content_scripts[0].js,
+      js: FIELD_SCRIPTS,
     };
     if (existing) await chrome.scripting.updateContentScripts([script]);
     else await chrome.scripting.registerContentScripts([script]);
@@ -56,7 +56,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 async function fieldAllowed(origin) {
-  return origin === DEMO_ORIGIN || (await fieldSites()).includes(origin + '/*');
+  return (origin === DEMO_ORIGIN && sampleKit()) || (await fieldSites()).includes(origin + '/*');
 }
 
 chrome.permissions.onRemoved.addListener(async ({ origins }) => {

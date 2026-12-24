@@ -1,5 +1,14 @@
-// The sample is the only site enabled at install time.
+// The v1 bridge signs pairing and status messages for this origin, so it
+// has to match the desktop app. It is also the local test kit's sample page.
 const DEMO_ORIGIN = 'https://login.example.com:8443';
+// The local test kit adds this host to its manifest. The Store package has
+// no site access at install time.
+const DEMO_PATTERN = 'https://login.example.com/*';
+const FIELD_SCRIPTS = ['site.js', 'fields.js', 'button.js'];
+
+function sampleKit() {
+  return Boolean(chrome.runtime.getManifest().host_permissions?.includes(DEMO_PATTERN));
+}
 
 function eligibleOrigin(value) {
   try {
