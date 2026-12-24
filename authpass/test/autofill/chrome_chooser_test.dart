@@ -334,6 +334,57 @@ void main() {
     expect(find.text('shop.example.net'), findsOneWidget);
   });
 
+  testWidgets('Return waits for the result of the key before it', (
+    tester,
+  ) async {
+    final request = await open(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(highlighted(tester), same(match));
+    // No frame between typing and Return.
+    tester.testTextInput.enterText('corner');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(request.choice.isCompleted, isFalse);
+    expect(find.text('shop.example.net'), findsOneWidget);
+  });
+
+  testWidgets('the arrow keys find a highlighted login far away', (
+    tester,
+  ) async {
+    final request = await open(
+      tester,
+      prepare: () {
+        for (var i = 100; i < 400; i++) {
+          add(file, 'user$i', title: PlainValue('Login $i'));
+        }
+        add(file, 'last', url: origin, title: PlainValue('Zebra'));
+        add(file, 'very last', title: PlainValue('Zoo'));
+      },
+    );
+    final row = find.byWidgetPredicate(
+      (it) => it is PasswordEntryTile && it.vm.entry == highlighted(tester),
+    );
+    while (highlighted(tester)?.label != 'Zebra') {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text(loc.chromeSearch));
+    await tester.pumpAndSettle();
+    expect(row.hitTestable(), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(highlighted(tester)?.label, 'Zoo');
+    expect(row.hitTestable(), findsOneWidget);
+    // Return leads back to it before it picks anything.
+    await tester.fling(find.byType(ListView), const Offset(0, 9000), 9000);
+    await tester.pumpAndSettle();
+    expect(row.hitTestable(), findsNothing);
+    await enter(tester);
+    expect(row.hitTestable(), findsOneWidget);
+    expect(request.choice.isCompleted, isFalse);
+  });
+
   testWidgets('Return never picks a login that is out of view', (
     tester,
   ) async {

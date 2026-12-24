@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -65,6 +66,42 @@ class OpenFiles implements ChromeFiles {
         ): file,
       },
     };
+  }
+
+  /// Reports when files open or close, and separately when one is edited or
+  /// saved. [KdbxBloc] announces a save before the file counts as saved.
+  void watch({
+    required void Function() onFiles,
+    required void Function() onContents,
+  }) {
+    final watched = Map<KdbxFile, StreamSubscription<void>>.identity();
+    void follow(OpenedKdbxFiles current) {
+      final open = Set<KdbxFile>.identity()
+        ..addAll(current.values.map((item) => item.kdbxFile));
+      watched.removeWhere((file, subscription) {
+        if (open.contains(file)) {
+          return false;
+        }
+        unawaited(subscription.cancel());
+        return true;
+      });
+      for (final file in open) {
+        watched.putIfAbsent(
+          file,
+          () => file.dirtyObjectsChanged.listen((_) => onContents()),
+        );
+      }
+    }
+
+    var previous = bloc.openedFiles;
+    follow(previous);
+    bloc.openedFilesChanged.listen((current) {
+      if (!identical(previous, current)) {
+        previous = current;
+        follow(current);
+        onFiles();
+      }
+    });
   }
 
   @override

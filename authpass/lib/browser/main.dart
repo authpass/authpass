@@ -128,7 +128,11 @@ Future<void> _serve(
               ],
             ],
           ),
-          body: Setup(demo, openDatabase: () => visible.value = false),
+          body: Setup(
+            demo,
+            openDatabase: () => visible.value = false,
+            visible: visible,
+          ),
         );
       },
     ),

@@ -464,8 +464,9 @@ above covers the actual keystroke and clicking the Chrome menu.
 ## Pairing and database scope
 
 The demo has one human profile per build. AuthPass opens a 90-second pairing
-window. The extension setup tab generates Ed25519 signing and X25519 key
-agreement keys. The Runner accepts one offer and generates a new X25519 key.
+window, which starts over once when the comparison code appears. The
+extension setup tab generates Ed25519 signing and X25519 key agreement keys.
+The Runner accepts one offer and generates a new X25519 key.
 Both sides use HKDF-SHA256 with the run ID and all three public keys in the
 salt. Separate labels derive the displayed comparison code and the AES-GCM
 reply key. The comparison code never crosses the native messaging bridge.
@@ -477,9 +478,9 @@ The extension signs a pairing request. AuthPass waits for the person to
 compare codes and approve a nonempty selection before sending an encrypted
 challenge. The extension stores its non-exportable signing and reply keys in
 the demo profile's IndexedDB, reads them back and signs the challenge.
-Access starts only after this receipt. Otherwise the attempt expires under
-the same 90-second deadline. The [Runner](../../lib/browser/pairing.dart) selects entries
-only from the allowed files before matching and
+Access starts only after this receipt. Otherwise the attempt expires 90
+seconds after the code appeared.
+The [Runner](../../lib/browser/pairing.dart) selects entries only from the allowed files before matching and
 checks membership again before release. Database names, account lists and
 scope choices stay in AuthPass. Changing scope requires a new pairing.
 

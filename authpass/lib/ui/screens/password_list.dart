@@ -781,9 +781,25 @@ class _PasswordListContentState extends State<PasswordListContent>
 
   /// Picks the highlighted login. Never one the person can't see.
   void _pickSelected() {
+    // Return can follow a letter or an arrow key before the list shows their
+    // result. Look at the next frame instead of the last one.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) {
+          _pickShown();
+        }
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _pickShown() {
     final entry = widget.selectedEntry;
+    if (entry == null) {
+      return;
+    }
     final row = _selectedKey.currentContext;
-    if (entry == null || row == null) {
+    if (row == null) {
+      _showSelected();
       return;
     }
     final box = row.findRenderObject()!;
@@ -797,7 +813,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
   }
 
-  void _showSelected() {
+  void _showSelected({int attempts = 3}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
@@ -810,12 +826,24 @@ class _PasswordListContentState extends State<PasswordListContent>
           unawaited(Scrollable.ensureVisible(row, alignmentPolicy: edge));
         }
       } else if (_scrollController case final controller?
-          when controller.hasClients) {
-        // The arrow keys go one row at a time. Only a search jumps, to the
-        // first one.
-        controller.jumpTo(0);
+          when controller.hasClients && attempts > 0) {
+        // The list only builds rows near the visible ones. Jump to about the
+        // right place, then look again.
+        final entries = _filteredEntries ?? _allEntries!;
+        final idx = entries.indexWhere((a) => a.entry == widget.selectedEntry);
+        if (idx < 0) {
+          return;
+        }
+        final position = controller.position;
+        final height = position.viewportDimension;
+        final end = position.maxScrollExtent;
+        controller.jumpTo(
+          ((end + height) * idx / entries.length - height / 2).clamp(0.0, end),
+        );
+        _showSelected(attempts: attempts - 1);
       }
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _selectNextEntry(int next) {

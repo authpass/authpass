@@ -61,9 +61,10 @@ Future<void> _listen(
     }
     stdout.writeln('Opened both samples in AuthPass'); // NON-NLS
   }
+  final files = OpenFiles(bloc, samples: samples);
   await _serve(
     Platform.isWindows ? windows.bind : _bindMac,
-    files: OpenFiles(bloc, samples: samples),
+    files: files,
     visible: visible,
     closeSample: smoke
         ? () async {
@@ -80,13 +81,10 @@ Future<void> _listen(
     attach: (demo, widget) {
       panel.value = widget;
       showRequests(demo, navigator, visible);
-      var previous = bloc.openedFiles;
-      bloc.openedFilesChanged.listen((current) {
-        if (!identical(previous, current)) {
-          demo.filesChanged();
-          previous = current;
-        }
-      });
+      files.watch(
+        onFiles: demo.filesChanged,
+        onContents: demo.contentsChanged,
+      );
       if (Platform.isWindows) {
         windows.monitor(demo);
       }

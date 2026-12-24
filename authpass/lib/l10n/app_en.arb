@@ -156,6 +156,10 @@
   "@chromeOtherCopy": {
     "description": "Shown if another AuthPass copy registered the native messaging helper of a paired Chrome"
   },
+  "chromeOtherCopyBlocked": "Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.",
+  "@chromeOtherCopyBlocked": {
+    "description": "Shown if another AuthPass copy registered the native messaging helper of a paired Chrome and only that copy can remove it"
+  },
   "chromeHelperMissing": "Chrome can’t reach AuthPass any more. Choose Register helper to fix this.",
   "@chromeHelperMissing": {
     "description": "Shown if the native messaging helper of a paired Chrome is not registered"

@@ -149,6 +149,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.';
 
   @override
+  String get chromeOtherCopyBlocked =>
+      'Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.';
+
+  @override
   String get chromeHelperMissing =>
       'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.';
 

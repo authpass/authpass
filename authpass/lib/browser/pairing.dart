@@ -395,6 +395,17 @@ class Demo extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// An open file was edited or saved. Unlike [filesChanged], this never ends
+  /// a request: a person may still have to save before they can unlock.
+  void contentsChanged() {
+    // Open sessions watch their own files, and an approval opens them again.
+    if (!locked || opening || (profile?.presence.checking ?? false)) {
+      return;
+    }
+    _wasReady = ready;
+    notifyListeners();
+  }
+
   bool checkFiles() {
     if (locked || writing) {
       return false;

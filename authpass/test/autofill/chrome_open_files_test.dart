@@ -18,15 +18,23 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 // Match the enclosing PreferencesScreen's Material and theme.
 // ignore: deprecated_member_use
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart' as ui;
+import 'package:rxdart/rxdart.dart';
 
 class _Bloc extends Fake implements KdbxBloc {
+  final _files = BehaviorSubject.seeded(OpenedKdbxFiles({}));
+
   @override
-  OpenedKdbxFiles openedFiles = OpenedKdbxFiles({});
+  OpenedKdbxFiles get openedFiles => _files.value;
+  set openedFiles(OpenedKdbxFiles files) => _files.add(files);
+
+  @override
+  ValueStream<OpenedKdbxFiles> get openedFilesChanged => _files.stream;
 
   Future<void> publish(
     KdbxFile file, {
@@ -238,6 +246,7 @@ void main() {
       WidgetTester tester,
       Map<String, String> replies, {
       VoidCallback? openDatabase,
+      ValueListenable<bool>? visible,
     }) async {
       final bloc = _Bloc();
       await tester.runAsync(() => bloc.publish(sample()));
@@ -274,8 +283,11 @@ void main() {
           home: ui.Scaffold(
             body: ListenableBuilder(
               listenable: demo,
-              builder: (_, _) =>
-                  Setup(demo, openDatabase: openDatabase ?? () {}),
+              builder: (_, _) => Setup(
+                demo,
+                openDatabase: openDatabase ?? () {},
+                visible: visible,
+              ),
             ),
           ),
         ),
@@ -345,6 +357,67 @@ void main() {
       expect(find.text('Unlock'), findsOneWidget);
       demo.lock();
       expect(await waiting, isFalse);
+    });
+
+    testWidgets('continues once unsaved changes are saved', (tester) async {
+      final (demo, bloc, _) = await restore(tester, {
+        'hostStatus': 'installed',
+      });
+      OpenFiles(bloc).watch(
+        onFiles: demo.filesChanged,
+        onContents: demo.contentsChanged,
+      );
+      final file = bloc.openedFiles.values.single.kdbxFile;
+      file.body.rootGroup.name.set('Edited');
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock'), findsNothing);
+      final visible = PreviewVisibility(false);
+      addTearDown(visible.dispose);
+      showRequests(demo, GlobalKey<NavigatorState>(), visible);
+      final waiting = demo.requestUnlock('https://shop.example');
+      visible.value = false;
+      await tester.runAsync(
+        () => file.saveTo((bytes) async {
+          // Like KdbxBloc, which announces the save while it still runs.
+          bloc.openedFiles = together(bloc.openedFiles, OpenedKdbxFiles({}));
+          await Future<void>.delayed(Duration.zero);
+          expect(demo.ready, isFalse);
+          return bytes;
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(demo.requestedUnlock, isTrue);
+      expect(visible.value, isTrue);
+      expect(find.text('Unlock'), findsOneWidget);
+      // Editing again keeps the request, too.
+      file.body.rootGroup.name.set('Edited again');
+      await tester.pumpAndSettle();
+      expect(demo.requestedUnlock, isTrue);
+      expect(find.text('Unlock'), findsNothing);
+      demo.lock();
+      expect(await waiting, isFalse);
+    });
+
+    testWidgets('looks at the registration again when the settings open', (
+      tester,
+    ) async {
+      final visible = ValueNotifier(false);
+      addTearDown(visible.dispose);
+      final replies = {'hostStatus': 'installed'};
+      final (_, _, calls) = await restore(tester, replies, visible: visible);
+      replies['hostStatus'] = 'stale';
+      visible.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Register helper'), findsOneWidget);
+      visible.value = false;
+      await tester.pumpAndSettle();
+      expect(calls, ['hostStatus', 'hostStatus']);
+      // Registering would be refused.
+      replies['hostStatus'] = 'blocked';
+      visible.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Register helper'), findsNothing);
+      expect(find.textContaining('Remove registration'), findsOneWidget);
     });
   });
 

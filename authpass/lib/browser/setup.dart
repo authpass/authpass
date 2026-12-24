@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -12,13 +13,16 @@ import 'presence.dart';
 import 'smoke.dart';
 
 class Setup extends StatefulWidget {
-  Setup(this.demo, {required this.openDatabase})
+  Setup(this.demo, {required this.openDatabase, this.visible})
     : super(key: ObjectKey(demo.profile));
 
   final Demo demo;
 
   /// Leads to the databases in AuthPass.
   final VoidCallback openDatabase;
+
+  /// Whether these settings are on screen. They stay built while hidden.
+  final ValueListenable<bool>? visible;
 
   @override
   State<Setup> createState() => _SetupState();
@@ -38,6 +42,20 @@ class _SetupState extends State<Setup> {
       selected.add(only);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkHost());
+    widget.visible?.addListener(_shown);
+  }
+
+  @override
+  void dispose() {
+    widget.visible?.removeListener(_shown);
+    super.dispose();
+  }
+
+  // Another copy may have changed the registration since launch.
+  void _shown() {
+    if (widget.visible!.value) {
+      unawaited(_checkHost());
+    }
   }
 
   // The panel is built at launch, before anyone opens it. Only look here.
@@ -408,16 +426,19 @@ class _SetupState extends State<Setup> {
             if (!smoke && !demo.saving && !demo.requestedUnlock) ...[
               if (broken) ...[
                 const Divider(height: 32),
-                Text(
-                  hostStatus == nonNls('missing')
-                      ? loc.chromeHelperMissing
-                      : loc.chromeOtherCopy,
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: () => register(remove: false),
-                  child: Text(loc.chromeRegister),
-                ),
+                Text(switch (hostStatus) {
+                  'missing' => loc.chromeHelperMissing, // NON-NLS
+                  'stale' => loc.chromeOtherCopy, // NON-NLS
+                  _ => loc.chromeOtherCopyBlocked,
+                }),
+                // Registering never replaces a blocked one.
+                if (hostStatus != nonNls('blocked')) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => register(remove: false),
+                    child: Text(loc.chromeRegister),
+                  ),
+                ],
               ],
               if (profile == null && hostStatus == nonNls('installed')) ...[
                 TextButton(

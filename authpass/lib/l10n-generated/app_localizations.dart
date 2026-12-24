@@ -370,6 +370,12 @@ abstract class AppLocalizations {
   /// **'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.'**
   String get chromeOtherCopy;
 
+  /// Shown if another AuthPass copy registered the native messaging helper of a paired Chrome and only that copy can remove it
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.'**
+  String get chromeOtherCopyBlocked;
+
   /// Shown if the native messaging helper of a paired Chrome is not registered
   ///
   /// In en, this message translates to:

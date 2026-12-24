@@ -132,9 +132,12 @@ async function restore() {
       show('attention', 'Update required', 'Incompatible versions',
         'Update the AuthPass desktop beta and extension, then check the connection again.');
     } else {
-      show('attention', 'Not connected', 'Can’t reach AuthPass',
-        'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get the AuthPass beta.');
-      get.hidden = false;
+      // Someone who has paired before only needs to start AuthPass.
+      const paired = Boolean(await profileStore().catch(() => {}));
+      show('attention', 'Not connected', 'Can’t reach AuthPass', paired
+        ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → Chrome autofill there.'
+        : 'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get the AuthPass beta.');
+      get.hidden = paired;
     }
   } finally {
     button.disabled = button.hidden;
@@ -150,7 +153,7 @@ button.onclick = async () => {
     else askEverywhere();
   } catch {
     show('attention', 'Not connected', 'Try pairing again',
-      'AuthPass wasn’t waiting for Chrome, or the 90 seconds ran out. Choose Pair Chrome in AuthPass again, then click Compare codes.');
+      'AuthPass wasn’t waiting for Chrome, or pairing was cancelled or took longer than 90 seconds. Choose Pair Chrome in AuthPass again, then click Compare codes.');
     button.hidden = false;
     button.disabled = false;
   } finally {
