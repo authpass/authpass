@@ -543,6 +543,15 @@ extension and `lib/autofill/mac_passkeys.dart`.
 - `_tools/check_mac_peers.sh` checks with a signed development build that the two
   accept each other and that the app refuses the same program from another place.
 
+**Tested by hand** on 2026-12-24 with a development build, macOS 27.0.1, Safari and a
+local test page:
+
+- A new passkey passed the page's checks, was in the database afterwards and could
+  sign in.
+- A passkey the page already knew was refused after Touch ID, without a second entry.
+- With AuthPass closed, the window asked to unlock the database and continued by
+  itself.
+
 Still needed before a release: a security review of this part, a signed release, and
 a native app.
 
