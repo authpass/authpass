@@ -9,9 +9,9 @@ covers a regular install. Use only synthetic logins during testing.
 
 Open **Preferences → Chrome autofill** or use **Ctrl+Shift+Y** on Windows
 or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
-or share databases. **Register helper** enables discovery for the current
-OS user. **Pair Chrome** registers it first if needed. Opening the settings
-only reads the registration. If it belongs to another copy, AuthPass asks
+or share databases. **Pair Chrome** first registers the helper for the
+current OS user if needed. Opening the settings only reads the registration.
+**Register helper** appears only while a paired Chrome can't reach this copy. If it belongs to another copy, AuthPass asks
 before replacing it. Pairing requires device authentication and explicit database
 selection. Access starts locked after an app restart. Disconnect before
 removing registration or switching installations.
@@ -25,11 +25,11 @@ removing registration or switching installations.
   MSVC and writes its manifest beside AuthPass. The installer removes
   the current user's registration only if it still points at this install.
   Other users and portable users should remove registration in the app.
-  If you moved a registered portable folder, select **Register helper**
+  If you moved a registered portable folder, select **Pair Chrome**
   at the new location and confirm **Repair registration**. AuthPass checks
   for its own registration marker and that both old files are missing on
   a connected local drive. An intact second installation keeps its registration.
-  Pair again at the new location. Disconnect before moving when possible
+  Finish pairing at the new location. Disconnect before moving when possible
   because returning to the original path can restore its saved pairing.
   The Microsoft Store (MSIX) build omits Chrome integration pending
   verification of registry access from outside the package. Linux has no host.
@@ -109,7 +109,7 @@ anything, start AuthPass or enable remote debugging.
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
-   `sample-work`. Choose **Preferences → Chrome autofill → Register helper**.
+   `sample-work`. Choose **Preferences → Chrome autofill → Pair Chrome**.
    Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. The kit remembers the folder until you
@@ -123,7 +123,7 @@ anything, start AuthPass or enable remote debugging.
 
 1. In AuthPass, click **Pair Chrome**. In the extension options, click
    **Compare codes** within 90 seconds. Cancel if the codes differ.
-2. Select **Personal**, **Work** or both in AuthPass. Neither is preselected.
+2. Select **Personal**, **Work** or both in AuthPass. With two open databases, neither is preselected.
    Choose when to authenticate. Click **Codes match · Pair** and confirm with
    Touch ID or Apple Watch. A Mac with neither asks for the login password.
    Then click **Open test page** in Chrome, which opens the sample page in
@@ -151,7 +151,7 @@ anything, start AuthPass or enable remote debugging.
 6. Click **Lock Chrome access** or quit and reopen just the app. After
    restarting, reopen the paired files from Recent and return to **Chrome
    autofill**. Opening via the file picker requires pairing again.
-   Click **Check connection** in the extension. Expect **AuthPass locked**.
+   Click **Check connection** in the extension. Expect **Ready to fill** and that AuthPass will ask to unlock first.
    To restart Chrome alone, quit the test browser and run the same
    `node` command again. Leave AuthPass running. No new pairing is needed.
    Open the sample page and request a fill. AuthPass asks you to **Unlock**
@@ -198,7 +198,7 @@ field request. The toolbar action
 uses [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)
 and `scripting` to check the current document. AuthPass allows
 these requests by default once paired and unlocked. The user can turn off
-**Allow other HTTPS sites**. The choice survives a restart. Disconnecting
+**Fill logins on websites**. The choice survives a restart. Disconnecting
 restores the default. The automated test exercises this branch
 on the local site at port 8444. Linux has no native host yet.
 The Store item is an unpublished draft.
@@ -225,9 +225,8 @@ ID and leaves remote debugging off.
 
 1. In AuthPass, open `personal.kdbx` and `work.kdbx` from the adjacent
    `Resources` directory using `sample-personal` and `sample-work`.
-2. Select **Preferences → Chrome autofill → Register helper**. Registration
-   persists across restarts for all Chrome profiles of the test user.
-   Choose **Pair Chrome**. Compare codes
+2. Select **Preferences → Chrome autofill → Pair Chrome**. This also registers
+   the helper for all Chrome profiles of the test user. Compare codes
    in the extension and the app. Select only **Personal** and confirm with
    Windows Hello. The preview blocks pairing if Hello is unavailable.
 3. Use the field button or **Ctrl+Shift+Y** on the sample site. Verify that
@@ -301,12 +300,12 @@ For the installer check use [release_scenario.ps1](windows/release_scenario.ps1)
 as the scenario instead. It compiles a release build with the development
 entry point, packages it with Inno Setup and checks installation, Chrome
 discovery with another copy already running, upgrade and removal. It also
-moves a registered portable folder, dismisses the repair prompt, confirms
-on the second attempt and checks Chrome discovery again. The VM clicks
-**Register helper** after
-verifying installation and startup left the registry untouched. Inspect
-`installed.png`, `chrome.png` and `registered.png`. A successful probe does not test Windows
-Hello approval. Repeat pairing on an enrolled machine.
+moves a registered portable folder and checks that only a confirmed repair
+replaces the registration. **Pair Chrome** needs an open database, so a small
+program beside the app makes the same registration calls, after the script
+has verified that installation and startup left the registry untouched.
+Inspect `installed.png` and `chrome.png`. A successful probe does not test
+Windows Hello approval. Repeat pairing on an enrolled machine.
 
 The [host](windows/pipe.cpp) checks both standard streams against the same
 Chrome Stable process in this session. It accepts a direct Chrome parent
@@ -376,7 +375,7 @@ A failed or cancelled prompt denies the operation.
 The choice applies to this pairing. You can change it in the connected
 AuthPass window. Tightening takes effect immediately.
 
-- **After 15 minutes** is the default. Pairing counts as a successful check.
+- **Every 15 minutes** is the default. Pairing counts as a successful check.
   The first fill at or beyond 15 minutes since the last successful check
   prompts again. Fills inside the window do not extend it. A continuous
   clock counts time asleep.
@@ -465,8 +464,9 @@ above covers the actual keystroke and clicking the Chrome menu.
 ## Pairing and database scope
 
 The demo has one human profile per build. AuthPass opens a 90-second pairing
-window. The extension setup tab generates Ed25519 signing and X25519 key
-agreement keys. The Runner accepts one offer and generates a new X25519 key.
+window, which starts over once when the comparison code appears. The
+extension setup tab generates Ed25519 signing and X25519 key agreement keys.
+The Runner accepts one offer and generates a new X25519 key.
 Both sides use HKDF-SHA256 with the run ID and all three public keys in the
 salt. Separate labels derive the displayed comparison code and the AES-GCM
 reply key. The comparison code never crosses the native messaging bridge.
@@ -478,9 +478,9 @@ The extension signs a pairing request. AuthPass waits for the person to
 compare codes and approve a nonempty selection before sending an encrypted
 challenge. The extension stores its non-exportable signing and reply keys in
 the demo profile's IndexedDB, reads them back and signs the challenge.
-Access starts only after this receipt. Otherwise the attempt expires under
-the same 90-second deadline. The [Runner](../../lib/browser/pairing.dart) selects entries
-only from the allowed files before matching and
+Access starts only after this receipt. Otherwise the attempt expires 90
+seconds after the code appeared.
+The [Runner](../../lib/browser/pairing.dart) selects entries only from the allowed files before matching and
 checks membership again before release. Database names, account lists and
 scope choices stay in AuthPass. Changing scope requires a new pairing.
 

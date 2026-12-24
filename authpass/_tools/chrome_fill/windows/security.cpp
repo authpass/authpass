@@ -98,12 +98,17 @@ API void notifyLock() {
 }
 API ULONGLONG elapsed() { return GetTickCount64(); }
 
-// Works only because the helper Chrome started hands over its right to
-// change the front window. Otherwise Windows just flashes the taskbar.
-API void activate() {
+// Remembers the window that a request came from.
+API void noteFront() {
   const HWND front = GetForegroundWindow();
   // A request can ask twice, first to unlock and then to choose.
   if (front && front != owner) previous = front;
+}
+
+// Works only because the helper Chrome started hands over its right to
+// change the front window. Otherwise Windows just flashes the taskbar.
+API void activate() {
+  noteFront();
   if (IsIconic(owner)) ShowWindowAsync(owner, SW_RESTORE);
   if (!SetForegroundWindow(owner)) {
     FLASHWINFO info{sizeof(FLASHWINFO), owner, FLASHW_TRAY, 3, 0};

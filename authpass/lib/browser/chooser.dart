@@ -39,6 +39,14 @@ class _ChooserState extends State<Chooser> {
   late final _files = widget.demo.databases.values.toList(growable: false);
   bool _creating = false;
   KdbxEntry? _confirming;
+
+  /// Reached with the arrow keys or by searching. None at first, so that a
+  /// stray Return fills nothing.
+  KdbxEntry? _highlighted;
+
+  /// The second half of a double-click in Chrome can land on the first login.
+  bool _settled = false;
+  late final Timer _settling;
   bool _remember = false;
   bool _saving = false;
   // Showing that a save failed moves the form down the list. Without a key it
@@ -53,6 +61,10 @@ class _ChooserState extends State<Chooser> {
     super.initState();
     KeyboardHandler.searchInstead = _focusSearch;
     _focusSearch();
+    _settling = Timer(
+      const Duration(milliseconds: 500),
+      () => _settled = true,
+    );
   }
 
   void _focusSearch() {
@@ -62,6 +74,8 @@ class _ChooserState extends State<Chooser> {
         _picker.searchFocus.requestFocus();
       }
     });
+    // Nothing else may need a new frame when the shortcut is pressed.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -70,6 +84,7 @@ class _ChooserState extends State<Chooser> {
     if (KeyboardHandler.searchInstead == _focusSearch) {
       KeyboardHandler.searchInstead = null;
     }
+    _settling.cancel();
     _picker.dispose();
     // Something else in AuthPass can close this screen, such as locking all
     // files. Nobody can answer any more then. Listeners must not run now.
@@ -104,6 +119,10 @@ class _ChooserState extends State<Chooser> {
   void _select(KdbxEntry entry, EntrySelectionType type) {
     // Searching and the arrow keys only highlight.
     if (type != EntrySelectionType.activeOpen) {
+      setState(() => _highlighted = entry);
+      return;
+    }
+    if (!_settled) {
       return;
     }
     setState(() {
@@ -156,7 +175,7 @@ class _ChooserState extends State<Chooser> {
           loc.chromeThisWebsite,
           style: Theme.of(context).textTheme.labelMedium,
         ),
-        Text(_request.origin),
+        Text(siteLabel(_request.origin) ?? _request.origin),
         if (widget.demo.canSave(entry.file)) ...[
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -331,6 +350,7 @@ class _ChooserState extends State<Chooser> {
                             openedKdbxFiles: _files,
                             isAutofillSelector: false,
                             picker: _picker,
+                            selectedEntry: _highlighted,
                             onEntrySelected: _select,
                           ),
                         ),
