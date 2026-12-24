@@ -440,8 +440,9 @@ Release build, sandboxed, hardened runtime, development signing.
 | List shown while still unlocked | 0.16 s | not measured |
 
 Memory was 72 MB after the first fill. It went up to 154 MB when the vault was
-opened again and came back down to 75 MB. With 5000 entries it was 110 MB. macOS
-did not end the process. Longer use still needs a check for growth.
+opened again and came back down to 75 MB. With 5000 entries it was 110 MB, and
+188 MB after opening that vault again. macOS did not end the process. Longer use
+still needs a check for growth.
 
 **Safari's own prompt (question 9).** Safari looks at how the extension filled:
 
@@ -449,15 +450,14 @@ did not end the process. Longer use still needs a check for growth.
   chosen from the list while we were still unlocked.
 - The extension filled a suggestion without a sheet: Safari then showed its own
   "Touch ID to AutoFill". This happened both times we tried.
+- The same with **Use Touch ID for autofilling passwords** turned off in System
+  Settings, **Touch ID & Password**: Safari did not ask. The first fill needed
+  our Touch ID, a second one 5 seconds later needed none (tried once).
 
-So the user never saw two prompts for one fill. But for suggestions the 60
-seconds saved nothing on this Mac, because Safari asked in our place. They only
-helped in the list.
-
-**Waiting for the maintainer:** turn off **Use Touch ID for autofilling
-passwords** (probably under **Touch ID & Password**) and fill the same suggestion
-twice within 60 seconds. If the second fill then needs no Touch ID, the short
-unlocked time works for people who turn that setting off.
+So the user never saw two prompts for one fill. For suggestions, the short
+unlocked time only helps people who turn that setting off. With it on, Safari
+asks in our place. In the list it helps either way. AuthPass should explain this
+next to its own setting.
 
 **Not tested:** other apps than Safari, Developer ID and App Store builds, other
 macOS versions, and the lock marker when the Mac sleeps or the screen locks.
