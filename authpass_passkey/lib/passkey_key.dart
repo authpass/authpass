@@ -67,7 +67,9 @@ sealed class PasskeyKey {
     final source = random ?? Random.secure();
     while (true) {
       final secret = bytesToBigInt([
-        for (var i = 0; i < 32; i++) source.nextInt(256),
+        for (var i = 0; i < 32; i++) ...[
+          source.nextInt(256),
+        ],
       ]);
       if (secret > BigInt.zero && secret < _p256.n) {
         return _Es256Key(secret);
@@ -85,8 +87,9 @@ sealed class PasskeyKey {
     final body = base64.encode(_toPkcs8());
     return [
       '-----BEGIN PRIVATE KEY-----',
-      for (var i = 0; i < body.length; i += 64)
+      for (var i = 0; i < body.length; i += 64) ...[
         body.substring(i, min(i + 64, body.length)),
+      ],
       '-----END PRIVATE KEY-----',
       '',
     ].join('\n');

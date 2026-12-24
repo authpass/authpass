@@ -139,7 +139,9 @@ void main() {
       'secret',
       ecPem.replaceFirst('MIGH', 'M!GH'),
       ecPem.replaceAll('PRIVATE KEY', 'EC PRIVATE KEY'),
-      for (var length = 0; length < 68; length++) _pem(der.sublist(0, length)),
+      for (var length = 0; length < 68; length++) ...[
+        _pem(der.sublist(0, length)),
+      ],
       // A zero key, and a different curve.
       _pem([...der]..fillRange(36, 68, 0)),
       _pem([...der]..[25] = 8),
@@ -154,8 +156,9 @@ void main() {
 }
 
 Uint8List _hex(String text) => Uint8List.fromList([
-  for (var i = 0; i < text.length; i += 2)
+  for (var i = 0; i < text.length; i += 2) ...[
     int.parse(text.substring(i, i + 2), radix: 16),
+  ],
 ]);
 
 /// Yields 32 bytes of 0xff, which is above the curve order, and then ones.

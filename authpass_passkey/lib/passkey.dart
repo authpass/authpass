@@ -73,7 +73,9 @@ final class Passkey {
       relyingParty: relyingParty,
       username: username,
       credentialId: Uint8List.fromList([
-        for (var i = 0; i < 32; i++) random.nextInt(256),
+        for (var i = 0; i < 32; i++) ...[
+          random.nextInt(256),
+        ],
       ]),
       userHandle: userHandle,
       key: PasskeyKey.generate(),

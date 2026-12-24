@@ -179,10 +179,29 @@ a button that opens the system screen (`createSettingsPendingIntent()`).
 Existing users probably have to select AuthPass again after the update. Test
 this, and test Samsung's extra selection screens.
 
+**Prototype results** (2026-12-24, Android 16 emulator, Chrome 128, a separate
+test app on the branch `claude/passkey-android-probe`)
+
+- Android lists the app as a provider. Creating a passkey and signing in work in
+  Chrome, with the passkey in a KDBX file and `authpass_passkey/` signing in a
+  Flutter engine without a view. The test page checks each signature itself.
+- From a stopped app, the matching entry was found in 0.7 seconds. The test
+  vault is tiny and has a cheap key, so a real vault will take longer.
+- A locked vault shows "Unlock", then the matching entry. Unlocking and signing
+  in ask for the PIN separately, twice in a row. Decide whether one check can
+  count for both.
+- One of 22 sign-ins failed because Android cancelled the PIN prompt at once.
+  The likely cause is asking in `onCreate`, before the activity is in front. The
+  failure could not be repeated, so this is unproven. Ask from
+  `onTopResumedActivityChanged`, and offer a retry when the system cancels.
+- Not tested: a Samsung phone, fingerprint, native apps, other browsers, and
+  the step after unlocking up to the finished sign-in.
+
 **Limits to explain to users**
 
-- Chrome may need **Autofill using another service** turned on. Whether that
-  affects passkeys is a question for the prototype.
+- Passkeys in Chrome do not need **Autofill using another service** and AuthPass
+  does not have to be the preferred service. Being turned on under *Additional
+  services* is enough (tested on Android 16).
 - Bitwarden users [report](https://github.com/bitwarden/android/issues/5499)
   that Samsung phones sometimes lose the selected provider.
 
@@ -344,7 +363,7 @@ ones: 3–4 for the core, 5–8 for Android.
 
 | # | Step | Size | Done when |
 |---|---|---|---|
-| 0 | Android prototype, thrown away afterwards | S | AuthPass is listed on One UI and signs in to a test site with one synthetic passkey |
+| 0 | Android prototype, thrown away afterwards | S | Works on an emulator, see [Android](#android). Still to do: listed on One UI and signs in there |
 | 1 | Shared core | M | Signs with keys made by KeePassXC and KeePassDX, and both can use ours |
 | 2 | Android sign-in | L | Works with open and locked vaults, in Chrome and in a native app |
 | 3 | Android creation | M | New passkeys survive sync conflicts and a stopped app |

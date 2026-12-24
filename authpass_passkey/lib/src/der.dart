@@ -17,9 +17,9 @@ Uint8List encodeDer(int tag, List<int> content) {
   final length = content.length;
   return concatBytes([
     [tag],
-    if (length < 0x80)
-      [length]
-    else ...[
+    if (length < 0x80) ...[
+      [length],
+    ] else ...[
       [0x80 | bigIntToBytes(BigInt.from(length)).length],
       bigIntToBytes(BigInt.from(length)),
     ],
