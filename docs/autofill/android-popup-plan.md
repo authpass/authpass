@@ -351,10 +351,81 @@ browser latency run is still pending.
 
 The [field plan](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupPlan.kt)
 only infers an unmarked username on a verified HTTPS document with two
-eligible HTML inputs and an explicit current password. It requires a
-username prediction or the exact placeholder `username` without a
-conflicting prediction. Explicit competing hints take precedence.
+eligible HTML inputs and an explicit current password or an accepted
+[unmarked one](#login-forms-without-autocomplete). It requires a username
+prediction, or a name, id, label or placeholder that is exactly `username`,
+without a conflicting prediction. Explicit competing hints take precedence,
+but `on` and `off` are not hints.
 The same scope and field IDs must pass again on selection.
+
+### Login forms without autocomplete
+
+Many login pages, such as this
+[test login](https://the-internet.herokuapp.com/login), do not say what their
+password field is for. The browsers report that differently:
+
+| Browser | Password field without `autocomplete` |
+| --- | --- |
+| Chrome, Brave, Edge ([source](https://github.com/chromium/chromium/blob/main/components/android_autofill/browser/java/src/org/chromium/components/autofill/FormData.java)) | No autofill hint. AuthPass sees the type `password`, the name, id, label and placeholder, and what the browser thinks the field is. |
+| Firefox ([source](https://github.com/mozilla-firefox/firefox/blob/main/mobile/android/geckoview/src/main/java/org/mozilla/geckoview/Autofill.java)) | Always the hint `password`. Firefox also picks the username field itself. |
+
+So the field plan already accepted these forms in Firefox, but it rejected them
+in Chromium browsers. It now accepts an unmarked password there too, if all of
+this is true:
+
+- It is a verified browser with one HTTPS site, as for any other login.
+- The request has one form, one password field and at most one other field. Hidden
+  and disabled fields count. Checkboxes and buttons do not.
+- The password has no `autocomplete`, or only `on` or `off`. The browser has no
+  guess, or guesses an existing password.
+- The other field is a text, email or phone field. Its `autocomplete` is empty or
+  says username, email or phone. The browser does not take it for a one-time code
+  or part of a credit card.
+- No name, id or placeholder contains an English word for registration, for a new,
+  repeated or changed password, or for a code. The name of the form counts too,
+  except for "new", because Ruby on Rails calls its login form `new_user`.
+- No label describes a new or repeated password or a one-time code. Other words in
+  a label do not count. Without a real label, Chromium takes the text around the
+  field, and in a login that includes links such as "Register", "Reset password" or
+  "Sign in with a code".
+
+A password field without a hint in a native app still gets no offer.
+
+**What this cannot detect:** a registration or reset form with a single password
+field, no `autocomplete`, no guess from the browser and no telling name looks the
+same as a login. It gets an offer, as it already does in Firefox. Nothing is filled
+until the user picks an entry. A direct match only goes to the site it is saved
+for, and any other entry still needs **Share once**.
+
+If the other field is not recognized as the username, only the password is filled,
+and the offer only appears on the password field.
+
+Checked on the A54 (API 37) on 2026-12-24 in Brave 1.101 with **Autofill using
+another service** on. This was a `playstoredev` debug build with one synthetic
+entry. No form was submitted.
+
+| Form | Result |
+| --- | --- |
+| [Test login](https://the-internet.herokuapp.com/login) | Offered on both fields. Search and **Share once** filled the username and password. |
+| [Login without a form element](https://practicetestautomation.com/practice-test-login/) | Offered on the username. |
+| [Login with an email field](https://automationexercise.com/login) | Offered on the password only. |
+| [ParaBank](https://parabank.parasoft.com/parabank/register.htm), login box | Offered. The first version of the rule rejected it because its label contains the link "Register". |
+| ParaBank, registration with two unmarked passwords | No offer |
+| [Mozilla's forms](https://mozilla.github.io/form-fill-examples/password_manager/login_and_pw_change_forms.html): registration, password change and five passwords | No offer on any field tried |
+| Mozilla's login with `current-password` | Offered, as before |
+
+The fill in Brave was done with the first version of the rule. After the change for
+labels, all of these forms were checked again for an offer.
+
+The final version was checked in Chrome 159 in the same way. All forms in the table
+gave the same results, except that the login with an email field was a
+[different one](https://qa-practice.netlify.app/auth_ecommerce), because a consent
+dialog covered the first. The test login was filled with username and password.
+A [login with a field named `userName`](https://demo.guru99.com/test/newtours/) also
+got an offer.
+
+Only unit tests cover a label that mentions a code, `autocomplete="off"`, one-time
+codes and a registration form with a single unmarked password. Edge was not tried.
 
 ### Firefox on the Galaxy A54
 
@@ -402,9 +473,9 @@ Chrome was not tested again with this build, see [above](#chrome-over-https).
 
 In Brave, a [login form without autocomplete tokens](https://the-internet.herokuapp.com/login)
 got no offer (`unsupported`), although Firefox offered Search there in an earlier
-check. The likely cause is that the field plan rejects a password field without a
-password hint. The code of version 1.9.14 accepted any password field, so such
-sites may stop working for existing users on Android 12 or later.
+check. Build 2602 rejected a password field without a password hint. Version 1.9.14
+accepted any password field. The field plan now accepts
+[such logins](#login-forms-without-autocomplete) too.
 
 ### Search AuthPass in the open vault
 
