@@ -8,6 +8,7 @@ Run each Dart or Flutter command in the package that owns the code. Each package
 
 - `authpass/` — the Flutter app (Dart, plus `android/`, `ios/`, `macos/`, `linux/`, `windows/`, `web/` platform dirs)
 - `authpass_totp/` — unpublished pure Dart package for TOTP parsing, generation, timing and KeePass entry fields. The app depends on it by relative path.
+- `authpass_passkey/` — unpublished pure Dart package for passkeys: keys, signatures, WebAuthn data and KeePass entry fields. Not used by the app yet.
 - `autofill_shared/` — pure Dart matching and manifest code shared by the app and the credential provider.
 - `autofill_module/` — headless Flutter module for credential provider extensions.
 - `deps/` — 8 git submodules, several maintained by the same author: `kdbx.dart`, `autofill_service`, `biometric_storage`, `diac`, `analytics_events`, `authpass-cloud`, `package_info_macos`, `clipboard_plugintest`. After cloning: `git submodule update --init`.
@@ -81,6 +82,10 @@ Keep parsing and URI serialization in `authpass_totp/lib/otpauth.dart`. Generate
 Use `KdbxTotp.readField` for each displayed field. For a single token, select by presence in the order `otp`, `OTPAuth`, `TOTP Seed`. An invalid preferred field must never fall through to a different token. Read `TOTP Settings` only for bare seeds. Never include seeds, provisioning URIs, generated codes or input-bearing exceptions in logs or error messages. Use synthetic fixtures and fixed times for tests.
 
 The remaining architecture sections use paths relative to `authpass/`.
+
+### Passkeys
+
+The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpass_passkey/` follows the package rules of `authpass_totp/` and has the same checks. It must stay independent of Flutter. Only `lib/kdbx_passkey.dart` knows the entry keys. The caller checks who is asking and whether the user agreed and was verified. A new passkey always gets its own entry. Never include private keys, credential ids, user handles or challenges in logs or error messages.
 
 ### Environment → Deps → Provider tree
 
