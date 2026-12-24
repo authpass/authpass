@@ -22,8 +22,8 @@ passkey provider support (iOS / macOS / Android). Companion document:
 - **Flutter**: *corrected 2026-12-24:* a FlutterEngine does not find its Dart
   code inside a macOS `.appex` by default
   ([flutter#124755](https://github.com/flutter/flutter/issues/124755)), but
-  works in a local test when given its own `App.framework`. A real, hosted
-  extension is still untested ([macos.md](macos.md)). On iOS it runs
+  works when given its own `App.framework`. A prototype confirmed this in a
+  real extension ([macos.md](macos.md#prototype-results)). On iOS it runs
   (Flutter ≥ 3.16, extension-safe framework), but no shipping password
   manager does it; the ecosystem standard is a thin native Swift extension.
 - **Passkeys**: stored in kdbx via KeePassXC's de-facto `KPEX_PASSKEY_*`
@@ -104,8 +104,8 @@ passkey provider support (iOS / macOS / Android). Companion document:
   extension cannot load the host bundle —
   [flutter#124755](https://github.com/flutter/flutter/issues/124755)
   (open, unchanged since 2023). An `App.framework` inside the extension, passed
-  explicitly, avoids that lookup. It worked in a local test but not yet in a
-  hosted extension, see [macos.md](macos.md).
+  explicitly, avoids that lookup. A prototype confirmed this in a real
+  extension, see [macos.md](macos.md#prototype-results).
 - iOS: supported since Flutter 3.16 via the extension-safe framework
   (`bin/cache/artifacts/engine/ios/extension_safe/Flutter.xcframework`);
   `FlutterSharedApplication.application` returns nil in extensions. Known

@@ -364,8 +364,10 @@ connect to the app through a second socket built from the same code:
   extension. Mode A's precondition already keeps the agent's shell off the
   socket; this check keeps any other local process off the extension's role.
 
-If the prototype shows that Flutter does not run in a hosted macOS extension,
-the extension delegates matching and prompts to the app over this socket too.
+A prototype showed that Flutter runs in a real macOS extension
+([results](../autofill/macos.md#prototype-results)), so the extension does its
+own matching and prompts. If a later version breaks that, it delegates both to
+the app over this socket too.
 
 ## Creating a login for an agent
 

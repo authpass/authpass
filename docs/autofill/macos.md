@@ -1,13 +1,12 @@
 # macOS AutoFill extension: investigation and plan
 
-Status: design accepted 2026-12-24, starting with the prototype. Nothing here is
-implemented. This expands phase 5
-of [plan.md](plan.md): passwords first, passkeys afterwards
+Status: design accepted and tried in a throwaway prototype on 2026-12-24
+([results](#prototype-results)). Nothing is implemented in AuthPass yet. This
+expands phase 5 of [plan.md](plan.md): passwords first, passkeys afterwards
 ([passkeys.md](passkeys.md)).
 
 Statements are marked **confirmed** (source, code or test linked), or
-**inferred** (our conclusion, not tested). No extension was installed or
-enabled for this investigation.
+**inferred** (our conclusion, not tested).
 
 ## Recommendation
 
@@ -17,16 +16,17 @@ Build the macOS extension like the iOS one:
 - The existing Dart module (`autofill_module/`) runs headless inside it.
 - It opens the mirrored vault with the cached key, after Touch ID.
 
-After one Touch ID, passwords fill for a short time without asking again, as on
-Android ([Unlocking](#unlocking)).
+After one Touch ID, AuthPass does not ask again for a short time, as on Android
+([Unlocking](#unlocking)). Safari may still ask on its own, depending on a macOS
+setting.
 
 Filling works whether AuthPass is running or closed. Later, add a
 connection to the app for the two things the extension should not do itself:
 creating passkeys, and serving Macs without Touch ID.
 
-This depends on Flutter running inside a real macOS extension. A local test
-says it probably does (next section), so **the first prototype must prove it**.
-If it fails, use the fallback in [Architecture](#1-architecture).
+This depends on Flutter running inside a real macOS extension. **The prototype
+showed that it does.** If a later Flutter or macOS version breaks it, use the
+fallback in [Architecture](#1-architecture).
 
 ## 1. Architecture
 
@@ -59,11 +59,12 @@ If it fails, use the fallback in [Architecture](#1-architecture).
 | First match result | 0.8–1.1 s after start |
 | Memory with the vault open | about 145 MB |
 
-**Not tested:** the extension sandbox, the hardened runtime, being started by
-macOS, and App Store review. The program ran directly from a shell.
+This first test ran directly from a shell. The prototype later confirmed it in a
+real extension, with the sandbox and the hardened runtime
+([results](#prototype-results)). App Store review is still untested.
 
 The memory would not fit on iOS. macOS has no such limit according to
-[research.md](research.md); the prototype should check it.
+[research.md](research.md), and it did not stop the prototype at 188 MB.
 
 ### Options compared
 
@@ -109,7 +110,7 @@ it, and option A does not need one.
 
 | Situation | Passwords (phase 2) | Passkeys (phase 4) |
 |---|---|---|
-| Database open in AuthPass | Touch ID unless it was used a moment ago, choose, filled | Touch ID every time. Creating saves through the app |
+| Database open in AuthPass | Choose, Touch ID, filled. For a short time after that, AuthPass does not ask again, but Safari may ([when](#prototype-results)) | Touch ID every time. Creating saves through the app |
 | AuthPass quit or locked | The same. The app does not start | Sign-in is the same. Creating starts AuthPass and asks to unlock it |
 | Database closed in AuthPass | "Open AuthPass to use AutoFill" and an **Open AuthPass** button | The same |
 | Mac without Touch ID | A message that this needs Touch ID, until phase 3 | The same |
@@ -155,14 +156,16 @@ What others do:
 | [1Password](https://support.1password.com/macos-autofill/) | Its app stays unlocked. The prompt at each fill comes from macOS and can be turned off |
 
 **Apple's own prompt.** macOS has a setting, **Use Touch ID for autofilling
-passwords**, which according to 1Password asks at each fill. AuthPass cannot
-change it. The prototype must show whether users then see two prompts.
+passwords**. AuthPass cannot change it. In the prototype, with the setting on,
+every suggestion needed at least one touch, and two if the user touched the
+sensor while AuthPass was locked. With it off, the short time worked fully
+([details](#prototype-results)). AuthPass has to explain this next to its own
+setting.
 
-**Open: where the unlocked state lives.** macOS may end the extension between
-fills, and the state would be lost with it. The prototype has to check this. If
-it does not survive, the running app can hold it once the connection exists
-(phase 3). Until then every fill would ask. Never write an unlocked key to disk
-to work around this.
+**Where the unlocked state lives.** In the memory of the extension. In the
+prototype macOS kept the extension running between fills. If macOS ends it, the
+next fill asks for Touch ID again. Never write an unlocked key to disk to work
+around this.
 
 ## 3. Reusing the Chrome bridge
 
@@ -370,9 +373,9 @@ revised here.
 
 | # | Phase | Size | Done when |
 |---|---|---|---|
-| 0 | Prototype (below) | S | Every question in it has a yes or no |
+| 0 | Prototype (below) | S | **Done 2026-12-24.** Only Intel is untested, which does not hold up phase 1 |
 | 1 | Foundations: development ids, profiles, target script, build, release checks | M | Both release builds contain the signed extension, and notarization and an App Store upload accept it |
-| 2 | Passwords | M–L | Safari and a native app fill from an open vault and with AuthPass quit. It also fills while AuthPass is locked. The short unlocked time works, or every fill asks if the prototype ruled it out. Closed database, cancel, outdated key and missing Touch ID show the right message. Tested on macOS 14, 15, 26 and 27, and on Intel |
+| 2 | Passwords | M–L | Safari and a native app fill from an open vault and with AuthPass quit. It also fills while AuthPass is locked. The short unlocked time works, and the setting explains when Safari still asks. The [unlock requirements](#requirements-for-the-unlock-code-for-phase-2) are met and tested. Closed database, cancel, outdated key and missing Touch ID show the right message. Tested on macOS 14, 15, 26 and 27, and on Intel |
 | 3 | Connection to the app | M | The app and extension accept only each other. The extension starts AuthPass when needed. Macs without Touch ID can fill after approval in the app |
 | 4 | Passkeys | L | Sign-in works on macOS 14 and later, creation on macOS 15 and later, in Safari, Chrome and a native app. Sign-in works with AuthPass quit |
 
@@ -408,14 +411,144 @@ Settings. Preferably in a separate macOS account.
 **Decision rule:** if 1 or 3 fails and cannot be fixed within a few days, switch
 to option B. In that case question 6 becomes the critical one.
 
+### Prototype results
+
+**Continue with option A.** Questions 1 and 3 both passed. Only question 7
+(Intel) is still open.
+
+Tested on 2026-12-24 on one MacBook Pro (M3 Pro), macOS 27.0.1, Flutter 3.50.3,
+in Safari on a local test page. Release build, sandboxed, hardened runtime,
+development signing.
+
+The prototype is not merged, because its unlock code is not safe to reuse. To
+repeat a test, use
+[commit f4b51e2b](https://github.com/authpass/authpass/tree/f4b51e2b8ba9088f5c5bbac59dc51363f466a134/authpass/_tools/autofill_macos),
+which has a README.
+
+| # | Result |
+|---|---|
+| 1 | **Yes.** macOS started the extension and the Dart module answered 140 ms after the request |
+| 2 | **Yes.** The extension contains only the Dart code and uses the app's `FlutterMacOS.framework` |
+| 3 | **Yes.** It read the vault and, after one Touch ID, the cached key. Without Touch ID the key was refused (checked in the host app) |
+| 4 | **Yes.** Also with neither the host app nor the extension running |
+| 5 | Measured, see below |
+| 6 | **Yes.** macOS reported the host app open after 0.4 s, and its own code ran after 0.8 s. The sheet stayed, and an entry chosen there was filled |
+| 7 | **Waiting** for a run on an Intel Mac. The build contains Intel code |
+| 8 | **Yes.** One process served all fills for almost ten minutes, with gaps of more than three minutes. It was still running after 30 minutes, when we stopped it for the cold start test. A second fill within 60 seconds needed no Touch ID from us. Not tested: quitting Safari, low memory, or a second app |
+| 9 | **Yes, in one case:** two touches when the user touches the sensor instead of clicking the suggestion, and we are locked. See below |
+| 10 | **Yes.** After a lock with 20 seconds left, the next fill, 8 seconds later, asked for Touch ID |
+
+**Times and memory**
+
+| | 2000 entries | 5000 entries |
+|---|---|---|
+| First fill in a new process, without the wait for Touch ID | about 1.1 s, of which 0.65 s is starting the process | about 0.9 s, of which 0.4 s is starting the process |
+| Later fill, after Touch ID was accepted | 0.35–0.37 s | 0.43–0.47 s |
+| Fill while still unlocked | 7 ms for a suggestion, 5 and 39 ms from the list | 5 to 12 ms for a suggestion |
+| List shown, after Touch ID was accepted | 0.6 s | not measured |
+| List shown while still unlocked | 0.16 s | not measured |
+
+These times end when the extension hands the password to macOS, not when the
+field is filled. Each first fill was measured once. Without starting the process
+they took 0.47 s and 0.56 s, so the larger vault is not faster. The extension's
+view went away about 5.5 seconds after the last hand-over. The page could be used
+before that.
+
+Memory grew by about 40 MB each time the 2000-entry vault was opened again: 72,
+111, then 154 MB, and then 75 MB. With 5000 entries it was 110 and then 188 MB.
+macOS did not end the process. Closing the vault after 60 seconds did not lower
+the number, so **decrypted content may stay in memory after the unlocked time**.
+The security review of phase 2 has to cover that. Peaks were not measured.
+
+**Safari's own prompt (question 9).** macOS has a setting **Use Touch ID for
+autofilling passwords** in System Settings, **Touch ID & Password**. It was on on
+this Mac; whether that is the default was not checked. While it is on, Safari
+also waits for Touch ID as soon as a suggestion is showing, so the user can touch
+the sensor instead of clicking.
+
+Number of touches for one fill:
+
+| | Setting on, touch the sensor | Setting on, click | Setting off, click |
+|---|---|---|---|
+| Suggestion, we were locked | **2**: Safari, then we | 1: we | 1: we |
+| Suggestion, we were unlocked | 1: Safari | 1: Safari, after our fill | **0** |
+| Entry from our list, we were locked | – | 1: we | not tested |
+| Entry from our list, we were unlocked | – | 0 | not tested |
+
+The touch column and the last column were tried once each. Inferred: for a clicked
+suggestion Safari asks only if the extension filled without showing its sheet.
+
+What this means for the design:
+
+- With the setting on, the short unlocked time avoids the second touch, but every
+  suggestion we tried still needed one. With the setting off, and in the list, it
+  saves the touch completely. AuthPass has to explain this next to its own setting.
+- The two touches cannot be avoided by reusing Safari's Touch ID. Apple allows
+  that only for a recent Touch ID at the lock screen
+  (`touchIDAuthenticationAllowableReuseDuration` in `LAContext.h`, **confirmed**).
+  Whether that would release our key was not tested.
+- **To decide in phase 2:** an unlocked extension could always show its sheet for a
+  moment and fill from there. Safari would then probably not ask at all (not
+  tested). We advise against it, because it gets around a protection the user has
+  turned on.
+
+**Not tested:** other apps than Safari, Developer ID and App Store builds, and
+other macOS versions. Safari showed only one of our two suggestions for the test
+page; the list showed both. The reason is not known.
+
+### What worked, for phase 1
+
+- **Frameworks:** `App.framework` (our Dart code) is inside the extension and is
+  passed with `FlutterDartProject(precompiledDartBundle:)`. `FlutterMacOS.framework`
+  is only in the app. The extension finds it through the runpath
+  `@executable_path/../../../../Frameworks`.
+- **Dart build:** `flutter assemble` in `autofill_module` with the target
+  `release_macos_bundle_flutter_assets`, `-dTargetPlatform=darwin`,
+  `-dBuildMode=release` and `-dDarwinArchs="arm64 x86_64"`.
+- **Extension:** extension point
+  `com.apple.authentication-services-credential-provider-ui`, capability
+  `ProvidesPasswords`, `APPLICATION_EXTENSION_API_ONLY`, minimum macOS 14.
+- **Entitlements:** sandbox, AutoFill credential provider and app group, on both
+  the app and the extension. The app group also worked as the keychain access
+  group, without a `keychain-access-groups` entitlement.
+- **Requests:** a clicked suggestion first arrives without UI. If we are locked, we
+  answer `userInteractionRequired`, and macOS asks again with the sheet.
+- **Unlocked state** was kept once per process, not in the view controller, and
+  survived from one request to the next.
+
+### Requirements for the unlock code, for phase 2
+
+The prototype got these wrong or left them out. The reviews found most of them by
+reading the code. Each one needs a test.
+
+- Cancel also stops a waiting Touch ID and cannot unlock anything afterwards.
+- Every error ends the request with a fitting message. That includes Touch ID
+  being locked out or not set up.
+- A request without UI can never show a prompt, even if the time runs out at that
+  moment.
+- An old timer cannot close a newly opened vault, and two requests at once do not
+  disturb each other.
+- Locking AuthPass, closing the database, sleep and screen lock end the unlocked
+  time and drop the open vault at once.
+- The lock marker and the list of databases are read before Touch ID and checked
+  again before filling.
+- Changing the Mac's clock does not extend the time.
+- Before filling a suggestion, the entry still has to match the site.
+- An unexpected answer from the Dart code never fills an empty user name or
+  password.
+- No site addresses, user names or secrets in the system log.
+- The Touch ID prompt has no **Use Password…** button, since a password cannot
+  unlock the key: set `localizedFallbackTitle` to an empty string.
+
 ## Risks
 
 | Risk | What we do |
 |---|---|
-| Flutter does not run in a hosted extension, or breaks in a later version | Prototype first. Keep the Swift side independent of Flutter behind `AutofillEngine`. Fall back to B or D |
+| Flutter in the extension breaks in a later version | It works today (prototype). Keep the Swift side independent of Flutter behind `AutofillEngine`. Fall back to B or D |
 | Flutter does not officially support this | Test the extension with every Flutter update |
 | App Store review objects to a framework inside the extension. iOS forbids it; we found no such rule for macOS | Upload a build in phase 1, before the UI work |
-| First fill is slow | Measure in the prototype. Most of the time after opening is the first match, which can be optimized |
+| First fill is slow | About 1 s plus Touch ID in the prototype, on a fast Mac. Measure on older Macs in phase 2 |
+| Decrypted content stays in memory after the unlocked time | Check in the security review of phase 2. Ending the extension process would clear it |
 | Many Macs have no Touch ID | Clear message in phase 2, approval in the app in phase 3 |
 | Encrypted copies of vaults remain on disk after AuthPass quits | Same design as iOS. Say so in the setting, and remove them when the database is closed or the setting is switched off |
 | Same ids for development and release builds | Separate ids before the first test |

@@ -219,8 +219,8 @@ Build notes worth keeping (all three cost time to rediscover):
 ### Phase 5 — macOS (≈ 4–6 weeks, after iOS ships)
 
 The detailed plan is [macos.md](macos.md) (2026-12-24). It keeps the design
-below, starts with a prototype because Flutter in a hosted macOS extension is
-unproven, and wins where the two differ.
+below and wins where the two differ. A prototype showed that Flutter runs in a
+real macOS extension.
 
 - Deployment target 14 for the extension only, the app stays at 13; macOS
   extension target in the SPM+CocoaPods hybrid project; SwiftUI picker UI; same
