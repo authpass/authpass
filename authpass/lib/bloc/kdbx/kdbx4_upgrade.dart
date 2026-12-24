@@ -167,6 +167,18 @@ MergeContext mergeStoredFile(KdbxFile file, KdbxFile stored) {
   return result;
 }
 
+/// Settings which have no date of their own, and which a merge does not take
+/// over. View state is not worth a merge.
+@NonNls
+const _undatedSettings = [
+  'HistoryMaxItems',
+  'HistoryMaxSize',
+  'MaintenanceHistoryDays',
+  'MasterKeyChangeRec',
+  'MasterKeyChangeForce',
+  'Color',
+];
+
 /// Whether [file] has a change which [stored] neither has nor replaced.
 ///
 /// This happens if another device wrote an older copy of the database. It
@@ -174,8 +186,25 @@ MergeContext mergeStoredFile(KdbxFile file, KdbxFile stored) {
 bool hasChangesMissingIn(KdbxFile stored, KdbxFile file) {
   final ours = file.body.meta;
   final theirs = stored.body.meta;
-  // A merge does not report changed settings.
-  return ours.databaseNameChanged.isAfter(theirs.databaseNameChanged) ||
+  String setting(KdbxMeta meta, String name) =>
+      meta.node.getElement(name)?.innerText ?? nonNls('');
+
+  // A merge does not report changed settings. Without a date nobody can tell
+  // which one is newer, so any difference counts.
+  return _undatedSettings.any((name) {
+        final value = setting(ours, name);
+        return value.isNotEmpty && value != setting(theirs, name);
+      }) ||
+      ours.customData.entries.any(
+        (item) => !theirs.customData.containsKey(item.key),
+      ) ||
+      ours.customIcons.keys.any(
+        (uuid) => !theirs.customIcons.containsKey(uuid),
+      ) ||
+      ours.entryTemplatesGroupChanged.isAfter(
+        theirs.entryTemplatesGroupChanged,
+      ) ||
+      ours.databaseNameChanged.isAfter(theirs.databaseNameChanged) ||
       ours.databaseDescriptionChanged.isAfter(
         theirs.databaseDescriptionChanged,
       ) ||

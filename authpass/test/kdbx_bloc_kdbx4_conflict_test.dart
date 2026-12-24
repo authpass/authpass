@@ -433,12 +433,18 @@ void main() {
       file.body.meta.databaseName.set('Only here');
       file.body.meta.databaseNameChanged.set(DateTime.utc(2030));
     },
+    'custom data': (file) => file.body.meta.customData['only'] = 'here',
+    'icon': (file) => file.body.meta.addCustomIcon(
+      KdbxCustomIcon(uuid: KdbxUuid.random(), data: Uint8List(4)),
+    ),
+    'history limit': (file) => file.body.meta.historyMaxItems.set(3),
   };
   for (final MapEntry(key: name, value: change) in onlyHere.entries) {
     test('a reload keeps what only the open file has ($name)', () async {
       final harness = await UpgradeHarness.open(
         await changed(original, change),
       );
+      final iconsBefore = harness.file.body.meta.customIcons.length;
       final converted = await convertToKdbx4(
         KdbxFormat(),
         original,
@@ -467,6 +473,12 @@ void main() {
           expect(other(stored).parent!.name.get(), 'Group');
         case 'setting':
           expect(stored.body.meta.databaseName.get(), 'Only here');
+        case 'custom data':
+          expect(stored.body.meta.customData['only'], 'here');
+        case 'icon':
+          expect(stored.body.meta.customIcons, hasLength(iconsBefore));
+        case 'history limit':
+          expect(stored.body.meta.historyMaxItems.get(), 3);
         default:
           expect(urlsOf(stored), contains('only here'));
       }
@@ -502,22 +514,29 @@ void main() {
     expect(harness.mirror.opened, hasLength(1));
   });
 
-  test('a reload also renames the recent file', () async {
-    final harness = await UpgradeHarness.open(original);
-    final appData = harness.bloc.appDataBloc as FakeAppDataBloc;
-    await appData.update(
-      (b, _) => b.previousFiles.add(harness.opened.openedFile),
-    );
-    harness.source.changeElsewhere(
-      await changed(
-        upgraded,
-        (file) => file.body.meta.databaseName.set('Renamed'),
-      ),
-    );
-    await harness.bloc.reload(harness.opened).last;
-    expect(harness.opened.openedFile.name, 'Renamed');
-    expect(appData.appData.previousFiles.single.name, 'Renamed');
-  });
+  for (final unsaved in [true, false]) {
+    test('a reload also renames the recent file '
+        '(unsaved edit: $unsaved)', () async {
+      final harness = await UpgradeHarness.open(original);
+      final appData = harness.bloc.appDataBloc as FakeAppDataBloc;
+      await appData.update(
+        (b, _) => b.previousFiles.add(harness.opened.openedFile),
+      );
+      if (unsaved) {
+        edit(harness, 'here');
+      }
+      harness.source.changeElsewhere(
+        await changed(upgraded, (file) {
+          file.body.meta.databaseName.set('Renamed');
+          file.body.meta.databaseNameChanged.set(DateTime.utc(2030));
+        }),
+      );
+      await harness.bloc.reload(harness.opened).last;
+      expect(harness.file.isDirty, unsaved);
+      expect(harness.opened.openedFile.name, 'Renamed');
+      expect(appData.appData.previousFiles.single.name, 'Renamed');
+    });
+  }
 
   test('a reload never overwrites another database', () async {
     final harness = await UpgradeHarness.open(original);

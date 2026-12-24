@@ -1123,6 +1123,16 @@ class KdbxBloc {
     if (exact && _hasAutofillMirror) {
       await _syncAutofillMirror(updated, origin.content);
     }
+    await _updateRecentName(current, updated);
+    return updated;
+  }
+
+  /// Takes over the name of a database which was renamed elsewhere.
+  Future<void> _updateRecentName(
+    KdbxOpenedFile current,
+    KdbxOpenedFile updated,
+  ) async {
+    final source = updated.fileSource;
     if (updated.openedFile.name != current.openedFile.name) {
       // Only carry the name into Recents. A setting could have changed since
       // the cached version was opened, or the file could have been renamed.
@@ -1141,7 +1151,6 @@ class KdbxBloc {
         }
       });
     }
-    return updated;
   }
 
   /// Databases a save has been started on since they were opened.
@@ -3145,6 +3154,8 @@ class KdbxBloc {
 
     // Keep the merge and its revision together with respect to saveTo. A
     // save or another reload may have moved the base while this was reading.
+    KdbxOpenedFile? previous;
+    KdbxOpenedFile? updated;
     final status = await file.kdbxFile.saveLock.synchronized(() {
       final current = _openedFileFor(file.kdbxFile);
       if (current == null ||
@@ -3170,10 +3181,14 @@ class KdbxBloc {
         }
         _invalidateEditors(file.kdbxFile);
       }
-      _recordAcceptedContent(
+      previous = current;
+      updated = _recordAcceptedContent(
         current,
         reloadedContent,
         replacesVaultBytes: false,
+        databaseName: remoteFile == null
+            ? null
+            : file.kdbxFile.body.meta.databaseName.get(),
       );
       if (_unconfirmedUpgrades[file.kdbxFile] != unconfirmedUpgrades) {
         // This was downloaded before the upgrade could reach storage.
@@ -3183,6 +3198,9 @@ class KdbxBloc {
           ? ReloadStatus.didNotChange
           : ReloadStatus.merged;
     });
+    if ((previous, updated) case (final before?, final after?)) {
+      await _updateRecentName(before, after);
+    }
     yield status;
   }
 
