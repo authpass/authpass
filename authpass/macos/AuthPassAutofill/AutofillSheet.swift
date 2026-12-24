@@ -63,7 +63,8 @@ struct AutofillSheet: View {
         get: { model.unconfirmed != nil }, set: { if !$0 { model.unconfirmed = nil } }),
       presenting: model.unconfirmed
     ) { row in
-      Button("Fill Anyway") {
+      // Destructive, so that Return does not choose it.
+      Button("Fill Anyway", role: .destructive) {
         Task { await model.confirm(row) }
       }
       Button("Cancel", role: .cancel) {}

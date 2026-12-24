@@ -415,6 +415,27 @@ What remains, on purpose or for later:
   whether Touch ID confirmed this very request. Phase 4 also needs a way to always
   ask, and its own call for signing.
 
+Tested by hand on 2026-12-24 in Safari on github.com, with macOS 27, a
+development build and a made-up vault:
+
+- Filled from an open vault, with AuthPass locked, and with AuthPass quit.
+- No second Touch ID from us 40 seconds after the first. We asked again after
+  106 seconds, and right after AuthPass was locked. Safari asked on its own in
+  between, because of its Touch ID setting.
+- Cancelling Touch ID fills nothing, and the sheet offers to unlock.
+- After the vault was closed, its copy was gone and the sheet asked to open
+  AuthPass.
+- The list, its search, the message for an entry without a password, and the
+  warning before filling an entry of another site.
+
+This found one bug: the sheet had a size of 0 x 0. It could not be seen, and it
+blocked Safari's window until Esc was pressed. macOS sizes the sheet by its
+constraints, not by its frame.
+
+Not tested by hand: other apps than Safari, sleep and screen lock, changed
+fingerprints, Macs without Touch ID, macOS 14, 15 and 26, Intel, and signed
+release builds.
+
 ## First prototype
 
 A throwaway build under the development ids, with a synthetic vault: a small
