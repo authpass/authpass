@@ -67,9 +67,24 @@ function Open-ChromeSettings($app, $prefix) {
     Start-Sleep -Seconds 2
     Capture "${prefix}chrome"
 }
-function Register-Helper($app) {
-    Click $app.MainWindowHandle ([int]($screen.Width / 2 - 150)) ([int]($screen.Height / 2 + 154))
-    Start-Sleep -Seconds 2
+# Pair Chrome registers the helper but needs an open database. Make the same
+# call from a program beside the app, because it registers its own folder.
+# 0 registers and 2 confirms a repair. Returns 1 for success, 2 if stale.
+Add-Type -OutputAssembly "$work\register.exe" -OutputType ConsoleApplication -TypeDefinition @'
+using System.Runtime.InteropServices;
+static class Register {
+    [DllImport("demo_pipe.dll", CallingConvention = CallingConvention.Cdecl)]
+    static extern int registerHost(int operation);
+    static int Main(string[] args) { return registerHost(int.Parse(args[0])); }
+}
+'@
+function Register-Helper($folder, $operation) {
+    Copy-Item "$work\register.exe" "$folder\register.exe"
+    try {
+        return (Start-Process "$folder\register.exe" -ArgumentList $operation -WorkingDirectory $folder -WindowStyle Hidden -PassThru -Wait).ExitCode
+    } finally {
+        Remove-Item "$folder\register.exe"
+    }
 }
 Phase 'Compiling portable release with its own data directory'
 cmd.exe /d /c "flutter build windows --release --no-pub --dart-define=AUTHPASS_PORTABLE=true --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false --dart-define=AUTHPASS_WIN_AUTOUPDATE=false -t lib/env/development.dart > $work\portable.log 2>&1"
@@ -81,6 +96,13 @@ if ($LASTEXITCODE) {
 if ($LASTEXITCODE) { throw 'Failed to stage portable release' }
 $portable = "$work\Portable AuthPass"
 Copy-Item 'build\_authpass\windows\release\authpass' $portable -Recurse
+# The uninstaller deletes itself last, after its first process has ended. A
+# setup that starts too early would get another uninstaller name.
+function Uninstall {
+    Run-Setup "$target\unins000.exe" ''
+    for ($i = 0; (Test-Path "$target\unins000.exe") -and $i -lt 60; $i++) { Start-Sleep -Milliseconds 500 }
+    if (Test-Path "$target\unins000.exe") { throw 'Uninstaller did not finish' }
+}
 Phase 'Testing fresh install, upgrade, host identity and uninstall'
 foreach ($pass in 1,2) {
     Run-Setup $setup "/CURRENTUSER /DIR=""$target"""
@@ -113,10 +135,7 @@ foreach ($pass in 1,2) {
                 throw 'Chrome settings did not open'
             }
             if (Test-Path $key) { throw 'Startup registered Chrome without consent' }
-            # Register helper in the maximized English UI on the VM.
-            Register-Helper $app
-            Capture registered
-            if (!(Test-Path $key) -or (Get-Item $key).GetValue('') -ne $manifest) {
+            if ((Register-Helper $target 0) -ne 1 -or !(Test-Path $key) -or (Get-Item $key).GetValue('') -ne $manifest) {
                 throw 'AuthPass did not register the installed Chrome helper'
             }
             Phase 'Checking Chrome discovery against the installed app'
@@ -129,8 +148,7 @@ foreach ($pass in 1,2) {
             if ($LASTEXITCODE) { throw 'Installed Chrome discovery failed' }
             if ($first.HasExited) { throw 'Portable app exited during discovery' }
             Open-ChromeSettings $first 'other'
-            Register-Helper $first
-            if ((Get-Item $key).GetValue('') -ne $manifest) { throw 'Replaced a live installation' }
+            if ((Register-Helper $portable 0) -ne 0 -or (Get-Item $key).GetValue('') -ne $manifest) { throw 'Replaced a live installation' }
         } finally {
             Close-TestApp $app
             Close-TestApp $first
@@ -138,7 +156,7 @@ foreach ($pass in 1,2) {
     }
     if ((Get-Item $key).GetValue('') -ne $manifest) { throw 'Upgrade lost registration' }
 }
-Run-Setup "$target\unins000.exe" ''
+Uninstall
 if ((Test-Path $key) -and (Get-Item $key).GetValue('')) { throw 'Registration left after uninstall' }
 if (Test-Path "$target\authpass-bridge.exe") { throw 'Helper left after uninstall' }
 Phase 'Checking uninstall preserves a different installation'
@@ -146,7 +164,7 @@ Run-Setup $setup "/CURRENTUSER /DIR=""$target"""
 $other = "$work\Other\app.authpass.demo.json"
 [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo').Dispose()
 Set-Item -Path $key -Value $other
-Run-Setup "$target\unins000.exe" ''
+Uninstall
 if ((Get-Item $key).GetValue('') -ne $other) { throw 'Removed unrelated registration' }
 Remove-Item $key
 Write-Host 'Verified release installer, upgrade and owned registration cleanup'
@@ -156,8 +174,7 @@ $original = "$portable\app.authpass.demo.json"
 $app = Start-Process "$portable\authpass.exe" -WorkingDirectory $portable -PassThru
 try {
     Open-ChromeSettings $app 'before'
-    Register-Helper $app
-    if ((Get-Item $key).GetValue('') -ne $original) { throw 'Portable registration failed' }
+    if ((Register-Helper $portable 0) -ne 1 -or (Get-Item $key).GetValue('') -ne $original) { throw 'Portable registration failed' }
 } finally {
     Close-TestApp $app
 }
@@ -166,17 +183,8 @@ Move-Item $portable $moved
 $app = Start-Process "$moved\authpass.exe" -WorkingDirectory $moved -PassThru
 try {
     Open-ChromeSettings $app 'after'
-    Register-Helper $app
-    Capture repair
-    if ((Get-Item $key).GetValue('') -ne $original) { throw 'Repaired without confirmation' }
-    # Cancel, then explicitly confirm repair on the 800x600 VM desktop.
-    Click $app.MainWindowHandle ($screen.Width - 272) ([int]($screen.Height / 2 + 64))
-    Start-Sleep -Seconds 1
-    if ((Get-Item $key).GetValue('') -ne $original) { throw 'Repaired after cancellation' }
-    Register-Helper $app
-    Click $app.MainWindowHandle ($screen.Width - 148) ([int]($screen.Height / 2 + 64))
-    Start-Sleep -Seconds 2
-    Capture repaired
+    if ((Register-Helper $moved 0) -ne 2 -or (Get-Item $key).GetValue('') -ne $original) { throw 'Repaired without confirmation' }
+    if ((Register-Helper $moved 2) -ne 1) { throw 'Repair refused' }
     $current = "$moved\app.authpass.demo.json"
     if ((Get-Item $key).GetValue('') -ne $current -or
         (Get-Item $key).GetValue('AuthPassRegisteredPath') -ne $current) { throw 'Repair failed' }

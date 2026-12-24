@@ -5,7 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { withChrome } from '../s11/chrome.mjs';
-import { check } from './check.mjs';
+import { check, until } from './check.mjs';
 import { checkDirectLaunch } from './check_bridge.mjs';
 import { visitSample, withSample } from './sample.mjs';
 import { extensionId, storeId } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
@@ -142,8 +142,10 @@ async function checkBrowser(root, origin, args, stage) {
     // Keep the extension ID, profile and native registration across updates.
     const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
     assert.equal(loaded.id, id, 'Unexpected demo extension');
-    const targets = (await api.send('Target.getTargets')).targetInfos;
-    const target = targets.find(t => t.type === 'page' && t.url === 'about:blank');
+    // Chrome can answer before its first tab exists.
+    const target = await until('first tab', async () =>
+      (await api.send('Target.getTargets')).targetInfos.find(t =>
+        t.type === 'page' && t.url === 'about:blank'));
     const page = await api.attach(target.targetId);
     await page('Page.bringToFront');
     console.log(product + ' connected');

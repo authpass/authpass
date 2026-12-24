@@ -365,7 +365,15 @@ class Demo extends ChangeNotifier {
     }
   }
 
-  void filesChanged({bool onlyAdded = false}) {
+  /// Whether every paired database is open and saved, so that Chrome access
+  /// can be unlocked.
+  bool get ready =>
+      profile != null && available.toSet().containsAll(profile!.scope);
+
+  /// Whether [ready] held when the files last changed during a request.
+  bool _wasReady = false;
+
+  void filesChanged() {
     if (profile != null && (profile!.scope.isEmpty || opening)) {
       lock();
       return;
@@ -373,13 +381,34 @@ class Demo extends ChangeNotifier {
     if (!locked && !checkFiles()) {
       return;
     }
-    // Reopening a missing vault can satisfy a waiting request. Once
-    // approval starts, any change must invalidate it.
+    // A request can wait until the person has opened the paired databases,
+    // whatever else changes meanwhile. Closing one of them ends it, and once
+    // approval starts, any change does.
+    final ready = this.ready;
     if (locked &&
-        ((requestedUnlock && !onlyAdded) ||
+        ((requestedUnlock && _wasReady && !ready) ||
             (profile?.presence.checking ?? false))) {
       lock();
       return;
+    }
+    _filesReady(ready);
+  }
+
+  /// An open file was edited or saved. Unlike [filesChanged], this never ends
+  /// a request: a person may still have to save before they can unlock.
+  void contentsChanged() {
+    // Open sessions watch their own files, and an approval opens them again.
+    if (!locked || opening || (profile?.presence.checking ?? false)) {
+      return;
+    }
+    _filesReady(ready);
+  }
+
+  void _filesReady(bool ready) {
+    _wasReady = ready;
+    if (ready) {
+      // The person did what the message asked for.
+      fileError = false;
     }
     notifyListeners();
   }
@@ -436,6 +465,7 @@ class Demo extends ChangeNotifier {
 
   Future<bool> requestUnlock([String? site]) {
     unlockSite = site ?? origin;
+    _wasReady = ready;
     final request = _unlock = Completer<bool>();
     notifyListeners();
     return request.future;
@@ -546,13 +576,25 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  /// The last pairing ended because nobody finished it in time.
+  bool expired = false;
+
   void start() {
     if (profile != null || saving || storageError || !configured) {
       return;
     }
     profile = Profile(run, origin, configured);
-    _timeout = Timer(const Duration(seconds: 90), forget);
+    expired = false;
+    _limit();
     notifyListeners();
+  }
+
+  void _limit() {
+    _timeout?.cancel();
+    _timeout = Timer(const Duration(seconds: 90), () {
+      expired = true;
+      unawaited(forget());
+    });
   }
 
   @NonNls
@@ -561,6 +603,8 @@ class Demo extends ChangeNotifier {
       return null;
     }
     attempt.comparing = true;
+    // Finding the page in Chrome can take a while. Start over for the codes.
+    _limit();
     notifyListeners();
     final selected = await attempt._confirmation.future;
     if (profile != attempt || selected == null) {
@@ -574,7 +618,7 @@ class Demo extends ChangeNotifier {
         profile != attempt) {
       return null;
     }
-    // Keep the original deadline and no access until Chrome has decrypted
+    // Keep the current deadline and no access until Chrome has decrypted
     // this challenge, stored its keys and signed the completion request.
     attempt._challenge = const Uuid().v4();
     attempt._selected = selected.scope;
