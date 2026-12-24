@@ -593,7 +593,7 @@ void main() {
       edit('here');
       await expectLater(
         harness.bloc.saveFile(harness.file),
-        throwsA(isA<KdbxInvalidKeyException>()),
+        throwsA(isA<StoredFileUnreadableException>()),
       );
       expect(delegate.confirmed, hasLength(1));
       expect(harness.source.stored, changedElsewhere);
@@ -612,7 +612,7 @@ void main() {
       output.changeElsewhere(await other.save());
       await expectLater(
         harness.bloc.saveFile(file),
-        throwsA(isA<KdbxInvalidKeyException>()),
+        throwsA(isA<StoredFileUnreadableException>()),
       );
       expect(delegate.confirmed, isEmpty);
     });
@@ -630,7 +630,7 @@ void main() {
     edit('here');
     await expectLater(
       harness.bloc.saveFile(harness.file),
-      throwsA(isA<KdbxInvalidKeyException>()),
+      throwsA(isA<StoredFileUnreadableException>()),
     );
     expect(harness.source.stored, stored);
     expect(harness.file.isDirty, isTrue);

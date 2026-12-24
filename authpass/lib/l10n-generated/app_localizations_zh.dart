@@ -1723,6 +1723,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String errorWhileSavingUnreadable(String fileName, String saveAs) {
+    return '$fileName was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"$saveAs\".';
+  }
+
+  @override
   String get databaseDoesNotSupportSaving =>
       '抱歉，无法保存到此数据库。请打开本地数据库文件，或者选择“另存为”。';
 

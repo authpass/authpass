@@ -1754,6 +1754,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String errorWhileSavingUnreadable(String fileName, String saveAs) {
+    return '$fileName was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"$saveAs\".';
+  }
+
+  @override
   String get databaseDoesNotSupportSaving =>
       'Sorry this database does not support saving. Please open a local database file. Or use \"Save As\".';
 

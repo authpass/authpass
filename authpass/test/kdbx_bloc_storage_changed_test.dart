@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
@@ -329,7 +330,13 @@ void main() {
       edit(file, 'here');
       await expectLater(
         bloc.saveFile(file),
-        throwsA(isA<KdbxInvalidKeyException>()),
+        throwsA(
+          isA<StoredFileUnreadableException>().having(
+            (e) => e.fileName,
+            'fileName',
+            source.displayName,
+          ),
+        ),
       );
       expect(await vault.readAsBytes(), stored);
       expect(file.isDirty, isTrue);
@@ -341,6 +348,132 @@ void main() {
         FileSourceLocal(copy, uuid: 'copy'),
       );
       await expectStored(await copy.readAsBytes(), {'here'});
+    });
+
+    test('is not overwritten if it is no database any more', () async {
+      final file = await open(source);
+      // For example a sync which was interrupted.
+      final stored = original.sublist(0, original.length ~/ 2);
+      await vault.writeAsBytes(stored);
+      edit(file, 'here');
+      await expectLater(
+        bloc.saveFile(file),
+        throwsA(isA<StoredFileUnreadableException>()),
+      );
+      expect(await vault.readAsBytes(), stored);
+      expect(file.isDirty, isTrue);
+    });
+
+    group('which changed elsewhere, for the browser extension', () {
+      const site = 'https://shop.example.net';
+
+      KdbxEntry other(KdbxFile file) => file.body.rootGroup
+          .getAllEntries()
+          .singleWhere((entry) => entry.label == 'Other');
+
+      Future<Uint8List> changeOther(
+        void Function(KdbxFile file, KdbxEntry entry) change,
+      ) async {
+        final file = await KdbxFormat().read(
+          original,
+          kdbx3FixtureCredentials(),
+        );
+        change(file, other(file));
+        return file.save();
+      }
+
+      Future<KdbxEntry?> create(KdbxFile file) => bloc.createAutofillLogin(
+        file,
+        origin: site,
+        username: 'new@example.net',
+        password: 'secret',
+      );
+
+      test('takes a new login', () async {
+        final file = await open(source);
+        await vault.writeAsBytes(changed);
+        final created = await create(file);
+        expect(file.body.rootGroup.getAllEntries(), contains(same(created)));
+        expect(file.isDirty, isFalse);
+        final bytes = await vault.readAsBytes();
+        await expectStored(bytes, {site, 'elsewhere'});
+        final stored = await KdbxFormat().read(
+          bytes,
+          kdbx3FixtureCredentials(),
+        );
+        expect(stored.body.rootGroup.getAllEntries(), hasLength(3));
+        // Nobody had anything unsaved, so there was nothing to merge.
+        expect(delegate.merged, 0);
+      });
+
+      test('keeps its website when another one is added', () async {
+        final file = await open(source);
+        final entry = other(file);
+        await vault.writeAsBytes(changed);
+        expect(await bloc.addAutofillWebsite(entry, site), isTrue);
+        final stored = await KdbxFormat().read(
+          await vault.readAsBytes(),
+          kdbx3FixtureCredentials(),
+        );
+        expect(
+          other(stored).getString(KdbxKeyCommon.URL)?.getText(),
+          'elsewhere',
+        );
+        expect(
+          other(stored).getString(KdbxKey('KP2A_URL'))?.getText(),
+          site,
+        );
+        expect(file.isDirty, isFalse);
+      });
+
+      test('can already have the website', () async {
+        final file = await open(source);
+        final bytes = await changeOther(
+          (_, entry) => entry.setString(KdbxKeyCommon.URL, PlainValue(site)),
+        );
+        await vault.writeAsBytes(bytes);
+        expect(await bloc.addAutofillWebsite(other(file), site), isTrue);
+        expect(await vault.readAsBytes(), bytes);
+        expect(file.isDirty, isFalse);
+      });
+
+      test('does not get back a login which was deleted', () async {
+        final file = await open(source);
+        final entry = other(file);
+        final bytes = await changeOther(
+          (file, entry) => file.deletePermanently(entry),
+        );
+        await vault.writeAsBytes(bytes);
+        expect(await bloc.addAutofillWebsite(entry, site), isFalse);
+        expect(await vault.readAsBytes(), bytes);
+        expect(file.isDirty, isFalse);
+      });
+
+      test('is left alone if it cannot be decrypted', () async {
+        final file = await open(source);
+        final bytes = await changeOther(
+          (file, _) => file.credentials = Credentials(
+            ProtectedValue.fromString('unknown'),
+          ),
+        );
+        await vault.writeAsBytes(bytes);
+        expect(await create(file), isNull);
+        expect(await vault.readAsBytes(), bytes);
+        expect(file.body.rootGroup.getAllEntries(), hasLength(2));
+        expect(file.isDirty, isFalse);
+      });
+
+      test('is not loaded over an edit made meanwhile', () async {
+        final file = await open(source);
+        await vault.writeAsBytes(changed);
+        final creating = create(file);
+        edit(file, 'here');
+        expect(await creating, isNull);
+        expect(await vault.readAsBytes(), changed);
+        expect(file.isDirty, isTrue);
+        await bloc.saveFile(file);
+        await expectStored(await vault.readAsBytes(), {'here', 'elsewhere'});
+      });
     });
 
     test('replaces the file which was chosen for Save As', () async {
@@ -470,7 +603,7 @@ void main() {
     harness.entry().setString(KdbxKeyCommon.URL, PlainValue('here'));
     await expectLater(
       harness.bloc.saveFile(harness.file),
-      throwsA(isA<KdbxInvalidKeyException>()),
+      throwsA(isA<StoredFileUnreadableException>()),
     );
     expect(harness.source.stored, stored);
   });

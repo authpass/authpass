@@ -2041,6 +2041,21 @@
       "errorMessage": {}
     }
   },
+  "errorWhileSavingUnreadable": "{fileName} was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"{saveAs}\".",
+  "@errorWhileSavingUnreadable": {
+    "description": "Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "Personal"
+      },
+      "saveAs": {
+        "type": "String",
+        "description": "Label of the button, see saveAs.",
+        "example": "Save In..."
+      }
+    }
+  },
   "databaseDoesNotSupportSaving": "Sorry this database does not support saving. Please open a local database file. Or use \"Save As\".",
   "@databaseDoesNotSupportSaving": {
     "description": "keepass files loaded through a URL can't be saved."

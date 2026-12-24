@@ -1,0 +1,51 @@
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass/utils/format_utils.dart';
+// Match the Material library used by AuthPassApp.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
+import 'package:provider/provider.dart';
+
+final _logger = Logger('save_changed_files');
+
+/// Saves all open files which have changes, and tells which were saved. A file
+/// which cannot be saved does not keep the others from being saved.
+Future<void> saveChangedFiles(BuildContext context) async {
+  final loc = AppLocalizations.of(context);
+  final scaffold = ScaffoldMessenger.of(context);
+  final kdbxBloc = context.read<KdbxBloc>();
+  final savedFiles = <String>[];
+  final errors = <(Object, StackTrace)>[];
+  for (final entry in kdbxBloc.openedFiles.entries.toList()) {
+    if (entry.key.supportsWrite && entry.value.kdbxFile.hasChangesToSave) {
+      try {
+        await kdbxBloc.saveFile(entry.value.kdbxFile);
+        savedFiles.add(entry.key.displayName);
+      } catch (e, stackTrace) {
+        _logger.warning('Error while saving database.', e, stackTrace);
+        errors.add((e, stackTrace));
+      }
+    }
+  }
+  if (savedFiles.isNotEmpty || errors.isEmpty) {
+    scaffold.showSnackBar(
+      SnackBar(
+        content: Text(
+          loc.savedFiles(
+            savedFiles.length,
+            savedFiles.join(Nls.COMMA_SPACE),
+          ),
+        ),
+      ),
+    );
+  }
+  for (final (error, stackTrace) in errors) {
+    if (!context.mounted) {
+      // The handler for all other errors does not need this screen.
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    await DialogUtils.showSaveError(context, error);
+  }
+}

@@ -11,6 +11,7 @@ import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/stub.dart'
     if (dart.library.io) 'package:authpass/browser/main.dart'
@@ -117,6 +118,10 @@ Future<void> startApp(Env env) async {
 
   FutureTaskStateMixin.defaultShowErrorDialog = (error) {
     navigatorKey.currentState?.overlay?.context.let((context) {
+      if (error.error case final StoredFileUnreadableException unreadable) {
+        DialogUtils.showSaveError(context, unreadable);
+        return;
+      }
       DialogUtils.showErrorDialog(
         context,
         error.title,
@@ -132,6 +137,10 @@ Future<void> startApp(Env env) async {
         : error.toString();
     analytics?.trackError(ErrorSource.dart);
     navigatorKey.currentState?.overlay?.context.let((context) {
+      if (error is StoredFileUnreadableException) {
+        DialogUtils.showSaveError(context, error);
+        return;
+      }
       String? message = 'Unexpected error: $errorString'; // NON-NLS
       try {
         message = AppLocalizations.of(context).unexpectedError(errorString);
@@ -242,15 +251,14 @@ class KdbxBlocDelegateHandler extends KdbxBlocDelegate {
     if (context == null) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          AppLocalizations.of(context).changeMasterPasswordConfirmed(
-            fileSource.displayName,
-          ),
-        ),
-        duration: const Duration(seconds: 10),
-      ),
+    final loc = AppLocalizations.of(context);
+    // Whoever misses this keeps trying the old password.
+    DialogUtils.showSimpleAlertDialog(
+      context,
+      loc.changeMasterPasswordScreenTitle,
+      loc.changeMasterPasswordConfirmed(fileSource.displayName),
+      barrierDismissible: false,
+      routeAppend: 'passwordChangeConfirmed',
     );
   }
 }

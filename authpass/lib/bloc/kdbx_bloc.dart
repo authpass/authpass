@@ -377,6 +377,10 @@ class _NewEntry {
   final String parentData;
 }
 
+/// How a save for the browser extension or another app ended. After a
+/// [conflict], storage has a version of the file which is not loaded yet.
+enum _AutofillSave { saved, conflict, failed }
+
 class OpenedKdbxFiles {
   OpenedKdbxFiles(Map<FileSource, KdbxOpenedFile> files)
     : _files = Map.unmodifiable(files);
@@ -2561,7 +2565,11 @@ class KdbxBloc {
     if (!link.startsWith('androidapp://') || !_canLink(entry, link)) {
       return false;
     }
-    return _addAutofillUrl(entry, link);
+    return _addAutofill(
+      entry.file,
+      () => _addAutofillUrl(entry, link),
+      canRetry: () => _canEditForAutofill(entry),
+    );
   }
 
   /// Adds the website a person confirmed for [entry] in Chrome. It becomes
@@ -2571,18 +2579,41 @@ class KdbxBloc {
     if (!origin.startsWith('https://') || !_canLink(entry, origin)) {
       return false;
     }
-    return _addAutofillUrl(
-      entry,
-      origin,
-      asMain: entry.getString(KdbxKeyCommon.URL)?.getText()?.isEmpty ?? true,
+    return _addAutofill(
+      entry.file,
+      () => _addAutofillUrl(
+        entry,
+        origin,
+        asMain: entry.getString(KdbxKeyCommon.URL)?.getText()?.isEmpty ?? true,
+      ),
+      canRetry: () => _canEditForAutofill(entry),
     );
   }
 
-  bool _canLink(KdbxEntry entry, String url) =>
+  /// Runs [add], which must take back its change if it was not saved. If the
+  /// file was changed elsewhere, this loads the new version and tries again.
+  /// Nothing else is unsaved here, so there is nothing to merge.
+  Future<bool> _addAutofill(
+    KdbxFile file,
+    Future<_AutofillSave> Function() add, {
+    required bool Function() canRetry,
+  }) async {
+    var result = await add();
+    if (result == _AutofillSave.conflict &&
+        await refreshForSavedEntry(file) &&
+        canRetry()) {
+      result = await add();
+    }
+    return result == _AutofillSave.saved;
+  }
+
+  bool _canEditForAutofill(KdbxEntry entry) =>
       canAddAutofillLink(entry.file) &&
       !entry.isRemovedByMerge &&
-      !entry.isInRecycleBin() &&
-      !entry.autofillUrls.contains(url);
+      !entry.isInRecycleBin();
+
+  bool _canLink(KdbxEntry entry, String url) =>
+      _canEditForAutofill(entry) && !entry.autofillUrls.contains(url);
 
   /// Creates and saves a login for [origin]. Returns null, and leaves no
   /// entry behind, if storage did not accept it.
@@ -2596,28 +2627,37 @@ class KdbxBloc {
     if (!canAddAutofillLink(file)) {
       return null;
     }
-    final entry = createEntry(file: file);
-    final created = _newEntries.remove(entry)!;
-    entry
-      ..setString(KdbxKeyCommon.TITLE, PlainValue(Uri.parse(origin).host))
-      ..setString(KdbxKeyCommon.URL, PlainValue(origin))
-      ..setString(KdbxKeyCommon.USER_NAME, PlainValue(username))
-      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString(password));
-    if (await _saveAutofill(file)) {
-      return entry;
-    }
-    final parent = created.parent;
-    final parentUntouched = _groupData(parent) == created.parentData;
-    file.deletePermanently(entry);
-    file.markClean([
-      entry,
-      if (parentUntouched) ...[parent],
-    ]);
-    return null;
+    KdbxEntry? saved;
+    await _addAutofill(file, () async {
+      final entry = createEntry(file: file);
+      final created = _newEntries.remove(entry)!;
+      entry
+        ..setString(KdbxKeyCommon.TITLE, PlainValue(Uri.parse(origin).host))
+        ..setString(KdbxKeyCommon.URL, PlainValue(origin))
+        ..setString(KdbxKeyCommon.USER_NAME, PlainValue(username))
+        ..setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString(password),
+        );
+      final result = await _saveAutofill(file);
+      if (result == _AutofillSave.saved) {
+        saved = entry;
+        return result;
+      }
+      final parent = created.parent;
+      final parentUntouched = _groupData(parent) == created.parentData;
+      file.deletePermanently(entry);
+      file.markClean([
+        entry,
+        if (parentUntouched) ...[parent],
+      ]);
+      return result;
+    }, canRetry: () => canAddAutofillLink(file));
+    return saved;
   }
 
   /// Whether storage has the current state of [file]. Never merges.
-  Future<bool> _saveAutofill(KdbxFile file) async {
+  Future<_AutofillSave> _saveAutofill(KdbxFile file) async {
     var written = false;
     try {
       // A failed save would leave a stamp behind as an unsaved change of the
@@ -2631,11 +2671,15 @@ class KdbxBloc {
           onWritten: () => written = true,
         ),
       );
-      return true;
-    } catch (_) {
+      return _AutofillSave.saved;
+    } catch (e) {
       // Analytics or mirror updates can fail after storage acknowledged
       // the write. Rolling it back in memory would undo it on the next save.
-      return written;
+      return written
+          ? _AutofillSave.saved
+          : e is StorageConflictException
+          ? _AutofillSave.conflict
+          : _AutofillSave.failed;
     }
   }
 
@@ -2762,11 +2806,15 @@ class KdbxBloc {
   }
 
   @NonNls
-  Future<bool> _addAutofillUrl(
+  Future<_AutofillSave> _addAutofillUrl(
     KdbxEntry entry,
     String url, {
     bool asMain = false,
   }) async {
+    if (entry.autofillUrls.contains(url)) {
+      // The version which was just loaded already has it.
+      return _AutofillSave.saved;
+    }
     var index = 1;
     var key = KdbxKey('KP2A_URL');
     if (asMain) {
@@ -2782,8 +2830,9 @@ class KdbxBloc {
     final history = entry.history.toList();
     final modified = entry.times.lastModificationTime.get();
     entry.setString(key, value);
-    if (await _saveAutofill(entry.file)) {
-      return true;
+    final result = await _saveAutofill(entry.file);
+    if (result == _AutofillSave.saved) {
+      return result;
     }
     // Do not leave a failed link active, or undo a subsequent user edit.
     if (identical(entry.getString(key), value)) {
@@ -2801,7 +2850,7 @@ class KdbxBloc {
       entry.times.lastModificationTime.set(modified);
       entry.file.markClean([entry]);
     }
-    return false;
+    return result;
   }
 
   @NonNls
@@ -3028,10 +3077,18 @@ class KdbxBloc {
     // Another save can have replaced what was downloaded, even with another
     // master password.
     checkCurrent();
-    // Another file than the open one never got a password which failed.
-    final remoteFile = acceptedAtStart == null
-        ? await kdbxFormat.read(content.content, file.credentials)
-        : await _readStored(file, content.content);
+    final KdbxFile remoteFile;
+    try {
+      // Another file than the open one never got a password which failed.
+      remoteFile = acceptedAtStart == null
+          ? await kdbxFormat.read(content.content, file.credentials)
+          : await _readStored(file, content.content);
+    } catch (e, stackTrace) {
+      Error.throwWithStackTrace(
+        StoredFileUnreadableException(fileSource.displayName, e),
+        stackTrace,
+      );
+    }
     final MergeContext mergeResult;
     final bool passwordChanged;
     try {

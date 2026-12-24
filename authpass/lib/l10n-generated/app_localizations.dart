@@ -3104,6 +3104,12 @@ abstract class AppLocalizations {
   /// **'Unable to save file: {errorMessage}'**
   String errorWhileSavingBody(Object errorMessage);
 
+  /// Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"{saveAs}\".'**
+  String errorWhileSavingUnreadable(String fileName, String saveAs);
+
   /// keepass files loaded through a URL can't be saved.
   ///
   /// In en, this message translates to:

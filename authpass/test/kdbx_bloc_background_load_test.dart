@@ -1234,7 +1234,7 @@ void main() {
         // A save must not replace what could not be read.
         await expectLater(
           bloc.saveFile(opened.kdbxFile),
-          throwsA(isA<Error>()),
+          throwsA(isA<StoredFileUnreadableException>()),
         );
         expect(source.writtenBytes, isEmpty);
         source

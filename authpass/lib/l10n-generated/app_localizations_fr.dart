@@ -1773,6 +1773,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String errorWhileSavingUnreadable(String fileName, String saveAs) {
+    return '$fileName was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"$saveAs\".';
+  }
+
+  @override
   String get databaseDoesNotSupportSaving =>
       'Désolé, cette base de données ne prend pas en charge l\'enregistrement. Veuillez ouvrir un fichier de base de données locale. Ou utilisez \"Enregistrer sous\".';
 
