@@ -100,8 +100,11 @@ Copy-Item 'build\_authpass\windows\release\authpass' $portable -Recurse
 # setup that starts too early would get another uninstaller name.
 function Uninstall {
     Run-Setup "$target\unins000.exe" ''
-    for ($i = 0; (Test-Path "$target\unins000.exe") -and $i -lt 60; $i++) { Start-Sleep -Milliseconds 500 }
-    if (Test-Path "$target\unins000.exe") { throw 'Uninstaller did not finish' }
+    # Test-Path fails with "Access is denied" while Windows deletes the file.
+    for ($i = 0; (Get-ChildItem $target -Filter 'unins000.exe' -ErrorAction SilentlyContinue) -and $i -lt 60; $i++) {
+        Start-Sleep -Milliseconds 500
+    }
+    if (Get-ChildItem $target -Filter 'unins000.exe' -ErrorAction SilentlyContinue) { throw 'Uninstaller did not finish' }
 }
 Phase 'Testing fresh install, upgrade, host identity and uninstall'
 foreach ($pass in 1,2) {
