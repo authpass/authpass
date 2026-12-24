@@ -1579,10 +1579,10 @@ abstract class AppLocalizations {
   /// **'No passkey for {site} in the open databases.'**
   String passkeyNotFound(String site);
 
-  /// Android message when a passkey sign-in is refused because the requesting app is an unknown browser or is not listed by the website.
+  /// Android message when signing in with a passkey or creating one is refused because the requesting app is an unknown browser or is not listed by the website.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass couldn’t verify that this app may use the passkey.'**
+  /// **'AuthPass couldn’t verify that this app may use passkeys for this site.'**
   String get passkeyRefused;
 
   /// Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked.
@@ -1594,13 +1594,43 @@ abstract class AppLocalizations {
   /// Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it.
   ///
   /// In en, this message translates to:
-  /// **'Set a screen lock on this device to use this passkey.'**
+  /// **'Set a screen lock on this device to use passkeys.'**
   String get passkeyScreenLock;
+
+  /// Title of an Android dialog that lists the open databases when a website or app wants to create a passkey. The user taps the database that should store it.
+  ///
+  /// In en, this message translates to:
+  /// **'Save passkey in'**
+  String get passkeyChooseDatabase;
+
+  /// Android message when a website or app wants to create a passkey, but no open database can store it.
+  ///
+  /// In en, this message translates to:
+  /// **'None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.'**
+  String get passkeyNoDatabase;
+
+  /// Android message when a website or app wants to create a passkey for an account that already has one in the open databases.
+  ///
+  /// In en, this message translates to:
+  /// **'Your database already has a passkey for this account.'**
+  String get passkeyExists;
+
+  /// Android message when creating a passkey failed because the database could not be saved, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t save the passkey. Try again.'**
+  String get passkeyNotSaved;
+
+  /// Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass and unlock your database there, then try again.'**
+  String get passkeyBusy;
 
   /// Status in Android autofill settings when AuthPass is turned on as a passkey provider.
   ///
   /// In en, this message translates to:
-  /// **'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.'**
+  /// **'Android can sign in with passkeys from your databases and save new ones.'**
   String get androidPasskeysOn;
 
   /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
@@ -2857,6 +2887,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That name is reserved for one-time passwords. Choose another name.'**
   String get entryFieldNameReserved;
+
+  /// Shown when a custom entry field is added with, or renamed to, a name used for passkey data.
+  ///
+  /// In en, this message translates to:
+  /// **'That name is reserved for passkeys. Choose another name.'**
+  String get entryFieldNameReservedPasskey;
+
+  /// Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get entryPasskeyLabel;
+
+  /// Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove passkey'**
+  String get entryPasskeyRemoveAction;
+
+  /// Title of the confirmation dialog for removing a passkey from an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this passkey?'**
+  String get entryPasskeyRemoveTitle;
+
+  /// Text of the confirmation dialog for removing a passkey from an entry. Until the user saves the entry, they can still discard the change.
+  ///
+  /// In en, this message translates to:
+  /// **'You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.'**
+  String get entryPasskeyRemoveBody;
+
+  /// Button that confirms removing a passkey from an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get entryPasskeyRemoveConfirm;
+
+  /// Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey is incomplete, damaged or not supported.'**
+  String get entryPasskeyUnreadable;
 
   ///
   ///
