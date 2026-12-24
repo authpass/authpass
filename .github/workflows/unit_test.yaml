@@ -8,8 +8,18 @@ on:
     branches:
       - main
 
+concurrency:
+  # Supersede only this workflow on the same PR. Give every push its own group.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    uses: ./.github/workflows/ci-changes.yml
+
   unit_test:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'unit')
     runs-on: ubuntu-latest
 
     # Service containers to run with `container-job`
@@ -26,7 +36,7 @@ jobs:
           PASSWORD: authpa55
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           submodules: true
       # `flutter test` builds native assets, and one of the transitive

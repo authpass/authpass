@@ -1,11 +1,16 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/settings.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/android_autofill_settings.dart';
+import 'package:authpass/ui/widgets/android_timeouts.dart';
+import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/authpassicons.dart';
 import 'package:authpass/utils/constants.dart';
@@ -36,8 +41,12 @@ class PreferencesScreen extends StatelessWidget {
         title: Text(AppLocalizations.of(context).preferenceTitle),
         actions: [PreferencesOverflowMenuAction()],
       ),
-      body: Scrollbar(
-        child: SingleChildScrollView(child: PreferencesBody()),
+      body: AuthPassScrollbar(
+        maybePrimary: true,
+        builder: (context, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          child: PreferencesBody(),
+        ),
       ),
     );
   }
@@ -49,6 +58,57 @@ class LocaleInfo {
   final String? locale;
   final String nativeName;
   final String? translatedName;
+}
+
+class UsageStatisticsTile extends HookWidget {
+  const UsageStatisticsTile({required this.analytics, super.key});
+
+  final Analytics analytics;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = useValueListenable(analytics.enabled);
+    final saving = useState(false);
+    final retryValue = useState<bool?>(null);
+    if (enabled == null) {
+      return const SizedBox.shrink();
+    }
+    final loc = AppLocalizations.of(context);
+
+    Future<void> change(bool value) async {
+      saving.value = true;
+      var saved = false;
+      try {
+        await analytics.setEnabled(value);
+        saved = true;
+      } catch (_) {
+        // The sender stays off until a successful save.
+      } finally {
+        if (context.mounted) {
+          retryValue.value = saved ? null : value;
+          saving.value = false;
+        }
+      }
+    }
+
+    return SwitchListTile(
+      title: Text(loc.shareUsageStatistics),
+      subtitle: Text(
+        retryValue.value != null
+            ? loc.usagePreferenceSaveFailed
+            : loc.shareUsageStatisticsDetails,
+      ),
+      value: enabled,
+      onChanged: saving.value ? null : change,
+      secondary: retryValue.value != null
+          ? IconButton(
+              tooltip: MaterialLocalizations.of(context).saveButtonLabel,
+              icon: const Icon(Icons.save),
+              onPressed: saving.value ? null : () => change(retryValue.value!),
+            )
+          : null,
+    );
+  }
 }
 
 class PreferencesBody extends StatefulWidget {
@@ -96,7 +156,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
   }
 
   Future<void> _doInit() async {
-    if (AuthPassPlatform.isWeb) {
+    if (AuthPassPlatform.isWeb || AndroidPopupSession.isLauncher) {
       return;
     }
     final autofill = AutofillService();
@@ -162,6 +222,11 @@ class _PreferencesBodyState extends State<PreferencesBody>
     );
     return Column(
       children: <Widget>[
+        const ChromeSettingsTile(),
+        if (AndroidPopupSession.isLauncher) ...[
+          const AndroidAutofillSettings(),
+          const AndroidTimeouts(),
+        ],
         ...?(_autofillStatus == AutofillServiceStatus.unsupported ||
                 _autofillPrefs == null
             ? null
@@ -291,6 +356,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
           valueForNull: 1,
           steps: 15,
         ),
+        UsageStatisticsTile(analytics: _analytics),
         ...?!env.diacDefaultDisabled
             ? null
             : [
@@ -445,10 +511,12 @@ class SelectLanguageDialog extends StatelessWidget {
 
     return AlertDialog(
       title: Text(loc.preferenceSelectLanguage),
-      content: Scrollbar(
+      content: AuthPassScrollbar(
+        maybePrimary: true,
         trackVisibility: true,
         thumbVisibility: true,
-        child: SingleChildScrollView(
+        builder: (context, scrollController) => SingleChildScrollView(
+          controller: scrollController,
           child: RadioGroup<String?>(
             groupValue: localeOverride,
             onChanged: (value) {

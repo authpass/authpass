@@ -1,0 +1,406 @@
+package design.codeux.authpass
+
+import android.app.Activity
+import android.app.Application
+import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.credentials.CredentialManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
+import design.codeux.autofill_service.AutofillDelegate
+import design.codeux.autofill_service.AutofillDelegateProvider
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.lang.ref.WeakReference
+import java.util.UUID
+
+internal const val TAG = "AuthPassPopup"
+private const val WINDOW_MS = 60_000L
+
+// Issued once after setResult. A newer request or revocation before the
+// fragment detaches must not resurrect the previous picker.
+internal class PickerGrant(private val generation: Int, val expires: Long) {
+    private var revoked = false
+    fun revoke() { revoked = true }
+    fun accepts(current: Int, time: Long, foreground: Boolean, launchers: Int) =
+        !revoked && generation == current && time < expires && !foreground && launchers <= 1
+}
+
+internal fun FlutterEngine.popupChannel() =
+    MethodChannel(dartExecutor.binaryMessenger, "app.authpass/popup/v1")
+
+private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChannel)
+
+internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>) {
+    // The dropdown may only show the target of this request. Other saved
+    // destinations stay in the private search activity.
+    val rows = labels.map {
+        PopupRow(it, R.drawable.ic_logo, data["target"] as String)
+    } + PopupRow(data["search"] as String, R.drawable.popup_search)
+    val tokens = rows.map { "authpass-popup:" + UUID.randomUUID() }
+    var revision = 0
+    var selecting = false
+    var consumed = false
+}
+
+// All access is on the main looper. The AutofillService can be unbound between
+// offering a row and redeeming it, so it must not own the active menu.
+class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDelegateProvider {
+    private val supported get() = Build.VERSION.SDK_INT >= 31
+    override val autofillDelegate: AutofillDelegate?
+        get() = if (supported) PopupService(this) else null
+
+    internal val handler = Handler(Looper.getMainLooper())
+    internal val passkeySession = PasskeySession(handler)
+    private val lookupBudget = LookupBudget()
+    private var owner = WeakReference<FlutterEngine>(null)
+    private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
+    private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }
+    internal val previews get() = settings.getBoolean("previews", false)
+    private var policy = LockPolicy()
+    private val launcherLock get() = launchers[owner.get()]
+    private var launcherChannel: MethodChannel? = null
+    private var pendingGrant: PickerGrant? = null
+    private var picker: RetainedPicker? = null
+    private val channel get() = picker?.channel ?: launcherChannel
+    private var foreground = false
+    private var open = false
+    private var deadline = 0L
+    private var sequence = 0
+    internal var menu: Menu? = null
+        private set
+    internal var selection = WeakReference<Activity>(null)
+    internal var unlock: UnlockOffer? = null
+        private set
+    private var menuExpiry: MenuExpiry? = null
+    private val expire = Runnable { invalidate() }
+    // Independent of the menu timeout, even when there are no more requests.
+    private val release = Runnable { revoke() }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (!supported) return
+        policy = LockPolicy(
+            settings.getInt("idle", policy.idle),
+            settings.getInt("reuse", policy.reuse),
+        )
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                revoke()
+                passkeySession.closeWindow()
+                launchers.values.forEach { it.lock() }
+            }
+        }, IntentFilter(Intent.ACTION_SCREEN_OFF))
+    }
+
+    override fun attach(engine: FlutterEngine, launcher: Boolean) {
+        if (!supported) return
+        Log.i(TAG, if (launcher) "launcher" else "picker")
+    }
+
+    override fun launcher(engine: FlutterEngine, activity: MainActivity) {
+        if (!supported) return
+        revoke()
+        val messenger = engine.popupChannel()
+        val guard = LauncherLock(activity, messenger, handler, { policy }, ::revoke)
+        launchers[engine] = guard
+        if (launchers.size == 1) {
+            owner = WeakReference(engine)
+            launcherChannel = messenger
+        }
+        messenger.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "session" -> return@setMethodCallHandler result.success("launcher")
+                "previews" -> return@setMethodCallHandler result.success(previews)
+                "passkeyStatus" -> return@setMethodCallHandler result.success(passkeyStatus())
+                "passkeySettings" -> return@setMethodCallHandler result.success(openPasskeySettings(activity))
+                "setPreviews" -> {
+                    val enabled = call.arguments as? Boolean
+                    if (guard.locked || enabled == null) return@setMethodCallHandler result.success(false)
+                    invalidate()
+                    settings.edit().putBoolean("previews", enabled).apply()
+                    return@setMethodCallHandler result.success(true)
+                }
+                "timeouts" -> return@setMethodCallHandler result.success(
+                    mapOf("idle" to policy.idle, "reuse" to policy.reuse,
+                        "idleOptions" to LockPolicy.idleOptions, "reuseOptions" to LockPolicy.reuseOptions)
+                )
+                "setTimeouts" -> {
+                    val idle = call.argument<Int>("idle")
+                    val reuse = call.argument<Int>("reuse")
+                    if (guard.locked || idle == null || reuse == null ||
+                        idle !in LockPolicy.idleOptions || reuse !in LockPolicy.reuseOptions) {
+                        return@setMethodCallHandler result.success(false)
+                    }
+                    revoke()
+                    policy = LockPolicy(idle, reuse)
+                    settings.edit().putInt("idle", idle).putInt("reuse", reuse).apply()
+                    launchers.values.forEach { it.checkDeadline() }
+                    enableLauncher(guard)
+                    return@setMethodCallHandler result.success(true)
+                }
+                "userEdit" -> guard.input()
+                "pickingFile" -> guard.pickingFile = call.arguments == true
+                "resumeDrafts" -> {
+                    val ok = unlocked() && guard.resumeDrafts(call.arguments as? Int)
+                    if (ok) enableLauncher(guard)
+                    return@setMethodCallHandler result.success(ok)
+                }
+                "open" -> {
+                    guard.files(call.arguments == true)
+                    if (call.arguments != true || picker != null) revoke()
+                    if (call.arguments == true) {
+                        if (unlocked()) enableLauncher(guard) else guard.lock()
+                    }
+                }
+                "invalidate" -> if (picker != null) revoke() else invalidate()
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
+        }
+    }
+
+    /** Null where Android has no passkey providers. */
+    private fun passkeyStatus(): Boolean? {
+        if (Build.VERSION.SDK_INT < 34) return null
+        val manager = getSystemService(CredentialManager::class.java) ?: return null
+        return manager.isEnabledCredentialProviderService(ComponentName(this, PasskeyService::class.java))
+    }
+
+    private fun openPasskeySettings(activity: Activity): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return false
+        return try {
+            activity.startActivity(Intent(Settings.ACTION_CREDENTIAL_PROVIDER, Uri.parse("package:$packageName")))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    private fun enableLauncher(guard: LauncherLock) {
+        if (foreground && guard === launcherLock && guard.eligible && unlocked() && launchers.size == 1) {
+            open = policy.allowsReuse
+            deadline = Long.MAX_VALUE
+        }
+    }
+
+    override fun input(engine: FlutterEngine?) {
+        launchers[engine]?.input()
+    }
+
+    override fun blocksBack(engine: FlutterEngine?) = launchers[engine]?.blocksBack == true
+
+    override fun foreground(engine: FlutterEngine?, visible: Boolean) {
+        val guard = launchers[engine] ?: return
+        guard.foreground(visible)
+        if (engine !== owner.get()) return
+        foreground = visible
+        if (visible) {
+            pendingGrant?.revoke()
+            if (picker != null) revoke()
+            enableLauncher(guard)
+            return
+        }
+        if (!open || picker != null) return
+        if (!available()) return revoke()
+        deadline = policy.reuseDeadline(SystemClock.elapsedRealtime(), guard.deadline)
+        if (menuExpiry?.shorten(deadline) == true) {
+            handler.removeCallbacks(expire)
+            handler.postDelayed(expire, deadline - SystemClock.elapsedRealtime())
+        }
+    }
+
+    override fun detach(engine: FlutterEngine) {
+        launchers.remove(engine)?.dispose()
+        if (owner.get() !== engine) return
+        revoke()
+        launcherChannel = null
+        owner.clear()
+        foreground = false
+    }
+
+    internal fun unlockState(id: Int): UnlockState {
+        if (sequence != id || !getSystemService(PowerManager::class.java).isInteractive) {
+            return UnlockState.BLOCKED
+        }
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        // A work profile can be locked even while the screen is unlocked.
+        return when {
+            keyguard.isDeviceLocked -> UnlockState.BLOCKED
+            keyguard.isKeyguardLocked -> UnlockState.KEYGUARD
+            else -> UnlockState.READY
+        }
+    }
+
+    private fun unlocked() = unlockState(sequence) == UnlockState.READY
+
+    internal fun deviceUnlocked() = unlocked()
+
+    /** The open vault, under the same limits as for passwords. A passkey
+     * request leaves the password menu alone, a site can make both at once. */
+    internal fun passkeyChannel(): MethodChannel? = if (available()) channel else null
+
+    private fun available() = open && (picker != null || (launchers.size == 1 && launcherLock?.eligible == true)) &&
+        SystemClock.elapsedRealtime() < deadline && unlocked()
+
+    internal fun finishUnlock(engine: FlutterEngine): PickerGrant {
+        revoke()
+        val now = SystemClock.elapsedRealtime()
+        val cap = launcherLock?.takeIf { it.eligible }?.deadline ?: Long.MAX_VALUE
+        val grant = PickerGrant(sequence, minOf(policy.pickerDeadline(now), cap))
+        pendingGrant = grant
+        // Watch from the result onward. File changes during the closing
+        // animation must also prevent transfer, even if the vault stays open.
+        engine.popupChannel().setMethodCallHandler { call, result ->
+            if (call.method != "invalidate" && call.method != "open") {
+                return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
+            grant.revoke()
+            if (picker?.engine === engine) revoke()
+        }
+        return grant
+    }
+
+    internal fun retain(engine: FlutterEngine, grant: PickerGrant): Boolean {
+        if (pendingGrant !== grant) return false
+        pendingGrant = null
+        val now = SystemClock.elapsedRealtime()
+        if (picker != null || !unlocked() ||
+            !grant.accepts(sequence, now, foreground, launchers.size)) return false
+        picker = RetainedPicker(engine, engine.popupChannel())
+        deadline = grant.expires
+        open = true
+        handler.postDelayed(release, deadline - now)
+        Log.i(TAG, "picker retained")
+        return true
+    }
+
+    private fun releasePicker() {
+        val session = picker ?: return
+        picker = null
+        open = false
+        handler.removeCallbacks(release)
+        session.channel.setMethodCallHandler(null)
+        // Let any platform channel handler finish before destroying its engine.
+        handler.post {
+            session.engine.destroy()
+            Log.i(TAG, "picker released")
+        }
+    }
+
+    private fun revoke() {
+        open = false
+        passkeySession.release()
+        invalidate()
+        releasePicker()
+    }
+
+    internal fun invalidate() {
+        menu?.let { channel?.invokeMethod("cancel", mapOf("id" to it.id)) }
+        sequence++
+        pendingGrant = null
+        menu = null
+        menuExpiry = null
+        unlock = null
+        handler.removeCallbacks(expire)
+        selection.get()?.finish()
+        selection.clear()
+    }
+
+    internal fun endSelection() {
+        selection.clear()
+        val active = menu ?: return
+        active.selecting = false
+        // Keep the original menu available for retry, never the private results.
+        if (!active.consumed && active.revision > 0) {
+            channel?.invokeMethod("cancel", mapOf("id" to active.id, "revision" to active.revision))
+        }
+    }
+
+    internal fun valid(id: Int) = sequence == id && available() &&
+        SystemClock.elapsedRealtime() < (menuExpiry?.expires ?: 0L)
+
+    internal fun beginLookup(id: Int, start: Long): Long? {
+        val expiry = menuExpiry ?: return null
+        if (!valid(id)) return null
+        return lookupBudget.begin(start, expiry.expires)
+    }
+
+    internal fun begin(): Int {
+        invalidate()
+        if (available()) {
+            val now = SystemClock.elapsedRealtime()
+            val expiry = MenuExpiry(minOf(now + WINDOW_MS, deadline))
+            menuExpiry = expiry
+            handler.postDelayed(expire, expiry.expires - now)
+        }
+        return sequence
+    }
+
+    internal fun offerUnlock(id: Int, plan: PopupPlan): UnlockOffer? {
+        if (sequence != id || !unlocked() || menu != null) return null
+        // A timed-out lookup can still reply. Discard its Dart handles.
+        channel?.invokeMethod("cancel", mapOf("id" to id))
+        releasePicker()
+        menuExpiry = null
+        handler.removeCallbacks(expire)
+        handler.postDelayed(expire, WINDOW_MS)
+        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS).also { unlock = it }
+    }
+
+    internal fun canUnlock(offer: UnlockOffer) = unlock === offer && unlocked() &&
+        SystemClock.elapsedRealtime() < offer.expires
+
+    internal fun startUnlock(offer: UnlockOffer) {
+        offer.started = true
+        // Allow time to enter the master password without extending reuse.
+        offer.expires = SystemClock.elapsedRealtime() + 2 * WINDOW_MS
+        handler.removeCallbacks(expire)
+        handler.postDelayed(expire, 2 * WINDOW_MS)
+    }
+
+    internal fun publish(value: Menu) {
+        check(valid(value.id))
+        menu = value
+    }
+
+    // Saving invalidates the menu. Only the success bit can return after
+    // invalidation, never credentials or the private search results.
+    internal fun remember(active: Menu) {
+        val failure = active.data["rememberFailed"] as String
+        fun failed() = Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
+        val messenger = channel
+        if (picker != null || messenger == null || !valid(active.id) || !active.consumed ||
+            active !== menu || active.plan.site != null) return failed()
+        messenger.invokeMethod("remember", mapOf("id" to active.id), object : MethodChannel.Result {
+            override fun success(result: Any?) {
+                if (result != true) failed()
+            }
+            override fun error(code: String, message: String?, details: Any?) = failed()
+            override fun notImplemented() = failed()
+        })
+    }
+
+    internal fun call(id: Int, method: String, args: Map<String, Any?>, reply: (Map<*, *>?) -> Unit) {
+        val messenger = channel
+        if (messenger == null || !valid(id)) return reply(null)
+        messenger.invokeMethod(method, args, object : MethodChannel.Result {
+            override fun success(result: Any?) = reply(if (valid(id)) result as? Map<*, *> else null)
+            override fun error(code: String, message: String?, details: Any?) = reply(null)
+            override fun notImplemented() = reply(null)
+        })
+    }
+}

@@ -26,15 +26,21 @@ import 'package:authpass/main.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/utils/path_util.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
 import 'package:collection/collection.dart' show IterableExtension;
+import 'package:file/file.dart' show File;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+// Pointy Castle exposes the constant-time comparison in this utility library.
+// ignore: implementation_imports
+import 'package:pointycastle/src/utils.dart' show constantTimeAreEqual;
 import 'package:rxdart/rxdart.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:synchronized/synchronized.dart';
@@ -116,11 +122,23 @@ class AutofillRevocationException implements Exception {
 
 class QuickUnlockStorage {
   QuickUnlockStorage({
+    bool autofillOnly = false,
+    @visibleForTesting PathUtil? androidCache,
+    @visibleForTesting BiometricStorageFile? storageFile,
     required this.cloudStorageBloc,
     required this.env,
     required this.analytics,
-  });
+  }) : _autofillOnly = autofillOnly,
+       _androidCache =
+           androidCache ?? (AuthPassPlatform.isAndroid ? PathUtils() : null) {
+    if (storageFile != null) {
+      _storageFileCached = Future.value(storageFile);
+      _supported = true;
+    }
+  }
 
+  final bool _autofillOnly;
+  final PathUtil? _androidCache;
   final CloudStorageBloc cloudStorageBloc;
   final Env env;
   final Analytics analytics;
@@ -150,14 +168,70 @@ class QuickUnlockStorage {
   Future<BiometricStorageFile> _storageFile() => _storageFileCached ??=
       BiometricStorage().getStorage('${env.storageNamespace ?? ''}QuickUnlock');
 
+  // Reading the shared biometric record prompts before we know which vaults
+  // it contains. Cache only local record IDs in Android's private cache.
+  // This hint can skip a prompt, never authorize a vault or a fill.
+  @NonNls
+  Future<File> _hintFile() async {
+    final directory = await _androidCache!.getCacheDirectory(
+      subNamespace: 'quick-unlock',
+    );
+    return directory.childFile('ids-v1.json');
+  }
+
+  Future<Set<String>?> _enrolledIds() async {
+    if (_androidCache == null) {
+      return null;
+    }
+    try {
+      final file = await _hintFile();
+      if (file.existsSync()) {
+        final ids = jsonDecode(await file.readAsString());
+        if (ids is List<Object?> &&
+            ids.isNotEmpty &&
+            ids.every((id) => id is String && id.isNotEmpty)) {
+          return ids.cast<String>().toSet();
+        }
+      }
+    } on Exception {
+      // Old installations, eviction and unreadable hints use normal unlock.
+    }
+    return null;
+  }
+
+  Future<void> _rememberIds(Iterable<String> ids) async {
+    if (_androidCache == null || _autofillOnly) {
+      return;
+    }
+    try {
+      final file = await _hintFile();
+      if (ids.isNotEmpty) {
+        await file.writeAsString(jsonEncode(ids.toList()));
+      } else if (file.existsSync()) {
+        await file.delete();
+      }
+    } on Exception {
+      // A cache failure must not change the result of a biometric operation.
+    }
+  }
+
   Future<void> deleteQuickUnlock() async {
+    if (_autofillOnly) {
+      return;
+    }
     final storageFile = await _storageFile();
     await storageFile.delete();
+    await _rememberIds(const []);
   }
 
   Future<void> updateQuickUnlockFile(
     Map<FileSource, Credentials> fileCredentials,
   ) async {
+    // The picker sees only eligible vaults. Replacing the shared record
+    // from that subset would silently unenroll the others.
+    if (_autofillOnly) {
+      return;
+    }
     if (!(await supportsBiometricKeyStore())) {
       _logger.severe(
         'updateQuickUnlockFile must not be called when biometric store is not supported.',
@@ -173,6 +247,12 @@ class QuickUnlockStorage {
       'got storage, writing credentials.'
       ' ${quickUnlockCredentials.length}',
     );
+    // A process exit between writing the protected record and publishing
+    // the hint must leave the picker willing to attempt authentication.
+    final previous = await _enrolledIds();
+    if (previous != null) {
+      await _rememberIds(const []);
+    }
     try {
       if (quickUnlockCredentials.isEmpty) {
         _logger.fine('Deleting quick unlock.');
@@ -180,7 +260,14 @@ class QuickUnlockStorage {
       } else {
         await storage.write(json.encode(quickUnlockCredentials));
       }
+      await _rememberIds(quickUnlockCredentials.keys);
     } catch (e, stackTrace) {
+      if (e is AuthException && e.code == AuthExceptionCode.userCanceled) {
+        if (previous != null) {
+          await _rememberIds(previous);
+        }
+        rethrow;
+      }
       _logger.severe(
         'Error while writing quick unlock credentials.',
         e,
@@ -195,6 +282,21 @@ class QuickUnlockStorage {
   Future<Map<FileSource, Credentials>> loadQuickUnlockFile(
     AppDataBloc appDataBloc,
   ) async {
+    if (_autofillOnly) {
+      final data = await appDataBloc.load();
+      if (!data.previousFiles.any((file) => file.autofillEnabledOrDefault)) {
+        return {};
+      }
+      final ids = await _enrolledIds();
+      // Unknown IDs can indicate a stale hint. Only skip known exclusions.
+      if (ids != null &&
+          ids.every(
+            (id) =>
+                data.recentFileByUuid(id)?.autofillEnabledOrDefault == false,
+          )) {
+        return {};
+      }
+    }
     if (!(await supportsBiometricKeyStore())) {
       _logger.fine('Biometric store not supported. no quickunlock.');
       return {};
@@ -202,15 +304,17 @@ class QuickUnlockStorage {
     final storage = await _storageFile();
     final jsonContent = await storage.read();
     if (jsonContent == null) {
+      await _rememberIds(const []);
       _logger.finer('No quick unlock available.');
       return {};
     }
     final map = json.decode(jsonContent) as Map<String, dynamic>;
-    final appData = await appDataBloc.store.load();
+    await _rememberIds(map.keys);
+    final appData = await appDataBloc.load();
     return Map.fromEntries(
       map.entries.map((entry) {
         final file = appData.recentFileByUuid(entry.key);
-        if (file == null) {
+        if (file == null || (_autofillOnly && !file.autofillEnabledOrDefault)) {
           return null;
         }
         return MapEntry(
@@ -307,6 +411,14 @@ class OpenFileResult {
 abstract class KdbxBlocDelegate {
   void conflictMerged(FileSource fileSource, KdbxFile file, MergeContext merge);
 
+  /// The vault opened, but the user declined to save its credentials.
+  void quickUnlockSetupCanceled();
+
+  /// The vault was opened, saved or moved, but the device could not store its
+  /// credentials. Also after a canceled prompt during a Save As, which removes
+  /// the stored record.
+  void quickUnlockSetupFailed();
+
   /// A vault was closed or moved, but its AutoFill copy is still there. It is
   /// removed later, see [KdbxBloc.retryAutofillRemovals].
   void autofillCopyNotRemoved();
@@ -316,6 +428,7 @@ typedef OpenedFileUpdater = void Function(OpenedFileBuilder b);
 
 class KdbxBloc {
   KdbxBloc({
+    bool autofillOnly = false,
     required this.env,
     required this.appDataBloc,
     required this.analytics,
@@ -328,6 +441,7 @@ class KdbxBloc {
        quickUnlockStorage =
            quickUnlockStorage ??
            QuickUnlockStorage(
+             autofillOnly: autofillOnly,
              cloudStorageBloc: cloudStorageBloc,
              env: env,
              analytics: analytics,
@@ -389,6 +503,10 @@ class KdbxBloc {
   Map<KdbxFile, KdbxOpenedFile> get _openedFilesByKdbxFile => {
     for (final opened in _openedFiles.value.values) opened.kdbxFile: opened,
   };
+  // A stored UUID survives locking so we can offer a biometric unlock.
+  // Only live vaults opened with the stored credentials or explicitly
+  // enrolled this session may contribute credentials to a later rewrite.
+  final _storedQuickUnlockIds = <String>{};
   final _openedFilesQuickUnlock = <FileSource>{};
 
   Iterable<MapEntry<FileSource, KdbxFile>> get openedFilesWithSources =>
@@ -402,6 +520,12 @@ class KdbxBloc {
   ValueStream<OpenedKdbxFiles> get openedFilesChanged => _openedFiles.stream;
 
   Future<int>? _quickUnlockCheckRunning;
+  int _unlockEpoch = 0;
+
+  /// A lock also revokes credentials submitted before the first read finishes.
+  void cancelPendingUnlocks() {
+    _unlockEpoch++;
+  }
 
   void dispose() {
     _openedFiles.close();
@@ -419,12 +543,8 @@ class KdbxBloc {
 
   /// What [file] is open as right now, or null if it is not open.
   ///
-  /// By identity first, which follows a [saveAs] to another source. Then by
-  /// source, because a background load replaces the [KdbxFile] a caller is
-  /// still holding: a setting changed through such a stale handle has to land
-  /// on the database which is open, or an AutoFill opt-out is stored and
-  /// revoked while the open file goes on saying "enabled", and its next save
-  /// publishes the vault again.
+  /// Follow a [saveAs] by identity, then a reopened vault by source, so an
+  /// AutoFill opt-out also reaches the current handle.
   KdbxOpenedFile? _liveFileFor(KdbxOpenedFile file) =>
       _openedFileFor(file.kdbxFile) ?? _openedFiles.value[file.fileSource];
 
@@ -439,7 +559,7 @@ class KdbxBloc {
     // the update itself may come out of it — not the name, not the open
     // [KdbxFile], and above all not [KdbxOpenedFile.kdbxFileContent], which
     // reinstated the content the file was read from and made the rename's save
-    // invisible to [_isUnchangedSinceOpened].
+    // invisible to [_isCurrentLoad].
     //
     // Looked up twice because a save can install newer content while the app
     // data is being written.
@@ -603,7 +723,7 @@ class KdbxBloc {
     // kept rather than rolled back to [base]. Publishing [base] here is how
     // this method undid a save twice over: the content object it reinstated
     // was the one the file was read from, which is indistinguishable — to
-    // [_isUnchangedSinceOpened] — from a file nobody has saved.
+    // [_isCurrentLoad] — from a file nobody has saved.
     final current = _liveFileFor(base);
     if (current == null) {
       // Keep the new setting without reopening a vault that the user closed.
@@ -641,6 +761,44 @@ class KdbxBloc {
     return newFile;
   }
 
+  static List<Credentials> _passwordAttempts(
+    String password,
+    Uint8List? keyFile,
+  ) => [
+    Credentials.composite(
+      password.isEmpty ? null : ProtectedValue.fromString(password),
+      keyFile,
+    ),
+    if (password.isEmpty) ...[
+      Credentials.composite(ProtectedValue.fromString(password), keyFile),
+    ],
+  ];
+
+  /// Closing a vault in these states could discard an edit or race a write.
+  bool get preserveOnLock => openedFilesKdbx.any(
+    (file) =>
+        file.isDirty ||
+        file.saveLock.locked ||
+        (_activeSaves[file] ?? 0) > 0 ||
+        _pendingForms[file]?.isNotEmpty == true,
+  );
+
+  /// Reauthenticate a retained editor without reading or overwriting storage.
+  bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) {
+    if (_openedFileFor(file) == null) {
+      return false;
+    }
+    try {
+      final expected = file.credentials.getHash();
+      return _passwordAttempts(password, keyFile).any(
+        (attempt) => constantTimeAreEqual(expected, attempt.getHash()),
+      );
+    } catch (_) {
+      // Unsupported credentials or a malformed key file must stay private.
+      return false;
+    }
+  }
+
   /// Like [openFile], for a password typed in by the user.
   ///
   /// A kdbx file can be locked with an *empty password* (the password is part
@@ -654,15 +812,12 @@ class KdbxBloc {
     Uint8List? keyFile,
     bool addToQuickUnlock = false,
   }) async* {
-    final attempts = <Credentials>[
-      Credentials.composite(
-        password.isEmpty ? null : ProtectedValue.fromString(password),
-        keyFile,
-      ),
-      if (password.isEmpty)
-        Credentials.composite(ProtectedValue.fromString(password), keyFile),
-    ];
+    final epoch = _unlockEpoch;
+    final attempts = _passwordAttempts(password, keyFile);
     for (final credentials in attempts) {
+      if (epoch != _unlockEpoch) {
+        return;
+      }
       var yielded = false;
       try {
         await for (final result in openFile(
@@ -692,65 +847,55 @@ class KdbxBloc {
     Credentials credentials, {
     bool addToQuickUnlock = false,
   }) async* {
-    Uint8List? previous;
+    final epoch = _unlockEpoch;
     KdbxOpenedFile? installed;
     await for (final fileContent in file.content()) {
+      if (epoch != _unlockEpoch) {
+        return;
+      }
       _logger.finer('$file got from ${fileContent.source}');
       final loadStopwatch = Stopwatch()..start();
       final wasInstalled = installed;
-      // Re-asked at the moment of the swap, because decrypting the content
-      // below takes a while — argon2, plus a second or more on a phone — and
-      // the file stays open and in use for all of it.
-      bool stillUnchanged() =>
-          wasInstalled == null || _isUnchangedSinceOpened(file, wasInstalled);
-      if (previous != null) {
-        // The second and later yields arrive in the background, seconds or
-        // minutes after the user was let in, and both branches below act on
-        // them: one replaces the open file, the other lets [content] cache
-        // these bytes as the current state of the source. Neither is right
-        // once local work has overtaken this load, so the check comes before
-        // both — returning here cancels [content] at its yield, which is what
-        // keeps the cache from being rolled back to these bytes too.
-        if (!stillUnchanged()) {
-          _logger.warning(
-            '$file: changed locally while loading from the origin. '
-            'Discarding the content from the origin.',
-          );
+      if (wasInstalled != null) {
+        // Returning cancels content() at its yield, before it caches a
+        // download overtaken by a save, reload, lock or change of source.
+        if (!_isCurrentLoad(file, wasInstalled)) {
           return;
         }
-        if (ByteUtils.eq(previous, fileContent.content)) {
-          _logger.finer('$file: No changes detected. Nothing to do.');
-          final current = _openedFiles.value[file];
-          if (current != null &&
-              fileContent.source == FileContentSource.origin) {
-            // A provider can give identical bytes a new revision. It is safe
-            // to accept that revision without replacing the open KDBX object.
-            // The bytes stay the buffer that was opened: the AutoFill key is
-            // cached against that object, not against an equal copy.
-            installed = _recordAcceptedContent(
-              current,
-              fileContent,
-              replacesVaultBytes: false,
-            );
-          }
+        // An in-memory cache can be followed by an older disk cache.
+        if (fileContent.source != FileContentSource.origin) {
+          continue;
+        }
+        if (ByteUtils.eq(
+          wasInstalled._acceptedOrigin.content,
+          fileContent.content,
+        )) {
+          // A new revision can describe identical bytes. Keep the buffer
+          // against which we cached the AutoFill key.
+          installed = _recordAcceptedContent(
+            _openedFiles.value[file]!,
+            fileContent,
+            replacesVaultBytes: false,
+          );
           continue;
         }
       }
-      previous = fileContent.content;
       loadStopwatch.stop();
       final unlockStopwatch = Stopwatch()..start();
-      final openedFile = await _openFileContent(
-        file,
-        credentials,
-        fileContent,
-        addToQuickUnlock,
-        stillWanted: stillUnchanged,
-      );
-      if (openedFile == null) {
-        _logger.warning(
-          '$file: changed locally while the content from the origin was '
-          'being opened. Discarding it.',
-        );
+      final openedFile = wasInstalled == null
+          ? await _openFileContent(
+              file,
+              credentials,
+              fileContent,
+              addToQuickUnlock,
+              epoch,
+            )
+          : await _refreshFromOrigin(file, wasInstalled, fileContent);
+      if (epoch != _unlockEpoch ||
+          openedFile == null ||
+          (wasInstalled != null && !_isCurrentLoad(file, openedFile))) {
+        // A save can also overtake the mirror or recent-file update after
+        // publication. Cancel the download before it writes the disk cache.
         return;
       }
       installed = openedFile;
@@ -779,49 +924,151 @@ class KdbxBloc {
     _logger.finer('$file: Done.');
   }
 
-  /// Whether [opened] — installed by an earlier [content] yield of the same
-  /// [openFile] loop — is still the open file, and still untouched since it
-  /// was installed.
-  ///
-  /// False means content loaded from the origin must be dropped rather than
-  /// applied, because the user has moved on: the open file carries a change
-  /// the load cannot contain, or is not the open file any more at all.
-  ///
-  /// Five ways it goes false, and each of them has lost a save or reopened a
-  /// locked database before:
-  ///
-  ///  * nothing is open under [source] — closed, locked, or saved somewhere
-  ///    else;
-  ///  * a different [KdbxFile] is open — the database was reopened;
-  ///  * a save has been started on it — see [_saveAttempted], which is the
-  ///    one condition here that covers a save from its first mutation right
-  ///    through to the end of the file's life, whatever the save does or
-  ///    fails to do in between;
-  ///  * the file has unsaved changes, which is what catches a user edit that
-  ///    has never been saved at all;
-  ///  * [KdbxOpenedFile.kdbxFileContent] is a different object. Every content
-  ///    swap follows a save, so [_saveAttempted] has already covered this by
-  ///    the time it could matter; it is kept because it costs nothing and
-  ///    because it fails in the safe direction. Do not make anything depend
-  ///    on it — preserving this object's identity across a rebuild of a
-  ///    [KdbxOpenedFile] is explicitly *not* an invariant anyone has to
-  ///    maintain, and the two commits that treated it as one both lost a
-  ///    save.
-  bool _isUnchangedSinceOpened(FileSource source, KdbxOpenedFile opened) {
+  /// A setting can rebuild the wrapper while a download is in flight.
+  /// Only the same live vault and the same accepted revision may use it.
+  bool _isCurrentLoad(FileSource source, KdbxOpenedFile opened) {
     final current = _openedFiles.value[source];
-    if (current == null) {
-      return false;
+    return current != null &&
+        identical(current.kdbxFile, opened.kdbxFile) &&
+        identical(current._acceptedOrigin, opened._acceptedOrigin) &&
+        !_saveAttempted.contains(current.kdbxFile);
+  }
+
+  // An editor can hold text which has yet to reach the KDBX model. Keep
+  // separate holds for multiple screens displaying the same database.
+  final _pendingForms = Expando<Set<Object>>();
+  final _needsReconciliation = Expando<bool>();
+  final _backgroundRevision = Expando<Object>();
+
+  /// Release the hold once the editor commits its fields or is disposed.
+  VoidCallback holdBackgroundRefresh(KdbxFile file) {
+    final forms = _pendingForms[file] ??= <Object>{};
+    final token = Object();
+    forms.add(token);
+    return () => forms.remove(token);
+  }
+
+  /// A new identity tells live editors to rebuild their field controllers.
+  Object? backgroundRevision(KdbxFile file) => _backgroundRevision[file];
+
+  void _invalidateEditors(KdbxFile file) {
+    _backgroundRevision[file] = Object();
+    clearEntryByUuidLookup();
+  }
+
+  void _checkPendingForms(KdbxFile file) {
+    if (_pendingForms[file]?.isNotEmpty == true) {
+      throw StorageConflictException('Uncommitted editor changes'); // NON-NLS
     }
-    if (!identical(current.kdbxFile, opened.kdbxFile)) {
-      return false;
+  }
+
+  Future<KdbxOpenedFile?> _refreshFromOrigin(
+    FileSource source,
+    KdbxOpenedFile opened,
+    FileContent origin,
+  ) async {
+    final file = opened.kdbxFile;
+    // Until we accept the new revision, a save must reconcile it before
+    // writing, including on WebDAV servers which supply no ETag.
+    _needsReconciliation[opened._acceptedOrigin] = true;
+    bool canApply() =>
+        _isCurrentLoad(source, opened) &&
+        _pendingForms[file]?.isNotEmpty != true &&
+        !file.saveLock.locked;
+    if (!canApply()) {
+      return null;
     }
-    if (_saveAttempted.contains(current.kdbxFile)) {
-      return false;
+
+    if (!file.isDirty) {
+      final refresh = await file.prepareRefresh(origin.content);
+      if (!canApply()) {
+        return null;
+      }
+      if (!file.isDirty) {
+        try {
+          if (refresh.apply() == null) {
+            return null;
+          }
+        } on KdbxMergeException catch (error) {
+          // kdbx 2.8 exposes neither a typed duplicate error nor the
+          // downloaded tree. Only decrypt twice on this exceptional path.
+          if (error.message != nonNls('Duplicate live UUID')) {
+            rethrow;
+          }
+          final remote = await kdbxFormat.read(
+            origin.content,
+            file.credentials,
+          );
+          try {
+            if (!canApply()) {
+              return null;
+            }
+            if (!_deferDuplicateRepair(opened, remote)) {
+              rethrow;
+            }
+            return null;
+          } finally {
+            remote.dispose();
+          }
+        }
+        if (_hasAutofillMirror) {
+          _autofillKeys[origin.content] = file.transformedKeyCredentials;
+          _forgetAutofillKey(opened.kdbxFileContent);
+        }
+        return _acceptBackgroundChange(source, origin, exact: true);
+      }
+      // An edit landed during decryption. Discard the replacement plan
+      // and read a merge input only on this race.
     }
-    if (current.kdbxFile.isDirty) {
-      return false;
+
+    final remote = await kdbxFormat.read(origin.content, file.credentials);
+    try {
+      if (!canApply() || !file.isDirty) {
+        return null;
+      }
+      if (_deferDuplicateRepair(opened, remote)) {
+        return null;
+      }
+      file.merge(remote);
+    } finally {
+      remote.dispose();
     }
-    return identical(current.kdbxFileContent, opened.kdbxFileContent);
+    // The merged tree has unsaved work. Only advance the save precondition.
+    return _acceptBackgroundChange(source, origin, exact: false);
+  }
+
+  Future<KdbxOpenedFile> _acceptBackgroundChange(
+    FileSource source,
+    FileContent origin, {
+    required bool exact,
+  }) async {
+    final current = _openedFiles.value[source]!;
+    _invalidateEditors(current.kdbxFile);
+    final updated = _recordAcceptedContent(
+      current,
+      origin,
+      replacesVaultBytes: exact,
+      databaseName: current.kdbxFile.body.meta.databaseName.get(),
+    );
+    if (exact && _hasAutofillMirror) {
+      await _syncAutofillMirror(updated, origin.content);
+    }
+    if (updated.openedFile.name != current.openedFile.name) {
+      // Only carry the name into Recents. A setting could have changed since
+      // the cached version was opened, or the file could have been renamed.
+      await appDataBloc.update<void>((builder, data) {
+        if (_isCurrentLoad(source, updated)) {
+          builder.previousFiles.map(
+            (recent) =>
+                recent.uuid == source.uuid &&
+                    recent.isSameFileAs(current.openedFile)
+                ? recent.rebuild((b) => b.name = updated.openedFile.name)
+                : recent,
+          );
+        }
+      });
+    }
+    return updated;
   }
 
   /// Databases a save has been started on since they were opened.
@@ -834,13 +1081,6 @@ class KdbxBloc {
   /// removing the files it finds — otherwise a save on a stale [KdbxFile],
   /// which marks it and then throws out of [fileForKdbxFile], would keep that
   /// database in memory, decrypted, for as long as the app runs.
-  ///
-  /// [_isUnchangedSinceOpened] needs it because `isDirty` is not the same
-  /// thing as "the user has local work". Only a [KdbxObject] marks the file
-  /// dirty, and [KdbxMeta] and [KdbxCustomData] are plain [KdbxNode]s — so
-  /// changing the master password, which is `file.credentials = …` and goes
-  /// through `body.meta.modify`, saves a file that is clean from start to
-  /// finish.
   ///
   /// Sticky rather than released when the save returns, because the end of a
   /// save is not a moment at which the file becomes safe to replace again:
@@ -868,24 +1108,30 @@ class KdbxBloc {
 
   void _markSaveAttempted(KdbxFile file) => _saveAttempted.add(file);
 
+  // The KDBX lock only covers serialization and writing. Conflict preflight
+  // and recording a Save As destination can also race an automatic close.
+  // Count overlapping calls separately from the sticky background-load mark.
+  final _activeSaves = Expando<int>();
+
   /// Marks [file] before [save] runs, and leaves the mark in place afterwards.
-  Future<T> _markedSave<T>(KdbxFile file, Future<T> Function() save) {
+  Future<T> _markedSave<T>(KdbxFile file, Future<T> Function() save) async {
     _markSaveAttempted(file);
-    return save();
+    _activeSaves[file] = (_activeSaves[file] ?? 0) + 1;
+    try {
+      return await save();
+    } finally {
+      _activeSaves[file] = _activeSaves[file]! - 1;
+    }
   }
 
-  /// Reads [fileContent] and publishes it as the open file for [file].
-  ///
-  /// Returns null when [stillWanted] — checked immediately before the open
-  /// file is replaced, after the decrypting is done — says the result is no
-  /// longer wanted. Callers must drop it; nothing has been published.
+  /// Install the first snapshot. Subsequent yields use [_refreshFromOrigin].
   Future<KdbxOpenedFile?> _openFileContent(
     FileSource file,
     Credentials credentials,
     FileContent fileContent,
-    bool addToQuickUnlock, {
-    bool Function()? stillWanted,
-  }) async {
+    bool addToQuickUnlock,
+    int epoch,
+  ) async {
     final readArgs = KdbxReadArgs(fileContent.content, credentials);
     //    final kdbxReadFile = await compute(
     //        staticReadKdbxFile, readArgs,
@@ -904,12 +1150,7 @@ class KdbxBloc {
       throw kdbxReadFileException;
     }
     final kdbxFile = kdbxReadFile.file!;
-
-    // Asked once here as well as before the swap below, so that a load nobody
-    // wants any more does not raise [FileAlreadyOpenException] on its way out:
-    // after a [saveAs] to another source, this file's own database is open
-    // under that other source and the scan below would find it.
-    if (stillWanted != null && !stillWanted()) {
+    if (epoch != _unlockEpoch) {
       kdbxFile.dispose();
       return null;
     }
@@ -933,18 +1174,23 @@ class KdbxBloc {
       name: kdbxFile.body.meta.databaseName.get(),
       defaultColor: _defaultNextColor(),
     );
-    // Last possible moment: everything above only read, and the line below is
-    // the one that takes the file the user is working in away from them.
-    if (stillWanted != null && !stillWanted()) {
+    if (epoch != _unlockEpoch) {
       kdbxFile.dispose();
       return null;
     }
+    clearEntryByUuidLookup();
     final kdbxOpenedFile = KdbxOpenedFile(
       fileSource: file,
       openedFile: openedFile,
       kdbxFile: kdbxFile,
       kdbxFileContent: fileContent,
     );
+    if (file is FileSourceCloudStorage &&
+        fileContent.source != FileContentSource.origin) {
+      // A save can beat the very first GET. A cached revision alone cannot
+      // protect that write on a server with no conditional PUT support.
+      _needsReconciliation[fileContent] = true;
+    }
     if (_hasAutofillMirror) {
       _autofillKeys[fileContent.content] = kdbxFile.transformedKeyCredentials;
     }
@@ -954,17 +1200,26 @@ class KdbxBloc {
         file: kdbxOpenedFile,
       }),
     );
-    analytics.events.trackOpenFile(type: file.typeDebug);
-    analytics.events.trackOpenFile2(
-      generator: kdbxFile.body.meta.generator.get() ?? 'NULL',
-      version: '${kdbxFile.header.version}',
-    );
+    analytics.events.trackOpenFile();
 
     try {
       if (addToQuickUnlock) {
-        _openedFilesQuickUnlock.add(file);
-        _logger.fine('adding file to quick unlock.');
-        await _updateQuickUnlockStore();
+        // A later save must not enroll a vault whose prompt was canceled.
+        try {
+          await _updateQuickUnlockStore(include: file);
+          if (_openedFileFor(kdbxFile) != null) {
+            _openedFilesQuickUnlock.add(file);
+          }
+        } on Exception catch (e, stackTrace) {
+          // The vault is open already. A keystore which cannot store the
+          // password must not lock the user out of it.
+          _quickUnlockNotSaved(
+            e,
+            stackTrace,
+            notify: epoch == _unlockEpoch && _openedFileFor(kdbxFile) != null,
+            onCanceled: () => delegate?.quickUnlockSetupCanceled(),
+          );
+        }
       }
       final current = _openedFileFor(kdbxFile);
       if (_hasAutofillMirror && current != null) {
@@ -989,10 +1244,9 @@ class KdbxBloc {
       // two different things.
       //
       // In a `finally` because the file is registered as open above whether or
-      // not either of those succeeded - a cancelled biometric prompt makes
-      // `_updateQuickUnlockStore` throw - and a file which is open has to be
+      // not either of those succeeded, and a file which is open has to be
       // asked about.
-      _reportDuplicateUuids(file, kdbxFile);
+      _reportDuplicateUuids(file, kdbxFile.duplicateUuidsOnOpen);
     }
     return kdbxOpenedFile;
   }
@@ -1022,14 +1276,47 @@ class KdbxBloc {
   Stream<void> get duplicateUuidsPendingChanged =>
       _duplicateUuidsPendingChanged.stream;
 
+  // Keep only identifiers for the unaccepted download. A new accepted
+  // revision invalidates the report, even if the same vault stays open.
+  final _remoteDuplicates = Expando<Set<KdbxUuid>>();
+
+  /// The dialog can concern the download even when the open cache is clean.
+  Set<KdbxUuid> duplicateUuidsForRepair(KdbxFile file) {
+    final opened = _openedFileFor(file);
+    return {
+      ...file.findDuplicateUuidObjects().keys,
+      if (opened != null) ...{
+        ...?_remoteDuplicates[opened._acceptedOrigin],
+      },
+    };
+  }
+
+  // A normal merge skips extra incoming copies. That would lose their
+  // contents on the next save. Wait for consent to fold them into history.
+  bool _deferDuplicateRepair(KdbxOpenedFile opened, KdbxFile remote) {
+    final file = opened.kdbxFile;
+    if (file.body.rootGroup.uuid != remote.body.rootGroup.uuid ||
+        (remote.duplicateUuidsOnOpen.isEmpty &&
+            file.duplicateUuidsOnOpen.isEmpty)) {
+      return false;
+    }
+    _remoteDuplicates[opened._acceptedOrigin] = remote.duplicateUuidsOnOpen;
+    final duplicates = duplicateUuidsForRepair(file);
+    if (duplicates.isEmpty) {
+      return false;
+    }
+    _needsReconciliation[opened._acceptedOrigin] = true;
+    _reportDuplicateUuids(opened.fileSource, duplicates);
+    return true;
+  }
+
   /// Notices a file which carries several live entries sharing one uuid, which
   /// no kdbx file should contain (see [KdbxFile.duplicateUuidsOnOpen]). A merge
   /// bug in kdbx up to 2.5.0 produced exactly this, but any program which wrote
   /// the file could have, and we cannot tell which one did. The file is
   /// perfectly usable, but merging it will not work properly until it is
   /// repaired, so the user is offered [repairDuplicateUuidEntries].
-  void _reportDuplicateUuids(FileSource file, KdbxFile kdbxFile) {
-    final uuids = kdbxFile.duplicateUuidsOnOpen;
+  void _reportDuplicateUuids(FileSource file, Set<KdbxUuid> uuids) {
     if (uuids.isEmpty) {
       return;
     }
@@ -1041,8 +1328,9 @@ class KdbxBloc {
       _logger.fine('Already asked about $file, not asking again.');
       return;
     }
-    _duplicateUuidsPending.add(file);
-    _duplicateUuidsPendingChanged.add(null);
+    if (_duplicateUuidsPending.add(file)) {
+      _duplicateUuidsPendingChanged.add(null);
+    }
   }
 
   /// The next file source to warn the user about, taken off the queue, or
@@ -1088,18 +1376,155 @@ class KdbxBloc {
   /// folded together but the file could not be saved, which is not the same
   /// as a failed repair: the database in memory is the repaired one.
   Future<List<KdbxUuid>> repairDuplicateUuidEntries(KdbxFile file) async {
-    final repaired = file.mergeDuplicateUuidEntries();
-    if (repaired.isEmpty) {
-      _logger.warning('Nothing to repair in $file.');
-      return repaired;
+    final opened = fileForKdbxFile(file);
+    _checkPendingForms(file);
+    if (file.saveLock.locked || (_activeSaves[file] ?? 0) > 0) {
+      throw StorageConflictException('Save in progress'); // NON-NLS
     }
-    _logger.info('Repaired ${repaired.length} duplicate uuid(s), saving.');
+    return _markedSave(file, () async {
+      final repaired = <KdbxUuid>{};
+      try {
+        if (_needsReconciliation[opened._acceptedOrigin] == true) {
+          // A cache prompt can be answered before the first GET finishes.
+          await _reconcileForRepair(opened, repaired);
+        } else {
+          repaired.addAll(file.mergeDuplicateUuidEntries());
+          if (repaired.isNotEmpty) {
+            _invalidateEditors(file);
+            await _saveFile(file);
+          }
+        }
+      } catch (error, stackTrace) {
+        if (repaired.isEmpty) {
+          rethrow;
+        }
+        throw DuplicateUuidRepairNotSavedException(
+          repaired.toList(),
+          error,
+          stackTrace,
+        );
+      }
+      return repaired.toList();
+    });
+  }
+
+  /// Repair both inputs before merging. Only count a remote repair once
+  /// its entries and history have reached the live file.
+  Future<void> _reconcileForRepair(
+    KdbxOpenedFile opened,
+    Set<KdbxUuid> repaired,
+  ) async {
+    final file = opened.kdbxFile;
+    final source = opened.fileSource;
+    void checkCurrent() {
+      _checkPendingForms(file);
+      final current = _openedFileFor(file);
+      if (current?.fileSource != source ||
+          !identical(current?._acceptedOrigin, opened._acceptedOrigin) ||
+          file.saveLock.locked ||
+          _activeSaves[file] != 1) {
+        throw StorageConflictException('Stale repair'); // NON-NLS
+      }
+    }
+
+    final origin = await source.content(updateCache: false).last;
+    checkCurrent();
+    if (origin.source != FileContentSource.origin) {
+      throw StorageConflictException('Origin unavailable'); // NON-NLS
+    }
+    final remote = await kdbxFormat.read(origin.content, file.credentials);
     try {
-      await saveFile(file);
-    } catch (error, stackTrace) {
-      throw DuplicateUuidRepairNotSavedException(repaired, error, stackTrace);
+      checkCurrent();
+      if (remote.body.rootGroup.uuid != file.body.rootGroup.uuid ||
+          [file, remote].any(
+            (vault) => vault
+                .findDuplicateUuidObjects()
+                .values
+                .expand((copies) => copies)
+                .any((o) => o is! KdbxEntry),
+          )) {
+        throw StorageConflictException('Cannot repair database'); // NON-NLS
+      }
+      final remoteRepairs = remote.mergeDuplicateUuidEntries();
+      final exact = !file.isDirty;
+      if (exact) {
+        // A clean cache must reflect removals even without deletion records.
+        final bytes = remoteRepairs.isEmpty
+            ? origin.content
+            : await remote.save();
+        checkCurrent();
+        if (file.isDirty) {
+          throw StorageConflictException('Edit during repair'); // NON-NLS
+        }
+        // Both trees must be indexable for in-place refresh. Folding a
+        // duplicate in a clean cache is preparation for replacement, not a
+        // user edit to merge back into an already repaired origin.
+        if (file.mergeDuplicateUuidEntries().isNotEmpty) {
+          file.markClean(file.dirtyObjects);
+          _invalidateEditors(file);
+        }
+        final refresh = await file.prepareRefresh(bytes);
+        checkCurrent();
+        if (refresh.apply() == null) {
+          throw StorageConflictException('Stale repair'); // NON-NLS
+        }
+        if (_hasAutofillMirror && remoteRepairs.isEmpty) {
+          _forgetAutofillKey(opened.kdbxFileContent);
+          _autofillKeys[bytes] = file.transformedKeyCredentials;
+        }
+      } else {
+        repaired.addAll(file.mergeDuplicateUuidEntries());
+        if (remoteRepairs.isEmpty) {
+          file.merge(remote);
+        } else {
+          _mergeRepairedOrigin(file, remote);
+        }
+      }
+      repaired.addAll(remoteRepairs);
+      if (repaired.isEmpty) {
+        // Another device repaired it. Apply the download without writing
+        // anything, even if the user has unsaved local edits.
+        await _acceptBackgroundChange(source, origin, exact: exact);
+        return;
+      }
+    } finally {
+      remote.dispose();
     }
-    return repaired;
+    _invalidateEditors(file);
+    // Save against the revision we just reconciled. A failed PUT can be
+    // retried without merging the broken revision again.
+    _recordAcceptedContent(
+      _openedFileFor(file)!,
+      origin,
+      replacesVaultBytes: false,
+      databaseName: file.body.meta.databaseName.get(),
+    );
+    await _saveFile(file);
+  }
+
+  /// kdbx protects locally rescued revisions until their first save, but
+  /// prunes incoming history during merge. Defer that pruning for this one
+  /// synchronous merge so the only copy of a rescued password reaches disk.
+  void _mergeRepairedOrigin(KdbxFile file, KdbxFile remote) {
+    final meta = file.body.meta;
+    final items = meta.historyMaxItems.get();
+    final size = meta.historyMaxSize.get();
+    try {
+      if (items != null && items >= 0) {
+        meta.historyMaxItems.set(-1);
+      }
+      if (size != null && size >= 0) {
+        meta.historyMaxSize.set(-1);
+      }
+      file.merge(remote);
+    } finally {
+      if (items != null && items >= 0) {
+        meta.historyMaxItems.set(items);
+      }
+      if (size != null && size >= 0) {
+        meta.historyMaxSize.set(size);
+      }
+    }
   }
 
   /// Refreshes this database's copy in the app group container.
@@ -1142,8 +1567,9 @@ class KdbxBloc {
     final wanted = _changeAutofillCopiesToRemove(
       (uuids) => uuids.remove(openedFile.uuid),
     );
+    var mirrored = false;
     try {
-      await autofillMirror.syncFile(
+      mirrored = await autofillMirror.syncFile(
         fileUuid: openedFile.uuid,
         name: openedFile.name,
         credentials: _autofillKeys[bytes],
@@ -1153,6 +1579,7 @@ class KdbxBloc {
       _logger.warning('Unable to update the autofill mirror.', e, stackTrace);
     }
     await wanted;
+    analytics.events.trackAutofillMirror(success: mirrored);
   }
 
   /// Advertises every entry of every enabled vault to iOS.
@@ -1207,10 +1634,14 @@ class KdbxBloc {
     KdbxOpenedFile openedFile,
     FileContent content, {
     bool replacesVaultBytes = true,
+    String? databaseName,
   }) {
     final updated = KdbxOpenedFile(
       fileSource: openedFile.fileSource,
-      openedFile: openedFile.openedFile,
+      openedFile:
+          databaseName == null || databaseName == openedFile.openedFile.name
+          ? openedFile.openedFile
+          : openedFile.openedFile.rebuild((b) => b.name = databaseName),
       kdbxFile: openedFile.kdbxFile,
       kdbxFileContent: replacesVaultBytes
           ? content
@@ -1248,28 +1679,66 @@ class KdbxBloc {
     return null;
   }
 
-  /// writes all opened files into secure storage.
-  Future<void> _updateQuickUnlockStore({FileSource? ifRequiredFor}) async {
+  /// Replace the store using only approved open vaults and the one
+  /// currently being enrolled. Leave the prior record intact on cancel.
+  Future<void> _updateQuickUnlockStore({
+    FileSource? ifRequiredFor,
+    FileSource? include,
+  }) async {
     if (ifRequiredFor != null) {
       if (!_openedFilesQuickUnlock.contains(ifRequiredFor)) {
         return;
       }
     }
     final openedFiles = _openedFiles.value;
-    await quickUnlockStorage.updateQuickUnlockFile(
-      Map.fromEntries(
-        _openedFilesQuickUnlock.map((fileSource) {
-          final openedFile = openedFiles[fileSource];
-          if (openedFile == null) {
-            _logger.warning(
-              'File was closed, but was still listed in quick unlock files.',
-            );
-            return null;
-          }
-          return MapEntry(fileSource, openedFile.kdbxFile.credentials);
-        }).whereNotNull(),
-      ),
-    );
+    final credentials = <FileSource, Credentials>{
+      for (final entry in openedFiles.entries) ...{
+        if (entry.key == include ||
+            _openedFilesQuickUnlock.contains(entry.key)) ...{
+          entry.key: entry.value.kdbxFile.credentials,
+        },
+      },
+    };
+    await quickUnlockStorage.updateQuickUnlockFile(credentials);
+    _storedQuickUnlockIds
+      ..clear()
+      ..addAll(credentials.keys.map((source) => source.uuid));
+  }
+
+  /// Quick unlock is a shortcut into a vault which has already been opened,
+  /// saved or moved, so failing to store it never fails that operation.
+  void _quickUnlockNotSaved(
+    Exception error,
+    StackTrace stackTrace, {
+    bool notify = true,
+    void Function()? onCanceled,
+  }) {
+    if (error is AuthException &&
+        error.code == AuthExceptionCode.userCanceled) {
+      _logger.info('User canceled saving quick unlock.');
+      if (notify) {
+        onCanceled?.call();
+      }
+      return;
+    }
+    _logger.severe('Unable to save quick unlock.', error, stackTrace);
+    if (notify) {
+      delegate?.quickUnlockSetupFailed();
+    }
+  }
+
+  /// The stored record still names the file a vault was moved away from. Quick
+  /// unlock would open that old copy on the next start, and the user would edit
+  /// the wrong file. Taking out one vault needs the write which just failed, so
+  /// the whole record goes. The next enrollment stores the other open vaults
+  /// again.
+  Future<void> _forgetQuickUnlockAfterMove() async {
+    try {
+      await quickUnlockStorage.updateQuickUnlockFile({});
+      _storedQuickUnlockIds.clear();
+    } on Exception catch (e, stackTrace) {
+      _logger.severe('Unable to remove quick unlock.', e, stackTrace);
+    }
   }
 
   bool _isOpen(FileSource file) => _openedFiles.value.containsKey(file);
@@ -1296,31 +1765,49 @@ class KdbxBloc {
     _logger.fine('load:$debugName finished.');
   }
 
-  bool hasQuickUnlockOpen() => _openedFilesQuickUnlock.isNotEmpty;
+  bool hasQuickUnlockOpen() => _storedQuickUnlockIds.isNotEmpty;
 
   Future<int> reopenQuickUnlock(
     AppLocalizations loc, [
     TaskProgress? progress,
   ]) => _quickUnlockCheckRunning ??= (() async {
+    final epoch = _unlockEpoch;
     try {
       _logger.finer('Checking quick unlock.');
       final unlockFiles = await quickUnlockStorage.loadQuickUnlockFile(
         appDataBloc,
       );
+      if (epoch != _unlockEpoch) {
+        return 0;
+      }
+      _storedQuickUnlockIds
+        ..clear()
+        ..addAll(unlockFiles.keys.map((source) => source.uuid));
       var filesOpened = 0;
+      var failed = false;
       for (final file in unlockFiles.entries.where(
         (entry) => !_isOpen(entry.key),
       )) {
+        if (epoch != _unlockEpoch) {
+          return 0;
+        }
         try {
           //              progress.progressLabel = 'Loading $fileLabel';
           //              await file.key.contentPreCache();
-          progress!.progressLabel = loc.openFileProgress(
+          progress?.progressLabel = loc.openFileProgress(
             file.key.displayName,
             filesOpened + 1,
             unlockFiles.length,
           );
           final open = StreamIterator(openFile(file.key, file.value));
-          await open.moveNext();
+          if (!await open.moveNext()) {
+            continue;
+          }
+          if (epoch != _unlockEpoch) {
+            await open.cancel();
+            return 0;
+          }
+          _openedFilesQuickUnlock.add(file.key);
           filesOpened++;
           unawaited(
             continueLoadInBackground(
@@ -1331,6 +1818,7 @@ class KdbxBloc {
             ),
           );
         } catch (e, stackTrace) {
+          failed = true;
           _logger.severe(
             'Panic, error while trying to open file from '
             'quick unlock. ignoring file for now. ${file.key}',
@@ -1339,15 +1827,25 @@ class KdbxBloc {
           );
         }
       }
-      analytics.events.trackQuickUnlock(value: filesOpened);
-      _openedFilesQuickUnlock.clear();
-      _openedFilesQuickUnlock.addAll(unlockFiles.keys);
+      if (epoch != _unlockEpoch) {
+        return 0;
+      }
+      analytics.events.trackQuickUnlock(switch ((failed, filesOpened)) {
+        (true, 0) => QuickUnlockResult.failure,
+        (true, _) => QuickUnlockResult.partial,
+        (false, 0) => QuickUnlockResult.empty,
+        (false, _) => QuickUnlockResult.success,
+      });
       return filesOpened;
-    } on AuthException catch (e, stackTrace) {
-      if (e.code == AuthExceptionCode.userCanceled) {
+    } on Exception catch (e, stackTrace) {
+      // Includes the PlatformException of a keystore which can no longer use
+      // its key. The password still opens the vault.
+      if (e is AuthException && e.code == AuthExceptionCode.userCanceled) {
+        analytics.events.trackQuickUnlock(QuickUnlockResult.canceled);
         _logger.info('User canceled quick unlock.');
         return 0;
       }
+      analytics.events.trackQuickUnlock(QuickUnlockResult.failure);
       _logger.severe('Error during quick unlock.', e, stackTrace);
       return 0;
     }
@@ -1369,6 +1867,7 @@ class KdbxBloc {
           return;
         }
         fileSource = current.fileSource;
+        clearEntryByUuidLookup();
         _openedFiles.add(
           OpenedKdbxFiles(
             Map.from(_openedFiles.value._files)..remove(current.fileSource),
@@ -1387,15 +1886,18 @@ class KdbxBloc {
       }, removeKeyOnFailure: true);
     } finally {
       final currentSource = _openedFileFor(file)?.fileSource ?? fileSource;
-      if (_openedFilesQuickUnlock.remove(currentSource)) {
+      if (_openedFilesQuickUnlock.remove(currentSource) ||
+          _storedQuickUnlockIds.contains(currentSource.uuid)) {
         await _updateQuickUnlockStore();
       }
     }
   }
 
   Future<void> closeAllFiles({required bool clearQuickUnlock}) async {
+    cancelPendingUnlocks();
     _logger.finer('Closing all files, clearing quick unlock.');
     final files = _openedFiles.value;
+    clearEntryByUuidLookup();
     _openedFiles.add(OpenedKdbxFiles({}));
     for (final file in files.values) {
       file.kdbxFile.dispose();
@@ -1410,17 +1912,16 @@ class KdbxBloc {
     _newEntries.clear();
     _duplicateUuidsPending.clear();
     _duplicateUuidsAnswered.clear();
+    _openedFilesQuickUnlock.clear();
     if (clearQuickUnlock) {
       final closed = {
         for (final file in files.values) ...{
           file.openedFile.uuid,
         },
-        for (final source in _openedFilesQuickUnlock) ...{
-          source.uuid,
-        },
+        ..._storedQuickUnlockIds,
       };
       // clear all quick unlock data.
-      _openedFilesQuickUnlock.clear();
+      _storedQuickUnlockIds.clear();
       // The autofill mirror keeps exactly the same company as quick unlock:
       // both are a cached way in that outlives the app, so "close everything
       // and forget how to get back in" has to mean both or it means neither.
@@ -1474,7 +1975,7 @@ class KdbxBloc {
     bool openAfterCreate = false,
     CloudStorageSaveTarget? target,
   }) async {
-    analytics.events.trackCreateFile();
+    final epoch = _unlockEpoch;
     assert(!(databaseName.endsWith(AppConstants.kdbxExtension)));
     final credentials = Credentials(ProtectedValue.fromString(password));
     final kdbxFile = kdbxFormat.create(
@@ -1501,8 +2002,11 @@ class KdbxBloc {
       );
       fileSource = entity;
     }
-    if (openAfterCreate) {
-      await openFile(fileSource, credentials).last;
+    analytics.events.trackCreateFile();
+    // The upload can finish after a lock. Keep the newly created file,
+    // but do not start a fresh unlock with the pre-lock password.
+    if (openAfterCreate && epoch == _unlockEpoch) {
+      await openFile(fileSource, credentials).drain<void>();
     }
     return fileSource;
   }
@@ -1640,7 +2144,6 @@ class KdbxBloc {
         file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
     final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
     file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
-    analytics.events.trackSaveCount(generator: generator, value: newCounter);
     return await file.saveTo((bytes) async {
       if (_hasAutofillMirror) {
         _autofillKeys[bytes] = file.transformedKeyCredentials;
@@ -1653,6 +2156,58 @@ class KdbxBloc {
       }
       return saved;
     });
+  }
+
+  /// A background edit must never submit another editor's changes or
+  /// launch a merge while the user is in the receiving app.
+  bool canAddAutofillLink(KdbxFile file) {
+    final opened = _openedFileFor(file);
+    return opened != null &&
+        opened.fileSource.supportsWrite &&
+        opened.openedFile.autofillEnabledOrDefault &&
+        _needsReconciliation[opened._acceptedOrigin] != true &&
+        _pendingForms[file]?.isNotEmpty != true &&
+        !file.isDirty &&
+        !file.saveLock.locked;
+  }
+
+  @NonNls
+  Future<bool> addAutofillLink(KdbxEntry entry, String link) async {
+    final file = entry.file;
+    if (!canAddAutofillLink(file) ||
+        !link.startsWith('androidapp://') ||
+        entry.isRemovedByMerge ||
+        entry.isInRecycleBin() ||
+        entry.autofillUrls.contains(link)) {
+      return false;
+    }
+    var index = 1;
+    var key = KdbxKey('KP2A_URL');
+    while (entry.getString(key) != null) {
+      key = KdbxKey('KP2A_URL_${index++}');
+    }
+    final value = PlainValue(link);
+    entry.setString(key, value);
+    var written = false;
+    try {
+      await _markedSave(
+        file,
+        () =>
+            _saveFile(file, allowMerge: false, onWritten: () => written = true),
+      );
+      return true;
+    } catch (_) {
+      // Analytics or mirror updates can fail after storage acknowledged
+      // the write. Rolling it back in memory would undo it on the next save.
+      if (written) {
+        return true;
+      }
+      // Do not leave a failed link active, or undo a subsequent user edit.
+      if (identical(entry.getString(key), value)) {
+        entry.removeString(key);
+      }
+      return false;
+    }
   }
 
   Future<FileContent> saveFile(
@@ -1672,18 +2227,22 @@ class KdbxBloc {
     KdbxFile file, {
     FileSource? toFileSource,
     Credentials? updateCredentials,
+    bool allowMerge = true,
+    VoidCallback? onWritten,
   }) async {
-    final oldCredentials = file.credentials;
-    if (updateCredentials != null) {
-      file.credentials = updateCredentials;
-    }
-
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
     final openedAtStart = _openedFileFor(file);
     final acceptedAtStart =
         openedAtStart != null && openedAtStart.fileSource == fileSource
         ? openedAtStart._acceptedOrigin
         : null;
+    final deferred =
+        acceptedAtStart != null &&
+        _needsReconciliation[acceptedAtStart] == true;
+    if (deferred) {
+      _checkPendingForms(file);
+    }
+    final oldCredentials = file.credentials;
 
     Future<void> updateQuickUnlock() async {
       if (updateCredentials == null) {
@@ -1691,12 +2250,10 @@ class KdbxBloc {
       }
       try {
         await _updateQuickUnlockStore(ifRequiredFor: fileSource);
-      } on AuthException catch (e) {
-        if (e.code == AuthExceptionCode.userCanceled) {
-          // ignore;
-          return;
-        }
-        rethrow;
+      } on Exception catch (e, stackTrace) {
+        // Don't retry the new password on an unrelated enrollment.
+        _openedFilesQuickUnlock.remove(fileSource);
+        _quickUnlockNotSaved(e, stackTrace);
       }
     }
 
@@ -1717,6 +2274,7 @@ class KdbxBloc {
         metadata: previous?.metadata,
         useCachedMetadata: previous == null,
       );
+      onWritten?.call();
       final current = _openedFileFor(file);
       if (current != null && current.fileSource == fileSource) {
         // Keep this inside saveTo's lock so the next save uses this revision.
@@ -1725,63 +2283,80 @@ class KdbxBloc {
       return saved;
     }
 
-    try {
-      final ret = await _saveFileToBytes(file, write);
+    Future<FileContent> persist({FileContent? origin}) async {
+      // The preflight may fail before any write. Leave the password needed
+      // to read the origin in place until we actually start serializing.
+      if (updateCredentials != null && (deferred || origin == null)) {
+        file.credentials = updateCredentials;
+      }
+      final elapsed = Stopwatch()..start();
+      final ret = await _saveFileToBytes(
+        file,
+        (bytes) => write(bytes, mergedOrigin: origin),
+      );
+      elapsed.stop();
       await _syncAutofillMirrorAfterSave(file, ret.content);
-      analytics.events.trackSave(
-        type: fileSource.typeDebug,
-        value: ret.content.length,
-      );
-      analytics.trackTiming(
-        'saveFileSize',
-        ret.content.length,
-        category: 'fileSize',
-        label: 'save',
-      );
+      analytics.events.trackSave();
+      analytics.trackTiming('saveFile', elapsed.elapsedMilliseconds);
       await updateQuickUnlock();
       return ret;
-    } on StorageConflictException catch (e, stackTrace) {
-      _logger.fine(
-        'Got conflict while writing file. Trying to merge.',
-        e,
-        stackTrace,
-      );
-      final content = await fileSource.content(updateCache: false).last;
-      final remoteFile = await kdbxFormat.read(content.content, oldCredentials);
-      final mergeResult = file.merge(remoteFile);
+    }
+
+    if (!deferred) {
       try {
-        _logger.fine('mergeResult: $mergeResult');
-        final ret = await _saveFileToBytes(
-          file,
-          (bytes) => write(bytes, mergedOrigin: content),
-        );
-        await _syncAutofillMirrorAfterSave(file, ret.content);
-        delegate?.conflictMerged(fileSource, file, mergeResult);
-        analytics.events.trackSaveConflict(
-          type: fileSource.typeDebug,
-          value: mergeResult.totalChanges(),
-          success: true,
-        );
-        analytics.events.trackSave(
-          type: fileSource.typeDebug,
-          value: ret.content.length,
-        );
-        analytics.trackTiming(
-          'saveFileSize',
-          ret.content.length,
-          category: 'fileSize',
-          label: 'save',
-        );
-        await updateQuickUnlock();
-        return ret;
-      } catch (e) {
-        analytics.events.trackSaveConflict(
-          type: fileSource.typeDebug,
-          value: mergeResult.totalChanges(),
-          success: false,
-        );
-        rethrow;
+        return await persist();
+      } on StorageConflictException catch (e, stackTrace) {
+        if (!allowMerge) {
+          rethrow;
+        }
+        _logger.fine('Conflict while saving. Checking origin.', e, stackTrace);
       }
+    }
+
+    // A deferred refresh takes the conflict path before the first PUT.
+    // While fetching, a different editor can acquire a hold, or another
+    // save, reload or close can retire the revision we started from.
+    void checkCurrent() {
+      _checkPendingForms(file);
+      final current = _openedFileFor(file);
+      if (acceptedAtStart != null &&
+          (current?.fileSource != fileSource ||
+              !identical(current?._acceptedOrigin, acceptedAtStart) ||
+              file.saveLock.locked)) {
+        throw StorageConflictException('Stale save attempt'); // NON-NLS
+      }
+    }
+
+    final content = await fileSource.content(updateCache: false).last;
+    if (content.source != FileContentSource.origin) {
+      throw StorageConflictException('Origin unavailable'); // NON-NLS
+    }
+    if (acceptedAtStart != null &&
+        ByteUtils.eq(content.content, acceptedAtStart.content)) {
+      checkCurrent();
+      return persist(origin: content);
+    }
+    final remoteFile = await kdbxFormat.read(content.content, oldCredentials);
+    final MergeContext mergeResult;
+    try {
+      checkCurrent();
+      if (acceptedAtStart != null &&
+          _deferDuplicateRepair(openedAtStart!, remoteFile)) {
+        throw StorageConflictException('Duplicate entries'); // NON-NLS
+      }
+      mergeResult = file.merge(remoteFile);
+      _invalidateEditors(file);
+    } finally {
+      remoteFile.dispose();
+    }
+    try {
+      final ret = await persist(origin: content);
+      delegate?.conflictMerged(fileSource, file, mergeResult);
+      analytics.events.trackSaveConflict(success: true);
+      return ret;
+    } catch (e) {
+      analytics.events.trackSaveConflict(success: false);
+      rethrow;
     }
   }
 
@@ -1918,19 +2493,24 @@ class KdbxBloc {
     );
     // Quick unlock is keyed by file source, so it has to follow the move.
     if (_openedFilesQuickUnlock.remove(oldSource)) {
-      _openedFilesQuickUnlock.add(output);
       try {
-        await _updateQuickUnlockStore();
-      } on AuthException catch (e, stackTrace) {
-        if (e.code == AuthExceptionCode.userCanceled) {
-          _logger.warning(
-            'User cancelled saving quick unlock. ignoring for now.',
-            e,
-            stackTrace,
-          );
-        } else {
-          rethrow;
+        await _updateQuickUnlockStore(include: output);
+        if (_openedFileFor(newFile.kdbxFile)?.fileSource == output) {
+          _openedFilesQuickUnlock.add(output);
         }
+      } on Exception catch (e, stackTrace) {
+        final forget = oldSource.uuid != output.uuid;
+        if (forget) {
+          await _forgetQuickUnlockAfterMove();
+        }
+        _quickUnlockNotSaved(
+          e,
+          stackTrace,
+          // Once the record is gone, the password is needed after a cancel too.
+          onCanceled: () => forget
+              ? delegate?.quickUnlockSetupFailed()
+              : delegate?.quickUnlockSetupCanceled(),
+        );
       }
     }
     // Everything else keyed by the source has to follow it too, or [close]
@@ -2027,8 +2607,15 @@ class KdbxBloc {
         return ReloadStatus.didNotChange;
       }
       if (remoteFile != null) {
-        // KDBX keeps a superseded unsaved edit in history until the next save.
+        // A pending form or failed merge can leave this revision in use.
+        // Require reconciliation on the next save even without an ETag.
+        _needsReconciliation[startingContent] = true;
+        _checkPendingForms(file.kdbxFile);
+        if (_deferDuplicateRepair(current, remoteFile)) {
+          return ReloadStatus.error;
+        }
         file.kdbxFile.merge(remoteFile);
+        _invalidateEditors(file.kdbxFile);
       }
       _recordAcceptedContent(
         current,

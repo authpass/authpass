@@ -52,6 +52,40 @@ uploaders use and needs a team key, which cannot be limited to one app. It
 reads one from `~/.appstoreconnect`, never from the repository.
 
 
+## Debian apt repository
+
+`.github/workflows/make_deb.yaml` pushes the same `.deb` to two places in
+[packagecloud](https://packagecloud.io/authpass/authpass):
+
+* `any/any` works on every Debian based distribution. The install guide uses
+  this one.
+* `debian/stretch` is what earlier installations have in their apt sources.
+  Keep publishing to it, otherwise they stop receiving updates.
+
+Install on Debian, Ubuntu, Linux Mint and derivatives:
+
+```shell
+curl -fsSL https://packagecloud.io/install/repositories/authpass/authpass/script.deb.sh | sudo env os=any dist=any bash
+sudo apt-get install authpass
+```
+
+`os=any dist=any` is required. Without it the script configures the detected
+distribution, for example `ubuntu noble`, and nothing is published there.
+
+To check a published build, run this for `debian:trixie`, `ubuntu:noble` and
+`linuxmintd/mint22-amd64`. `apt-cache policy` must list the new version from
+`https://packagecloud.io/authpass/authpass/any any/main`:
+
+```shell
+docker run --rm --platform linux/amd64 debian:trixie bash -c '
+  set -e
+  apt-get update && apt-get install -y curl ca-certificates gnupg
+  curl -fsSL https://packagecloud.io/install/repositories/authpass/authpass/script.deb.sh | env os=any dist=any bash
+  apt-get install -y authpass
+  apt-cache policy authpass'
+```
+
+
 ## Releasing
 
 One day I have to automate this...

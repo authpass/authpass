@@ -37,8 +37,11 @@ class _RecordingKdbxBloc extends MockKdbxBloc {
   final discarded = <KdbxEntry>[];
 
   @override
-  bool discardUntouchedNewEntry(KdbxEntry entry) {
-    discarded.add(entry);
+  Object? backgroundRevision(KdbxFile? file) => null;
+
+  @override
+  bool discardUntouchedNewEntry(KdbxEntry? entry) {
+    discarded.add(entry!);
     return true;
   }
 }

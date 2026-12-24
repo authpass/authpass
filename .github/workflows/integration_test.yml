@@ -8,11 +8,42 @@ on:
     branches:
       - main
 
+concurrency:
+  # Supersede only this workflow on the same PR. Give every push its own group.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    uses: ./.github/workflows/ci-changes.yml
+    with:
+      check_windows_vm: true
+
+  chrome_extension:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'chrome')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test Chrome extension packaging
+        run: |
+          test_file=browser_extensions/autofill/chrome/extension_test.mjs
+          # Support the demo layout until the standalone extension lands.
+          if [[ ! -d browser_extensions/autofill ]]; then
+            test_file=authpass/_tools/chrome_fill/extension_test.mjs
+          fi
+          node "$test_file" "$RUNNER_TEMP"
 
   drive_ios:
-
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'ios')
     runs-on: macos-latest
 
     strategy:
@@ -24,7 +55,12 @@ jobs:
       fail-fast: true
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
+    - name: Test AutoFill outcome counters
+      run: |
+        xcrun swiftc -parse-as-library authpass/ios/Runner/AutofillOutcomes.swift \
+          authpass/test/autofill/AutofillOutcomesTests.swift -o "$RUNNER_TEMP/autofill-outcomes-test"
+        "$RUNNER_TEMP/autofill-outcomes-test" "$RUNNER_TEMP"
     - name: Checkout submodules
       shell: bash
       run: |
@@ -49,30 +85,36 @@ jobs:
       run: |
         export PATH="$HOME/deps/flutter/bin:$PATH"
         ./autofill_module/build_ios_framework.sh Debug
-    - name: 'Start Simulator'
+    - name: Start Simulator
+      id: simulator
       uses: futureware-tech/simulator-action@v4
       with:
         model: ${{ matrix.device }}
-#    - name: List all simulators
-#      run: xcrun instruments -s
-#    # get UUID  simulator and boot a simulator on mac from  command line
-#    - name: Start Simulator
-#      run: |
-#        UDID=$(
-#          xcrun instruments -s |
-#          awk \
-#            -F ' *[][]' \
-#            -v 'device=${{ matrix.device }}' \
-#            '$1 ~ device { print $2 }' | head -n 1
-#        )
-#        echo starting ${UDID}
-#        xcrun simctl boot "${UDID:?No Simulator with this name found}"
-    - name: run test integration_test
-      run: "cd authpass && ~/deps/flutter/bin/flutter test integration_test"
-#    - uses: actions/upload-artifact@v1
-#      with:
-#        name: driver-screenshots
-#        path: authpass/build/screenshots
+    - name: Run iOS driver tests
+      id: driver
+      working-directory: authpass
+      # Driver screenshots require Impeller to be disabled.
+      run: ~/deps/flutter/bin/flutter drive --no-enable-impeller --target=test_driver/app.dart
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() && steps.driver.outcome == 'success' }}
+      with:
+        name: driver-screenshots
+        path: authpass/build/screenshots
+    # Keep the host's Xcode build products, but don't carry the driver's
+    # database history into the integration test. The app may already be gone.
+    - name: Clear simulator app data
+      id: reset
+      if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+      run: |
+        bundle=design.codeux.authpass.ios.debug
+        if xcrun simctl get_app_container booted "$bundle" >/dev/null 2>&1; then
+          xcrun simctl uninstall booted "$bundle"
+        fi
+    # Run both suites even if the driver failed. Its failure still fails the job.
+    - name: Run iOS integration tests
+      if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
+      working-directory: authpass
+      run: ~/deps/flutter/bin/flutter test integration_test
 
 
   # Android was the one platform with no runtime coverage at all: the kdbx-open
@@ -83,11 +125,12 @@ jobs:
   # and beta tracks (1.9.12 build 2168) before a phone found it. Same test,
   # an emulator.
   drive_android:
-
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'android')
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
     - name: Checkout submodules
       shell: bash
       run: |
@@ -98,6 +141,14 @@ jobs:
       with:
         distribution: temurin
         java-version: 17
+    - name: Test AutoFill outcome counters
+      run: |
+        javac --release 17 -d "$RUNNER_TEMP/autofill-test" authpass/android/app/src/main/java/design/codeux/authpass/AutofillOutcomes.java authpass/test/autofill/AutofillOutcomesTests.java
+        java -ea -cp "$RUNNER_TEMP/autofill-test" design.codeux.authpass.AutofillOutcomesTests "$RUNNER_TEMP"
+    # Reuse the APK workflow's Gradle cache on a cold start. Maven Central
+    # has rate-limited the Kotlin plugin download before tests could start.
+    - name: Cache Gradle dependencies
+      uses: gradle/actions/setup-gradle@v4
     - name: ci-install-deps
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}

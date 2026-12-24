@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>AuthPass · Local sign-in</title>
+<style>
+  body { margin: 9vh auto; padding: 0 16px; max-width: 460px; font: 16px/1.5 system-ui; color: #202441; background: #f7f8fd }
+  h1 { margin: 12px 0; letter-spacing: -.04em }
+  small { font-weight: 650; color: #494f9d }
+  form { background: white; padding: 32px; border-radius: 18px; border: 1px solid #dfe2f0; box-shadow: 0 12px 40px #33387d0a }
+  label, input { display: block; width: 100%; box-sizing: border-box }
+  input, button { margin: 6px 0 20px; font: inherit; border: 1px solid #949ab5; padding: 12px; border-radius: 9px }
+  input:focus { outline: 2px solid #626bc6; outline-offset: 1px }
+  button { background: #4d55b6; color: white; margin-bottom: 0; width: 100%; font-weight: 600 }
+  a { color: #494f9d; margin-right: 10px; font-size: 14px; white-space: nowrap }
+  p { color: #515875 }
+</style>
+<small>AuthPass · Sample account</small>
+<h1>Sign in</h1>
+<p>Click <b>AuthPass</b> in a field, then choose a sample account in the desktop app.</p>
+<form method="post">
+  <label>Username<input autocomplete="username"></label>
+  <label>Password<input type="password" autocomplete="current-password"></label>
+  <button>Sign in</button>
+</form>
+<p id="status">This local page never submits your details.</p>
+<a href="/">Both fields</a><a href="/username">Username only</a><a href="/password">Password only</a>
+<a href="/dynamic">Dynamic sign-in</a>
+<script>
+  const form = document.querySelector('form');
+  if (location.pathname === '/username') {
+    form.lastElementChild.previousElementSibling.remove();
+    form.removeAttribute('method');
+  }
+  if (location.pathname === '/password') form.firstElementChild.remove();
+  if (location.pathname === '/dynamic') {
+    const user = form.querySelector('input');
+    user.removeAttribute('autocomplete');
+    user.name = 'user_login';
+    const status = document.querySelector('#status');
+    let seconds = 0;
+    setInterval(() => {
+      status.textContent = 'Page updated after ' + ++seconds + 's. Nothing was sent.';
+    }, 1000);
+  }
+  let submissions = 0;
+  let inputs = 0;
+  let changes = 0;
+  form.addEventListener('input', () => inputs++);
+  form.addEventListener('change', () => changes++);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    submissions++;
+    document.querySelector('#status').textContent = 'Sample sign-in complete. Nothing was sent.';
+  });
+</script>

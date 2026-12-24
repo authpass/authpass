@@ -1,15 +1,13 @@
 name: authpass
 description: Password Manager with support for kdbx 3.x and 4.x
 publish_to: none
-version: 1.9.13+167
+version: 1.10.0+169
 
 environment:
+  # Keep the app's Dart language version. Flutter 3.50 supplies Dart 3.14
+  # for authpass_totp and matches the pin in _tools/_flutter_version.sh.
   sdk: '>=3.10.0 <4.0.0'
-  # The floor flutter_store_listing 1.3.0 and the win32 6 plugins set, and what
-  # _tools/_flutter_version.sh pins anyway. Declared so that resolving on an
-  # older Flutter names the real cause instead of failing on a transitive
-  # package somewhere.
-  flutter: '>=3.44.0'
+  flutter: '>=3.50.0'
 
 dependencies:
   flutter:
@@ -23,7 +21,8 @@ dependencies:
   # extension needs to open a vault without argon2.
   # 2.6.0 for duplicateUuidsOnOpen + mergeDuplicateUuidEntries, to find and
   # repair the duplicate entries an older version's merge left behind.
-  kdbx: ^2.6.0
+  # 2.8.0 for in-place refresh of clean cached vaults and safe merges.
+  kdbx: ^2.8.0
 #  argon2_ffi: ^1.0.0+2
   argon2_ffi:
     git:
@@ -42,7 +41,6 @@ dependencies:
     path: ../deps/diac/diac_client
 
   synchronized: ^3.0.0
-  base32: ^2.1.1
   file_picker_writable: ^2.3.0
   json_annotation: ^4.9.0
   freezed_annotation: ^3.0.0
@@ -63,15 +61,6 @@ dependencies:
 
   flutter_async_utils: ^1.0.0+1
   flutter_svg: ^2.0.0
-#  matomo_tracker: ^5.0.0-dev.2
-
-  matomo_tracker: ^6.0.0
-#    git:
-#      url: https://github.com/Floating-Dartists/matomo-tracker.git
-#      ref: ff10c2c52d2e7cc2fd4688ab4e87eebb5d3931ae
-#    git:
-#      url: https://github.com/hpoul/matomo-tracker.git
-#      ref: uuid-dep-update
 #  #usage: ^3.4.1
 #  usage:
 #    git:
@@ -122,11 +111,17 @@ dependencies:
   # of failing every read, writes are synced and renamed into place, and the
   # keystore calls moved off the main thread. Also Swift Package Manager
   # support, which takes this plugin off the list flutter warns about.
-  biometric_storage: ^6.0.0-dev.7
+  #
+  # dev.13 creates the key outside StrongBox when StrongBox cannot create it or
+  # cannot use the one it created.
+  biometric_storage: ^6.0.0-dev.13
   uuid: ^4.3.3
   url_launcher: ^6.0.2
   font_awesome_flutter: ^11.0.0
-  otp: ^3.0.0-nullsafety.0
+  authpass_passkey:
+    path: ../authpass_passkey
+  authpass_totp:
+    path: ../authpass_totp
   otpauth_migration: #^0.0.7
     git:
       url: https://github.com/authpass/otpauth_migration.git
@@ -271,6 +266,8 @@ dependencies:
       ref: remove-web
 
 dev_dependencies:
+  # Windows Chrome demo only. The macOS demo uses CryptoKit.
+  cryptography: ^2.7.0
   integration_test:
     sdk: flutter
   flutter_test:

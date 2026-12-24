@@ -135,6 +135,32 @@ android {
             applicationIdSuffix = '.debug'
         }
     }
+    // Keep the installed service component across upgrades. Only the
+    // development probe substitutes its own provider.
+    def defines = (project.findProperty('dart-defines') ?: '').tokenize(',')
+    if (defines.contains('AUTOFILL_ENGINE_PROBE=true'.bytes.encodeBase64().toString())) {
+        def probe = sourceSets.maybeCreate('playstoredevDebug')
+        probe.manifest.srcFile 'src/autofillProbe/AndroidManifest.xml'
+        probe.java.srcDir 'src/autofillProbe/java'
+    } else if (!defines.contains('AUTOFILL_POPUP=false'.bytes.encodeBase64().toString())) {
+        sourceSets.main.java.srcDir 'src/autofillPopup/java'
+        sourceSets.main.res.srcDir 'src/autofillPopup/res'
+        sourceSets.test.java.srcDir 'src/autofillPopup/test'
+        // Overlay the combined variant to preserve flavor and build type manifests.
+        productFlavors.all { flavor ->
+            buildTypes.all { type ->
+                sourceSets.maybeCreate(flavor.name + type.name.capitalize())
+                    .manifest.srcFile 'src/autofillPopup/AndroidManifest.xml'
+            }
+        }
+        // The cold provider must have a label before there is a Dart isolate.
+        buildFeatures.resValues = true
+        def strings = new groovy.json.JsonSlurper().parse(file('../../lib/l10n/app_en.arb'))
+        defaultConfig.resValue 'string', 'autofill_unlock', strings.autofillUnlock
+        defaultConfig.resValue 'string', 'passkey_refused', strings.passkeyRefused
+        defaultConfig.resValue 'string', 'passkey_failed', strings.passkeyFailed
+        defaultConfig.resValue 'string', 'passkey_screen_lock', strings.passkeyScreenLock
+    }
     lint {
         checkReleaseBuilds false
         disable 'InvalidPackage'
@@ -156,9 +182,13 @@ flutter {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // Android's own copy throws in local unit tests.
+    testImplementation 'org.json:json:20250517'
 
     implementation "androidx.appcompat:appcompat:1.6.1"
     implementation "androidx.fragment:fragment-ktx:1.6.2"
+    // Only the core library. Its Play services companion is for callers.
+    implementation "androidx.credentials:credentials:1.6.0"
 
     // logging
     implementation "org.slf4j:slf4j-api:2.0.7"

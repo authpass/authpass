@@ -98,8 +98,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -107,9 +106,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -138,6 +135,450 @@ abstract class AppLocalizations {
     Locale('zh'),
     Locale('zh', 'TW'),
   ];
+
+  /// Chrome autofill setup in AuthPass preferences for setup title
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome setup'**
+  String get chromeSetupTitle;
+
+  /// Chrome autofill setup in AuthPass preferences for register
+  ///
+  /// In en, this message translates to:
+  /// **'Register helper'**
+  String get chromeRegister;
+
+  /// Chrome autofill setup in AuthPass preferences for remove
+  ///
+  /// In en, this message translates to:
+  /// **'Remove registration'**
+  String get chromeRemove;
+
+  /// Chrome autofill setup in AuthPass preferences for installed
+  ///
+  /// In en, this message translates to:
+  /// **'Helper registered. Open the AuthPass extension in Chrome.'**
+  String get chromeInstalled;
+
+  /// Chrome autofill setup in AuthPass preferences for removed
+  ///
+  /// In en, this message translates to:
+  /// **'Helper registration removed.'**
+  String get chromeRemoved;
+
+  /// Chrome autofill setup in AuthPass preferences for ask windows
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for Windows Hello before filling in Chrome'**
+  String get chromeAskWindows;
+
+  /// Chrome autofill setup in AuthPass preferences for ask mac
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for Touch ID or Apple Watch before filling in Chrome'**
+  String get chromeAskMac;
+
+  /// Chrome autofill setup in AuthPass preferences for between checks
+  ///
+  /// In en, this message translates to:
+  /// **'Between checks, another program controlling this profile could request a fill.'**
+  String get chromeBetweenChecks;
+
+  /// Chrome autofill setup in AuthPass preferences for failed
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed or was cancelled.'**
+  String get chromeFailed;
+
+  /// Chrome autofill setup in AuthPass preferences for reopen
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen and save your paired databases in AuthPass before unlocking Chrome access.'**
+  String get chromeReopen;
+
+  /// Chrome autofill setup in AuthPass preferences for pairing unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing unavailable'**
+  String get chromePairingUnavailable;
+
+  /// Chrome autofill setup in AuthPass preferences for reset windows
+  ///
+  /// In en, this message translates to:
+  /// **'Check Windows Hello and your saved pairing. Reset the pairing to connect again.'**
+  String get chromeResetWindows;
+
+  /// Chrome autofill setup in AuthPass preferences for reset mac
+  ///
+  /// In en, this message translates to:
+  /// **'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.'**
+  String get chromeResetMac;
+
+  /// Chrome autofill setup in AuthPass preferences for reset
+  ///
+  /// In en, this message translates to:
+  /// **'Reset pairing'**
+  String get chromeReset;
+
+  /// Chrome autofill setup in AuthPass preferences for disconnecting
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnecting Chrome…'**
+  String get chromeDisconnecting;
+
+  /// Chrome autofill setup in AuthPass preferences for connect
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a Chrome profile'**
+  String get chromeConnect;
+
+  /// Chrome autofill setup in AuthPass preferences for choose
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.'**
+  String get chromeChoose;
+
+  /// Chrome autofill setup in AuthPass preferences for hello unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello is unavailable. Set it up and restart AuthPass to pair.'**
+  String get chromeHelloUnavailable;
+
+  /// Chrome autofill setup in AuthPass preferences for touch unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Set up Touch ID or Apple Watch and restart AuthPass to pair.'**
+  String get chromeTouchUnavailable;
+
+  /// Chrome autofill setup in AuthPass preferences for open first
+  ///
+  /// In en, this message translates to:
+  /// **'Open a database in AuthPass first.'**
+  String get chromeOpenFirst;
+
+  /// Chrome autofill setup in AuthPass preferences for pair
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Chrome'**
+  String get chromePair;
+
+  /// Chrome autofill setup in AuthPass preferences for paired
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome paired'**
+  String get chromePaired;
+
+  /// Chrome autofill setup in AuthPass preferences for field
+  ///
+  /// In en, this message translates to:
+  /// **'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.'**
+  String get chromeField;
+
+  /// Chrome autofill setup in AuthPass preferences for change scope
+  ///
+  /// In en, this message translates to:
+  /// **'To change access, disconnect and pair again.'**
+  String get chromeChangeScope;
+
+  /// Chrome autofill setup in AuthPass preferences for waiting for storage
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Chrome to save the pairing'**
+  String get chromeWaitingForStorage;
+
+  /// Chrome autofill setup in AuthPass preferences for storage hint
+  ///
+  /// In en, this message translates to:
+  /// **'If Chrome cannot save, cancel and try again.'**
+  String get chromeStorageHint;
+
+  /// Chrome autofill setup in AuthPass preferences for confirm pairing
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm pairing in AuthPass'**
+  String get chromeConfirmPairing;
+
+  /// Chrome autofill setup in AuthPass preferences for compare
+  ///
+  /// In en, this message translates to:
+  /// **'Do the codes match?'**
+  String get chromeCompare;
+
+  /// Chrome autofill setup in AuthPass preferences for select databases
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the databases this profile may use.'**
+  String get chromeSelectDatabases;
+
+  /// Chrome autofill setup in AuthPass preferences for codes match
+  ///
+  /// In en, this message translates to:
+  /// **'Codes match · Pair'**
+  String get chromeCodesMatch;
+
+  /// Chrome autofill setup in AuthPass preferences for waiting
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Chrome'**
+  String get chromeWaiting;
+
+  /// Chrome autofill setup in AuthPass preferences for compare hint
+  ///
+  /// In en, this message translates to:
+  /// **'Click Compare codes in Chrome within 90 seconds.'**
+  String get chromeCompareHint;
+
+  /// Chrome autofill setup in AuthPass preferences for locked
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome access locked'**
+  String get chromeLocked;
+
+  /// Chrome autofill setup in AuthPass preferences for opening
+  ///
+  /// In en, this message translates to:
+  /// **'Opening databases…'**
+  String get chromeOpening;
+
+  /// Chrome autofill setup in AuthPass preferences for unlock
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get chromeUnlock;
+
+  /// Chrome account chooser after a site requests a login for lock
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Chrome access'**
+  String get chromeLock;
+
+  /// Chrome account chooser after a site requests a login for disconnect
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect Chrome'**
+  String get chromeDisconnect;
+
+  /// Chrome account chooser after a site requests a login for finishing
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for AuthPass to finish…'**
+  String get chromeFinishing;
+
+  /// Chrome account chooser after a site requests a login for no logins
+  ///
+  /// In en, this message translates to:
+  /// **'No matching logins in the selected databases.'**
+  String get chromeNoLogins;
+
+  /// Chrome account chooser after a site requests a login for once
+  ///
+  /// In en, this message translates to:
+  /// **'Fill once'**
+  String get chromeOnce;
+
+  /// Device verification for a Chrome fill for every
+  ///
+  /// In en, this message translates to:
+  /// **'Before every fill'**
+  String get chromeEvery;
+
+  /// Device verification for a Chrome fill for recent
+  ///
+  /// In en, this message translates to:
+  /// **'After 15 minutes'**
+  String get chromeRecent;
+
+  /// Device verification for a Chrome fill for never
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get chromeNever;
+
+  /// Device verification for a Chrome fill for never warning
+  ///
+  /// In en, this message translates to:
+  /// **'Any program running as you could then read passwords from the databases this browser may fill from.'**
+  String get chromeNeverWarning;
+
+  /// Device verification for a Chrome fill for unlock reason
+  ///
+  /// In en, this message translates to:
+  /// **'unlock access to the paired databases for Chrome'**
+  String get chromeUnlockReason;
+
+  /// Device verification for a Chrome fill for database
+  ///
+  /// In en, this message translates to:
+  /// **'Database'**
+  String get chromeDatabase;
+
+  /// Chrome autofill setup in AuthPass preferences for allowed
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed databases · {names}'**
+  String chromeAllowed(String names);
+
+  /// Chrome autofill setup in AuthPass preferences for paired names
+  ///
+  /// In en, this message translates to:
+  /// **'Paired with Chrome · {names}'**
+  String chromePairedNames(String names);
+
+  /// Chrome autofill setup in AuthPass preferences for unlock for
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock to choose a login for {origin}'**
+  String chromeUnlockFor(String origin);
+
+  /// Chrome autofill setup in AuthPass preferences for recent hint
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.'**
+  String get chromeRecentHint;
+
+  /// Chrome account chooser after a site requests a login for fill both
+  ///
+  /// In en, this message translates to:
+  /// **'Fill username and password in Chrome?'**
+  String get chromeFillBoth;
+
+  /// Chrome account chooser after a site requests a login for fill user
+  ///
+  /// In en, this message translates to:
+  /// **'Fill username in Chrome?'**
+  String get chromeFillUser;
+
+  /// Chrome account chooser after a site requests a login for fill password
+  ///
+  /// In en, this message translates to:
+  /// **'Fill password in Chrome?'**
+  String get chromeFillPassword;
+
+  /// Chrome account chooser after a site requests a login for other logins
+  ///
+  /// In en, this message translates to:
+  /// **'Other logins on {domain}'**
+  String chromeOtherLogins(String domain);
+
+  /// Chrome account chooser after a site requests a login for confirm related
+  ///
+  /// In en, this message translates to:
+  /// **'Use {username} saved for {site} here?'**
+  String chromeConfirmRelated(String username, String site);
+
+  /// Device verification for a Chrome fill for pair reason
+  ///
+  /// In en, this message translates to:
+  /// **'pair Chrome with {names}. Ask before filling: {frequency}.'**
+  String chromePairReason(String names, String frequency);
+
+  /// Device verification for a Chrome fill for turn off reason
+  ///
+  /// In en, this message translates to:
+  /// **'turn off authentication for Chrome fills. {warning}'**
+  String chromeTurnOffReason(String warning);
+
+  /// Device verification for a Chrome fill for reduce reason
+  ///
+  /// In en, this message translates to:
+  /// **'reduce authentication for Chrome to “{frequency}”'**
+  String chromeReduceReason(String frequency);
+
+  /// Device verification for a Chrome fill for fill reason
+  ///
+  /// In en, this message translates to:
+  /// **'fill a login on {origin}'**
+  String chromeFillReason(String origin);
+
+  /// Paired database label with a short local identifier for closed
+  ///
+  /// In en, this message translates to:
+  /// **'Closed database · {id}'**
+  String chromeClosed(String id);
+
+  /// Session-only opt-in for the paired Chrome profile
+  ///
+  /// In en, this message translates to:
+  /// **'Allow other HTTPS sites until AuthPass quits'**
+  String get chromeOtherSites;
+
+  /// Explains on-demand access on other sites in the private beta
+  ///
+  /// In en, this message translates to:
+  /// **'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.'**
+  String get chromeOtherSitesInfo;
+
+  /// Error when updating the local Chrome native host
+  ///
+  /// In en, this message translates to:
+  /// **'Could not register the helper. Check the installation and remove any previous registration from its original app.'**
+  String get chromeRegistrationFailed;
+
+  /// Windows Chrome helper registration repair dialog title and confirmation button
+  ///
+  /// In en, this message translates to:
+  /// **'Repair registration'**
+  String get chromeRepair;
+
+  /// Ask before replacing a missing Windows native messaging helper after moving AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?'**
+  String get chromeRepairDetails;
+
+  /// Windows native host registration instructions
+  ///
+  /// In en, this message translates to:
+  /// **'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.'**
+  String get chromeWindowsHelper;
+
+  /// macOS native host folder picker instructions
+  ///
+  /// In en, this message translates to:
+  /// **'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.'**
+  String get chromeMacHelper;
+
+  /// Desktop preference that opens Chrome autofill settings
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome autofill'**
+  String get chromeAutofill;
+
+  /// Explanation under the Chrome autofill preference
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Chrome and choose which open databases it can use.'**
+  String get chromeManage;
+
+  /// Displayed when the local Chrome bridge cannot start or stops
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.'**
+  String get chromeUnavailable;
+
+  /// Switch back from Chrome settings to the open AuthPass workspace
+  ///
+  /// In en, this message translates to:
+  /// **'Back to AuthPass'**
+  String get chromeBack;
+
+  /// Preference for sending app statistics to AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Share usage statistics'**
+  String get shareUsageStatistics;
+
+  /// Describes which data the optional app analytics include and exclude
+  ///
+  /// In en, this message translates to:
+  /// **'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.'**
+  String get shareUsageStatisticsDetails;
+
+  /// The analytics switch could not be saved to local storage
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your choice. Statistics are off for this session. Please try again.'**
+  String get usagePreferenceSaveFailed;
 
   /// No description provided for @fieldUserName.
   ///
@@ -313,6 +754,18 @@ abstract class AppLocalizations {
   /// **'Quick unlocking files …'**
   String get quickUnlockingFiles;
 
+  /// The vault opened, but the user cancelled saving its credentials. An earlier Quick Unlock enrollment may still work.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Unlock setup was cancelled.'**
+  String get quickUnlockSetupCanceled;
+
+  /// The vault was opened or saved, but the device's biometric key store failed to save its credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your password for Quick Unlock. You will need to enter it next time.'**
+  String get quickUnlockSetupFailed;
+
   /// Progress shown while files are loaded during quick unlock.
   ///
   /// In en, this message translates to:
@@ -409,6 +862,72 @@ abstract class AppLocalizations {
   /// **'Lock all open files'**
   String get lockAllFiles;
 
+  /// Android preference for the idle time before locking open vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock AuthPass after inactivity'**
+  String get idleLockTitle;
+
+  /// Explains the Android inactivity timer and screen-off rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Time away from AuthPass counts. Turning off the screen always locks your vaults.'**
+  String get idleLockHelp;
+
+  /// Android preference limiting autofill after switching apps or filling once.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse unlocked vaults for autofill'**
+  String get reuseTitle;
+
+  /// Explains the fixed autofill window and its interaction with app locking.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.'**
+  String get reuseHelp;
+
+  /// Lock as soon as the Android app goes into the background.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately on leaving AuthPass'**
+  String get lockImmediately;
+
+  /// Disable automatic locking for inactivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get lockNever;
+
+  /// Disable reuse of an unlocked session across Android autofill requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask every time'**
+  String get reuseDisabled;
+
+  /// Short Android autofill reuse duration.
+  ///
+  /// In en, this message translates to:
+  /// **'30 seconds'**
+  String get timeoutHalfMinute;
+
+  /// Android auto-lock and autofill reuse time in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String timeoutMinutes(int count);
+
+  /// Android could not update a vault timeout preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change the lock settings.'**
+  String get timeoutUpdateFailed;
+
+  /// After Android auto-lock, confirm each open vault before resuming an edit or save.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are still open. Unlock each vault to continue.'**
+  String get unlockDrafts;
+
   /// No description provided for @preferenceAllowScreenshots.
   ///
   /// In en, this message translates to:
@@ -421,10 +940,88 @@ abstract class AppLocalizations {
   /// **'Enable autofill'**
   String get preferenceEnableAutoFill;
 
+  /// Android switch to choose AuthPass as the system autofill provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Use AuthPass for Android autofill'**
+  String get androidAutofillTitle;
+
+  /// Setup instructions while AuthPass is not the selected Android provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose AuthPass in Android settings. Chrome also needs its own setting.'**
+  String get androidAutofillOff;
+
+  /// Android has confirmed AuthPass as the current provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Android is using AuthPass. Tap a login field to get started.'**
+  String get androidAutofillOn;
+
+  /// Retry action after Android cannot report the selected provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t check Android autofill. Tap to try again.'**
+  String get androidAutofillUnknown;
+
+  /// Browser reports that third-party autofill is enabled, independent of the Android provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Set to use Android’s autofill service'**
+  String get androidAutofillBrowserOn;
+
+  /// Hint when no installed Chrome version reports an autofill preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome hasn’t reported its setting. If you use Chrome, select “Autofill using another service” in Chrome settings and restart Chrome. Tap to check again.'**
+  String get androidAutofillBrowserUnknown;
+
+  /// An Android or browser settings shortcut failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open settings. Open them manually to change autofill.'**
+  String get androidAutofillSettingsFailed;
+
+  /// Opt in to account previews in Android’s autofill dropdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Show matching accounts'**
+  String get androidAutofillPreviews;
+
+  /// Android could not change the account preview preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change account previews.'**
+  String get androidAutofillPreviewsFailed;
+
+  /// Explains what Android can display while an unlocked vault is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.'**
+  String get androidAutofillPreviewsHelp;
+
+  /// Per-database Android autofill switch. Applies to suggestions and manual search.
+  ///
+  /// In en, this message translates to:
+  /// **'Include this database in Android autofill suggestions and Search AuthPass.'**
+  String get androidAutofillVault;
+
+  /// An Android autofill picker tried to open a database the user excluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill is off for this database. Open it in AuthPass to change that setting.'**
+  String get autofillExcludedVault;
+
+  /// Opens Android autofill preferences from the password list banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up autofill'**
+  String get androidAutofillSetup;
+
   /// This text will shown as a banner on top of password list
   ///
   /// In en, this message translates to:
-  /// **'You can you can fill field of other application by enabling autofill!'**
+  /// **'Fill logins in other apps with AuthPass.'**
   String get enableAutofillSuggestionBanner;
 
   /// Button that is displayed in autofill suggestion warnings to dismiss the warning
@@ -759,6 +1356,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select password entry for autofill.'**
   String get autofillPrompt;
+
+  /// Android autofill action that opens AuthPass when no unlocked vault session is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock AuthPass'**
+  String get autofillUnlock;
+
+  /// Android autofill menu action and title of the private search window for open vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Search AuthPass'**
+  String get autofillSearch;
+
+  /// Placeholder for searching unlocked vaults during Android autofill.
+  ///
+  /// In en, this message translates to:
+  /// **'Title or username'**
+  String get autofillSearchHint;
+
+  /// No eligible entries match the Android autofill search.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching logins'**
+  String get autofillSearchEmpty;
+
+  /// Android autofill search has more results than can be displayed or some cannot be distinguished safely.
+  ///
+  /// In en, this message translates to:
+  /// **'Refine your search to narrow the results.'**
+  String get autofillSearchRefine;
+
+  /// Android autofill confirmation after selecting a credential whose destination could not be verified.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this login?'**
+  String get autofillConfirmTitle;
+
+  /// Security warning for an unverified app, ambiguous web origin or mismatch with the saved login.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t verify this match. Only share your username and password if you trust this app.'**
+  String get autofillWarning;
+
+  /// Android autofill confirmation when the requesting form has only a password field.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t verify this match. Only share your password if you trust this app.'**
+  String get autofillPasswordOnlyWarning;
+
+  /// Heading above the Android package that will receive the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting app'**
+  String get autofillRequester;
+
+  /// Heading above one or more claimed web origins. The app’s claim may be false.
+  ///
+  /// In en, this message translates to:
+  /// **'Website reported by the app'**
+  String get autofillClaim;
+
+  /// Heading above the websites or Android packages saved in the selected entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved for'**
+  String get autofillDestination;
+
+  /// Replaces missing or invalid app, website or saved destination details in the Android autofill warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown or unavailable'**
+  String get autofillUnknown;
+
+  /// Confirm sending the selected login to the requesting Android app for this request only.
+  ///
+  /// In en, this message translates to:
+  /// **'Share once'**
+  String get autofillConfirmOnce;
+
+  /// Unchecked option in Android autofill to add the requesting app to this login’s saved destinations.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember this app for this login'**
+  String get autofillRememberApp;
+
+  /// Explanation under the Android checkbox for saving an app link. Future fills still need confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'The link syncs with your vault. You’ll still confirm each fill.'**
+  String get autofillRememberHint;
+
+  /// Button to fill once and save the app link for future suggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Share and remember'**
+  String get autofillShareAndRemember;
+
+  /// Android notification when a requested app link could not be saved or the storage provider did not confirm the write.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t confirm the app link was saved. Check your vault.'**
+  String get autofillRememberFailed;
+
+  /// Title for signing in with passkeys stored in AuthPass, in Android settings and on the unlock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get passkeys;
+
+  /// Shown after unlocking a database for an Android passkey sign-in if it has no matching passkey. A button to open another file follows.
+  ///
+  /// In en, this message translates to:
+  /// **'No passkey for {site} in the open databases.'**
+  String passkeyNotFound(String site);
+
+  /// Android message when a passkey sign-in is refused because the requesting app is an unknown browser or is not listed by the website.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t verify that this app may use the passkey.'**
+  String get passkeyRefused;
+
+  /// Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t sign in with this passkey. Try again.'**
+  String get passkeyFailed;
+
+  /// Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a screen lock on this device to use this passkey.'**
+  String get passkeyScreenLock;
+
+  /// Status in Android autofill settings when AuthPass is turned on as a passkey provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.'**
+  String get androidPasskeysOn;
+
+  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your databases.'**
+  String get androidPasskeysOff;
 
   /// Snackbar text when copying text to clipboard.
   ///
@@ -1147,6 +1888,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discard Changes'**
   String get unsavedChangesDiscardActionLabel;
+
+  /// Shown when saving an entry would overwrite a field that changed during editing. The draft stays open.
+  ///
+  /// In en, this message translates to:
+  /// **'A field you edited changed elsewhere. Nothing was saved. Copy any edits you want to keep, then discard your changes and reopen the entry.'**
+  String get entryFieldConflict;
+
+  /// Warning in an open editor when a database reload removed the entry or its parent group. The user can still copy their draft.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry was deleted elsewhere. Your edits can’t be saved here. Copy anything you want to keep before closing.'**
+  String get entryDeletedElsewhere;
 
   /// menu action: delete an item permanently from the file (only shown for entries/groups already in the recycle bin.
   ///
@@ -1984,6 +2737,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter the new name for the field'**
   String get entryRenameFieldPromptLabel;
+
+  /// Shown when renaming would overwrite an existing field or an unsaved edit.
+  ///
+  /// In en, this message translates to:
+  /// **'That field name is already in use. Choose another name.'**
+  String get entryFieldNameInUse;
+
+  /// Shown when a regular entry field is renamed to a name used for TOTP data.
+  ///
+  /// In en, this message translates to:
+  /// **'That name is reserved for one-time passwords. Choose another name.'**
+  String get entryFieldNameReserved;
 
   ///
   ///

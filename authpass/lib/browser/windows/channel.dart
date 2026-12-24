@@ -1,0 +1,225 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter/services.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+import 'security.dart';
+
+class WindowsChannel extends MethodChannel {
+  WindowsChannel(this.store, {required this.simulated})
+    : super('authpass/chrome-demo/windows'); // NON-NLS
+
+  final PairingStore store;
+  final bool simulated;
+  int _token = 0;
+  bool _failDelete = false;
+
+  final _clock = Stopwatch()..start();
+  int _offset = 0;
+  String? _next;
+  Completer<bool>? _held;
+  String? _app;
+  SimplePublicKey? _signing;
+  SecretKeyData? _replies;
+  int _generation = 0;
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [dynamic arguments]) async {
+    return await _call(method, arguments as Object?) as T?;
+  }
+
+  @NonNls
+  Future<Object?> _call(String method, Object? args) async {
+    switch (method) {
+      case 'smoke':
+        return simulated;
+      case 'registerHost':
+        return switch (registerHost(0)) {
+          1 => 'installed',
+          2 => 'stale',
+          _ => 'failed',
+        };
+      case 'repairHost':
+        return registerHost(2) == 1 ? 'installed' : 'failed';
+      case 'removeHost':
+        return registerHost(1) == 1 ? 'removed' : 'failed';
+      case 'configured':
+        return simulated || await hello(0) == 1;
+      case 'restore':
+        return _restore();
+      case 'forget':
+        _generation++;
+        _app = null;
+        _signing = null;
+        _replies?.destroy();
+        _replies = null;
+        final removed = store.clear(failDelete: _failDelete);
+        _failDelete = false;
+        return removed;
+      case 'elapsed':
+        return simulated ? _clock.elapsedMilliseconds + _offset : elapsed();
+      case 'simulate':
+        if (!simulated) {
+          throw const FormatException();
+        }
+        if (args == 'expire') {
+          _offset += const Duration(minutes: 16).inMilliseconds;
+        } else if (args == 'fail-delete') {
+          _failDelete = true;
+        } else if (args == 'session-lock') {
+          notifyLock();
+        } else if (args == 'deny' || args == 'hold') {
+          _next = args as String;
+        } else {
+          throw const FormatException();
+        }
+        return null;
+      case 'authenticate':
+        if (!simulated) {
+          activate();
+          return await hello(++_token, args! as String) == 1;
+        }
+        final next = _next;
+        _next = null;
+        stdout.writeln('presence');
+        if (next == 'hold') {
+          _held = Completer<bool>();
+          return _held!.future;
+        }
+        return next != 'deny';
+      case 'cancelAuthentication':
+        if (!simulated) {
+          cancelHello(_token);
+        }
+        _held?.complete(false);
+        _held = null;
+        return null;
+      case 'activate':
+        if (!simulated) {
+          activate();
+        }
+        return null;
+      case 'dismiss':
+        return null;
+    }
+
+    final data = (args! as Map).cast<String, String>();
+    if (method == 'offer') {
+      return _offer(data);
+    }
+    if (_app == null || data['app'] != _app) {
+      throw const FormatException();
+    }
+    switch (method) {
+      case 'remember':
+      case 'update':
+        final saved = store.write(
+          jsonEncode({
+            'grant': data,
+            'signing': base64Encode(_signing!.bytes),
+            'replies': base64Encode(_replies!.bytes),
+            'simulated': simulated,
+          }),
+        );
+        if (!saved) {
+          store.clear(failDelete: false);
+        }
+        return saved;
+      case 'verify':
+        final signature = base64Decode(data['signature']!);
+        return signature.length == 64 &&
+            await Ed25519().verify(
+              utf8.encode(data['body']!),
+              signature: Signature(signature, publicKey: _signing!),
+            );
+      case 'seal':
+        final box = await AesGcm.with256bits().encrypt(
+          utf8.encode(data['reply']!),
+          secretKey: _replies!,
+          aad: utf8.encode(data['body']!),
+        );
+        return base64Encode(box.concatenation());
+      default:
+        throw const FormatException();
+    }
+  }
+
+  @NonNls
+  Map<String, String> _restore() {
+    final record = store.read();
+    if (record == null) {
+      return {};
+    }
+    final data = jsonDecode(record) as Map<String, dynamic>;
+    final grant = (data['grant'] as Map<String, dynamic>)
+        .cast<String, String>();
+    final signing = base64Decode(data['signing'] as String);
+    final replies = base64Decode(data['replies'] as String);
+    if (_app != null ||
+        data['simulated'] != simulated ||
+        signing.length != 32 ||
+        replies.length != 32 ||
+        base64Decode(grant['app']!).length != 32 ||
+        grant['configured'] != 'true') {
+      throw const FormatException();
+    }
+    _app = grant['app'];
+    _signing = SimplePublicKey(signing, type: KeyPairType.ed25519);
+    _replies = SecretKeyData(replies);
+    return grant;
+  }
+
+  @NonNls
+  Future<Map<String, String>> _offer(Map<String, String> data) async {
+    final generation = _generation;
+    final signing = base64Decode(data['signing']!);
+    final box = base64Decode(data['box']!);
+    if (_app != null || signing.length != 32 || box.length != 32) {
+      throw const FormatException();
+    }
+    final exchange = X25519();
+    final pair = await exchange.newKeyPair();
+    final app = base64Encode((await pair.extractPublicKey()).bytes);
+    final shared = await exchange.sharedSecretKey(
+      keyPair: pair,
+      remotePublicKey: SimplePublicKey(box, type: KeyPairType.x25519),
+    );
+    if ((await shared.extractBytes()).every((b) => b == 0)) {
+      throw const FormatException();
+    }
+    final salt = utf8.encode(
+      [
+        'AuthPass demo 1',
+        data['run'],
+        app,
+        data['signing'],
+        data['box'],
+      ].join('\n'),
+    );
+    Future<SecretKey> derive(String label) =>
+        Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+          secretKey: shared,
+          nonce: salt,
+          info: utf8.encode(label),
+        );
+    final replies = await (await derive('replies')).extract();
+    final comparison = await (await derive(
+      'compare',
+    )).extractBytes();
+    if (generation != _generation || _app != null) {
+      throw const FormatException();
+    }
+    _app = app;
+    _signing = SimplePublicKey(signing, type: KeyPairType.ed25519);
+    _replies = replies;
+    final code = comparison
+        .take(4)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join()
+        .toUpperCase();
+    return {'app': app, 'code': code};
+  }
+}

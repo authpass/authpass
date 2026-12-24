@@ -5,6 +5,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
 import 'dart:async' as _i13;
+import 'dart:typed_data' as _i14;
+import 'dart:ui' as _i15;
 
 import 'package:authpass/autofill/autofill_identities.dart' as _i8;
 import 'package:authpass/autofill/autofill_mirror.dart' as _i7;
@@ -14,12 +16,12 @@ import 'package:authpass/bloc/kdbx/file_content.dart' as _i12;
 import 'package:authpass/bloc/kdbx/file_source.dart' as _i11;
 import 'package:authpass/bloc/kdbx_bloc.dart' as _i6;
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart'
-    as _i17;
+    as _i19;
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart' as _i5;
-import 'package:authpass/cloud_storage/cloud_storage_provider.dart' as _i16;
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart' as _i18;
 import 'package:authpass/env/_base.dart' as _i2;
-import 'package:authpass/l10n-generated/app_localizations.dart' as _i14;
-import 'package:flutter_async_utils/flutter_async_utils.dart' as _i15;
+import 'package:authpass/l10n-generated/app_localizations.dart' as _i16;
+import 'package:flutter_async_utils/flutter_async_utils.dart' as _i17;
 import 'package:kdbx/kdbx.dart' as _i9;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:rxdart/rxdart.dart' as _i10;
@@ -253,6 +255,14 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i10.ValueStream<_i6.OpenedKdbxFiles>);
 
   @override
+  bool get preserveOnLock =>
+      (super.noSuchMethod(
+            Invocation.getter(#preserveOnLock),
+            returnValue: false,
+          )
+          as bool);
+
+  @override
   _i13.Stream<void> get duplicateUuidsPendingChanged =>
       (super.noSuchMethod(
             Invocation.getter(#duplicateUuidsPendingChanged),
@@ -261,8 +271,27 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i13.Stream<void>);
 
   @override
+  int get newEntryCount =>
+      (super.noSuchMethod(Invocation.getter(#newEntryCount), returnValue: 0)
+          as int);
+
+  @override
   set delegate(_i6.KdbxBlocDelegate? value) => super.noSuchMethod(
     Invocation.setter(#delegate, value),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  bool holdsAutofillKeyFor(_i14.Uint8List? bytes) =>
+      (super.noSuchMethod(
+            Invocation.method(#holdsAutofillKeyFor, [bytes]),
+            returnValue: false,
+          )
+          as bool);
+
+  @override
+  void cancelPendingUnlocks() => super.noSuchMethod(
+    Invocation.method(#cancelPendingUnlocks, []),
     returnValueForMissingStub: null,
   );
 
@@ -289,6 +318,48 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i13.Future<_i6.KdbxOpenedFile>);
 
   @override
+  _i13.Future<void> retryAutofillRemovals() =>
+      (super.noSuchMethod(
+            Invocation.method(#retryAutofillRemovals, []),
+            returnValue: _i13.Future<void>.value(),
+            returnValueForMissingStub: _i13.Future<void>.value(),
+          )
+          as _i13.Future<void>);
+
+  @override
+  bool verifyForResume(
+    _i9.KdbxFile? file,
+    String? password,
+    _i14.Uint8List? keyFile,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#verifyForResume, [file, password, keyFile]),
+            returnValue: false,
+          )
+          as bool);
+
+  @override
+  _i13.Stream<_i6.OpenFileResult> openFileWithPassword(
+    _i11.FileSource? file, {
+    required String? password,
+    _i14.Uint8List? keyFile,
+    bool? addToQuickUnlock = false,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #openFileWithPassword,
+              [file],
+              {
+                #password: password,
+                #keyFile: keyFile,
+                #addToQuickUnlock: addToQuickUnlock,
+              },
+            ),
+            returnValue: _i13.Stream<_i6.OpenFileResult>.empty(),
+          )
+          as _i13.Stream<_i6.OpenFileResult>);
+
+  @override
   _i13.Stream<_i6.OpenFileResult> openFile(
     _i11.FileSource? file,
     _i9.Credentials? credentials, {
@@ -303,6 +374,27 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
             returnValue: _i13.Stream<_i6.OpenFileResult>.empty(),
           )
           as _i13.Stream<_i6.OpenFileResult>);
+
+  @override
+  _i15.VoidCallback holdBackgroundRefresh(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(
+            Invocation.method(#holdBackgroundRefresh, [file]),
+            returnValue: () {},
+          )
+          as _i15.VoidCallback);
+
+  @override
+  Object? backgroundRevision(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(Invocation.method(#backgroundRevision, [file]))
+          as Object?);
+
+  @override
+  Set<_i9.KdbxUuid> duplicateUuidsForRepair(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(
+            Invocation.method(#duplicateUuidsForRepair, [file]),
+            returnValue: <_i9.KdbxUuid>{},
+          )
+          as Set<_i9.KdbxUuid>);
 
   @override
   void returnPendingDuplicateUuidReport(_i11.FileSource? file) =>
@@ -350,8 +442,8 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
 
   @override
   _i13.Future<int> reopenQuickUnlock(
-    _i14.AppLocalizations? loc, [
-    _i15.TaskProgress? progress,
+    _i16.AppLocalizations? loc, [
+    _i17.TaskProgress? progress,
   ]) =>
       (super.noSuchMethod(
             Invocation.method(#reopenQuickUnlock, [loc, progress]),
@@ -384,7 +476,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
     required String? password,
     required String? databaseName,
     bool? openAfterCreate = false,
-    _i16.CloudStorageSaveTarget? target,
+    _i18.CloudStorageSaveTarget? target,
   }) =>
       (super.noSuchMethod(
             Invocation.method(#createFile, [], {
@@ -417,6 +509,36 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
             ),
           )
           as _i9.KdbxEntry);
+
+  @override
+  bool discardUntouchedNewEntry(_i9.KdbxEntry? entry) =>
+      (super.noSuchMethod(
+            Invocation.method(#discardUntouchedNewEntry, [entry]),
+            returnValue: false,
+          )
+          as bool);
+
+  @override
+  void forgetNewEntry(_i9.KdbxEntry? entry) => super.noSuchMethod(
+    Invocation.method(#forgetNewEntry, [entry]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  bool canAddAutofillLink(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(
+            Invocation.method(#canAddAutofillLink, [file]),
+            returnValue: false,
+          )
+          as bool);
+
+  @override
+  _i13.Future<bool> addAutofillLink(_i9.KdbxEntry? entry, String? link) =>
+      (super.noSuchMethod(
+            Invocation.method(#addAutofillLink, [entry, link]),
+            returnValue: _i13.Future<bool>.value(false),
+          )
+          as _i13.Future<bool>);
 
   @override
   _i13.Future<_i12.FileContent> saveFile(
@@ -489,8 +611,8 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   @override
   _i13.Future<_i6.KdbxOpenedFile> saveAsNewFile(
     _i6.KdbxOpenedFile? oldFile,
-    _i16.CloudStorageSelectorSaveResult? createFileInfo,
-    _i16.CloudStorageProvider? cs,
+    _i18.CloudStorageSelectorSaveResult? createFileInfo,
+    _i18.CloudStorageProvider? cs,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#saveAsNewFile, [oldFile, createFileInfo, cs]),
@@ -555,9 +677,9 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i13.Future<_i6.AttachmentProvider>);
 
   @override
-  _i17.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
+  _i19.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
       (super.noSuchMethod(Invocation.method(#attachmentInfo, [binary]))
-          as _i17.AuthPassExternalAttachment?);
+          as _i19.AuthPassExternalAttachment?);
 
   @override
   bool attachmentIsFromCloud(_i9.KdbxBinary? binary) =>

@@ -1,0 +1,138 @@
+# AuthPass browser autofill
+
+The product lives in `browser_extensions/autofill/` alongside the desktop
+app in this repository. [src](src) contains the UI, artwork and JavaScript.
+It currently uses Chrome APIs. [chrome](chrome) owns the manifest, packaging,
+tests and [store materials](chrome/store/README.md). Add sibling browser
+directories when another target exists. Put a different extension alongside
+`autofill/`. The [desktop integration](../../authpass/lib/browser)
+ships in both Mac exports and in the Windows installer and portable ZIP.
+Connecting a Chrome profile remains optional. See the
+[desktop releases and test kits](../../authpass/_tools/chrome_fill/README.md).
+
+## Build a Chrome upload
+
+Run from the repository root on macOS or Linux with Node 22+, Info-ZIP
+`zip` and `unzip`. Set `out` to an existing absolute scratch directory.
+Use a fresh destination for each release. No Flutter SDK or signing key
+is needed for the browser package.
+
+```sh
+node browser_extensions/autofill/chrome/extension_test.mjs "$out"
+node browser_extensions/autofill/chrome/package.mjs "$out/release"
+node browser_extensions/autofill/chrome/check_store.mjs "$chrome" "$out"
+```
+
+The last check needs the Chrome executable in `chrome`. It verifies the
+interactive build's ID in Chrome and loads the extracted upload ZIP in
+a temporary profile with no native registration. It checks the missing-app
+flow at three widths. For local autofill, follow
+the [signed sample setup](../../authpass/_tools/chrome_fill/README.md#install-the-demo).
+Use the desktop kit's unpacked directory. The store ZIP omits the
+manifest key because Google supplies the identity when signing the package.
+Extracting it by hand produces an unrelated ID. The ZIP writer uses a
+seekable file so each stored entry has its size in the local header.
+
+The ZIP contains only the allowlisted client files with a root manifest.
+Run `bash browser_extensions/autofill/icons.sh` with librsvg after changing
+the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
+
+## Registered identity
+
+Use the existing [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
+item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. Version 0.4.0
+is an unpublished draft. The [manifest](chrome/manifest.json)
+contains its [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
+The [build](chrome/extension_key.mjs) verifies that the key yields the
+registered ID before emitting the origin compiled into the native launcher
+and Dart bridge. The signed companion uses the same key to register exactly
+one allowed origin. Each build with simulated authentication gets a fresh,
+unrelated ID. The public ID alone cannot authenticate a browser profile.
+
+For an older development install, disconnect and remove its registration
+using the old app first, or start with a fresh preview profile. Rebuild
+the app, reset any stale pairing and approve the new synthetic databases.
+See the [submission checklist](chrome/store/README.md#before-submission)
+before requesting review. Keep the beta private. An unlisted link can be
+shared with anyone.
+
+## Test site access
+
+For a headed Chrome check using a fresh profile and no paired app, run
+`node authpass/_tools/chrome_fill/check_sites.mjs "$chrome" "$out"`.
+Approve the single `accounts.example.com` prompt in the test window.
+The launcher maps that host and a subdomain to a loopback fixture. The
+test checks the default state, the approved host, another port, a subdomain,
+and removal on an open page and after reloading. No login is requested.
+
+The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
+uses synthetic KDBX files. It exercises separate approvals for consecutive
+username and password steps, delayed form rendering and pages that combine
+login, registration and newsletter forms. When two login forms are visible,
+the extension declines the request. A standalone email field needs an
+explicit `autocomplete="username"` marker.
+
+## Release cycle
+
+[Chrome's version](https://developer.chrome.com/docs/extensions/reference/manifest/version)
+is independent of the Flutter app version and build number. Increment
+`chrome/manifest.json` for every upload to the same item. Use three numeric
+components. Change the manifest's service worker to `worker-<version>.js`
+in the same commit. The packager reads `src/worker.js` and emits that
+filename so reloading an unpacked build cannot reuse the old worker URL.
+The options page and ZIP filename read this version directly.
+Record the extension version, source commit, tested companion builds and
+bridge protocol together. The build never uploads or publishes anything.
+
+- **UI or compatible fixes** can ship independently after packaging tests,
+  a clean install and a signed fill and restart test against the oldest
+  supported companion and the current build.
+- **Bridge changes** ship in the app first with support for the previous
+  client. Chrome updates separately. A v1 discovery response contains
+  `run` and may include `protocol: 1`. The current app omits the tag for
+  older clients. Other versions stop before pairing or requesting a fill.
+  Keep the original reply shape for old clients until they support the
+  tag. Discovery grants no access.
+- **Recovery** uses a higher extension version containing the last working
+  code. Recheck permissions, privacy disclosures and screenshots for each
+  release. Keep the same origin and database checks on rollback.
+
+## Upload or publish a new version
+
+Use the [release script](chrome/release.mjs) on macOS or Linux with the
+same tools and checkout used to build the ZIP. CI tests the API calls with
+fake responses. No app build or tag publishes the extension.
+
+1. Follow [Google’s setup guide](https://developer.chrome.com/docs/webstore/using-api).
+   Enable the Chrome Web Store API and configure a publisher identity.
+   Supply the dashboard publisher ID as `CWS_PUBLISHER_ID` and a short-lived
+   OAuth token with the `https://www.googleapis.com/auth/chromewebstore` scope
+   as `CWS_ACCESS_TOKEN` through the release environment. Keep tokens out
+   of command arguments, logs, the source tree and pull request jobs.
+2. Verify the listing, privacy answers, tester access and distribution
+   settings in the dashboard. Coordinate a single release at a time.
+   Google’s publish action targets the current item draft, including edits
+   made by other people. The script leaves these settings alone.
+3. Build the ZIP above and set `zipfile` to its absolute path. Run the
+   offline check, then read the current Store status.
+
+```sh
+node browser_extensions/autofill/chrome/release.mjs check "$zipfile"
+node browser_extensions/autofill/chrome/release.mjs status
+```
+
+Choose **one** upload mode per new version.
+
+- **Draft** uploads the checked ZIP without requesting review.
+  Run `node browser_extensions/autofill/chrome/release.mjs draft "$zipfile"`.
+  Finish an already uploaded draft in the dashboard.
+- **Publish** uploads a fresh version and submits it for normal review
+  with automatic publication upon approval to the configured audience.
+  Set `version` to the exact version you intend to release and run
+  `node browser_extensions/autofill/chrome/release.mjs publish "$zipfile" --confirm-publish "$version"`.
+
+Both modes rebuild and compare the ZIP before sending it. If an upload is
+asynchronous, times out or returns an unexpected version, publication stops.
+Use `status` and inspect the dashboard before retrying. The
+[status API](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus)
+does not identify the version of an unsubmitted draft.

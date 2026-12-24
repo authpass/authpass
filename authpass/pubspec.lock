@@ -137,6 +137,20 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  authpass_passkey:
+    dependency: "direct main"
+    description:
+      path: "../authpass_passkey"
+      relative: true
+    source: path
+    version: "1.0.0"
+  authpass_totp:
+    dependency: "direct main"
+    description:
+      path: "../authpass_totp"
+      relative: true
+    source: path
+    version: "1.0.0"
   autofill_service:
     dependency: "direct main"
     description:
@@ -160,7 +174,7 @@ packages:
     source: hosted
     version: "4.0.1"
   base32:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: base32
       sha256: "37548444aaee8bd5e91db442ce69ee3a79d3652ed47c1fa7568aa3bb9af0aea5"
@@ -179,10 +193,10 @@ packages:
     dependency: "direct main"
     description:
       name: biometric_storage
-      sha256: "689cdb591165d73c20b1d471fd19e695c651bbe69385c3b641356e86ebf3bc02"
+      sha256: acc49d67c5d6ff6f256973deec3f230ee53fb36aff4cc90df429782115e4405b
       url: "https://pub.dev"
     source: hosted
-    version: "6.0.0-dev.9"
+    version: "6.0.0-dev.13"
   boolean_selector:
     dependency: transitive
     description:
@@ -415,6 +429,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.8"
+  cryptography:
+    dependency: "direct dev"
+    description:
+      name: cryptography
+      sha256: "3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.9.0"
   csslib:
     dependency: transitive
     description:
@@ -1190,10 +1212,10 @@ packages:
     dependency: "direct main"
     description:
       name: kdbx
-      sha256: "1d17fd3a593fe173136fab9bb708f498bfa904ff0f69b9fc393d282789b83539"
+      sha256: "9e8effdb5e7bf0dcb9546a9e900638888ab7830c8c90dbc0ff3e595b0ae2f957"
       url: "https://pub.dev"
     source: hosted
-    version: "2.7.0"
+    version: "2.8.0"
   leak_tracker:
     dependency: transitive
     description:
@@ -1298,14 +1320,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.11.1"
-  matomo_tracker:
-    dependency: "direct main"
-    description:
-      name: matomo_tracker
-      sha256: "4e74c74bf6c8ba28e55982416bcbe2ce5b237ead087aba377d665d78318fab3e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "6.1.1"
   meta:
     dependency: "direct main"
     description:
@@ -1484,7 +1498,7 @@ packages:
     source: hosted
     version: "2.0.0+3"
   otp:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: otp
       sha256: "05116569cb0a9871323200d4675aeb4e939d2340c46ccbefb873133d3171464b"

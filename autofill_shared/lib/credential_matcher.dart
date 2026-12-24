@@ -154,6 +154,12 @@ class CredentialMatcher {
     if (host == null) {
       return null;
     }
+    return registrableDomainOfHost(host);
+  }
+
+  /// Looks up a parsed host without stripping any labels. In particular,
+  /// `www` can itself be a tenant of a private suffix like `github.io`.
+  String? registrableDomainOfHost(String host) {
     final suffix = PublicSuffix.fromString(
       'https://$host', // NON-NLS
       suffixRules: _suffixRules,
@@ -296,8 +302,17 @@ extension CredentialMatcherEntry on KdbxEntry {
   /// Every url this entry claims — the url field plus any `KP2A_URL*` extras.
   ///
   /// Values are returned as stored; [CredentialMatcher] does the normalising.
-  Iterable<String> get autofillUrls sync* {
-    final url = getString(KdbxKeyCommon.URL)?.getText();
+  Iterable<String> get autofillUrls => _autofillUrls(includeProtected: true);
+
+  /// URL fields suitable for previews without decrypting protected values.
+  Iterable<String> get unprotectedAutofillUrls =>
+      _autofillUrls(includeProtected: false);
+
+  Iterable<String> _autofillUrls({required bool includeProtected}) sync* {
+    String? text(StringValue? field) =>
+        includeProtected || field is PlainValue ? field?.getText() : null;
+
+    final url = text(getString(KdbxKeyCommon.URL));
     if (url != null && url.trim().isNotEmpty) {
       yield url;
     }
@@ -305,7 +320,7 @@ extension CredentialMatcherEntry on KdbxEntry {
       if (!entry.key.key.toUpperCase().startsWith(_additionalUrlPrefix)) {
         continue;
       }
-      final value = entry.value?.getText();
+      final value = text(entry.value);
       if (value != null && value.trim().isNotEmpty) {
         yield value;
       }

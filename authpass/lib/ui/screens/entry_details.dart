@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io' as io;
 import 'dart:ui' as ui;
 
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -13,6 +14,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/barcodescan_screen.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
@@ -25,18 +27,20 @@ import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
-import 'package:authpass/utils/base32utils.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
-import 'package:authpass/utils/otpauth.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/theme_utils.dart';
+import 'package:authpass_totp/kdbx_totp.dart';
+import 'package:authpass_totp/otpauth.dart';
+import 'package:authpass_totp/totp.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file_picker_writable/file_picker_writable.dart';
@@ -49,7 +53,6 @@ import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:mime/mime.dart';
 import 'package:open_file/open_file.dart';
-import 'package:otp/otp.dart';
 import 'package:otpauth_migration/otpauth_migration.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
@@ -69,6 +72,18 @@ class EntryDetailsScreen extends StatefulWidget {
     ),
   );
 
+  static Future<bool> confirmDiscard(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.unsavedChangesWarningTitle,
+        content: loc.unsavedChangesWarningBody,
+        positiveButtonText: loc.unsavedChangesDiscardActionLabel,
+      ),
+    );
+  }
+
   final KdbxEntry entry;
 
   @override
@@ -84,12 +99,29 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   KdbxFile get file => widget.entry.file;
 
   @override
-  Changeable<KdbxNode> get kdbxObject => widget.entry;
+  KdbxEntry get kdbxObject => widget.entry;
   @override
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-  final entryDetailsKey = GlobalKey<_EntryDetailsState>();
+  var entryDetailsKey = GlobalKey<_EntryDetailsState>();
+  Object? _displayedRevision;
+  late EntryFieldDraft _fields;
   EntryViewModel? entryViewModel;
   KdbxBloc? _kdbxBloc;
+
+  @override
+  String? saveForm(FormState form) {
+    // A merge can unlink the entry or an ancestor without changing any
+    // string fields. Writing to that object would silently lose the edits.
+    if (!_fields.isAttached) {
+      return AppLocalizations.of(context).entryDeletedElsewhere;
+    }
+    form.save();
+    if (!_fields.commit()) {
+      return AppLocalizations.of(context).entryFieldConflict;
+    }
+    entryDetailsKey.currentState?._applyIcon();
+    return null;
+  }
 
   /// Deliberately held here rather than in [StreamSubscriberMixin]'s bag.
   ///
@@ -98,7 +130,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   /// own listener - and it runs on every `didUpdateWidget`, which an ancestor
   /// rebuild is enough to cause. This subscription would be cancelled for
   /// good, and [didChangeDependencies] only subscribes while
-  /// [entryViewModel] is null, so nothing would ever restore it. The screen
+  /// [_dirtyObjects] is null, so nothing would ever restore it. The screen
   /// then stopped reacting to anything in the file: an attachment added or
   /// removed, the title and group in the header, an entry a sync brought in.
   StreamSubscription<void>? _dirtyObjects;
@@ -125,20 +157,41 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final kdbxBloc = context.watch<KdbxBloc>();
-    _kdbxBloc = kdbxBloc;
-    if (entryViewModel == null) {
-      entryViewModel = EntryViewModel(widget.entry, kdbxBloc);
-      _dirtyObjects = widget.entry.file.dirtyObjectsChanged.listen((event) {
-        setState(() {
-          entryViewModel = EntryViewModel(widget.entry, kdbxBloc);
-        });
-      });
+    _kdbxBloc = context.watch<KdbxBloc>();
+    // Reload publishes the accepted file through KdbxBloc even when the
+    // merge does not produce a new dirty-object notification.
+    _refreshEntry();
+    _dirtyObjects ??= file.dirtyObjectsChanged.listen((event) {
+      setState(_refreshEntry);
+    });
+  }
+
+  void _refreshEntry() {
+    final bloc = _kdbxBloc!;
+    final revision = bloc.backgroundRevision(file);
+    if (entryViewModel == null ||
+        (!isFormDirty && !identical(revision, _displayedRevision))) {
+      // Rebuild clean controllers and undo stacks together. A draft held
+      // across a deletion stays available for copying or discarding.
+      _fields = EntryFieldDraft(widget.entry, onChanged: onFormChanged);
+      entryDetailsKey = GlobalKey<_EntryDetailsState>();
+      _displayedRevision = revision;
+    }
+    // The same provider also reports vault closure. Its file source can
+    // already be gone while the editor route is still being disposed.
+    if (entryViewModel == null ||
+        (_fields.isAttached && bloc.openedFilesKdbx.contains(file))) {
+      entryViewModel = EntryViewModel(widget.entry, bloc);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.entry.isRemovedByMerge && !isFormDirty) {
+      return removedObjectScreen(
+        AppLocalizations.of(context).entryDeletedElsewhere,
+      );
+    }
     final env = Provider.of<Env>(context);
     final vm = entryViewModel!;
     // final vm = EntryViewModel(widget.entry, context.watch<KdbxBloc>());
@@ -160,7 +213,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
           AppBarMenu.createOverflowMenuButton(
             context,
             builder: (context) => [
-              if (entry.isInRecycleBin()) ...[
+              if (_fields.isAttached && entry.isInRecycleBin()) ...[
                 PopupMenuItem(
                   value: () async {
                     final e = entry;
@@ -217,7 +270,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     title: Text(loc.restoreFromRecycleBinAction),
                   ),
                 ),
-              ] else ...[
+              ] else if (_fields.isAttached) ...[
                 PopupMenuItem(
                   value: () {
                     final oldGroup = entry.parent;
@@ -297,27 +350,17 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
             return;
           }
           final navigator = Navigator.of(context);
-          if (await DialogUtils.showConfirmDialog(
-            context: context,
-            params: ConfirmDialogParams(
-              title: loc.unsavedChangesWarningTitle,
-              content: loc.unsavedChangesWarningBody,
-              positiveButtonText: loc.unsavedChangesDiscardActionLabel,
-            ),
-          )) {
+          if (await EntryDetailsScreen.confirmDiscard(context) && mounted) {
             navigator.pop();
           }
         },
         child: Form(
           key: formKey,
-          onChanged: () {
-            if (!isFormDirty) {
-              setState(() => isFormDirty = true);
-            }
-          },
+          onChanged: onFormChanged,
           child: EntryDetails(
             key: entryDetailsKey,
             entry: vm,
+            fields: _fields,
             onSavedPressed: !isDirty && !entry.isDirty ? null : saveCallback,
           ),
         ),
@@ -335,9 +378,39 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
   bool _isObjectDirty = false;
 
   bool get isDirty => _isObjectDirty || isFormDirty;
-  bool isFormDirty = false;
+  bool get isFormDirty => _releaseRefresh != null;
+  VoidCallback? _releaseRefresh;
 
-  Changeable<KdbxNode> get kdbxObject;
+  KdbxObject get kdbxObject;
+
+  void onFormChanged() {
+    if (!isFormDirty) {
+      final release = context.read<KdbxBloc>().holdBackgroundRefresh(file);
+      setState(() => _releaseRefresh = release);
+    }
+  }
+
+  @override
+  void dispose() {
+    _releaseRefresh?.call();
+    super.dispose();
+  }
+
+  /// Retire this exact editor even if another route is above it.
+  Widget removedObjectScreen(String message) {
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isFirst) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && route.isActive && kdbxObject.isRemovedByMerge) {
+          route.navigator?.removeRoute(route);
+        }
+      });
+    }
+    return Scaffold(
+      appBar: AppBar(),
+      body: Center(child: Text(message)),
+    );
+  }
 
   @override
   void initState() {
@@ -365,6 +438,13 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
     );
   }
 
+  /// Returns a localized error if the form must stay open with its edits.
+  @protected
+  String? saveForm(FormState form) {
+    form.save();
+    return null;
+  }
+
   @protected
   VoidCallback? get saveCallback => asyncTaskCallback(() async {
     final loc = AppLocalizations.of(context);
@@ -373,10 +453,20 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
       return;
     }
     if (form.validate()) {
-      form.save();
-      setState(() => isFormDirty = false);
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
       if (kdbxBloc.fileForKdbxFile(file).fileSource.supportsWrite) {
+        final error = saveForm(form);
+        if (error != null) {
+          await DialogUtils.showSimpleAlertDialog(
+            context,
+            loc.errorWhileSavingTitle,
+            error,
+            routeAppend: 'entryFieldConflict',
+          );
+          return;
+        }
+        _releaseRefresh?.call();
+        setState(() => _releaseRefresh = null);
         try {
           await kdbxBloc.saveFile(file);
         } on StorageException catch (e, stackTrace) {
@@ -419,22 +509,40 @@ class EntryDetails extends StatefulWidget {
   const EntryDetails({
     super.key,
     required this.entry,
+    required this.fields,
     required this.onSavedPressed,
   });
 
   final EntryViewModel entry;
+  final EntryFieldDraft fields;
   final VoidCallback? onSavedPressed;
 
   @override
   _EntryDetailsState createState() => _EntryDetailsState();
 }
 
-class _EntryDetailsState extends State<EntryDetails>
-    with StreamSubscriberMixin {
+class _EntryDetailsState extends State<EntryDetails> {
   List<Tuple3<GlobalKey<_EntryFieldState>, KdbxKey, CommonField?>>? _fieldKeys;
 
   /// Unsaved edits of hidden protected fields, shared with the fields.
   final Map<KdbxKey, String> _pendingEdits = {};
+
+  SelectedIcon? _pendingIcon;
+
+  // Apply only explicit icon edits, after all string fields pass validation.
+  void _applyIcon() {
+    final entry = widget.entry.entry;
+    _pendingIcon?.when(
+      predefined: (predefined) {
+        entry.customIcon = null;
+        entry.icon.set(predefined);
+      },
+      custom: (custom) {
+        entry.customIcon = custom;
+      },
+    );
+    _pendingIcon = null;
+  }
 
   IntentActionRegistration? _shortcutRegistration;
 
@@ -483,24 +591,19 @@ class _EntryDetailsState extends State<EntryDetails>
             }
           }
 
-          _copyField([commonFields.password]);
+          _copyField(commonFields.password);
           return null;
         },
       ),
       CopyUsernameIntent: CallbackAction(
         onInvoke: (_) {
-          _copyField([commonFields.userName]);
+          _copyField(commonFields.userName);
           return null;
         },
       ),
       CopyTotpIntent: CallbackAction(
         onInvoke: (_) {
-          _logger.fine('Copying ${commonFields.otp}');
-          _copyField([
-            commonFields.otp,
-            commonFields.otpAuthLegacy,
-            commonFields.otpAuthCompat1,
-          ]);
+          _copyField(commonFields.preferredTotp(widget.fields));
           return null;
         },
       ),
@@ -527,36 +630,36 @@ class _EntryDetailsState extends State<EntryDetails>
     });
   }
 
-  _EntryFieldState? _fieldStateFor(CommonField commonField) => _fieldKeys!
-      .firstWhereOrNull((f) => f.item2 == commonField.key)
-      ?.item1
-      .currentState;
+  _EntryFieldState? _fieldStateFor(CommonField commonField) =>
+      _stateForKey(commonField.key);
 
-  Future<bool> _copyField(List<CommonField> commonFields) async {
-    for (final commonField in commonFields) {
-      if (await _copyFieldValue(commonField)) {
-        return true;
-      }
+  _EntryFieldState? _stateForKey(KdbxKey key) =>
+      _fieldKeys!.firstWhereOrNull((f) => f.item2 == key)?.item1.currentState;
+
+  Future<void> _copyField(CommonField commonField) async {
+    if (await _copyFieldValue(commonField) || !mounted) {
+      return;
+    }
+    // A malformed token already displays an inline error.
+    if (KdbxTotp.fields.contains(commonField.key) &&
+        widget.fields.getString(commonField.key) != null) {
+      return;
     }
     final loc = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(loc.copiedFieldEmpty(commonFields.first.displayName)),
-      ),
-    );
-    return false;
+    context.showSnackBar(loc.copiedFieldEmpty(commonField.displayName));
   }
 
   Future<bool> _copyFieldValue(CommonField commonField) async {
     final field = _fieldStateFor(commonField);
     if (field != null) {
-      if (await field.copyValue()) {
-        return true;
-      }
+      return field.copyValue();
+    }
+    // The raw field fallback below would copy the seed instead of a code.
+    if (KdbxTotp.fields.contains(commonField.key)) {
+      return false;
     }
     final loc = AppLocalizations.of(context);
-    final entry = widget.entry.entry;
-    final value = entry.getString(commonField.key);
+    final value = widget.fields.getString(commonField.key);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     if (value == null || value.getText() == null) {
       return false;
@@ -573,15 +676,15 @@ class _EntryDetailsState extends State<EntryDetails>
   }
 
   void _initFields(CommonFields commonFields) {
-    final entry = widget.entry.entry;
-    final nonCommonKeys = entry.stringEntries.where(
-      (str) => !commonFields.isCommon(str.key),
+    final fields = widget.fields;
+    final nonCommonKeys = fields.keys.where(
+      (key) => !commonFields.isCommon(key),
     );
     final oldKeys = _fieldKeys == null
         ? <KdbxKey, GlobalKey<_EntryFieldState>>{}
         : Map.fromEntries(_fieldKeys!.map((e) => MapEntry(e.item2, e.item1)));
     _fieldKeys = commonFields.fields
-        .where((f) => f.showByDefault || entry.getString(f.key) != null)
+        .where((f) => f.showByDefault || fields.getString(f.key) != null)
         .map(
           (f) => Tuple3<GlobalKey<_EntryFieldState>, KdbxKey, CommonField?>(
             oldKeys[f.key] ??
@@ -592,22 +695,30 @@ class _EntryDetailsState extends State<EntryDetails>
         )
         .followedBy(
           nonCommonKeys.map(
-            (f) => Tuple3(
-              oldKeys[f.key] ??
-                  GlobalKey<_EntryFieldState>(debugLabel: f.key.toString()),
-              f.key,
+            (key) => Tuple3(
+              oldKeys[key] ??
+                  GlobalKey<_EntryFieldState>(debugLabel: key.toString()),
+              key,
               null,
             ),
           ),
         )
         .toList();
-    _logger.fine('Listing on changes for ${widget.entry.label}');
-    handleSubscription(
-      entry.changes.listen((event) {
-        _logger.fine('Widget entry changed.');
-        setState(() {});
-      }),
-    );
+  }
+
+  /// Gives the fields of [keys] a new state, because the value at each of
+  /// them was renamed away, deleted or replaced by a rename.
+  ///
+  /// A field's state - its text field and the text's undo history, whether
+  /// it is obscured - was set up from the value it showed, so it must not
+  /// outlive that value. Without a new state, a default field which is listed
+  /// again under the same key would keep the old value's text, and write it
+  /// back when the form is saved (#460).
+  void _rebuildFields(Set<KdbxKey> keys) {
+    setState(() {
+      _fieldKeys!.removeWhere((f) => keys.contains(f.item2));
+      _initFields(Provider.of<CommonFields>(context, listen: false));
+    });
   }
 
   @override
@@ -615,7 +726,6 @@ class _EntryDetailsState extends State<EntryDetails>
     super.didChangeDependencies();
     _logger.info('_EntryDetailsState.didChangeDependencies');
     if (_fieldKeys == null) {
-      subscriptions.cancelSubscriptions();
       _initFields(Provider.of<CommonFields>(context));
       _initShortcutListener(
         Provider.of<KeyboardShortcutEvents>(context),
@@ -634,6 +744,17 @@ class _EntryDetailsState extends State<EntryDetails>
       // change, so only a different underlying entry drops the edits.
       if (oldWidget.entry.entry != widget.entry.entry) {
         _pendingEdits.clear();
+      } else if (widget.fields.isAttached) {
+        final refreshed = widget.fields.refresh(
+          hasPendingEdit: (key) =>
+              _pendingEdits.containsKey(key) ||
+              _stateForKey(key)?._unsavedEdit != null,
+        );
+        // A bare seed can live in any TOTP field and uses the shared settings.
+        if (refreshed.contains(KdbxTotp.settings)) {
+          refreshed.addAll(KdbxTotp.fields);
+        }
+        _fieldKeys!.removeWhere((f) => refreshed.contains(f.item2));
       }
       _initFields(Provider.of<CommonFields>(context));
     }
@@ -645,6 +766,7 @@ class _EntryDetailsState extends State<EntryDetails>
     final kdbxBloc = context.watch<KdbxBloc>();
     final vm = widget.entry;
     final entry = widget.entry.entry;
+    final attached = widget.fields.isAttached;
     final formatUtils = Provider.of<FormatUtils>(context);
     final theme = Theme.of(context);
     final loc = AppLocalizations.of(context);
@@ -666,19 +788,9 @@ class _EntryDetailsState extends State<EntryDetails>
                     vm: vm,
                     size: 64,
                     fallback: (context) => IconSelectorFormField(
-                      initialValue: SelectedIcon.fromObject(entry),
-                      onSaved: (icon) {
-                        // TODO is it possible for icon to be null here?!
-                        icon?.when(
-                          predefined: (predefined) {
-                            entry.customIcon = null;
-                            entry.icon.set(predefined);
-                          },
-                          custom: (custom) {
-                            entry.customIcon = custom;
-                          },
-                        );
-                      },
+                      initialValue:
+                          _pendingIcon ?? SelectedIcon.fromObject(entry),
+                      onChanged: (icon) => _pendingIcon = icon,
                       kdbxFile: entry.file,
                     ),
                   ),
@@ -695,10 +807,12 @@ class _EntryDetailsState extends State<EntryDetails>
                         ),
                         EntryMetaInfo(
                           label: loc.entryInfoGroup,
-                          value: vm.groupNames.join(' » '), // NON-NLS
-                          onTap: () async {
-                            await _showMoveToGroup(loc, vm.entry);
-                          },
+                          value: attached
+                              ? vm.groupNames.join(' » ') // NON-NLS
+                              : loc.entryDeletedElsewhere,
+                          onTap: attached
+                              ? () => _showMoveToGroup(loc, vm.entry)
+                              : null,
                         ),
                         EntryMetaInfo(
                           label: loc.entryInfoLastModified,
@@ -720,15 +834,13 @@ class _EntryDetailsState extends State<EntryDetails>
                           ? FieldType.otp
                           : FieldType.string,
                       key: f.item1,
-                      entry: entry,
+                      entry: widget.fields,
                       fieldKey: f.item2,
                       commonField: f.item3,
                       pendingEdits: _pendingEdits,
-                      onChangedMetadata: () => setState(() {
-                        _initFields(
-                          Provider.of<CommonFields>(context, listen: false),
-                        );
-                      }),
+                      hasUnsavedEdit: (field) =>
+                          _fieldStateFor(field)?._unsavedEdit != null,
+                      onValuesMoved: _rebuildFields,
                     ),
                   )
                   .expand((el) => [el, const SizedBox(height: 8)]),
@@ -737,27 +849,29 @@ class _EntryDetailsState extends State<EntryDetails>
                   final cf = commonFields[key];
                   if (cf == commonFields.otp) {
                     final secret = await _askForTotpSecret(context);
-                    if (secret == null) {
+                    if (!mounted || secret == null) {
                       return;
                     }
-                    _logger.finer('Got otp auth: $secret');
-                    commonFields.setTotp(entry, secret.toUri().toString());
+                    commonFields.setTotp(
+                      widget.fields,
+                      secret.toUri().toString(),
+                    );
                   } else {
-                    entry.setString(
+                    if (widget.fields.getString(key) != null ||
+                        _pendingEdits.containsKey(key) ||
+                        (cf != null &&
+                            _fieldStateFor(cf)?._unsavedEdit != null)) {
+                      context.showSnackBar(loc.entryFieldNameInUse);
+                      return;
+                    }
+                    widget.fields.setString(
                       key,
                       cf?.protect == true
                           ? ProtectedValue.fromString(CharConstants.empty)
                           : PlainValue(CharConstants.empty),
                     );
                   }
-                  Provider.of<Analytics>(
-                    context,
-                    listen: false,
-                  ).events.trackAddField(key: key.key);
-                  _initFields(
-                    Provider.of<CommonFields>(context, listen: false),
-                  );
-                  setState(() {});
+                  _rebuildFields({key});
                 },
               ),
               const Divider(),
@@ -816,7 +930,7 @@ class _EntryDetailsState extends State<EntryDetails>
               }),
               LinkButton(
                 icon: const Icon(Icons.attach_file),
-                onPressed: _attachFile,
+                onPressed: attached ? _attachFile : null,
                 child: Text(loc.entryAddAttachment),
               ),
               const SizedBox(height: 16),
@@ -852,7 +966,7 @@ class _EntryDetailsState extends State<EntryDetails>
             rootGroup: entry.file.body.rootGroup,
           ),
         ))?.firstOrNull;
-    if (newGroup != null) {
+    if (newGroup != null && widget.fields.isAttached) {
       final oldGroup = entry.parent;
       try {
         file.move(entry, newGroup);
@@ -890,31 +1004,40 @@ class _EntryDetailsState extends State<EntryDetails>
   }
 
   Future<void> _attachFile() async {
+    final entry = widget.entry.entry;
+    final picker = MobileFilePicker(context);
+    bool current() =>
+        mounted && picker.isCurrent && identical(widget.entry.entry, entry);
+    final String fileName;
+    final Uint8List bytes;
     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-      await FilePickerWritable().openFile((fileInfo, file) async {
-        final fileName = fileInfo.fileName ?? file.path;
-        final bytes = await file.readAsBytes();
-        await _attachFileContent(fileName, bytes);
-        return fileInfo;
-      });
+      final selected = await picker.pick(context);
+      if (selected == null) {
+        return;
+      }
+      fileName = selected.info.fileName ?? selected.path;
+      bytes = selected.bytes;
     } else {
       final file = await openFile(acceptedTypeGroups: []);
-      if (file != null) {
-        final fileName = path.basename(file.path);
-        final bytes = await file.readAsBytes();
-        await _attachFileContent(fileName, bytes);
+      if (file == null) {
+        return;
       }
+      fileName = path.basename(file.path);
+      bytes = await file.readAsBytes();
     }
-  }
-
-  Future<void> _attachFileContent(String fileName, Uint8List bytes) async {
+    if (!current()) {
+      return;
+    }
     final analytics = Provider.of<Analytics>(context, listen: false);
     final loc = AppLocalizations.of(context);
     final kdbxBloc = widget.entry.kdbxBloc;
 
     final attachmentProvider = await kdbxBloc.attachmentProviderForFileSource(
-      widget.entry.entry.file,
+      entry.file,
     );
+    if (!current()) {
+      return;
+    }
 
     if (attachmentProvider is! AttachmentProviderAuthPassCloud &&
         bytes.lengthInBytes > 10 * 1024) {
@@ -932,25 +1055,26 @@ class _EntryDetailsState extends State<EntryDetails>
         return;
       }
     }
+    if (!current()) {
+      return;
+    }
     analytics.events.trackAttachmentAdd(
       AttachmentAddType.success,
       path.extension(fileName),
       bytes.lengthInBytes,
     );
     await attachmentProvider.attachFile(
-      entry: widget.entry.entry,
+      entry: entry,
       fileName: fileName,
       bytes: bytes,
     );
   }
 
   Future<OtpAuth?> _askForTotpSecret(BuildContext context) async {
-    Future<OtpAuth?> cleanOtpCodeCode(String totpCode) async {
+    Future<OtpAuth?> parseInput(String totpCode) async {
       try {
-        if (totpCode.startsWith(OtpAuth.URI_PREFIX)) {
-          return OtpAuth.fromUri(Uri.parse(totpCode));
-        }
-        if (totpCode.startsWith(OtpAuth.MIGRATION_URI_PREFIX)) {
+        const migrationPrefix = '${OtpAuthMigration.uriScheme}:'; // NON-NLS
+        if (totpCode.startsWith(migrationPrefix)) {
           final migration = OtpAuthMigration();
           final uris = migration.decode(totpCode);
           if (uris.length != 1) {
@@ -963,13 +1087,10 @@ class _EntryDetailsState extends State<EntryDetails>
             );
             return null;
           }
-          return OtpAuth.fromUri(Uri.parse(uris.first));
+          return OtpAuth.parse(uris.first);
         }
-        final value = base32Decode(totpCode);
-        _logger.fine('Got totp secret with ${value.lengthInBytes} bytes.');
-        return OtpAuth(secret: value);
-      } catch (e, stackTrace) {
-        _logger.warning('Invalid base32 code?', e, stackTrace);
+        return OtpAuth.fromInput(totpCode);
+      } catch (_) {
         final loc = AppLocalizations.of(context);
         await DialogUtils.showSimpleAlertDialog(
           context,
@@ -984,9 +1105,6 @@ class _EntryDetailsState extends State<EntryDetails>
     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
       try {
         _logger.finer('Opening barcode scanner.');
-        //        final barcode = await FlutterBarcodeScanner.scanBarcode(
-        //            '#ff6666', 'Cancel', true, ScanMode.QR);
-
         final loc = AppLocalizations.of(context);
         final barcodeResult = await BarcodeScanHelper.scanBarcode(
           context,
@@ -1000,18 +1118,10 @@ class _EntryDetailsState extends State<EntryDetails>
         if (barcodeResult case ScanResultValid(barcode: final barcode)) {
           // awaited, so that a failure parsing the scanned code reaches the
           // catch below instead of escaping it.
-          return await cleanOtpCodeCode(barcode.text);
+          return await parseInput(barcode.text);
         }
-
-        //        final scanResult = await barcode.BarcodeScanner.scan();
-        //        _logger.fine('Got scan result of type ${scanResult.type} -'
-        //            ' ${scanResult.format} (${scanResult.formatNote})');
-        //        if (scanResult != null &&
-        //            scanResult.type == barcode.ResultType.Barcode) {
-        //          return _cleanOtpCodeCode(scanResult.rawContent);
-        //        }
-      } catch (e, stackTrace) {
-        _logger.warning('Error during barcode scanning.', e, stackTrace);
+      } catch (_) {
+        _logger.warning('Error during barcode scanning.');
       }
     }
     final loc = AppLocalizations.of(context);
@@ -1022,7 +1132,7 @@ class _EntryDetailsState extends State<EntryDetails>
     if (totpCode == null) {
       return null;
     }
-    return cleanOtpCodeCode(totpCode);
+    return parseInput(totpCode);
   }
 }
 
@@ -1308,19 +1418,30 @@ class EntryField extends StatefulWidget {
     required this.entry,
     required this.fieldKey,
     this.commonField,
-    required this.onChangedMetadata,
+    required this.onValuesMoved,
+    this.hasUnsavedEdit,
     this.pendingEdits,
   });
 
   final FieldType fieldType;
-  final KdbxEntry entry;
+  final EntryFieldDraft entry;
   final KdbxKey fieldKey;
   final CommonField? commonField;
-  final VoidCallback onChangedMetadata;
 
-  /// Edits of hidden protected fields which are not saved yet, by field key.
-  /// Owned by the parent, so that they survive the field state being replaced
-  /// (renaming a field gives it a new state).
+  /// Called after the field was renamed or deleted, with the keys whose value
+  /// is no longer the one their field was showing: the field's own key, and
+  /// the key a rename moved the value to. Those fields need a new state.
+  final ValueChanged<Set<KdbxKey>> onValuesMoved;
+
+  /// An empty default field can already have text in its editor, before
+  /// anything has reached the entry or [pendingEdits].
+  final bool Function(CommonField)? hasUnsavedEdit;
+
+  /// Edits which are not saved yet and not in a text field, by field key:
+  /// those of hidden protected fields, and the edit a rename carries to the
+  /// new key until the field there takes it over. Owned by the parent, so
+  /// that they survive the field state being replaced (renaming a field gives
+  /// it a new state).
   final Map<KdbxKey, String>? pendingEdits;
 
   @override
@@ -1357,9 +1478,14 @@ class _EntryFieldState extends State<EntryField>
 
   IntentActionRegistration? _keyboardRegistration;
 
+  // Compare the controller with what it was given. A change to the live
+  // entry while this screen is open is not an edit made by this form.
+  StringValue? _textSource;
+
   StringValue? get _fieldValue => widget.entry.getString(widget.fieldKey);
 
   set _fieldValue(StringValue? value) {
+    _textSource = value;
     widget.entry.setString(widget.fieldKey, value);
   }
 
@@ -1391,6 +1517,38 @@ class _EntryFieldState extends State<EntryField>
           : _controller.text) ??
       _fieldValue?.getText();
 
+  // An unreadable protected field has no text editor. Its empty controller
+  // must not count as a pending edit that would block a reload.
+  bool get _unreadableSettings {
+    if (widget.fieldKey != KdbxTotp.settings) {
+      return false;
+    }
+    try {
+      _fieldValue?.getText();
+      return false;
+    } on FormatException {
+      return true;
+    }
+  }
+
+  /// The edit which is not written to the entry yet, or null without one.
+  /// It is the pending edit while the obscured editor shows, and otherwise
+  /// the text field's text - also for an empty protected field, which shows
+  /// its text field although it counts as obscured.
+  String? get _unsavedEdit {
+    if (_unreadableSettings) {
+      return null;
+    }
+    if (_showsObscuredEditor) {
+      return _pendingText;
+    }
+    final stored = _textSource?.getText() ?? CharConstants.empty;
+    return _controller.text == stored ? null : _controller.text;
+  }
+
+  bool get _showsObscuredEditor =>
+      _isValueObscured && _valueCurrent?.isEmpty == false;
+
   final GlobalKey<HighlightWidgetState> _highlightWidgetKey =
       GlobalKey<HighlightWidgetState>();
 
@@ -1405,6 +1563,7 @@ class _EntryFieldState extends State<EntryField>
   /// A pending edit is kept while the field is obscured, otherwise it moves
   /// into the text field, which is then the source of the edit.
   void _initController() {
+    _textSource = _fieldValue;
     if (_fieldValue is ProtectedValue || widget.commonField?.protect == true) {
       _isValueObscured = true;
       _controller = TextEditingController();
@@ -1439,9 +1598,7 @@ class _EntryFieldState extends State<EntryField>
     );
     if (!_focusNode.hasFocus) {
       setState(() {
-        final stored =
-            widget.entry.getString(widget.fieldKey)?.getText() ??
-            CharConstants.empty;
+        final stored = _textSource?.getText() ?? CharConstants.empty;
         _pendingText = _controller.text == stored ? null : _controller.text;
         _isValueObscured = true;
         _logger.finer('${widget.fieldKey} _isProtected= $_isValueObscured');
@@ -1454,6 +1611,15 @@ class _EntryFieldState extends State<EntryField>
     _logger.finer('building ${widget.fieldKey} ($_isValueObscured)');
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    if (_unreadableSettings) {
+      // Protected Tray settings can contain invalid UTF-8. Keep the bytes
+      // out of Flutter diagnostics and leave the field untouched on Save.
+      return ListTile(
+        leading: const Icon(Icons.error_outline),
+        title: Text(widget.fieldKey.key),
+        subtitle: Text(loc.otpInvalidKeyTitle),
+      );
+    }
     return Dismissible(
       key: ValueKey(widget.fieldKey),
       background: Container(
@@ -1536,6 +1702,57 @@ class _EntryFieldState extends State<EntryField>
     );
   }
 
+  bool _nameInUse(KdbxKey key) {
+    if (_pendingEdits.containsKey(key)) {
+      return true;
+    }
+    final field = _commonFields[key];
+    if (field == null || !field.showByDefault) {
+      return widget.entry.getString(key) != null;
+    }
+    // A default field is reusable only when both the stored value and
+    // its editor are empty. Clearing the editor is still an unsaved edit.
+    return widget.entry.getString(key)?.getText()?.isNotEmpty == true ||
+        widget.hasUnsavedEdit?.call(field) == true;
+  }
+
+  void _renameField(String name) {
+    final oldKey = widget.fieldKey;
+    if (name == oldKey.key || name.trim().isEmpty) {
+      return;
+    }
+    final newKey = KdbxKey(name);
+    final loc = AppLocalizations.of(context);
+    if (_commonFields.isTotp(newKey) ||
+        newKey == _commonFields.otpAuthCompat1Settings.key) {
+      context.showSnackBar(loc.entryFieldNameReserved);
+      return;
+    }
+    // Key equality ignores case. A spelling change still needs a rename.
+    if (newKey != oldKey && _nameInUse(newKey)) {
+      context.showSnackBar(loc.entryFieldNameInUse);
+      return;
+    }
+
+    final edit = _unsavedEdit;
+    final stored = _fieldValue;
+    final protect = _isProtected || _commonFields[newKey]?.protect == true;
+    _pendingText = null;
+    widget.entry.renameKey(oldKey, newKey);
+    // A first password has no stored value yet. Carry its protection to
+    // the new editor without writing the user's pending text before Save.
+    if (protect && stored is! ProtectedValue) {
+      widget.entry.setString(
+        newKey,
+        ProtectedValue.fromString(stored?.getText() ?? CharConstants.empty),
+      );
+    }
+    if (edit != null) {
+      _pendingEdits[newKey] = edit;
+    }
+    widget.onValuesMoved({oldKey, newKey});
+  }
+
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     switch (entryAction) {
       case EntryAction.copy:
@@ -1551,17 +1768,8 @@ class _EntryFieldState extends State<EntryField>
           labelText: loc.entryRenameFieldPromptLabel,
           initialValue: widget.fieldKey.key,
         ).show(context);
-        if (key != null) {
-          final newKey = KdbxKey(key);
-          // renaming replaces this field state, so the pending edit moves to
-          // the new name; it is written when the form is saved.
-          final pending = _pendingText;
-          _pendingText = null;
-          widget.entry.renameKey(widget.fieldKey, newKey);
-          if (pending != null) {
-            _pendingEdits[newKey] = pending;
-          }
-          widget.onChangedMetadata();
+        if (mounted && key != null) {
+          _renameField(key);
         }
         break;
       case EntryAction.passwordGenerator:
@@ -1574,12 +1782,7 @@ class _EntryFieldState extends State<EntryField>
         final storedText =
             widget.entry.getString(widget.fieldKey)?.getText() ??
             CharConstants.empty;
-        final String? pending;
-        if (_isValueObscured) {
-          pending = _pendingText;
-        } else {
-          pending = _controller.text == storedText ? null : _controller.text;
-        }
+        final pending = _unsavedEdit;
         setState(() {
           _fieldValue = _isProtected
               ? PlainValue(storedText)
@@ -1602,7 +1805,7 @@ class _EntryFieldState extends State<EntryField>
       case EntryAction.delete:
         _pendingText = null;
         widget.entry.removeString(widget.fieldKey);
-        widget.onChangedMetadata();
+        widget.onValuesMoved({widget.fieldKey});
         break;
       case EntryAction.show:
         FullScreenHud.show(context, (context) {
@@ -1619,7 +1822,7 @@ class _EntryFieldState extends State<EntryField>
         } else {
           await asyncRunTask(() async {
             final address = await bloc.createMailbox(
-              entryUuid: widget.entry.uuid.uuid,
+              entryUuid: widget.entry.entryUuid,
             );
             setState(() {
               _pendingText = null;
@@ -1729,16 +1932,10 @@ class _EntryFieldState extends State<EntryField>
       context,
       listen: false,
     ).store.load();
-    final characterSets = CharacterSet.characterSetFromIds(
-      appData.passwordGeneratorCharacterSets,
-    );
-    if (characterSets.isEmpty) {
-      characterSets.addAll([CharacterSet.alphaNumeric, CharacterSet.numeric]);
-    }
     final length = appData.passwordGeneratorLength ?? 16;
     _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
-        CharacterSetCollection(characterSets.toList()),
+        CharacterSet.forQuickGeneration(appData.passwordGeneratorCharacterSets),
         length,
       ),
     );
@@ -1782,31 +1979,25 @@ class _EntryFieldState extends State<EntryField>
 
   Future<bool> copyValue() async {
     _highlightWidgetKey.currentState!.triggerHighlight();
-    Provider.of<Analytics>(
-      context,
-      listen: false,
-    ).events.trackCopyField(key: widget.fieldKey.key);
     await Clipboard.setData(
       ClipboardData(text: _valueCurrent ?? CharConstants.empty),
     );
     return true;
   }
 
-  Widget _buildEntryFieldEditor() =>
-      _isValueObscured && _valueCurrent?.isEmpty == false
+  Widget _buildEntryFieldEditor() => _showsObscuredEditor
       ? _buildObscuredEntryFieldEditor()
       : _buildStringEntryFieldEditor();
 
   Widget _buildObscuredEntryFieldEditor() {
     return FormField<String>(
-      // Writes the pending value, when the form is saved.
-      onSaved: (_) => _commitPendingValue(),
+      onSaved: (_) => _saveEdit(),
       builder: (_) => _buildObscuredEntryFieldEditorContent(),
     );
   }
 
-  void _commitPendingValue() {
-    final pending = _pendingText;
+  void _saveEdit() {
+    final pending = _unsavedEdit;
     if (pending != null) {
       _fieldValue = _isProtected
           ? ProtectedValue.fromString(pending)
@@ -1843,17 +2034,7 @@ class _EntryFieldState extends State<EntryField>
 
   Widget _buildStringEntryFieldEditor() {
     return StringEntryFieldEditor(
-      onSaved: (value) {
-        if (value == null) {
-          _fieldValue = null;
-        } else {
-          final newValue = _isProtected
-              ? ProtectedValue.fromString(value)
-              : PlainValue(value);
-          _fieldValue = newValue;
-          _pendingText = null;
-        }
-      },
+      onSaved: (_) => _saveEdit(),
       fieldKey: widget.fieldKey,
       commonField: widget.commonField,
       controller: _controller,
@@ -1901,91 +2082,27 @@ class _EntryFieldState extends State<EntryField>
 class _OtpEntryFieldState extends _EntryFieldState {
   Timer? _timer;
 
-  String _currentOtp = CharConstants.empty;
+  Totp? _currentOtp;
 
-  String? _errorMessage;
-
-  /// elapsed seconds since the last period change.
-  int _elapsed = 0;
-
-  /// period in seconds how often the otp changes.
-  int _period = 30;
+  // Token changes are staged on the draft. There is no text editor.
+  @override
+  String? get _unsavedEdit => null;
 
   @override
   String get _valueCurrent =>
       widget.entry.getString(widget.fieldKey)?.getText() ?? CharConstants.empty;
 
-  OtpAuth _getOtpAuth() {
-    final value = widget.entry.getString(widget.fieldKey)?.getText();
-    if (value == null || value.isEmpty) {
-      return throw FormatException('OTP Field contains no data.', value);
-    }
-    if (value.startsWith(OtpAuth.URI_PREFIX)) {
-      // Our own format :-) (And also used by KeeWeb)
-      return OtpAuth.fromUri(Uri.parse(value));
-    }
-    final otpAuth = OtpAuth.fromQueryString(value);
-    if (otpAuth != null) {
-      return otpAuth;
-    }
-    // assume base32 encoded secret, with more settings stored in a second field.
+  Totp? _updateOtp() {
+    Totp? otp;
     try {
-      final binarySecret = base32Decode(value);
-      final settings =
-          _commonFields.otpAuthCompat1Settings.stringValue(widget.entry) ??
-          CharConstants.empty;
-      final settingsOptions = settings.isEmpty
-          ? <String>[]
-          : settings.split(CharConstants.semiColon);
-      _logger.finest('settings: $settings');
-      return OtpAuth(
-        secret: binarySecret,
-        period: settingsOptions.optGet(0)?.toInt() ?? OtpAuth.DEFAULT_PERIOD,
-        digits: settingsOptions.optGet(1)?.toInt() ?? OtpAuth.DEFAULT_DIGITS,
-      );
-    } on FormatException catch (e, stackTrace) {
-      // ignore format exception from base32 decoding.
-      _logger.fine('Error decoding base32 secret', e, stackTrace);
-    } catch (e, stackTrace) {
-      _logger.fine('Error while parsing OTP format', e, stackTrace);
-      throw FormatException('Error parsing Tray OTP Format $e', value);
+      final auth = KdbxTotp.readField(widget.entry.getString, widget.fieldKey);
+      otp = Totp.at(auth, clock.now());
+    } on FormatException {
+      // Clear any previously displayed code and show the localized error.
+      otp = null;
     }
-    throw FormatException('Unknown format for OTP', value);
-  }
-
-  void _updateOtp() {
-    try {
-      final otpAuth = _getOtpAuth();
-      final secretBase32 = base32Encode(otpAuth.secret);
-      _logger.fine('uri: $otpAuth');
-      final now = clock.now().millisecondsSinceEpoch;
-      final totpCode = OTP.generateTOTPCodeString(
-        secretBase32,
-        now,
-        algorithm: otpAuth.algorithm,
-        length: otpAuth.digits,
-        interval: otpAuth.period,
-        // do not pad OTP secret if it is not of correct length.
-        isGoogle: true,
-      );
-      setState(() {
-        _elapsed = (now ~/ 1000) % otpAuth.period;
-        _period = otpAuth.period;
-        _currentOtp = totpCode;
-        _errorMessage = null;
-      });
-    } on FormatException catch (e, stackTrace) {
-      _logger.severe(
-        'Error while decoding otpauth url for ${widget.fieldKey}.',
-        e,
-        stackTrace,
-      );
-      final loc = AppLocalizations.of(context);
-      setState(() {
-        _currentOtp = CharConstants.empty;
-        _errorMessage = loc.otpErrorMessageGeneration(e);
-      });
-    }
+    setState(() => _currentOtp = otp);
+    return otp;
   }
 
   @override
@@ -2008,29 +2125,40 @@ class _OtpEntryFieldState extends _EntryFieldState {
 
   @override
   Future<bool> copyValue() async {
-    _logger.finer('Copying OTP value.');
+    // Both the stored token and the time step can change between ticks.
+    final otp = _updateOtp();
+    if (otp == null) {
+      return false;
+    }
     _highlightWidgetKey.currentState!.triggerHighlight();
-    Provider.of<Analytics>(
-      context,
-      listen: false,
-    ).events.trackCopyField(key: widget.fieldKey.key);
-    await Clipboard.setData(ClipboardData(text: _currentOtp));
+    await Clipboard.setData(ClipboardData(text: otp.code));
     return true;
   }
 
   @override
-  Widget _buildEntryFieldEditor() =>
-      _errorMessage?.let((it) => Text(it)) ??
-      OtpFieldEntryEditor(
-        period: _period,
-        elapsed: _elapsed,
-        otpCode: _currentOtp,
-      );
+  Widget _buildEntryFieldEditor() {
+    final otp = _currentOtp;
+    if (otp == null) {
+      final loc = AppLocalizations.of(context);
+      return Text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody));
+    }
+    return OtpFieldEntryEditor(
+      period: otp.period,
+      elapsed: otp.elapsed,
+      otpCode: otp.code,
+    );
+  }
 
   @override
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     if (entryAction == EntryAction.copyRawData) {
-      await Clipboard.setData(ClipboardData(text: _valueCurrent));
+      try {
+        await Clipboard.setData(ClipboardData(text: _valueCurrent));
+      } on FormatException {
+        if (mounted) {
+          context.showSnackBar(AppLocalizations.of(context).otpInvalidKeyBody);
+        }
+      }
       return;
     }
     return super._handleMenuEntrySelected(entryAction);
@@ -2192,6 +2320,7 @@ class StringEntryFieldEditor extends StatelessWidget {
           textCapitalization:
               commonField?.textCapitalization ?? TextCapitalization.sentences,
           controller: controller,
+          onChanged: (_) => AndroidPopupSession.userEdit(),
           onSaved: onSaved,
         ),
         ValueListenableBuilder<TextEditingValue>(

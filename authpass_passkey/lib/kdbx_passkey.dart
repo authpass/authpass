@@ -1,0 +1,99 @@
+import 'package:kdbx/kdbx.dart';
+
+import 'passkey.dart';
+import 'passkey_key.dart';
+import 'src/encoding.dart';
+
+/// The `KPEX_PASSKEY_*` fields KeePassXC and other KeePass applications share.
+abstract final class KdbxPasskey {
+  static final credentialId = KdbxKey('KPEX_PASSKEY_CREDENTIAL_ID');
+  static final privateKey = KdbxKey('KPEX_PASSKEY_PRIVATE_KEY_PEM');
+  static final userHandle = KdbxKey('KPEX_PASSKEY_USER_HANDLE');
+  static final relyingParty = KdbxKey('KPEX_PASSKEY_RELYING_PARTY');
+  static final username = KdbxKey('KPEX_PASSKEY_USERNAME');
+  static final backupEligible = KdbxKey('KPEX_PASSKEY_FLAG_BE');
+  static final backedUp = KdbxKey('KPEX_PASSKEY_FLAG_BS');
+
+  /// Older names. They win over the current ones, as in KeePassXC. Despite its
+  /// name the first one holds the credential id.
+  static final legacyCredentialId = KdbxKey('KPEX_PASSKEY_GENERATED_USER_ID');
+  static final legacyUsername = KdbxKey('KPXC_PASSKEY_USERNAME');
+
+  static final _fields = List<KdbxKey>.unmodifiable([
+    credentialId,
+    privateKey,
+    userHandle,
+    relyingParty,
+    username,
+    backupEligible,
+    backedUp,
+    legacyCredentialId,
+    legacyUsername,
+  ]);
+
+  /// Whether the entry has any passkey field, readable or not.
+  static bool isPresent(KdbxEntry entry) =>
+      _fields.any((field) => entry.getString(field) != null);
+
+  /// Returns null if the entry has no passkey. Throws a [FormatException] if
+  /// it is damaged or uses an unsupported key.
+  static Passkey? read(KdbxEntry entry) {
+    if (!isPresent(entry)) {
+      return null;
+    }
+    return Passkey(
+      relyingParty: _required(entry, relyingParty),
+      username: _text(entry, legacyUsername) ?? _text(entry, username) ?? '',
+      credentialId: decodeBase64Url(
+        _text(entry, legacyCredentialId) ?? _required(entry, credentialId),
+      ),
+      userHandle: decodeBase64Url(_required(entry, userHandle)),
+      key: PasskeyKey.fromPem(_required(entry, privateKey)),
+      backupEligible: _flag(entry, backupEligible),
+      backedUp: _flag(entry, backedUp),
+    );
+  }
+
+  /// Stores [passkey] in an entry that has none.
+  ///
+  /// Use a new entry. A merge keeps one whole version of an entry that changed
+  /// on two devices, which could drop a passkey added to an existing one.
+  static void write(KdbxEntry entry, Passkey passkey) {
+    if (isPresent(entry)) {
+      throw StateError('The entry already has a passkey');
+    }
+    void secret(KdbxKey key, String value) =>
+        entry.setString(key, ProtectedValue.fromString(value));
+    void plain(KdbxKey key, String value) =>
+        entry.setString(key, PlainValue(value));
+    secret(credentialId, encodeBase64Url(passkey.credentialId));
+    secret(privateKey, passkey.key.toPem());
+    secret(userHandle, encodeBase64Url(passkey.userHandle));
+    plain(relyingParty, passkey.relyingParty);
+    plain(username, passkey.username);
+    plain(backupEligible, passkey.backupEligible ? '1' : '0');
+    plain(backedUp, passkey.backedUp ? '1' : '0');
+  }
+
+  static String _required(KdbxEntry entry, KdbxKey key) {
+    final text = _text(entry, key);
+    if (text == null || text.isEmpty) {
+      throw const FormatException('Incomplete passkey');
+    }
+    return text;
+  }
+
+  static bool _flag(KdbxEntry entry, KdbxKey key) {
+    final text = _text(entry, key);
+    return text == null || text == '1' || text.toLowerCase() == 'true';
+  }
+
+  static String? _text(KdbxEntry entry, KdbxKey key) {
+    try {
+      return entry.getString(key)?.getText();
+    } on FormatException {
+      // ProtectedValue may include the original bytes in a UTF-8 error.
+      throw const FormatException('Invalid passkey field encoding');
+    }
+  }
+}

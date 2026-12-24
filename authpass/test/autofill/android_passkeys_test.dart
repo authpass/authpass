@@ -1,0 +1,315 @@
+import 'dart:convert';
+
+import 'package:authpass/autofill/android_passkeys.dart';
+import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_passkey/passkey.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:mockito/mockito.dart';
+import 'package:provider/provider.dart';
+import 'package:rxdart/rxdart.dart';
+
+import '../util/test_util.dart';
+import '../util/test_util.mocks.dart';
+
+class _AppDataBloc extends Fake implements AppDataBloc {
+  List<OpenedFile> files = [];
+
+  @override
+  Future<AppData> load() async =>
+      AppData((b) => b..previousFiles.replace(files));
+}
+
+void main() {
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  const site = 'example.com';
+  late KdbxFile file;
+  late MockKdbxBloc bloc;
+  late AndroidPasskeys passkeys;
+  late OpenedKdbxFiles files;
+  late BehaviorSubject<OpenedKdbxFiles> changes;
+
+  String request({String rpId = site, List<Passkey> allowed = const []}) =>
+      jsonEncode({
+        'rpId': rpId,
+        'challenge': 'AQID',
+        'allowCredentials': [
+          for (final passkey in allowed) ...[
+            {
+              'type': 'public-key',
+              'id': base64Url.encode(passkey.credentialId).replaceAll('=', ''),
+            },
+          ],
+        ],
+      });
+
+  Passkey create({String rpId = site, String username = 'anna'}) =>
+      Passkey.generate(
+        relyingParty: rpId,
+        username: username,
+        userHandle: Uint8List.fromList([1, 2, 3]),
+        algorithms: const [-7],
+      );
+
+  KdbxEntry add(Passkey passkey, {String title = 'Example'}) {
+    final root = file.body.rootGroup;
+    final entry = KdbxEntry.create(file, root)
+      ..setString(KdbxKeyCommon.TITLE, PlainValue(title));
+    KdbxPasskey.write(entry, passkey);
+    root.addEntry(entry);
+    return entry;
+  }
+
+  void open({bool enabled = true}) {
+    final source = FileSourceUrl(
+      Uri.parse('https://vault.example/'),
+      uuid: AppDataBloc.createUuid(),
+    );
+    files = OpenedKdbxFiles({
+      source: KdbxOpenedFile(
+        fileSource: source,
+        openedFile: OpenedFile(
+          (b) => b
+            ..lastOpenedAt = DateTime.utc(2025)
+            ..autofillEnabled = enabled
+            ..uuid = AppDataBloc.createUuid()
+            ..sourceType = OpenedFilesSourceType.Url
+            ..sourcePath = 'fixture'
+            ..name = 'fixture',
+        ),
+        kdbxFile: file,
+        kdbxFileContent: FileContent(Uint8List(0)),
+      ),
+    });
+  }
+
+  setUp(() {
+    file = TestUtil().createFile();
+    open();
+    bloc = MockKdbxBloc();
+    changes = BehaviorSubject.seeded(files);
+    when(bloc.openedFiles).thenAnswer((_) => files);
+    when(
+      bloc.openedFilesChanged,
+    ).thenAnswer((_) => changes);
+    passkeys = AndroidPasskeys(bloc);
+  });
+
+  List<Object?> names(String json) => [
+    for (final row in passkeys.matches(json)) ...[row['username']],
+  ];
+
+  test('offers only the passkeys the site accepts', () {
+    final anna = create();
+    final ben = create(username: 'ben');
+    add(anna);
+    add(ben);
+    add(create(rpId: 'example.org', username: 'other'));
+    expect(names(request()), ['anna', 'ben']);
+    expect(names(request(allowed: [ben])), ['ben']);
+    expect(names(request(rpId: 'login.example.com')), isEmpty);
+  });
+
+  test('skips excluded vaults and the recycle bin', () {
+    final entry = add(create());
+    open(enabled: false);
+    expect(names(request()), isEmpty);
+    open();
+    expect(names(request()), ['anna']);
+    file.deleteEntry(entry);
+    expect(names(request()), isEmpty);
+  });
+
+  test('one damaged passkey does not hide the others', () {
+    add(create(username: 'damaged')).setString(
+      KdbxPasskey.privateKey,
+      ProtectedValue.fromString('broken'),
+    );
+    add(create());
+    expect(names(request()), ['anna']);
+  });
+
+  test('a row always has a clean, readable name', () {
+    add(create(username: ''), title: 'My\u202e title');
+    add(create(username: ''), title: '');
+    expect(names(request()), ['My title', site]);
+  });
+
+  test('the same passkey in two entries is offered once', () {
+    final passkey = create();
+    add(passkey);
+    add(passkey);
+    expect(names(request()), ['anna']);
+  });
+
+  test('signs with the chosen passkey only while it is there', () async {
+    final entry = add(create());
+    add(create(username: 'ben'));
+    final id = passkeys.matches(request()).first['id']! as String;
+    final hash = Uint8List(32);
+    final json = await passkeys.sign(
+      request(),
+      id,
+      site: site,
+      clientDataHash: hash,
+    );
+    final response = jsonDecode(json!) as Map<String, dynamic>;
+    expect(
+      response['id'],
+      base64Url
+          .encode(KdbxPasskey.read(entry)!.credentialId)
+          .replaceAll('=', ''),
+    );
+    expect(
+      await passkeys.sign(
+        request(rpId: 'example.org'),
+        id,
+        site: 'example.org',
+        clientDataHash: hash,
+      ),
+      isNull,
+    );
+    // The caller was verified for another site than the request names.
+    expect(
+      await passkeys.sign(
+        request(),
+        id,
+        site: 'example.org',
+        clientDataHash: hash,
+      ),
+      isNull,
+    );
+    file.deleteEntry(entry);
+    expect(
+      await passkeys.sign(request(), id, site: site, clientDataHash: hash),
+      isNull,
+    );
+  });
+
+  test('knows whether another vault could still be opened', () async {
+    final appData = _AppDataBloc();
+    when(bloc.appDataBloc).thenReturn(appData);
+    final opened = files.values.single.openedFile;
+    appData.files = [opened];
+    expect(await passkeys.hasClosedVault(), isFalse);
+    final other = opened.rebuild((b) => b..uuid = AppDataBloc.createUuid());
+    appData.files = [opened, other];
+    expect(await passkeys.hasClosedVault(), isTrue);
+    appData.files = [opened, other.rebuild((b) => b..autofillEnabled = false)];
+    expect(await passkeys.hasClosedVault(), isFalse);
+  });
+
+  test('a key file or an empty password does not prove who is there', () {
+    final keyFile = Uint8List.fromList(List.filled(32, 7));
+    bool proves(Credentials value) => AndroidPasskeys.provesUser(value);
+    expect(proves(Credentials(ProtectedValue.fromString('secret'))), isTrue);
+    expect(
+      proves(Credentials.composite(ProtectedValue.fromString('a'), keyFile)),
+      isTrue,
+    );
+    expect(proves(Credentials.fromHash(Uint8List(32))), isTrue);
+    expect(proves(Credentials.composite(null, keyFile)), isFalse);
+    expect(
+      proves(Credentials.composite(ProtectedValue.fromString(''), keyFile)),
+      isFalse,
+    );
+    expect(proves(Credentials(ProtectedValue.fromString(''))), isFalse);
+  });
+
+  group('channel', () {
+    const channel = MethodChannel('app.authpass/popup/v1');
+
+    Future<Object?> invoke(String method, Object? args) async {
+      final response = await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(MethodCall(method, args)),
+        null,
+      );
+      return channel.codec.decodeEnvelope(response!);
+    }
+
+    test('answers without telling why something failed', () async {
+      final session = AndroidPopupSession(bloc);
+      addTearDown(session.dispose);
+      add(create());
+      final rows =
+          await invoke('passkeyMatches', {'request': request()})
+              as List<Object?>;
+      final row = rows.single! as Map<Object?, Object?>;
+      expect(row['verified'], isA<bool>());
+      final args = {'request': request(), 'site': site, 'id': row['id']};
+      expect(
+        await invoke('passkeySign', {...args, 'hash': Uint8List(32)}),
+        isA<String>(),
+      );
+      expect(
+        await invoke('passkeySign', {...args, 'origin': 'android:a'}),
+        isA<String>(),
+      );
+      // Neither, both, or no request at all.
+      expect(await invoke('passkeySign', args), isNull);
+      expect(
+        await invoke('passkeySign', {
+          ...args,
+          'hash': Uint8List(32),
+          'origin': 'android:a',
+        }),
+        isNull,
+      );
+      expect(await invoke('passkeyMatches', {'request': 'broken'}), isNull);
+      expect(await invoke('passkeyMatches', null), isNull);
+    });
+
+    testWidgets('unlocking for a passkey never opens the password list', (
+      tester,
+    ) async {
+      const unlock = MethodChannel('app.authpass/passkey');
+      addTearDown(() async {
+        messenger
+          ..setMockMethodCallHandler(channel, null)
+          ..setMockMethodCallHandler(unlock, null);
+        await AndroidPopupSession.initialize();
+      });
+      messenger
+        ..setMockMethodCallHandler(channel, (call) async => 'passkey')
+        ..setMockMethodCallHandler(unlock, (call) async => site);
+      await AndroidPopupSession.initialize();
+      expect(AndroidPopupSession.isPicker, isTrue);
+      await tester.pumpWidget(
+        Provider<KdbxBloc>.value(
+          value: bloc,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            onGenerateInitialRoutes: (_) => [MainAppScaffold.route()],
+            onGenerateRoute: (_) => null,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining(site), findsOneWidget);
+      expect(find.byType(MainAppScaffold), findsNothing);
+      // A download that adds the passkey is noticed.
+      var asked = 0;
+      messenger.setMockMethodCallHandler(unlock, (call) async {
+        asked++;
+        return null;
+      });
+      changes.add(files);
+      await tester.pump();
+      await tester.pump();
+      expect(asked, 1);
+      expect(find.textContaining(site), findsNothing);
+    });
+  });
+}

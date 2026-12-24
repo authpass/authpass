@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -6,6 +7,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/main.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -20,10 +22,13 @@ import 'package:provider/provider.dart';
 final _logger = Logger('main_app_scaffold');
 
 class MainAppScaffold extends StatelessWidget {
-  static MaterialPageRoute<void> route() => MaterialPageRoute(
-    settings: const RouteSettings(name: '/main'),
-    builder: (context) => MainAppScaffold(),
-  );
+  /// Where every way of unlocking a vault leads.
+  static MaterialPageRoute<void> route() => AndroidPopupSession.isPasskey
+      ? PasskeyUnlockScreen.route()
+      : MaterialPageRoute(
+          settings: const RouteSettings(name: '/main'),
+          builder: (context) => MainAppScaffold(),
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -103,25 +108,54 @@ class FocusWorkaroundPageRoute<T> extends MaterialPageRoute<T> {
 
 class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey();
-  KdbxEntry? _selectedEntry;
-
-  @override
-  void initState() {
-    super.initState();
-    // HardwareKeyboard.instance.addHandler(_debugEvent);
-    // RawKeyboard.instance.addListener(_debugEvent);
-  }
-
-  //   bool _debugEvent(KeyEvent ev) {
-  // //    final keys = RawKeyboard.instance.keysPressed.map((k) => '${k.keyId} (${k.keyLabel})');
-  // //    _logger.fine('Got key event. $keys');
-  //   return false;
-  //   }
+  final _selectedEntry = ValueNotifier<KdbxEntry?>(null);
+  Route<void>? _editorRoute;
+  bool _confirmingDiscard = false;
 
   @override
   void dispose() {
-    // HardwareKeyboard.instance.removeHandler(_debugEvent);
+    _selectedEntry.dispose();
     super.dispose();
+  }
+
+  Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
+    if (_selectedEntry.value == entry || _confirmingDiscard) {
+      return;
+    }
+    // Replacing a route bypasses PopScope. Honor the editor's Back guard
+    // for both explicit selections and keyboard or filter highlights.
+    final previous = _editorRoute;
+    if (previous != null &&
+        previous.popDisposition == RoutePopDisposition.doNotPop) {
+      _confirmingDiscard = true;
+      try {
+        final discard = await EntryDetailsScreen.confirmDiscard(context);
+        if (!mounted || previous != _editorRoute) {
+          return;
+        }
+        if (!discard) {
+          // The list's Add button creates its blank entry before selection.
+          if (type == EntrySelectionType.activeOpen) {
+            context.read<KdbxBloc>().discardUntouchedNewEntry(entry);
+          }
+          return;
+        }
+      } finally {
+        _confirmingDiscard = false;
+      }
+    }
+
+    final route = EntryDetailsScreen.route(entry: entry);
+    _editorRoute = route;
+    _selectedEntry.value = entry;
+    await _navigatorKey.currentState!.pushAndRemoveUntil(
+      route,
+      (route) => route.isFirst,
+    );
+    if (mounted && _editorRoute == route) {
+      _editorRoute = null;
+      _selectedEntry.value = null;
+    }
   }
 
   @override
@@ -135,42 +169,12 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
               assert(settings.name == Navigator.defaultRouteName);
               return MaterialPageRoute<void>(
                 settings: settings,
-                builder: (context) => PasswordList(
-                  selectedEntry: _selectedEntry,
-                  onEntrySelected: (entry, type) {
-                    if (_selectedEntry != entry) {
-                      final Future<dynamic> push;
-                      // if (type == EntrySelectionType.passiveHighlight) {
-                      //   push = _navigatorKey.currentState!.pushAndRemoveUntil(
-                      //     FocusWorkaroundPageRoute<void>(
-                      //       focusNode: WidgetsBinding
-                      //           .instance
-                      //           .focusManager
-                      //           .primaryFocus,
-                      //       settings: const RouteSettings(name: '/entry'),
-                      //       builder: (context) => EntryDetailsScreen(
-                      //         entry: entry,
-                      //       ),
-                      //     ),
-                      //     (route) => route.isFirst,
-                      //   );
-                      // } else {
-                      push = _navigatorKey.currentState!.pushAndRemoveUntil(
-                        EntryDetailsScreen.route(entry: entry),
-                        (route) => route.isFirst,
-                      );
-                      // }
-                      push.then((dynamic value) {
-                        _logger.finer('entry route was popped.');
-                        if (entry == _selectedEntry && mounted) {
-                          setState(() => _selectedEntry = null);
-                        }
-                      });
-                      setState(() {
-                        _selectedEntry = entry;
-                      });
-                    }
-                  },
+                builder: (context) => ValueListenableBuilder<KdbxEntry?>(
+                  valueListenable: _selectedEntry,
+                  builder: (context, selected, _) => PasswordList(
+                    selectedEntry: selected,
+                    onEntrySelected: _selectEntry,
+                  ),
                 ),
               );
             },
@@ -184,7 +188,12 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
               assert(settings.name == Navigator.defaultRouteName);
               return MaterialPageRoute<void>(
                 settings: settings,
-                builder: (context) => EmptyStateInitialRoute(),
+                builder: (context) => EmptyStateInitialRoute(
+                  onCreate: () => _selectEntry(
+                    context.read<KdbxBloc>().createEntry(),
+                    EntrySelectionType.activeOpen,
+                  ),
+                ),
               );
             },
           ),
@@ -195,6 +204,10 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
 }
 
 class EmptyStateInitialRoute extends StatelessWidget {
+  const EmptyStateInitialRoute({super.key, required this.onCreate});
+
+  final VoidCallback onCreate;
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -226,12 +239,7 @@ class EmptyStateInitialRoute extends StatelessWidget {
               // const Text('Select a password.'),
               const SizedBox(height: 32),
               PrimaryButton(
-                onPressed: () {
-                  final newEntry = context.read<KdbxBloc>().createEntry();
-                  Navigator.of(
-                    context,
-                  ).push(EntryDetailsScreen.route(entry: newEntry));
-                },
+                onPressed: onCreate,
                 child: Text(loc.addNewPasswordButtonLabel),
               ),
             ],

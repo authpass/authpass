@@ -7,6 +7,10 @@ on:
         description: 'Never Mind'
         required: false
         default: ''
+      mac_autofill:
+        description: 'Put the unfinished AutoFill extension into the macOS app. This uploads it to App Store Connect.'
+        type: boolean
+        default: false
   # Not on `stable`: a release's iOS and macOS builds are made and uploaded by
   # the laptop, as `tool/train.sh internal`'s `appstore:ios` and
   # `appstore:macos` steps. Building them here as well would hand App Store
@@ -20,15 +24,28 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: xcode-27
     strategy:
+      # Apple processes each upload independently. A timeout on one platform
+      # must not cancel the other platform's build or upload.
+      fail-fast: false
       matrix:
         platform: ['ios', 'macos']
     name: "Build ${{ matrix.platform }}"
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           submodules: true
+      - uses: actions/setup-node@v4
+        if: matrix.platform == 'macos'
+        with:
+          node-version: 22
+      - name: Check release SDK
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk ${{ matrix.platform == 'ios' && 'iphoneos' || 'macosx' }} --show-sdk-version)
+          echo "${{ matrix.platform }} SDK $sdk"
+          test "${sdk%%.*}" -ge 27
       # SOPS_AGE_KEY here too, and for a different reason than below:
       # ci-install-deps writes lib/env/production.dart, which the compiler
       # reads long after any one step has ended and `secrets exec` cannot
@@ -52,7 +69,9 @@ jobs:
       #
       # Profiles are named because naming them is what makes an expired one
       # fatal here rather than a signing failure twenty minutes in. All four,
-      # because this one step covers both platforms.
+      # because this one step covers both platforms. The two of the macOS
+      # AutoFill extension only when it is in the build: naming a profile the
+      # secrets file does not have is fatal as well.
       #
       # **Build and upload are two steps, not one.** They used to be one, with
       # the upload nesting `secrets exec` inside this child to get its key. That
@@ -82,10 +101,12 @@ jobs:
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
           RELEASE_PHASE: build
+          AUTHPASS_MAC_AUTOFILL: ${{ inputs.mac_autofill && 'YES' || 'NO' }}
         run: >-
           ./authpass/_tools/ship.sh keychain exec
           --profile ios_appstore --profile ios_appstore_autofill
           --profile macos_appstore --profile macos_developerid
+          ${{ inputs.mac_autofill && '--profile macos_appstore_autofill --profile macos_developerid_autofill' || '' }}
           --only ssh_keys.github_deploy --
           ./authpass/_tools/ci-release.sh ${{ matrix.platform }}
 

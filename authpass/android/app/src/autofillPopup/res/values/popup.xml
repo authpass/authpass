@@ -1,0 +1,14 @@
+<resources>
+    <color name="popup_accent">#5058B9</color>
+    <color name="popup_amber">#754600</color>
+    <color name="popup_text">#1B1D2D</color>
+    <color name="popup_secondary">#53576B</color>
+    <color name="popup_surface">#ECEDF8</color>
+    <color name="popup_warning_surface">#FFF1D6</color>
+    <style name="PopupDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/popup_accent</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowMinWidthMinor">0dp</item>
+        <item name="android:windowMinWidthMajor">0dp</item>
+    </style>
+</resources>

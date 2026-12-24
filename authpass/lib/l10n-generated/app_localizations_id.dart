@@ -11,6 +11,276 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
+  String get chromeSetupTitle => 'Chrome setup';
+
+  @override
+  String get chromeRegister => 'Register helper';
+
+  @override
+  String get chromeRemove => 'Remove registration';
+
+  @override
+  String get chromeInstalled =>
+      'Helper registered. Open the AuthPass extension in Chrome.';
+
+  @override
+  String get chromeRemoved => 'Helper registration removed.';
+
+  @override
+  String get chromeAskWindows =>
+      'Ask for Windows Hello before filling in Chrome';
+
+  @override
+  String get chromeAskMac =>
+      'Ask for Touch ID or Apple Watch before filling in Chrome';
+
+  @override
+  String get chromeBetweenChecks =>
+      'Between checks, another program controlling this profile could request a fill.';
+
+  @override
+  String get chromeFailed => 'Authentication failed or was cancelled.';
+
+  @override
+  String get chromeReopen =>
+      'Reopen and save your paired databases in AuthPass before unlocking Chrome access.';
+
+  @override
+  String get chromePairingUnavailable => 'Pairing unavailable';
+
+  @override
+  String get chromeResetWindows =>
+      'Check Windows Hello and your saved pairing. Reset the pairing to connect again.';
+
+  @override
+  String get chromeResetMac =>
+      'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.';
+
+  @override
+  String get chromeReset => 'Reset pairing';
+
+  @override
+  String get chromeDisconnecting => 'Disconnecting Chrome…';
+
+  @override
+  String get chromeConnect => 'Connect a Chrome profile';
+
+  @override
+  String get chromeChoose =>
+      'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.';
+
+  @override
+  String get chromeHelloUnavailable =>
+      'Windows Hello is unavailable. Set it up and restart AuthPass to pair.';
+
+  @override
+  String get chromeTouchUnavailable =>
+      'Set up Touch ID or Apple Watch and restart AuthPass to pair.';
+
+  @override
+  String get chromeOpenFirst => 'Open a database in AuthPass first.';
+
+  @override
+  String get chromePair => 'Pair Chrome';
+
+  @override
+  String get chromePaired => 'Chrome paired';
+
+  @override
+  String get chromeField =>
+      'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.';
+
+  @override
+  String get chromeChangeScope =>
+      'To change access, disconnect and pair again.';
+
+  @override
+  String get chromeWaitingForStorage =>
+      'Waiting for Chrome to save the pairing';
+
+  @override
+  String get chromeStorageHint =>
+      'If Chrome cannot save, cancel and try again.';
+
+  @override
+  String get chromeConfirmPairing => 'Confirm pairing in AuthPass';
+
+  @override
+  String get chromeCompare => 'Do the codes match?';
+
+  @override
+  String get chromeSelectDatabases =>
+      'Choose the databases this profile may use.';
+
+  @override
+  String get chromeCodesMatch => 'Codes match · Pair';
+
+  @override
+  String get chromeWaiting => 'Waiting for Chrome';
+
+  @override
+  String get chromeCompareHint =>
+      'Click Compare codes in Chrome within 90 seconds.';
+
+  @override
+  String get chromeLocked => 'Chrome access locked';
+
+  @override
+  String get chromeOpening => 'Opening databases…';
+
+  @override
+  String get chromeUnlock => 'Unlock';
+
+  @override
+  String get chromeLock => 'Lock Chrome access';
+
+  @override
+  String get chromeDisconnect => 'Disconnect Chrome';
+
+  @override
+  String get chromeFinishing => 'Waiting for AuthPass to finish…';
+
+  @override
+  String get chromeNoLogins => 'No matching logins in the selected databases.';
+
+  @override
+  String get chromeOnce => 'Fill once';
+
+  @override
+  String get chromeEvery => 'Before every fill';
+
+  @override
+  String get chromeRecent => 'After 15 minutes';
+
+  @override
+  String get chromeNever => 'Never';
+
+  @override
+  String get chromeNeverWarning =>
+      'Any program running as you could then read passwords from the databases this browser may fill from.';
+
+  @override
+  String get chromeUnlockReason =>
+      'unlock access to the paired databases for Chrome';
+
+  @override
+  String get chromeDatabase => 'Database';
+
+  @override
+  String chromeAllowed(String names) {
+    return 'Allowed databases · $names';
+  }
+
+  @override
+  String chromePairedNames(String names) {
+    return 'Paired with Chrome · $names';
+  }
+
+  @override
+  String chromeUnlockFor(String origin) {
+    return 'Unlock to choose a login for $origin';
+  }
+
+  @override
+  String get chromeRecentHint =>
+      'Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.';
+
+  @override
+  String get chromeFillBoth => 'Fill username and password in Chrome?';
+
+  @override
+  String get chromeFillUser => 'Fill username in Chrome?';
+
+  @override
+  String get chromeFillPassword => 'Fill password in Chrome?';
+
+  @override
+  String chromeOtherLogins(String domain) {
+    return 'Other logins on $domain';
+  }
+
+  @override
+  String chromeConfirmRelated(String username, String site) {
+    return 'Use $username saved for $site here?';
+  }
+
+  @override
+  String chromePairReason(String names, String frequency) {
+    return 'pair Chrome with $names. Ask before filling: $frequency.';
+  }
+
+  @override
+  String chromeTurnOffReason(String warning) {
+    return 'turn off authentication for Chrome fills. $warning';
+  }
+
+  @override
+  String chromeReduceReason(String frequency) {
+    return 'reduce authentication for Chrome to “$frequency”';
+  }
+
+  @override
+  String chromeFillReason(String origin) {
+    return 'fill a login on $origin';
+  }
+
+  @override
+  String chromeClosed(String id) {
+    return 'Closed database · $id';
+  }
+
+  @override
+  String get chromeOtherSites => 'Allow other HTTPS sites until AuthPass quits';
+
+  @override
+  String get chromeOtherSitesInfo =>
+      'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.';
+
+  @override
+  String get chromeRegistrationFailed =>
+      'Could not register the helper. Check the installation and remove any previous registration from its original app.';
+
+  @override
+  String get chromeRepair => 'Repair registration';
+
+  @override
+  String get chromeRepairDetails =>
+      'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?';
+
+  @override
+  String get chromeWindowsHelper =>
+      'Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.';
+
+  @override
+  String get chromeMacHelper =>
+      'Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.';
+
+  @override
+  String get chromeAutofill => 'Chrome autofill';
+
+  @override
+  String get chromeManage =>
+      'Connect Chrome and choose which open databases it can use.';
+
+  @override
+  String get chromeUnavailable =>
+      'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.';
+
+  @override
+  String get chromeBack => 'Back to AuthPass';
+
+  @override
+  String get shareUsageStatistics => 'Share usage statistics';
+
+  @override
+  String get shareUsageStatisticsDetails =>
+      'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.';
+
+  @override
+  String get usagePreferenceSaveFailed =>
+      'Could not save your choice. Statistics are off for this session. Please try again.';
+
+  @override
   String get fieldUserName => 'Pengguna';
 
   @override
@@ -98,6 +368,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get quickUnlockingFiles => 'Membuka file cepat …';
 
   @override
+  String get quickUnlockSetupCanceled => 'Quick Unlock setup was cancelled.';
+
+  @override
+  String get quickUnlockSetupFailed =>
+      'Could not save your password for Quick Unlock. You will need to enter it next time.';
+
+  @override
   String openFileProgress(Object fileName, Object current, Object totalCount) {
     return 'Membuka $fileName … ($current / $totalCount)';
   }
@@ -151,6 +428,50 @@ class AppLocalizationsId extends AppLocalizations {
   String get lockAllFiles => 'Kunci Semua file terbuka';
 
   @override
+  String get idleLockTitle => 'Lock AuthPass after inactivity';
+
+  @override
+  String get idleLockHelp =>
+      'Time away from AuthPass counts. Turning off the screen always locks your vaults.';
+
+  @override
+  String get reuseTitle => 'Reuse unlocked vaults for autofill';
+
+  @override
+  String get reuseHelp =>
+      'Starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.';
+
+  @override
+  String get lockImmediately => 'Immediately on leaving AuthPass';
+
+  @override
+  String get lockNever => 'Never';
+
+  @override
+  String get reuseDisabled => 'Ask every time';
+
+  @override
+  String get timeoutHalfMinute => '30 seconds';
+
+  @override
+  String timeoutMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timeoutUpdateFailed => 'Couldn’t change the lock settings.';
+
+  @override
+  String get unlockDrafts =>
+      'Your changes are still open. Unlock each vault to continue.';
+
+  @override
   String get preferenceAllowScreenshots =>
       'Izinkan Menangkap Layar di aplikasi ini';
 
@@ -158,8 +479,57 @@ class AppLocalizationsId extends AppLocalizations {
   String get preferenceEnableAutoFill => 'Izinkan Isi Otomatis';
 
   @override
+  String get androidAutofillTitle => 'Use AuthPass for Android autofill';
+
+  @override
+  String get androidAutofillOff =>
+      'Choose AuthPass in Android settings. Chrome also needs its own setting.';
+
+  @override
+  String get androidAutofillOn =>
+      'Android is using AuthPass. Tap a login field to get started.';
+
+  @override
+  String get androidAutofillUnknown =>
+      'Couldn’t check Android autofill. Tap to try again.';
+
+  @override
+  String get androidAutofillBrowserOn =>
+      'Set to use Android’s autofill service';
+
+  @override
+  String get androidAutofillBrowserUnknown =>
+      'Chrome hasn’t reported its setting. If you use Chrome, select “Autofill using another service” in Chrome settings and restart Chrome. Tap to check again.';
+
+  @override
+  String get androidAutofillSettingsFailed =>
+      'Couldn’t open settings. Open them manually to change autofill.';
+
+  @override
+  String get androidAutofillPreviews => 'Show matching accounts';
+
+  @override
+  String get androidAutofillPreviewsFailed =>
+      'Couldn’t change account previews.';
+
+  @override
+  String get androidAutofillPreviewsHelp =>
+      'Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.';
+
+  @override
+  String get androidAutofillVault =>
+      'Include this database in Android autofill suggestions and Search AuthPass.';
+
+  @override
+  String get autofillExcludedVault =>
+      'Autofill is off for this database. Open it in AuthPass to change that setting.';
+
+  @override
+  String get androidAutofillSetup => 'Set up autofill';
+
+  @override
   String get enableAutofillSuggestionBanner =>
-      'You can you can fill field of other application by enabling autofill!';
+      'Fill logins in other apps with AuthPass.';
 
   @override
   String get dismissAutofillSuggestionBannerButton => 'ABAIKAN';
@@ -357,6 +727,90 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get autofillPrompt => 'Pilih entri kata sandi untuk isi otomatis.';
+
+  @override
+  String get autofillUnlock => 'Unlock AuthPass';
+
+  @override
+  String get autofillSearch => 'Search AuthPass';
+
+  @override
+  String get autofillSearchHint => 'Title or username';
+
+  @override
+  String get autofillSearchEmpty => 'No matching logins';
+
+  @override
+  String get autofillSearchRefine =>
+      'Refine your search to narrow the results.';
+
+  @override
+  String get autofillConfirmTitle => 'Share this login?';
+
+  @override
+  String get autofillWarning =>
+      'AuthPass can’t verify this match. Only share your username and password if you trust this app.';
+
+  @override
+  String get autofillPasswordOnlyWarning =>
+      'AuthPass can’t verify this match. Only share your password if you trust this app.';
+
+  @override
+  String get autofillRequester => 'Requesting app';
+
+  @override
+  String get autofillClaim => 'Website reported by the app';
+
+  @override
+  String get autofillDestination => 'Saved for';
+
+  @override
+  String get autofillUnknown => 'Unknown or unavailable';
+
+  @override
+  String get autofillConfirmOnce => 'Share once';
+
+  @override
+  String get autofillRememberApp => 'Remember this app for this login';
+
+  @override
+  String get autofillRememberHint =>
+      'The link syncs with your vault. You’ll still confirm each fill.';
+
+  @override
+  String get autofillShareAndRemember => 'Share and remember';
+
+  @override
+  String get autofillRememberFailed =>
+      'AuthPass couldn’t confirm the app link was saved. Check your vault.';
+
+  @override
+  String get passkeys => 'Passkeys';
+
+  @override
+  String passkeyNotFound(String site) {
+    return 'No passkey for $site in the open databases.';
+  }
+
+  @override
+  String get passkeyRefused =>
+      'AuthPass couldn’t verify that this app may use the passkey.';
+
+  @override
+  String get passkeyFailed =>
+      'AuthPass couldn’t sign in with this passkey. Try again.';
+
+  @override
+  String get passkeyScreenLock =>
+      'Set a screen lock on this device to use this passkey.';
+
+  @override
+  String get androidPasskeysOn =>
+      'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.';
+
+  @override
+  String get androidPasskeysOff =>
+      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your databases.';
 
   @override
   String get copiedToClipboard => 'Disalin ke papan klip.';
@@ -580,6 +1034,14 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get unsavedChangesDiscardActionLabel => 'Batalkan perubahan';
+
+  @override
+  String get entryFieldConflict =>
+      'A field you edited changed elsewhere. Nothing was saved. Copy any edits you want to keep, then discard your changes and reopen the entry.';
+
+  @override
+  String get entryDeletedElsewhere =>
+      'This entry was deleted elsewhere. Your edits can’t be saved here. Copy anything you want to keep before closing.';
 
   @override
   String get deletePermanentlyAction => 'Hapus Permanen';
@@ -1070,6 +1532,14 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get entryRenameFieldPromptLabel => 'Enter the new name for the field';
+
+  @override
+  String get entryFieldNameInUse =>
+      'That field name is already in use. Choose another name.';
+
+  @override
+  String get entryFieldNameReserved =>
+      'That name is reserved for one-time passwords. Choose another name.';
 
   @override
   String get promptDialogPasteActionTooltip => 'Tempel dari papan klip';
