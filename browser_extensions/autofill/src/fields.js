@@ -11,9 +11,11 @@ function usernameHint(field) {
     login.test(value.replace(/[-_.\[\]]/g, '')));
 }
 
-function inspectLogin() {
+function inspectLogin(requested = false) {
+  // Chrome also hides a page while another window covers it, as AuthPass
+  // does during a request. Only starting one needs a visible page.
   if (window !== top || location.protocol !== 'https:' || window.origin !== location.origin ||
-      document.hidden || document.prerendering) return false;
+      (document.hidden && !requested) || document.prerendering) return false;
   const url = location.href;
   const usable = field => field.isConnected && !field.matches(':disabled, [readonly]') &&
     !field.closest('[inert]') && field.offsetWidth && field.offsetHeight &&
@@ -113,7 +115,7 @@ function watchLogin({ username, password, form, url, original }) {
   }
   return records => {
     if (records.some(invalidates)) return false;
-    const current = inspectLogin();
+    const current = inspectLogin(true);
     return current && current.url === url && current.form === form &&
       current.username === username && current.password === password &&
       current.original.length === original.length &&
@@ -139,15 +141,14 @@ function bindLogin(login, fromField, onEnd) {
     active = false;
     observer.disconnect();
     removeEventListener('pagehide', cancel, true);
-    removeEventListener('visibilitychange', cancel, true);
     removeEventListener('input', edited, true);
     port.disconnect();
     onEnd();
   }
   port.onDisconnect.addListener(cancel);
   observer.observe(document, { subtree: true, childList: true, attributes: true });
+  // The worker ends the request when the person switches tabs.
   addEventListener('pagehide', cancel, true);
-  addEventListener('visibilitychange', cancel, true);
   addEventListener('input', edited, true);
   port.onMessage.addListener(answer => {
     if (!active) return;

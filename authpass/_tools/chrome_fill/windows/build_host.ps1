@@ -43,7 +43,7 @@ constexpr wchar_t kStore[] = LR"(Software\AuthPass\$store\$id)";
 @echo off
 call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
 cl /nologo /EHsc /std:c++17 /W4 /WX /I. /DDEMO_SERVER /LD "$cpp" "$security" /Fe:demo_pipe.dll /link windowsapp.lib crypt32.lib advapi32.lib user32.lib wtsapi32.lib || exit /b 1
-cl /nologo /EHsc /std:c++17 /W4 /WX /I. "$cpp" /Fe:authpass-bridge.exe || exit /b 1
+cl /nologo /EHsc /std:c++17 /W4 /WX /I. "$cpp" /Fe:authpass-bridge.exe user32.lib || exit /b 1
 "@ | Set-Content build.cmd -Encoding ASCII
     cmd.exe /d /c 'build.cmd > native.log 2>&1'
     if ($LASTEXITCODE) {

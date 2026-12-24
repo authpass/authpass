@@ -54,7 +54,8 @@ void main(List<String> args) {
       exitCode = 1;
       return;
     }
-    final reply = readFrame(fd, buffer, const Duration(seconds: 95));
+    // Slightly longer than AuthPass and the extension wait for a choice.
+    final reply = readFrame(fd, buffer, const Duration(seconds: 305));
     buffer.asTypedList(reply.length).setAll(0, reply);
     if (_write(1, buffer, reply.length) != reply.length) {
       exitCode = 1;

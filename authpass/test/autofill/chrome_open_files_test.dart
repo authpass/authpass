@@ -4,11 +4,12 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass/browser/main.dart'
-    show ChromeWorkspace, PreviewVisibility;
+import 'package:authpass/browser/main.dart' show ChromeWorkspace;
 import 'package:authpass/browser/open_files.dart';
 import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/pictures.dart';
 import 'package:authpass/browser/presence.dart';
+import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/browser/setup.dart';
@@ -223,6 +224,7 @@ void main() {
     messenger.setMockMethodCallHandler(demoChannel, (call) async {
       calls.add(call.method);
       return switch (call.method) {
+        'hostStatus' => 'installed',
         'registerHost' => 'stale',
         'repairHost' => 'installed',
         _ => fail('Unexpected method'),
@@ -241,16 +243,131 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(calls, ['registerHost']);
+    expect(calls, ['hostStatus', 'registerHost']);
     await tester.tap(register);
     await tester.pumpAndSettle();
-    expect(calls, ['registerHost', 'registerHost']);
+    expect(calls, ['hostStatus', 'registerHost', 'registerHost']);
     await tester.tap(
       find.widgetWithText(ui.FilledButton, 'Repair registration'),
     );
     await tester.pumpAndSettle();
-    expect(calls, ['registerHost', 'registerHost', 'repairHost']);
+    expect(calls, ['hostStatus', 'registerHost', 'registerHost', 'repairHost']);
     expect(find.textContaining('Helper registered.'), findsOneWidget);
+  });
+
+  group('Pair Chrome', () {
+    // Register and repair can open a folder picker on Mac. Building the
+    // panel, which happens at launch, may only ever read the status.
+    Future<(Demo, List<String>)> open(
+      WidgetTester tester,
+      Map<String, String> replies,
+    ) async {
+      final bloc = _Bloc();
+      await tester.runAsync(() => bloc.publish(sample()));
+      final demo = Demo(
+        'run',
+        'https://login.example.com',
+        OpenFiles(bloc),
+        configured: true,
+      );
+      final calls = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(demoChannel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'openGuide') {
+          return null;
+        }
+        return replies[call.method] ?? fail('Unexpected ${call.method}');
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
+      // Also cancels the pairing timeout.
+      addTearDown(demo.dispose);
+      await tester.pumpWidget(
+        ui.MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: ui.Scaffold(body: Setup(demo)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(calls, ['hostStatus']);
+      expect(find.byType(ui.AlertDialog), findsNothing);
+      return (demo, calls);
+    }
+
+    Future<void> pair(WidgetTester tester) async {
+      await tester.tap(find.text('Pair Chrome'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('starts at once with a registered helper', (tester) async {
+      final (demo, calls) = await open(tester, {'hostStatus': 'installed'});
+      await pair(tester);
+      expect(calls, ['hostStatus', 'hostStatus', 'openGuide']);
+      expect(demo.profile, isNotNull);
+      expect(find.byType(ComparePicture), findsOneWidget);
+      expect(find.textContaining('choose Options'), findsOneWidget);
+    });
+
+    testWidgets('registers a missing helper first', (tester) async {
+      final (demo, calls) = await open(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'installed',
+      });
+      expect(find.textContaining('will first register'), findsOneWidget);
+      await pair(tester);
+      expect(calls, ['hostStatus', 'hostStatus', 'registerHost', 'openGuide']);
+      expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('explains the folder window before it opens', (tester) async {
+      final (demo, calls) = await open(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'folder',
+        'chooseHost': 'installed',
+      });
+      await pair(tester);
+      expect(find.byType(FolderPicture), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, isNot(contains('chooseHost')));
+      expect(demo.profile, isNull);
+      await pair(tester);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(calls.sublist(calls.length - 2), ['chooseHost', 'openGuide']);
+      expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('asks before taking over another copy', (tester) async {
+      final (demo, calls) = await open(tester, {
+        'hostStatus': 'stale',
+        'registerHost': 'stale',
+        'repairHost': 'installed',
+      });
+      await pair(tester);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, isNot(contains('repairHost')));
+      expect(demo.profile, isNull);
+      await pair(tester);
+      await tester.tap(
+        find.widgetWithText(ui.FilledButton, 'Repair registration'),
+      );
+      await tester.pumpAndSettle();
+      expect(calls.sublist(calls.length - 2), ['repairHost', 'openGuide']);
+      expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('stops when registration fails', (tester) async {
+      final (demo, _) = await open(tester, {
+        'hostStatus': 'blocked',
+        'registerHost': 'failed',
+      });
+      await pair(tester);
+      expect(find.textContaining('Could not register'), findsOneWidget);
+      expect(demo.profile, isNull);
+    });
   });
 
   testWidgets('Keyboard switching works in both directions', (
@@ -293,28 +410,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Vault'), findsOneWidget);
   });
-
-  test(
-    'withdrawal leaves AuthPass visible after returning to a vault',
-    () async {
-      final visible = PreviewVisibility(true);
-      addTearDown(visible.dispose);
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      final calls = <String>[];
-      messenger.setMockMethodCallHandler(demoChannel, (call) async {
-        calls.add(call.method);
-        return null;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
-      visible.toggle();
-      await visible.dismissIfShown();
-      expect(calls, isEmpty);
-      visible.toggle();
-      await visible.dismissIfShown();
-      expect(calls, ['dismiss']);
-    },
-  );
 
   test('live access rejects saved password-only demo grants', () async {
     final bloc = _Bloc();

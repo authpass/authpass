@@ -88,6 +88,27 @@ class OpenFiles implements ChromeFiles {
   }
 
   @override
+  bool canSave(KdbxFile file) =>
+      samples == null && bloc.canAddAutofillLink(file);
+
+  @override
+  Future<bool> addWebsite(KdbxEntry entry, String origin) =>
+      bloc.addAutofillWebsite(entry, origin);
+
+  @override
+  Future<KdbxEntry?> createLogin(
+    KdbxFile file, {
+    required String origin,
+    required String username,
+    required String password,
+  }) => bloc.createAutofillLogin(
+    file,
+    origin: origin,
+    username: username,
+    password: password,
+  );
+
+  @override
   void release(KdbxFile file) {
     // KdbxBloc alone owns the file and decides when to dispose it.
   }

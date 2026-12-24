@@ -28,6 +28,7 @@ Verification pending{nullptr};
 std::atomic<int> epoch{0};
 std::atomic<int> cancelled{0};
 HWND owner{};
+HWND previous{};
 HWND monitorWindow{};
 
 BOOL CALLBACK findWindow(HWND window, LPARAM) {
@@ -97,12 +98,27 @@ API void notifyLock() {
 }
 API ULONGLONG elapsed() { return GetTickCount64(); }
 
+// Works only because the helper Chrome started hands over its right to
+// change the front window. Otherwise Windows just flashes the taskbar.
 API void activate() {
+  const HWND front = GetForegroundWindow();
+  // A request can ask twice, first to unlock and then to choose.
+  if (front && front != owner) previous = front;
   if (IsIconic(owner)) ShowWindowAsync(owner, SW_RESTORE);
   if (!SetForegroundWindow(owner)) {
     FLASHWINFO info{sizeof(FLASHWINFO), owner, FLASHW_TRAY, 3, 0};
     FlashWindowEx(&info);
   }
+}
+
+// Returns to the window that was in front before the request, unless the
+// person has already switched to another one.
+API void dismiss() {
+  const HWND front = GetForegroundWindow();
+  if (previous && IsWindow(previous) && (!front || front == owner)) {
+    SetForegroundWindow(previous);
+  }
+  previous = nullptr;
 }
 
 // Synchronous calls on a worker isolate only. No UI thread waits on WinRT.
