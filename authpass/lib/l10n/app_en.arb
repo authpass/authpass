@@ -2344,9 +2344,83 @@
       "versionName": {}
     }
   },
-  "databaseKdbxUpgradeSuccessful": "Successfully upgraded file and saved.",
-  "@databaseKdbxUpgradeSuccessful": {
-    "description": ""
+  "kdbx4UpgradeDialogTitle": "Upgrade to KDBX 4?",
+  "@kdbx4UpgradeDialogTitle": {
+    "description": "Title of the dialog shown before a database is converted from the file format KDBX 3 to KDBX 4."
+  },
+  "kdbx4UpgradeDialogMessage": "AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.",
+  "@kdbx4UpgradeDialogMessage": {
+    "description": "Explains what the upgrade of a database to KDBX 4 means for the user."
+  },
+  "kdbx4UpgradeCopyAction": "Save a copy first",
+  "@kdbx4UpgradeCopyAction": {
+    "description": "Recommended button in the KDBX 4 upgrade dialog. The user chooses where to save a copy of the current file, then the upgrade starts."
+  },
+  "kdbx4UpgradeWithoutCopyAction": "Upgrade without a copy",
+  "@kdbx4UpgradeWithoutCopyAction": {
+    "description": "Button in the KDBX 4 upgrade dialog, which starts the upgrade right away."
+  },
+  "kdbx4UpgradeLoading": "Loading the current file",
+  "@kdbx4UpgradeLoading": {
+    "description": "Progress message while the current version of a database is loaded, before it is upgraded to KDBX 4."
+  },
+  "kdbx4UpgradeRunning": "Upgrading and checking",
+  "@kdbx4UpgradeRunning": {
+    "description": "Progress message while a database is upgraded to KDBX 4 and compared with the original."
+  },
+  "kdbx4UpgradeSuccessful": "{numEntries, plural, =0 {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, nothing was lost.} =1 {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, your entry is unchanged.} other {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, all {numEntries} entries are unchanged.}}",
+  "@kdbx4UpgradeSuccessful": {
+    "description": "Shown after a database was upgraded to KDBX 4, checked and saved.",
+    "placeholders": {
+      "numEntries": {
+        "type": "int",
+        "example": "123"
+      }
+    }
+  },
+  "kdbx4UpgradeFailedTitle": "Database not upgraded",
+  "@kdbx4UpgradeFailedTitle": {
+    "description": "Title of the dialog shown if a database was not upgraded to KDBX 4. The message below it explains why."
+  },
+  "kdbx4UpgradeReadOnly": "AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.",
+  "@kdbx4UpgradeReadOnly": {
+    "description": "Reason why a database was not upgraded to KDBX 4: it was opened from a place AuthPass cannot write to."
+  },
+  "kdbx4UpgradeUnsavedChanges": "This database has unsaved changes. Save them first, then upgrade.",
+  "@kdbx4UpgradeUnsavedChanges": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the user edited it and did not save yet."
+  },
+  "kdbx4UpgradeDuplicateEntries": "This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.",
+  "@kdbx4UpgradeDuplicateEntries": {
+    "description": "Reason why a database was not upgraded to KDBX 4: see duplicateEntriesDialogMessage. AuthPass offers the repair when the database is opened."
+  },
+  "kdbx4UpgradeUnavailable": "AuthPass could not load the current version of this database. Check your connection and try again.",
+  "@kdbx4UpgradeUnavailable": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the file could not be loaded from where it is stored, for example without an internet connection."
+  },
+  "kdbx4UpgradeAlreadyUpgraded": "This database already uses KDBX 4. AuthPass has opened the current version.",
+  "@kdbx4UpgradeAlreadyUpgraded": {
+    "description": "Reason why a database was not upgraded to KDBX 4: it already was, probably on another device."
+  },
+  "kdbx4UpgradeChanged": "The database was changed or saved in the meantime. Nothing was upgraded. Please try again.",
+  "@kdbx4UpgradeChanged": {
+    "description": "Reason why a database was not upgraded to KDBX 4: it changed here or on another device while the upgrade was running."
+  },
+  "kdbx4UpgradeCheckFailed": "AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.",
+  "@kdbx4UpgradeCheckFailed": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the automatic check found a difference or could not read the upgraded file."
+  },
+  "kdbx4UpgradeNotSaved": "The upgraded file could not be saved. AuthPass keeps using the old version. Check your connection and try again.",
+  "@kdbx4UpgradeNotSaved": {
+    "description": "Reason why a database was not upgraded to KDBX 4: writing the file failed, for example without an internet connection."
+  },
+  "kdbx4UpgradeCopyFailed": "The copy could not be saved, so the database was not upgraded.",
+  "@kdbx4UpgradeCopyFailed": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but that failed."
+  },
+  "kdbx4UpgradeCopySameFile": "This is the database itself. Choose another name or folder for the copy.",
+  "@kdbx4UpgradeCopySameFile": {
+    "description": "Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but chose the open file. The upgrade would overwrite that copy."
   },
   "databaseReload": "Reload and Merge",
   "@databaseReload": {

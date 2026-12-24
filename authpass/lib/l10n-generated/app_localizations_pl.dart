@@ -1991,8 +1991,81 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get databaseKdbxUpgradeSuccessful =>
-      'Successfully upgraded file and saved.';
+  String get kdbx4UpgradeDialogTitle => 'Upgrade to KDBX 4?';
+
+  @override
+  String get kdbx4UpgradeDialogMessage =>
+      'AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.';
+
+  @override
+  String get kdbx4UpgradeCopyAction => 'Save a copy first';
+
+  @override
+  String get kdbx4UpgradeWithoutCopyAction => 'Upgrade without a copy';
+
+  @override
+  String get kdbx4UpgradeLoading => 'Loading the current file';
+
+  @override
+  String get kdbx4UpgradeRunning => 'Upgrading and checking';
+
+  @override
+  String kdbx4UpgradeSuccessful(int numEntries) {
+    String _temp0 = intl.Intl.pluralLogic(
+      numEntries,
+      locale: localeName,
+      other:
+          'Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, all $numEntries entries are unchanged.',
+      one:
+          'Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, your entry is unchanged.',
+      zero:
+          'Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, nothing was lost.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get kdbx4UpgradeFailedTitle => 'Database not upgraded';
+
+  @override
+  String get kdbx4UpgradeReadOnly =>
+      'AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.';
+
+  @override
+  String get kdbx4UpgradeUnsavedChanges =>
+      'This database has unsaved changes. Save them first, then upgrade.';
+
+  @override
+  String get kdbx4UpgradeDuplicateEntries =>
+      'This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.';
+
+  @override
+  String get kdbx4UpgradeUnavailable =>
+      'AuthPass could not load the current version of this database. Check your connection and try again.';
+
+  @override
+  String get kdbx4UpgradeAlreadyUpgraded =>
+      'This database already uses KDBX 4. AuthPass has opened the current version.';
+
+  @override
+  String get kdbx4UpgradeChanged =>
+      'The database was changed or saved in the meantime. Nothing was upgraded. Please try again.';
+
+  @override
+  String get kdbx4UpgradeCheckFailed =>
+      'AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.';
+
+  @override
+  String get kdbx4UpgradeNotSaved =>
+      'The upgraded file could not be saved. AuthPass keeps using the old version. Check your connection and try again.';
+
+  @override
+  String get kdbx4UpgradeCopyFailed =>
+      'The copy could not be saved, so the database was not upgraded.';
+
+  @override
+  String get kdbx4UpgradeCopySameFile =>
+      'This is the database itself. Choose another name or folder for the copy.';
 
   @override
   String get databaseReload => 'Reload and Merge';

@@ -3506,11 +3506,113 @@ abstract class AppLocalizations {
   /// **'Upgrade to {versionName}'**
   String databaseKdbxUpgradeVersion(Object versionName);
 
-  ///
+  /// Title of the dialog shown before a database is converted from the file format KDBX 3 to KDBX 4.
   ///
   /// In en, this message translates to:
-  /// **'Successfully upgraded file and saved.'**
-  String get databaseKdbxUpgradeSuccessful;
+  /// **'Upgrade to KDBX 4?'**
+  String get kdbx4UpgradeDialogTitle;
+
+  /// Explains what the upgrade of a database to KDBX 4 means for the user.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.'**
+  String get kdbx4UpgradeDialogMessage;
+
+  /// Recommended button in the KDBX 4 upgrade dialog. The user chooses where to save a copy of the current file, then the upgrade starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy first'**
+  String get kdbx4UpgradeCopyAction;
+
+  /// Button in the KDBX 4 upgrade dialog, which starts the upgrade right away.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade without a copy'**
+  String get kdbx4UpgradeWithoutCopyAction;
+
+  /// Progress message while the current version of a database is loaded, before it is upgraded to KDBX 4.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the current file'**
+  String get kdbx4UpgradeLoading;
+
+  /// Progress message while a database is upgraded to KDBX 4 and compared with the original.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrading and checking'**
+  String get kdbx4UpgradeRunning;
+
+  /// Shown after a database was upgraded to KDBX 4, checked and saved.
+  ///
+  /// In en, this message translates to:
+  /// **'{numEntries, plural, =0 {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, nothing was lost.} =1 {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, your entry is unchanged.} other {Upgraded to KDBX 4 and saved. AuthPass compared the new file with the old one, all {numEntries} entries are unchanged.}}'**
+  String kdbx4UpgradeSuccessful(int numEntries);
+
+  /// Title of the dialog shown if a database was not upgraded to KDBX 4. The message below it explains why.
+  ///
+  /// In en, this message translates to:
+  /// **'Database not upgraded'**
+  String get kdbx4UpgradeFailedTitle;
+
+  /// Reason why a database was not upgraded to KDBX 4: it was opened from a place AuthPass cannot write to.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.'**
+  String get kdbx4UpgradeReadOnly;
+
+  /// Reason why a database was not upgraded to KDBX 4: the user edited it and did not save yet.
+  ///
+  /// In en, this message translates to:
+  /// **'This database has unsaved changes. Save them first, then upgrade.'**
+  String get kdbx4UpgradeUnsavedChanges;
+
+  /// Reason why a database was not upgraded to KDBX 4: see duplicateEntriesDialogMessage. AuthPass offers the repair when the database is opened.
+  ///
+  /// In en, this message translates to:
+  /// **'This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.'**
+  String get kdbx4UpgradeDuplicateEntries;
+
+  /// Reason why a database was not upgraded to KDBX 4: the file could not be loaded from where it is stored, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not load the current version of this database. Check your connection and try again.'**
+  String get kdbx4UpgradeUnavailable;
+
+  /// Reason why a database was not upgraded to KDBX 4: it already was, probably on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This database already uses KDBX 4. AuthPass has opened the current version.'**
+  String get kdbx4UpgradeAlreadyUpgraded;
+
+  /// Reason why a database was not upgraded to KDBX 4: it changed here or on another device while the upgrade was running.
+  ///
+  /// In en, this message translates to:
+  /// **'The database was changed or saved in the meantime. Nothing was upgraded. Please try again.'**
+  String get kdbx4UpgradeChanged;
+
+  /// Reason why a database was not upgraded to KDBX 4: the automatic check found a difference or could not read the upgraded file.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.'**
+  String get kdbx4UpgradeCheckFailed;
+
+  /// Reason why a database was not upgraded to KDBX 4: writing the file failed, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'The upgraded file could not be saved. AuthPass keeps using the old version. Check your connection and try again.'**
+  String get kdbx4UpgradeNotSaved;
+
+  /// Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but that failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy could not be saved, so the database was not upgraded.'**
+  String get kdbx4UpgradeCopyFailed;
+
+  /// Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but chose the open file. The upgrade would overwrite that copy.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the database itself. Choose another name or folder for the copy.'**
+  String get kdbx4UpgradeCopySameFile;
 
   ///
   ///
