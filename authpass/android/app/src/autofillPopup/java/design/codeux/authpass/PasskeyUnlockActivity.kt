@@ -142,7 +142,7 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper, PasskeySaver {
         channel.passkeys(app.handler, option.requestJson, 10_000) { rows ->
             if (isFinishing || isDestroyed) return@passkeys
             val row = rows?.firstOrNull { it.id == id } ?: return@passkeys missing(site)
-            verifyPasskeyCaller(request.callingAppInfo, site, option.clientDataHash, app.handler) { proof ->
+            verifyPasskeyCaller(request.callingAppInfo, site, option.clientDataHash, app) { proof ->
                 if (isFinishing || isDestroyed) return@verifyPasskeyCaller
                 if (proof == null) {
                     explain(R.string.passkey_refused)
