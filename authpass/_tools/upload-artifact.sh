@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-set -xeu
+set -xeu -o pipefail
 
 function _trap_exit {
     rc=$1
@@ -39,6 +39,8 @@ fi
 
 token="${ARTIFACT_TOKEN}"
 
+# `| cat` is for the progress bar: curl hides it while the response goes to a
+# terminal. `pipefail` above keeps a refused upload from ending in `cat`'s zero.
 curl --request POST \
     --url https://data.authpass.app/data/artifact.push \
     --fail \
@@ -54,17 +56,11 @@ curl --request POST \
 # but the two uploads are not atomic, so a `latest` alias can briefly name a
 # tarball whose sidecar is one PUT behind; the consumer's digest check turns
 # that skew into a loud retry rather than silent wrongness.
-# No longer tolerated, and no longer piped: artifact-push.php derives the
-# `.manifest.json` companion from the artifact allow-list itself rather than
-# keeping a second list of its own, so every filename it admits brings its
-# sidecar with it — the two new ones here included. A refusal now means
-# something is actually wrong, and leaving half a pair on the server is the
-# state the digest check downstream exists to make loud.
-#
-# `| cat` is gone with it, and that is the part doing the work: this script
-# has `set -e` without `pipefail`, so a pipeline ends in `cat`'s zero and a
-# curl that failed is invisible. The `||` above it could never fire for the
-# same reason.
+# A refusal is not tolerated: artifact-push.php derives the `.manifest.json`
+# companion from the artifact allow-list itself rather than keeping a second
+# list of its own, so every filename it admits brings its sidecar with it. A
+# refusal means something is actually wrong, and leaving half a pair on the
+# server is the state the digest check downstream exists to make loud.
 manifest_file="${upload_file}.manifest.json"
 if [ -f "${manifest_file}" ]; then
   curl --request POST \
