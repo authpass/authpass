@@ -36,7 +36,7 @@ import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/file.dart' show File;
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
@@ -2572,11 +2572,7 @@ class KdbxBloc {
     if (!link.startsWith('androidapp://') || !_canLink(entry, link)) {
       return false;
     }
-    return _addAutofill(
-      entry.file,
-      () => _addAutofillUrl(entry, link),
-      canRetry: () => _canEditForAutofill(entry),
-    );
+    return _addConfirmedUrl(entry, link);
   }
 
   /// Adds the website a person confirmed for [entry] in Chrome. It becomes
@@ -2586,16 +2582,42 @@ class KdbxBloc {
     if (!origin.startsWith('https://') || !_canLink(entry, origin)) {
       return false;
     }
-    return _addAutofill(
-      entry.file,
-      () => _addAutofillUrl(
-        entry,
-        origin,
-        asMain: entry.getString(KdbxKeyCommon.URL)?.getText()?.isEmpty ?? true,
-      ),
-      canRetry: () => _canEditForAutofill(entry),
+    return _addConfirmedUrl(
+      entry,
+      origin,
+      asMain: entry.getString(KdbxKeyCommon.URL)?.getText()?.isEmpty ?? true,
     );
   }
+
+  /// A person confirmed [url] for what [entry] contains now. So it is not added
+  /// to another version of the entry, which may have been loaded meanwhile.
+  Future<bool> _addConfirmedUrl(
+    KdbxEntry entry,
+    String url, {
+    bool asMain = false,
+  }) {
+    final modified = entry.times.lastModificationTime.get();
+    final fields = _filledFields(entry);
+    return _addAutofill(
+      entry.file,
+      () => _addAutofillUrl(entry, url, asMain: asMain),
+      canRetry: () =>
+          _canEditForAutofill(entry) &&
+          (entry.autofillUrls.contains(url) ||
+              entry.times.lastModificationTime.get() == modified &&
+                  mapEquals(_filledFields(entry), fields)),
+    );
+  }
+
+  /// Leaves out empty fields and the protection of the others, which other
+  /// apps can change without an edit.
+  static Map<KdbxKey, String> _filledFields(KdbxEntry entry) => {
+    for (final MapEntry(:key, :value) in entry.stringEntries) ...{
+      if (value?.getText() case final text? when text.isNotEmpty) ...{
+        key: text,
+      },
+    },
+  };
 
   /// Runs [add], which must take back its change if it was not saved. If the
   /// file was changed elsewhere, this loads the new version and tries again.
@@ -2663,7 +2685,8 @@ class KdbxBloc {
     return saved;
   }
 
-  /// Whether storage has the current state of [file]. Never merges.
+  /// Saves [file] and tells whether storage has its current state now, or
+  /// whether it changed elsewhere. Never merges.
   Future<_AutofillSave> _saveAutofill(KdbxFile file) async {
     var written = false;
     try {

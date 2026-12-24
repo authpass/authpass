@@ -749,7 +749,8 @@ class Demo extends ChangeNotifier {
 
   /// Runs a save of our own. Until it ends the file counts as changed, which
   /// blocks every request but keeps the session. Any other change still ends
-  /// the session afterwards.
+  /// the session afterwards, also if the save itself loaded a newer version of
+  /// the file. A new login is saved then, but not filled without an approval.
   Future<T?> _save<T extends Object>(
     KdbxFile? file,
     Future<T?> Function(KdbxFile file) save,
@@ -761,6 +762,10 @@ class Demo extends ChangeNotifier {
     }
     final before = generation;
     final session = profile;
+    // Loading another version replaces the body, our own changes do not.
+    final bodies = {
+      for (final file in databases.values) ...{file: file.body},
+    };
     final write = _write = Completer<void>();
     saveFailed = false;
     T? result;
@@ -775,8 +780,10 @@ class Demo extends ChangeNotifier {
     } finally {
       _write = null;
       saveFailed = result == null && profile == session;
-      if (before == generation) {
-        checkFiles();
+      if (before == generation && checkFiles()) {
+        if (bodies.entries.any((it) => !identical(it.key.body, it.value))) {
+          lock();
+        }
       }
       notifyListeners();
       write.complete();
