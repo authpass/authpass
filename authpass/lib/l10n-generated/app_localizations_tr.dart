@@ -63,7 +63,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get chromeConnect => 'Connect a Chrome profile';
 
   @override
-  String get chromeStartTest => 'Start with test logins in this beta.';
+  String get chromeConnectInfo =>
+      'AuthPass then fills in your logins on websites.';
 
   @override
   String get chromeAddExtension => 'Add the AuthPass extension to Chrome';

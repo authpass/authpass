@@ -130,13 +130,13 @@ async function restore() {
   } catch (error) {
     if (error instanceof IncompatibleBridge) {
       show('attention', 'Update required', 'Incompatible versions',
-        'Update the AuthPass desktop beta and extension, then check the connection again.');
+        'Update the AuthPass desktop app and extension, then check the connection again.');
     } else {
       // Someone who has paired before only needs to start AuthPass.
       const paired = Boolean(await profileStore().catch(() => {}));
       show('attention', 'Not connected', 'Can’t reach AuthPass', paired
         ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → Chrome autofill there.'
-        : 'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get the AuthPass beta.');
+        : 'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get AuthPass.');
       get.hidden = paired;
     }
   } finally {

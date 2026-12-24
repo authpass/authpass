@@ -9,26 +9,25 @@ come from [the manifest](../manifest.json) when you upload the ZIP.
 **Description**
 
 ```text
-THIS EXTENSION IS FOR BETA TESTING
+AuthPass is an open source password manager for your computer and phone. This extension fills in your logins in Chrome, so you don’t have to copy and paste passwords.
 
-Use your KeePass logins in Chrome without copying and pasting passwords.
+HOW IT WORKS
+1. On a login page, click the AuthPass button in Chrome.
+2. Choose the login in the AuthPass app. It shows you which website is asking.
+3. AuthPass fills in your username and password. You decide when to sign in.
 
-Click AuthPass in the Chrome toolbar and choose a login in the desktop app. AuthPass shows you which site is asking, then fills in your username and password. You decide when to sign in.
-
-Two accounts on the same site? Pick the right one each time. You can also keep work and personal logins separate by choosing which databases your paired Chrome profile can use.
-
-Want a button right in the login fields? Turn it on for all websites or just the ones you pick. Chrome asks for your permission first. The toolbar works without it.
-
-No match for the site? Search all your logins in AuthPass, or save a new one there and fill it right away.
-
-Your KeePass files stay where they are. There’s no need to import them into Chrome or sign up for another service.
+GOOD TO KNOW
+• Several accounts on one website? Pick the right one each time.
+• No match? Search all your logins, or save a new one and fill it right away.
+• Want a button right in the login fields? Turn it on for all websites or just the ones you pick.
+• Your logins stay in AuthPass. The extension only gets the one you choose.
 
 WHAT YOU NEED
-• The AuthPass desktop beta, version 1.10.0 or later.
-• Windows 11 with Windows Hello, and Chrome installed for all users (in C:\Program Files): https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe
-• Or an Apple Silicon Mac with macOS 15 or later. The Mac beta is in TestFlight, by invitation.
+• The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/
+• Windows 11 with Windows Hello, and Chrome installed for all users.
+• Or an Apple Silicon Mac with macOS 15 or later.
 
-This is a beta, so please start with a test database. Try it at https://web.authpass.app/autofill-test.html
+Try it with a made-up login at https://web.authpass.app/autofill-test.html
 
 Questions and problems: https://github.com/authpass/authpass/issues
 ```
@@ -114,8 +113,10 @@ to the [AuthPass privacy policy](https://authpass.app/legal/privacy-policy/).
 
 ## Distribution tab
 
-Choose **Private** and add the tester accounts or a Google Group you own.
-Private items get the same review. Free, all regions.
+Choose **Public**, free, all regions. Submit only once AuthPass 1.10.0 is
+released for Windows and Mac, because the extension does nothing without it.
+To let testers try it earlier, choose **Private** and add their accounts or a
+Google Group you own. The review is the same.
 
 ## Test instructions tab
 
@@ -130,7 +131,7 @@ The extension needs the AuthPass desktop app. No account is required. This page 
 
 You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable version of Google Chrome installed for all users, so that chrome.exe is in C:\Program Files\Google\Chrome\Application. AuthPass refuses other copies of Chrome, and the extension then shows "Can’t reach AuthPass".
 
-1. Install the AuthPass 1.10.0 beta with this installer, not the one linked on the page above: https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2608.exe. It is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
+1. Install AuthPass 1.10.0 with this installer, not the one linked on the page above: https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2608.exe. It is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
 2. In AuthPass, create a new password database. Add an entry with website https://web.authpass.app/autofill-test.html, user name sam@example.invalid and any made-up password. Save, and keep the database open.
 3. In AuthPass, open Preferences > Chrome autofill. Choose Pair Chrome. AuthPass opens a help page in Chrome.
 4. In Chrome, click the AuthPass button in the toolbar. Its page opens because Chrome is not paired yet. Choose Compare codes. If AuthPass shows the same code, keep your database selected there, choose "Codes match · Pair" and confirm with Windows Hello. The extension then asks whether to show AuthPass in login fields. Choose Not now to try the toolbar first.

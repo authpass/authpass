@@ -83,8 +83,7 @@ For an older development install, disconnect and remove its registration
 using the old app first, or start with a fresh preview profile. Rebuild
 the app, reset any stale pairing and approve the new synthetic databases.
 See the [submission checklist](chrome/store/README.md#before-submission)
-before requesting review. Keep the beta private. An unlisted link can be
-shared with anyone.
+before requesting review.
 
 ## Test site access
 

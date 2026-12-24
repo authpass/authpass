@@ -349,7 +349,7 @@ class _SetupState extends State<Setup> {
       StateHeader(
         Icons.extension_outlined,
         loc.chromeConnect,
-        details: loc.chromeStartTest,
+        details: loc.chromeConnectInfo,
       ),
       SettingsCard(
         children: [
