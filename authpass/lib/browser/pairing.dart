@@ -391,8 +391,7 @@ class Demo extends ChangeNotifier {
       lock();
       return;
     }
-    _wasReady = ready;
-    notifyListeners();
+    _filesReady(ready);
   }
 
   /// An open file was edited or saved. Unlike [filesChanged], this never ends
@@ -402,7 +401,15 @@ class Demo extends ChangeNotifier {
     if (!locked || opening || (profile?.presence.checking ?? false)) {
       return;
     }
+    _filesReady(ready);
+  }
+
+  void _filesReady(bool ready) {
     _wasReady = ready;
+    if (ready) {
+      // The person did what the message asked for.
+      fileError = false;
+    }
     notifyListeners();
   }
 

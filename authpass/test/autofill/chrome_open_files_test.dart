@@ -215,6 +215,10 @@ void main() {
       expect(demo.locked, isTrue);
       expect(await demo.unlock(), isFalse);
       expect(demo.profile!.scope, {grant});
+      expect(demo.fileError, isTrue);
+      bloc.openedFiles = opened;
+      demo.filesChanged();
+      expect(demo.fileError, isFalse);
     },
   );
 
