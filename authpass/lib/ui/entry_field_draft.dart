@@ -1,4 +1,5 @@
 import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/extension_methods.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -84,6 +85,10 @@ class EntryFieldDraft {
 
   static bool _sameValue(StringValue? live, StringValue? original) {
     if (identical(live, original)) {
+      return true;
+    }
+    // A merge can change whether an empty value is protected.
+    if (live.isNullOrEmpty() && original.isNullOrEmpty()) {
       return true;
     }
     // ProtectedValue equality decodes both values as UTF-8. A damaged

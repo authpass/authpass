@@ -644,7 +644,7 @@ class _EntryDetailsState extends State<EntryDetails> {
     }
     // A malformed token already displays an inline error.
     if (KdbxTotp.fields.contains(commonField.key) &&
-        widget.fields.getString(commonField.key) != null) {
+        KdbxTotp.hasValue(widget.fields.getString(commonField.key))) {
       return;
     }
     final loc = AppLocalizations.of(context);
@@ -688,7 +688,9 @@ class _EntryDetailsState extends State<EntryDetails> {
         ? <KdbxKey, GlobalKey<_EntryFieldState>>{}
         : Map.fromEntries(_fieldKeys!.map((e) => MapEntry(e.item2, e.item1)));
     _fieldKeys = commonFields.fields
-        .where((f) => f.showByDefault || fields.getString(f.key) != null)
+        .where(
+          (f) => f.showByDefault || !fields.getString(f.key).isNullOrEmpty(),
+        )
         .map(
           (f) => Tuple3<GlobalKey<_EntryFieldState>, KdbxKey, CommonField?>(
             oldKeys[f.key] ??
