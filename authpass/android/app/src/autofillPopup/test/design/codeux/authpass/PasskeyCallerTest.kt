@@ -93,17 +93,21 @@ class PasskeyCallerTest {
 
     private fun passkeyApps(): Map<String, List<String>> {
         val apps = JSONObject(File("src/autofillPopup/res/raw/passkey_apps.json").readText()).getJSONArray("apps")
-        return (0 until apps.length()).associate { index ->
+        val listed = (0 until apps.length()).associate { index ->
             val app = apps.getJSONObject(index)
             assertEquals("android", app.getString("type"))
             val info = app.getJSONObject("info")
             val signatures = info.getJSONArray("signatures")
+            assertTrue(info.getString("package_name"), signatures.length() > 0)
             info.getString("package_name") to (0 until signatures.length()).map {
                 val signature = signatures.getJSONObject(it)
                 assertEquals("release", signature.getString("build"))
                 signature.getString("cert_fingerprint_sha256")
             }
         }
+        // androidx.credentials reads only the first entry of a package.
+        assertEquals(apps.length(), listed.size)
+        return listed
     }
 
     @Test

@@ -166,6 +166,9 @@ AutoFill is also excluded here.
   Chrome. Passwords therefore keep the short list in `BrowserSignatures`. Callers
   that are not listed are refused. If `getOrigin()` throws, stop. Never treat that
   caller as a native app.
+  A listed app is believed for every website, so AuthPass relies on Play services
+  to check who asked it. Nothing updates the list by itself. Run the script before
+  a release, or an app that Google has removed stays trusted.
   The browser has already checked `rpId` against the page. Do not repeat that
   check, because sites may legitimately use a related domain. Sign the hash the
   browser supplies and return a placeholder for the client data.
@@ -270,22 +273,21 @@ test app on the branch `claude/passkey-android-probe`)
   and a late write could overwrite a retry. A save that took 75 seconds worked on
   the emulator.
 - Tested on a Samsung Galaxy A54 with Android 17 and Chrome 159. The page
-  verified two new passkeys for different accounts, and a sign-in with one of
-  them, each with a closed vault and the master password. Here Google Play
-  services asks for the passkey, not Chrome. AuthPass refused that until it used
-  Google's list.
+  verified two new passkeys for different accounts and a sign-in, with a closed
+  vault and the master password. It verified a third passkey and a sign-in with an
+  open vault and one fingerprint each. When creating, Google Play services asks
+  for the passkey, not Chrome. AuthPass refused that until it used Google's list.
 - On that phone, an account the site already lists is refused as intended, but
   the page gets `NotReadableError`. AuthPass sends `InvalidStateError`, so it is
   probably lost on the way through Play services.
-- Not tested: an open vault on a real phone, a real cloud file, a native app,
-  other browsers and a minified release build.
+- Not tested: a real cloud file, a native app, other browsers and a minified
+  release build.
 
 **Limits to explain to users**
 
 - Chrome 159 shows Google Password Manager first when creating a passkey, even if
   AuthPass is the preferred service. AuthPass is behind "More options". On the
   A54 with Samsung Pass as the preferred service, it takes one more step.
-
 - Passkeys in Chrome do not need **Autofill using another service** and AuthPass
   does not have to be the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
