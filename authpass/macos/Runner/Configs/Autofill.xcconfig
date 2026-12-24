@@ -18,9 +18,6 @@ AUTHPASS_DISPLAY_NAME[config=Profile] = AuthPass Debug
 
 // Whether the app contains the AutoFill extension: YES or NO.
 //
-// macOS offers an extension to the user as soon as the app contains one, so a
-// release must not have it before it can fill. _tools/build-macos.sh turns it
-// on for a release when asked to.
-AUTHPASS_MAC_AUTOFILL = NO
-AUTHPASS_MAC_AUTOFILL[config=Debug] = YES
-AUTHPASS_MAC_AUTOFILL[config=Profile] = YES
+// macOS offers an extension to the user as soon as the app contains one. NO is
+// for a release that has to go out without it, see _tools/build-macos.sh.
+AUTHPASS_MAC_AUTOFILL = YES

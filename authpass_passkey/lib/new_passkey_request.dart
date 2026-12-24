@@ -5,10 +5,37 @@ import 'client_data.dart';
 import 'passkey.dart';
 import 'src/encoding.dart';
 
-/// A request to create a passkey in the JSON form of the WebAuthn
-/// specification (`PublicKeyCredentialCreationOptionsJSON`), as Android passes
-/// it on.
+/// A request to create a passkey.
 final class NewPasskeyRequest {
+  /// A request the platform has taken apart, as on macOS. It has no challenge,
+  /// because the platform builds the client data itself. Answer it with
+  /// [Passkey.register] instead of [respond].
+  ///
+  /// Throws a [FormatException] without the input if it is malformed.
+  factory NewPasskeyRequest({
+    required String rpId,
+    required Uint8List userHandle,
+    required String username,
+    required List<int> algorithms,
+    required List<Uint8List> excluded,
+  }) {
+    if (rpId.isEmpty || userHandle.isEmpty || userHandle.length > 64) {
+      throw _invalid;
+    }
+    return NewPasskeyRequest._(
+      rpId: rpId,
+      userHandle: userHandle,
+      username: username,
+      challenge: null,
+      algorithms: algorithms,
+      excluded: excluded,
+      wantsProperties: false,
+    );
+  }
+
+  /// Reads the JSON form of the WebAuthn specification
+  /// (`PublicKeyCredentialCreationOptionsJSON`), as Android passes it on.
+  ///
   /// Throws a [FormatException] without the input if it is malformed.
   factory NewPasskeyRequest.parse(String text) {
     final Object? json;
@@ -80,7 +107,7 @@ final class NewPasskeyRequest {
 
   /// Chosen by the site. Clean it before showing or storing it.
   final String username;
-  final Uint8List _challenge;
+  final Uint8List? _challenge;
   final List<int> _algorithms;
   final List<Uint8List> _excluded;
   final bool _wantsProperties;
@@ -112,6 +139,10 @@ final class NewPasskeyRequest {
     if (!isSameAccount(passkey)) {
       throw ArgumentError('The passkey belongs to another account');
     }
+    final challenge = _challenge;
+    if (challenge == null) {
+      throw StateError('The platform answers this request');
+    }
     final result = await passkey.register(userVerified: true);
     final id = encodeBase64Url(passkey.credentialId);
     return jsonEncode({
@@ -130,7 +161,7 @@ final class NewPasskeyRequest {
               ? utf8.encode('{}')
               : ClientData(
                   type: ClientDataType.create,
-                  challenge: _challenge,
+                  challenge: challenge,
                   origin: origin,
                 ).json,
         ),

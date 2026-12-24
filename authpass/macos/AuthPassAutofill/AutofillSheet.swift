@@ -5,17 +5,15 @@ struct AutofillSheet: View {
   let appIcon: NSImage
   let openAuthPass: () -> Void
 
-  @State private var selection: EntryID?
+  @State private var selection: EntryRow.ID?
 
   var body: some View {
     VStack(spacing: 0) {
       switch model.content {
       case .working:
-        ProgressView()
-          .controlSize(.small)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+        WorkingView(title: model.title, account: model.account, appIcon: appIcon)
       case .problem(let problem):
-        ProblemView(problem: problem, appIcon: appIcon)
+        ProblemView(title: problem.title, message: problem.message, appIcon: appIcon)
       case .entries:
         entries
       }
@@ -24,17 +22,19 @@ struct AutofillSheet: View {
     }
     .frame(minWidth: 420, minHeight: 320)
     .task { await model.start() }
+    .onChange(of: model.rows) {
+      // Signing in with a passkey should only need Return.
+      if !model.rows.contains(where: { $0.id == selection }) {
+        selection = model.rows.first.flatMap { $0.id.isPasskey ? $0.id : nil }
+      }
+    }
   }
 
   private var entries: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         AppIcon(image: appIcon, size: 28)
-        Text(model.requester.name.map { autofillText("PasswordsFor", ["site": $0]) }
-          ?? autofillText("Passwords"))
-          .font(.headline)
-          .lineLimit(1)
-          .truncationMode(.head)
+        Title(text: model.title)
       }
       TextField(autofillText("Search"), text: $model.searchText)
         .textFieldStyle(.roundedBorder)
@@ -49,7 +49,7 @@ struct AutofillSheet: View {
         List(model.rows, selection: $selection) { row in
           EntryView(row: row, isSelected: row.id == selection)
         }
-        .contextMenu(forSelectionType: EntryID.self) { _ in
+        .contextMenu(forSelectionType: EntryRow.ID.self) { _ in
         } primaryAction: { ids in
           fill(ids.first)
         }
@@ -87,11 +87,13 @@ struct AutofillSheet: View {
       case .working:
         EmptyView()
       case .entries:
-        Button(autofillText("Fill")) { fill(selection) }
-          .keyboardShortcut(.defaultAction)
-          .buttonStyle(.borderedProminent)
-          .tint(.authPass)
-          .disabled(!model.rows.contains { $0.id == selection })
+        Button(selection?.isPasskey == true ? autofillText("SignIn") : autofillText("Fill")) {
+          fill(selection)
+        }
+        .keyboardShortcut(.defaultAction)
+        .buttonStyle(.borderedProminent)
+        .tint(.authPass)
+        .disabled(!model.rows.contains { $0.id == selection })
       case .problem(let problem):
         switch problem.action {
         case .unlock:
@@ -120,7 +122,7 @@ struct AutofillSheet: View {
     .padding(12)
   }
 
-  private func fill(_ id: EntryID?) {
+  private func fill(_ id: EntryRow.ID?) {
     guard let row = model.rows.first(where: { $0.id == id }) else { return }
     Task { await model.pick(row) }
   }
@@ -128,6 +130,16 @@ struct AutofillSheet: View {
 
 private extension EntryRow {
   var title: String { label.isEmpty ? autofillText("Untitled") : label }
+
+  var details: String {
+    let parts = [
+      id.isPasskey ? autofillText("Passkey") : nil,
+      username.isEmpty ? autofillText("NoUserName") : username,
+      // Two databases can hold entries that look the same otherwise.
+      database,
+    ]
+    return parts.compactMap { $0 }.joined(separator: " — ")
+  }
 }
 
 private struct EntryView: View {
@@ -136,14 +148,13 @@ private struct EntryView: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      Image(systemName: "key.fill")
+      Image(systemName: row.id.isPasskey ? "person.badge.key.fill" : "key.fill")
         // The color of the text can be read on every selection color.
         .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.authPassIcon))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
         Text(row.title)
-        // Two databases can hold entries that look the same otherwise.
-        Text(verbatim: "\(row.username.isEmpty ? autofillText("NoUserName") : row.username) — \(row.database)")
+        Text(verbatim: row.details)
           .font(.caption)
           .foregroundStyle(.secondary)
       }
@@ -153,15 +164,59 @@ private struct EntryView: View {
   }
 }
 
-private struct ProblemView: View {
-  let problem: AutofillProblem
+/// Behind the Touch ID prompt, which names neither the site nor the account.
+struct WorkingView: View {
+  let title: String
+  let account: String?
+  /// What takes so long.
+  var note: String?
   let appIcon: NSImage
 
   var body: some View {
     VStack(spacing: 8) {
       AppIcon(image: appIcon, size: 64)
-      Text(problem.title).font(.headline)
-      Text(problem.message)
+      Title(text: title)
+      if let account, !account.isEmpty {
+        Text(verbatim: account)
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+      }
+      ProgressView()
+        .controlSize(.small)
+        .padding(.top, 8)
+      if let note {
+        Text(verbatim: note)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .padding(24)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+struct Title: View {
+  let text: String
+
+  var body: some View {
+    Text(verbatim: text)
+      .font(.headline)
+      .lineLimit(1)
+      // The end of an address says whose site it is.
+      .truncationMode(.head)
+  }
+}
+
+struct ProblemView: View {
+  let title: String
+  let message: String
+  let appIcon: NSImage
+
+  var body: some View {
+    VStack(spacing: 8) {
+      AppIcon(image: appIcon, size: 64)
+      Text(title).font(.headline)
+      Text(message)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -171,7 +226,7 @@ private struct ProblemView: View {
   }
 }
 
-private struct AppIcon: View {
+struct AppIcon: View {
   let image: NSImage
   let size: CGFloat
 
@@ -185,7 +240,7 @@ private struct AppIcon: View {
 
 extension Color {
   /// AuthPassTheme.primaryColor in lib/theme.dart.
-  fileprivate static let authPass = Color(red: 0x62 / 255, green: 0x6b / 255, blue: 0xc6 / 255)
+  static let authPass = Color(red: 0x62 / 255, green: 0x6b / 255, blue: 0xc6 / 255)
 
   /// Lighter in dark mode: shade 300 of AuthPassTheme.primarySwatch.
   fileprivate static let authPassIcon = Color(

@@ -1,10 +1,8 @@
-import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:authpass_passkey/passkey_request.dart';
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -14,13 +12,10 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// The native side verifies the caller and the user before it asks for a
 /// signature. Never log or throw anything that contains a request or an entry.
 class AndroidPasskeys {
-  AndroidPasskeys(this._bloc);
+  AndroidPasskeys(this._bloc) : _open = OpenPasskeys(_bloc);
 
   final KdbxBloc _bloc;
-
-  static final _unsafe = RegExp(
-    r'[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]', // NON-NLS
-  );
+  final OpenPasskeys _open;
 
   /// One row per matching passkey. `verified` tells whether unlocking its
   /// vault proved who is there, so that the same request need not ask twice.
@@ -28,12 +23,14 @@ class AndroidPasskeys {
   List<Map<String, Object>> matches(String json) {
     final rows = <String, Map<String, Object>>{};
     final request = PasskeyRequest.parse(json);
-    for (final (entry, passkey) in _find(request.rpId)) {
+    for (final (entry, passkey) in _open.find(request.rpId)) {
       if (!request.accepts(passkey)) {
         continue;
       }
-      final title = _clean(_plain(entry, KdbxKeyCommon.TITLE));
-      final username = _clean(passkey.username);
+      final title = OpenPasskeys.clean(
+        OpenPasskeys.plain(entry, KdbxKeyCommon.TITLE),
+      );
+      final username = OpenPasskeys.clean(passkey.username);
       final id = handle(passkey);
       // The same vault can be open twice, for example as a copy.
       rows.putIfAbsent(
@@ -76,7 +73,7 @@ class AndroidPasskeys {
     if (request.rpId != site) {
       return null;
     }
-    for (final (_, passkey) in _find(request.rpId)) {
+    for (final (_, passkey) in _open.find(request.rpId)) {
       if (request.accepts(passkey) && handle(passkey) == id) {
         return request.sign(
           passkey,
@@ -91,19 +88,14 @@ class AndroidPasskeys {
   /// The open vaults that can take a new passkey. For `verified` see [matches].
   @NonNls
   List<Map<String, Object>> vaults() => [
-    for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) ...[
-      if (_bloc.canAddSavedEntry(file)) ...[
-        {
-          'id': _id(file),
-          'name': _bloc.fileForKdbxFile(file).fileSource.displayName,
-          'verified': provesUser(file.credentials),
-        },
-      ],
+    for (final file in _open.vaults()) ...[
+      {
+        'id': _open.id(file),
+        'name': _bloc.fileForKdbxFile(file).fileSource.displayName,
+        'verified': provesUser(file.credentials),
+      },
     ],
   ];
-
-  /// How long loading the current vault may take before creating a passkey.
-  static const refreshLimit = Duration(seconds: 50);
 
   /// Creates a passkey in a new entry of [vault] and saves it. The user must
   /// have agreed and been verified, because the outcome tells the site whether
@@ -124,95 +116,15 @@ class AndroidPasskeys {
     if (request.rpId != site) {
       return const {'error': 'failed'};
     }
-    final file = AndroidAutofillRequest.eligibleVaults(
-      _bloc,
-    ).where((file) => _id(file) == vault).firstOrNull;
-    // Only this part has a time limit. A write which storage already has could
-    // still finish later, and replace what the next attempt saved.
-    if (file == null ||
-        !await _bloc
-            .refreshForSavedEntry(file)
-            .timeout(refreshLimit, onTimeout: () => false)) {
-      return const {'error': 'failed'};
-    }
-    final known = _find(site).toList();
-    if (known.any((item) => request.excludes(item.$2))) {
-      return const {'error': 'registered'};
-    }
-    for (final (entry, passkey) in known) {
-      if (!request.isSameAccount(passkey)) {
-        continue;
-      }
-      if (_isRetry(entry, createdAt)) {
-        return {'response': await request.respond(passkey, origin: origin)};
-      }
-      return const {'error': 'exists'};
-    }
-    final passkey = request.generate(username: _clean(request.username));
-    // Nothing may fail after the vault was saved.
-    final response = await request.respond(passkey, origin: origin);
-    final saved = await _bloc.addSavedEntry(file, (entry) {
-      entry
-        ..setString(KdbxKeyCommon.TITLE, PlainValue(site))
-        ..setString(KdbxKeyCommon.USER_NAME, PlainValue(passkey.username))
-        ..setString(KdbxKeyCommon.URL, PlainValue('https://$site'));
-      KdbxPasskey.write(entry, passkey, origin: createdAt);
-    });
-    return saved ? {'response': response} : const {'error': 'failed'};
-  }
-
-  /// Android can lose the answer after the vault was saved, for example when it
-  /// ends the browser's dialog to free memory. The site never saw that passkey
-  /// and does not list it, so trying again returns it instead of refusing.
-  /// Only for a short time: later on, the user expects a new key.
-  bool _isRetry(KdbxEntry entry, String createdAt) {
-    final created = entry.times.creationTime.get();
-    return created != null &&
-        clock.now().difference(created).abs() < const Duration(minutes: 10) &&
-        _plain(entry, KdbxPasskey.origin) == createdAt &&
-        _bloc.canAddSavedEntry(entry.file);
-  }
-
-  String _id(KdbxFile file) => _bloc.fileForKdbxFile(file).openedFile.uuid;
-
-  Iterable<(KdbxEntry, Passkey)> _find(String rpId) sync* {
-    for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) {
-      for (final entry in file.body.rootGroup.getAllEntries()) {
-        if (entry.isRemovedByMerge || entry.isInRecycleBin()) {
-          continue;
-        }
-        // Read the private key only for the requesting site.
-        if (_plain(entry, KdbxPasskey.relyingParty) != rpId) {
-          continue;
-        }
-        final Passkey? passkey;
-        try {
-          passkey = KdbxPasskey.read(entry);
-        } on FormatException {
-          // One damaged passkey must not hide the others.
-          continue;
-        }
-        if (passkey != null) {
-          yield (entry, passkey);
-        }
-      }
-    }
-  }
-
-  static String? _plain(KdbxEntry entry, KdbxKey key) {
-    try {
-      return entry.getString(key)?.getText();
-    } on FormatException {
-      return null;
-    }
-  }
-
-  @NonNls
-  static String _clean(String? text) {
-    final value = (text ?? '').replaceAll(_unsafe, '').trim();
-    return value.length <= 100
-        ? value
-        : String.fromCharCodes(value.runes.take(100));
+    final (response, problem) = await _open.create(
+      request,
+      vault: vault,
+      createdAt: createdAt,
+      respond: (passkey) => request.respond(passkey, origin: origin),
+    );
+    return response == null
+        ? {'error': (problem ?? NewPasskeyProblem.failed).name}
+        : {'response': response};
   }
 
   @NonNls

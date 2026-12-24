@@ -375,6 +375,21 @@ void main() {
     expect(await publish(), isTrue);
   });
 
+  test('notes for the extension whether AutoFill is on', () async {
+    final note = File(
+      p.join(container.path, AutofillMirror.switchedOnFileName),
+    );
+    for (final isOn in [false, true, true, false]) {
+      await mirror.noteSwitchedOn(isOn);
+      expect(note.existsSync(), isOn);
+    }
+    // Must not throw, whatever happens.
+    await (_TestMirror(container, keys)..failResolution = true).noteSwitchedOn(
+      true,
+    );
+    expect(note.existsSync(), isFalse);
+  });
+
   test('stores how long Touch ID may be reused', () async {
     expect(await mirror.reuseSeconds(), 60);
     for (final seconds in MacAutofill.reuseChoices) {
