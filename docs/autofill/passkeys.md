@@ -286,24 +286,34 @@ test app on the branch `claude/passkey-android-probe`)
 - The release build 2602 also created a passkey in Chrome and one in Samsung
   Internet 31, with a closed vault and the master password. The page verified
   both. Samsung Internet opened Android's own dialog without a Google one first.
-- Not tested: a real cloud file, a native app, Firefox, Brave and Edge, and the
+- Build 2602 also created a passkey and signed in with it in Firefox 162, Brave
+  1.101 and Edge 159, and the page verified each one. Brave needed **Autofill
+  using another service** first, see below.
+- With an open vault, build 2602 offered the right account without unlocking. The
+  fingerprint check after that was cancelled, so this is not a full sign-in.
+- Not tested: a real cloud file, a native app, and a finished sign-in of the
   release build with an open vault.
 
 **Limits to explain to users**
 
-- Chrome 159 shows Google Password Manager first when creating a passkey, even if
-  AuthPass is the preferred service. AuthPass is behind "More options". On the
-  A54 with Samsung Pass as the preferred service, the user then has to choose
-  another way to save, AuthPass, to use it once, and "Create". Samsung Internet
-  starts with Samsung Pass, without "More options".
-- With AuthPass as the preferred service, only "More options" and "Create" are
-  left in Chrome, and only "Create" in Samsung Internet (A54, build 2602). **Use
-  AuthPass for Android autofill** opens that setting, which covers both passwords
-  and passkeys. An app cannot make itself the preferred service, and we found no
-  way for a provider to skip Google's dialog in Chrome.
-- Passkeys in Chrome do not need **Autofill using another service** and AuthPass
-  does not have to be the preferred service. Being turned on under *Additional
+- With its default settings, Chrome 159 shows Google Password Manager first when
+  creating a passkey, even if AuthPass is the preferred service. AuthPass is
+  behind "More options". On the A54 with Samsung Pass as the preferred service,
+  the user then has to choose another way to save, AuthPass, to use it once, and
+  "Create". Samsung Internet starts with Samsung Pass, without "More options".
+- **Autofill using another service** in Chrome skips Google's dialog. With AuthPass
+  as the preferred service as well, only "Create" is left. Without that Chrome
+  setting it is "More options" and "Create". Firefox, Edge and Samsung Internet
+  need only "Create" with their default settings (A54, build 2602).
+- **Use AuthPass for Android autofill** opens the setting for the preferred
+  service, which covers both passwords and passkeys. An app cannot make itself
+  the preferred service.
+- Passkeys in Chrome also work without **Autofill using another service** and
+  without AuthPass as the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
+- Brave 1.101 does need **Autofill using another service**. With its default
+  settings, Google's dialog offers only security keys and other devices when
+  creating a passkey, and there is no way to AuthPass.
 - Chrome 128 asks other password managers only while Google has switched on
   `WebAuthenticationAndroidCredMan` remotely. This changed between two starts of
   Chrome, and it then said "No passkeys available" without asking AuthPass. The
