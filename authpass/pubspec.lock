@@ -186,10 +186,10 @@ packages:
     dependency: "direct main"
     description:
       name: biometric_storage
-      sha256: da5588fd3cb028d3353c2eb58717663c1fdcab13bbdfb7a50f3c712bf2b9323b
+      sha256: acc49d67c5d6ff6f256973deec3f230ee53fb36aff4cc90df429782115e4405b
       url: "https://pub.dev"
     source: hosted
-    version: "6.0.0-dev.12"
+    version: "6.0.0-dev.13"
   boolean_selector:
     dependency: transitive
     description:
