@@ -7,19 +7,43 @@ on:
   pull_request:
     branches:
       - main
-jobs:
-  build:
 
+concurrency:
+  # Supersede only this workflow on the same PR. Give every push its own group.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    uses: ./.github/workflows/ci-changes.yml
+
+  build:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.suites), 'analyze')
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           submodules: true
       - name: ci-install-deps
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: "./authpass/_tools/ci-install-deps.sh android"
+      - name: Check authpass_totp
+        working-directory: authpass_totp
+        run: |
+          ~/deps/flutter/bin/dart pub get --enforce-lockfile
+          ~/deps/flutter/bin/dart format --output=none --set-exit-if-changed lib test
+          ~/deps/flutter/bin/dart analyze --fatal-infos
+          ~/deps/flutter/bin/dart test
+      - name: Check autofill_shared
+        working-directory: autofill_shared
+        run: |
+          ~/deps/flutter/bin/dart pub get --enforce-lockfile
+          ~/deps/flutter/bin/dart format --output=none --set-exit-if-changed lib test
+          ~/deps/flutter/bin/dart analyze --fatal-infos
+          ~/deps/flutter/bin/dart test
       - run: |
           cd authpass
           ~/deps/flutter/bin/flutter pub get

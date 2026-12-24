@@ -69,21 +69,35 @@ mkdir -p "$(dirname "$BUILD_FACTS")"
 } > "$BUILD_FACTS"
 
 echo "==> flutter build macos --config-only"
+source _tools/analytics-flags.sh macos
 flutter build macos --release --config-only -t "$TARGET" \
+  "${analytics_flags[@]}" \
+  --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
   ${BUILD_NUMBER:+--build-number "$BUILD_NUMBER"}
 
 rm -rf "$ARCHIVE" "$OUTPUT"
+
+payload=$(mktemp -d "$PWD/build/macos/chrome.XXXXXXXX")
+trap 'rm -rf "$payload"' EXIT
+S1_SIGN="Apple Distribution" bash _tools/s1/build.sh "$payload" --release-host
 
 echo "==> xcodebuild archive"
 xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner \
   -configuration Release -destination 'generic/platform=macOS' \
   -archivePath "$ARCHIVE" \
+  AUTHPASS_CHROME_PAYLOAD="$payload" AUTHPASS_CHROME_FLAGS=AUTHPASS_CHROME_RELEASE \
+  AUTHPASS_RUNNER_ENTITLEMENTS="$payload/app.plist" \
   OTHER_CODE_SIGN_FLAGS="--keychain $APPLE_KEYCHAIN" \
   archive
+
+python3 _tools/chrome_fill/check_release.py "$ARCHIVE/Products/Applications/AuthPass.app"
 
 echo "==> xcodebuild -exportArchive"
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUTPUT" \
   -exportOptionsPlist macos/ExportOptions.plist
+
+pkgutil --expand-full "$OUTPUT/AuthPass.pkg" "$payload/expanded"
+python3 _tools/chrome_fill/check_release.py "$payload/expanded/design.codeux.authpass.pkg/Payload/AuthPass.app"
 
 echo
 echo "built $(ls "$OUTPUT"/*.pkg)"

@@ -125,6 +125,28 @@ void main() {
     return (source, opened, bytes);
   }
 
+  test('auto-lock preserves editors, saves and unsaved changes', () async {
+    final (_, opened, _) = await open();
+    final file = opened.kdbxFile;
+    expect(bloc.preserveOnLock, isFalse);
+    final release = bloc.holdBackgroundRefresh(file);
+    expect(bloc.preserveOnLock, isTrue);
+    release();
+    expect(bloc.preserveOnLock, isFalse);
+    await file.saveLock.synchronized(() async {
+      expect(bloc.preserveOnLock, isTrue);
+    });
+    final entry = file.body.rootGroup.getAllEntries().single;
+    entry.setString(_title, PlainValue('unfinished'));
+    expect(bloc.preserveOnLock, isTrue);
+    expect(bloc.verifyForResume(file, 'wrong', null), isFalse);
+    expect(bloc.verifyForResume(file, 'asdf', null), isTrue);
+    expect(file.isDirty, isTrue);
+    expect(entry.getString(_title)?.getText(), 'unfinished');
+    await bloc.closeAllFiles(clearQuickUnlock: false);
+    expect(bloc.verifyForResume(file, 'asdf', null), isFalse);
+  });
+
   group('reload', () {
     test('keeps unsaved edits dirty when the origin did not change', () async {
       final (_, opened, _) = await open();

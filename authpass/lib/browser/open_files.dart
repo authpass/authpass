@@ -1,0 +1,94 @@
+import 'dart:convert';
+
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:kdbx/kdbx.dart';
+
+import 'database.dart';
+import 'presence.dart' show browserStrings;
+import 'sample_files.dart';
+
+// Borrow only files AuthPass already unlocked. Pairings bind a source AND
+// its root UUID, never a row number, display name, path or browser input.
+class OpenFiles implements ChromeFiles {
+  OpenFiles(this.bloc, {this.samples});
+
+  final KdbxBloc bloc;
+  // The automated target additionally restricts access to pinned fixtures.
+  final SampleFiles? samples;
+
+  static bool onlyAdded(OpenedKdbxFiles before, OpenedKdbxFiles after) =>
+      after.length > before.length &&
+      before.entries.every((e) => identical(after[e.key], e.value));
+
+  Map<Database, KdbxFile> get _current {
+    final files = <Database, KdbxFile>{};
+    for (final item in bloc.openedFiles.values) {
+      final file = item.kdbxFile;
+      if (file.isDirty || !item.openedFile.autofillEnabledOrDefault) {
+        continue;
+      }
+      final uuid = item.fileSource.uuid;
+      final id = fingerprint(
+        utf8.encode(jsonEncode([uuid, file.body.rootGroup.uuid.uuid])),
+      );
+      final String label;
+      if (samples case final pinned?) {
+        final sample = pinned.available
+            .where((db) => db.name == uuid)
+            .singleOrNull;
+        if (sample == null ||
+            fingerprint(item.kdbxFileContent.content) != pinned.pins[sample]) {
+          continue;
+        }
+        label = sample.label;
+      } else {
+        final source = item.fileSource;
+        final title =
+            file.body.meta.databaseName.get()?.trim() ?? ''; // NON-NLS
+        final basename = source is FileSourceLocal
+            ? source.file.basename
+            : ''; // NON-NLS
+        // Even separate copies with the same title and basename need a
+        // stable distinction. Never put full paths in the Hello prompt.
+        label = [
+          title.isEmpty ? browserStrings.chromeDatabase : title,
+          if (basename.isNotEmpty && basename != title) ...[basename],
+          id.substring(0, 6),
+        ].join(' · '); // NON-NLS
+      }
+      files[Database(id, label)] = file;
+    }
+    return files;
+  }
+
+  @override
+  List<Database> get available => _current.keys.toList();
+
+  @override
+  Database resolve(String name) {
+    if (base64Decode(name).length != 32) {
+      throw const FormatException();
+    }
+    return available.where((db) => db.name == name).singleOrNull ??
+        Database(name, browserStrings.chromeClosed(name.substring(0, 6)));
+  }
+
+  @override
+  String identity(Set<Database> scope) =>
+      fingerprint(utf8.encode(jsonEncode(scope.map((db) => db.name).toList())));
+
+  @override
+  Future<KdbxFile?> open(Database db) async => _current[db];
+
+  @override
+  bool current(Map<Database, KdbxFile> opened) {
+    final files = _current;
+    return opened.entries.every((e) => identical(files[e.key], e.value));
+  }
+
+  @override
+  void release(KdbxFile file) {
+    // KdbxBloc alone owns the file and decides when to dispose it.
+  }
+}

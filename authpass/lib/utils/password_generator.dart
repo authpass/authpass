@@ -29,7 +29,7 @@ abstract class CharacterSet {
   // CharacterString('äüößÄÜÖ');
   @NonNls
   static const specialCharacters = CharacterString(
-    r'''@%+\/$'!#$^?:,.(){}[]~-_''',
+    r'''@%+\/$'!#^?:,.(){}[]~-_''',
   );
 
   /// keys used for persisting user selection for default password generator.
@@ -62,6 +62,13 @@ abstract class CharacterSet {
 
   static Set<CharacterSet?> characterSetFromIds(Iterable<String> ids) =>
       ids.map((setId) => CharacterSet.selectableCharacterSets[setId]).toSet();
+
+  static CharacterSet forQuickGeneration(Iterable<String> ids) {
+    if (ids.isEmpty) {
+      return alphaNumeric;
+    }
+    return CharacterSetCollection(characterSetFromIds(ids).toList());
+  }
 }
 
 class CharacterSetCollection extends CharacterSet {
@@ -103,7 +110,7 @@ class CharacterRange extends CharacterSet {
   }
 
   @override
-  int get length => charCodeEnd - charCodeStart;
+  int get length => charCodeEnd - charCodeStart + 1;
 }
 
 class CharacterString extends CharacterSet {

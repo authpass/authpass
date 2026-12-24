@@ -1,8 +1,10 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/constants.dart';
@@ -45,6 +47,32 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   final FocusNode _passwordFocus = FocusNode();
 
   Result? _strength;
+  AndroidCredentialLock? _lock;
+  int _passwordGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _lock = context.read<AndroidCredentialLock?>();
+    _lock?.addListener(_resetPassword);
+  }
+
+  void _resetPassword() {
+    setState(() {
+      _password.clear();
+      _strength = null;
+      _passwordGeneration++;
+    });
+  }
+
+  @override
+  void dispose() {
+    _lock?.removeListener(_resetPassword);
+    _databaseName.dispose();
+    _password.dispose();
+    _passwordFocus.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -113,6 +141,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
                 ),
                 const SizedBox(height: 16),
                 PasswordInputField(
+                  key: ValueKey(_passwordGeneration),
                   labelText: loc.inputMasterPasswordText,
                   controller: _password,
                   focusNode: _passwordFocus,
@@ -181,6 +210,15 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         );
         _logger.finest('Created file $created');
         if (!mounted) {
+          return;
+        }
+        if (kdbxBloc.fileForFileSource(created) == null) {
+          _password.clear();
+          if (ModalRoute.isCurrentOf(context) == true) {
+            await Navigator.of(
+              context,
+            ).pushReplacement(CredentialsScreen.route(created));
+          }
           return;
         }
         await Navigator.of(

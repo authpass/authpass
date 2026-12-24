@@ -6,6 +6,7 @@ dir="${0%/*}"
 cd $dir/..
 
 flavor="$1"
+source _tools/analytics-flags.sh "$flavor"
 
 FLT=${FLT:-}
 
@@ -191,7 +192,7 @@ case "${flavor}" in
     ;;
     samsungapps | huawei | sideload | amazon)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
-        $FLT build -v apk -t lib/env/production.dart --release --build-number $buildnumber --flavor ${flavor}
+        $FLT build -v apk -t lib/env/production.dart --release "${analytics_flags[@]}" --build-number $buildnumber --flavor ${flavor}
         apkpath="build/app/outputs/apk/${flavor}/release"
         apk="${apkpath}/app-${flavor}-release.apk"
         outputfilename="authpass-${flavor}-${version}_${buildnumber}.apk"
@@ -203,7 +204,7 @@ case "${flavor}" in
         echo "::set-output name=outputpath::${outputpath}"
     ;;
     playstoredev)
-        $FLT build -v appbundle -t lib/env/production.dart --release --build-number $buildnumber --flavor playstoredev
+        $FLT build -v appbundle -t lib/env/production.dart --release "${analytics_flags[@]}" --build-number $buildnumber --flavor playstoredev
         write_manifest build/app/outputs/bundle/playstoredevRelease/app-playstoredev-release.aab android aab playstoredev
         echo "Check if we are in a beta branch ${GITHUB_REF}"
         track=internal
@@ -229,13 +230,13 @@ case "${flavor}" in
         fi
     ;;
     android | playstore)
-        $FLT build -v appbundle -t lib/env/production.dart --release --build-number $buildnumber --flavor playstore
+        $FLT build -v appbundle -t lib/env/production.dart --release "${analytics_flags[@]}" --build-number $buildnumber --flavor playstore
         write_manifest build/app/outputs/bundle/playstoreRelease/app-playstore-release.aab android aab playstore
         ./_tools/upload-android.sh -f playstore -t internal -b $buildnumber
     ;;
     linux)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
-        $FLT build -v ${flavor} -t lib/env/production.dart --release --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
+        $FLT build -v ${flavor} -t lib/env/production.dart --release "${analytics_flags[@]}" --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
         _tools/check_native_assets.sh linux
         arch=x64
 
@@ -253,7 +254,9 @@ case "${flavor}" in
     ;;
     windows)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
-        $FLT build -v ${flavor} -t lib/env/production.dart --release --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
+        $FLT build -v ${flavor} -t lib/env/production.dart --release "${analytics_flags[@]}" \
+            --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
+            --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
         _tools/check_native_assets.sh windows
 
         _tools/windows/create_release.sh
@@ -274,7 +277,8 @@ case "${flavor}" in
     ;;
     windowsportable)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
-        $FLT build -v windows -t lib/env/production.dart --release \
+        $FLT build -v windows -t lib/env/production.dart --release "${analytics_flags[@]}" \
+          --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
           --dart-define=AUTHPASS_VERSION=$version \
           --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber \
           --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor} \
@@ -290,7 +294,7 @@ case "${flavor}" in
     ;;
     msix)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
-        $FLT build -v windows -t lib/env/production.dart --release \
+        $FLT build -v windows -t lib/env/production.dart --release "${analytics_flags[@]}" \
             --dart-define=AUTHPASS_VERSION=$version \
             --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber \
             --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor} \

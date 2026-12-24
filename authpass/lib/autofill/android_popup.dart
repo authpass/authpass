@@ -1,0 +1,475 @@
+import 'dart:async';
+
+import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+/// A lock invalidates all credentials, including prompts behind other routes.
+/// Only the result of the picker that caused the departure may still arrive.
+class AndroidCredentialLock extends ChangeNotifier {
+  int pickerEpoch = 0;
+  Completer<void>? _resume;
+
+  void reset({required bool forFilePicker, required bool hasVault}) {
+    resume();
+    if (!forFilePicker) {
+      pickerEpoch++;
+    } else if (hasVault) {
+      _resume = Completer<void>();
+    }
+    notifyListeners();
+  }
+
+  /// Don't navigate or attach a document behind the authentication screen.
+  Future<bool> canUseSelection(int epoch) async {
+    await _resume?.future;
+    return epoch == pickerEpoch;
+  }
+
+  void resume() {
+    _resume?.complete();
+    _resume = null;
+  }
+
+  @override
+  void dispose() {
+    pickerEpoch++;
+    resume();
+    super.dispose();
+  }
+}
+
+/// The native service holds only display labels and request-scoped row numbers.
+/// Keep one active menu. No handle can keep a closed vault alive.
+class AndroidPopupSession {
+  AndroidPopupSession(this._bloc, {this.readOnly = false, this.onLock}) {
+    _channel.setMethodCallHandler(_handle);
+    _files = _bloc.openedFilesChanged.listen(_watch);
+  }
+
+  // Only the native host knows the build variant, API level and activity.
+  // The legacy picker also identifies itself in a rollback build.
+  static String? _session;
+  @NonNls
+  static Future<void> initialize() async {
+    _session = await _channel.invokeMethod<String>('session');
+  }
+
+  static bool get isPicker => _session == 'picker'; // NON-NLS
+  static bool get isAutofill => isPicker || _session == 'legacy'; // NON-NLS
+  static bool get isLauncher => _session == 'launcher'; // NON-NLS
+
+  @NonNls
+  static Future<bool> previews() async =>
+      await _channel.invokeMethod<bool>('previews') == true;
+
+  @NonNls
+  static Future<bool> setPreviews(bool enabled) async =>
+      await _channel.invokeMethod<bool>('setPreviews', enabled) == true;
+
+  static OpenedFile? soleVault(AppData data) => data.previousFiles
+      .where((file) => file.autofillEnabledOrDefault)
+      .singleOrNull;
+
+  @NonNls
+  static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
+  final Future<void> Function(int token, bool forFilePicker)? onLock;
+
+  /// Software keyboard input can bypass Activity.onUserInteraction.
+  /// Call only from user edits. No text or field identity crosses the channel.
+  @NonNls
+  static void userEdit() {
+    if (isLauncher) {
+      unawaited(_channel.invokeMethod<void>('userEdit'));
+    }
+  }
+
+  @NonNls
+  static Future<Map<String, Object>?> timeouts() =>
+      _channel.invokeMapMethod<String, Object>('timeouts');
+
+  @NonNls
+  static Future<bool> setTimeouts(int idle, int reuse) async =>
+      await _channel.invokeMethod<bool>('setTimeouts', {
+        'idle': idle,
+        'reuse': reuse,
+      }) ==
+      true;
+
+  @NonNls
+  static Future<void> pickingFile(bool picking) =>
+      _channel.invokeMethod<void>('pickingFile', picking);
+
+  @NonNls
+  static Future<bool> resumeDrafts(int token) async =>
+      await _channel.invokeMethod<bool>('resumeDrafts', token) == true;
+
+  final KdbxBloc _bloc;
+  // A detached picker has no activity for storage prompts and can coexist
+  // with an expired launcher holding a different revision of the same file.
+  final bool readOnly;
+  late final StreamSubscription<OpenedKdbxFiles> _files;
+  final _edits = <StreamSubscription<Object?>>[];
+  AppLocalizations? localizations;
+  final _choices = <_Choice>[];
+  final _results = <_Choice>[];
+  int _revision = 0;
+  ({int id, AndroidAutofillRequest target, bool username})? _request;
+  ({int id, _Choice choice, String link})? _pendingLink;
+  bool? _wasOpen;
+
+  @NonNls
+  void _watch(OpenedKdbxFiles files) {
+    _invalidate();
+    _stopWatching();
+    for (final opened in files.values) {
+      _edits.add(
+        opened.kdbxFile.dirtyObjectsChanged.listen((_) => _invalidate()),
+      );
+    }
+    // Saving or refreshing an open file also updates openedFilesChanged.
+    // Invalidate its rows, but never renew an expired or revoked session
+    // until the vaults have been closed and opened again.
+    final open = files.length > 0;
+    if (_wasOpen != open) {
+      _wasOpen = open;
+      unawaited(_channel.invokeMethod<void>('open', open));
+    }
+  }
+
+  void _stopWatching() {
+    for (final sub in _edits) {
+      unawaited(sub.cancel());
+    }
+    _edits.clear();
+  }
+
+  void _clear() {
+    _pendingLink = null;
+    _request = null;
+    _choices.clear();
+    _results.clear();
+    _revision = 0;
+  }
+
+  @NonNls
+  void _invalidate() {
+    _clear();
+    unawaited(_channel.invokeMethod<void>('invalidate'));
+  }
+
+  void dispose() {
+    _channel.setMethodCallHandler(null);
+    unawaited(_files.cancel());
+    _stopWatching();
+    _invalidate();
+  }
+
+  @NonNls
+  Future<Object?> _handle(MethodCall call) async {
+    try {
+      final forFilePicker = call.method == 'lockForFilePicker';
+      if ((call.method == 'autoLock' || forFilePicker) &&
+          !readOnly &&
+          onLock != null) {
+        _clear();
+        await onLock!(call.arguments as int, forFilePicker);
+        return true;
+      }
+      final args = call.arguments as Map<Object?, Object?>;
+      final id = args['id'] as int;
+      switch (call.method) {
+        case 'matches':
+          return _matches(id, args.cast<String, dynamic>());
+        case 'search':
+          return _search(id, args['revision'] as int, args['query'] as String);
+        case 'cancel':
+          if (id == _pendingLink?.id) {
+            _pendingLink = null;
+          }
+          if (id == _request?.id) {
+            final revision = args['revision'] as int?;
+            if (revision == null) {
+              _clear();
+            } else if (revision >= _revision) {
+              _revision = revision;
+              _results.clear();
+            }
+          }
+          return null;
+        case 'resolveSearch':
+          if (args['confirmed'] != true) {
+            return null;
+          }
+          return _resolve(
+            id,
+            args['index'] as int,
+            revision: args['revision'] as int,
+            remember: args['remember'] == true,
+          );
+        case 'remember':
+          return await _remember(id);
+        case 'resolve':
+          return _resolve(id, args['index'] as int);
+      }
+    } catch (_) {
+      // Never forward an entry-bearing exception through the channel.
+      _invalidate();
+    }
+    return null;
+  }
+
+  Iterable<KdbxFile> get _vaults =>
+      AndroidAutofillRequest.eligibleVaults(_bloc);
+
+  Iterable<KdbxEntry> _eligible(bool username) sync* {
+    for (final file in _vaults) {
+      for (final entry in file.body.rootGroup.getAllEntries()) {
+        if (AndroidAutofillRequest.canSuggest(entry, username: username)) {
+          yield entry;
+        }
+      }
+    }
+  }
+
+  @NonNls
+  Map<String, Object>? _matches(int id, Map<String, dynamic> args) {
+    _clear();
+    final loc = localizations;
+    final request = AndroidAutofillRequest.fromMetadata(args);
+    final target = request.matchTarget;
+    if (loc == null || target == null || _vaults.isEmpty) {
+      return null;
+    }
+    final username = args['username'] == true;
+    final labels = <String>{};
+    final candidates = args['previews'] == true
+        ? _eligible(username)
+        : const <KdbxEntry>[];
+    for (final entry in candidates) {
+      if (!request.matchesPreview(entry)) {
+        continue;
+      }
+      final label = _label(entry);
+      if (label == null) {
+        continue;
+      }
+      if (!labels.add(label)) {
+        _choices.clear();
+        break;
+      }
+      // Leave the third visible row for Search. Keep scanning for duplicates.
+      if (_choices.length < 2) {
+        _choices.add(_Choice(entry, label));
+      }
+    }
+    _request = (id: id, target: request, username: username);
+    return {
+      'id': id,
+      'labels': _choices.map((choice) => choice.label).toList(),
+      'search': loc.autofillSearch,
+      'clear': loc.clear,
+      'hint': loc.autofillSearchHint,
+      'empty': loc.autofillSearchEmpty,
+      'refine': loc.autofillSearchRefine,
+      'claim': loc.autofillClaim,
+      'website': loc.fieldWebsite,
+      'unknown': loc.autofillUnknown,
+      'title': loc.autofillConfirmTitle,
+      'warning': username
+          ? loc.autofillWarning
+          : loc.autofillPasswordOnlyWarning,
+      'requester': loc.autofillRequester,
+      'destination': loc.autofillDestination,
+      'target': target,
+      'share': loc.autofillConfirmOnce,
+      'remember': loc.autofillRememberApp,
+      'rememberHint': loc.autofillRememberHint,
+      'shareAndRemember': loc.autofillShareAndRemember,
+      'rememberFailed': loc.autofillRememberFailed,
+      'cancel': loc.cancel,
+    };
+  }
+
+  // Only the protected activity can request a search. Never send the query
+  // back, retain it, or put private search results in a system presentation.
+  @NonNls
+  Map<String, Object>? _search(int id, int revision, String query) {
+    final request = _request;
+    if (request == null || request.id != id || revision <= _revision) {
+      return null;
+    }
+    _revision = revision;
+    _results.clear();
+    final term = query.trim().toLowerCase();
+    final unique = <(String, String), _Choice?>{};
+    var refine = false;
+    if (term.isNotEmpty && query.length <= 128) {
+      for (final entry in _eligible(request.username)) {
+        if (!_contains(entry, KdbxKeyCommon.TITLE, term) &&
+            !_contains(entry, KdbxKeyCommon.USER_NAME, term)) {
+          continue;
+        }
+        final label = _label(entry);
+        if (label == null) {
+          continue;
+        }
+        final destination = _saved(entry);
+        final key = (label, destination);
+        if (unique.containsKey(key)) {
+          unique[key] = null;
+          refine = true;
+        } else if (unique.length < 10) {
+          unique[key] = _Choice(
+            entry,
+            label,
+            destination: destination,
+            link:
+                !readOnly &&
+                    request.target.nativeLink != null &&
+                    !request.target.matchesPreview(entry) &&
+                    _bloc.canAddAutofillLink(entry.file)
+                ? request.target.nativeLink
+                : null,
+          );
+        } else {
+          refine = true;
+        }
+      }
+    }
+    _results.addAll(unique.values.whereType<_Choice>());
+    return {
+      'revision': revision,
+      'refine': refine,
+      'rows': [
+        for (final result in _results) ...[
+          {
+            'label': result.label,
+            'saved': result.destination!,
+            if (result.link != null) ...{'canRemember': true},
+          },
+        ],
+      ],
+    };
+  }
+
+  static bool _contains(KdbxEntry entry, KdbxKey key, String term) {
+    final value = entry.getString(key);
+    return value is PlainValue &&
+        (value.text?.toLowerCase().contains(term) ?? false);
+  }
+
+  @NonNls
+  static String _saved(KdbxEntry entry) =>
+      AndroidAutofillRequest.savedDestinations(entry).take(3).join('\n');
+
+  @NonNls
+  static String? _label(KdbxEntry entry) {
+    final title = entry.getString(KdbxKeyCommon.TITLE);
+    final user = entry.getString(KdbxKeyCommon.USER_NAME);
+    if (title == null || title is ProtectedValue) {
+      return null;
+    }
+    final name = title.getText()?.trim() ?? '';
+    final unsafe = RegExp(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069@]');
+    if (name.isEmpty ||
+        name.length > 48 ||
+        name.contains(RegExp(r'[/\\]')) ||
+        unsafe.hasMatch(name)) {
+      return null;
+    }
+    if (user == null || user is ProtectedValue) {
+      return name;
+    }
+    final local = user.getText()?.split('@').first ?? '';
+    if (local.length < 3 || unsafe.hasMatch(local)) {
+      return name;
+    }
+    return '$name · ${String.fromCharCode(local.runes.first)}•••';
+  }
+
+  @NonNls
+  Map<String, String>? _resolve(
+    int id,
+    int index, {
+    int? revision,
+    bool remember = false,
+  }) {
+    final request = _request;
+    final choices = revision == null ? _choices : _results;
+    if (request == null ||
+        request.id != id ||
+        (revision != null && revision != _revision) ||
+        index < 0 ||
+        index >= choices.length) {
+      return null;
+    }
+    final choice = choices[index];
+    _clear();
+    final entry = choice.reference.target;
+    if (entry == null ||
+        !_eligible(request.username).any((item) => identical(item, entry)) ||
+        (revision == null
+            ? !request.target.matchesPreview(entry)
+            : choice.destination != _saved(entry)) ||
+        _label(entry) != choice.label ||
+        entry.times.lastModificationTime.get() != choice.modified) {
+      return null;
+    }
+    final password = entry.getString(KdbxKeyCommon.PASSWORD)?.getText();
+    if (password == null || password.isEmpty) {
+      return null;
+    }
+    final username = request.username
+        ? entry.getString(KdbxKeyCommon.USER_NAME)?.getText()
+        : null;
+    if (request.username && (username == null || username.isEmpty)) {
+      return null;
+    }
+    final link = choice.link;
+    if (remember && revision != null && link != null) {
+      _pendingLink = (id: id, choice: choice, link: link);
+    }
+    return {
+      if (username != null) ...{'username': username},
+      'password': password,
+    };
+  }
+
+  // Only Android's accepted result can commit the opt-in. Writing before
+  // that point would invalidate the menu and could save a cancelled choice.
+  Future<bool> _remember(int id) async {
+    final pending = _pendingLink;
+    if (readOnly || pending == null || pending.id != id) {
+      return false;
+    }
+    _pendingLink = null;
+    final choice = pending.choice;
+    final entry = choice.reference.target;
+    if (entry == null ||
+        !_eligible(false).any((item) => identical(item, entry)) ||
+        entry.times.lastModificationTime.get() != choice.modified ||
+        _label(entry) != choice.label ||
+        _saved(entry) != choice.destination) {
+      return false;
+    }
+    return _bloc.addAutofillLink(entry, pending.link);
+  }
+}
+
+class _Choice {
+  _Choice(KdbxEntry entry, this.label, {this.destination, this.link})
+    : reference = WeakReference(entry),
+      modified = entry.times.lastModificationTime.get();
+
+  final WeakReference<KdbxEntry> reference;
+  final DateTime? modified;
+  final String label;
+  final String? destination;
+  final String? link;
+}

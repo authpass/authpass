@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:another_flushbar/flushbar_helper.dart';
 import 'package:another_flushbar/flushbar_route.dart' as flushbar_route;
+import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/autofill/engine_probe.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -10,6 +12,9 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/stub.dart'
+    if (dart.library.io) 'package:authpass/browser/main.dart'
+    as chrome;
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
@@ -20,6 +25,7 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -96,6 +102,7 @@ Future<void> startApp(Env env) async {
 
   final navigatorKey = GlobalKey<NavigatorState>();
 
+  Analytics? analytics;
   if (env.overrideFlutterOnError) {
     FlutterError.onError = (errorDetails) {
       _logger.shout(
@@ -104,11 +111,7 @@ Future<void> startApp(Env env) async {
         errorDetails.stack,
       );
       _logger.fine(errorDetails.summary.toString());
-      Analytics.trackError(
-        ErrorSource.flutter,
-        errorDetails.summary.toString(),
-        true,
-      );
+      analytics?.trackError(ErrorSource.flutter);
     };
   }
 
@@ -127,7 +130,7 @@ Future<void> startApp(Env env) async {
     final errorString = error is Exception
         ? error.toStringWithCause()
         : error.toString();
-    Analytics.trackError(ErrorSource.dart, error.toString(), true);
+    analytics?.trackError(ErrorSource.dart);
     navigatorKey.currentState?.overlay?.context.let((context) {
       String? message = 'Unexpected error: $errorString'; // NON-NLS
       try {
@@ -141,16 +144,22 @@ Future<void> startApp(Env env) async {
   };
 
   WidgetsFlutterBinding.ensureInitialized();
-  final deps = Deps(env: env);
+  if (AuthPassPlatform.isAndroid) {
+    await AndroidPopupSession.initialize();
+  }
+  final deps = Deps(env: env, autofillOnly: AndroidPopupSession.isAutofill);
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
+  analytics = deps.analytics;
+  unawaited(deps.analytics.start(appData));
+  final app = AuthPassApp(
+    env: env,
+    deps: deps,
+    navigatorKey: navigatorKey,
+    isFirstRun: appData.previousFiles.isEmpty,
+  );
   runApp(
-    AuthPassApp(
-      env: env,
-      deps: deps,
-      navigatorKey: navigatorKey,
-      isFirstRun: appData.previousFiles.isEmpty,
-    ),
+    env.featureChromeAutofill ? chrome.attach(deps.kdbxBloc, app) : app,
   );
 }
 
@@ -178,6 +187,19 @@ class KdbxBlocDelegateHandler extends KdbxBlocDelegate {
         merge.debugSummary(),
       ),
       routeAppend: 'merged',
+    );
+  }
+
+  @override
+  void quickUnlockSetupCanceled() {
+    final context = navigatorKey.currentContext;
+    if (context == null) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).quickUnlockSetupCanceled),
+      ),
     );
   }
 
@@ -249,11 +271,16 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final FilePickerState _filePickerState = _initFilePickerState();
   final _secureWindow = SecureWindow();
   late final AppLifecycleListener _lifecycleListener;
+  AndroidEngineProbe? _engineProbe;
+  AndroidPopupSession? _popup;
+  final _vaultLock = GlobalKey<AndroidVaultLockState>();
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
   @override
   void dispose() {
+    _popup?.dispose();
+    _engineProbe?.dispose();
     _lifecycleListener.dispose();
     super.dispose();
   }
@@ -262,9 +289,31 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   void initState() {
     super.initState();
     PathUtils.runAppFinished.complete(true);
+    if (AuthPassPlatform.isAndroid) {
+      const ping = bool.fromEnvironment('AUTOFILL_ENGINE_PROBE'); // NON-NLS
+      if (AndroidPopupSession.isLauncher || AndroidPopupSession.isPicker) {
+        _popup = AndroidPopupSession(
+          _deps.kdbxBloc,
+          readOnly: AndroidPopupSession.isPicker,
+          onLock: (token, forFilePicker) async {
+            final lock = _vaultLock.currentState;
+            if (lock == null) {
+              _deps.kdbxBloc.cancelPendingUnlocks();
+              return;
+            }
+            await lock.lock(token, forFilePicker: forFilePicker);
+          },
+        );
+      } else if (kDebugMode && ping) {
+        _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
+      }
+    }
     unawaited(_deps.kdbxBloc.retryAutofillRemovals());
     _lifecycleListener = AppLifecycleListener(
-      onResume: () => unawaited(_deps.kdbxBloc.retryAutofillRemovals()),
+      onResume: () {
+        unawaited(_deps.kdbxBloc.retryAutofillRemovals());
+        unawaited(_deps.analytics.collectAutofillOutcomes());
+      },
     );
     _appData = _deps.appDataBloc.store.cachedValue;
     handleSubscription(
@@ -286,7 +335,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             .distinct()
             .listen((secureWindowOrDefault) {
               if (AuthPassPlatform.isAndroid) {
-                if (secureWindowOrDefault) {
+                if (secureWindowOrDefault || AndroidPopupSession.isAutofill) {
                   FlutterWindowManager.addFlags(
                     FlutterWindowManager.FLAG_SECURE,
                   );
@@ -351,11 +400,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         })
         ..registerErrorEventHandler((errorEvent) async {
           _logger.severe('Error received from file picker. $errorEvent');
-          Analytics.trackError(
-            ErrorSource.app,
-            'FilePickerWritable: $errorEvent',
-            false,
-          );
+          _deps.analytics.trackError(ErrorSource.app);
           return true;
         });
     } else {
@@ -366,11 +411,6 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   @override
   Widget build(BuildContext context) {
     // TODO generate localizations.
-    final view = View.maybeOf(context);
-    _logger.fine(
-      'Building AuthPass App state. route: '
-      '${view?.platformDispatcher.defaultRouteName}',
-    );
     return MultiProvider(
       providers: [
         Provider<DiacBloc>(
@@ -459,16 +499,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         //        themeMode: ThemeMode.light,
         builder: (context, child) {
           final mq = MediaQuery.of(context);
-          final physicalSize = view?.physicalSize;
-          _deps.analytics.updateSizes(
-            viewportSizeWidth: mq.size.width,
-            viewportSizeHeight: mq.size.height,
-            displaySizeWidth: physicalSize?.width,
-            displaySizeHeight: physicalSize?.height,
-            devicePixelRatio: view?.devicePixelRatio,
-          );
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
+          _popup?.localizations = localizations;
           final Widget ret = MultiProvider(
             providers: [
               Provider.value(value: FormatUtils(locale: locale.toString())),
@@ -476,7 +509,13 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             ],
             child: PlatformMenuBarWrapper(
               navigatorKey: _navigatorKey!,
-              child: child ?? Container(),
+              child: _popup != null && !_popup!.readOnly
+                  ? AndroidVaultLock(
+                      key: _vaultLock,
+                      navigatorKey: widget.navigatorKey,
+                      child: child ?? const SizedBox.shrink(),
+                    )
+                  : child ?? Container(),
             ),
           );
           if (_appData?.themeFontSizeFactor != null) {
@@ -503,19 +542,15 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         //   return true;
         // },
         onGenerateInitialRoutes: (initialRoute) {
-          _logger.fine('initialRoute: $initialRoute');
-          _deps.analytics.trackScreen(initialRoute);
-          _deps.analytics.events.trackLaunch(
-            systemBrightness: view?.platformDispatcher.platformBrightness,
-          );
           if (startupStopwatch.isRunning) {
             startupStopwatch.stop();
             _deps.analytics.trackTiming(
               'startup',
               startupStopwatch.elapsedMilliseconds,
-              category: 'startup',
-              label: widget.isFirstRun ? 'startup firstRun' : 'startup run',
             );
+          }
+          if (AndroidPopupSession.isPicker) {
+            return [SelectFileScreen.route()];
           }
           if (initialRoute.startsWith(AppConstants.routeOpenFile)) {
             final uri = Uri.parse(initialRoute);
@@ -528,7 +563,6 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             }
             final file =
                 uri.queryParameters[AppConstants.routeOpenFileParamFile];
-            _logger.finer('uri: $uri /// file: $file');
             return [
               //              MaterialPageRoute<void>(
               //                  builder: (context) => const SelectFileScreen()),
@@ -611,139 +645,128 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
       '${_deps.env.diacDefaultDisabled} && ${_appData!.diacOptIn}',
     );
     return DiacBloc(
-        opts: DiacOpts(
-          endpointUrl: _deps.env.diacEndpoint,
-          disableConfigFetch: disableOnlineMessages,
-          // always reload after a new start.
-          refetchIntervalCold: Duration.zero,
-          initialConfig: !disableOnlineMessages || _deps.env.diacHidden
-              ? null
-              : DiacConfig(
-                  updatedAt: DateTime(2020, 5, 18),
-                  messages: nonNls([
-                    DiacMessage(
-                      uuid: 'e7373fa7-a793-4ed5-a2d1-d0a037ad778a',
-                      body:
-                          'Hello ${widget.env is FDroid ? 'F-Droid user' : 'there'}, thanks for using AuthPass! '
-                          'I would love to occasionally display relevant news, surveys, etc (like this one ;), '
-                          'no ads, spam, etc). You can disable it anytime.',
-                      key: 'ask-opt-in',
-                      expression: 'user.days > 0',
-                      actions: const [
-                        DiacMessageAction(
-                          key: 'yes',
-                          label: '👍️ Yes, Opt In',
-                          url: 'diac:diacOptIn',
-                        ),
-                        DiacMessageAction(
-                          key: 'no',
-                          label: 'No, Sorry',
-                          url: 'diac:diacNoOptIn',
-                        ),
-                      ],
-                    ),
-                  ]),
-                ),
-          packageInfo: () async =>
-              (await _deps.env.getAppInfo()).toDiacPackageInfo(),
-        ),
-        contextBuilder: () async => nonNls({
-          'env': <String, Object>{
-            'isDebug': _deps.env.isDebug,
-            'isGoogleStore':
-                (await _deps.env.getAppInfo()).packageName ==
-                    'design.codeux.authpass' &&
-                AuthPassPlatform.isAndroid,
-            'isIOS': AuthPassPlatform.isIOS,
-            'isAndroid': AuthPassPlatform.isAndroid,
-            'operatingSystem': AuthPassPlatform.operatingSystem,
-          },
-          'appData': {
-            'manualUserType': _appData?.manualUserType,
-          },
-        }),
-        // TODO: This should probably be translated. Although right now all
-        //       messages are english anyway..
-        customActions: nonNls({
-          'launchReview': (event) async {
-            _deps.analytics.trackGenericEvent('review', 'reviewLaunch');
-            // writeReview: true keeps what this action did on 1.x, where the
-            // write-a-review page was the default. The user asked for it from
-            // a message inviting them to review, so the review form is the
-            // page they meant, not the listing.
-            final outcome = await FlutterStoreListing.instance.openStoreListing(
-              writeReview: true,
-            );
-            // Logged, because the enum is the whole reason for being on 2.x
-            // and diac only ever reports the bool. storeIdUnavailable (a wrong
-            // id in Env) is reported rather than asserted in release builds,
-            // so without this line the one failure that only happens in
-            // release is also the one nothing records.
-            _logger.fine('openStoreListing() = $outcome');
-            if (outcome.isSuccess) {
-              return true;
-            }
-            // Linux and Windows are unsupportedPlatform to a package that
-            // knows only the three app stores, so this would otherwise be a
-            // dead button there. Env sends them to the store they most likely
-            // did install from.
-            final fallback = _deps.env.reviewFallbackUri;
-            if (fallback == null) {
-              return false;
-            }
-            return await DialogUtils.openUri(fallback);
-          },
-          'requestReview': (event) async {
-            _deps.analytics.trackGenericEvent('review', 'reviewRequest');
-            // ReviewFallback.none is the old onlyNative: true -- ask StoreKit
-            // and report, never send the user out to the store behind the
-            // prompt's back. So no reviewFallbackUri here either, unlike
-            // launchReview above: navigating somewhere is the one thing
-            // ReviewFallback.none exists to rule out.
-            final outcome = await FlutterStoreListing.instance.requestReview(
-              fallback: ReviewFallback.none,
-            );
-            _logger.fine('requestReview() = $outcome');
-            return outcome.isSuccess;
-          },
-          'diacOptIn': (event) async {
-            final flushbar = FlushbarHelper.createSuccess(
-              message: 'Thanks! 🎉️',
-            );
-            final route = flushbar_route.showFlushbar<void>(
-              context: context,
-              flushbar: flushbar,
-            );
-            unawaited(widget.navigatorKey.currentState?.push<void>(route));
-            await _deps.appDataBloc.update(
-              (builder, data) => builder.diacOptIn = true,
-            );
+      opts: DiacOpts(
+        endpointUrl: _deps.env.diacEndpoint,
+        disableConfigFetch: disableOnlineMessages,
+        // always reload after a new start.
+        refetchIntervalCold: Duration.zero,
+        initialConfig: !disableOnlineMessages || _deps.env.diacHidden
+            ? null
+            : DiacConfig(
+                updatedAt: DateTime(2020, 5, 18),
+                messages: nonNls([
+                  DiacMessage(
+                    uuid: 'e7373fa7-a793-4ed5-a2d1-d0a037ad778a',
+                    body:
+                        'Hello ${widget.env is FDroid ? 'F-Droid user' : 'there'}, thanks for using AuthPass! '
+                        'I would love to occasionally display relevant news, surveys, etc (like this one ;), '
+                        'no ads, spam, etc). You can disable it anytime.',
+                    key: 'ask-opt-in',
+                    expression: 'user.days > 0',
+                    actions: const [
+                      DiacMessageAction(
+                        key: 'yes',
+                        label: '👍️ Yes, Opt In',
+                        url: 'diac:diacOptIn',
+                      ),
+                      DiacMessageAction(
+                        key: 'no',
+                        label: 'No, Sorry',
+                        url: 'diac:diacNoOptIn',
+                      ),
+                    ],
+                  ),
+                ]),
+              ),
+        packageInfo: () async =>
+            (await _deps.env.getAppInfo()).toDiacPackageInfo(),
+      ),
+      contextBuilder: () async => nonNls({
+        'env': <String, Object>{
+          'isDebug': _deps.env.isDebug,
+          'isGoogleStore':
+              (await _deps.env.getAppInfo()).packageName ==
+                  'design.codeux.authpass' &&
+              AuthPassPlatform.isAndroid,
+          'isIOS': AuthPassPlatform.isIOS,
+          'isAndroid': AuthPassPlatform.isAndroid,
+          'operatingSystem': AuthPassPlatform.operatingSystem,
+        },
+        'appData': {
+          'manualUserType': _appData?.manualUserType,
+        },
+      }),
+      // TODO: This should probably be translated. Although right now all
+      //       messages are english anyway..
+      customActions: nonNls({
+        'launchReview': (event) async {
+          // writeReview: true keeps what this action did on 1.x, where the
+          // write-a-review page was the default. The user asked for it from
+          // a message inviting them to review, so the review form is the
+          // page they meant, not the listing.
+          final outcome = await FlutterStoreListing.instance.openStoreListing(
+            writeReview: true,
+          );
+          // Logged, because the enum is the whole reason for being on 2.x
+          // and diac only ever reports the bool. storeIdUnavailable (a wrong
+          // id in Env) is reported rather than asserted in release builds,
+          // so without this line the one failure that only happens in
+          // release is also the one nothing records.
+          _logger.fine('openStoreListing() = $outcome');
+          if (outcome.isSuccess) {
             return true;
-          },
-          'diacNoOptIn': (event) async {
-            final flushbar = FlushbarHelper.createInformation(
-              message:
-                  '😢️ Too bad, if you ever change your mind, '
-                  'check out the preferences 🙏️.',
-            );
-            final route = flushbar_route.showFlushbar<void>(
-              context: context,
-              flushbar: flushbar,
-            );
-            await widget.navigatorKey.currentState?.push<void>(route);
-            return true;
-          },
-        }),
-      )
-      ..events.listen((event) {
-        _deps.analytics.trackGenericEvent(
-          'diac',
-          event is DiacEventWithAction
-              ? '${event.type.toStringBare()}:${event.action?.key}'
-              : event.type.toStringBare(),
-          label: event.message.key,
-        );
-      });
+          }
+          // Linux and Windows are unsupportedPlatform to a package that
+          // knows only the three app stores, so this would otherwise be a
+          // dead button there. Env sends them to the store they most likely
+          // did install from.
+          final fallback = _deps.env.reviewFallbackUri;
+          if (fallback == null) {
+            return false;
+          }
+          return await DialogUtils.openUri(fallback);
+        },
+        'requestReview': (event) async {
+          // ReviewFallback.none is the old onlyNative: true -- ask StoreKit
+          // and report, never send the user out to the store behind the
+          // prompt's back. So no reviewFallbackUri here either, unlike
+          // launchReview above: navigating somewhere is the one thing
+          // ReviewFallback.none exists to rule out.
+          final outcome = await FlutterStoreListing.instance.requestReview(
+            fallback: ReviewFallback.none,
+          );
+          _logger.fine('requestReview() = $outcome');
+          return outcome.isSuccess;
+        },
+        'diacOptIn': (event) async {
+          final flushbar = FlushbarHelper.createSuccess(
+            message: 'Thanks! 🎉️',
+          );
+          final route = flushbar_route.showFlushbar<void>(
+            context: context,
+            flushbar: flushbar,
+          );
+          unawaited(widget.navigatorKey.currentState?.push<void>(route));
+          await _deps.appDataBloc.update(
+            (builder, data) => builder.diacOptIn = true,
+          );
+          return true;
+        },
+        'diacNoOptIn': (event) async {
+          final flushbar = FlushbarHelper.createInformation(
+            message:
+                '😢️ Too bad, if you ever change your mind, '
+                'check out the preferences 🙏️.',
+          );
+          final route = flushbar_route.showFlushbar<void>(
+            context: context,
+            flushbar: flushbar,
+          );
+          await widget.navigatorKey.currentState?.push<void>(route);
+          return true;
+        },
+      }),
+    );
   }
 }
 

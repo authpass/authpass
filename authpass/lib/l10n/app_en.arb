@@ -1,5 +1,357 @@
 {
   "@@locale": "en",
+  "chromeSetupTitle": "Chrome setup",
+  "@chromeSetupTitle": {
+    "description": "Chrome autofill setup in AuthPass preferences for setup title"
+  },
+  "chromeRegister": "Register helper",
+  "@chromeRegister": {
+    "description": "Chrome autofill setup in AuthPass preferences for register"
+  },
+  "chromeRemove": "Remove registration",
+  "@chromeRemove": {
+    "description": "Chrome autofill setup in AuthPass preferences for remove"
+  },
+  "chromeInstalled": "Helper registered. Open the AuthPass extension in Chrome.",
+  "@chromeInstalled": {
+    "description": "Chrome autofill setup in AuthPass preferences for installed"
+  },
+  "chromeRemoved": "Helper registration removed.",
+  "@chromeRemoved": {
+    "description": "Chrome autofill setup in AuthPass preferences for removed"
+  },
+  "chromeAskWindows": "Ask for Windows Hello before filling in Chrome",
+  "@chromeAskWindows": {
+    "description": "Chrome autofill setup in AuthPass preferences for ask windows"
+  },
+  "chromeAskMac": "Ask for Touch ID or Apple Watch before filling in Chrome",
+  "@chromeAskMac": {
+    "description": "Chrome autofill setup in AuthPass preferences for ask mac"
+  },
+  "chromeBetweenChecks": "Between checks, another program controlling this profile could request a fill.",
+  "@chromeBetweenChecks": {
+    "description": "Chrome autofill setup in AuthPass preferences for between checks"
+  },
+  "chromeFailed": "Authentication failed or was cancelled.",
+  "@chromeFailed": {
+    "description": "Chrome autofill setup in AuthPass preferences for failed"
+  },
+  "chromeReopen": "Reopen and save your paired databases in AuthPass before unlocking Chrome access.",
+  "@chromeReopen": {
+    "description": "Chrome autofill setup in AuthPass preferences for reopen"
+  },
+  "chromePairingUnavailable": "Pairing unavailable",
+  "@chromePairingUnavailable": {
+    "description": "Chrome autofill setup in AuthPass preferences for pairing unavailable"
+  },
+  "chromeResetWindows": "Check Windows Hello and your saved pairing. Reset the pairing to connect again.",
+  "@chromeResetWindows": {
+    "description": "Chrome autofill setup in AuthPass preferences for reset windows"
+  },
+  "chromeResetMac": "Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.",
+  "@chromeResetMac": {
+    "description": "Chrome autofill setup in AuthPass preferences for reset mac"
+  },
+  "chromeReset": "Reset pairing",
+  "@chromeReset": {
+    "description": "Chrome autofill setup in AuthPass preferences for reset"
+  },
+  "chromeDisconnecting": "Disconnecting Chrome…",
+  "@chromeDisconnecting": {
+    "description": "Chrome autofill setup in AuthPass preferences for disconnecting"
+  },
+  "chromeConnect": "Connect a Chrome profile",
+  "@chromeConnect": {
+    "description": "Chrome autofill setup in AuthPass preferences for connect"
+  },
+  "chromeChoose": "Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.",
+  "@chromeChoose": {
+    "description": "Chrome autofill setup in AuthPass preferences for choose"
+  },
+  "chromeHelloUnavailable": "Windows Hello is unavailable. Set it up and restart AuthPass to pair.",
+  "@chromeHelloUnavailable": {
+    "description": "Chrome autofill setup in AuthPass preferences for hello unavailable"
+  },
+  "chromeTouchUnavailable": "Set up Touch ID or Apple Watch and restart AuthPass to pair.",
+  "@chromeTouchUnavailable": {
+    "description": "Chrome autofill setup in AuthPass preferences for touch unavailable"
+  },
+  "chromeOpenFirst": "Open a database in AuthPass first.",
+  "@chromeOpenFirst": {
+    "description": "Chrome autofill setup in AuthPass preferences for open first"
+  },
+  "chromePair": "Pair Chrome",
+  "@chromePair": {
+    "description": "Chrome autofill setup in AuthPass preferences for pair"
+  },
+  "chromePaired": "Chrome paired",
+  "@chromePaired": {
+    "description": "Chrome autofill setup in AuthPass preferences for paired"
+  },
+  "chromeField": "Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.",
+  "@chromeField": {
+    "description": "Chrome autofill setup in AuthPass preferences for field"
+  },
+  "chromeChangeScope": "To change access, disconnect and pair again.",
+  "@chromeChangeScope": {
+    "description": "Chrome autofill setup in AuthPass preferences for change scope"
+  },
+  "chromeWaitingForStorage": "Waiting for Chrome to save the pairing",
+  "@chromeWaitingForStorage": {
+    "description": "Chrome autofill setup in AuthPass preferences for waiting for storage"
+  },
+  "chromeStorageHint": "If Chrome cannot save, cancel and try again.",
+  "@chromeStorageHint": {
+    "description": "Chrome autofill setup in AuthPass preferences for storage hint"
+  },
+  "chromeConfirmPairing": "Confirm pairing in AuthPass",
+  "@chromeConfirmPairing": {
+    "description": "Chrome autofill setup in AuthPass preferences for confirm pairing"
+  },
+  "chromeCompare": "Do the codes match?",
+  "@chromeCompare": {
+    "description": "Chrome autofill setup in AuthPass preferences for compare"
+  },
+  "chromeSelectDatabases": "Choose the databases this profile may use.",
+  "@chromeSelectDatabases": {
+    "description": "Chrome autofill setup in AuthPass preferences for select databases"
+  },
+  "chromeCodesMatch": "Codes match · Pair",
+  "@chromeCodesMatch": {
+    "description": "Chrome autofill setup in AuthPass preferences for codes match"
+  },
+  "chromeWaiting": "Waiting for Chrome",
+  "@chromeWaiting": {
+    "description": "Chrome autofill setup in AuthPass preferences for waiting"
+  },
+  "chromeCompareHint": "Click Compare codes in Chrome within 90 seconds.",
+  "@chromeCompareHint": {
+    "description": "Chrome autofill setup in AuthPass preferences for compare hint"
+  },
+  "chromeLocked": "Chrome access locked",
+  "@chromeLocked": {
+    "description": "Chrome autofill setup in AuthPass preferences for locked"
+  },
+  "chromeOpening": "Opening databases…",
+  "@chromeOpening": {
+    "description": "Chrome autofill setup in AuthPass preferences for opening"
+  },
+  "chromeUnlock": "Unlock",
+  "@chromeUnlock": {
+    "description": "Chrome autofill setup in AuthPass preferences for unlock"
+  },
+  "chromeLock": "Lock Chrome access",
+  "@chromeLock": {
+    "description": "Chrome account chooser after a site requests a login for lock"
+  },
+  "chromeDisconnect": "Disconnect Chrome",
+  "@chromeDisconnect": {
+    "description": "Chrome account chooser after a site requests a login for disconnect"
+  },
+  "chromeFinishing": "Waiting for AuthPass to finish…",
+  "@chromeFinishing": {
+    "description": "Chrome account chooser after a site requests a login for finishing"
+  },
+  "chromeNoLogins": "No matching logins in the selected databases.",
+  "@chromeNoLogins": {
+    "description": "Chrome account chooser after a site requests a login for no logins"
+  },
+  "chromeOnce": "Fill once",
+  "@chromeOnce": {
+    "description": "Chrome account chooser after a site requests a login for once"
+  },
+  "chromeEvery": "Before every fill",
+  "@chromeEvery": {
+    "description": "Device verification for a Chrome fill for every"
+  },
+  "chromeRecent": "After 15 minutes",
+  "@chromeRecent": {
+    "description": "Device verification for a Chrome fill for recent"
+  },
+  "chromeNever": "Never",
+  "@chromeNever": {
+    "description": "Device verification for a Chrome fill for never"
+  },
+  "chromeNeverWarning": "Any program running as you could then read passwords from the databases this browser may fill from.",
+  "@chromeNeverWarning": {
+    "description": "Device verification for a Chrome fill for never warning"
+  },
+  "chromeUnlockReason": "unlock access to the paired databases for Chrome",
+  "@chromeUnlockReason": {
+    "description": "Device verification for a Chrome fill for unlock reason"
+  },
+  "chromeDatabase": "Database",
+  "@chromeDatabase": {
+    "description": "Device verification for a Chrome fill for database"
+  },
+  "chromeAllowed": "Allowed databases · {names}",
+  "@chromeAllowed": {
+    "description": "Chrome autofill setup in AuthPass preferences for allowed",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chromePairedNames": "Paired with Chrome · {names}",
+  "@chromePairedNames": {
+    "description": "Chrome autofill setup in AuthPass preferences for paired names",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeUnlockFor": "Unlock to choose a login for {origin}",
+  "@chromeUnlockFor": {
+    "description": "Chrome autofill setup in AuthPass preferences for unlock for",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeRecentHint": "Reopen paired databases from Recent in AuthPass, then return to Chrome autofill. If you save changes, request a new fill. If you used the file picker, disconnect and pair again.",
+  "@chromeRecentHint": {
+    "description": "Chrome autofill setup in AuthPass preferences for recent hint"
+  },
+  "chromeFillBoth": "Fill username and password in Chrome?",
+  "@chromeFillBoth": {
+    "description": "Chrome account chooser after a site requests a login for fill both"
+  },
+  "chromeFillUser": "Fill username in Chrome?",
+  "@chromeFillUser": {
+    "description": "Chrome account chooser after a site requests a login for fill user"
+  },
+  "chromeFillPassword": "Fill password in Chrome?",
+  "@chromeFillPassword": {
+    "description": "Chrome account chooser after a site requests a login for fill password"
+  },
+  "chromeOtherLogins": "Other logins on {domain}",
+  "@chromeOtherLogins": {
+    "description": "Chrome account chooser after a site requests a login for other logins",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeConfirmRelated": "Use {username} saved for {site} here?",
+  "@chromeConfirmRelated": {
+    "description": "Chrome account chooser after a site requests a login for confirm related",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "chromePairReason": "pair Chrome with {names}. Ask before filling: {frequency}.",
+  "@chromePairReason": {
+    "description": "Device verification for a Chrome fill for pair reason",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "frequency": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeTurnOffReason": "turn off authentication for Chrome fills. {warning}",
+  "@chromeTurnOffReason": {
+    "description": "Device verification for a Chrome fill for turn off reason",
+    "placeholders": {
+      "warning": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeReduceReason": "reduce authentication for Chrome to “{frequency}”",
+  "@chromeReduceReason": {
+    "description": "Device verification for a Chrome fill for reduce reason",
+    "placeholders": {
+      "frequency": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeFillReason": "fill a login on {origin}",
+  "@chromeFillReason": {
+    "description": "Device verification for a Chrome fill for fill reason",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeClosed": "Closed database · {id}",
+  "@chromeClosed": {
+    "description": "Paired database label with a short local identifier for closed",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeOtherSites": "Allow other HTTPS sites until AuthPass quits",
+  "@chromeOtherSites": {
+    "description": "Session-only opt-in for the paired Chrome profile"
+  },
+  "chromeOtherSitesInfo": "Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.",
+  "@chromeOtherSitesInfo": {
+    "description": "Explains on-demand access on other sites in the private beta"
+  },
+  "chromeRegistrationFailed": "Could not register the helper. Check the installation and remove any previous registration from its original app.",
+  "@chromeRegistrationFailed": {
+    "description": "Error when updating the local Chrome native host"
+  },
+  "chromeRepair": "Repair registration",
+  "@chromeRepair": {
+    "description": "Windows Chrome helper registration repair dialog title and confirmation button"
+  },
+  "chromeRepairDetails": "Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?",
+  "@chromeRepairDetails": {
+    "description": "Ask before replacing a missing Windows native messaging helper after moving AuthPass"
+  },
+  "chromeWindowsHelper": "Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.",
+  "@chromeWindowsHelper": {
+    "description": "Windows native host registration instructions"
+  },
+  "chromeMacHelper": "Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.",
+  "@chromeMacHelper": {
+    "description": "macOS native host folder picker instructions"
+  },
+  "chromeAutofill": "Chrome autofill",
+  "@chromeAutofill": {
+    "description": "Desktop preference that opens Chrome autofill settings"
+  },
+  "chromeManage": "Connect Chrome and choose which open databases it can use.",
+  "@chromeManage": {
+    "description": "Explanation under the Chrome autofill preference"
+  },
+  "chromeUnavailable": "Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.",
+  "@chromeUnavailable": {
+    "description": "Displayed when the local Chrome bridge cannot start or stops"
+  },
+  "chromeBack": "Back to AuthPass",
+  "@chromeBack": {
+    "description": "Switch back from Chrome settings to the open AuthPass workspace"
+  },
+  "shareUsageStatistics": "Share usage statistics",
+  "@shareUsageStatistics": {
+    "description": "Preference for sending app statistics to AuthPass"
+  },
+  "shareUsageStatisticsDetails": "Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.",
+  "@shareUsageStatisticsDetails": {
+    "description": "Describes which data the optional app analytics include and exclude"
+  },
+  "usagePreferenceSaveFailed": "Could not save your choice. Statistics are off for this session. Please try again.",
+  "@usagePreferenceSaveFailed": {
+    "description": "The analytics switch could not be saved to local storage"
+  },
   "fieldUserName": "User",
   "@fieldUserName": {},
   "fieldPassword": "Password",
@@ -108,6 +460,10 @@
   "@quickUnlockingFiles": {
     "description": "Status shown while we are loading files and trying to unlock them."
   },
+  "quickUnlockSetupCanceled": "Quick Unlock setup was cancelled.",
+  "@quickUnlockSetupCanceled": {
+    "description": "The vault opened, but the user cancelled saving its credentials. An earlier Quick Unlock enrollment may still work."
+  },
   "openFileProgress": "Opening {fileName} … ({current} / {totalCount})",
   "@openFileProgress": {
     "description": "Progress shown while files are loaded during quick unlock.",
@@ -164,11 +520,62 @@
   "@preferenceDefault": {},
   "lockAllFiles": "Lock all open files",
   "@lockAllFiles": {},
+  "idleLockTitle": "Lock AuthPass after inactivity",
+  "@idleLockTitle": {"description": "Android preference for the idle time before locking open vaults."},
+  "idleLockHelp": "Time away from AuthPass counts. Turning off the screen always locks your vaults.",
+  "@idleLockHelp": {"description": "Explains the Android inactivity timer and screen-off rule."},
+  "reuseTitle": "Reuse unlocked vaults for autofill",
+  "@reuseTitle": {"description": "Android preference limiting autofill after switching apps or filling once."},
+  "reuseHelp": "Starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.",
+  "@reuseHelp": {"description": "Explains the fixed autofill window and its interaction with app locking."},
+  "lockImmediately": "Immediately on leaving AuthPass",
+  "@lockImmediately": {"description": "Lock as soon as the Android app goes into the background."},
+  "lockNever": "Never",
+  "@lockNever": {"description": "Disable automatic locking for inactivity."},
+  "reuseDisabled": "Ask every time",
+  "@reuseDisabled": {"description": "Disable reuse of an unlocked session across Android autofill requests."},
+  "timeoutHalfMinute": "30 seconds",
+  "@timeoutHalfMinute": {"description": "Short Android autofill reuse duration."},
+  "timeoutMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@timeoutMinutes": {
+    "description": "Android auto-lock and autofill reuse time in minutes.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "timeoutUpdateFailed": "Couldn’t change the lock settings.",
+  "@timeoutUpdateFailed": {"description": "Android could not update a vault timeout preference."},
+  "unlockDrafts": "Your changes are still open. Unlock each vault to continue.",
+  "@unlockDrafts": {"description": "After Android auto-lock, confirm each open vault before resuming an edit or save."},
   "preferenceAllowScreenshots": "Allow Screenshots of the App",
   "@preferenceAllowScreenshots": {},
   "preferenceEnableAutoFill": "Enable autofill",
   "@preferenceEnableAutoFill": {},
-  "enableAutofillSuggestionBanner": "You can you can fill field of other application by enabling autofill!",
+  "androidAutofillTitle": "Use AuthPass for Android autofill",
+  "@androidAutofillTitle": {"description": "Android switch to choose AuthPass as the system autofill provider."},
+  "androidAutofillOff": "Choose AuthPass in Android settings. Chrome also needs its own setting.",
+  "@androidAutofillOff": {"description": "Setup instructions while AuthPass is not the selected Android provider."},
+  "androidAutofillOn": "Android is using AuthPass. Tap a login field to get started.",
+  "@androidAutofillOn": {"description": "Android has confirmed AuthPass as the current provider."},
+  "androidAutofillUnknown": "Couldn’t check Android autofill. Tap to try again.",
+  "@androidAutofillUnknown": {"description": "Retry action after Android cannot report the selected provider."},
+  "androidAutofillBrowserOn": "Set to use Android’s autofill service",
+  "@androidAutofillBrowserOn": {"description": "Browser reports that third-party autofill is enabled, independent of the Android provider."},
+  "androidAutofillBrowserUnknown": "Chrome hasn’t reported its setting. If you use Chrome, select “Autofill using another service” in Chrome settings and restart Chrome. Tap to check again.",
+  "@androidAutofillBrowserUnknown": {"description": "Hint when no installed Chrome version reports an autofill preference."},
+  "androidAutofillSettingsFailed": "Couldn’t open settings. Open them manually to change autofill.",
+  "@androidAutofillSettingsFailed": {"description": "An Android or browser settings shortcut failed."},
+  "androidAutofillPreviews": "Show matching accounts",
+  "androidAutofillPreviewsFailed": "Couldn’t change account previews.",
+  "@androidAutofillPreviewsFailed": {"description": "Android could not change the account preview preference."},
+  "@androidAutofillPreviews": {"description": "Opt in to account previews in Android’s autofill dropdown."},
+  "androidAutofillPreviewsHelp": "Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.",
+  "@androidAutofillPreviewsHelp": {"description": "Explains what Android can display while an unlocked vault is available."},
+  "androidAutofillVault": "Include this database in Android autofill suggestions and Search AuthPass.",
+  "@androidAutofillVault": {"description": "Per-database Android autofill switch. Applies to suggestions and manual search."},
+  "autofillExcludedVault": "Autofill is off for this database. Open it in AuthPass to change that setting.",
+  "@autofillExcludedVault": {"description": "An Android autofill picker tried to open a database the user excluded."},
+  "androidAutofillSetup": "Set up autofill",
+  "@androidAutofillSetup": {"description": "Opens Android autofill preferences from the password list banner."},
+  "enableAutofillSuggestionBanner": "Fill logins in other apps with AuthPass.",
   "@enableAutofillSuggestionBanner": {
     "description": "This text will shown as a banner on top of password list"
   },
@@ -397,6 +804,74 @@
   "autofillPrompt": "Select password entry for autofill.",
   "@autofillPrompt": {
     "description": ""
+  },
+  "autofillUnlock": "Unlock AuthPass",
+  "@autofillUnlock": {
+    "description": "Android autofill action that opens AuthPass when no unlocked vault session is available."
+  },
+  "autofillSearch": "Search AuthPass",
+  "@autofillSearch": {
+    "description": "Android autofill menu action and title of the private search window for open vaults."
+  },
+  "autofillSearchHint": "Title or username",
+  "@autofillSearchHint": {
+    "description": "Placeholder for searching unlocked vaults during Android autofill."
+  },
+  "autofillSearchEmpty": "No matching logins",
+  "@autofillSearchEmpty": {
+    "description": "No eligible entries match the Android autofill search."
+  },
+  "autofillSearchRefine": "Refine your search to narrow the results.",
+  "@autofillSearchRefine": {
+    "description": "Android autofill search has more results than can be displayed or some cannot be distinguished safely."
+  },
+  "autofillConfirmTitle": "Share this login?",
+  "@autofillConfirmTitle": {
+    "description": "Android autofill confirmation after selecting a credential whose destination could not be verified."
+  },
+  "autofillWarning": "AuthPass can’t verify this match. Only share your username and password if you trust this app.",
+  "@autofillWarning": {
+    "description": "Security warning for an unverified app, ambiguous web origin or mismatch with the saved login."
+  },
+  "autofillPasswordOnlyWarning": "AuthPass can’t verify this match. Only share your password if you trust this app.",
+  "@autofillPasswordOnlyWarning": {
+    "description": "Android autofill confirmation when the requesting form has only a password field."
+  },
+  "autofillRequester": "Requesting app",
+  "@autofillRequester": {
+    "description": "Heading above the Android package that will receive the login."
+  },
+  "autofillClaim": "Website reported by the app",
+  "@autofillClaim": {
+    "description": "Heading above one or more claimed web origins. The app’s claim may be false."
+  },
+  "autofillDestination": "Saved for",
+  "@autofillDestination": {
+    "description": "Heading above the websites or Android packages saved in the selected entry."
+  },
+  "autofillUnknown": "Unknown or unavailable",
+  "@autofillUnknown": {
+    "description": "Replaces missing or invalid app, website or saved destination details in the Android autofill warning."
+  },
+  "autofillConfirmOnce": "Share once",
+  "@autofillConfirmOnce": {
+    "description": "Confirm sending the selected login to the requesting Android app for this request only."
+  },
+  "autofillRememberApp": "Remember this app for this login",
+  "@autofillRememberApp": {
+    "description": "Unchecked option in Android autofill to add the requesting app to this login’s saved destinations."
+  },
+  "autofillRememberHint": "The link syncs with your vault. You’ll still confirm each fill.",
+  "@autofillRememberHint": {
+    "description": "Explanation under the Android checkbox for saving an app link. Future fills still need confirmation."
+  },
+  "autofillShareAndRemember": "Share and remember",
+  "@autofillShareAndRemember": {
+    "description": "Button to fill once and save the app link for future suggestions."
+  },
+  "autofillRememberFailed": "AuthPass couldn’t confirm the app link was saved. Check your vault.",
+  "@autofillRememberFailed": {
+    "description": "Android notification when a requested app link could not be saved or the storage provider did not confirm the write."
   },
   "copiedToClipboard": "Copied to clipboard.",
   "@copiedToClipboard": {
@@ -706,6 +1181,14 @@
   "unsavedChangesDiscardActionLabel": "Discard Changes",
   "@unsavedChangesDiscardActionLabel": {
     "description": ""
+  },
+  "entryFieldConflict": "A field you edited changed elsewhere. Nothing was saved. Copy any edits you want to keep, then discard your changes and reopen the entry.",
+  "@entryFieldConflict": {
+    "description": "Shown when saving an entry would overwrite a field that changed during editing. The draft stays open."
+  },
+  "entryDeletedElsewhere": "This entry was deleted elsewhere. Your edits can’t be saved here. Copy anything you want to keep before closing.",
+  "@entryDeletedElsewhere": {
+    "description": "Warning in an open editor when a database reload removed the entry or its parent group. The user can still copy their draft."
   },
   "deletePermanentlyAction": "Delete Permanently",
   "@deletePermanentlyAction": {
@@ -1360,6 +1843,14 @@
   "entryRenameFieldPromptLabel": "Enter the new name for the field",
   "@entryRenameFieldPromptLabel": {
     "description": ""
+  },
+  "entryFieldNameInUse": "That field name is already in use. Choose another name.",
+  "@entryFieldNameInUse": {
+    "description": "Shown when renaming would overwrite an existing field or an unsaved edit."
+  },
+  "entryFieldNameReserved": "That name is reserved for one-time passwords. Choose another name.",
+  "@entryFieldNameReserved": {
+    "description": "Shown when a regular entry field is renamed to a name used for TOTP data."
   },
   "promptDialogPasteActionTooltip": "Paste from Clipboard",
   "@promptDialogPasteActionTooltip": {

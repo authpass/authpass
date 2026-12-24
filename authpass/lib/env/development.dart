@@ -9,7 +9,20 @@ class Development extends EnvAppBase {
 
   @NonNls
   @override
-  String get storageNamespace => '${super.storageNamespace ?? ''}development';
+  String get storageNamespace => featureChromeAutofill
+      ? const bool.fromEnvironment('AUTHPASS_CHROME_TEST')
+            ? 'chrome-test'
+            : 'chrome-beta'
+      : '${super.storageNamespace ?? ''}development';
+
+  @override
+  bool get featureOnboarding => !featureChromeAutofill;
+
+  @override
+  bool get featureCloudStorageProprietary => !featureChromeAutofill;
+
+  @override
+  bool get featureFetchWebsiteIconEnabledByDefault => !featureChromeAutofill;
 
   @override
   EnvSecrets? get secrets => EnvSecrets.nullSecrets;

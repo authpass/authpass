@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
@@ -202,8 +203,10 @@ class LogViewerDialog extends StatelessWidget {
       title: title == null ? null : Text(title!),
       insetPadding: const EdgeInsets.all(4),
       contentPadding: const EdgeInsets.all(4),
-      content: Scrollbar(
-        child: SingleChildScrollView(
+      content: AuthPassScrollbar(
+        maybePrimary: true,
+        builder: (context, scrollController) => SingleChildScrollView(
+          controller: scrollController,
           child: AnimatedBuilder(
             animation: log!,
             builder: (context, snapshot) {

@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
@@ -135,7 +136,9 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
     final env = Provider.of<Env>(context);
     // kdbx3 keeps no transformed key, so the autofill mirror has nothing to
     // cache and the extension could never open the copy. See [AutofillMirror].
-    final canAutofill = _file!.kdbxFile.header.version >= KdbxVersion.V4;
+    final android = AndroidPopupSession.isLauncher;
+    final canAutofill =
+        android || _file!.kdbxFile.header.version >= KdbxVersion.V4;
     return ProgressOverlay(
       task: task,
       child: Center(
@@ -206,16 +209,16 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     setState(() {});
                   },
                 ),
-                // iOS only for now: the credential provider extension is what
-                // consumes this, and there is none on the other platforms.
-                if (AuthPassPlatform.isIOS) ...[
+                if (AuthPassPlatform.isIOS || android) ...[
                   SwitchListTile(
                     secondary: const Icon(Icons.password),
                     title: Text(loc.databaseAutofill),
                     // Said outright for kdbx3, rather than leaving a switch
                     // that is on and quietly offers nothing.
                     subtitle: Text(
-                      !canAutofill
+                      android
+                          ? loc.androidAutofillVault
+                          : !canAutofill
                           ? loc.databaseAutofillNeedsKdbx4
                           : _file!.openedFile.autofillEnabledOrDefault
                           ? loc.databaseAutofillCopyWarning
@@ -227,9 +230,6 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     onChanged: !canAutofill
                         ? null
                         : (enabled) async {
-                            // updateOpenedFile writes or removes the app group
-                            // copy and the cached key; nothing else has to
-                            // happen here.
                             try {
                               _file = await _kdbxBloc.updateOpenedFile(
                                 _file!,
@@ -247,7 +247,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                               return;
                             }
                             setState(() {});
-                            if (enabled) {
+                            if (enabled && AuthPassPlatform.isIOS) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(loc.databaseAutofillSystemHint),

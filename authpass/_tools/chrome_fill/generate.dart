@@ -1,0 +1,61 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:authpass/browser/database.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:path/path.dart' as p;
+
+// Only the build and tests run this generator. No vault creation at unlock.
+Future<void> main(List<String> arguments) async {
+  final pins = await generateSamples(Directory(arguments.single));
+  stdout.write(
+    base64Encode(utf8.encode('DEMO_FILES=${pins.values.join(':')}')),
+  );
+}
+
+Future<Map<Database, String>> generateSamples(Directory directory) async {
+  final pins = <Database, String>{};
+  for (final db in Database.values) {
+    final file = KdbxFormat().create(db.credentials, db.label);
+    try {
+      final root = file.body.rootGroup;
+      final sites = file.createGroup(parent: root, name: 'Sites');
+      final logins = file.createGroup(parent: sites, name: 'Logins');
+      void account(
+        KdbxGroup group,
+        String name, {
+        String host = 'login.example.com',
+      }) {
+        final entry = KdbxEntry.create(file, group)
+          ..setString(KdbxKeyCommon.URL, PlainValue('$host:8443'))
+          ..setString(KdbxKeyCommon.USER_NAME, PlainValue('$name@example.com'))
+          ..setString(
+            KdbxKeyCommon.PASSWORD,
+            ProtectedValue.fromString('demo-$name'),
+          );
+        group.addEntry(entry);
+      }
+
+      if (db == Database.personal) {
+        account(logins, 'personal');
+        account(root, 'elsewhere', host: 'unrelated.test');
+        final trash = file.getRecycleBinOrCreate();
+        account(file.createGroup(parent: trash, name: 'Old'), 'deleted');
+      } else {
+        account(sites, 'shared', host: 'accounts.example.com');
+        account(logins, 'work', host: 'http://login.example.com');
+        final hidden = file.createGroup(parent: root, name: 'Hidden');
+        hidden.enableSearching.set(false);
+        account(file.createGroup(parent: hidden, name: 'Nested'), 'hidden');
+      }
+      final bytes = await file.save();
+      final destination = File(p.join(directory.path, db.filename));
+      await destination.create(exclusive: true);
+      await destination.writeAsBytes(bytes);
+      pins[db] = fingerprint(bytes);
+    } finally {
+      file.dispose();
+    }
+  }
+  return pins;
+}

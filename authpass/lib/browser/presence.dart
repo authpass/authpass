@@ -1,0 +1,176 @@
+import 'dart:async';
+
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+// The native prompt and open file adapter also run outside widget builds.
+AppLocalizations get browserStrings => lookupAppLocalizations(
+  basicLocaleListResolution(
+    WidgetsBinding.instance.platformDispatcher.locales,
+    AppLocalizations.supportedLocales,
+  ),
+);
+
+// Only the Windows smoke build supplies a simulated channel.
+MethodChannel demoChannel = const MethodChannel('authpass/chrome-demo');
+
+enum Frequency {
+  every,
+  recent,
+  never;
+
+  String label(AppLocalizations loc) => switch (this) {
+    every => loc.chromeEvery,
+    recent => loc.chromeRecent,
+    never => loc.chromeNever,
+  };
+}
+
+String get neverWarning => browserStrings.chromeNeverWarning;
+
+// One instance per pairing. Only a successful system check starts a new
+// window. Reading a cached approval never extends it.
+class MacPresence extends ChangeNotifier {
+  MacPresence(this.configured, {Frequency? restored})
+    : _frequency = restored ?? Frequency.recent;
+
+  final bool configured;
+  Frequency _frequency;
+  Frequency get frequency => _frequency;
+  int? _lastCheck;
+  Object? _operation;
+  bool get checking => _operation != null;
+  bool _revoked = false;
+  bool failed = false;
+
+  Future<bool> pair(Frequency selected, String databases) async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    final loc = browserStrings;
+    if (!await _check(loc.chromePairReason(databases, selected.label(loc)))) {
+      return false;
+    }
+    _frequency = selected;
+    return !_revoked;
+  }
+
+  Future<bool> unlock() async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    return _check(browserStrings.chromeUnlockReason);
+  }
+
+  Future<bool> change(Frequency next) async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    if (next.index > frequency.index) {
+      final loc = browserStrings;
+      final reason = next == Frequency.never
+          ? loc.chromeTurnOffReason(neverWarning)
+          : loc.chromeReduceReason(next.label(loc));
+      if (!await _check(reason)) {
+        return false;
+      }
+    }
+    if (_revoked) {
+      return false;
+    }
+    _frequency = next;
+    failed = false;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> fill(String origin) async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    if (frequency == Frequency.never) {
+      return true;
+    }
+    return _check(
+      browserStrings.chromeFillReason(origin),
+      reuse: frequency == Frequency.recent,
+    );
+  }
+
+  Future<int> _elapsed() async {
+    final milliseconds = await demoChannel.invokeMethod<int>(
+      'elapsed', // NON-NLS
+    );
+    if (milliseconds == null || milliseconds < 0) {
+      throw const FormatException();
+    }
+    return milliseconds;
+  }
+
+  Future<bool> _check(String reason, {bool reuse = false}) async {
+    final operation = Object();
+    _operation = operation;
+    failed = false;
+    notifyListeners();
+    try {
+      final previous = _lastCheck;
+      if (reuse && previous != null) {
+        final age = await _elapsed() - previous;
+        if (_operation != operation) {
+          return false;
+        }
+        if (age >= 0 && age < const Duration(minutes: 15).inMilliseconds) {
+          return true;
+        }
+      }
+      final approved = await demoChannel
+          .invokeMethod<bool>('authenticate', reason) // NON-NLS
+          .timeout(const Duration(seconds: 60));
+      if (_operation != operation) {
+        return false;
+      }
+      if (approved != true) {
+        failed = true;
+        return false;
+      }
+      final now = await _elapsed();
+      if (_operation != operation) {
+        return false;
+      }
+      _lastCheck = now;
+      return true;
+    } on Exception {
+      if (_operation == operation) {
+        failed = true;
+        cancel();
+      }
+      return false;
+    } finally {
+      if (_operation == operation) {
+        _operation = null;
+        notifyListeners();
+      }
+    }
+  }
+
+  void cancel() {
+    if (checking) {
+      _operation = null;
+      unawaited(
+        demoChannel.invokeMethod<void>('cancelAuthentication'), // NON-NLS
+      );
+      notifyListeners();
+    }
+  }
+
+  void revoke() {
+    _revoked = true;
+    lock();
+  }
+
+  void lock() {
+    _lastCheck = null;
+    cancel();
+  }
+}

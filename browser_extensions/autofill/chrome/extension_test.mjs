@@ -1,0 +1,308 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import test from 'node:test';
+import { Script, runInNewContext } from 'node:vm';
+import { extensionId, readManifest, storeId } from './extension_key.mjs';
+import { release } from './release.mjs';
+
+const expected = [
+  'button.js', 'fields.js', 'icon128.png', 'icon16.png', 'icon32.png', 'icon48.png',
+  'manifest.json', 'pair.css', 'pair.html', 'pair.js', 'profile.js', 'site.js', readManifest().background.service_worker,
+];
+
+test('interactive builds pin the Store origin and isolate simulated authentication', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'pack-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  async function pack(name, mode) {
+    const directory = join(root, name);
+    const resource = directory + '.der';
+    const origin = execFileSync(process.execPath, [
+      join(import.meta.dirname, 'extension_key.mjs'), resource, directory, mode,
+    ], { encoding: 'utf8' }).trim();
+    const manifest = JSON.parse(await readFile(join(directory, 'manifest.json')));
+    const key = await readFile(resource);
+    assert.equal(manifest.key, key.toString('base64'));
+    assert.equal(origin, 'chrome-extension://' + extensionId(key) + '/');
+    assert.deepEqual(manifest.host_permissions, ['https://login.example.com/*']);
+    assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
+    assert.deepEqual(manifest.permissions, ['webNavigation', 'nativeMessaging', 'activeTab', 'scripting']);
+    const files = await readdir(directory);
+    assert.deepEqual(files.sort(), expected);
+    return origin;
+  }
+  const first = await pack('one', '--chooser');
+  assert.equal(first, 'chrome-extension://ihihmaghjcnhlgihikkiopeikigoicli/');
+  assert.equal(await pack('two', '--chooser'), first);
+  const smoke = await pack('smoke', '--chooser-smoke');
+  assert.notEqual(smoke, first);
+  assert.notEqual(await pack('another-smoke', '--chooser-smoke'), smoke);
+});
+
+test('desktop releases pin the Store identity without staging an extension', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'host-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = join(import.meta.dirname, 'extension_key.mjs');
+  const key = join(root, 'extension.der');
+  for (const args of [[], [key]]) {
+    const origin = execFileSync(process.execPath, [script, '--host', ...args], { encoding: 'utf8' });
+    assert.equal(origin.trim(), 'chrome-extension://ihihmaghjcnhlgihikkiopeikigoicli/');
+  }
+  assert.equal((await readFile(key)).toString('base64'), readManifest().key);
+  assert.throws(() => execFileSync(process.execPath, [
+    script, '--host', key, '--chooser-smoke',
+  ], { stdio: 'pipe' }), /Expected --host/);
+  assert.deepEqual(await readdir(root), ['extension.der']);
+});
+
+test('a different key stops the build before it can configure the native host', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'mismatch-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = join(root, 'extension_key.mjs');
+  await copyFile(join(import.meta.dirname, 'extension_key.mjs'), script);
+  const manifest = readManifest();
+  const other = Buffer.from(manifest.key, 'base64');
+  other[other.length - 8] ^= 1;
+  manifest.key = other.toString('base64');
+  await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+  assert.throws(() => execFileSync(process.execPath, [
+    script, '--host', join(root, 'extension.der'),
+  ], { stdio: 'pipe' }), /Manifest key does not match/);
+  assert.throws(() => execFileSync(process.execPath, [
+    script, join(root, 'extension.der'), join(root, 'extension'), '--chooser',
+  ], { stdio: 'pipe' }), /Manifest key does not match/);
+  assert.deepEqual((await readdir(root)).sort(), ['extension_key.mjs', 'manifest.json']);
+});
+
+test('release verifies the ZIP and only submits a confirmed upload of this version', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'release-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { version } = readManifest();
+  const name = execFileSync(process.execPath, [join(import.meta.dirname, 'package.mjs'), root],
+    { encoding: 'utf8' }).trim();
+  const path = join(root, name);
+  const bytes = await readFile(path);
+  const env = { CWS_PUBLISHER_ID: 'publisher', CWS_ACCESS_TOKEN: 'synthetic' };
+  const item = { itemId: storeId, name: 'publishers/publisher/items/' + storeId };
+  const base = 'https://chromewebstore.googleapis.com/';
+  const calls = [];
+  let status = {};
+  let upload = { uploadState: 'SUCCEEDED', crxVersion: version };
+  async function send(url, options) {
+    calls.push(url);
+    assert.equal(options.headers.Authorization, 'Bearer synthetic');
+    assert.equal(options.redirect, 'error');
+    if (url === base + 'v2/' + item.name + ':fetchStatus') {
+      assert.equal(options.method, 'GET');
+      return Response.json({ ...item, ...status });
+    }
+    assert.equal(options.method, 'POST');
+    if (url === base + 'upload/v2/' + item.name + ':upload?uploadType=media') {
+      assert.equal(options.headers['Content-Type'], 'application/zip');
+      assert.deepEqual(options.body, bytes);
+      return Response.json({ ...item, ...upload });
+    }
+    assert.equal(url, base + 'v2/' + item.name + ':publish');
+    assert.deepEqual(JSON.parse(options.body), { publishType: 'DEFAULT_PUBLISH' });
+    return Response.json({ ...item, state: 'PENDING_REVIEW' });
+  }
+  const run = (...args) => release(args, env, send);
+  const publish = () => run('publish', path, '--confirm-publish', version);
+  assert.equal((await run('check', path)).version, version);
+  await assert.rejects(run('draft', ''), /Usage/);
+  await assert.rejects(run('publish', '', '--confirm-publish', version), /Usage/);
+  await assert.rejects(run('publish', path), /Usage/);
+  await assert.rejects(run('publish', path, '--confirm-publish', 'wrong'), /Usage/);
+  await assert.rejects(release(['status'], {}, send), /CWS_PUBLISHER_ID/);
+  assert.equal(calls.length, 0);
+  assert.equal((await run('status')).storeId, storeId);
+  assert.equal((await run('draft', path)).draft, true);
+  assert.equal(calls.length, 3);
+  assert.equal((await publish()).state, 'PENDING_REVIEW');
+  assert.equal(calls.length, 6);
+  calls.length = 0;
+  status = { submittedItemRevisionStatus: { state: 'STAGED' } };
+  await assert.rejects(publish(), /pending/);
+  assert.equal(calls.length, 1);
+  status = {};
+  for (upload of [
+    { uploadState: 'IN_PROGRESS' },
+    { uploadState: 'SUCCEEDED', crxVersion: 'wrong' },
+    { uploadState: 'SUCCEEDED', crxVersion: version, itemId: 'different' },
+  ]) await assert.rejects(publish(), /No submission|Unexpected Web Store item/);
+  assert(!calls.some(url => url.endsWith(':publish')));
+  const before = calls.length;
+  await writeFile(path, 'modified');
+  await assert.rejects(publish(), /ZIP differs/);
+  assert.equal(calls.length, before);
+});
+
+test('store archive is reproducible and contains only the beta client', async t => {
+  const root = await mkdtemp(join(process.argv[2], 'store-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const manifest = readManifest();
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+  assert(manifest.description.length <= 132 && manifest.name.length <= 75);
+  assert.deepEqual(manifest.content_scripts[0].matches, manifest.host_permissions);
+  delete manifest.key;
+  function build(name) {
+    const output = join(root, name);
+    execFileSync(process.execPath, [join(import.meta.dirname, 'package.mjs'), output]);
+    return join(output, 'authpass-autofill-chrome-' + manifest.version + '.zip');
+  }
+  const archive = build('one');
+  const bytes = await readFile(archive);
+  assert.deepEqual(bytes, await readFile(build('two')));
+  // Sequential readers need the sizes up front for stored entries.
+  let offset = 0;
+  for (const file of expected) {
+    assert.equal(bytes.readUInt32LE(offset), 0x04034b50, file);
+    assert.equal(bytes.readUInt16LE(offset + 6) & 8, 0, 'Unexpected data descriptor for ' + file);
+    const size = bytes.readUInt32LE(offset + 18);
+    const nameSize = bytes.readUInt16LE(offset + 26);
+    const extraSize = bytes.readUInt16LE(offset + 28);
+    offset += 30 + nameSize + extraSize + size;
+  }
+  assert.equal(bytes.readUInt32LE(offset), 0x02014b50);
+  const unzip = (...args) => execFileSync('unzip', args);
+  assert.deepEqual(unzip('-Z1', archive).toString().trim().split('\n'), expected);
+  const read = name => unzip('-p', archive, name);
+  assert.deepEqual(JSON.parse(read('manifest.json')), manifest);
+  for (const [size, file] of Object.entries(manifest.icons)) {
+    const png = read(file);
+    assert.equal(png.toString('ascii', 1, 4), 'PNG');
+    assert.equal(png.readUInt32BE(16), Number(size));
+    assert.equal(png.readUInt32BE(20), Number(size));
+  }
+  for (const file of expected.filter(file => file.endsWith('.js'))) {
+    new Script(read(file).toString(), { filename: file });
+  }
+  assert(read('button.js').includes(read('icon32.png').toString('base64')));
+  assert(read('site.js').includes("DEMO_ORIGIN = 'https://login.example.com:8443'"));
+});
+
+test('only exact HTTPS host grants register top-level field buttons and revocation cancels delivery', async () => {
+  const { fieldPattern, syncFields, fieldAllowed, reserve, active, revoke, scripts, grant } = await testWorker();
+  const origin = 'https://accounts.example.com';
+  const pattern = origin + '/*';
+  assert.equal(fieldPattern(' Accounts.Example.COM '), pattern);
+  assert.equal(fieldPattern(origin + '/'), pattern);
+  for (const host of ['http://example.org', 'foo', '*.example.org', 'example.org/*', 'a@b.org',
+    'https://foo.org:8443', 'foo.org#x', 'foo.org?u=1', 'foo.org/sign-in', '127.0.0.1',
+    'xn--bad.org', 'local.localhost', 'login.example.com', 'foo..com', 'foo.org.', 'https://*/*']) {
+    assert.equal(fieldPattern(host), undefined, host);
+  }
+  grant('https://*/*', 'https://*.example.com/*', 'https://login.example.com/*');
+  await syncFields();
+  assert.equal(scripts.size, 0);
+  assert.equal(await fieldAllowed(origin), false);
+  await grant(pattern);
+  const [script] = scripts.values();
+  assert.deepEqual([...script.matches], [pattern]);
+  assert.equal(script.allFrames, false);
+  assert.equal(await fieldAllowed(origin), true);
+  assert.equal(await fieldAllowed(origin + ':8444'), false);
+  assert.equal(await fieldAllowed('https://sub.accounts.example.com'), false);
+  const second = 'https://signin.example.org/*';
+  await grant(second);
+  assert.deepEqual([...scripts.get(script.id).matches], [pattern, second]);
+  const request = reserve({ id: 8 });
+  request.field = true;
+  request.origin = origin;
+  await revoke(pattern);
+  assert(!active());
+  assert.deepEqual([...scripts.get(script.id).matches], [second]);
+  assert.equal(await fieldAllowed(origin), false);
+  await revoke(second);
+  assert.equal(scripts.size, 0);
+});
+
+async function testWorker() {
+  const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
+  const common = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8');
+  const injections = [];
+  const event = { addListener() {} };
+  const scripts = new Map();
+  const origins = new Set();
+  let added, removed;
+  const url = 'https://login.example.com:8444/path?test=true';
+  const tab = { id: 8, active: true, url, status: 'complete' };
+  const chrome = {
+    action: { onClicked: event, setBadgeText: async () => {}, setTitle: async () => {} },
+    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [] },
+    runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: readManifest },
+    permissions: {
+      getAll: async () => ({ origins: [...origins] }),
+      onAdded: { addListener(callback) { added = callback; } },
+      onRemoved: { addListener(callback) { removed = callback; } },
+    },
+    webNavigation: {
+      onBeforeNavigate: event,
+      getFrame: async () => ({ documentId: 'original', documentLifecycle: 'active', url }),
+    },
+    scripting: {
+      getRegisteredContentScripts: async () => [...scripts.values()],
+      registerContentScripts: async ([script]) => scripts.set(script.id, script),
+      updateContentScripts: async ([script]) => {
+        assert(scripts.has(script.id));
+        scripts.set(script.id, script);
+      },
+      unregisterContentScripts: async ({ ids }) => scripts.delete(ids[0]),
+      async executeScript(args) {
+        injections.push(args);
+        return [{ result: false }];
+      },
+    },
+  };
+  const worker = runInNewContext(common + '\n' + source +
+    '\n({siteFor, start, fieldPattern, syncFields, fieldAllowed, reserve, active: () => pending})', {
+    chrome, URL, importScripts() {}, setTimeout, clearTimeout,
+  });
+  return {
+    ...worker, scripts, injections, tab, url,
+    grant: (...patterns) => {
+      patterns.forEach(pattern => origins.add(pattern));
+      return added({ origins: patterns });
+    },
+    revoke: pattern => {
+      origins.delete(pattern);
+      return removed({ origins: [pattern] });
+    },
+  };
+}
+
+test('a toolbar action only injects into an eligible HTTPS document', async () => {
+  const { siteFor, start, injections, tab, url } = await testWorker();
+  assert.equal(siteFor(tab), 'https://login.example.com:8444');
+  for (const change of [
+    { active: false }, { incognito: true }, { pendingUrl: url }, { status: 'loading' },
+    ...['http://example.com', 'https://user@example.com', 'https://127.0.0.1',
+      'https://localhost', 'https://xn--bad.com', 'chrome://extensions', 'data:text/plain,x']
+      .map(url => ({ url })),
+  ]) {
+    await start({ ...tab, ...change });
+  }
+  assert.equal(injections.length, 0);
+  await start(tab);
+  assert.equal(injections.length, 2);
+  for (const { target } of injections) {
+    assert.equal(target.tabId, tab.id);
+    assert.deepEqual([...target.documentIds], ['original']);
+  }
+  assert.deepEqual([...injections[0].files], ['fields.js']);
+  assert.equal(injections[1].args[0], url);
+});
+
+test('accept v1 discovery and fail closed on incompatible or malformed hosts', async () => {
+  const run = '01234567-89ab-4567-89ab-0123456789ab';
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const probe = reply => runInNewContext(source + '\ndiscoverRun()', {
+    TextEncoder, chrome: { runtime: { sendNativeMessage: async () => reply } },
+  });
+  assert.equal(await probe({ run }), run);
+  assert.equal(await probe({ run, protocol: 1 }), run);
+  for (const protocol of [0, 2, null, '1']) await assert.rejects(probe({ run, protocol }));
+  await assert.rejects(probe({ run, extra: true }));
+  await assert.rejects(probe({ run: 'invalid' }));
+});
