@@ -40,7 +40,7 @@ internal fun webUsernameCandidate(
     prediction: String?
 ): Boolean {
     if (type != null && type != "text") return false
-    if (hints.any { it.isNotBlank() }) return false
+    if (!noPurpose.containsAll(hints)) return false
     return when (prediction) {
         "USERNAME", "USERNAME_AND_EMAIL_ADDRESS" -> true
         null, "", "UNKNOWN_TYPE", "NO_SERVER_DATA" ->
@@ -68,19 +68,18 @@ private val passwordPredictions = setOf(
     "", "UNKNOWN_TYPE", "NO_SERVER_DATA", "PASSWORD", "NOT_NEW_PASSWORD", "NOT_ACCOUNT_CREATION_PASSWORD"
 )
 
-private val codeWords = setOf("otp", "totp", "mfa", "2fa", "token")
-private val otherFormWords = codeWords + setOf("again", "change", "reset", "create")
+private val codeWords = setOf("otp", "totp", "mfa", "2fa")
+private val otherFormWords = codeWords + setOf("token", "again", "change", "reset", "create")
 private val otherFormParts = listOf(
     "signup", "register", "registr", "createaccount", "newpass", "newpw", "passwordnew", "changepass",
     "resetpass", "confirm", "verif", "repeat", "retype", "reenter", "onetime"
 )
 
 // Without a real label, Chromium takes the text around the field. In a login
-// that includes links such as "Register", "New here?" or "Reset password".
-private val labelWords = codeWords + "code"
+// that includes links such as "Register", "Reset password" or "Sign in with a code".
 private val labelParts = listOf(
     "newpass", "createpass", "createapass", "chooseapass", "confirmpass", "confirmnew",
-    "repeatpass", "retypepass", "reenterpass", "onetime"
+    "repeatpass", "retypepass", "reenterpass", "onetime", "verificationcode", "securitycode"
 )
 
 private fun mentions(name: String, words: Set<String>, parts: List<String>): Boolean {
@@ -109,7 +108,7 @@ internal fun unmarkedPasswordLogin(forms: List<List<String>>, fields: List<WebFi
     // Ruby on Rails calls its sign-in form new_user, so "new" counts only in fields.
     return forms.flatten().none { mentions(it, otherFormWords, otherFormParts) } &&
         inputs.flatMap { it.names }.none { mentions(it, otherFormWords + setOf("new", "code"), otherFormParts) } &&
-        inputs.none { mentions(it.label, labelWords, labelParts) }
+        inputs.none { mentions(it.label, codeWords, labelParts) }
 }
 
 private fun AssistStructure.ViewNode.attribute(key: String) =

@@ -36,11 +36,12 @@ class UnmarkedPasswordTest {
     fun ignoresLinksInALabelMadeFromNearbyText() {
         // Brave reported the first one for https://parabank.parasoft.com
         for (text in listOf("Username Password Forgot login info? Register", "Password New here? Sign up",
-            "Email Password Reset password", "Password Resend confirmation instructions")) {
+            "Email Password Reset password", "Password Resend confirmation instructions",
+            "Password Forgot password? Sign in with a code")) {
             assertTrue(text, accepts(username.copy(label = text), password.copy(label = text)))
         }
         for (text in listOf("New password", "Create a password", "Confirm password", "Repeat password",
-            "Verification code", "One-time password", "Username OTP Resend")) {
+            "Verification code", "Security code", "One-time password", "Username OTP Resend")) {
             assertFalse(text, accepts(username, password.copy(label = text)))
         }
     }

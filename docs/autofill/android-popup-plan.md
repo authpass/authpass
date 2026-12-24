@@ -354,7 +354,8 @@ only infers an unmarked username on a verified HTTPS document with two
 eligible HTML inputs and an explicit current password or an accepted
 [unmarked one](#login-forms-without-autocomplete). It requires a username
 prediction, or a name, id, label or placeholder that is exactly `username`,
-without a conflicting prediction. Explicit competing hints take precedence.
+without a conflicting prediction. Explicit competing hints take precedence,
+but `on` and `off` are not hints.
 The same scope and field IDs must pass again on selection.
 
 ### Login forms without autocomplete
@@ -383,9 +384,10 @@ this is true:
 - No name, id or placeholder contains an English word for registration, for a new,
   repeated or changed password, or for a code. The name of the form counts too,
   except for "new", because Ruby on Rails calls its login form `new_user`.
-- No label describes a new or repeated password or a code. Other words in a label
-  do not count. Without a real label, Chromium takes the text around the field,
-  and in a login that includes links such as "Register" or "Reset password".
+- No label describes a new or repeated password or a one-time code. Other words in
+  a label do not count. Without a real label, Chromium takes the text around the
+  field, and in a login that includes links such as "Register", "Reset password" or
+  "Sign in with a code".
 
 A password field without a hint in a native app still gets no offer.
 
@@ -413,7 +415,9 @@ entry. No form was submitted.
 | Mozilla's login with `current-password` | Offered, as before |
 
 The fill was done with the first version of the rule. After the change for labels,
-all of these forms were checked again for an offer. Chrome, Edge, one-time codes
+all of these forms were checked again for an offer. Later, a label that mentions a
+code and `autocomplete="off"` on the username stopped counting against a login.
+Those two changes only have unit tests. Chrome, Edge, one-time codes
 and a registration form with a single unmarked password were not tried on the phone.
 
 ### Firefox on the Galaxy A54

@@ -10,6 +10,8 @@ class WebUsernameTest {
         assertTrue(webUsernameCandidate(null, emptySet(), listOf("Username"), null))
         assertTrue(webUsernameCandidate("text", setOf(""), listOf("login", "username"), "UNKNOWN_TYPE"))
         assertTrue(webUsernameCandidate("text", emptySet(), emptyList(), "USERNAME"))
+        assertTrue(webUsernameCandidate("text", setOf("off"), listOf("username"), null))
+        assertFalse(webUsernameCandidate("text", setOf("off"), listOf("search"), null))
         assertFalse(webUsernameCandidate("text", emptySet(), listOf("username hint"), null))
         assertFalse(webUsernameCandidate("text", emptySet(), listOf("newUsername"), null))
         assertFalse(webUsernameCandidate("text", emptySet(), emptyList(), null))
@@ -18,7 +20,7 @@ class WebUsernameTest {
     @Test
     fun conflictingMetadataOverridesTheName() {
         val names = listOf("username")
-        for (role in listOf("one-time-code", "email", "off", "new-password", "current-password")) {
+        for (role in listOf("one-time-code", "email", "new-password", "current-password")) {
             assertFalse(webUsernameCandidate("text", setOf(role), names, "USERNAME"))
         }
         for (type in listOf("password", "hidden", "email", "search", "tel")) {
