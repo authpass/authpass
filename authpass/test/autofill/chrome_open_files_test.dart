@@ -16,9 +16,9 @@ import 'package:authpass/browser/settings.dart';
 import 'package:authpass/browser/setup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 // Match the enclosing PreferencesScreen's Material and theme.
 // ignore: deprecated_member_use
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
