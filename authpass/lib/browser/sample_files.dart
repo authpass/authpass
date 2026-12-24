@@ -16,6 +16,19 @@ abstract class ChromeFiles {
   Future<KdbxFile?> open(Database db);
   bool current(Map<Database, KdbxFile> opened);
   void release(KdbxFile file);
+
+  /// Whether AuthPass can save a small change to [file] right now without
+  /// touching anyone else's unsaved edits.
+  bool canSave(KdbxFile file);
+  Future<bool> addWebsite(KdbxEntry entry, String origin);
+
+  /// Returns the new entry only once it is saved.
+  Future<KdbxEntry?> createLogin(
+    KdbxFile file, {
+    required String origin,
+    required String username,
+    required String password,
+  });
 }
 
 // Each signed build pins the exact encrypted bytes of its two resources.
@@ -53,6 +66,21 @@ class SampleFiles implements ChromeFiles {
   @override
   String identity(Set<Database> scope) =>
       scope.map((db) => '${db.name}=${pins[db]!}').join(','); // NON-NLS
+
+  // The build pins these exact bytes, so they can never be saved.
+  @override
+  bool canSave(KdbxFile file) => false;
+
+  @override
+  Future<bool> addWebsite(KdbxEntry entry, String origin) async => false;
+
+  @override
+  Future<KdbxEntry?> createLogin(
+    KdbxFile file, {
+    required String origin,
+    required String username,
+    required String password,
+  }) async => null;
 
   // Synchronous so the last check and the socket write share one event turn.
   // The generated files are under 2 KiB. Bound reads even after replacement.
@@ -109,9 +137,7 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
     final username = field is PlainValue ? field.getText() : null;
     if (entry.getString(KdbxKeyCommon.PASSWORD) != null &&
         username != null &&
-        username.isNotEmpty &&
-        !_reference.hasMatch(username) &&
-        entry.unprotectedAutofillUrls.any((url) => !_reference.hasMatch(url))) {
+        isFillable(username)) {
       yield entry;
     }
   }
@@ -121,6 +147,50 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
 }
 
 final _reference = RegExp('{REF:', caseSensitive: false);
+
+bool isFillable(String value) =>
+    value.isNotEmpty && !_reference.hasMatch(value);
+
+// Only at the start: a bare host can carry another address in its query.
+final _scheme = RegExp('^[a-z][a-z0-9+.-]*://', caseSensitive: false);
+
+/// The host and port of a saved web address, without its path, query or any
+/// embedded user name.
+String? siteLabel(String url) {
+  final saved = url.trim();
+  if (_reference.hasMatch(saved)) {
+    return null;
+  }
+  final uri = Uri.tryParse(
+    _scheme.hasMatch(saved) ? saved : 'https://$saved', // NON-NLS
+  );
+  if (uri == null ||
+      !(uri.isScheme('https') || uri.isScheme('http')) || // NON-NLS
+      uri.host.isEmpty) {
+    return null;
+  }
+  return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host; // NON-NLS
+}
+
+Iterable<String> savedSites(KdbxEntry entry) =>
+    entry.unprotectedAutofillUrls.map(siteLabel).nonNulls.toSet();
+
+String? plainTitle(KdbxEntry entry) {
+  final field = entry.getString(KdbxKeyCommon.TITLE);
+  final title = field is PlainValue ? field.getText()?.trim() ?? '' : '';
+  return isFillable(title) ? title : null;
+}
+
+/// Whether the visible parts of [entry] contain every one of [terms], which
+/// are lower case. Never looks at protected fields or notes.
+bool matchesSearch(KdbxEntry entry, List<String> terms) {
+  final text = [
+    ?plainTitle(entry),
+    ?entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+    ...savedSites(entry),
+  ].join('\n').toLowerCase(); // NON-NLS
+  return terms.every(text.contains);
+}
 
 // Show the URL that actually matched, including KP2A_URL-only logins.
 // Never display a protected field or a URL's query string in the chooser.

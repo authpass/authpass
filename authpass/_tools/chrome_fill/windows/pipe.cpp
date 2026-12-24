@@ -346,7 +346,7 @@ int wmain(int argc, wchar_t** argv) {
   if (!GetNamedPipeServerProcessId(pipe, &server) ||
       !matches(server, sibling(L"authpass.exe")) || !browserPipes(input, output) ||
       !empty(input) || !writeAll(pipe, frame, request)) return 1;
-  DWORD reply = readFrame(pipe, frame, 95000, input);
+  DWORD reply = readFrame(pipe, frame, 305000, input);
   return reply && empty(input) && browserPipes(input, output) &&
       writeAll(output, frame, reply) ? 0 : 1;
 }

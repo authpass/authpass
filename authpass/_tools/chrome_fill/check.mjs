@@ -482,6 +482,22 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     console.log('Filled ' + path + ' without submission');
   }
 
+  // A login saved for another site is found only by searching for it, and
+  // needs its own confirmation before anything reaches the page.
+  for (const step of ['cancel', 'once']) {
+    await begin('/');
+    await prompt();
+    driver.write('search\nquery elsewhere\nelsewhere@example.com\nwait-for-confirmation\n');
+    await until('different site confirmation', () => screen() === 'confirm');
+    await untouched();
+    assert(await worker('Boolean(pending?.host && !pending.answered)'), 'Premature release');
+    driver.write(step + '\n');
+    await (step === 'cancel' ? empty() : finished());
+  }
+  assert(await site('inputs === 2 && form.elements[0].value === "elsewhere@example.com"' +
+    ' && form.elements[1].value === "demo-elsewhere"'), 'Searched login did not fill');
+  console.log('Searched for a login of another site and filled it only after confirmation');
+
   await begin('/');
   await prompt();
   driver.write('cancel\n');

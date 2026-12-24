@@ -334,6 +334,23 @@ returning a login. The [human matcher](../../../autofill_shared/lib/human_autofi
 checks the URL and additional KP2A URLs. The chooser skips deleted entries,
 search-disabled groups, protected previews and field references.
 
+**Search all logins** covers the paired databases by title, username and
+website host. It never looks at protected fields, notes, paths or queries.
+A login saved for another registrable domain, or for none, needs its own
+confirmation showing both addresses. That approval covers one request.
+**Remember this website for this login** saves the origin after the fill, as
+the main URL if there is none and otherwise as the next free `KP2A_URL` alias.
+
+**New login** saves an entry for the requesting origin before filling it.
+Both saves refuse a database with unsaved edits, an open editor or no write
+access, and never merge. While AuthPass saves, status requests are answered
+and fills wait. A failed save removes the change again. **New login** then
+stays open for another try. A website that could not be remembered can leave
+its login marked as changed, which locks Chrome access until it is saved.
+If Chrome disconnects or the request times out during a save, the login can
+still end up saved without being filled. The smoke build pins its databases,
+so it tests search but not saving.
+
 ## Mac presence (P24)
 
 The [interactive Runner](Presence.swift) uses a fresh LocalAuthentication
@@ -539,7 +556,7 @@ Only one demo Runner can own the listener at a time.
   across the choice. It checks them again after DOM updates and immediately
   before writing. Unrelated updates can continue. Detaching a bound element,
   editing a bound input, changing the destination, hiding the page,
-  navigation, a disconnect or a 90-second timeout cancels the request.
+  navigation, a disconnect or a five-minute timeout cancels the request.
 - Prefer explicit username and email autocomplete tokens. Following
   [S11](../s11/README.md), infer a username only alongside a password in
   the same form. The only usable text, email or telephone field must be
@@ -551,7 +568,7 @@ Only one demo Runner can own the listener at a time.
 - Only the requested fields of one chosen entry cross the socket. The demo
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
-  account list, clipboard, saving, submission or multi-page approval.
+  account list, clipboard, submission or multi-page approval.
 - This is a local Developer ID build with synthetic accounts. Between
   checks, a process controlling the paired profile and desktop could
   request fills and choose an account. The protocol is a

@@ -86,7 +86,7 @@ function eligible(tab) {
 function reserve(tab) {
   const request = { tab };
   pending = request;
-  request.timer = setTimeout(() => finish(request), 90000);
+  request.timer = setTimeout(() => finish(request), 5 * 60000);
   chrome.action.setBadgeText({ text: '…', tabId: tab.id }).catch(() => {});
   return request;
 }

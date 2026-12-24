@@ -400,6 +400,90 @@ abstract class AppLocalizations {
   /// **'No matching logins in the selected databases.'**
   String get chromeNoLogins;
 
+  /// Chrome account chooser: button and field label to search the databases this browser may use
+  ///
+  /// In en, this message translates to:
+  /// **'Search all logins'**
+  String get chromeSearch;
+
+  /// Chrome account chooser: help below the search field
+  ///
+  /// In en, this message translates to:
+  /// **'Title, username or website'**
+  String get chromeSearchHint;
+
+  /// Chrome account chooser: button to save a new login for the website
+  ///
+  /// In en, this message translates to:
+  /// **'New login'**
+  String get chromeNewLogin;
+
+  /// Chrome account chooser: explanation above the user name and password fields
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass saves this login for the website, then fills it in Chrome.'**
+  String get chromeNewLoginDetails;
+
+  /// Chrome account chooser: button to save the new login and fill it in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Save and fill'**
+  String get chromeSaveFill;
+
+  /// Chrome account chooser: label of the list of databases to save the new login in
+  ///
+  /// In en, this message translates to:
+  /// **'Save to'**
+  String get chromeSaveTo;
+
+  /// Chrome account chooser: shown after saving a new login or a remembered website failed
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.'**
+  String get chromeSaveFailed;
+
+  /// Chrome account chooser: warning before filling a login that is saved for a different website or for none
+  ///
+  /// In en, this message translates to:
+  /// **'{username} isn’t saved for this website. Compare the addresses and only continue if you trust this one.'**
+  String chromeElsewhere(String username);
+
+  /// Chrome account chooser: label above the website the login is saved for
+  ///
+  /// In en, this message translates to:
+  /// **'Saved for'**
+  String get chromeSavedFor;
+
+  /// Chrome account chooser: label above the address of the website asking for a login
+  ///
+  /// In en, this message translates to:
+  /// **'This website'**
+  String get chromeThisWebsite;
+
+  /// Chrome account chooser: shown instead of an address if the login has none
+  ///
+  /// In en, this message translates to:
+  /// **'No website'**
+  String get chromeNoWebsite;
+
+  /// Chrome account chooser: checkbox to add the website to the login
+  ///
+  /// In en, this message translates to:
+  /// **'Remember this website for this login'**
+  String get chromeRememberSite;
+
+  /// Chrome account chooser: button to fill the login and add the website to it
+  ///
+  /// In en, this message translates to:
+  /// **'Fill and remember'**
+  String get chromeFillRemember;
+
+  /// Chrome account chooser: button to go back to the list of logins
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get chromeBackToLogins;
+
   /// Chrome account chooser after a site requests a login for once
   ///
   /// In en, this message translates to:

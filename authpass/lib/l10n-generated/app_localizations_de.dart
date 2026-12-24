@@ -163,6 +163,52 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chromeNoLogins => 'No matching logins in the selected databases.';
 
   @override
+  String get chromeSearch => 'Search all logins';
+
+  @override
+  String get chromeSearchHint => 'Title, username or website';
+
+  @override
+  String get chromeNewLogin => 'New login';
+
+  @override
+  String get chromeNewLoginDetails =>
+      'AuthPass saves this login for the website, then fills it in Chrome.';
+
+  @override
+  String get chromeSaveFill => 'Save and fill';
+
+  @override
+  String get chromeSaveTo => 'Save to';
+
+  @override
+  String get chromeSaveFailed =>
+      'AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.';
+
+  @override
+  String chromeElsewhere(String username) {
+    return '$username isn’t saved for this website. Compare the addresses and only continue if you trust this one.';
+  }
+
+  @override
+  String get chromeSavedFor => 'Saved for';
+
+  @override
+  String get chromeThisWebsite => 'This website';
+
+  @override
+  String get chromeNoWebsite => 'No website';
+
+  @override
+  String get chromeRememberSite => 'Remember this website for this login';
+
+  @override
+  String get chromeFillRemember => 'Fill and remember';
+
+  @override
+  String get chromeBackToLogins => 'Back';
+
+  @override
   String get chromeOnce => 'Fill once';
 
   @override

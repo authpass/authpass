@@ -785,6 +785,67 @@ void main() {
       expect(entry.getString(alias), isNull);
       expect(source.written, same(original));
     });
+
+    const site = 'https://shop.example.net';
+    test('a website never replaces the saved one', () async {
+      expect(await bloc.addAutofillWebsite(entry, link), isFalse);
+      expect(await bloc.addAutofillWebsite(entry, site), isTrue);
+      expect(await bloc.addAutofillWebsite(entry, site), isFalse);
+      expect(entry.getString(alias)?.getText(), site);
+      expect(
+        entry.getString(KdbxKeyCommon.URL)?.getText(),
+        'https://example.org',
+      );
+      expect(entry.file.isDirty, isFalse);
+    });
+
+    test('a website fills an empty main address', () async {
+      entry.setString(KdbxKeyCommon.URL, PlainValue(''));
+      await bloc.saveFile(entry.file);
+      expect(await bloc.addAutofillWebsite(entry, site), isTrue);
+      expect(entry.getString(KdbxKeyCommon.URL)?.getText(), site);
+      expect(entry.getString(alias), isNull);
+    });
+
+    Future<KdbxEntry?> create() => bloc.createAutofillLogin(
+      entry.file,
+      origin: site,
+      username: 'new@example.net',
+      password: 'secret',
+    );
+
+    test('a new login is saved before it is returned', () async {
+      final created = await create();
+      expect(created, isNotNull);
+      expect(entry.file.isDirty, isFalse);
+      final saved = await _format.read(source.written!, _credentials);
+      final result = saved.body.rootGroup.getAllEntries().singleWhere(
+        (e) => e.uuid == created!.uuid,
+      );
+      String? text(KdbxKey key) => result.getString(key)?.getText();
+      expect(text(KdbxKeyCommon.TITLE), 'shop.example.net');
+      expect(text(KdbxKeyCommon.URL), site);
+      expect(text(KdbxKeyCommon.USER_NAME), 'new@example.net');
+      expect(text(KdbxKeyCommon.PASSWORD), 'secret');
+      expect(
+        result.getString(KdbxKeyCommon.PASSWORD),
+        isA<ProtectedValue>(),
+      );
+    });
+
+    test('a rejected new login leaves nothing behind', () async {
+      final original = source.written;
+      source.rejectWrite = true;
+      expect(await create(), isNull);
+      expect(entry.file.body.rootGroup.getAllEntries(), [entry]);
+      // Includes the settings, which no save button would offer to save.
+      expect(entry.file.isDirty, isFalse);
+      expect(source.written, same(original));
+      entry.setString(_title, PlainValue('User edit'));
+      source.rejectWrite = false;
+      expect(await create(), isNull);
+      expect(source.written, same(original));
+    });
   });
 
   group('accepted save metadata', () {

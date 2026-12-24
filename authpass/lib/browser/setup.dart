@@ -222,6 +222,13 @@ class _SetupState extends State<Setup> {
           shrinkWrap: true,
           padding: const EdgeInsets.all(20),
           children: [
+            // A failed save can also end the session and close the chooser.
+            if (demo.saveFailed) ...[
+              Text(
+                loc.chromeSaveFailed,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
             if (demo.fileError) ...[
               Text(
                 loc.chromeReopen,
