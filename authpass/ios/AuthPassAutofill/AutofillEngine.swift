@@ -1,8 +1,15 @@
-import Flutter
 import Foundation
 import os
 
+#if os(macOS)
+import FlutterMacOS
+#else
+import Flutter
+#endif
+
 /// Boots the headless Dart module and talks to it over a MethodChannel.
+///
+/// Also compiled into the macOS extension, see macos/add_autofill_target.rb.
 ///
 /// Deliberately not a plugin registration: nothing in the module needs plugins,
 /// and plugin pods do not apply to extension targets anyway
@@ -14,6 +21,16 @@ final class AutofillEngine {
   private var engine: FlutterEngine?
   private var channel: FlutterMethodChannel?
 
+  #if os(macOS)
+  /// App.framework, holding the module's Dart, from inside this extension.
+  ///
+  /// Flutter would look for it in the containing app, which a sandboxed macOS
+  /// extension may not read (flutter/flutter#124755).
+  private static func dartBundle() -> Bundle? {
+    Bundle(for: AutofillEngine.self).privateFrameworksURL
+      .flatMap { Bundle(url: $0.appendingPathComponent("App.framework")) }
+  }
+  #else
   /// Memory still available to this process, in bytes.
   ///
   /// The credential provider extension gets roughly 120 MB, far less than the
@@ -40,6 +57,7 @@ final class AutofillEngine {
     let app = container.deletingLastPathComponent().deletingLastPathComponent()
     return Bundle(url: app.appendingPathComponent("Frameworks/AutofillApp.framework"))
   }
+  #endif
 
   /// Starts the engine if it is not running yet.
   ///
@@ -56,7 +74,12 @@ final class AutofillEngine {
     let project = FlutterDartProject(precompiledDartBundle: Self.dartBundle())
     let engine = FlutterEngine(
       name: "authpass-autofill", project: project, allowHeadlessExecution: true)
-    guard engine.run() else {
+    #if os(macOS)
+    let running = engine.run(withEntrypoint: nil)
+    #else
+    let running = engine.run()
+    #endif
+    guard running else {
       throw AutofillEngineError.startFailed
     }
     self.engine = engine
@@ -64,11 +87,19 @@ final class AutofillEngine {
       name: Self.channelName,
       binaryMessenger: engine.binaryMessenger
     )
+    #if os(macOS)
+    logger.info("engine started")
+    #else
     logger.info("engine started, available memory \(Self.formatBytes(Self.availableMemory))")
+    #endif
   }
 
   func stop() {
+    #if os(macOS)
+    engine?.shutDownEngine()
+    #else
     engine?.destroyContext()
+    #endif
     engine = nil
     channel = nil
   }

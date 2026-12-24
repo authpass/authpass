@@ -43,6 +43,17 @@ done
 
 ARCHIVE="build/macos/authpass.xcarchive"
 
+# YES puts the AutoFill extension into the app. Off until it can fill, because
+# macOS offers an extension to the user as soon as an app contains one. It also
+# needs the profile macos_appstore_autofill, and an app profile which allows
+# AutoFill and the app group.
+export AUTHPASS_MAC_AUTOFILL="${AUTHPASS_MAC_AUTOFILL:-NO}"
+case "$AUTHPASS_MAC_AUTOFILL" in
+  YES) check=(--autofill) ;;
+  NO) check=() ;;
+  *) echo "AUTHPASS_MAC_AUTOFILL is '$AUTHPASS_MAC_AUTOFILL' — expected YES or NO" >&2; exit 64 ;;
+esac
+
 # The build facts a manifest cannot recover afterwards, captured before the
 # build can move the tree — `flutter build` alone is enough to dirty it.
 #
@@ -87,17 +98,20 @@ xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner \
   -archivePath "$ARCHIVE" \
   AUTHPASS_CHROME_PAYLOAD="$payload" AUTHPASS_CHROME_FLAGS=AUTHPASS_CHROME_RELEASE \
   AUTHPASS_RUNNER_ENTITLEMENTS="$payload/app.plist" \
+  AUTHPASS_MAC_AUTOFILL="$AUTHPASS_MAC_AUTOFILL" \
   OTHER_CODE_SIGN_FLAGS="--keychain $APPLE_KEYCHAIN" \
   archive
 
-python3 _tools/chrome_fill/check_release.py "$ARCHIVE/Products/Applications/AuthPass.app"
+python3 _tools/chrome_fill/check_release.py "$ARCHIVE/Products/Applications/AuthPass.app" \
+  ${check+"${check[@]}"}
 
 echo "==> xcodebuild -exportArchive"
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUTPUT" \
   -exportOptionsPlist macos/ExportOptions.plist
 
 pkgutil --expand-full "$OUTPUT/AuthPass.pkg" "$payload/expanded"
-python3 _tools/chrome_fill/check_release.py "$payload/expanded/design.codeux.authpass.pkg/Payload/AuthPass.app"
+python3 _tools/chrome_fill/check_release.py \
+  "$payload/expanded/design.codeux.authpass.pkg/Payload/AuthPass.app" ${check+"${check[@]}"}
 
 echo
 echo "built $(ls "$OUTPUT"/*.pkg)"

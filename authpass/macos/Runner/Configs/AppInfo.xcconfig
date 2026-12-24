@@ -9,6 +9,9 @@ PRODUCT_NAME = AuthPass
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = design.codeux.authpass
+// Same as AUTHPASS_APP_ID in Autofill.xcconfig.
+PRODUCT_BUNDLE_IDENTIFIER[config=Debug] = design.codeux.authpass.debug
+PRODUCT_BUNDLE_IDENTIFIER[config=Profile] = design.codeux.authpass.debug
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2021 CodeUX.design e.U. All rights reserved.
