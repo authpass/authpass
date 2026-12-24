@@ -2258,6 +2258,11 @@ class AppLocalizationsUk extends AppLocalizations {
       'Головний пароль успішно збережено.';
 
   @override
+  String changeMasterPasswordConfirmed(String fileName) {
+    return 'The earlier change of the master password for $fileName was saved after all. Use the new password from now on.';
+  }
+
+  @override
   String get changeMasterPasswordScreenTitle => 'Змінити головний пароль';
 
   @override
