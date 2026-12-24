@@ -65,6 +65,7 @@ details { padding: 6px 12px; display: inline-block; vertical-align: top }
 details[open] { display: block }
 summary { cursor: pointer; font-weight: 600; width: fit-content }
 details p { margin: 12px 0; overflow-wrap: anywhere }
+details a, details a:hover { font: inherit; padding: 0; background: none; color: #4d55b6; text-decoration: underline }
 .art {
   position: relative; justify-self: center; width: 300px; height: 254px;
   background: radial-gradient(#b3b8f5 1px, transparent 1.4px) center / 15px 15px;
