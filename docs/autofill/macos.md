@@ -435,7 +435,8 @@ development build and a made-up vault:
 - After the vault was closed, its copy was gone and the sheet asked to open
   AuthPass.
 - The list, its search, the message for an entry without a password, and the
-  warning before filling an entry of another site.
+  warning before filling an entry of another site. Return does nothing in that
+  warning, so it cannot be confirmed by accident.
 - A small native app with a user name and a password field. macOS offered us only
   in the password field, and both were filled.
 - Locking the screen with the list open removed the list.
