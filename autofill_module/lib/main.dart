@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_passkey/passkey.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -63,6 +65,10 @@ class AutofillVaultService {
           return _searchEntries(_args(call));
         case 'fillEntry':
           return _fillEntry(_args(call));
+        case 'matchPasskeys':
+          return _matchPasskeys(_args(call));
+        case 'signPasskey':
+          return await _signPasskey(_args(call));
         case 'credentialFor':
           final args = _args(call);
           final fileUuid = args['fileUuid'] as String?;
@@ -390,6 +396,88 @@ class AutofillVaultService {
       'username': text(KdbxKeyCommon.USER_NAME),
       'password': text(KdbxKeyCommon.PASSWORD),
     };
+  }
+
+  /// The passkeys that can answer this sign-in, without anything secret.
+  List<Map<String, Object?>> _matchPasskeys(Map<String, Object?> args) => [
+    for (final (candidate, passkey) in _passkeys(args)) ...[
+      {
+        'fileUuid': candidate.fileUuid,
+        'fileName': candidate.fileName,
+        'uuid': candidate.entry.uuid.uuid,
+        'label': candidate.entry.label,
+        'username': passkey.username.isNotEmpty
+            ? passkey.username
+            : candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+      },
+    ],
+  ];
+
+  /// Signs in with the passkey of one entry.
+  ///
+  /// The native side must have verified the user for this very request: the
+  /// answer tells the site so. The system has checked who is asking.
+  Future<Map<String, Object?>> _signPasskey(Map<String, Object?> args) async {
+    final fileUuid = args['fileUuid']! as String;
+    final entryUuid = args['uuid']! as String;
+    if (!_files.containsKey(fileUuid)) {
+      throw PlatformException(code: AutofillErrors.notOpen);
+    }
+    final passkey = _passkeys(args)
+        .where(
+          (found) =>
+              found.$1.fileUuid == fileUuid &&
+              found.$1.entry.uuid.uuid == entryUuid,
+        )
+        .firstOrNull
+        ?.$2;
+    if (passkey == null) {
+      throw PlatformException(code: AutofillErrors.noMatch);
+    }
+    final PasskeyAssertion assertion;
+    try {
+      assertion = await passkey.authenticate(
+        rpId: args['rpId']! as String,
+        clientDataHash: args['clientDataHash']! as Uint8List,
+        userVerified: true,
+      );
+    } catch (_) {
+      // Without the text, which may quote from the key.
+      throw PlatformException(code: AutofillErrors.failed);
+    }
+    return {
+      'credentialId': passkey.credentialId,
+      'userHandle': passkey.userHandle,
+      'authenticatorData': assertion.authenticatorData,
+      'signature': assertion.signature,
+    };
+  }
+
+  /// The passkeys of `rpId`. `allowed` holds the credential ids the site
+  /// accepts, and is empty if it accepts any.
+  Iterable<(_Candidate, Passkey)> _passkeys(Map<String, Object?> args) sync* {
+    final rpId = args['rpId']! as String;
+    // A dropped id could turn a short list into "any passkey".
+    final allowed = [
+      for (final id in args['allowed']! as List<Object?>) ...[id! as Uint8List],
+    ];
+    for (final candidate in _candidates()) {
+      final Passkey? passkey;
+      try {
+        // Read the private key only for the requesting site.
+        if (candidate.entry.getString(KdbxPasskey.relyingParty)?.getText() !=
+            rpId) {
+          continue;
+        }
+        passkey = KdbxPasskey.read(candidate.entry);
+      } on FormatException {
+        // One damaged passkey must not hide the others.
+        continue;
+      }
+      if (passkey != null && passkey.matches(rpId, allowed: allowed)) {
+        yield (candidate, passkey);
+      }
+    }
   }
 
   Map<String, Object?> _credentialForIn(String fileUuid, String entryUuid) {
