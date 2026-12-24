@@ -44,14 +44,21 @@ try {
     await until(page, `document.readyState === 'complete' && typeof retry !== 'undefined' && !retry.disabled &&
       [...document.images].every(img => img.naturalWidth)`, 'the options page');
     // Hide the scratch grant. Someone installing the extension has no sites.
-    await page('Runtime.evaluate', { expression: 'siteList.replaceChildren(); connected()' });
+    // The page can check the connection again at any time before that.
+    await until(page, `!retry.disabled && (() => {
+      siteList.replaceChildren();
+      allSites.checked = singleSites.hidden = false;
+      pin.hidden = get.hidden = true;
+      connected();
+      return true;
+    })()`, 'an idle page');
     await until(page, `state.dataset.state === 'connected' && link.href === ${JSON.stringify(testPage)}`,
       'the connected state');
     await capture('connected');
     await page('Runtime.evaluate', {
       expression: `link.hidden = true; button.hidden = button.disabled = false;
         show('setup', 'Set up autofill', 'Connect to AuthPass',
-          'Choose Pair Chrome in AuthPass. Then select Compare codes here to link this Chrome profile.')`,
+          'First choose Preferences → Chrome autofill → Pair Chrome in AuthPass. Then click Compare codes here.')`,
     });
     await capture('connect');
 
