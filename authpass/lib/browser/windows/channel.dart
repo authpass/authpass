@@ -23,6 +23,10 @@ class WindowsChannel extends MethodChannel {
   String? _next;
   Completer<bool>? _held;
   String? _app;
+  // Made before AuthPass sees any key from Chrome. Chrome gets only the
+  // commitment until its own keys are fixed, so neither side can choose a key
+  // that depends on the other one.
+  ({SimpleKeyPair pair, String run, String app, String commitment})? _pending;
   SimplePublicKey? _signing;
   SecretKeyData? _replies;
   int _generation = 0;
@@ -72,6 +76,7 @@ class WindowsChannel extends MethodChannel {
       case 'forget':
         _generation++;
         _app = null;
+        _pending = null;
         _signing = null;
         _replies?.destroy();
         _replies = null;
@@ -134,6 +139,9 @@ class WindowsChannel extends MethodChannel {
     }
 
     final data = (args! as Map).cast<String, String>();
+    if (method == 'commit') {
+      return _commit(data['run']!);
+    }
     if (method == 'offer') {
       return _offer(data);
     }
@@ -200,18 +208,38 @@ class WindowsChannel extends MethodChannel {
   }
 
   @NonNls
-  Future<Map<String, String>> _offer(Map<String, String> data) async {
+  Future<String> _commit(String run) async {
     final generation = _generation;
-    final signing = base64Decode(data['signing']!);
-    final box = base64Decode(data['box']!);
-    if (_app != null || signing.length != 32 || box.length != 32) {
+    final pair = await X25519().newKeyPair();
+    final app = base64Encode((await pair.extractPublicKey()).bytes);
+    final promise = await Sha256().hash(
+      utf8.encode(['AuthPass pairing 2', run, app].join('\n')),
+    );
+    if (generation != _generation || _app != null) {
       throw const FormatException();
     }
-    final exchange = X25519();
-    final pair = await exchange.newKeyPair();
-    final app = base64Encode((await pair.extractPublicKey()).bytes);
-    final shared = await exchange.sharedSecretKey(
-      keyPair: pair,
+    final commitment = base64Encode(promise.bytes);
+    _pending = (pair: pair, run: run, app: app, commitment: commitment);
+    return commitment;
+  }
+
+  @NonNls
+  Future<Map<String, String>> _offer(Map<String, String> data) async {
+    final generation = _generation;
+    final pending = _pending;
+    final signing = base64Decode(data['signing']!);
+    final box = base64Decode(data['box']!);
+    if (_app != null ||
+        pending == null ||
+        data['run'] != pending.run ||
+        data['commitment'] != pending.commitment ||
+        signing.length != 32 ||
+        box.length != 32) {
+      throw const FormatException();
+    }
+    final app = pending.app;
+    final shared = await X25519().sharedSecretKey(
+      keyPair: pending.pair,
       remotePublicKey: SimplePublicKey(box, type: KeyPairType.x25519),
     );
     if ((await shared.extractBytes()).every((b) => b == 0)) {
@@ -219,7 +247,7 @@ class WindowsChannel extends MethodChannel {
     }
     final salt = utf8.encode(
       [
-        'AuthPass demo 1',
+        'AuthPass demo 2',
         data['run'],
         app,
         data['signing'],
@@ -240,6 +268,8 @@ class WindowsChannel extends MethodChannel {
       throw const FormatException();
     }
     _app = app;
+    // Each key belongs to a single pairing.
+    _pending = null;
     _signing = SimplePublicKey(signing, type: KeyPairType.ed25519);
     _replies = replies;
     final code = comparison

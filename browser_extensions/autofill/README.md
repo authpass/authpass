@@ -124,6 +124,10 @@ bridge protocol together. The build never uploads or publishes anything.
   older clients. Other versions stop before pairing or requesting a fill.
   Keep the original reply shape for old clients until they support the
   tag. Discovery grants no access.
+- **Pairing** has a version of its own, currently 2 (extension 0.6.0). The app
+  and the extension refuse to pair with an older one and ask for the update.
+  Never add a fallback. Connections that are already paired keep working in
+  both directions, because later requests did not change.
 - **Recovery** uses a higher extension version containing the last working
   code. Recheck permissions, privacy disclosures and screenshots for each
   release. Keep the same origin and database checks on rollback.
