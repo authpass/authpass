@@ -3,14 +3,15 @@
 # Read by `tool/train.sh` (cux_train). This began as step 1 of
 # docs/design/authpass-on-the-train.md in the cux_ship repository — every
 # destination declared and nothing automated — and now carries step 5 as well,
-# the `internal` stage. Every *destination* step is still performed exactly as
-# it is today, by hand from README.md's "Releasing" section, but ordered,
-# resumable and recorded, so that the next run knows what the last one
-# finished.
+# the `internal` stage. Past `internal`, every destination step is still
+# performed exactly as it is today, by hand from README.md's "Releasing"
+# section, but ordered, resumable and recorded, so that the next run knows
+# what the last one finished.
 #
-# What is no longer by hand is the stage's own step: the `dispatch` below
-# pushes `HEAD:stable`, and `internal` then reads each destination CI fills
-# until the build turns up there.
+# `internal` is where the train acts. The `dispatch` below pushes
+# `HEAD:stable` for what CI builds; this laptop builds and uploads the three
+# store rows it can build itself, and `internal` reads the rest until the
+# build turns up there.
 #
 # A sibling file rather than a `train:` block in `.cux-ship.yaml`, because that
 # file's parser throws on an unknown key and is read before every `cux_ship`
@@ -19,27 +20,30 @@
 #
 # ## What `internal` says, and where it stays silent
 #
-# **The stage is declared where a read can prove it.** §3's internal column is
-# what CI already does on a `stable` push, so eight rows below are `wait`: the
-# train spawns the dispatch and then reads each of them until the candidate
-# turns up. A ninth, `direct:macos`, is the step CI cannot take, so it is the
-# one this laptop performs while the others are read. Every read is public —
-# the artifact server's download path and `api.snapcraft.io` — and each was run
+# **Built here wherever this laptop can build it, and read where it cannot.**
+# Four rows below are walked on this machine: `play`, `appstore:ios` and
+# `appstore:macos` run `release.sh` for their flavor, which builds and uploads
+# exactly as CI used to, and `direct:macos` is the notarized zip no CI can
+# make. Eight are `wait`, because a Mac cannot build them — the Windows
+# installer and msix, the Linux tarball, the snap — or because CI builds them
+# alongside those anyway (the four apks). The train spawns the dispatch and
+# reads each of them until the candidate turns up. Every read is public — the
+# artifact server's download path and `api.snapcraft.io` — and each was run
 # against build 2196 of 1.9.13 before being written here, which is how the one
 # that answered wrongly was found; see `tool/train-read.sh`.
 #
-# **Five more rows are filled at internal and have no step, for three
-# reasons, and every one of them is the read rather than the stage.** `play`,
-# `appstore:ios` and `appstore:macos` are filled there — the Play internal
-# track and TestFlight — but reading either needs a credential, and a `wait`
-# with no `read` is refused by the parser, correctly: its only remaining exit
-# is the clock. Those three go in with `cux_ship play`/`appstore`'s read-back,
-# the same step that flips their production cells away from `manual` (§8 step
-# 3). `web` is readable and still cannot be waited on — `version.json` answers
-# in the pubspec's numbering rather than the train's — and `packagecloud`
-# cannot be read at all without a token; both are argued where they are
-# declared, below, and they are why only one of §3's three
-# `public-at-internal` rows is marked.
+# **The three store uploads left CI to be here, and CI no longer makes them on
+# a `stable` push** — `ios.yaml` does not trigger on it, and `main.yml` leaves
+# out the `playstore` flavor there. Both at once would hand App Store Connect
+# the same build number twice. `ios.yaml`'s manual trigger is the way back if
+# the laptop cannot.
+#
+# **Two rows are filled at internal and have no step, and in both it is the
+# read rather than the stage.** `web` is readable and still cannot be waited
+# on — `version.json` answers in the pubspec's numbering rather than the
+# train's — and `packagecloud` cannot be read at all without a token; both are
+# argued where they are declared, below, and they are why only one of §3's
+# three `public-at-internal` rows is marked.
 #
 # **The candidate is named before the dispatch, and this is how.** Every verb
 # takes `--build`, and AuthPass's number is allocated by CI *during* internal,
@@ -59,22 +63,29 @@
 #
 # **And for a build CI has not uploaded yet, `internal` takes two runs.** A
 # promotion is recorded against the commit the artifact was built from, which
-# only the candidate's `uploaded/` tag knows — and here that tag is written by
-# CI, after the dispatch. So the run that dispatches cannot also walk
-# `direct:macos`: every refusal is asked before the push, deliberately, and
-# that one would refuse the whole run with `No tag uploaded/v1.9.14+9999 in
-# this checkout` rather than leave the lane for later. The first run asks for
-# the remote lane and the second for the local one, which is the order the work
-# happens in anyway:
+# only the candidate's `uploaded/` tag knows. Only `cux_ship play upload` and
+# `appstore upload` write that tag — `upload-artifact.sh` does not — so on the
+# first run nothing has: CI's `playstoredev` upload writes it after the
+# dispatch, and the laptop's own uploads come later still. Every refusal is
+# asked before the push, deliberately, so a run that walked the local rows
+# would refuse whole with `No tag uploaded/v1.9.14+9999 in this checkout`
+# rather than leave them for later. cux_train says as much: it is the one
+# refusal that verb "cannot design away". The first run asks for the remote
+# lane and the second for the local one:
 #
 #     tool/train.sh internal --build N --release X.Y.Z \
 #       --store direct:android,direct:windows,direct:linux,snap,amazon,samsung,huawei,microsoft
-#     # CI builds, uploads and tags; then the laptop builds the macOS zip
-#     tool/train.sh internal --build N --release X.Y.Z --store direct:macos
+#     # CI builds and tags; once `git fetch --tags` shows the tag:
+#     tool/train.sh internal --build N --release X.Y.Z \
+#       --store play,appstore:ios,appstore:macos,direct:macos
 #
-# Naming eight stores to mean "not that one" is what it costs, and the train is
-# where that cost belongs rather than this file — `--lane remote|local` would
-# say it in a word. Until it exists, the two lines above are the ones to copy.
+# The second run is where this laptop spends its time: two Apple archives, an
+# app bundle, and the notarization, one after the other. The donor overlaps
+# each upload with the next build; cux_train's local lane is a plain walk, so
+# it does not. Both the overlap and running the two lanes in one go are
+# cux_train changes rather than anything this file can say —
+# `--lane remote|local` would at least say the split in a word. Until then,
+# the two lines above are the ones to copy.
 #
 # **`read` is still absent from every production row**, so those cells are
 # `attested` at best: `status` shows what the record says, never what a store
@@ -138,15 +149,32 @@ finish:
 destinations:
   # ---- the two consoles that will become API destinations (plan step 3) ----
   #
-  # No `internal` here, and it is the one omission in this file that is not
-  # about the stage being empty: CI uploads to the Play internal track and to
-  # TestFlight on every `stable` push. What is missing is the read, which needs
-  # a credential — see the header. Until it exists these three rows say `n/a`
-  # at internal, which is less than the truth, and a `wait` that could only
-  # ever time out would be worse than less.
+  # **Built and uploaded on this laptop, by the command CI used to run.**
+  # `release.sh <flavor>` builds and then uploads, the Play internal track for
+  # `playstore` and TestFlight for `ios` and `macos`. The step succeeding *is*
+  # the evidence: `release.sh` runs under `set -e`, and these three uploads
+  # are not given the tolerance `playstoredev`'s is, so an upload that fails
+  # fails the step. That is why these rows need no read.
+  #
+  # `FORCE_BUILDNUMBER={build}` rather than letting `release.sh` allocate.
+  # Allocating would ask git-buildnumber for HEAD's number and get the same one
+  # only while HEAD has not moved; forcing it makes the artifact carry the
+  # train's `{build}` by construction. `env` because nothing here runs a shell,
+  # so `VAR=value cmd` would be spawned as a program called `VAR=value`.
+  #
+  # Play's keystore and service account come from `secrets exec`, as in
+  # `main.yml`. The Apple rows have no wrapper on purpose: `release.sh` builds
+  # first with nothing decrypted, then uploads under its own `secrets exec`,
+  # as a sibling — the split `docs/apple-signing.md` exists for. Wrapping the
+  # whole command would hand the archive's build the App Store Connect key.
   play:
     identity:
       package: design.codeux.authpass
+    internal:
+      kind: run
+      command: >-
+        authpass/_tools/ship.sh secrets exec --keystore upload --api-key upload
+        -- env FORCE_BUILDNUMBER={build} authpass/_tools/release.sh playstore
     beta:
       kind: manual
       console: "https://play.google.com/apps/publish"
@@ -159,6 +187,9 @@ destinations:
   appstore:ios:
     identity:
       bundle-id: design.codeux.authpass.ios
+    internal:
+      kind: run
+      command: "env FORCE_BUILDNUMBER={build} authpass/_tools/release.sh ios"
     beta:
       kind: manual
       console: "https://appstoreconnect.apple.com/apps"
@@ -172,6 +203,9 @@ destinations:
   appstore:macos:
     identity:
       bundle-id: design.codeux.authpass
+    internal:
+      kind: run
+      command: "env FORCE_BUILDNUMBER={build} authpass/_tools/release.sh macos"
     beta:
       kind: manual
       console: "https://appstoreconnect.apple.com/apps"
@@ -224,14 +258,19 @@ destinations:
       console: "ssh data.authpass.app"
       note: "stable.txt, then update_stable.sh"
 
-  # **The local lane — the one internal step on this machine.** §5's reason is
-  # the team key: notarization is refused for the app-scoped key the uploaders
-  # use, so CI deliberately does not do this one, and the train walks it while
-  # it reads the rest.
+  # **The local step no CI could ever take.** §5's reason is the team key:
+  # notarization is refused for the app-scoped key the uploaders use, so CI
+  # deliberately does not do this one.
   #
-  # `manual` rather than `run`, because the three commands are not yet one
-  # script and writing one would mean a build, a notarization and a real upload
-  # to verify it. Flipping it is §8 step 4's shape of work, and the note is the
+  # **It comes after `appstore:macos` in a walk, and that is worth having.**
+  # That row's `release.sh macos` runs `build-macos.sh`, and
+  # `notarize-macos.sh` re-signs the archive it leaves — so the build step is
+  # already done by the time this row is reached, and the store `.pkg` and the
+  # download are the same build, which is what authpass/README.md asks for.
+  #
+  # `manual` rather than `run`, because the two remaining commands are not yet
+  # one script and writing one would mean a notarization and a real upload to
+  # verify it. Flipping it is §8 step 4's shape of work, and the note is the
   # instruction until then.
   #
   # Its read is the same host as its siblings, and nothing consumes it yet — the
@@ -246,7 +285,8 @@ destinations:
       kind: manual
       console: "this laptop"
       note: >-
-        _tools/build-macos.sh, then _tools/notarize-macos.sh, then
+        _tools/notarize-macos.sh on the archive appstore:macos just built
+        (_tools/build-macos.sh first, if that row was not walked), then
         _tools/upload-artifact.sh on the zip it names
     production:
       kind: manual

@@ -11,9 +11,13 @@ on:
         description: 'Put the unfinished AutoFill extension into the macOS app. This uploads it to App Store Connect.'
         type: boolean
         default: false
+  # Not on `stable`: a release's iOS and macOS builds are made and uploaded by
+  # the laptop, as `tool/train.sh internal`'s `appstore:ios` and
+  # `appstore:macos` steps. Building them here as well would hand App Store
+  # Connect the same build number twice. `workflow_dispatch` is the way back
+  # when the laptop cannot.
   push:
     branches:
-      - 'stable'
       - 'beta'
       - 'macos-stable'
 

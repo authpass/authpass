@@ -32,13 +32,14 @@ jobs:
 
     strategy:
       matrix:
-        flavor: ['playstore', 'playstoredev', 'samsungapps', 'sideload', 'huawei', 'amazon']
+        # No `playstore`: a release's Play bundle is built and uploaded by the
+        # laptop, as `tool/train.sh internal`'s `play` step, and neither a
+        # `stable` push nor a version tag uploads the same build number a
+        # second time. `playstoredev` stays: it is a different app, and its
+        # upload is the one that writes the release's `uploaded/` tag.
+        flavor: ['playstoredev', 'samsungapps', 'sideload', 'huawei', 'amazon']
         shouldRelease:
           - ${{ github.ref == 'refs/heads/stable' }}
-        # Version tags also upload the regular app to Play internal testing.
-        # Keep the other store APKs exclusive to the stable branch.
-        isPlayTag:
-          - ${{ startsWith(github.ref, 'refs/tags/v') }}
         isMain:
           - ${{ contains(github.ref, 'main') }}
         exclude:
@@ -48,9 +49,6 @@ jobs:
             flavor: huawei
           - shouldRelease: false
             flavor: samsungapps
-          - shouldRelease: false
-            isPlayTag: false
-            flavor: playstore
 
 
       fail-fast: true
