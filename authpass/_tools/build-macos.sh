@@ -33,7 +33,8 @@ done
 # installs the profiles where macOS reads them, and destroys all of it however
 # this exits:
 #
-#   _tools/ship.sh keychain exec --profile macos_appstore \
+#   _tools/ship.sh keychain exec \
+#     --profile macos_appstore --profile macos_appstore_autofill \
 #     -- authpass/_tools/build-macos.sh
 #
 # Deliberately *not* `secrets exec --api-key`: this script holds no App Store
@@ -43,11 +44,10 @@ done
 
 ARCHIVE="build/macos/authpass.xcarchive"
 
-# YES puts the AutoFill extension into the app. Off until it can fill, because
-# macOS offers an extension to the user as soon as an app contains one. It also
-# needs the profile macos_appstore_autofill, and an app profile which allows
-# AutoFill and the app group.
-export AUTHPASS_MAC_AUTOFILL="${AUTHPASS_MAC_AUTOFILL:-NO}"
+# YES puts the AutoFill extension into the app. That needs the profile
+# macos_appstore_autofill, and an app profile which allows AutoFill and the app
+# group. NO is for a release that has to go out without it.
+export AUTHPASS_MAC_AUTOFILL="${AUTHPASS_MAC_AUTOFILL:-YES}"
 case "$AUTHPASS_MAC_AUTOFILL" in
   YES) check=(--autofill) ;;
   NO) check=() ;;
