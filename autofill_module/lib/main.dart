@@ -25,6 +25,7 @@ class AutofillErrors {
   static const invalidKey = 'INVALID_KEY';
   static const notOpen = 'NOT_OPEN';
   static const failed = 'FAILED';
+  static const noMatch = 'NO_MATCH';
 }
 
 /// Holds the vaults the extension is currently working with.
@@ -58,6 +59,10 @@ class AutofillVaultService {
           return await _openVaults(_args(call));
         case 'matchEntries':
           return _matchEntries(_args(call));
+        case 'searchEntries':
+          return _searchEntries(_args(call));
+        case 'fillEntry':
+          return _fillEntry(_args(call));
         case 'credentialFor':
           final args = _args(call);
           final fileUuid = args['fileUuid'] as String?;
@@ -202,6 +207,10 @@ class AutofillVaultService {
           'status': e.code,
           'message': e.message,
         });
+      } catch (_) {
+        // A damaged copy throws whatever the parser ran into. Without the
+        // text, which may quote from the file.
+        results.add({'fileUuid': fileUuid, 'status': AutofillErrors.failed});
       }
     }
     return results;
@@ -247,19 +256,9 @@ class AutofillVaultService {
   /// against ~28 MB fixed for the vault itself. Only matches cross, and only
   /// their metadata — no password moves until one is chosen.
   List<Map<String, Object?>> _matchEntries(Map<String, Object?> args) {
-    final identifiers = (args['identifiers'] as List<Object?>? ?? [])
-        .whereType<String>();
     final limit = args['limit'] as int? ?? 50;
 
-    final requests = [
-      for (final identifier in identifiers)
-        // iOS hands over domains and urls; an android package name arrives
-        // through the same door on the other platform.
-        if (identifier.contains('://') || identifier.contains('.'))
-          CredentialRequest.web(identifier)
-        else
-          CredentialRequest.application(identifier),
-    ].where((request) => !request.isEmpty).toList();
+    final requests = _requests(args);
     if (requests.isEmpty) {
       return const [];
     }
@@ -267,40 +266,130 @@ class AutofillVaultService {
     // Ranked across every vault at once. Ranking per vault and concatenating
     // would put a weak match from the first database above an exact one from
     // the second.
-    // Deleted entries are skipped here as well as in the app's identity
-    // publishing, and both are needed: the QuickType bar is built from what the
-    // app registered, but opening the picker directly goes through this path
-    // and never consults it. Filtering only there left the bin reachable by the
-    // keyboard's key icon.
-    final candidates = [
-      for (final vault in _files.entries)
-        for (final entry in vault.value.file.body.rootGroup.getAllEntries())
-          if (!entry.isInRecycleBin()) ...[
-            _Candidate(vault.key, vault.value.name, entry),
-          ],
-    ];
-
     final ranked = _matcher.rank(
       requests,
-      candidates,
+      _candidates(),
       (candidate) => candidate.entry.autofillUrls,
     );
 
     return [
-      for (final candidate in ranked.take(limit))
-        {
-          'fileUuid': candidate.fileUuid,
-          'fileName': candidate.fileName,
-          'uuid': candidate.entry.uuid.uuid,
-          'label': candidate.entry.label,
-          'username': candidate.entry
-              .getString(KdbxKeyCommon.USER_NAME)
-              ?.getText(),
-          'quality': _matcher
-              .matchBest(requests, candidate.entry.autofillUrls)
-              ?.name,
-        },
+      for (final candidate in ranked.take(limit)) ...[
+        _describe(candidate, requests),
+      ],
     ];
+  }
+
+  List<CredentialRequest> _requests(Map<String, Object?> args) => [
+    for (final identifier
+        in (args['identifiers'] as List<Object?>? ?? [])
+            .whereType<String>()) ...[
+      // Apple hands over domains and urls; an android package name arrives
+      // through the same door on the other platform.
+      identifier.contains('://') || identifier.contains('.')
+          ? CredentialRequest.web(identifier)
+          : CredentialRequest.application(identifier),
+    ],
+  ].where((request) => !request.isEmpty).toList();
+
+  /// Every entry that may be offered or filled.
+  ///
+  /// Deleted entries are skipped here as well as in the app's identity
+  /// publishing, and both are needed: the QuickType bar is built from what the
+  /// app registered, but opening the picker directly goes through this path
+  /// and never consults it. Filtering only there left the bin reachable by the
+  /// keyboard's key icon.
+  List<_Candidate> _candidates() => [
+    for (final vault in _files.entries) ...[
+      for (final entry in vault.value.file.body.rootGroup.getAllEntries()) ...[
+        if (!entry.isInRecycleBin()) ...[
+          _Candidate(vault.key, vault.value.name, entry),
+        ],
+      ],
+    ],
+  ];
+
+  Map<String, Object?> _describe(
+    _Candidate candidate,
+    List<CredentialRequest> requests,
+  ) => {
+    'fileUuid': candidate.fileUuid,
+    'fileName': candidate.fileName,
+    'uuid': candidate.entry.uuid.uuid,
+    'label': candidate.entry.label,
+    'username': candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+    'quality': _matcher.matchBest(requests, candidate.entry.autofillUrls)?.name,
+  };
+
+  /// Entries containing every word of the query, those for this site first.
+  ///
+  /// For a person looking for an entry that does not match the site, or an app
+  /// that does not say who it is. An empty query lists everything.
+  List<Map<String, Object?>> _searchEntries(Map<String, Object?> args) {
+    final words = (args['query']! as String)
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .toList();
+    final limit = args['limit'] as int? ?? 200;
+    final requests = _requests(args);
+
+    bool contains(KdbxEntry entry) {
+      final text = [
+        entry.label ?? '',
+        entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '',
+        ...entry.autofillUrls,
+      ].join('\n').toLowerCase();
+      return words.every(text.contains);
+    }
+
+    final found = [
+      for (final candidate in _candidates()) ...[
+        if (contains(candidate.entry)) ...[
+          (label: candidate.entry.label ?? '', candidate: candidate),
+        ],
+      ],
+    ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+    final rows = [
+      for (final row in found) ...[_describe(row.candidate, requests)],
+    ];
+    return [
+      ...rows.where((row) => row['quality'] != null),
+      ...rows.where((row) => row['quality'] == null),
+    ].take(limit).toList();
+  }
+
+  /// The user name and password to fill, both null if the entry has none.
+  ///
+  /// With `identifiers`, only if the entry still matches one of them. The
+  /// suggestion was made earlier, and the entry may have changed since.
+  Map<String, Object?> _fillEntry(Map<String, Object?> args) {
+    final fileUuid = args['fileUuid']! as String;
+    final entryUuid = args['uuid']! as String;
+    if (!_files.containsKey(fileUuid)) {
+      throw PlatformException(code: AutofillErrors.notOpen);
+    }
+    final entry = _candidates()
+        .where(
+          (candidate) =>
+              candidate.fileUuid == fileUuid &&
+              candidate.entry.uuid.uuid == entryUuid,
+        )
+        .firstOrNull
+        ?.entry;
+    if (entry == null ||
+        (args.containsKey('identifiers') &&
+            _matcher.matchBest(_requests(args), entry.autofillUrls) == null)) {
+      throw PlatformException(code: AutofillErrors.noMatch);
+    }
+    String? text(KdbxKey key) {
+      final value = entry.getString(key)?.getText();
+      return value == null || value.isEmpty ? null : value;
+    }
+
+    return {
+      'username': text(KdbxKeyCommon.USER_NAME),
+      'password': text(KdbxKeyCommon.PASSWORD),
+    };
   }
 
   Map<String, Object?> _credentialForIn(String fileUuid, String entryUuid) {
