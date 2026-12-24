@@ -19,6 +19,10 @@ abstract final class KdbxPasskey {
   static final legacyCredentialId = KdbxKey('KPEX_PASSKEY_GENERATED_USER_ID');
   static final legacyUsername = KdbxKey('KPXC_PASSKEY_USERNAME');
 
+  /// Where a passkey was created: the verified origin of the website or app.
+  /// Only AuthPass writes it. Unlike the entry's URL, nobody edits it.
+  static final origin = KdbxKey('AUTHPASS_PASSKEY_ORIGIN');
+
   static final _fields = List<KdbxKey>.unmodifiable([
     credentialId,
     privateKey,
@@ -30,6 +34,12 @@ abstract final class KdbxPasskey {
     legacyCredentialId,
     legacyUsername,
   ]);
+
+  /// Every field reserved for passkeys, with the older names and [origin].
+  static final fields = List<KdbxKey>.unmodifiable([..._fields, origin]);
+
+  /// Whether [key] is one of [fields].
+  static bool isField(KdbxKey key) => fields.contains(key);
 
   /// Whether the entry has any passkey field, readable or not.
   static bool isPresent(KdbxEntry entry) =>
@@ -58,7 +68,9 @@ abstract final class KdbxPasskey {
   ///
   /// Use a new entry. A merge keeps one whole version of an entry that changed
   /// on two devices, which could drop a passkey added to an existing one.
-  static void write(KdbxEntry entry, Passkey passkey) {
+  ///
+  /// [origin] is where it was created, if the caller has verified that.
+  static void write(KdbxEntry entry, Passkey passkey, {String? origin}) {
     if (isPresent(entry)) {
       throw StateError('The entry already has a passkey');
     }
@@ -73,6 +85,9 @@ abstract final class KdbxPasskey {
     plain(username, passkey.username);
     plain(backupEligible, passkey.backupEligible ? '1' : '0');
     plain(backedUp, passkey.backedUp ? '1' : '0');
+    if (origin != null) {
+      plain(KdbxPasskey.origin, origin);
+    }
   }
 
   static String _required(KdbxEntry entry, KdbxKey key) {

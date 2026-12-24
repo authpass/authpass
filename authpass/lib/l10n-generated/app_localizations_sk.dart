@@ -858,7 +858,7 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get passkeyRefused =>
-      'AuthPass couldn’t verify that this app may use the passkey.';
+      'AuthPass couldn’t verify that this app may use passkeys for this site.';
 
   @override
   String get passkeyFailed =>
@@ -866,11 +866,30 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get passkeyScreenLock =>
-      'Set a screen lock on this device to use this passkey.';
+      'Set a screen lock on this device to use passkeys.';
+
+  @override
+  String get passkeyChooseDatabase => 'Save passkey in';
+
+  @override
+  String get passkeyNoDatabase =>
+      'None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.';
+
+  @override
+  String get passkeyExists =>
+      'Your database already has a passkey for this account.';
+
+  @override
+  String get passkeyNotSaved =>
+      'AuthPass couldn’t save the passkey. Try again.';
+
+  @override
+  String get passkeyBusy =>
+      'Open AuthPass and unlock your database there, then try again.';
 
   @override
   String get androidPasskeysOn =>
-      'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.';
+      'Android can sign in with passkeys from your databases and save new ones.';
 
   @override
   String get androidPasskeysOff =>
@@ -1601,6 +1620,46 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get entryFieldNameReserved =>
       'That name is reserved for one-time passwords. Choose another name.';
+
+  @override
+  String get entryFieldNameReservedPasskey =>
+      'That name is reserved for passkeys. Choose another name.';
+
+  @override
+  String get entryPasskeyLabel => 'Passkey';
+
+  @override
+  String get entryPasskeyInfoTitle => 'About this passkey';
+
+  @override
+  String get entryPasskeyInfoBody =>
+      'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.';
+
+  @override
+  String entryPasskeyInfoSite(String site) {
+    return 'This passkey only works for $site. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.';
+  }
+
+  @override
+  String get entryPasskeyInfoAccounts =>
+      'Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.';
+
+  @override
+  String get entryPasskeyRemoveAction => 'Remove passkey';
+
+  @override
+  String get entryPasskeyRemoveTitle => 'Remove this passkey?';
+
+  @override
+  String get entryPasskeyRemoveBody =>
+      'You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.';
+
+  @override
+  String get entryPasskeyRemoveConfirm => 'Remove';
+
+  @override
+  String get entryPasskeyUnreadable =>
+      'This passkey is incomplete, damaged or not supported.';
 
   @override
   String get promptDialogPasteActionTooltip => 'Paste from Clipboard';
