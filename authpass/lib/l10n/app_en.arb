@@ -1986,6 +1986,56 @@
   "@entryFieldNameReserved": {
     "description": "Shown when a regular entry field is renamed to a name used for TOTP data."
   },
+  "entryFieldNameReservedPasskey": "That name is reserved for passkeys. Choose another name.",
+  "@entryFieldNameReservedPasskey": {
+    "description": "Shown when a custom entry field is added with, or renamed to, a name used for passkey data."
+  },
+  "entryPasskeyLabel": "Passkey",
+  "@entryPasskeyLabel": {
+    "description": "Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry."
+  },
+  "entryPasskeyInfoTitle": "About this passkey",
+  "@entryPasskeyInfoTitle": {
+    "description": "Title of a dialog that explains passkeys. It opens when the user taps the passkey in the entry details."
+  },
+  "entryPasskeyInfoBody": "A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.",
+  "@entryPasskeyInfoBody": {
+    "description": "First paragraph of the dialog that explains passkeys in the entry details."
+  },
+  "entryPasskeyInfoSite": "This passkey only works for {site}. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.",
+  "@entryPasskeyInfoSite": {
+    "description": "Second paragraph of the dialog that explains passkeys in the entry details. Website and user name are the regular entry fields.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "entryPasskeyInfoAccounts": "Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.",
+  "@entryPasskeyInfoAccounts": {
+    "description": "Last paragraph of the dialog that explains passkeys in the entry details."
+  },
+  "entryPasskeyRemoveAction": "Remove passkey",
+  "@entryPasskeyRemoveAction": {
+    "description": "Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry."
+  },
+  "entryPasskeyRemoveTitle": "Remove this passkey?",
+  "@entryPasskeyRemoveTitle": {
+    "description": "Title of the confirmation dialog for removing a passkey from an entry."
+  },
+  "entryPasskeyRemoveBody": "You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.",
+  "@entryPasskeyRemoveBody": {
+    "description": "Text of the confirmation dialog for removing a passkey from an entry. Until the user saves the entry, they can still discard the change."
+  },
+  "entryPasskeyRemoveConfirm": "Remove",
+  "@entryPasskeyRemoveConfirm": {
+    "description": "Button that confirms removing a passkey from an entry."
+  },
+  "entryPasskeyUnreadable": "This passkey is incomplete, damaged or not supported.",
+  "@entryPasskeyUnreadable": {
+    "description": "Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey."
+  },
   "promptDialogPasteActionTooltip": "Paste from Clipboard",
   "@promptDialogPasteActionTooltip": {
     "description": ""

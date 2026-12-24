@@ -1621,6 +1621,46 @@ class AppLocalizationsPa extends AppLocalizations {
       'That name is reserved for one-time passwords. Choose another name.';
 
   @override
+  String get entryFieldNameReservedPasskey =>
+      'That name is reserved for passkeys. Choose another name.';
+
+  @override
+  String get entryPasskeyLabel => 'Passkey';
+
+  @override
+  String get entryPasskeyInfoTitle => 'About this passkey';
+
+  @override
+  String get entryPasskeyInfoBody =>
+      'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.';
+
+  @override
+  String entryPasskeyInfoSite(String site) {
+    return 'This passkey only works for $site. The website set that when the passkey was created. Changing this entry’s website or user name doesn’t affect it.';
+  }
+
+  @override
+  String get entryPasskeyInfoAccounts =>
+      'Each entry holds one passkey. If you have several accounts on a website, each account’s passkey has its own entry.';
+
+  @override
+  String get entryPasskeyRemoveAction => 'Remove passkey';
+
+  @override
+  String get entryPasskeyRemoveTitle => 'Remove this passkey?';
+
+  @override
+  String get entryPasskeyRemoveBody =>
+      'You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.';
+
+  @override
+  String get entryPasskeyRemoveConfirm => 'Remove';
+
+  @override
+  String get entryPasskeyUnreadable =>
+      'This passkey is incomplete, damaged or not supported.';
+
+  @override
   String get promptDialogPasteActionTooltip => 'Paste from Clipboard';
 
   @override
