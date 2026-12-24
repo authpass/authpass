@@ -88,6 +88,13 @@ def verify_autofill(extension, identifier):
     if info["LSMinimumSystemVersion"] != "14.0":
         sys.exit("Unexpected minimum macOS version of the extension")
 
+    # Without them, the window and its warning would show the names of the texts.
+    arb = json.loads((Path(__file__).resolve().parents[2] / "lib/l10n/app_en.arb").read_text())
+    texts = root / "Resources/en.lproj/Localizable.strings"
+    if not texts.exists() or plistlib.loads(texts.read_bytes()) != {
+            key: text for key, text in arb.items() if key.startswith("macAutofillWindow")}:
+        sys.exit("The extension does not have the English texts of app_en.arb")
+
     frameworks = sorted(path.name for path in (root / "Frameworks").iterdir())
     if frameworks != ["App.framework"]:
         sys.exit(f"The extension must contain its Dart code only, not {frameworks}")

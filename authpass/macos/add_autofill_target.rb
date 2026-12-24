@@ -23,6 +23,8 @@ EMBED_PHASE = 'Embed App Extensions'
 # Compiled from the iOS extension, so both platforms run the same code.
 SHARED_DIR = '../ios/AuthPassAutofill'
 SHARED_SOURCES = %w[AutofillEngine.swift].freeze
+# Compiled from the iOS app into the macOS app.
+SHARED_APP_SOURCE = '../ios/Runner/AutofillIdentityChannel.swift'
 
 project = Xcodeproj::Project.open('Runner.xcodeproj')
 app = project.targets.find { |t| t.name == 'Runner' } or raise 'Runner target not found'
@@ -75,6 +77,12 @@ SHARED_SOURCES.each do |name|
 end
 %W[Info.plist #{TARGET_NAME}.entitlements embed_dart.sh].each { |name| group.new_reference(name) }
 
+# macOS shows the icon of the extension, not of the app, next to a suggestion.
+assets = app.resources_build_phase.files_references.find { |f| f.display_name == 'Assets.xcassets' }
+raise 'Assets.xcassets not found' unless assets
+
+target.add_resources([assets])
+
 # Puts FlutterMacOS.framework where the extension is linked with it. Without
 # this, a clean build only works if the app happens to get there first.
 assemble = project.targets.find { |t| t.name == 'Flutter Assemble' }
@@ -88,6 +96,12 @@ dart.shell_script = "bash \"$PROJECT_DIR/#{TARGET_NAME}/embed_dart.sh\"\n"
 # Flutter decides itself what has to be built again.
 dart.always_out_of_date = '1'
 
+translations = target.new_shell_script_build_phase('Add translations')
+translations.shell_path = '/bin/bash'
+translations.shell_script = 'python3 "$PROJECT_DIR/../_tools/mac_autofill_texts.py" ' \
+                            "\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n"
+translations.always_out_of_date = '1'
+
 # --- build settings --------------------------------------------------------------
 
 # FLUTTER_ROOT, and the version and build number of the app.
@@ -99,6 +113,7 @@ target.build_configurations.each do |config|
   release = config.name == 'Release'
   config.build_settings = {
     'APPLICATION_EXTENSION_API_ONLY' => 'YES',
+    'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon',
     'CLANG_ENABLE_MODULES' => 'YES',
     'CODE_SIGN_ENTITLEMENTS' => "#{TARGET_NAME}/#{TARGET_NAME}.entitlements",
     # As for Runner: a release signs with stored profiles, see docs/apple-signing.md.
@@ -122,6 +137,18 @@ target.build_configurations.each do |config|
   # An app without the extension still compiles it, but needs no profile for it.
   config.build_settings['CODE_SIGNING_ALLOWED'] = '$(AUTHPASS_MAC_AUTOFILL)'
 end
+
+# --- the app's side of it ------------------------------------------------------------
+
+raise "missing #{SHARED_APP_SOURCE}" unless File.exist?(SHARED_APP_SOURCE)
+
+project.files.select { |f| f.path&.end_with?(File.basename(SHARED_APP_SOURCE)) }.each do |file|
+  app.source_build_phase.remove_file_reference(file)
+  file.remove_from_project
+end
+runner = project.main_group.children.find { |g| g.display_name == 'Runner' }
+channel = runner.new_reference("../#{SHARED_APP_SOURCE}")
+app.source_build_phase.add_file_reference(channel)
 
 # --- embed into the app ------------------------------------------------------------
 

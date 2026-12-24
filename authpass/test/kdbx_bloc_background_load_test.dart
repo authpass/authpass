@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Color;
 
 import 'package:authpass/autofill/autofill_mirror.dart';
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
@@ -476,6 +477,16 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   Completer<void>? resumeRemoval;
   final clearStarted = Completer<void>();
   final resumeClear = Completer<void>();
+  int locks = 0;
+  int clears = 0;
+
+  @override
+  MacAutofill? macAutofill;
+
+  @override
+  Future<void> markLocked() async {
+    locks++;
+  }
 
   @override
   Future<bool> syncFile({
@@ -514,6 +525,7 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
 
   @override
   Future<bool> clear() async {
+    clears++;
     if (!clearStarted.isCompleted) {
       clearStarted.complete();
     }
@@ -2658,6 +2670,61 @@ void main() {
         await bloc.saveAs(opened, _PlainFileSource());
         expect(bloc.holdsAutofillKeyFor(source.cached!.content), isFalse);
       });
+    });
+
+    test('locking tells the macOS extension and keeps its copies', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+      );
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      await bloc.openFile(source, _credentials).first;
+      expect(mirror.locks, 0);
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(mirror.locks, 1);
+      expect(mirror.uuidsWithKey, {source.uuid});
+    });
+
+    test('macOS turning AutoFill on copies what is open, off removes '
+        'every copy', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()
+        ..macAutofill = const MacAutofill(appGroup: 'group.test', container: '')
+        ..canClear = false
+        ..resumeClear.complete();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+      );
+      final versions = await twoVersions();
+      final source = _GatedFileSource(
+        cached: versions.cached,
+        remote: versions.remote,
+      );
+      await bloc.openFile(source, _credentials).first;
+      expect(mirror.synced, ['cached']);
+
+      await bloc.followMacAutofillSwitch(null);
+      expect(mirror.synced, ['cached']);
+      await bloc.followMacAutofillSwitch(true);
+      expect(mirror.synced, ['cached', 'cached']);
+      await bloc.followMacAutofillSwitch(true);
+      expect(mirror.synced, ['cached', 'cached']);
+
+      expect(mirror.clears, 0);
+      await bloc.followMacAutofillSwitch(false);
+      expect(mirror.clears, 1);
+      // The first attempt failed, so it has to be tried again. Then never.
+      mirror.canClear = true;
+      await bloc.followMacAutofillSwitch(false);
+      await bloc.followMacAutofillSwitch(false);
+      expect(mirror.clears, 2);
     });
 
     test('opening a disabled vault revokes a stale mirror', () async {
