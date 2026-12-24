@@ -44,10 +44,9 @@ class EntryFieldDraft {
 
   /// Store [value] as the committed value of [key] in [_original].
   ///
-  /// Assigning under an unchanged name keeps the field's position, as
-  /// `KdbxEntry.setString` does in the entry. A changed spelling has to
-  /// be reinserted (and so moves to the end), because a map assignment
-  /// under an equal key would retain the old spelling.
+  /// The field keeps its position, as in `KdbxEntry.setString` and
+  /// `KdbxEntry.renameKey`. A changed spelling needs a new map, because an
+  /// assignment under an equal key would retain the old spelling.
   void _setOriginal(KdbxKey key, StringValue? value) {
     if (value == null) {
       _original.remove(key);
@@ -55,7 +54,14 @@ class EntryFieldDraft {
     }
     final existing = _original.keys.toSet().lookup(key);
     if (existing != null && existing.key != key.key) {
-      _original.remove(existing);
+      final renamed = {
+        for (final entry in _original.entries) ...{
+          entry.key == key ? key : entry.key: entry.value,
+        },
+      };
+      _original
+        ..clear()
+        ..addAll(renamed);
     }
     _original[key] = value;
   }
