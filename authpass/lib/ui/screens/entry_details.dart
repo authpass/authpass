@@ -1519,9 +1519,18 @@ class _EntryFieldState extends State<EntryField>
     widget.entry.setString(widget.fieldKey, value);
   }
 
-  bool get _isProtected => _fieldValue == null
-      ? widget.commonField?.protect == true
-      : _fieldValue is ProtectedValue;
+  /// The value after the user turned off its protection.
+  StringValue? _unprotected;
+
+  /// Older versions stored an empty password without protection, so an empty
+  /// value does not tell whether a new one needs it.
+  bool get _isProtected {
+    final value = _fieldValue;
+    if (value == null || value.isNullOrEmpty() && value != _unprotected) {
+      return value is ProtectedValue || widget.commonField?.protect == true;
+    }
+    return value is ProtectedValue;
+  }
 
   final Map<KdbxKey, String> _ownPendingEdits = {};
 
@@ -1818,9 +1827,8 @@ class _EntryFieldState extends State<EntryField>
             CharConstants.empty;
         final pending = _unsavedEdit;
         setState(() {
-          _fieldValue = _isProtected
-              ? PlainValue(storedText)
-              : ProtectedValue.fromString(storedText);
+          _unprotected = _isProtected ? PlainValue(storedText) : null;
+          _fieldValue = _unprotected ?? ProtectedValue.fromString(storedText);
           _pendingText = pending;
           _initController();
         });
