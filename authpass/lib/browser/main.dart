@@ -128,7 +128,7 @@ Future<void> _serve(
               ],
             ],
           ),
-          body: Setup(demo),
+          body: Setup(demo, openDatabase: () => visible.value = false),
         );
       },
     ),
@@ -165,6 +165,7 @@ Future<void> handle(
   final generation = demo.generation;
   var reserved = false;
   var pairing = false;
+  var paired = false;
   var delivered = false;
   var waiting = false;
   var asked = false;
@@ -277,6 +278,10 @@ Future<void> handle(
     final Map<String, Object> reply;
     if (step == 'pair') {
       pairing = true;
+      if (_headed) {
+        // Somebody just clicked in Chrome. That is where to return to.
+        await demoChannel.invokeMethod<void>('requested');
+      }
       final challenge = await demo.confirm(profile);
       if (challenge == null) {
         return;
@@ -287,6 +292,7 @@ Future<void> handle(
       if (!await demo.activate(profile)) {
         return;
       }
+      paired = true;
       reply = {'paired': true};
     } else if (step == 'status') {
       reply = {'paired': true, 'locked': demo.locked};
@@ -299,7 +305,8 @@ Future<void> handle(
         if (_headed) {
           await demoChannel.invokeMethod<void>('activate');
         }
-        if (!await unlocked.timeout(const Duration(seconds: 90)) ||
+        // Leave time to open a paired database first.
+        if (!await unlocked.timeout(const Duration(minutes: 5)) ||
             closed ||
             demo.profile != profile ||
             generation != demo.generation ||
@@ -372,6 +379,10 @@ Future<void> handle(
     }
     await socket.send(Frame.encode({'sealed': sealed}));
     delivered = true;
+    if (paired && _headed && visible.value) {
+      // Chrome has one more question.
+      await demoChannel.invokeMethod<void>('dismiss');
+    }
     if (active case Request(remember: true, :final elsewhere?)) {
       remember = elsewhere;
     }

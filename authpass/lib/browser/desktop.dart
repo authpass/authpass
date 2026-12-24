@@ -83,7 +83,7 @@ Future<void> _listen(
       var previous = bloc.openedFiles;
       bloc.openedFilesChanged.listen((current) {
         if (!identical(previous, current)) {
-          demo.filesChanged(onlyAdded: OpenFiles.onlyAdded(previous, current));
+          demo.filesChanged();
           previous = current;
         }
       });

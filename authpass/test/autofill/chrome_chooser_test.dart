@@ -18,6 +18,7 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/widgets/keyboard_handler.dart';
 // Keep the test host on the same Material library as AuthPassApp.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -151,6 +152,7 @@ void main() {
     WidgetTester tester, {
     String site = origin,
     void Function()? prepare,
+    Duration settle = const Duration(milliseconds: 500),
   }) async {
     calls = [];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -236,7 +238,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     demo.pending = request;
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(settle);
     addTearDown(() {
       demo.dispose();
       file.dispose();
@@ -261,6 +264,15 @@ void main() {
     ],
   ];
 
+  Future<void> enter(WidgetTester tester) async {
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  KdbxEntry? highlighted(WidgetTester tester) => tester
+      .widget<PasswordListContent>(find.byType(PasswordListContent))
+      .selectedEntry;
+
   /// Lets a real save and the widgets take turns until [ready].
   Future<void> settle(WidgetTester tester, bool Function() ready) async {
     for (var i = 0; i < 100 && !ready(); i++) {
@@ -281,16 +293,105 @@ void main() {
     expect(rows(tester), ['match@example.com', 'related@example.com']);
     // Copying a password would go around the confirmation in AuthPass.
     expect(find.byType(Dismissible), findsNothing);
-    // Neither moving through the list nor Enter picks a login.
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
+    // Nothing is highlighted yet, so a stray Return picks nothing.
+    await enter(tester);
     expect(request.choice.isCompleted, isFalse);
     await tester.tap(find.text('match@example.com'));
     expect(await request.choice.future, same(match));
     expect(request.elsewhere, isNull);
     expect(demo.allows(demo.profile!, match), isTrue);
     expect(demo.allows(demo.profile!, shop), isFalse);
+  });
+
+  testWidgets('the arrow keys and Return pick a login', (tester) async {
+    final request = await open(tester);
+    expect(highlighted(tester), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(highlighted(tester), same(match));
+    // The list ends here instead of starting over.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(highlighted(tester), same(match));
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    expect(highlighted(tester), same(related));
+    expect(request.choice.isCompleted, isFalse);
+    // The same confirmation as after a click.
+    await enter(tester);
+    expect(request.choice.isCompleted, isFalse);
+    await tester.tap(find.text(loc.chromeOnce));
+    expect(await request.choice.future, same(related));
+  });
+
+  testWidgets('Return picks the first search result', (tester) async {
+    await open(tester);
+    await search(tester, 'corner');
+    expect(highlighted(tester), same(shop));
+    await enter(tester);
+    expect(find.text('shop.example.net'), findsOneWidget);
+  });
+
+  testWidgets('Return never picks a login that is out of view', (
+    tester,
+  ) async {
+    final request = await open(
+      tester,
+      prepare: () {
+        for (var i = 10; i < 60; i++) {
+          add(file, 'user$i', url: origin, title: PlainValue('Login $i'));
+        }
+      },
+    );
+    for (var i = 0; i < 30; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    // Moving through the list keeps the highlighted login in view.
+    final row = find.byWidgetPredicate(
+      (it) => it is PasswordEntryTile && it.vm.entry == highlighted(tester),
+    );
+    expect(row.hitTestable(), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 5000));
+    await tester.pumpAndSettle();
+    expect(row.hitTestable(), findsNothing);
+    await enter(tester);
+    expect(request.choice.isCompleted, isFalse);
+  });
+
+  testWidgets('the end of a double-click in Chrome picks nothing', (
+    tester,
+  ) async {
+    final request = await open(tester, settle: Duration.zero);
+    await tester.tap(find.text('match@example.com'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('match@example.com').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('match@example.com'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(request.choice.isCompleted, isFalse);
+    await tester.tap(find.text('match@example.com'));
+    expect(await request.choice.future, same(match));
+  });
+
+  testWidgets('the system-wide shortcut searches the open request', (
+    tester,
+  ) async {
+    await open(tester);
+    bool typing() => tester
+        .widget<TextField>(find.byType(TextField))
+        .focusNode!
+        .hasPrimaryFocus;
+    primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(typing(), isFalse);
+    KeyboardHandler.searchInstead!();
+    await tester.pumpAndSettle();
+    expect(typing(), isTrue);
+    demo.pending = null;
+    await tester.pumpAndSettle();
+    expect(KeyboardHandler.searchInstead, isNull);
   });
 
   testWidgets('without a match all allowed logins are listed', (tester) async {
@@ -449,8 +550,9 @@ void main() {
     await tester.pump();
     expect(request.choice.isCompleted, isFalse);
     expect(demo.allows(session, shop), isFalse);
+    // Both addresses look the same way, so they are easy to compare.
     expect(find.text('shop.example.net'), findsOneWidget);
-    expect(find.text(origin), findsWidgets);
+    expect(find.text('login.example.com'), findsOneWidget);
     await tester.tap(find.text(loc.chromeBackToLogins));
     await tester.pump();
     // The search is still there.
@@ -606,41 +708,67 @@ void main() {
     expect(demo.allows(session, shop), isFalse);
   });
 
+  var count = 0;
+  Future<Map<String, dynamic>?> ask(String step, {String? site}) async {
+    final input = StreamController<List<int>>();
+    Map<String, dynamic>? answer;
+    final body = jsonEncode({
+      'run': 'run',
+      'app': 'paired',
+      'origin': site ?? demo.origin,
+      'step': step,
+      'nonce': '${count++}'.padLeft(36, '0'),
+    });
+    input.add(Frame.encode({'body': body, 'signature': 'valid'}));
+    await handle(
+      DemoConnection(
+        input.stream,
+        () async => true,
+        () => true,
+        (bytes) async {
+          final reply = jsonDecode(utf8.decode(bytes.sublist(4)));
+          final sealed = (reply as Map<String, dynamic>)['sealed'] as String;
+          answer = jsonDecode(sealed) as Map<String, dynamic>;
+        },
+        () {},
+      ),
+      demo,
+      visible,
+    );
+    await input.close();
+    return answer;
+  }
+
+  testWidgets('an unanswered request closes after five minutes', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    await tester.pumpAndSettle();
+    var finished = false;
+    Map<String, dynamic>? answer;
+    unawaited(
+      ask('both', site: origin).then((it) {
+        answer = it;
+        finished = true;
+      }),
+    );
+    await settle(tester, () => demo.pending != null);
+    await tester.pumpAndSettle();
+    expect(find.byType(Chooser), findsOneWidget);
+    await tester.pump(const Duration(minutes: 5, seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(Chooser), findsNothing);
+    expect(find.text('Vault'), findsOneWidget);
+    await settle(tester, () => finished);
+    expect(answer, isNull);
+  });
+
   testWidgets('Chrome gets answers while a website is being remembered', (
     tester,
   ) async {
     await open(tester);
     demo.pending = null;
-    var count = 0;
-    Future<Map<String, dynamic>?> ask(String step, {String? site}) async {
-      final input = StreamController<List<int>>();
-      Map<String, dynamic>? answer;
-      final body = jsonEncode({
-        'run': 'run',
-        'app': 'paired',
-        'origin': site ?? demo.origin,
-        'step': step,
-        'nonce': '${count++}'.padLeft(36, '0'),
-      });
-      input.add(Frame.encode({'body': body, 'signature': 'valid'}));
-      await handle(
-        DemoConnection(
-          input.stream,
-          () async => true,
-          () => true,
-          (bytes) async {
-            final reply = jsonDecode(utf8.decode(bytes.sublist(4)));
-            final sealed = (reply as Map<String, dynamic>)['sealed'] as String;
-            answer = jsonDecode(sealed) as Map<String, dynamic>;
-          },
-          () {},
-        ),
-        demo,
-        visible,
-      );
-      await input.close();
-      return answer;
-    }
 
     Future<void> until(bool Function() ready) async {
       for (var i = 0; i < 500 && !ready(); i++) {

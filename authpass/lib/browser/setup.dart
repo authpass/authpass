@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -11,9 +12,13 @@ import 'presence.dart';
 import 'smoke.dart';
 
 class Setup extends StatefulWidget {
-  Setup(this.demo) : super(key: ObjectKey(demo.profile));
+  Setup(this.demo, {required this.openDatabase})
+    : super(key: ObjectKey(demo.profile));
 
   final Demo demo;
+
+  /// Leads to the databases in AuthPass.
+  final VoidCallback openDatabase;
 
   @override
   State<Setup> createState() => _SetupState();
@@ -28,6 +33,10 @@ class _SetupState extends State<Setup> {
   @override
   void initState() {
     super.initState();
+    // With only one database there is nothing to choose.
+    if (widget.demo.available case [final only]) {
+      selected.add(only);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkHost());
   }
 
@@ -139,14 +148,31 @@ class _SetupState extends State<Setup> {
         return;
       }
     }
-    if (mounted) {
+    if (await _openGuide() && mounted) {
       widget.demo.start();
-      try {
-        await demoChannel.invokeMethod<void>('openGuide'); // NON-NLS
-      } on Exception catch (_) {
-        // The waiting text also says how to get there by hand.
-      }
     }
+  }
+
+  /// Opens the page in Chrome that continues there. Returns whether pairing
+  /// can go on.
+  Future<bool> _openGuide() async {
+    try {
+      await demoChannel.invokeMethod<void>('openGuide'); // NON-NLS
+    } on Exception catch (_) {
+      // The helper accepts the same Chrome only. Waiting would be in vain.
+      if (Platform.isWindows) {
+        if (mounted) {
+          setState(
+            () => installation = AppLocalizations.of(
+              context,
+            ).chromeNotFoundWindows,
+          );
+        }
+        return false;
+      }
+      // The waiting text also says how to get there by hand.
+    }
+    return true;
   }
 
   Widget settings(Profile profile) {
@@ -214,7 +240,16 @@ class _SetupState extends State<Setup> {
     final demo = widget.demo;
     final loc = AppLocalizations.of(context);
     final profile = demo.profile;
-    final title = Theme.of(context).textTheme.headlineSmall;
+    final theme = Theme.of(context);
+    final title = theme.textTheme.headlineSmall;
+    final error = TextStyle(color: theme.colorScheme.error);
+    // Pairing registers the helper by itself. Offer it only to a paired
+    // Chrome that can't reach AuthPass any more.
+    final broken =
+        profile != null &&
+        profile.scope.isNotEmpty &&
+        hostStatus != null &&
+        hostStatus != nonNls('installed');
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
@@ -224,12 +259,10 @@ class _SetupState extends State<Setup> {
           children: [
             // A failed save can also end the session and close the chooser.
             if (demo.saveFailed) ...[
-              Text(
-                loc.chromeSaveFailed,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+              Text(loc.chromeSaveFailed, style: error),
             ],
-            if (demo.fileError) ...[
+            // Without the database, the text below already says what to do.
+            if (demo.fileError && (profile == null || demo.ready)) ...[
               Text(
                 loc.chromeReopen,
               ),
@@ -250,8 +283,19 @@ class _SetupState extends State<Setup> {
               Text(loc.chromeDisconnecting),
             ] else if (profile == null) ...[
               Text(loc.chromeConnect, style: title),
+              if (demo.expired) ...[
+                Text(loc.chromePairingExpired, style: error),
+                const SizedBox(height: 8),
+              ],
               Text(
                 loc.chromeChoose,
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => unawaited(_openGuide()),
+                  child: Text(loc.chromeGetExtension),
+                ),
               ),
               if (!demo.configured) ...[
                 Text(
@@ -262,11 +306,6 @@ class _SetupState extends State<Setup> {
               ] else if (demo.available.isEmpty) ...[
                 Text(loc.chromeOpenFirst),
               ],
-              // Windows registers without asking for a folder.
-              if (!Platform.isWindows && hostStatus == nonNls('missing')) ...[
-                const SizedBox(height: 12),
-                Text(loc.chromeRegisterFirst),
-              ],
               const SizedBox(height: 20),
               FilledButton(
                 key: smokeKey('start'), // NON-NLS
@@ -276,7 +315,12 @@ class _SetupState extends State<Setup> {
                 child: Text(loc.chromePair),
               ),
             ] else if (profile.scope.isNotEmpty && demo.locked) ...[
-              _Unlock(demo, profile, key: ValueKey(demo.generation)),
+              _Unlock(
+                demo,
+                profile,
+                openDatabase: widget.openDatabase,
+                key: ValueKey(demo.generation),
+              ),
             ] else if (profile.scope.isNotEmpty) ...[
               Text(loc.chromePaired, style: title),
               Text(
@@ -306,10 +350,14 @@ class _SetupState extends State<Setup> {
                 Text(loc.chromeConfirmPairing, style: title),
               ] else if (profile.comparing) ...[
                 Text(loc.chromeCompare, style: title),
+                // The page in Chrome shows it in the same groups.
                 Text(
-                  profile.code!,
+                  _groups(profile.code!),
                   key: smokeKey('comparison'), // NON-NLS
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontFamily: AuthPassTheme.monoFontFamily,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Text(loc.chromeSelectDatabases),
                 for (final database in demo.available) ...[
@@ -326,6 +374,9 @@ class _SetupState extends State<Setup> {
                       }
                     }),
                   ),
+                ],
+                if (selected.isEmpty) ...[
+                  Text(loc.chromeSelectOne, style: error),
                 ],
                 settings(profile),
                 const SizedBox(height: 8),
@@ -354,37 +405,26 @@ class _SetupState extends State<Setup> {
                 child: Text(loc.cancel),
               ),
             ],
-            if (!smoke &&
-                !demo.saving &&
-                !demo.requestedUnlock &&
-                (profile == null || profile.scope.isNotEmpty)) ...[
-              const Divider(height: 32),
-              Text(
-                loc.chromeSetupTitle,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                Platform.isWindows
-                    ? loc.chromeWindowsHelper
-                    : hostStatus == nonNls('stale')
-                    ? loc.chromeMacOther
-                    : loc.chromeMacHelper,
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    onPressed: () => register(remove: false),
-                    child: Text(loc.chromeRegister),
-                  ),
-                  if (profile == null) ...[
-                    TextButton(
-                      onPressed: () => register(remove: true),
-                      child: Text(loc.chromeRemove),
-                    ),
-                  ],
-                ],
-              ),
+            if (!smoke && !demo.saving && !demo.requestedUnlock) ...[
+              if (broken) ...[
+                const Divider(height: 32),
+                Text(
+                  hostStatus == nonNls('missing')
+                      ? loc.chromeHelperMissing
+                      : loc.chromeOtherCopy,
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => register(remove: false),
+                  child: Text(loc.chromeRegister),
+                ),
+              ],
+              if (profile == null && hostStatus == nonNls('installed')) ...[
+                TextButton(
+                  onPressed: () => register(remove: true),
+                  child: Text(loc.chromeRemove),
+                ),
+              ],
               if (installation case final message?) ...[Text(message)],
             ],
           ],
@@ -394,17 +434,32 @@ class _SetupState extends State<Setup> {
   }
 }
 
+/// The code in two groups, which are easier to compare.
+String _groups(String code) => [
+  code.substring(0, code.length ~/ 2),
+  code.substring(code.length ~/ 2),
+].join(' '); // NON-NLS
+
 class _Unlock extends StatelessWidget {
-  const _Unlock(this.demo, this.profile, {super.key});
+  const _Unlock(
+    this.demo,
+    this.profile, {
+    required this.openDatabase,
+    super.key,
+  });
 
   final Demo demo;
   final Profile profile;
+  final VoidCallback openDatabase;
 
   @override
   Widget build(BuildContext context) {
     final scope = profile.scope;
     final loc = AppLocalizations.of(context);
     final presence = profile.presence;
+    final ready = demo.ready;
+    // A closed database has no name here.
+    final open = scope.where(demo.available.contains);
     return ListenableBuilder(
       listenable: presence,
       builder: (_, _) => Column(
@@ -415,15 +470,19 @@ class _Unlock extends StatelessWidget {
             key: smokeKey('locked'), // NON-NLS
             style: Theme.of(context).textTheme.headlineSmall,
           ),
-          Text(
-            loc.chromePairedNames(scope.map(demo.label).join(', ')), // NON-NLS
-          ),
-          if (!demo.available.toSet().containsAll(scope)) ...[
-            Text(loc.chromeRecentHint),
+          if (open.isNotEmpty) ...[
+            Text(
+              loc.chromePairedNames(open.map(demo.label).join(', ')), // NON-NLS
+            ),
+          ],
+          if (!ready) ...[
+            Text(loc.chromeOpenPaired),
           ],
           if (demo.requestedUnlock) ...[
             Text(
-              loc.chromeUnlockFor(demo.unlockSite!),
+              ready
+                  ? loc.chromeUnlockFor(demo.unlockSite!)
+                  : loc.chromeOpenPairedFor(demo.unlockSite!),
               key: smokeKey('requested'), // NON-NLS
             ),
           ],
@@ -431,17 +490,20 @@ class _Unlock extends StatelessWidget {
             Text(loc.chromeFailed),
           ],
           const SizedBox(height: 16),
-          FilledButton(
-            key: smokeKey('unlock'), // NON-NLS
-            onPressed:
-                demo.opening ||
-                    !demo.available.toSet().containsAll(scope) ||
-                    presence.checking ||
-                    !demo.configured
-                ? null
-                : () => unawaited(demo.unlock()),
-            child: Text(demo.opening ? loc.chromeOpening : loc.chromeUnlock),
-          ),
+          if (ready) ...[
+            FilledButton(
+              key: smokeKey('unlock'), // NON-NLS
+              onPressed: demo.opening || presence.checking || !demo.configured
+                  ? null
+                  : () => unawaited(demo.unlock()),
+              child: Text(demo.opening ? loc.chromeOpening : loc.chromeUnlock),
+            ),
+          ] else ...[
+            FilledButton(
+              onPressed: openDatabase,
+              child: Text(loc.chromeOpenDatabase),
+            ),
+          ],
           if (demo.requestedUnlock || presence.checking || demo.opening) ...[
             TextButton(
               key: smokeKey('cancel-unlock'), // NON-NLS

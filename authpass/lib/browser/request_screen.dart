@@ -53,6 +53,7 @@ void showRequests(
   PreviewVisibility visible,
 ) {
   var unlocking = false;
+  var ready = false;
   Request? shown;
   Route<void>? route;
 
@@ -68,10 +69,12 @@ void showRequests(
 
   demo.addListener(() {
     final unlock = demo.requestedUnlock;
-    if (unlock && !unlocking) {
+    // Also come back once the person has opened the paired databases.
+    if (unlock && (!unlocking || (demo.ready && !ready))) {
       visible._request(settings: true);
     }
     unlocking = unlock;
+    ready = demo.ready;
 
     final request = demo.locked ? null : demo.pending;
     if (identical(request, shown)) {

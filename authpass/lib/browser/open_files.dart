@@ -17,12 +17,8 @@ class OpenFiles implements ChromeFiles {
   // The automated target additionally restricts access to pinned fixtures.
   final SampleFiles? samples;
 
-  static bool onlyAdded(OpenedKdbxFiles before, OpenedKdbxFiles after) =>
-      after.length > before.length &&
-      before.entries.every((e) => identical(after[e.key], e.value));
-
   Map<Database, KdbxFile> get _current {
-    final files = <Database, KdbxFile>{};
+    final files = <({String id, String label, KdbxFile file})>[];
     for (final item in bloc.openedFiles.values) {
       final file = item.kdbxFile;
       if (file.isDirty || !item.openedFile.autofillEnabledOrDefault) {
@@ -49,17 +45,26 @@ class OpenFiles implements ChromeFiles {
         final basename = source is FileSourceLocal
             ? source.file.basename
             : ''; // NON-NLS
-        // Even separate copies with the same title and basename need a
-        // stable distinction. Never put full paths in the Hello prompt.
+        // Never put full paths in the Hello prompt.
         label = [
           title.isEmpty ? browserStrings.chromeDatabase : title,
           if (basename.isNotEmpty && basename != title) ...[basename],
-          id.substring(0, 6),
         ].join(' · '); // NON-NLS
       }
-      files[Database(id, label)] = file;
+      files.add((id: id, label: label, file: file));
     }
-    return files;
+    // Separate copies with the same title and basename need a stable
+    // distinction. Otherwise it is only noise next to the pairing code.
+    return {
+      for (final (:id, :label, :file) in files) ...{
+        Database(
+          id,
+          files.where((other) => other.label == label).length > 1
+              ? '$label · ${id.substring(0, 6)}' // NON-NLS
+              : label,
+        ): file,
+      },
+    };
   }
 
   @override
