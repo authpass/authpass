@@ -47,6 +47,15 @@ void main() {
     expect(KdbxPasskey.read(entry), isNull);
   });
 
+  test('remembers a verified origin beside the shared fields', () {
+    KdbxPasskey.write(entry, generate(), origin: 'https://login.example.com');
+    expect(
+      entry.getString(KdbxPasskey.origin)?.getText(),
+      'https://login.example.com',
+    );
+    expect(KdbxPasskey.read(entry)?.relyingParty, 'example.com');
+  });
+
   test('reads the fields of KeePassXC', () {
     setKeePassXcFields();
     final passkey = KdbxPasskey.read(entry)!;

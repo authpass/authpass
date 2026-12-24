@@ -795,7 +795,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get passkeyRefused =>
-      'AuthPass couldn’t verify that this app may use the passkey.';
+      'AuthPass couldn’t verify that this app may use passkeys for this site.';
 
   @override
   String get passkeyFailed =>
@@ -803,11 +803,30 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get passkeyScreenLock =>
-      'Set a screen lock on this device to use this passkey.';
+      'Set a screen lock on this device to use passkeys.';
+
+  @override
+  String get passkeyChooseDatabase => 'Save passkey in';
+
+  @override
+  String get passkeyNoDatabase =>
+      'None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.';
+
+  @override
+  String get passkeyExists =>
+      'Your database already has a passkey for this account.';
+
+  @override
+  String get passkeyNotSaved =>
+      'AuthPass couldn’t save the passkey. Try again.';
+
+  @override
+  String get passkeyBusy =>
+      'Open AuthPass and unlock your database there, then try again.';
 
   @override
   String get androidPasskeysOn =>
-      'Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.';
+      'Android can sign in with passkeys from your databases and save new ones.';
 
   @override
   String get androidPasskeysOff =>

@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
 /** What a verified caller contributes to the signature. */
 internal sealed interface PasskeyProof {
     /** A trusted browser hashed its own client data and checked the site. */
-    class Browser(val hash: ByteArray) : PasskeyProof
+    class Browser(val hash: ByteArray, val origin: String) : PasskeyProof
 
     /** An app the site lists. AuthPass writes the client data for it. */
     class App(val origin: String) : PasskeyProof
@@ -116,7 +116,7 @@ internal fun verifyPasskeyCaller(
         }
         if (origin.isNullOrEmpty()) return refuse("unknown browser")
         // The browser has checked the site, which may use related origins.
-        return if (hash?.size == 32) done(PasskeyProof.Browser(hash)) else refuse("no client data hash")
+        return if (hash?.size == 32) done(PasskeyProof.Browser(hash, origin)) else refuse("no client data hash")
     }
     val signing = caller.signingInfoCompat
     val signer = signing.apkContentsSigners.singleOrNull()
