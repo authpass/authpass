@@ -42,34 +42,50 @@ class SaveFileAs extends StatefulWidget {
   final CloudStorageProvider? cs;
   bool get local => cs == null;
 
+  @visibleForTesting
+  static bool usesFilePicker =
+      AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid;
+
   @override
   _SaveFileAsState createState() => _SaveFileAsState();
 }
 
 class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
+  /// The file picker only opens once the database is encrypted. Another tap
+  /// until then would open a second one after the first.
+  bool _savingWithFilePicker = false;
+
+  Future<void> _saveWithFilePicker(KdbxBloc kdbxBloc) async {
+    setState(() => _savingWithFilePicker = true);
+    final saving = kdbxBloc.saveAsPickedFile(
+      widget.file,
+      _createWithFilePicker,
+    );
+    // [onSave] shows errors, but it must not be called after a cancel.
+    final canceled = await saving.then(
+      (saved) => saved == null,
+      onError: (Object _) => false,
+    );
+    if (mounted) {
+      setState(() => _savingWithFilePicker = false);
+    }
+    if (!canceled) {
+      widget.onSave(saving.then((saved) => saved!));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final kdbxBloc = context.watch<KdbxBloc>();
     return ListTile(
+      enabled: !_savingWithFilePicker,
       leading: widget.icon ?? widget.cs!.displayIcon.iconData.widget(),
       title: Text(widget.title),
       subtitle: Text(widget.subtitle ?? widget.cs!.displayName),
       onTap: () async {
         _logger.fine('saving. ${widget.local}');
-        if (widget.local &&
-            (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid)) {
-          final saving = kdbxBloc.saveAsPickedFile(
-            widget.file,
-            _createWithFilePicker,
-          );
-          // [onSave] shows errors, but it must not be called after a cancel.
-          final canceled = await saving.then(
-            (saved) => saved == null,
-            onError: (Object _) => false,
-          );
-          if (!canceled) {
-            widget.onSave(saving.then((saved) => saved!));
-          }
+        if (widget.local && SaveFileAs.usesFilePicker) {
+          await _saveWithFilePicker(kdbxBloc);
         } else if (widget.local) {
           final fs = await _selectLocalFileSource();
           if (fs != null) {
