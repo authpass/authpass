@@ -1024,6 +1024,288 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
   String timeoutMinutes(int count);
 
+  /// macOS preference which opens the System Settings page for password AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill in Safari and other apps'**
+  String get macAutofillTitle;
+
+  /// Shown below macAutofillTitle while macOS does not use AuthPass for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Click to turn it on. Needs Touch ID.'**
+  String get macAutofillOff;
+
+  /// Shown below macAutofillTitle while macOS uses AuthPass for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.'**
+  String get macAutofillOn;
+
+  /// macOS preference. Its values are 'Ask every time' (reuseDisabled), 30 seconds, 1 minute and 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for Touch ID again after'**
+  String get macAutofillReuseTitle;
+
+  /// Explains macAutofillReuseTitle in the dialog with its choices.
+  ///
+  /// In en, this message translates to:
+  /// **'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.'**
+  String get macAutofillReuseHelp;
+
+  /// Shown with macAutofillReuseHelp. Use the names macOS has for these settings in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'Safari may still ask for Touch ID itself. To change that, open System Settings › Touch ID & Password and look for “Use Touch ID for autofilling passwords”.'**
+  String get macAutofillSafariHelp;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title above the list of entries. {site} is the website or app which asks for a password.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords for {site}'**
+  String macAutofillWindowPasswordsFor(String site);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title above the list of entries if macOS does not say which app asks.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords'**
+  String get macAutofillWindowPasswords;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Placeholder of the search field above the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all entries'**
+  String get macAutofillWindowSearch;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown in place of the list if no entry is saved for the website.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching entries. You can search for another one.'**
+  String get macAutofillWindowNoMatch;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown in place of the list if a search has no result.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found.'**
+  String get macAutofillWindowNothingFound;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Below the list. These databases have to be opened in AuthPass once before AutoFill can use them. {databases} is a list of names.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in AuthPass to use again: {databases}'**
+  String macAutofillWindowUnavailable(String databases);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a security warning, see macAutofillWindowOtherSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill somewhere else?'**
+  String get macAutofillWindowOtherSiteTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Security warning before a password is filled into a website or app it is not saved for. "It" is the website or app.
+  ///
+  /// In en, this message translates to:
+  /// **'“{entry}” is not saved for {site}. Only continue if you trust it with this password.'**
+  String macAutofillWindowOtherSite(String entry, String site);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which fills the password in spite of the warning macAutofillWindowOtherSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill Anyway'**
+  String get macAutofillWindowFillAnyway;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which closes the window or the warning without filling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get macAutofillWindowCancel;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which fills the selected entry into the website or app.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get macAutofillWindowFill;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which asks for Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get macAutofillWindowUnlock;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which goes from an error message to the list of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Entries'**
+  String get macAutofillWindowShowEntries;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Button which closes the window and starts AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass'**
+  String get macAutofillWindowOpenAuthPass;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown for an entry without a title.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get macAutofillWindowUntitled;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Shown for an entry without a user name.
+  ///
+  /// In en, this message translates to:
+  /// **'No user name'**
+  String get macAutofillWindowNoUserName;
+
+  /// macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to fill a password.” Look at how other apps end that sentence in your language. Do not add a period.
+  ///
+  /// In en, this message translates to:
+  /// **'fill a password'**
+  String get macAutofillWindowTouchIdReason;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass is locked'**
+  String get macAutofillWindowLockedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Touch ID to fill from your databases.'**
+  String get macAutofillWindowLocked;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNoDatabases.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass to use AutoFill'**
+  String get macAutofillWindowNoDatabasesTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNoDatabasesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No database is available. Open one in AuthPass, and check that AutoFill is on for it.'**
+  String get macAutofillWindowNoDatabases;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowOutdatedKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your database in AuthPass'**
+  String get macAutofillWindowOutdatedKeysTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowOutdatedKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It has to be opened there once before AutoFill can use it again.'**
+  String get macAutofillWindowOutdatedKeys;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your databases have changed'**
+  String get macAutofillWindowChangedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowChangedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass was locked, or a database was saved or closed. Unlock to continue.'**
+  String get macAutofillWindowChanged;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill needs Touch ID'**
+  String get macAutofillWindowTouchIdMissingTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This Mac has no Touch ID, or it cannot be used right now. You can copy the password from AuthPass.'**
+  String get macAutofillWindowTouchIdMissing;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID is not set up'**
+  String get macAutofillWindowTouchIdNotSetUpTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdNotSetUpTitle. Use the names macOS has for these settings in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again.'**
+  String get macAutofillWindowTouchIdNotSetUp;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID is locked'**
+  String get macAutofillWindowTouchIdLockedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock your Mac and unlock it with your password. Then try again.'**
+  String get macAutofillWindowTouchIdLocked;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID is not connected'**
+  String get macAutofillWindowTouchIdDisconnectedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdDisconnectedTitle. Shown while a MacBook is closed, so “open” means its lid.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your keyboard with Touch ID, or open your Mac, and try again.'**
+  String get macAutofillWindowTouchIdDisconnected;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdNotRecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID did not recognize you'**
+  String get macAutofillWindowTouchIdNotRecognizedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdNotRecognizedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again.'**
+  String get macAutofillWindowTouchIdNotRecognized;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowEntryNotForSite.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry does not match'**
+  String get macAutofillWindowEntryNotForSiteTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowEntryNotForSiteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It was removed, or its website changed. Choose another entry from the list.'**
+  String get macAutofillWindowEntryNotForSite;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowEntryWithoutPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry has no password'**
+  String get macAutofillWindowEntryWithoutPasswordTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowEntryWithoutPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add one in AuthPass, or choose another entry.'**
+  String get macAutofillWindowEntryWithoutPassword;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not fill'**
+  String get macAutofillWindowFailedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again, or copy the password from AuthPass.'**
+  String get macAutofillWindowFailed;
+
   /// Android could not update a vault timeout preference.
   ///
   /// In en, this message translates to:

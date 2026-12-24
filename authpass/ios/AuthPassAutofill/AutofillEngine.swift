@@ -20,6 +20,9 @@ final class AutofillEngine {
   private let logger = Logger(subsystem: "design.codeux.authpass", category: "autofill")
   private var engine: FlutterEngine?
   private var channel: FlutterMethodChannel?
+  /// Calls Dart has not answered yet. An engine that is shut down never does.
+  private var pending: [Int: CheckedContinuation<Any?, any Error>] = [:]
+  private var nextCall = 0
 
   #if os(macOS)
   /// App.framework, holding the module's Dart, from inside this extension.
@@ -102,16 +105,25 @@ final class AutofillEngine {
     #endif
     engine = nil
     channel = nil
+    let unanswered = pending.values
+    pending = [:]
+    unanswered.forEach { $0.resume(throwing: AutofillEngineError.notStarted) }
   }
 
   /// Calls into Dart. Rethrows the Dart side's PlatformException codes as
   /// `AutofillEngineError.dart`.
+  @MainActor
   func invoke(_ method: String, _ arguments: Any? = nil) async throws -> Any? {
     guard let channel = channel else {
       throw AutofillEngineError.notStarted
     }
     return try await withCheckedThrowingContinuation { continuation in
-      channel.invokeMethod(method, arguments: arguments) { result in
+      let call = nextCall
+      nextCall += 1
+      pending[call] = continuation
+      channel.invokeMethod(method, arguments: arguments) { [weak self] result in
+        // Gone if the engine was stopped meanwhile.
+        guard let continuation = self?.pending.removeValue(forKey: call) else { return }
         if let error = result as? FlutterError {
           continuation.resume(
             throwing: AutofillEngineError.dart(

@@ -527,6 +527,174 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get macAutofillTitle => 'AutoFill in Safari and other apps';
+
+  @override
+  String get macAutofillOff => 'Off. Click to turn it on. Needs Touch ID.';
+
+  @override
+  String get macAutofillOn =>
+      'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.';
+
+  @override
+  String get macAutofillReuseTitle => 'Ask for Touch ID again after';
+
+  @override
+  String get macAutofillReuseHelp =>
+      'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.';
+
+  @override
+  String get macAutofillSafariHelp =>
+      'Safari may still ask for Touch ID itself. To change that, open System Settings › Touch ID & Password and look for “Use Touch ID for autofilling passwords”.';
+
+  @override
+  String macAutofillWindowPasswordsFor(String site) {
+    return 'Passwords for $site';
+  }
+
+  @override
+  String get macAutofillWindowPasswords => 'Passwords';
+
+  @override
+  String get macAutofillWindowSearch => 'Search all entries';
+
+  @override
+  String get macAutofillWindowNoMatch =>
+      'No matching entries. You can search for another one.';
+
+  @override
+  String get macAutofillWindowNothingFound => 'Nothing found.';
+
+  @override
+  String macAutofillWindowUnavailable(String databases) {
+    return 'Open in AuthPass to use again: $databases';
+  }
+
+  @override
+  String get macAutofillWindowOtherSiteTitle => 'Fill somewhere else?';
+
+  @override
+  String macAutofillWindowOtherSite(String entry, String site) {
+    return '“$entry” is not saved for $site. Only continue if you trust it with this password.';
+  }
+
+  @override
+  String get macAutofillWindowFillAnyway => 'Fill Anyway';
+
+  @override
+  String get macAutofillWindowCancel => 'Cancel';
+
+  @override
+  String get macAutofillWindowFill => 'Fill';
+
+  @override
+  String get macAutofillWindowUnlock => 'Unlock';
+
+  @override
+  String get macAutofillWindowShowEntries => 'Show Entries';
+
+  @override
+  String get macAutofillWindowOpenAuthPass => 'Open AuthPass';
+
+  @override
+  String get macAutofillWindowUntitled => 'Untitled';
+
+  @override
+  String get macAutofillWindowNoUserName => 'No user name';
+
+  @override
+  String get macAutofillWindowTouchIdReason => 'fill a password';
+
+  @override
+  String get macAutofillWindowLockedTitle => 'AuthPass is locked';
+
+  @override
+  String get macAutofillWindowLocked =>
+      'Use Touch ID to fill from your databases.';
+
+  @override
+  String get macAutofillWindowNoDatabasesTitle =>
+      'Open AuthPass to use AutoFill';
+
+  @override
+  String get macAutofillWindowNoDatabases =>
+      'No database is available. Open one in AuthPass, and check that AutoFill is on for it.';
+
+  @override
+  String get macAutofillWindowOutdatedKeysTitle =>
+      'Open your database in AuthPass';
+
+  @override
+  String get macAutofillWindowOutdatedKeys =>
+      'It has to be opened there once before AutoFill can use it again.';
+
+  @override
+  String get macAutofillWindowChangedTitle => 'Your databases have changed';
+
+  @override
+  String get macAutofillWindowChanged =>
+      'AuthPass was locked, or a database was saved or closed. Unlock to continue.';
+
+  @override
+  String get macAutofillWindowTouchIdMissingTitle => 'AutoFill needs Touch ID';
+
+  @override
+  String get macAutofillWindowTouchIdMissing =>
+      'This Mac has no Touch ID, or it cannot be used right now. You can copy the password from AuthPass.';
+
+  @override
+  String get macAutofillWindowTouchIdNotSetUpTitle => 'Touch ID is not set up';
+
+  @override
+  String get macAutofillWindowTouchIdNotSetUp =>
+      'Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again.';
+
+  @override
+  String get macAutofillWindowTouchIdLockedTitle => 'Touch ID is locked';
+
+  @override
+  String get macAutofillWindowTouchIdLocked =>
+      'Lock your Mac and unlock it with your password. Then try again.';
+
+  @override
+  String get macAutofillWindowTouchIdDisconnectedTitle =>
+      'Touch ID is not connected';
+
+  @override
+  String get macAutofillWindowTouchIdDisconnected =>
+      'Connect your keyboard with Touch ID, or open your Mac, and try again.';
+
+  @override
+  String get macAutofillWindowTouchIdNotRecognizedTitle =>
+      'Touch ID did not recognize you';
+
+  @override
+  String get macAutofillWindowTouchIdNotRecognized => 'Try again.';
+
+  @override
+  String get macAutofillWindowEntryNotForSiteTitle =>
+      'This entry does not match';
+
+  @override
+  String get macAutofillWindowEntryNotForSite =>
+      'It was removed, or its website changed. Choose another entry from the list.';
+
+  @override
+  String get macAutofillWindowEntryWithoutPasswordTitle =>
+      'This entry has no password';
+
+  @override
+  String get macAutofillWindowEntryWithoutPassword =>
+      'Add one in AuthPass, or choose another entry.';
+
+  @override
+  String get macAutofillWindowFailedTitle => 'AuthPass could not fill';
+
+  @override
+  String get macAutofillWindowFailed =>
+      'Something went wrong. Try again, or copy the password from AuthPass.';
+
+  @override
   String get timeoutUpdateFailed => 'Couldn’t change the lock settings.';
 
   @override
