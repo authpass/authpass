@@ -34,6 +34,10 @@ project.targets.select { |t| t.name == TARGET_NAME }.each do |target|
     dependency.target_proxy&.remove_from_project
     dependency.remove_from_project
   end
+  target.dependencies.to_a.each do |dependency|
+    dependency.target_proxy&.remove_from_project
+    dependency.remove_from_project
+  end
   # Removing a target leaves its settings and its product behind.
   target.build_configurations.to_a.each(&:remove_from_project)
   target.build_configuration_list.remove_from_project
@@ -70,6 +74,13 @@ SHARED_SOURCES.each do |name|
   target.add_file_references([group.new_reference("../#{path}")])
 end
 %W[Info.plist #{TARGET_NAME}.entitlements embed_dart.sh].each { |name| group.new_reference(name) }
+
+# Puts FlutterMacOS.framework where the extension is linked with it. Without
+# this, a clean build only works if the app happens to get there first.
+assemble = project.targets.find { |t| t.name == 'Flutter Assemble' }
+raise 'Flutter Assemble not found' unless assemble
+
+target.add_dependency(assemble)
 
 dart = target.new_shell_script_build_phase('Embed Dart code')
 dart.shell_path = '/bin/bash'
