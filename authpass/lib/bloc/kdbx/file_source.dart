@@ -118,6 +118,16 @@ abstract class FileSource {
     }
   }
 
+  /// Whether storage has another file than the [accepted] one by now, which
+  /// [write] would replace without noticing.
+  ///
+  /// A storage which refuses such a write by itself returns false.
+  Future<bool> wasReplaced(FileContent accepted) async => false;
+
+  /// Whether [current] is only what a failed [write] over [previous] left
+  /// behind. Nothing in there is worth keeping, and it cannot be decrypted.
+  bool isLeftover(Uint8List current, Uint8List previous) => false;
+
   /// Writes [bytes] with the supplied or last observed provider metadata.
   ///
   /// Set [useCachedMetadata] to `false` when [metadata] comes from an accepted

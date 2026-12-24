@@ -573,6 +573,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   Map<String, dynamic> get _metadata => {'revision': revision};
 
   @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) => true;
+
+  @override
   String get id => 'revision-checking';
 
   @override
@@ -1205,7 +1208,7 @@ void main() {
     );
 
     test(
-      'failed reload does not replace an accepted null precondition',
+      'failed reload does not let a save replace the unreadable file',
       () async {
         final versions = await twoVersions();
         final source = _GatedFileSource(
@@ -1222,8 +1225,17 @@ void main() {
           throwsA(isA<Error>()),
         );
         expect(source.lastContent!.metadata, {'revision': 'unreadable'});
+        // A save must not replace what could not be read.
+        await expectLater(
+          bloc.saveFile(opened.kdbxFile),
+          throwsA(isA<Error>()),
+        );
+        expect(source.writtenBytes, isEmpty);
+        source
+          ..remote = versions.remote
+          ..remoteMetadata = {'revision': 'readable'};
         await bloc.saveFile(opened.kdbxFile);
-        expect(source.writtenMetadata.single, isNull);
+        expect(source.writtenMetadata.single, {'revision': 'readable'});
       },
     );
 

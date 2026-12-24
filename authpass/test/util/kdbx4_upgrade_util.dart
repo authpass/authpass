@@ -178,6 +178,12 @@ class RecordingMirror extends Fake implements AutofillMirror {
   }
 
   @override
+  Future<bool> removeFile(
+    String fileUuid, {
+    bool removeKeyOnFailure = false,
+  }) async => true;
+
+  @override
   Future<void> markLocked() async {}
 
   @override
@@ -204,6 +210,7 @@ class UpgradeHarness {
   static Future<UpgradeHarness> create(
     UpgradeFileSource source, {
     KdbxFormat? format,
+    QuickUnlockStorage? quickUnlock,
   }) async {
     final mirror = RecordingMirror();
     final bloc = KdbxBloc(
@@ -212,7 +219,7 @@ class UpgradeHarness {
       analytics: _FakeAnalytics(),
       cloudStorageBloc: _FakeCloudStorageBloc(),
       kdbxFormat: format ?? KdbxFormat(),
-      quickUnlockStorage: UntouchedQuickUnlock(),
+      quickUnlockStorage: quickUnlock ?? UntouchedQuickUnlock(),
       autofillMirror: mirror,
     );
     return UpgradeHarness._(source, bloc, mirror);
