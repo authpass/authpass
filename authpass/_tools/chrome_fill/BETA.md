@@ -26,8 +26,8 @@ the test login. Check both fields, then click **Clear fields**.
 
 The links change with each build. Check the [installer version](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe.txt)
 or [portable version](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip.txt)
-and record the build you tested. Use **1.10.0 build 2508** or later.
-Earlier builds block other HTTPS sites until you change a setting.
+and record the build you tested. Use **1.10.0 build 2608** or later.
+Earlier builds ignore an extension that was installed by hand.
 Disconnect Chrome and remove the registration before switching copies.
 
 ## Local test kit
