@@ -40,11 +40,15 @@ try {
     [void][Desktop]::ShowWindow($window,3)
     [void][Desktop]::SetForegroundWindow($window)
     Start-Sleep -Seconds 10
+    # Windows can refuse to focus a new window after the browser tests, but
+    # not a real click. Use the empty area below the title.
+    $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    Click $window ([int]($screen.Width / 2)) 170
+    Start-Sleep -Seconds 1
     Capture app
     if ([Desktop]::GetForegroundWindow() -ne $window) { throw 'AuthPass lost focus' }
     # Use the visible Chrome autofill button on the maximized test desktop.
     # A synthetic shortcut can be ignored before Flutter receives focus.
-    $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     Click $window ([int]($screen.Width / 2)) 43
     Start-Sleep -Seconds 2
     Capture hello

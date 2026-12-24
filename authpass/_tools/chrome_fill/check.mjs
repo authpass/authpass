@@ -183,12 +183,24 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   async function visit(path, edit = '') {
     await page('Page.bringToFront');
     const url = origin + path;
+    // A late loading event for this page would end the request that follows.
+    await worker(`{
+      globalThis.loaded = false;
+      const done = (_, change, tab) => {
+        if (change.status !== 'complete' || tab.url !== ${JSON.stringify(url)}) return;
+        chrome.tabs.onUpdated.removeListener(done);
+        globalThis.loaded = true;
+      };
+      chrome.tabs.onUpdated.addListener(done);
+      true;
+    }`);
     await page('Page.navigate', { url });
     await until('fixture', () => site('location.href === ' + JSON.stringify(url) +
       ' && document.readyState === "complete" && typeof submissions === "number"'));
     await until('active tab', () => worker(
       'chrome.tabs.query({active:true}).then(([tab]) => eligible(tab) && tab.url === ' +
         JSON.stringify(url) + ')'));
+    await until('page load in the extension', () => worker('loaded'));
     if (edit) await site(edit + ';true');
   }
 
