@@ -727,9 +727,11 @@ class _EntryDetailsState extends State<EntryDetails> {
 
   /// Drops every passkey field from the draft. Like a deleted field, the
   /// passkey stays in the entry until the form is saved.
+  ///
+  /// This includes fields the entry does not have. If another device adds one
+  /// before that, saving reports a conflict instead of leaving it behind.
   void _removePasskey() {
-    final keys = widget.fields.keys.where(KdbxPasskey.isField).toList();
-    setState(() => keys.forEach(widget.fields.removeString));
+    setState(() => KdbxPasskey.fields.forEach(widget.fields.removeString));
   }
 
   @override

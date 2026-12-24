@@ -13,12 +13,16 @@ class EntryPasskey {
     : site = null,
       username = CharConstants.empty;
 
-  /// Returns null if [entry] has no passkey.
+  /// Returns null if [entry] has no passkey fields.
   static EntryPasskey? of(KdbxEntry entry) {
     try {
       final passkey = KdbxPasskey.read(entry);
       if (passkey == null) {
-        return null;
+        // Another app can remove the shared fields and leave the origin. It is
+        // hidden from the field list, so only this row can remove it.
+        return entry.getString(KdbxPasskey.origin) == null
+            ? null
+            : const EntryPasskey._unreadable();
       }
       return EntryPasskey(
         site: passkey.relyingParty,

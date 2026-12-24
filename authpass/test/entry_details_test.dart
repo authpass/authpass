@@ -2029,6 +2029,10 @@ void main() {
       ('incomplete', null),
       ('damaged', PlainValue('damaged key')),
       (
+        'empty',
+        PlainValue('-----BEGIN PRIVATE KEY-----END PRIVATE KEY-----'),
+      ),
+      (
         'undecodable',
         ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
       ),
@@ -2113,6 +2117,72 @@ void main() {
       );
       await save(tester);
       expect(passkeyRow, findsNothing);
+      expect(KdbxPasskey.isPresent(entry), isFalse);
+    });
+
+    testWidgets('an origin left behind by another app can be removed', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {KdbxPasskey.origin: PlainValue('https://login.example.com')},
+      );
+      expect(
+        find.text(AppLocalizationsEn().entryPasskeyUnreadable),
+        findsOneWidget,
+      );
+      await removePasskey(
+        tester,
+        AppLocalizationsEn().entryPasskeyRemoveConfirm,
+      );
+      await save(tester);
+      expect(passkeyRow, findsNothing);
+      expect(entry.getString(KdbxPasskey.origin), isNull);
+    });
+
+    testWidgets('a passkey field added elsewhere blocks a removal', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        extra: passkeyFields()..remove(KdbxPasskey.legacyUsername),
+        bloc: bloc,
+      );
+      await removePasskey(
+        tester,
+        AppLocalizationsEn().entryPasskeyRemoveConfirm,
+      );
+      entry.setString(KdbxPasskey.legacyUsername, PlainValue('from reload'));
+      await tester.pumpAndSettle();
+      expect(passkeyRow, findsNothing);
+      await save(tester);
+      expect(
+        find.text(AppLocalizationsEn().entryFieldConflict),
+        findsOneWidget,
+      );
+      expect(bloc.saves, 0);
+      expect(KdbxPasskey.read(entry)?.username, 'from reload');
+    });
+
+    testWidgets('the passkey row fits a narrow screen with large text', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: passkeyFields(username: 'a.long.account.name@mail.example.com'),
+      );
+      tester.view.physicalSize = const Size(320, 3000);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(passkeyRow).right, lessThanOrEqualTo(320));
+      await removePasskey(
+        tester,
+        AppLocalizationsEn().entryPasskeyRemoveConfirm,
+      );
+      await save(tester);
       expect(KdbxPasskey.isPresent(entry), isFalse);
     });
 
