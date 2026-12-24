@@ -1726,6 +1726,20 @@ class KdbxBloc {
     }
   }
 
+  /// The stored record still names the file a vault was moved away from. Quick
+  /// unlock would open that old copy on the next start, and the user would edit
+  /// the wrong file. Taking out one vault needs the write which just failed, so
+  /// the whole record goes. The next enrollment stores the other open vaults
+  /// again.
+  Future<void> _forgetQuickUnlockAfterMove() async {
+    try {
+      await quickUnlockStorage.updateQuickUnlockFile({});
+      _storedQuickUnlockIds.clear();
+    } on Exception catch (e, stackTrace) {
+      _logger.severe('Unable to remove quick unlock.', e, stackTrace);
+    }
+  }
+
   bool _isOpen(FileSource file) => _openedFiles.value.containsKey(file);
 
   Future<void> continueLoadInBackground(
@@ -2484,7 +2498,14 @@ class KdbxBloc {
           _openedFilesQuickUnlock.add(output);
         }
       } on Exception catch (e, stackTrace) {
-        _quickUnlockNotSaved(e, stackTrace);
+        if (oldSource.uuid != output.uuid) {
+          await _forgetQuickUnlockAfterMove();
+        }
+        _quickUnlockNotSaved(
+          e,
+          stackTrace,
+          onCanceled: () => delegate?.quickUnlockSetupCanceled(),
+        );
       }
     }
     // Everything else keyed by the source has to follow it too, or [close]

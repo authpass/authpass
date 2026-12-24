@@ -206,6 +206,7 @@ class _RecordingQuickUnlockStorage extends Fake implements QuickUnlockStorage {
   Map<FileSource, Credentials>? lastWritten;
   AuthExceptionCode? writeFailure;
   Exception? writeError;
+  Exception? removeError;
   Exception? readError;
   bool cancelRead = false;
 
@@ -229,11 +230,18 @@ class _RecordingQuickUnlockStorage extends Fake implements QuickUnlockStorage {
   Future<void> updateQuickUnlockFile(
     Map<FileSource, Credentials> fileCredentials,
   ) async {
-    if (writeFailure case final code?) {
-      throw AuthException(code, 'write');
-    }
-    if (writeError case final error?) {
-      throw error;
+    // An empty record is deleted, which needs neither a prompt nor the key.
+    if (fileCredentials.isEmpty) {
+      if (removeError case final error?) {
+        throw error;
+      }
+    } else {
+      if (writeFailure case final code?) {
+        throw AuthException(code, 'write');
+      }
+      if (writeError case final error?) {
+        throw error;
+      }
     }
     lastWritten = Map.of(fileCredentials);
   }
@@ -2983,6 +2991,11 @@ void main() {
         final moved = await bloc.saveAs(first, target);
         expect(moved.fileSource, target);
         expect(delegate.failedSetups, 1);
+        // The next start must not open the file the vault moved away from.
+        expect(store.lastWritten, isEmpty);
+        expect(bloc.hasQuickUnlockOpen(), isFalse);
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        expect(await bloc.reopenQuickUnlock(AppLocalizationsEn()), 0);
       });
 
       test('a failed stored unlock leaves the vault closed ($type)', () async {
@@ -2994,9 +3007,38 @@ void main() {
       });
     }
 
+    test('canceling quick unlock during a save as forgets the old file, and '
+        'the next enrollment keeps the other vaults', () async {
+      final delegate = bloc.delegate = _CountingDelegate();
+      final first = await openFirst(true);
+      await enrollAnother();
+      expect(store.lastWritten, hasLength(2));
+      store.writeFailure = AuthExceptionCode.userCanceled;
+      await bloc.saveAs(first, _PlainFileSource(uuid: 'moved'));
+      expect(delegate.canceledSetups, 1);
+      expect(store.lastWritten, isEmpty);
+
+      store.writeFailure = null;
+      final third = _PlainFileSource(uuid: 'third-source')
+        ..written = await _format.create(_credentials, 'third').save();
+      await bloc.openFile(third, _credentials, addToQuickUnlock: true).first;
+      expect(
+        store.lastWritten!.keys.map((source) => source.uuid),
+        unorderedEquals(['other-source', 'third-source']),
+      );
+    });
+
+    test('a save as survives a store which cannot be cleared either', () async {
+      final first = await openFirst(true);
+      final target = _PlainFileSource();
+      store.writeError = PlatformException(code: 'Unexpected Error');
+      store.removeError = PlatformException(code: 'Unexpected Error');
+      expect((await bloc.saveAs(first, target)).fileSource, target);
+    });
+
     test('failing to remove a stored password is still reported', () async {
       await openFirst(true);
-      store.writeError = PlatformException(code: 'Unexpected Error');
+      store.removeError = PlatformException(code: 'Unexpected Error');
       await expectLater(
         bloc.closeAllFiles(clearQuickUnlock: true),
         throwsA(isA<PlatformException>()),
