@@ -14,6 +14,7 @@ import 'package:clock/clock.dart';
 import 'package:file/file.dart';
 import 'package:file/local.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
+import 'package:kdbx/kdbx.dart' show ByteUtils;
 import 'package:logging/logging.dart';
 import 'package:macos_secure_bookmarks/macos_secure_bookmarks.dart';
 import 'package:meta/meta.dart';
@@ -211,11 +212,56 @@ class FileSourceLocal extends FileSource {
   String get displayNameFromPath =>
       filePickerInfo?.fileName ?? path.basenameWithoutExtension(displayPath);
 
+  /// Shared with the copy under another name, as it is the same file.
+  var _lastWrite = _LastWrite();
+
+  @override
+  Future<bool> wasReplaced(FileContent accepted) => _accessFile(
+    (f) async =>
+        f.existsSync() &&
+        !ByteUtils.eq(await f.readAsBytes(), accepted.content),
+  );
+
+  /// Not every file can be replaced as a whole. If the disk is full, a write
+  /// in place leaves a part of the new file, which can end in the old one.
+  @override
+  bool isLeftover(Uint8List current, Uint8List previous) {
+    final failed = _lastWrite.failed;
+    if (failed == null ||
+        ByteUtils.eq(current, failed) ||
+        ByteUtils.eq(current, previous)) {
+      return false;
+    }
+    bool matches(Uint8List bytes, int index) =>
+        index < bytes.length && bytes[index] == current[index];
+    var written = 0;
+    while (written < current.length && matches(failed, written)) {
+      written++;
+    }
+    if (written == current.length) {
+      return true;
+    }
+    if (current.length != previous.length) {
+      return false;
+    }
+    while (written < current.length && matches(previous, written)) {
+      written++;
+    }
+    return written == current.length;
+  }
+
   @override
   Future<Map<String, dynamic>?> write(
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
+    _lastWrite.failed = bytes;
+    await _write(bytes);
+    _lastWrite.failed = null;
+    return null;
+  }
+
+  Future<void> _write(Uint8List bytes) async {
     if (filePickerIdentifier != null) {
       _logger.finer('Writing into file with file picker.');
       final identifier = filePickerInfo?.identifier ?? filePickerIdentifier;
@@ -245,7 +291,6 @@ class FileSourceLocal extends FileSource {
         await writeFileSafely(f, bytes);
       });
     }
-    return null;
   }
 
   /// Fails if the storage dropped a new file because it was written again.
@@ -312,7 +357,7 @@ class FileSourceLocal extends FileSource {
     macOsSecureBookmark: macOsSecureBookmark,
     filePickerIdentifier: filePickerIdentifier,
     createdAt: _createdAt,
-  );
+  ).._lastWrite = _lastWrite;
 
   @NonNls
   @override
@@ -321,4 +366,9 @@ class FileSourceLocal extends FileSource {
     'filePickerIdentifier': filePickerIdentifier,
     'local': macOsSecureBookmark != null ? 'macOsSecureBookmark' : 'internal',
   };
+}
+
+class _LastWrite {
+  /// What the last write should have stored, if it failed.
+  Uint8List? failed;
 }

@@ -3284,6 +3284,12 @@ abstract class AppLocalizations {
   /// **'Unable to save file: {errorMessage}'**
   String errorWhileSavingBody(Object errorMessage);
 
+  /// Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"{saveAs}\".'**
+  String errorWhileSavingUnreadable(String fileName, String saveAs);
+
   /// keepass files loaded through a URL can't be saved.
   ///
   /// In en, this message translates to:
@@ -4117,6 +4123,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Successfully saved master password.'**
   String get changeMasterPasswordSuccess;
+
+  /// Shown if changing the master password first failed with an error, but the stored file turns out to have the new password. It can be a local file or one in a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'The earlier change of the master password for {fileName} was saved after all. Use the new password from now on.'**
+  String changeMasterPasswordConfirmed(String fileName);
 
   /// app bar title for change password screen.
   ///
