@@ -1,0 +1,24 @@
+// Shared by Runner and the AuthPassAutofill extension.
+//
+// Development builds have an id and an app group of their own, so testing
+// cannot reach the vaults and keys of an installed AuthPass.
+
+AUTHPASS_APP_ID = design.codeux.authpass
+AUTHPASS_APP_ID[config=Debug] = design.codeux.authpass.debug
+AUTHPASS_APP_ID[config=Profile] = design.codeux.authpass.debug
+
+AUTHPASS_APP_GROUP = group.$(AUTHPASS_APP_ID)
+
+// macOS shows this name in System Settings, next to an installed AuthPass.
+AUTHPASS_DISPLAY_NAME = AuthPass
+AUTHPASS_DISPLAY_NAME[config=Debug] = AuthPass Debug
+AUTHPASS_DISPLAY_NAME[config=Profile] = AuthPass Debug
+
+// Whether the app contains the AutoFill extension: YES or NO.
+//
+// macOS offers an extension to the user as soon as the app contains one, so a
+// release must not have it before it can fill. _tools/build-macos.sh turns it
+// on for a release when asked to.
+AUTHPASS_MAC_AUTOFILL = NO
+AUTHPASS_MAC_AUTOFILL[config=Debug] = YES
+AUTHPASS_MAC_AUTOFILL[config=Profile] = YES

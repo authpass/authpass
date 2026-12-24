@@ -20,4 +20,8 @@ plutil -replace signingCertificate -string "$identity" -o "$stage/options.plist"
   "$tools/../macos/ExportOptionsDeveloperId.plist"
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$output" \
   -exportOptionsPlist "$stage/options.plist"
-python3 "$tools/chrome_fill/check_release.py" "$output/AuthPass.app" --developer-id
+check=(--developer-id)
+if [[ -d "$archive/Products/Applications/AuthPass.app/Contents/PlugIns/AuthPassAutofill.appex" ]]; then
+  check+=(--autofill)
+fi
+python3 "$tools/chrome_fill/check_release.py" "$output/AuthPass.app" "${check[@]}"

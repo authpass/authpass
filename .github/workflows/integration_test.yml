@@ -61,6 +61,8 @@ jobs:
         xcrun swiftc -parse-as-library authpass/ios/Runner/AutofillOutcomes.swift \
           authpass/test/autofill/AutofillOutcomesTests.swift -o "$RUNNER_TEMP/autofill-outcomes-test"
         "$RUNNER_TEMP/autofill-outcomes-test" "$RUNNER_TEMP"
+    - name: Test macOS AutoFill unlocking
+      run: authpass/_tools/test-macos-autofill.sh
     - name: Checkout submodules
       shell: bash
       run: |
