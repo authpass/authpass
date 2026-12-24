@@ -1,9 +1,8 @@
-# Privacy in AuthPass – KeePass Autofill (BETA)
+# Privacy in the AuthPass extension for Chrome
 
 This Chrome extension fills logins from the AuthPass desktop app for Mac
 and Windows. AuthPass offers logins only from databases you open there
-and approve for this Chrome profile. This is a beta, so start with a test
-database.
+and approve for this Chrome profile.
 
 ## What stays on your device
 

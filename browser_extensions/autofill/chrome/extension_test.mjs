@@ -139,15 +139,13 @@ test('release verifies the ZIP and only submits a confirmed upload of this versi
   assert.equal(calls.length, before);
 });
 
-test('store archive is reproducible and contains only the beta client', async t => {
+test('store archive is reproducible and contains only the client', async t => {
   const root = await mkdtemp(join(process.argv[2], 'store-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const manifest = readManifest();
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert(manifest.description.length <= 132 && manifest.name.length <= 75);
-  // Google asks for both of these on a beta listing.
-  assert.match(manifest.name, /\(BETA\)$/);
-  assert.match(manifest.description, /^THIS EXTENSION IS FOR BETA TESTING\./);
+  assert.equal(manifest.name, 'AuthPass Password Manager');
   // Only the local test kit may reach its sample page.
   assert.equal(manifest.host_permissions, undefined);
   assert.equal(manifest.content_scripts, undefined);

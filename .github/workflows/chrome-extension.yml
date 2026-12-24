@@ -70,7 +70,7 @@ jobs:
         run: |
           cat > notes.md <<NOTES
           The AuthPass extension for Google Chrome, for people who install it by hand.
-          It needs the AuthPass 1.10.0 beta for Windows or Mac.
+          It needs AuthPass 1.10.0 or later for Windows or Mac.
 
           [How to install, update and replace it](https://authpass.app/docs/chrome-extension-manual/)
 
