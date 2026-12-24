@@ -20,6 +20,7 @@ h1, h2 { margin: 10px 0; line-height: 1.15; letter-spacing: -.04em }
 h1 { font-size: clamp(30px, 3.2vw, 40px) }
 h2 { font-size: 24px; margin-top: 0 }
 p { color: #515875; margin: 0 }
+#pin { font-size: 15px; color: #616684 }
 output:not(:empty) { display: block; font: bold 28px/1.7 ui-monospace, monospace; letter-spacing: .14em; overflow-wrap: anywhere }
 .actions { flex-wrap: wrap; gap: 10px; margin-top: 26px }
 button, a {

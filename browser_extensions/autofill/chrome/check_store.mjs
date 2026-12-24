@@ -35,7 +35,7 @@ try {
       for (let i = 0; i < 80 && !ready; i++) {
         const { result } = await page('Runtime.evaluate', {
           expression: `document.readyState === 'complete' && typeof retry !== 'undefined' &&
-            !retry.disabled && button.hidden && link.hidden && title.textContent === 'AuthPass unavailable' &&
+            !retry.disabled && button.hidden && link.hidden && !get.hidden && title.textContent === 'Can’t reach AuthPass' &&
             !chrome.runtime.getManifest().key && document.documentElement.scrollWidth <= innerWidth &&
             [...document.images].every(img => img.naturalWidth > 0)`,
         });
