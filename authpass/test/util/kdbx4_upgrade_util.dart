@@ -20,8 +20,18 @@ import 'test_util.dart';
 
 /// A storage which knows revisions, like most cloud storages.
 class UpgradeFileSource extends FileSource {
-  UpgradeFileSource(this.stored)
-    : super(databaseName: 'Synthetic', uuid: 'upgrade-source');
+  UpgradeFileSource(this.stored, {Uint8List? cached})
+    : super(
+        databaseName: 'Synthetic',
+        uuid: 'upgrade-source',
+        initialCachedContent: cached == null
+            ? null
+            : FileContent(
+                cached,
+                <String, dynamic>{'revision': 0},
+                FileContentSource.cache,
+              ),
+      );
 
   Uint8List stored;
   int revision = 1;
@@ -29,6 +39,15 @@ class UpgradeFileSource extends FileSource {
   bool failWrite = false;
   bool readOnly = false;
   bool conflictOnWrite = false;
+
+  /// Storage has the file, but reports an error.
+  bool loseResponse = false;
+
+  /// False for a storage which overwrites whatever is there.
+  bool knowsRevisions = true;
+
+  /// Holds back a download until it completes.
+  Completer<void>? loadGate;
   final written = <Uint8List>[];
 
   /// Called while the file is written, before storage acknowledges it.
@@ -39,12 +58,18 @@ class UpgradeFileSource extends FileSource {
     revision++;
   }
 
+  Map<String, dynamic>? get _metadata =>
+      knowsRevisions ? <String, dynamic>{'revision': revision} : null;
+
   @override
   Stream<FileContent> load() async* {
     if (offline) {
       throw StateError('offline');
     }
-    yield FileContent(stored, <String, dynamic>{'revision': revision});
+    // A slow response still has what was stored when it was requested.
+    final content = FileContent(stored, _metadata);
+    await loadGate?.future;
+    yield content;
   }
 
   @override
@@ -55,13 +80,17 @@ class UpgradeFileSource extends FileSource {
     if (failWrite) {
       throw StateError('offline');
     }
-    if (conflictOnWrite || previousMetadata?['revision'] != revision) {
+    if (conflictOnWrite ||
+        knowsRevisions && previousMetadata?['revision'] != revision) {
       throw StorageConflictException('synthetic');
     }
     await duringWrite?.call();
     written.add(bytes);
     changeElsewhere(bytes);
-    return <String, dynamic>{'revision': revision};
+    if (loseResponse) {
+      throw StateError('connection lost');
+    }
+    return _metadata;
   }
 
   @override
@@ -166,6 +195,16 @@ class UpgradeHarness {
     Uint8List bytes, {
     KdbxFormat? format,
   }) async {
+    final harness = await create(UpgradeFileSource(bytes), format: format);
+    await harness.bloc.openFile(harness.source, kdbx3FixtureCredentials()).last;
+    return harness;
+  }
+
+  /// Does not open the file yet.
+  static Future<UpgradeHarness> create(
+    UpgradeFileSource source, {
+    KdbxFormat? format,
+  }) async {
     final mirror = RecordingMirror();
     final bloc = KdbxBloc(
       env: await TestUtil.createEnv(),
@@ -176,8 +215,6 @@ class UpgradeHarness {
       quickUnlockStorage: UntouchedQuickUnlock(),
       autofillMirror: mirror,
     );
-    final source = UpgradeFileSource(bytes);
-    await bloc.openFile(source, kdbx3FixtureCredentials()).last;
     return UpgradeHarness._(source, bloc, mirror);
   }
 
