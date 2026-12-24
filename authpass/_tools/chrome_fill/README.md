@@ -4,13 +4,15 @@
 
 The Windows installer and portable ZIP and both Mac exports include the
 native host. The extension has its own version and distribution. The
-[reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#desktop-release-test)
+[reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#test-instructions-tab)
 covers a regular install. Use only synthetic logins during testing.
 
 Open **Preferences → Chrome autofill** or use **Ctrl+Shift+Y** on Windows
 or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
 or share databases. **Register helper** enables discovery for the current
-OS user. Pairing requires device authentication and explicit database
+OS user. **Pair Chrome** registers it first if needed. Opening the settings
+only reads the registration. If it belongs to another copy, AuthPass asks
+before replacing it. Pairing requires device authentication and explicit database
 selection. Access starts locked after an app restart. Disconnect before
 removing registration or switching installations.
 
@@ -33,7 +35,8 @@ removing registration or switching installations.
   verification of registry access from outside the package. Linux has no host.
 - On Apple Silicon with macOS 15 or later, select or create
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`
-  when prompted. The [archive build](../build-macos.sh) stages a signed
+  when prompted. AuthPass remembers that folder as a security-scoped bookmark
+  and does not ask again. The [archive build](../build-macos.sh) stages a signed
   helper for App Group `64ZPC769JY.authpass.chrome` before Xcode seals
   the app. Build on Apple Silicon with macOS 15+, Node 22+ and the release
   signing keychain. [Checks](check_release.py) verify the archive, the
@@ -62,7 +65,7 @@ Expect all three signing identifiers to pass. The tool applies the live
 bridge’s identity rule to files on disk. It also accepts Developer ID.
 Record the installation channel and build separately. Then launch the
 downloaded build in a clean macOS test account with Chrome Stable, register
-the helper and follow the [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#desktop-release-test)
+the helper and follow the [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#test-instructions-tab)
 with a synthetic database. Verify discovery, matching pairing codes, scoped
 fill and lock after restart. This exercises the sandbox and the live peer
 checks that the offline tool cannot test.
@@ -102,14 +105,15 @@ anything, start AuthPass or enable remote debugging.
 
 1. In that Chrome window open `chrome://extensions`, enable **Developer
    mode** and choose **Load unpacked**. Select `$out/demo/extension`.
-   Look for **AuthPass – KeePass Autofill (Beta)** with ID
+   Look for **AuthPass – KeePass Autofill (BETA)** with ID
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
    `sample-work`. Choose **Preferences → Chrome autofill → Register helper**.
    Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
-   Repeat this step if the app moves. No folder bookmark is retained.
+   Repeat this step if the app moves. The kit remembers the folder until you
+   remove the registration, so you can then choose the other profile.
    In AuthPass, use **⇧⌘Y** to switch between the vault and Chrome preview.
    **F6** focuses the switch. Press Enter or Space to activate it.
 3. Open **Extension options**. Choose **Check connection** after
@@ -121,8 +125,9 @@ anything, start AuthPass or enable remote debugging.
    **Compare codes** within 90 seconds. Cancel if the codes differ.
 2. Select **Personal**, **Work** or both in AuthPass. Neither is preselected.
    Choose when to authenticate. Click **Codes match · Pair** and confirm with
-   Touch ID or Apple Watch. Then click **Open sample sign-in** in Chrome.
-   Without either method, pairing is disabled. If you have an older
+   Touch ID or Apple Watch. A Mac with neither asks for the login password.
+   Then click **Open test page** in Chrome, which opens the sample page in
+   the kit. If you have an older
    sample-only pairing, reset it in the app and pair again.
 3. Press **⇧⌘Y** (Shift-Command-Y) on the sample page to open the AuthPass
    chooser. Or focus an empty username or password field. Click **AuthPass** at its
@@ -178,15 +183,17 @@ registration by itself does not revoke a pairing.
 ### Platform scope
 
 The Manifest V3 package uses Chrome's [native messaging API](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
-Both platforms default to the sample origin. The extension's **Add site**
+The Store package has no site access when installed. Only the kit's unpacked
+extension may use the local sample site. The extension's **Add site**
 control requests optional access for one HTTPS hostname at a time. Chrome's
 grant covers all ports. The client limits the extra field button to port
 443 on that exact hostname. Reload the page after granting access. Removing
 access cancels any in-flight field request. The toolbar action
 uses [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)
-and `scripting` to check the current document. AuthPass rejects these
-requests unless the user opts in after pairing and unlocking. Quitting or
-disconnecting clears the opt-in. The automated test exercises this branch
+and `scripting` to check the current document. AuthPass allows
+these requests by default once paired and unlocked. The user can turn off
+**Allow other HTTPS sites**. The choice survives a restart. Disconnecting
+restores the default. The automated test exercises this branch
 on the local site at port 8444. Linux has no native host yet.
 The Store item is an unpublished draft.
 
@@ -333,8 +340,12 @@ The [interactive Runner](Presence.swift) uses a fresh LocalAuthentication
 context for pairing, for reducing how often it asks, and when a fill requires
 a check. It uses Touch ID alone or Apple's
 [biometrics or companion policy](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthenticationwithbiometricsorcompanion)
-when the paired companion type is Apple Watch. It never requests the Mac
-login password. A failed or cancelled prompt denies the operation.
+when the paired companion type is Apple Watch. Only a Mac with neither uses
+[device owner authentication](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication),
+which asks for the login password. Where Touch ID or a Watch is set up, the
+password is never offered, even after a lockout. Any program that knows the
+login password can pass this check, so it protects less than Touch ID.
+A failed or cancelled prompt denies the operation.
 
 The choice applies to this pairing. You can change it in the connected
 AuthPass window. Tightening takes effect immediately.

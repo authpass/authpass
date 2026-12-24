@@ -27,6 +27,9 @@ node browser_extensions/autofill/chrome/package.mjs "$out/release"
 node browser_extensions/autofill/chrome/check_store.mjs "$chrome" "$out"
 ```
 
+The upload requests no website access at install time. The test kits add
+the local sample site to their own copy of the manifest.
+
 The last check needs the Chrome executable in `chrome`. It verifies the
 interactive build's ID in Chrome and loads the extracted upload ZIP in
 a temporary profile with no native registration. It checks the missing-app
