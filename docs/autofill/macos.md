@@ -469,7 +469,22 @@ Not tested by hand: sleep, changed fingerprints, Macs without Touch ID, macOS 14
   `ProvidesPasskeys` stands for both signing in and creating, so macOS may offer
   AuthPass for new passkeys too.
 
-Still needed before a release: a security review.
+**Tested by hand** on 2026-12-24 with a development build, macOS 27.0.1, Safari
+and a local test page:
+
+- Safari listed both passkeys of the vault. After Touch ID the page confirmed the
+  signature, user, challenge, site and user verification.
+- When the page allowed only one passkey, Safari offered only that one.
+- With the vault opened before AuthPass was turned on in System Settings, Safari
+  found no passkey until the user returned to AuthPass. The app only looks at the
+  setting then. The extension's message says to open AuthPass.
+
+Still needed before a release:
+
+- A security review.
+- The same test with AuthPass closed, in other apps and with a signed release.
+- The icon. System Settings and Safari showed an empty one for the development
+  build, although the app and the extension both contain it.
 
 ## First prototype
 
