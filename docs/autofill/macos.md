@@ -393,6 +393,10 @@ Phase 4 needs the shared passkey core from [passkeys.md](passkeys.md). Phases 2,
 - **Unlock code:** `macos/AuthPassAutofill/AutofillUnlock.swift`, without Touch
   ID, keychain or Flutter. `_tools/test-macos-autofill.sh` tests it, with one test
   or more for each [requirement](#requirements-for-the-unlock-code-for-phase-2).
+- **Texts:** `macAutofillWindow…` in `lib/l10n/app_en.arb`, translated on Crowdin
+  like all others. `_tools/mac_autofill_texts.py` puts them into the extension in
+  every build. A text without a translation, or whose translation lost a
+  placeholder, is shown in English.
 - **Files the app writes to the app group:** `autofill_manifest.json` and the
   vault copies as on iOS, `autofill_lock` (changed by every lock) and
   `autofill_settings.json` (the short time).
@@ -409,8 +413,6 @@ What remains, on purpose or for later:
 - Another program that can write to the app group folder could choose a longer
   time, up to 5 minutes, before the user touches the sensor. It cannot fill
   without Touch ID or change what is filled.
-- **Before the switch is turned on:** the texts of the extension are English only,
-  including the warning before filling an entry of another site.
 - A database opened in the first moment after AuthPass started, before macOS told
   us whether AutoFill is on, gets its copy with the next save or the next time it
   is opened.

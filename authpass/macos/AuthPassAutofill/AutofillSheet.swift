@@ -30,18 +30,19 @@ struct AutofillSheet: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         AppIcon(image: appIcon, size: 28)
-        Text(model.requester.name.map { "Passwords for \($0)" } ?? "Passwords")
+        Text(model.requester.name.map { autofillText("PasswordsFor", ["site": $0]) }
+          ?? autofillText("Passwords"))
           .font(.headline)
           .lineLimit(1)
           .truncationMode(.head)
       }
-      TextField("Search all entries", text: $model.searchText)
+      TextField(autofillText("Search"), text: $model.searchText)
         .textFieldStyle(.roundedBorder)
         .onChange(of: model.searchText) {
           Task { await model.search() }
         }
       if model.rows.isEmpty {
-        Text(model.searchText.isEmpty ? "No matching entries. You can search for another one." : "Nothing found.")
+        Text(model.searchText.isEmpty ? autofillText("NoMatch") : autofillText("NothingFound"))
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
@@ -54,7 +55,7 @@ struct AutofillSheet: View {
         }
       }
       if !model.unavailable.isEmpty {
-        Text("Open in AuthPass to use again: \(model.unavailable.formatted())")
+        Text(autofillText("Unavailable", ["databases": model.unavailable.formatted()]))
           .font(.caption)
           .foregroundStyle(.secondary)
       }
@@ -62,31 +63,31 @@ struct AutofillSheet: View {
     .padding([.horizontal, .top], 16)
     .padding(.bottom, 8)
     .alert(
-      "Fill somewhere else?",
+      autofillText("OtherSiteTitle"),
       isPresented: Binding(
         get: { model.unconfirmed != nil }, set: { if !$0 { model.unconfirmed = nil } }),
       presenting: model.unconfirmed
     ) { row in
       // Destructive, so that Return does not choose it.
-      Button("Fill Anyway", role: .destructive) {
+      Button(autofillText("FillAnyway"), role: .destructive) {
         Task { await model.confirm(row) }
       }
-      Button("Cancel", role: .cancel) {}
+      Button(autofillText("Cancel"), role: .cancel) {}
     } message: { row in
-      Text("“\(row.label)” is not saved for \(model.requester.name ?? "this app"). Only continue if you trust it with this password.")
+      Text(autofillText("OtherSite", ["entry": row.label, "site": model.requester.name ?? ""]))
     }
   }
 
   private var buttons: some View {
     HStack {
       Spacer()
-      Button("Cancel", role: .cancel) { model.cancel() }
+      Button(autofillText("Cancel"), role: .cancel) { model.cancel() }
         .keyboardShortcut(.cancelAction)
       switch model.content {
       case .working:
         EmptyView()
       case .entries:
-        Button("Fill") { fill(selection) }
+        Button(autofillText("Fill")) { fill(selection) }
           .keyboardShortcut(.defaultAction)
           .buttonStyle(.borderedProminent)
           .tint(.authPass)
@@ -94,17 +95,17 @@ struct AutofillSheet: View {
       case .problem(let problem):
         switch problem.action {
         case .unlock:
-          Button("Unlock") { Task { await model.start() } }
+          Button(autofillText("Unlock")) { Task { await model.start() } }
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)
             .tint(.authPass)
         case .showEntries:
-          Button("Show Entries") { Task { await model.showEntries() } }
+          Button(autofillText("ShowEntries")) { Task { await model.showEntries() } }
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)
             .tint(.authPass)
         case .openAuthPass:
-          Button("Open AuthPass") {
+          Button(autofillText("OpenAuthPass")) {
             openAuthPass()
             model.cancel()
           }
@@ -136,9 +137,9 @@ private struct EntryView: View {
         .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.authPassIcon))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        Text(row.label.isEmpty ? "Untitled" : row.label)
+        Text(row.label.isEmpty ? autofillText("Untitled") : row.label)
         // Two databases can hold entries that look the same otherwise.
-        Text("\(row.username.isEmpty ? "No user name" : row.username) — \(row.database)")
+        Text("\(row.username.isEmpty ? autofillText("NoUserName") : row.username) — \(row.database)")
           .font(.caption)
           .foregroundStyle(.secondary)
       }

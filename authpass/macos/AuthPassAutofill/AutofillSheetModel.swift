@@ -174,47 +174,35 @@ extension AutofillProblem {
 
   var title: String {
     switch self {
-    case .cancelled, .expired: return "AuthPass is locked"
-    case .noDatabases: return "Open AuthPass to use AutoFill"
-    case .outdatedKeys: return "Open your database in AuthPass"
-    case .changed: return "Your databases have changed"
-    case .touchIDMissing: return "AutoFill needs Touch ID"
-    case .touchIDNotSetUp: return "Touch ID is not set up"
-    case .touchIDLockedOut: return "Touch ID is locked"
-    case .touchIDDisconnected: return "Touch ID is not connected"
-    case .touchIDNotRecognized: return "Touch ID did not recognize you"
-    case .entryNotForSite: return "This entry does not match"
-    case .entryWithoutPassword: return "This entry has no password"
-    case .failed: return "AuthPass could not fill"
+    case .cancelled, .expired: return autofillText("LockedTitle")
+    case .noDatabases: return autofillText("NoDatabasesTitle")
+    case .outdatedKeys: return autofillText("OutdatedKeysTitle")
+    case .changed: return autofillText("ChangedTitle")
+    case .touchIDMissing: return autofillText("TouchIdMissingTitle")
+    case .touchIDNotSetUp: return autofillText("TouchIdNotSetUpTitle")
+    case .touchIDLockedOut: return autofillText("TouchIdLockedTitle")
+    case .touchIDDisconnected: return autofillText("TouchIdDisconnectedTitle")
+    case .touchIDNotRecognized: return autofillText("TouchIdNotRecognizedTitle")
+    case .entryNotForSite: return autofillText("EntryNotForSiteTitle")
+    case .entryWithoutPassword: return autofillText("EntryWithoutPasswordTitle")
+    case .failed: return autofillText("FailedTitle")
     }
   }
 
   var message: String {
     switch self {
-    case .cancelled, .expired:
-      return "Use Touch ID to fill from your databases."
-    case .noDatabases:
-      return "No database is available. Open one in AuthPass, and check that AutoFill is on for it."
-    case .outdatedKeys:
-      return "It has to be opened there once before AutoFill can use it again."
-    case .changed:
-      return "AuthPass was locked, or a database was saved or closed. Unlock to continue."
-    case .touchIDMissing:
-      return "This Mac has no Touch ID, or it cannot be used right now. You can copy the password from AuthPass."
-    case .touchIDNotSetUp:
-      return "Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again."
-    case .touchIDLockedOut:
-      return "Lock your Mac and unlock it with your password. Then try again."
-    case .touchIDDisconnected:
-      return "Connect your keyboard with Touch ID, or open your Mac, and try again."
-    case .touchIDNotRecognized:
-      return "Try again."
-    case .entryNotForSite:
-      return "It was removed, or its website changed. Choose another entry from the list."
-    case .entryWithoutPassword:
-      return "Add one in AuthPass, or choose another entry."
-    case .failed:
-      return "Something went wrong. Try again, or copy the password from AuthPass."
+    case .cancelled, .expired: return autofillText("Locked")
+    case .noDatabases: return autofillText("NoDatabases")
+    case .outdatedKeys: return autofillText("OutdatedKeys")
+    case .changed: return autofillText("Changed")
+    case .touchIDMissing: return autofillText("TouchIdMissing")
+    case .touchIDNotSetUp: return autofillText("TouchIdNotSetUp")
+    case .touchIDLockedOut: return autofillText("TouchIdLocked")
+    case .touchIDDisconnected: return autofillText("TouchIdDisconnected")
+    case .touchIDNotRecognized: return autofillText("TouchIdNotRecognized")
+    case .entryNotForSite: return autofillText("EntryNotForSite")
+    case .entryWithoutPassword: return autofillText("EntryWithoutPassword")
+    case .failed: return autofillText("Failed")
     }
   }
 

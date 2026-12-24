@@ -77,6 +77,12 @@ SHARED_SOURCES.each do |name|
 end
 %W[Info.plist #{TARGET_NAME}.entitlements embed_dart.sh].each { |name| group.new_reference(name) }
 
+# macOS shows the icon of the extension, not of the app, next to a suggestion.
+assets = app.resources_build_phase.files_references.find { |f| f.display_name == 'Assets.xcassets' }
+raise 'Assets.xcassets not found' unless assets
+
+target.add_resources([assets])
+
 # Puts FlutterMacOS.framework where the extension is linked with it. Without
 # this, a clean build only works if the app happens to get there first.
 assemble = project.targets.find { |t| t.name == 'Flutter Assemble' }
@@ -90,6 +96,12 @@ dart.shell_script = "bash \"$PROJECT_DIR/#{TARGET_NAME}/embed_dart.sh\"\n"
 # Flutter decides itself what has to be built again.
 dart.always_out_of_date = '1'
 
+translations = target.new_shell_script_build_phase('Add translations')
+translations.shell_path = '/bin/bash'
+translations.shell_script = 'python3 "$PROJECT_DIR/../_tools/mac_autofill_texts.py" ' \
+                            "\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n"
+translations.always_out_of_date = '1'
+
 # --- build settings --------------------------------------------------------------
 
 # FLUTTER_ROOT, and the version and build number of the app.
@@ -101,6 +113,7 @@ target.build_configurations.each do |config|
   release = config.name == 'Release'
   config.build_settings = {
     'APPLICATION_EXTENSION_API_ONLY' => 'YES',
+    'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon',
     'CLANG_ENABLE_MODULES' => 'YES',
     'CODE_SIGN_ENTITLEMENTS' => "#{TARGET_NAME}/#{TARGET_NAME}.entitlements",
     # As for Runner: a release signs with stored profiles, see docs/apple-signing.md.

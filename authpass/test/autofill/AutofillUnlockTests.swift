@@ -372,6 +372,14 @@ let tests: [(String, () async throws -> Void)] = [
     await first.value
     precondition(sheet.content == .entries && sheet.rows.count == 2)
   }),
+  ("texts are found, and a name cannot pose as a placeholder", {
+    precondition(autofillText("Fill") == "Fill")
+    let warning = autofillText("OtherSite", ["entry": "{site}", "site": "a.com"])
+    precondition(warning.contains("“{site}”") && warning.contains("a.com"))
+    for problem in AutofillProblem.allCases {
+      precondition(!(problem.title + problem.message).contains("macAutofillWindow"))
+    }
+  }),
   ("every error is shown, closes what was opened and can be closed", {
     for problem in AutofillProblem.allCases {
       let world = World()

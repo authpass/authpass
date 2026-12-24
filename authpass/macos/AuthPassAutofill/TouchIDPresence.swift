@@ -34,7 +34,7 @@ final class TouchIDPresence: PresenceCheck {
     do {
       try await context.evaluatePolicy(
         .deviceOwnerAuthenticationWithBiometrics,
-        localizedReason: "fill a password")
+        localizedReason: autofillText("TouchIdReason"))
     } catch {
       throw Self.problem(for: error)
     }

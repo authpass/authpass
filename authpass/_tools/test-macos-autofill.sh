@@ -25,7 +25,16 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+python3 _tools/mac_autofill_texts_test.py
+python3 _tools/mac_autofill_texts.py "$work"
+if ! diff <(grep -ohE 'autofillText\("\w+"' macos/AuthPassAutofill/*.swift | cut -d'"' -f2 | sort -u) \
+  <(grep -oE '"macAutofillWindow\w+"' lib/l10n/app_en.arb | sed 's/"macAutofillWindow//; s/"//' | sort -u); then
+  echo "The extension (<) and app_en.arb (>) have different texts." >&2
+  exit 1
+fi
+
 xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" \
-  macos/AuthPassAutofill/{AutofillUnlock,AutofillFiles,AutofillSheetModel,Requester,TouchIDPresence}.swift \
+  macos/AuthPassAutofill/{AutofillUnlock,AutofillFiles,AutofillSheetModel,AutofillText,Requester,TouchIDPresence}.swift \
   test/autofill/AutofillUnlockTests.swift -o "$work/test"
 "$work/test" "$work"
