@@ -227,6 +227,124 @@ void main() {
     expect(proves(Credentials(ProtectedValue.fromString(''))), isFalse);
   });
 
+  group('creating', () {
+    String creation({
+      String rpId = site,
+      String userId = 'AQID',
+      String username = 'anna',
+      List<Passkey> excluded = const [],
+      int algorithm = -7,
+    }) => jsonEncode({
+      'rp': {'id': rpId, 'name': 'Example'},
+      'user': {'id': userId, 'name': username, 'displayName': 'Anna'},
+      'challenge': 'AQID',
+      'pubKeyCredParams': [
+        {'type': 'public-key', 'alg': algorithm},
+      ],
+      'excludeCredentials': [
+        for (final passkey in excluded) ...[
+          {
+            'type': 'public-key',
+            'id': base64Url.encode(passkey.credentialId).replaceAll('=', ''),
+          },
+        ],
+      ],
+    });
+
+    late bool saves;
+
+    setUp(() {
+      saves = true;
+      when(bloc.canAddSavedEntry(any)).thenReturn(true);
+      when(bloc.fileForKdbxFile(any)).thenAnswer((_) => files.values.single);
+      when(bloc.addSavedEntry(any, any)).thenAnswer((call) async {
+        if (saves) {
+          final root = file.body.rootGroup;
+          final entry = KdbxEntry.create(file, root);
+          (call.positionalArguments[1] as void Function(KdbxEntry))(entry);
+          root.addEntry(entry);
+        }
+        return saves;
+      });
+    });
+
+    Future<Map<String, String>> run(String json, {String? origin}) =>
+        passkeys.create(
+          json,
+          site: site,
+          vault: files.values.single.openedFile.uuid,
+          createdAt: origin ?? 'https://login.example.com',
+          origin: origin,
+        );
+
+    test('lists only vaults that can take a passkey', () {
+      expect(passkeys.vaults().single, {
+        'id': files.values.single.openedFile.uuid,
+        'name': files.values.single.fileSource.displayName,
+        'verified': isA<bool>(),
+      });
+      when(bloc.canAddSavedEntry(any)).thenReturn(false);
+      expect(passkeys.vaults(), isEmpty);
+      when(bloc.canAddSavedEntry(any)).thenReturn(true);
+      open(enabled: false);
+      expect(passkeys.vaults(), isEmpty);
+    });
+
+    test('stores a passkey that can sign in at once', () async {
+      final result = await run(creation(username: 'an\u202ena'));
+      final response = jsonDecode(result['response']!) as Map<String, Object?>;
+      final entry = file.body.rootGroup.getAllEntries().single;
+      String? text(KdbxKey key) => entry.getString(key)?.getText();
+      expect(text(KdbxKeyCommon.TITLE), site);
+      expect(text(KdbxKeyCommon.USER_NAME), 'anna');
+      expect(text(KdbxKeyCommon.URL), 'https://$site');
+      expect(text(KdbxPasskey.origin), 'https://login.example.com');
+      expect(text(KdbxPasskey.credentialId), response['id']);
+      final row = passkeys.matches(request()).single;
+      expect(row['username'], 'anna');
+      expect(
+        await passkeys.sign(
+          request(),
+          row['id']! as String,
+          site: site,
+          clientDataHash: Uint8List(32),
+        ),
+        isNotNull,
+      );
+    });
+
+    test('keeps one passkey per account', () async {
+      final existing = create();
+      add(existing);
+      expect(await run(creation(excluded: [existing])), {
+        'error': 'registered',
+      });
+      expect(await run(creation()), {'error': 'exists'});
+      verifyNever(bloc.addSavedEntry(any, any));
+      expect(
+        await run(creation(userId: 'AQIE')),
+        contains('response'),
+      );
+    });
+
+    test('answers only after the vault was saved', () async {
+      saves = false;
+      expect(await run(creation()), {'error': 'failed'});
+      saves = true;
+      open(enabled: false);
+      expect(await run(creation()), {'error': 'failed'});
+    });
+
+    test('refuses another site than the verified one', () async {
+      expect(await run(creation(rpId: 'example.org')), {'error': 'failed'});
+      await expectLater(
+        run(creation(algorithm: -257)),
+        throwsA(isA<PasskeyNotSupportedException>()),
+      );
+      verifyNever(bloc.addSavedEntry(any, any));
+    });
+  });
+
   group('channel', () {
     const channel = MethodChannel('app.authpass/popup/v1');
 
@@ -268,6 +386,15 @@ void main() {
         isNull,
       );
       expect(await invoke('passkeyMatches', {'request': 'broken'}), isNull);
+      expect(
+        await invoke('passkeyCreate', {
+          'request': 'broken',
+          'site': site,
+          'vault': 'a',
+          'createdAt': 'https://example.com',
+        }),
+        isNull,
+      );
       expect(await invoke('passkeyMatches', null), isNull);
     });
 
@@ -299,6 +426,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining(site), findsOneWidget);
       expect(find.byType(MainAppScaffold), findsNothing);
+      // Creating one needs another explanation.
+      messenger.setMockMethodCallHandler(unlock, (call) async => '');
+      changes.add(files);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('read-only'), findsOneWidget);
       // A download that adds the passkey is noticed.
       var asked = 0;
       messenger.setMockMethodCallHandler(unlock, (call) async {
@@ -309,7 +441,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(asked, 1);
-      expect(find.textContaining(site), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
   });
 }

@@ -90,7 +90,8 @@ class AndroidPopupSession {
   static const _passkeyChannel = OptionalMethodChannel('app.authpass/passkey');
 
   /// Lets the native side answer from the vaults that are open now. Returns
-  /// the site if there is no passkey for it, and null once it was answered.
+  /// null once it was answered. Otherwise returns the site that has no passkey
+  /// here, or an empty string if no vault can take a new one.
   @NonNls
   static Future<String?> passkeyUnlocked() =>
       _passkeyChannel.invokeMethod<String>('unlocked');
@@ -136,6 +137,8 @@ class AndroidPopupSession {
   final AndroidPasskeys _passkeys;
   // A detached picker has no activity for storage prompts and can coexist
   // with an expired launcher holding a different revision of the same file.
+  // Creating a passkey is the exception. The native side only asks for it in
+  // an attached window, and while no launcher has a file open.
   final bool readOnly;
   late final StreamSubscription<OpenedKdbxFiles> _files;
   final _edits = <StreamSubscription<Object?>>[];
@@ -199,8 +202,20 @@ class AndroidPopupSession {
   @NonNls
   Future<Object?> _handlePasskey(MethodCall call) async {
     try {
+      if (call.method == 'passkeyVaults') {
+        return _passkeys.vaults();
+      }
       final args = call.arguments as Map<Object?, Object?>;
       final request = args['request'] as String;
+      if (call.method == 'passkeyCreate') {
+        return await _passkeys.create(
+          request,
+          site: args['site'] as String,
+          vault: args['vault'] as String,
+          createdAt: args['createdAt'] as String,
+          origin: args['origin'] as String?,
+        );
+      }
       if (call.method == 'passkeyMatches') {
         final rows = _passkeys.matches(request);
         // Without an answer, Android offers to unlock another vault.
@@ -221,7 +236,12 @@ class AndroidPopupSession {
 
   @NonNls
   Future<Object?> _handle(MethodCall call) async {
-    if (call.method == 'passkeyMatches' || call.method == 'passkeySign') {
+    if (const {
+      'passkeyMatches',
+      'passkeySign',
+      'passkeyVaults',
+      'passkeyCreate',
+    }.contains(call.method)) {
       return _handlePasskey(call);
     }
     try {

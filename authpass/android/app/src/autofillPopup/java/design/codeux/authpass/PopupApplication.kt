@@ -64,6 +64,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     internal val handler = Handler(Looper.getMainLooper())
     internal val passkeySession = PasskeySession(handler)
+    /** Changes whenever a vault may have been saved by someone else. */
+    internal var vaultVersion = 0
+        private set
     private val lookupBudget = LookupBudget()
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
@@ -159,6 +162,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     return@setMethodCallHandler result.success(ok)
                 }
                 "open" -> {
+                    if (call.arguments == true) vaultVersion++
                     guard.files(call.arguments == true)
                     if (call.arguments != true || picker != null) revoke()
                     if (call.arguments == true) {
@@ -251,6 +255,23 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     /** The open vault, under the same limits as for passwords. A passkey
      * request leaves the password menu alone, a site can make both at once. */
     internal fun passkeyChannel(): MethodChannel? = if (available()) channel else null
+
+    internal fun nextVaultVersion() = ++vaultVersion
+
+    /** Creating a passkey reveals no secrets and always verifies the user, so
+     * password reuse does not matter here. The app's own lock does. */
+    internal fun passkeyWriter(): PasskeyWriter {
+        if (launchers.values.none { it.holdsVault || it.visible }) return PasskeyWriter.Window
+        val messenger = launcherChannel
+        return if (launchers.size == 1 && launcherLock?.eligible == true && messenger != null)
+            PasskeyWriter.Launcher(messenger) else PasskeyWriter.Nobody
+    }
+
+    /** Engines kept for passwords or a sign-in do not know the new passkey. */
+    internal fun passkeySaved() {
+        passkeySession.release()
+        if (picker != null) revoke()
+    }
 
     private fun available() = open && (picker != null || (launchers.size == 1 && launcherLock?.eligible == true)) &&
         SystemClock.elapsedRealtime() < deadline && unlocked()

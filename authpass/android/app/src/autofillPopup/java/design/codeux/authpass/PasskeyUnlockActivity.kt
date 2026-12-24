@@ -15,16 +15,20 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * Unlocks a vault in its own engine for one passkey request. It either returns
- * the matching passkeys to Android's sheet, or signs with one that was chosen
- * before the vault locked.
+ * the matching passkeys to Android's sheet, signs with one that was chosen
+ * before the vault locked, or creates a new one.
  */
 @RequiresApi(34)
-class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
+class PasskeyUnlockActivity : MainActivity(), EngineKeeper, PasskeySaver {
     private val app get() = application as PopupApplication
     private val signal = CancellationSignal()
     private var completed: PasskeyGrant? = null
     // Two screens can ask at once, while one replaces the other.
     private val questions = ArrayDeque<MethodChannel.Result>()
+    // Vaults opened in this window are current only until someone else saves.
+    private var version = 0
+    override var saving = false
+        private set
 
     override fun createFlutterFragment(): FlutterFragment =
         FlutterFragment.NewEngineFragmentBuilder(PopupUnlockFragment::class.java)
@@ -39,6 +43,7 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
         setResult(RESULT_CANCELED)
         if (savedInstanceState != null) return finish()
         app.passkeySession.track(this)
+        version = app.vaultVersion
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
@@ -77,7 +82,35 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper {
             questions.removeFirst().success(site)
             if (questions.isNotEmpty()) answer(engine)
         }
-        if (intent.action == PASSKEY_GET) sign(engine, missing) else offer(engine, missing)
+        when (intent.action) {
+            PASSKEY_GET -> sign(engine, missing)
+            PASSKEY_CREATE -> create(engine, missing)
+            else -> offer(engine, missing)
+        }
+    }
+
+    private fun create(engine: FlutterEngine, missing: (String?) -> Unit) {
+        val passkey = newPasskey(intent) ?: return finish()
+        PasskeyCreation(
+            this, signal, engine.popupChannel(), passkey,
+            mayWrite = ::onlyWriter,
+            undisturbed = ::onlyWriter,
+            saving = {
+                saving = true
+                // Another window that is open now must not save over this one.
+                version = app.nextVaultVersion()
+            },
+            noVault = { missing("") },
+        ).start()
+    }
+
+    private fun onlyWriter() = app.vaultVersion == version && app.passkeyWriter() === PasskeyWriter.Window
+
+    // Closing the window would stop its engine in the middle of saving.
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (!saving) super.onBackPressed()
     }
 
     private fun offer(engine: FlutterEngine, missing: (String?) -> Unit) {

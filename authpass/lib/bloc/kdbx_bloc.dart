@@ -2210,6 +2210,63 @@ class KdbxBloc {
     }
   }
 
+  /// Like [canAddAutofillLink], but a waiting download does not matter. The
+  /// save merges it first, and nobody is editing here. Neither do unsaved
+  /// settings: the app saves those at once, so they are only left over from a
+  /// failed save, which always counts itself there.
+  bool canAddSavedEntry(KdbxFile file) {
+    final opened = _openedFileFor(file);
+    return opened != null &&
+        opened.fileSource.supportsWrite &&
+        opened.openedFile.autofillEnabledOrDefault &&
+        file.duplicateUuidsOnOpen.isEmpty &&
+        _pendingForms[file]?.isNotEmpty != true &&
+        file.dirtyObjects.isEmpty &&
+        !file.saveLock.locked &&
+        (_activeSaves[file] ?? 0) == 0;
+  }
+
+  /// Adds an entry to the root group and saves it where the file lives.
+  /// [fill] must set its fields synchronously.
+  ///
+  /// Returns true only once storage has acknowledged the entry. Otherwise the
+  /// entry is removed again and leaves nothing to save behind.
+  Future<bool> addSavedEntry(
+    KdbxFile file,
+    void Function(KdbxEntry entry) fill,
+  ) async {
+    if (!canAddSavedEntry(file)) {
+      return false;
+    }
+    final group = file.body.rootGroup;
+    final entry = KdbxEntry.create(file, group);
+    fill(entry);
+    group.addEntry(entry);
+    final groupData = _groupData(group);
+    var written = false;
+    try {
+      await _markedSave(
+        file,
+        () => _saveFile(file, onWritten: () => written = true),
+      );
+    } catch (_) {
+      // Analytics or mirror updates can fail after storage acknowledged the
+      // write. The file source has logged any other error.
+    }
+    if (written && !entry.isRemovedByMerge) {
+      return true;
+    }
+    if (_openedFileFor(file) != null && !entry.isRemovedByMerge) {
+      final untouched = _groupData(group) == groupData;
+      file.deletePermanently(entry);
+      file.markClean([
+        entry,
+        if (untouched) ...[group],
+      ]);
+    }
+    return false;
+  }
+
   Future<FileContent> saveFile(
     KdbxFile file, {
     FileSource? toFileSource,
