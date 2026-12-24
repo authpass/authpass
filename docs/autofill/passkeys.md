@@ -1,9 +1,9 @@
 # Passkeys in AuthPass: plan
 
 Status: 2026-12-24. Creating passkeys and signing in on Android are built and
-work in Chrome on a Samsung phone. Everything else is a proposal. This is the separate
-passkey plan that [plan.md](plan.md) asks for. Background is in
-[research.md](research.md). The rules for Chrome on the desktop stay in
+work in Chrome and Samsung Internet on a Samsung phone. Everything else is a
+proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
+Background is in [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
 Chrome*). This document covers the order of work, Android, macOS, iOS, Windows
 and Linux.
@@ -240,7 +240,10 @@ test app on the branch `claude/passkey-android-probe`)
   Samsung Pass. The page verified all four sign-ins: master password, one allowed
   passkey, open vault with a fingerprint, and Quick Unlock. Each asked the user
   only once.
-- Not tested: a native app, other browsers and a minified release build.
+- Tested with the minified release build from Google Play (2602) on that phone,
+  in Chrome and Samsung Internet 31, with a closed vault and the master password.
+  The page verified the sign-in in both.
+- Not tested: a native app, Firefox, Brave and Edge.
 
 **Creation as built** (2026-12-24)
 
@@ -280,14 +283,19 @@ test app on the branch `claude/passkey-android-probe`)
 - On that phone, an account the site already lists is refused as intended, but
   the page gets `NotReadableError`. AuthPass sends `InvalidStateError`, so it is
   probably lost on the way through Play services.
-- Not tested: a real cloud file, a native app, other browsers and a minified
-  release build.
+- The release build 2602 also created a passkey in Chrome and one in Samsung
+  Internet 31, with a closed vault and the master password. The page verified
+  both. Samsung Internet opened Android's own dialog without a Google one first.
+- Not tested: a real cloud file, a native app, Firefox, Brave and Edge, and the
+  release build with an open vault.
 
 **Limits to explain to users**
 
 - Chrome 159 shows Google Password Manager first when creating a passkey, even if
   AuthPass is the preferred service. AuthPass is behind "More options". On the
-  A54 with Samsung Pass as the preferred service, it takes one more step.
+  A54 with Samsung Pass as the preferred service, the user then has to choose
+  another way to save, AuthPass, to use it once, and "Create". Samsung Internet
+  starts with Samsung Pass, without "More options".
 - Passkeys in Chrome do not need **Autofill using another service** and AuthPass
   does not have to be the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
