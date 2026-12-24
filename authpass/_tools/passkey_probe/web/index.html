@@ -1,0 +1,86 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width">
+<title>Passkey probe</title>
+<h1>Passkey probe</h1>
+<p><button id="create">Create passkey</button></p>
+<p><button id="get">Sign in</button></p>
+<p><button id="listed">Sign in with that passkey</button></p>
+<pre id="log" style="white-space:pre-wrap"></pre>
+<script>
+const text = new TextEncoder(), log = document.getElementById('log');
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)))
+  .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+const unb64 = s => Uint8Array.from(
+  atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+const sha = async b => new Uint8Array(await crypto.subtle.digest('SHA-256', b));
+const same = (a, b) => b64(a) === b64(b);
+const user = text.encode('synthetic-user');
+let known = JSON.parse(localStorage.known || 'null');
+
+function report(line) {
+  log.textContent = line + '\n' + log.textContent;
+  fetch('/log', {method: 'POST', body: line});
+}
+function check(name, value) {
+  if (!value) throw new Error('check failed: ' + name);
+}
+async function checkCommon(response, type, challenge) {
+  const client = JSON.parse(new TextDecoder().decode(response.clientDataJSON));
+  check('type', client.type === type);
+  check('challenge', client.challenge === b64(challenge));
+  check('origin', client.origin === location.origin);
+  const data = new Uint8Array(
+    response.authenticatorData || response.getAuthenticatorData());
+  check('rpIdHash', same(data.slice(0, 32), await sha(text.encode(location.hostname))));
+  check('user present and verified', (data[32] & 5) === 5);
+  check('backup flags', (data[32] & 0x18) === 0x18);
+  return data;
+}
+function rawSignature(der) {
+  let at = 2;
+  const next = () => {
+    const length = der[at + 1], value = der.slice(at + 2, at + 2 + length);
+    at += 2 + length;
+    const out = new Uint8Array(32), short = value.slice(-32);
+    out.set(short, 32 - short.length);
+    return out;
+  };
+  return new Uint8Array([...next(), ...next()]);
+}
+async function create() {
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  const result = await navigator.credentials.create({publicKey: {
+    challenge, rp: {id: location.hostname, name: 'Passkey probe'},
+    user: {id: user, name: 'anna@example.com', displayName: 'Anna'},
+    pubKeyCredParams: [{type: 'public-key', alg: -7}, {type: 'public-key', alg: -257}],
+    authenticatorSelection: {residentKey: 'required', userVerification: 'required'},
+  }});
+  await checkCommon(result.response, 'webauthn.create', challenge);
+  known = {id: b64(result.rawId), key: b64(result.response.getPublicKey())};
+  localStorage.known = JSON.stringify(known);
+  return 'created and verified';
+}
+async function get(listed) {
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  const result = await navigator.credentials.get({publicKey: {
+    challenge, rpId: location.hostname, userVerification: 'required',
+    allowCredentials: listed ? [{type: 'public-key', id: unb64(known.id)}] : [],
+  }});
+  const data = await checkCommon(result.response, 'webauthn.get', challenge);
+  check('credential', b64(result.rawId) === known.id);
+  check('user handle', same(result.response.userHandle, user));
+  const key = await crypto.subtle.importKey('spki', unb64(known.key),
+    {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
+  const signed = new Uint8Array([...data, ...await sha(result.response.clientDataJSON)]);
+  check('signature', await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, key,
+    rawSignature(new Uint8Array(result.response.signature)), signed));
+  return 'signed in and verified';
+}
+for (const [id, run] of [['create', create], ['get', () => get(false)], ['listed', () => get(true)]]) {
+  document.getElementById(id).onclick = async () => {
+    const start = Date.now();
+    try { report(`${id}: ${await run()} (${Date.now() - start} ms)`); }
+    catch (e) { report(`${id}: ${e.name}: ${e.message}`); }
+  };
+}
+</script>

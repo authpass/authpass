@@ -1,0 +1,17 @@
+name: passkey_probe
+description: Throwaway Android passkey provider for step 0 of docs/autofill/passkeys.md.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  authpass_passkey:
+    path: ../../../authpass_passkey
+  flutter:
+    sdk: flutter
+  kdbx: ^2.6.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
