@@ -396,7 +396,8 @@ Phase 4 needs the shared passkey core from [passkeys.md](passkeys.md). Phases 2,
 - **Texts:** `macAutofillWindow…` in `lib/l10n/app_en.arb`, translated on Crowdin
   like all others. `_tools/mac_autofill_texts.py` puts them into the extension in
   every build. A text without a translation, or whose translation lost a
-  placeholder, is shown in English.
+  placeholder, is shown in English. The warning before filling another site stays
+  English until its translation is reviewed, see `REVIEWED` in that script.
 - **Files the app writes to the app group:** `autofill_manifest.json` and the
   vault copies as on iOS, `autofill_lock` (changed by every lock) and
   `autofill_settings.json` (the short time).

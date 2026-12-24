@@ -74,7 +74,7 @@ struct AutofillSheet: View {
       }
       Button(autofillText("Cancel"), role: .cancel) {}
     } message: { row in
-      Text(autofillText("OtherSite", ["entry": row.label, "site": model.requester.name ?? ""]))
+      Text(autofillText("OtherSite", ["entry": row.title, "site": model.requester.name ?? ""]))
     }
   }
 
@@ -126,6 +126,10 @@ struct AutofillSheet: View {
   }
 }
 
+private extension EntryRow {
+  var title: String { label.isEmpty ? autofillText("Untitled") : label }
+}
+
 private struct EntryView: View {
   let row: EntryRow
   let isSelected: Bool
@@ -137,9 +141,9 @@ private struct EntryView: View {
         .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.authPassIcon))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        Text(row.label.isEmpty ? autofillText("Untitled") : row.label)
+        Text(row.title)
         // Two databases can hold entries that look the same otherwise.
-        Text("\(row.username.isEmpty ? autofillText("NoUserName") : row.username) — \(row.database)")
+        Text(verbatim: "\(row.username.isEmpty ? autofillText("NoUserName") : row.username) — \(row.database)")
           .font(.caption)
           .foregroundStyle(.secondary)
       }

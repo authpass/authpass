@@ -20,11 +20,17 @@ PREFIX = 'macAutofillWindow'
 SOURCE = Path(__file__).resolve().parent.parent / 'lib' / 'l10n'
 # Apple tells the two scripts of Chinese apart, not the regions.
 APPLE_NAMES = {'zh': 'zh-Hans', 'zh_TW': 'zh-Hant'}
+# The warning before a password is filled into another site. A translation with the
+# two buttons swapped would fill it when the user cancels, and Crowdin publishes
+# without a review. So these stay English until someone who speaks the language has
+# checked them and added its locale, such as 'de', to REVIEWED.
+WARNING = {PREFIX + name for name in ('OtherSiteTitle', 'OtherSite', 'FillAnyway', 'Cancel')}
+REVIEWED = set()
 
 
 def texts(path):
     arb = json.loads(path.read_text(encoding='utf-8'))
-    return {key: text for key, text in arb.items() if key.startswith(PREFIX) and text}
+    return {key: text for key, text in arb.items() if key.startswith(PREFIX) and text.strip()}
 
 
 def placeholders(text):
@@ -42,6 +48,9 @@ def main(output, source=SOURCE):
         translated = {}
         for key, text in texts(path).items():
             if key not in english:
+                continue
+            if key in WARNING and locale != 'en' and locale not in REVIEWED:
+                print(f'note: {path.name}: {key} is not reviewed, using English')
                 continue
             if placeholders(text) != placeholders(english[key]):
                 print(f'warning: {path.name}: {key} has other placeholders, using English')

@@ -376,6 +376,8 @@ let tests: [(String, () async throws -> Void)] = [
     precondition(autofillText("Fill") == "Fill")
     let warning = autofillText("OtherSite", ["entry": "{site}", "site": "a.com"])
     precondition(warning.contains("“{site}”") && warning.contains("a.com"))
+    let reversed = autofillText("OtherSite", ["entry": "x", "site": "{entry}"])
+    precondition(reversed.contains("“x”") && reversed.contains("{entry}"))
     for problem in AutofillProblem.allCases {
       precondition(!(problem.title + problem.message).contains("macAutofillWindow"))
     }
