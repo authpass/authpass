@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -10,18 +11,20 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
 import 'frame.dart';
 import 'group.dart';
+import 'look.dart';
 import 'open_files.dart';
 import 'pairing.dart';
+import 'panel.dart';
 import 'presence.dart';
 import 'request_screen.dart';
 import 'sample_files.dart';
 import 'settings.dart';
-import 'setup.dart';
 import 'smoke.dart';
 import 'windows/main.dart' as windows;
 
@@ -61,6 +64,7 @@ Future<void> _serve(
   Future<Stream<DemoConnection>> Function() bind, {
   required OpenFiles files,
   required PreviewVisibility visible,
+  required SimpleJsonPersistenceWithDefault<AppData> preferences,
   required void Function(Demo, Widget) attach,
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
@@ -92,50 +96,11 @@ Future<void> _serve(
   } else {
     await demo.restore();
   }
-  final panel = MaterialApp(
-    debugShowCheckedModeBanner: false,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    theme: ThemeData(
-      colorSchemeSeed: AuthPassTheme.primaryColor,
-      useMaterial3: true,
-    ),
-    home: ListenableBuilder(
-      listenable: demo,
-      builder: (context, _) {
-        final loc = AppLocalizations.of(context);
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              smoke
-                  ? 'AuthPass  ·  Simulated authentication' // NON-NLS
-                  : loc.chromeAutofill,
-            ),
-            actions: [
-              if (demo.profile?.scope.isNotEmpty ?? false) ...[
-                if (!demo.locked) ...[
-                  TextButton(
-                    key: smokeKey('lock'), // NON-NLS
-                    onPressed: demo.lock,
-                    child: Text(loc.chromeLock),
-                  ),
-                ],
-                TextButton(
-                  key: smokeKey('disconnect'), // NON-NLS
-                  onPressed: demo.forget,
-                  child: Text(loc.chromeDisconnect),
-                ),
-              ],
-            ],
-          ),
-          body: Setup(
-            demo,
-            openDatabase: () => visible.value = false,
-            visible: visible,
-          ),
-        );
-      },
-    ),
+  final panel = ChromePanel(
+    demo,
+    visible,
+    appData: preferences.cachedValue,
+    appDataChanged: preferences.onValueChanged,
   );
   attach(demo, panel);
 

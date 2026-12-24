@@ -230,7 +230,7 @@ ID and leaves remote debugging off.
    in the extension and the app. Select only **Personal** and confirm with
    Windows Hello. The preview blocks pairing if Hello is unavailable.
 3. Use the field button or **Ctrl+Shift+Y** on the sample site. Verify that
-   only Personal appears. Use **Back to AuthPass** or **Ctrl+Shift+Y**
+   only Personal appears. Use the back arrow or **Ctrl+Shift+Y**
    in AuthPass to manage open files.
    Close the selected file during a request and check the form stays empty.
 4. Restart `authpass.exe` from the same directory while Chrome stays open.
