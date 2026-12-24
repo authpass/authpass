@@ -17,8 +17,12 @@ extension StringExt on String? {
   String prepend(String prefix) => prefix + (this ?? CharConstants.empty);
 }
 
-extension StringValueExt on StringValue {
-  bool isNullOrEmpty() => getText().isNullOrEmpty();
+extension StringValueExt on StringValue? {
+  /// Does not decode a protected value, which fails for a damaged one.
+  bool isNullOrEmpty() => switch (this) {
+    final ProtectedValue value => value.valueLength == 0,
+    final value => value?.getText().isNullOrEmpty() ?? true,
+  };
 }
 
 extension IterableNotEmpty<T> on Iterable<T> {
