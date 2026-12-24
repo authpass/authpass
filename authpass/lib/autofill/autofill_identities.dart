@@ -151,7 +151,7 @@ class AutofillIdentities {
       return;
     }
     try {
-      await _channel.invokeMethod<bool>('openSettings');
+      await _channel.invokeMethod<bool>('openSettings'); // NON-NLS
     } on PlatformException catch (e, stackTrace) {
       _logger.warning('Unable to open the autofill settings.', e, stackTrace);
     }
