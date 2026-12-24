@@ -10,11 +10,13 @@ import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/safe_file_write.dart';
 import 'package:authpass/utils/uuid_util.dart';
+import 'package:clock/clock.dart';
 import 'package:file/file.dart';
 import 'package:file/local.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:logging/logging.dart';
 import 'package:macos_secure_bookmarks/macos_secure_bookmarks.dart';
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as path;
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -32,7 +34,40 @@ class FileSourceLocal extends FileSource {
     this.macOsSecureBookmark,
     this.filePickerIdentifier,
     super.initialCachedContent,
-  });
+    DateTime? createdAt,
+  }) : _createdAt = createdAt;
+
+  /// Lets the user choose where to create a file with [bytes]. Returns null if
+  /// that was canceled.
+  static Future<FileSourceLocal?> createWithFilePicker({
+    required String fileName,
+    required Uint8List bytes,
+    required String uuid,
+    String? databaseName,
+  }) async {
+    final fileInfo = await FilePickerWritable().openFileForCreate(
+      fileName: fileName,
+      writer: (file) async {
+        await file.writeAsBytes(bytes, flush: true);
+      },
+    );
+    if (fileInfo == null) {
+      _logger.info('User cancelled file picker.');
+      return null;
+    }
+    return FileSourceLocal(
+      localFile(fileInfo.fileName ?? fileName),
+      databaseName: databaseName,
+      uuid: uuid,
+      filePickerIdentifier: fileInfo.toJsonString(),
+      initialCachedContent: FileContent(
+        bytes,
+        null,
+        FileContentSource.memoryCache,
+      ),
+      createdAt: clock.now(),
+    );
+  }
 
   static File localFile(String path) => (const LocalFileSystem()).file(path);
 
@@ -44,6 +79,14 @@ class FileSourceLocal extends FileSource {
   /// stores the complete json [FileInfo] from [FilePickerWritable]
   /// for backward compatibility might also only contains [FileInfo.identifier]
   final String? filePickerIdentifier;
+
+  /// When [createWithFilePicker] created the file. Not known after a restart.
+  final DateTime? _createdAt;
+
+  /// How long to wait before looking whether a new file is still there. It took
+  /// Google Drive up to three seconds to drop one.
+  @visibleForTesting
+  static Duration createdFileCheckDelay = const Duration(seconds: 5);
 
   FileInfo? _filePickerInfo;
 
@@ -189,6 +232,7 @@ class FileSourceLocal extends FileSource {
           }
         },
       );
+      await _checkCreatedFile();
     } else {
       _logger.finer('Writing into file directly.');
       await _accessFile((f) async {
@@ -202,6 +246,30 @@ class FileSourceLocal extends FileSource {
       });
     }
     return null;
+  }
+
+  /// Fails if the storage dropped a new file because it was written again.
+  ///
+  /// Google Drive on Android accepts a second write right after the first one.
+  /// Moments later its upload fails, the file is gone and the access revoked.
+  Future<void> _checkCreatedFile() async {
+    final createdAt = _createdAt;
+    final info = filePickerInfo;
+    if (createdAt == null ||
+        info == null ||
+        clock.now().difference(createdAt) > const Duration(minutes: 1)) {
+      return;
+    }
+    final uri = Uri.parse(info.uri);
+    if (!uri.isScheme('content') || // NON-NLS
+        uri.host.startsWith(_androidProviderPrefix)) {
+      return;
+    }
+    await Future<void>.delayed(createdFileCheckDelay);
+    await FilePickerWritable().readFile(
+      identifier: info.identifier,
+      reader: (_, _) async {},
+    );
   }
 
   static Future<T> createFileInNewTempDirectory<T>(
@@ -243,6 +311,7 @@ class FileSourceLocal extends FileSource {
     uuid: uuid,
     macOsSecureBookmark: macOsSecureBookmark,
     filePickerIdentifier: filePickerIdentifier,
+    createdAt: _createdAt,
   );
 
   @NonNls
