@@ -1297,6 +1297,12 @@ class AppLocalizationsSi extends AppLocalizations {
   String get fieldRename => 'යලි නම් කරන්න';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Generate Password …';
 
   @override

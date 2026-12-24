@@ -1297,6 +1297,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fieldRename => 'Rename';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Generate Password …';
 
   @override

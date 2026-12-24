@@ -1301,6 +1301,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fieldRename => 'Переименовать';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Сгенерировать пароль …';
 
   @override

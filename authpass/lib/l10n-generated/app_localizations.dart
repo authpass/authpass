@@ -2333,6 +2333,18 @@ abstract class AppLocalizations {
   /// **'Rename'**
   String get fieldRename;
 
+  /// menu action: move a custom entry field one position up
+  ///
+  /// In en, this message translates to:
+  /// **'Move Up'**
+  String get fieldMoveUp;
+
+  /// menu action: move a custom entry field one position down
+  ///
+  /// In en, this message translates to:
+  /// **'Move Down'**
+  String get fieldMoveDown;
+
   ///
   ///
   /// In en, this message translates to:

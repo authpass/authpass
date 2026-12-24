@@ -1317,6 +1317,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fieldRename => 'Renommer';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Générer un mot de passe …';
 
   @override

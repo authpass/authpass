@@ -1304,6 +1304,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get fieldRename => 'Перейменувати';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Згенерувати пароль …';
 
   @override

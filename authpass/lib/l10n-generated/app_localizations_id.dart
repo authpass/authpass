@@ -1301,6 +1301,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get fieldRename => 'Ubah nama';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Hasilkan Kata Sandi …';
 
   @override

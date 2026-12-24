@@ -485,22 +485,96 @@ void main() {
       expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'Epsilon']);
     });
 
-    test('a rename to a new name moves the field to the end', () {
-      draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
-      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+    test('a manual move swaps fields and survives commit and reopen', () {
+      expect(draft.moveKey(KdbxKey('Beta'), 1, canMove: (_) => true), isTrue);
+      expect(draftKeys(), ['Alpha', 'Gamma', 'Beta', 'Delta']);
+      // No value changed: the move alone must reach the entry.
       expect(draft.commit(), isTrue);
-      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
-      expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+      expect(entryKeys(), ['Alpha', 'Gamma', 'Beta', 'Delta']);
+      expect(EntryFieldDraft(entry).keys.map((k) => k.key).toList(), [
+        'Alpha',
+        'Gamma',
+        'Beta',
+        'Delta',
+      ]);
     });
 
-    test('a case-only rename keeps its spelling and moves on commit', () {
+    test('a manual move skips fields which cannot move', () {
+      bool fixed(KdbxKey key) => key.key == 'Gamma';
+      expect(
+        draft.moveKey(KdbxKey('Beta'), 1, canMove: (key) => !fixed(key)),
+        isTrue,
+      );
+      // Gamma stays at its position; Beta and Delta swap around it.
+      expect(draftKeys(), ['Alpha', 'Delta', 'Gamma', 'Beta']);
+    });
+
+    test('a manual move at the edge does nothing', () {
+      expect(
+        draft.moveKey(KdbxKey('Alpha'), -1, canMove: (_) => true),
+        isFalse,
+      );
+      expect(draft.moveKey(KdbxKey('Delta'), 1, canMove: (_) => true), isFalse);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+    });
+
+    test('a rename keeps the field in place after commit', () {
+      draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
+      expect(draftKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
+      expect(draft.commit(), isTrue);
+      expect(draftKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
+      expect(entryKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
+    });
+
+    test('a case-only rename keeps the field in place after commit', () {
       draft.renameKey(KdbxKey('Beta'), KdbxKey('BETA'));
-      // Staged, the field still sits in place under its new spelling;
-      // committing renames in the entry, which appends it at the end.
       expect(draftKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
       expect(draft.commit(), isTrue);
-      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BETA']);
-      expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'BETA']);
+      expect(draftKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
+      expect(entryKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
+    });
+
+    testWidgets('move actions in the field menu report their direction', (
+      tester,
+    ) async {
+      final defaultValueCheck = Provider.debugCheckInvalidValueType;
+      Provider.debugCheckInvalidValueType = null;
+      try {
+        int? direction;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales:
+                const [Locale('en')] + AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: MultiProvider(
+                providers: [
+                  Provider.value(value: CommonFields(AppLocalizationsEn())),
+                  Provider<AuthPassCloudBloc>.value(value: _FakeCloudBloc()),
+                  Provider<Analytics>.value(value: _FakeAnalytics()),
+                ],
+                child: EntryField(
+                  fieldType: FieldType.string,
+                  entry: draft,
+                  fieldKey: KdbxKey('Beta'),
+                  onValuesMoved: (_) {},
+                  onMove: (value) => direction = value,
+                  canMoveUp: true,
+                  canMoveDown: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        expect(find.text('Move Up'), findsOneWidget);
+        await tester.tap(find.text('Move Down'));
+        await tester.pumpAndSettle();
+        expect(direction, 1);
+      } finally {
+        Provider.debugCheckInvalidValueType = defaultValueCheck;
+      }
     });
 
     test('an external value refresh keeps the field in place', () {
@@ -572,9 +646,7 @@ void main() {
       return entry;
     }
 
-    testWidgets('edited password is not written before saving', (
-      tester,
-    ) async {
+    testWidgets('edited password is not written before saving', (tester) async {
       final entry = await pumpPasswordField(tester);
       await tester.enterText(find.byType(TextFormField), 'clobbered');
       // moving the focus to another field hides the password again.
@@ -582,10 +654,7 @@ void main() {
       await tester.pump();
       expect(find.byType(ObscuredEntryFieldEditor), findsOneWidget);
       // discarding the form: the entry must still have the saved password.
-      expect(
-        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
-      );
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
     });
 
     testWidgets('edited password is written when saving', (tester) async {
@@ -612,10 +681,7 @@ void main() {
       await tester.tap(find.text(AppLocalizationsEn().fieldUnprotect));
       await tester.pumpAndSettle();
       // Neither the text nor its protection has changed in the entry.
-      expect(
-        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
-      );
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
       expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
       save();
       expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'clobbered');
@@ -722,10 +788,7 @@ void main() {
       final entry = await pumpPasswordField(tester);
       await editAndHide(tester, 'stale');
       await menu(tester, AppLocalizationsEn().fieldGenerateEmail);
-      expect(
-        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
-      );
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
       await menu(tester, AppLocalizationsEn().fieldProtect);
       save();
       expect(
@@ -839,10 +902,7 @@ void main() {
       if (splitView) {
         tester
             .widget<PasswordList>(find.byType(PasswordList))
-            .onEntrySelected(
-              entry,
-              EntrySelectionType.activeOpen,
-            );
+            .onEntrySelected(entry, EntrySelectionType.activeOpen);
       } else {
         await tester.tap(find.text('open'));
       }

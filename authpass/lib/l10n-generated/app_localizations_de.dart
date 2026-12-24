@@ -1300,6 +1300,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fieldRename => 'Umbenennen';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Passwort generieren …';
 
   @override

@@ -1271,6 +1271,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fieldRename => '重命名';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => '生成随机密码…';
 
   @override
