@@ -254,6 +254,97 @@ void main() {
     expect(find.textContaining('Helper registered.'), findsOneWidget);
   });
 
+  group('Pair Chrome', () {
+    // Register and repair can open a folder picker on Mac. Building the
+    // panel, which happens at launch, may only ever read the status.
+    Future<(Demo, List<String>)> open(
+      WidgetTester tester,
+      Map<String, String> replies,
+    ) async {
+      final bloc = _Bloc();
+      await tester.runAsync(() => bloc.publish(sample()));
+      final demo = Demo(
+        'run',
+        'https://login.example.com',
+        OpenFiles(bloc),
+        configured: true,
+      );
+      final calls = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(demoChannel, (call) async {
+        calls.add(call.method);
+        return replies[call.method] ?? fail('Unexpected ${call.method}');
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
+      // Also cancels the pairing timeout.
+      addTearDown(demo.dispose);
+      await tester.pumpWidget(
+        ui.MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: ui.Scaffold(body: Setup(demo)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(calls, ['hostStatus']);
+      expect(find.byType(ui.AlertDialog), findsNothing);
+      return (demo, calls);
+    }
+
+    Future<void> pair(WidgetTester tester) async {
+      await tester.tap(find.text('Pair Chrome'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('starts at once with a registered helper', (tester) async {
+      final (demo, calls) = await open(tester, {'hostStatus': 'installed'});
+      await pair(tester);
+      expect(calls, ['hostStatus', 'hostStatus']);
+      expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('registers a missing helper first', (tester) async {
+      final (demo, calls) = await open(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'installed',
+      });
+      expect(find.textContaining('will first register'), findsOneWidget);
+      await pair(tester);
+      expect(calls, ['hostStatus', 'hostStatus', 'registerHost']);
+      expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('asks before taking over another copy', (tester) async {
+      final (demo, calls) = await open(tester, {
+        'hostStatus': 'stale',
+        'registerHost': 'stale',
+        'repairHost': 'installed',
+      });
+      await pair(tester);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, isNot(contains('repairHost')));
+      expect(demo.profile, isNull);
+      await pair(tester);
+      await tester.tap(
+        find.widgetWithText(ui.FilledButton, 'Repair registration'),
+      );
+      await tester.pumpAndSettle();
+      expect(calls.last, 'repairHost');
+      expect(demo.profile, isNotNull);
+    });
+
+    testWidgets('stops when registration fails', (tester) async {
+      final (demo, _) = await open(tester, {
+        'hostStatus': 'blocked',
+        'registerHost': 'failed',
+      });
+      await pair(tester);
+      expect(find.textContaining('Could not register'), findsOneWidget);
+      expect(demo.profile, isNull);
+    });
+  });
+
   testWidgets('Keyboard switching works in both directions', (
     tester,
   ) async {

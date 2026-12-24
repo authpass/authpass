@@ -30,15 +30,12 @@ class _SetupState extends State<Setup> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkHost());
   }
 
+  // The panel is built at launch, before anyone opens it. Only look here.
+  // Registering or repairing needs a click.
   Future<void> _checkHost() async {
-    var result = await demoChannel.invokeMethod<String>(
+    final result = await demoChannel.invokeMethod<String>(
       'hostStatus', // NON-NLS
     );
-    if (result == nonNls('stale')) {
-      result = await demoChannel.invokeMethod<String>(
-        'repairHost', // NON-NLS
-      );
-    }
     if (mounted) {
       setState(() => hostStatus = result);
     }
@@ -54,7 +51,11 @@ class _SetupState extends State<Setup> {
         context: context,
         builder: (context) => AlertDialog(
           title: Text(loc.chromeRepair),
-          content: Text(loc.chromeRepairDetails),
+          content: Text(
+            Platform.isWindows
+                ? loc.chromeRepairDetails
+                : loc.chromeRepairDetailsMac,
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -90,6 +91,11 @@ class _SetupState extends State<Setup> {
   }
 
   Future<void> _pair() async {
+    // Another copy may have changed the registration since launch.
+    await _checkHost();
+    if (!mounted) {
+      return;
+    }
     if (hostStatus != nonNls('installed')) {
       final result = await register(remove: false);
       if (!mounted || result != nonNls('installed')) {
@@ -207,7 +213,8 @@ class _SetupState extends State<Setup> {
               ] else if (demo.available.isEmpty) ...[
                 Text(loc.chromeOpenFirst),
               ],
-              if (hostStatus == nonNls('missing')) ...[
+              // Windows registers without asking for a folder.
+              if (!Platform.isWindows && hostStatus == nonNls('missing')) ...[
                 const SizedBox(height: 12),
                 Text(loc.chromeRegisterFirst),
               ],

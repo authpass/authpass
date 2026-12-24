@@ -47,7 +47,12 @@ class WindowsChannel extends MethodChannel {
       case 'removeHost':
         return registerHost(1) == 1 ? 'removed' : 'failed';
       case 'hostStatus':
-        return 'installed';
+        return switch (hostStatus()) {
+          1 => 'installed',
+          2 => 'stale',
+          3 => 'missing',
+          _ => 'blocked',
+        };
       case 'configured':
         return simulated || await hello(0) == 1;
       case 'restore':

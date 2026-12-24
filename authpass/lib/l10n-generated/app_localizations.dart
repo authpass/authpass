@@ -172,10 +172,10 @@ abstract class AppLocalizations {
   /// **'Ask for Windows Hello before filling in Chrome'**
   String get chromeAskWindows;
 
-  /// Chrome autofill setup in AuthPass preferences for ask mac
+  /// Chrome autofill setup in AuthPass preferences for ask mac. The password is used only on a Mac with neither Touch ID nor a paired Watch.
   ///
   /// In en, this message translates to:
-  /// **'Ask for Touch ID or Apple Watch before filling in Chrome'**
+  /// **'Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome'**
   String get chromeAskMac;
 
   /// Chrome autofill setup in AuthPass preferences for between checks
@@ -211,7 +211,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for reset mac
   ///
   /// In en, this message translates to:
-  /// **'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.'**
+  /// **'Check Keychain access and Touch ID, Apple Watch or your Mac password. Reset the pairing to connect again.'**
   String get chromeResetMac;
 
   /// Chrome autofill setup in AuthPass preferences for reset
@@ -235,7 +235,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for choose
   ///
   /// In en, this message translates to:
-  /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.'**
+  /// **'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Start with test logins in this beta.'**
   String get chromeChoose;
 
   /// Explains the one-time helper registration before pairing Chrome
@@ -511,7 +511,7 @@ abstract class AppLocalizations {
   /// Explains default access on other HTTPS sites and how to limit it
   ///
   /// In en, this message translates to:
-  /// **'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to fill only on the sample page. Disconnecting Chrome restores the default.'**
+  /// **'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to stop filling on websites. Disconnecting Chrome restores the default.'**
   String get chromeOtherSitesInfo;
 
   /// Error when updating the local Chrome native host
@@ -520,7 +520,7 @@ abstract class AppLocalizations {
   /// **'Could not register the helper. Check the installation and remove any previous registration from its original app.'**
   String get chromeRegistrationFailed;
 
-  /// Windows Chrome helper registration repair dialog title and confirmation button
+  /// Chrome helper registration repair dialog title and confirmation button
   ///
   /// In en, this message translates to:
   /// **'Repair registration'**
@@ -531,6 +531,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?'**
   String get chromeRepairDetails;
+
+  /// Ask before replacing the native messaging helper of another AuthPass copy on macOS
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?'**
+  String get chromeRepairDetailsMac;
 
   /// Windows native host registration instructions
   ///
