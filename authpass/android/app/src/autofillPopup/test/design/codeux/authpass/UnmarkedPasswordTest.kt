@@ -6,8 +6,8 @@ import org.junit.Test
 
 class UnmarkedPasswordTest {
     private val login = listOf(listOf("login", "login"))
-    private val username = WebField("text", names = listOf("username", "username", "Username", ""))
-    private val password = WebField("password", names = listOf("password", "password", "Password", ""))
+    private val username = WebField("text", names = listOf("username", "username", ""), label = "Username")
+    private val password = WebField("password", names = listOf("password", "password", ""), label = "Password")
 
     private fun accepts(vararg fields: WebField, forms: List<List<String>> = login) =
         unmarkedPasswordLogin(forms, fields.toList())
@@ -30,6 +30,19 @@ class UnmarkedPasswordTest {
         assertTrue(accepts(username, password, WebField("checkbox", names = listOf("remember"))))
         // Ruby on Rails with Devise.
         assertTrue(accepts(username, password, forms = listOf(listOf("new_user"))))
+    }
+
+    @Test
+    fun ignoresLinksInALabelMadeFromNearbyText() {
+        // Brave reported the first one for https://parabank.parasoft.com
+        for (text in listOf("Username Password Forgot login info? Register", "Password New here? Sign up",
+            "Email Password Reset password", "Password Resend confirmation instructions")) {
+            assertTrue(text, accepts(username.copy(label = text), password.copy(label = text)))
+        }
+        for (text in listOf("New password", "Create a password", "Confirm password", "Repeat password",
+            "Verification code", "One-time password", "Username OTP Resend")) {
+            assertFalse(text, accepts(username, password.copy(label = text)))
+        }
     }
 
     @Test

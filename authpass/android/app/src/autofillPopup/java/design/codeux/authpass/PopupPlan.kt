@@ -49,11 +49,13 @@ internal fun webUsernameCandidate(
     }
 }
 
-/** How a page and its browser describe a form field. Never its contents. */
+/** How a page and its browser describe a form field. Never its contents.
+ * [names] are its name, id and placeholder. */
 internal data class WebField(
     val type: String?,
     val hints: Set<String> = emptySet(),
     val names: List<String> = emptyList(),
+    val label: String = "",
     val predictions: Set<String> = emptySet()
 )
 
@@ -66,17 +68,26 @@ private val passwordPredictions = setOf(
     "", "UNKNOWN_TYPE", "NO_SERVER_DATA", "PASSWORD", "NOT_NEW_PASSWORD", "NOT_ACCOUNT_CREATION_PASSWORD"
 )
 
-private val otherFormWords = setOf("again", "change", "reset", "create", "otp", "totp", "mfa", "2fa", "token")
+private val codeWords = setOf("otp", "totp", "mfa", "2fa", "token")
+private val otherFormWords = codeWords + setOf("again", "change", "reset", "create")
 private val otherFormParts = listOf(
     "signup", "register", "registr", "createaccount", "newpass", "newpw", "passwordnew", "changepass",
     "resetpass", "confirm", "verif", "repeat", "retype", "reenter", "onetime"
 )
 
-private fun describesOtherForm(name: String, words: Set<String>): Boolean {
-    val parts = name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase()
+// Without a real label, Chromium takes the text around the field. In a login
+// that includes links such as "Register", "New here?" or "Reset password".
+private val labelWords = codeWords + "code"
+private val labelParts = listOf(
+    "newpass", "createpass", "createapass", "chooseapass", "confirmpass", "confirmnew",
+    "repeatpass", "retypepass", "reenterpass", "onetime"
+)
+
+private fun mentions(name: String, words: Set<String>, parts: List<String>): Boolean {
+    val split = name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase()
         .split(Regex("[^a-z0-9]+"))
-    val joined = parts.joinToString("")
-    return parts.any { it in words } || otherFormParts.any { it in joined }
+    val joined = split.joinToString("")
+    return split.any { it in words } || parts.any { it in joined }
 }
 
 /** Chromium passes on a password input without autocomplete as it is. Accept
@@ -96,8 +107,9 @@ internal fun unmarkedPasswordLogin(forms: List<List<String>>, fields: List<WebFi
         if (other.predictions.any { it == "ONE_TIME_CODE" || it.startsWith("CREDIT_CARD") }) return false
     }
     // Ruby on Rails calls its sign-in form new_user, so "new" counts only in fields.
-    return forms.flatten().none { describesOtherForm(it, otherFormWords) } &&
-        inputs.flatMap { it.names }.none { describesOtherForm(it, otherFormWords + setOf("new", "code")) }
+    return forms.flatten().none { mentions(it, otherFormWords, otherFormParts) } &&
+        inputs.flatMap { it.names }.none { mentions(it, otherFormWords + setOf("new", "code"), otherFormParts) } &&
+        inputs.none { mentions(it.label, labelWords, labelParts) }
 }
 
 private fun AssistStructure.ViewNode.attribute(key: String) =
@@ -108,14 +120,17 @@ private fun AssistStructure.ViewNode.hints() =
         attribute("autocomplete")?.lowercase()?.split(' ').orEmpty()
 
 private fun AssistStructure.ViewNode.names() = listOfNotNull(
-    attribute("name"), attribute("id"), attribute("label"), attribute("placeholder") ?: hint
+    attribute("name"), attribute("id"), attribute("placeholder") ?: hint
 )
+
+private fun AssistStructure.ViewNode.label() = attribute("label").orEmpty()
 
 private fun AssistStructure.ViewNode.webField() = WebField(
     // A select has no type in Firefox.
     attribute("type")?.lowercase() ?: htmlInfo?.tag?.takeIf { it != "input" },
     hints(),
     names(),
+    label(),
     listOf(
         "computed-autofill-hints", "ua-autofill-hints", "crowdsourcing-autofill-hints",
         "crowdsourcing-predictions-autofill-hints"
@@ -159,7 +174,7 @@ internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? {
             val secret = (node.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
                 variation in passwordTypes) || type == "password"
             val inferred = input && !secret && webUsernameCandidate(
-                type, hints, node.names(), node.attribute("computed-autofill-hints")
+                type, hints, node.names() + node.label(), node.attribute("computed-autofill-hints")
             )
             if (inferred) inferredUsername = true
             val user = "username" in hints || inferred

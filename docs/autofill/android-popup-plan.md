@@ -380,9 +380,12 @@ this is true:
 - The other field is a text, email or phone field. Its `autocomplete` is empty or
   says username, email or phone. The browser does not take it for a one-time code
   or part of a credit card.
-- No name, id, label or placeholder contains an English word for registration, for
-  a new, repeated or changed password, or for a code. The name of the form counts
-  too, except for "new", because Ruby on Rails calls its login form `new_user`.
+- No name, id or placeholder contains an English word for registration, for a new,
+  repeated or changed password, or for a code. The name of the form counts too,
+  except for "new", because Ruby on Rails calls its login form `new_user`.
+- No label describes a new or repeated password or a code. Other words in a label
+  do not count. Without a real label, Chromium takes the text around the field,
+  and in a login that includes links such as "Register" or "Reset password".
 
 A password field without a hint in a native app still gets no offer.
 
@@ -395,7 +398,23 @@ for, and any other entry still needs **Share once**.
 If the other field is not recognized as the username, only the password is filled,
 and the offer only appears on the password field.
 
-The rule has unit tests, but has not been tried on a phone yet.
+Checked on the A54 (API 37) on 2026-12-24 in Brave 1.101 with **Autofill using
+another service** on. This was a `playstoredev` debug build with one synthetic
+entry. No form was submitted.
+
+| Form | Result |
+| --- | --- |
+| [Test login](https://the-internet.herokuapp.com/login) | Offered on both fields. Search and **Share once** filled the username and password. |
+| [Login without a form element](https://practicetestautomation.com/practice-test-login/) | Offered on the username. |
+| [Login with an email field](https://automationexercise.com/login) | Offered on the password only. |
+| [ParaBank](https://parabank.parasoft.com/parabank/register.htm), login box | Offered. The first version of the rule rejected it because its label contains the link "Register". |
+| ParaBank, registration with two unmarked passwords | No offer |
+| [Mozilla's forms](https://mozilla.github.io/form-fill-examples/password_manager/login_and_pw_change_forms.html): registration, password change and five passwords | No offer on any field tried |
+| Mozilla's login with `current-password` | Offered, as before |
+
+The fill was done with the first version of the rule. After the change for labels,
+all of these forms were checked again for an offer. Chrome, Edge, one-time codes
+and a registration form with a single unmarked password were not tried on the phone.
 
 ### Firefox on the Galaxy A54
 
