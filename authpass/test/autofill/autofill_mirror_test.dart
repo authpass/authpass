@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:authpass/autofill/autofill_mirror.dart';
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -296,6 +297,72 @@ void main() {
     coldMirror.failResolution = false;
     expect(await coldMirror.clear(), isTrue);
     expect(keys.items, isEmpty);
+  });
+
+  test('every lock leaves another marker, even on a full disk', () async {
+    final marker = File(
+      p.join(container.path, AutofillMirror.lockMarkerFileName),
+    );
+    await mirror.markLocked();
+    final first = await marker.readAsString();
+    await mirror.markLocked();
+    final second = await marker.readAsString();
+    expect(second, isNot(first));
+    expect(await readVault('one'), 'Before');
+
+    // Stands in for a disk that takes no new file.
+    await Directory('${marker.path}.next').create();
+    await mirror.markLocked();
+    expect(marker.existsSync(), isFalse);
+  });
+
+  test(
+    'a vault which cannot be removed still ends the unlocked time',
+    () async {
+      final marker = File(
+        p.join(container.path, AutofillMirror.lockMarkerFileName),
+      );
+      await Directory(
+        p.join(container.path, '${AutofillManifest.fileName}.next'),
+      ).create();
+      expect(await mirror.removeFile('one'), isFalse);
+      expect(marker.existsSync(), isFalse);
+      expect(await mirror.removeFile('one', removeKeyOnFailure: true), isFalse);
+      final removed = await marker.readAsString();
+      expect(await mirror.clear(), isFalse);
+      expect(await marker.readAsString(), isNot(removed));
+    },
+  );
+
+  test('copies nothing before AutoFill is turned on', () async {
+    var isOn = false;
+    mirror.mayPublish = () async => isOn;
+    final revision = await saveRevision('After');
+    Future<bool> publish() => mirror.syncFile(
+      fileUuid: 'two',
+      name: 'Vault',
+      credentials: revision.credentials,
+      bytes: revision.bytes,
+    );
+    expect(await publish(), isFalse);
+    expect((await mirror.readManifest()).byFileUuid('two'), isNull);
+    expect(keys.items, hasLength(1));
+    isOn = true;
+    expect(await publish(), isTrue);
+  });
+
+  test('stores how long Touch ID may be reused', () async {
+    expect(await mirror.reuseSeconds(), 60);
+    for (final seconds in MacAutofill.reuseChoices) {
+      await mirror.setReuseSeconds(seconds);
+      expect(await mirror.reuseSeconds(), seconds);
+    }
+    final file = File(p.join(container.path, AutofillMirror.settingsFileName));
+    // As the extension: anything unknown asks every time.
+    for (final content in ['broken', '{}', '{"reuseSeconds": 99999}']) {
+      await file.writeAsString(content);
+      expect(await mirror.reuseSeconds(), 0);
+    }
   });
 }
 

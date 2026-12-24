@@ -23,6 +23,8 @@ EMBED_PHASE = 'Embed App Extensions'
 # Compiled from the iOS extension, so both platforms run the same code.
 SHARED_DIR = '../ios/AuthPassAutofill'
 SHARED_SOURCES = %w[AutofillEngine.swift].freeze
+# Compiled from the iOS app into the macOS app.
+SHARED_APP_SOURCE = '../ios/Runner/AutofillIdentityChannel.swift'
 
 project = Xcodeproj::Project.open('Runner.xcodeproj')
 app = project.targets.find { |t| t.name == 'Runner' } or raise 'Runner target not found'
@@ -122,6 +124,18 @@ target.build_configurations.each do |config|
   # An app without the extension still compiles it, but needs no profile for it.
   config.build_settings['CODE_SIGNING_ALLOWED'] = '$(AUTHPASS_MAC_AUTOFILL)'
 end
+
+# --- the app's side of it ------------------------------------------------------------
+
+raise "missing #{SHARED_APP_SOURCE}" unless File.exist?(SHARED_APP_SOURCE)
+
+project.files.select { |f| f.path&.end_with?(File.basename(SHARED_APP_SOURCE)) }.each do |file|
+  app.source_build_phase.remove_file_reference(file)
+  file.remove_from_project
+end
+runner = project.main_group.children.find { |g| g.display_name == 'Runner' }
+channel = runner.new_reference("../#{SHARED_APP_SOURCE}")
+app.source_build_phase.add_file_reference(channel)
 
 # --- embed into the app ------------------------------------------------------------
 
