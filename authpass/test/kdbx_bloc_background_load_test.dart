@@ -3036,6 +3036,45 @@ void main() {
       expect((await bloc.saveAs(first, target)).fileSource, target);
     });
 
+    // A rename keeps the UUID, so the stored record still opens the right
+    // file and the other vaults must not lose their enrollment over it.
+    test(
+      'a rename which cannot update quick unlock keeps the record',
+      () async {
+        final first = await openFirst(true);
+        await enrollAnother();
+        final saved = store.lastWritten;
+        store.writeError = PlatformException(code: 'Unexpected Error');
+        await bloc.saveAs(
+          first,
+          first.fileSource.copyWithDatabaseName('renamed'),
+        );
+        expect(store.lastWritten, same(saved));
+        expect(bloc.hasQuickUnlockOpen(), isTrue);
+      },
+    );
+
+    test('closing a vault after a forgotten record stores the rest', () async {
+      final first = await openFirst(true);
+      await enrollAnother();
+      final third = _PlainFileSource(uuid: 'third-source')
+        ..written = await _format.create(_credentials, 'third').save();
+      await bloc.openFile(third, _credentials, addToQuickUnlock: true).first;
+      store.writeFailure = AuthExceptionCode.userCanceled;
+      final moved = await bloc.saveAs(first, _PlainFileSource(uuid: 'moved'));
+      expect(store.lastWritten, isEmpty);
+      store.writeFailure = null;
+
+      // The moved vault is not enrolled any more, so closing it writes
+      // nothing. Closing an enrolled one stores those which are left.
+      await pumpEventQueue();
+      await bloc.close(moved.kdbxFile);
+      expect(store.lastWritten, isEmpty);
+      await bloc.close(bloc.fileForFileSource(third)!.kdbxFile);
+      expect(store.lastWritten!.keys.single.uuid, 'other-source');
+      expect(bloc.hasQuickUnlockOpen(), isTrue);
+    });
+
     test('failing to remove a stored password is still reported', () async {
       await openFirst(true);
       store.removeError = PlatformException(code: 'Unexpected Error');
