@@ -184,6 +184,14 @@
   "@chromeHelperMissing": {
     "description": "Shown if the native messaging helper of a paired Chrome is not registered"
   },
+  "chromeExtensionOutdated": "Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.",
+  "@chromeExtensionOutdated": {
+    "description": "Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”"
+  },
+  "chromeUpdateExtension": "Update the extension",
+  "@chromeUpdateExtension": {
+    "description": "Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store"
+  },
   "chromeLocked": "Chrome access locked",
   "@chromeLocked": {
     "description": "Chrome autofill setup in AuthPass preferences for locked"

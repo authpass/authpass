@@ -174,6 +174,13 @@ class AppLocalizationsZh extends AppLocalizations {
       'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.';
 
   @override
+  String get chromeExtensionOutdated =>
+      'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.';
+
+  @override
+  String get chromeUpdateExtension => 'Update the extension';
+
+  @override
   String get chromeLocked => 'Chrome access locked';
 
   @override

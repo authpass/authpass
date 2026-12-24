@@ -37,6 +37,8 @@ and the types of fields to AuthPass on the same computer. After you choose
 an account, the app returns only the requested login fields. The extension
 puts those details in the form. Like any filled fields, they are visible to
 the page and to anyone with access to it. The extension never submits the form.
+If you installed the extension by hand instead of from the Chrome Web Store,
+it also tells the app its version, so the app can say when it is out of date.
 
 AuthPass allows requests from other HTTPS sites by default, once you pair
 Chrome. You still choose each login yourself. To stop filling on websites,

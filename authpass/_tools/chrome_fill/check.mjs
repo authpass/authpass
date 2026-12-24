@@ -39,6 +39,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     assert.equal(version, previous ? '0.4.0' : manifest.version);
     console.log('Verified extension version ' + version);
   }
+  // Version 0.4.0, used for the upgrade test, never sends its version.
+  assert(previous || await worker('manualVersion') === manifest.version,
+    'Chrome does not report a manual installation');
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);

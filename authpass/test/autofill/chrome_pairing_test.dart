@@ -227,6 +227,47 @@ void main() {
   });
 
   test(
+    'knows an extension that was installed by hand and is outdated',
+    () async {
+      final manifest =
+          jsonDecode(
+                File(
+                  '../browser_extensions/autofill/chrome/manifest.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      expect(extensionVersion, manifest['version']);
+      final profile = await start();
+      var nonce = 0;
+      Future<String?> pair([Map<String, Object?> manual = const {}]) =>
+          profile.authorize(
+            jsonEncode({
+              ...request,
+              'step': 'pair',
+              'nonce': '${nonce++}'.padLeft(36, '0'),
+              ...manual,
+            }),
+            'valid',
+          );
+
+      expect(await pair({'manual': '0.4.10'}), 'pair');
+      expect(profile.outdated, isTrue);
+      for (final invalid in [null, 1, '', '0.4', '0.4.0-beta', '0.4.0\n']) {
+        expect(await pair({'manual': invalid}), isNull, reason: '$invalid');
+      }
+      expect(await pair({'other': '0.4.0'}), isNull);
+      expect(await pair({'manual': extensionVersion}), 'pair');
+      expect(profile.outdated, isFalse);
+      expect(await pair({'manual': '0.10.0'}), 'pair');
+      expect(profile.outdated, isFalse);
+      // Chrome updates copies from its store. Those don't send a version.
+      expect(await pair({'manual': '0.4.0'}), 'pair');
+      expect(await pair(), 'pair');
+      expect(profile.outdated, isFalse);
+    },
+  );
+
+  test(
     'no fill before approval and no replacement of a pending offer',
     () async {
       final profile = await start();

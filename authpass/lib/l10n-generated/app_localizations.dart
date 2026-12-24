@@ -412,6 +412,18 @@ abstract class AppLocalizations {
   /// **'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.'**
   String get chromeHelperMissing;
 
+  /// Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”
+  ///
+  /// In en, this message translates to:
+  /// **'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.'**
+  String get chromeExtensionOutdated;
+
+  /// Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store
+  ///
+  /// In en, this message translates to:
+  /// **'Update the extension'**
+  String get chromeUpdateExtension;
+
   /// Chrome autofill setup in AuthPass preferences for locked
   ///
   /// In en, this message translates to:
