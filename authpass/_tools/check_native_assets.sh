@@ -8,7 +8,7 @@
 # executable. Those files are from the project template and do not update with
 # Flutter: until #503 they predated the block, and Linux build 2291 shipped
 # without libauthpass_vault_metadata.so, libcnativeapi.so and libfpw_fd.so —
-# unable to save a local vault, and nothing noticed for a month.
+# unable to save a local vault, and no step of the release noticed.
 #
 # Usage: _tools/check_native_assets.sh linux|windows
 # Run from authpass/, after `flutter build <os> --release`.
