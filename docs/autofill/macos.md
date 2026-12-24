@@ -532,16 +532,29 @@ because the user may still be in AuthPass.
 `macos/Shared/`, `PasskeyListener.swift` in the app, `AppConnection.swift` in the
 extension and `lib/autofill/mac_passkeys.dart`.
 
-- Both sides check each other before anything is read or sent: the audit token from
-  the kernel, our team, the exact id, a release channel (or a development signature in
-  a debug build) and the place inside the app. The app must know that Touch ID was
+- **What proves who is there** is a random key in the keychain of our app group. Only
+  programs signed by us, with a provisioning profile for the group, can read it. The
+  app creates it and it never leaves this Mac. The app must know that Touch ID was
   asked for. The extension must know that the key it hands to the site is ours.
-- The Chrome bridge has the same check in Objective-C. Its socket and folder stay
-  separate, so the Chrome helper cannot reach this one.
+- Each side adds a random number to every connection. Both numbers and the key make
+  two new keys, one for the question and one for the answer. Both messages are
+  encrypted and authenticated with them (HKDF-SHA256, ChaCha20-Poly1305), so nobody
+  can read, change or repeat them. Code: `macos/Shared/SecureConversation.swift`.
+- **The check of the calling process is only a first filter**: our team, the exact id,
+  a release channel (or a development signature in a debug build) and the place inside
+  the app. It asks the kernel who used the other end last. A program can connect,
+  write and then replace itself with our real one, so it passes. The review below
+  found this.
+- The socket and folder of the Chrome bridge are separate, so the Chrome helper cannot
+  reach this one.
+- Another program of the user can still delete or replace the socket. Then creating
+  does not work until the user returns to AuthPass, which opens it again.
 - The app can do two things over it: list the names of databases that can store a
   passkey, and create one. It never sends an entry.
 - `_tools/check_mac_peers.sh` checks with a signed development build that the two
-  accept each other and that the app refuses the same program from another place.
+  accept each other, and that the app refuses the same program from another place and
+  the real extension without the key. It also checks that a program without our
+  profile does not get the key.
 
 **Tested by hand** on 2026-12-24 with a development build, macOS 27.0.1, Safari and a
 local test page:
@@ -552,8 +565,13 @@ local test page:
 - With AuthPass closed, the window asked to unlock the database and continued by
   itself.
 
-Still needed before a release: a security review of this part, a signed release, and
-a native app.
+**Security review** of creating, 2026-12-24, on commit `8091d023`. One high finding:
+the check of the calling process could be passed by a stranger, in both directions.
+The key described above fixes it. Three low findings are fixed too: a socket somebody
+else removed, connections that never ended, and account names with hidden characters.
+
+Still needed before a release: a review of these fixes, a signed release, and a
+native app.
 
 ## First prototype
 

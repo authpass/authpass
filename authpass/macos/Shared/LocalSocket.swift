@@ -1,7 +1,8 @@
 import Foundation
 
-/// A Unix socket in the app group folder, for one question and one answer per
-/// connection. Each is its length in four bytes and then a property list.
+/// A Unix socket in the app group folder. A message is its length in four bytes
+/// and then that many bytes. Every program of the user can reach the socket, so
+/// only `SecureConversation` may use it.
 ///
 /// Every call blocks. Never use it on the main thread.
 struct LocalSocket {
@@ -15,21 +16,35 @@ struct LocalSocket {
     /// Nobody listens.
     case notConnected
     case broken
+    /// Not written by the other one of our two programs, or not just now.
+    case notAuthentic
   }
 
   let descriptor: Int32
+  /// For everything on this connection. A slow writer cannot extend it.
+  private var deadline = DispatchTime.distantFuture
+
+  init(descriptor: Int32) {
+    self.descriptor = descriptor
+  }
 
   func close() {
     Darwin.close(descriptor)
   }
 
-  /// Applies to each read and write. Zero waits for as long as the other side
-  /// lives.
-  func setTimeout(_ seconds: Int) {
-    var time = timeval(tv_sec: seconds, tv_usec: 0)
-    let size = socklen_t(MemoryLayout<timeval>.size)
-    setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &time, size)
-    setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &time, size)
+  /// Starts again with every call.
+  mutating func setTimeout(_ seconds: Int) {
+    deadline = .now() + .seconds(seconds)
+  }
+
+  /// Before each read and write, with the time that is left.
+  private func applyDeadline(_ option: Int32) throws {
+    guard deadline != .distantFuture else { return }
+    let now = DispatchTime.now()
+    guard now < deadline else { throw Failure.broken }
+    let left = max((deadline.uptimeNanoseconds - now.uptimeNanoseconds) / 1000, 1000)
+    var time = timeval(tv_sec: Int(left / 1_000_000), tv_usec: Int32(left % 1_000_000))
+    setsockopt(descriptor, SOL_SOCKET, option, &time, socklen_t(MemoryLayout<timeval>.size))
   }
 
   /// A write to a closed connection must fail instead of ending the process.
@@ -68,7 +83,7 @@ struct LocalSocket {
       // Left behind by the last run. Only the holder of the lock gets here.
       unlink(path)
       let result = try withAddress(path) { Darwin.bind(socket.descriptor, $0, $1) }
-      guard result == 0, chmod(path, 0o600) == 0, Darwin.listen(socket.descriptor, 8) == 0
+      guard result == 0, lchmod(path, 0o600) == 0, Darwin.listen(socket.descriptor, 8) == 0
       else { throw Failure.broken }
       return socket
     } catch {
@@ -96,15 +111,14 @@ struct LocalSocket {
 
   // MARK: - messages
 
-  func send(_ message: [String: Any]) throws {
-    let body = try PropertyListSerialization.data(
-      fromPropertyList: message, format: .binary, options: 0)
+  func send(_ body: Data) throws {
     guard body.count <= Self.limit else { throw Failure.broken }
     let length = withUnsafeBytes(of: UInt32(body.count).bigEndian) { Data($0) }
     let whole = length + body
     try whole.withUnsafeBytes { buffer in
       var sent = 0
       while sent < buffer.count {
+        try applyDeadline(SO_SNDTIMEO)
         let count = write(descriptor, buffer.baseAddress! + sent, buffer.count - sent)
         if count < 0, errno == EINTR { continue }
         guard count > 0 else { throw Failure.broken }
@@ -113,13 +127,10 @@ struct LocalSocket {
     }
   }
 
-  func receive() throws -> [String: Any] {
+  func receive() throws -> Data {
     let length = try read(4).reduce(0) { $0 << 8 | Int($1) }
     guard length > 0, length <= Self.limit else { throw Failure.broken }
-    let message = try PropertyListSerialization.propertyList(
-      from: read(length), options: [], format: nil)
-    guard let message = message as? [String: Any] else { throw Failure.broken }
-    return message
+    return try read(length)
   }
 
   private func read(_ count: Int) throws -> Data {
@@ -127,6 +138,7 @@ struct LocalSocket {
     try data.withUnsafeMutableBytes { buffer in
       var received = 0
       while received < count {
+        try applyDeadline(SO_RCVTIMEO)
         let size = Darwin.read(descriptor, buffer.baseAddress! + received, count - received)
         if size < 0, errno == EINTR { continue }
         guard size > 0 else { throw Failure.broken }

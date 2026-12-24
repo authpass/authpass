@@ -37,8 +37,8 @@ struct NewPasskeySheet: View {
     VStack(spacing: 8) {
       AppIcon(image: appIcon, size: 64)
       Title(text: title)
-      if !model.passkey.account.isEmpty {
-        Text(verbatim: model.passkey.account)
+      if case let account = displayName(model.passkey.account), !account.isEmpty {
+        Text(verbatim: account)
           .foregroundStyle(.secondary)
           .lineLimit(1)
       }

@@ -334,6 +334,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
         unawaited(_deps.kdbxBloc.refreshAutofill());
+        unawaited(_macPasskeys?.listen());
         unawaited(_deps.analytics.collectAutofillOutcomes());
       },
     );

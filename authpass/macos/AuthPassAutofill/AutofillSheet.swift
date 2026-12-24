@@ -176,7 +176,7 @@ struct WorkingView: View {
     VStack(spacing: 8) {
       AppIcon(image: appIcon, size: 64)
       Title(text: title)
-      if let account, !account.isEmpty {
+      if let account = account.map(displayName), !account.isEmpty {
         Text(verbatim: account)
           .foregroundStyle(.secondary)
           .lineLimit(1)

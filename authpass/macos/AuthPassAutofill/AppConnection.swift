@@ -7,9 +7,13 @@ import Foundation
 final class AppConnection: PasskeySaver {
   private let path: String
   private let app: Peer
+  private let group: String
 
   init(folder: URL, app: URL) throws {
-    guard let identifier = Self.appIdentifier else { throw AutofillProblem.failed }
+    guard let identifier = Self.appIdentifier, let group = AutofillFiles.appGroup else {
+      throw AutofillProblem.failed
+    }
+    self.group = group
     path = folder.appendingPathComponent(LocalSocket.name).path
     self.app = Peer(identifier: identifier, location: app)
   }
@@ -42,14 +46,15 @@ final class AppConnection: PasskeySaver {
   func create(_ passkey: NewPasskey, in vault: OpenVault) async throws -> NewPasskeyAnswer {
     let answer: [String: Any]
     do {
-      // Saving may upload the database. The window can be closed meanwhile.
+      // Saving may upload the database. If the app saves it later than this,
+      // trying again returns the same passkey.
       answer = try await ask(
         "create",
         [
           "site": passkey.site, "vault": vault.id, "userHandle": passkey.userHandle,
           "username": passkey.account, "algorithms": passkey.algorithms,
           "excluded": passkey.excluded,
-        ], timeout: 0)
+        ], timeout: 300)
     } catch LocalSocket.Failure.notConnected, LocalSocket.Failure.broken {
       return .failed
     }
@@ -69,18 +74,18 @@ final class AppConnection: PasskeySaver {
   private func ask(
     _ method: String, _ arguments: [String: Any], timeout: Int
   ) async throws -> [String: Any] {
-    let (path, app) = (path, app)
+    let (path, app, group) = (path, app, group)
     return try await withCheckedThrowingContinuation { continuation in
       DispatchQueue.global(qos: .userInitiated).async {
         continuation.resume(
           with: Result {
-            let socket = try LocalSocket.connect(to: path)
+            var socket = try LocalSocket.connect(to: path)
             defer { socket.close() }
-            // Before anything is sent, and nothing it says counts otherwise.
             guard app.isConnected(to: socket.descriptor) else { throw AutofillProblem.failed }
             socket.setTimeout(timeout)
-            try socket.send(["method": method, "arguments": arguments])
-            return try socket.receive()
+            return try SecureConversation.ask(
+              ["method": method, "arguments": arguments], over: socket,
+              key: ConnectionKey.load(accessGroup: group))
           })
       }
     }

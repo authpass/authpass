@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // Creating passkeys in the macOS AutoFill extension, without the app or Touch
@@ -187,8 +188,8 @@ let newPasskeyTests: [(String, @MainActor () async throws -> Void)] = [
   }),
 ]
 
-/// The connection itself. Who may use it is up to `Peer`, which needs two signed
-/// programs: see _tools/check_mac_peers.sh.
+/// The connection itself. The keychain and `Peer` need signed programs: see
+/// _tools/check_mac_peers.sh.
 func testSocket(in folder: URL) async throws {
   print("• messages arrive whole, and broken ones are refused")
   let path = folder.appendingPathComponent(LocalSocket.name).path
@@ -210,8 +211,8 @@ func testSocket(in folder: URL) async throws {
   precondition(mode == 0o600)
 
   func pair() throws -> (LocalSocket, LocalSocket) {
-    let client = try LocalSocket.connect(to: path)
-    let accepted = LocalSocket(descriptor: accept(server.descriptor, nil, nil))
+    var client = try LocalSocket.connect(to: path)
+    var accepted = LocalSocket(descriptor: accept(server.descriptor, nil, nil))
     accepted.ignoreSignal()
     accepted.setTimeout(1)
     client.setTimeout(1)
@@ -220,21 +221,18 @@ func testSocket(in folder: URL) async throws {
   let (client, accepted) = try pair()
   // More than one read or write can move at once.
   let big = Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0) })
-  async let sent: Void = Task.detached {
-    try client.send(["method": "create", "arguments": ["id": big, "n": [-7]] as [String: Any]])
-  }.value
+  async let sent: Void = Task.detached { try client.send(big) }.value
   let received = try accepted.receive()
   try await sent
-  let arguments = received["arguments"] as! [String: Any]
-  precondition(arguments["id"] as? Data == big && arguments["n"] as? [Int] == [-7])
-  refuses(.broken) { try client.send(["id": Data(count: LocalSocket.limit)]) }
+  precondition(received == big)
+  refuses(.broken) { try client.send(Data(count: LocalSocket.limit + 1)) }
   // Nothing to read in time, then a closed connection.
   refuses(.broken) { _ = try accepted.receive() }
   accepted.close()
   refuses(.broken) { _ = try client.receive() }
   client.close()
 
-  for bytes in [[0, 0, 0, 0], [255, 255, 255, 255], [0, 0, 0, 2, 1, 2], [0, 0, 0, 9, 1]] as [[UInt8]] {
+  for bytes in [[0, 0, 0, 0], [255, 255, 255, 255], [0, 0, 0, 9, 1]] as [[UInt8]] {
     let (client, accepted) = try pair()
     precondition(write(client.descriptor, bytes, bytes.count) == bytes.count)
     client.close()
@@ -244,4 +242,93 @@ func testSocket(in folder: URL) async throws {
     } catch {}
     accepted.close()
   }
+
+  // One byte at a time does not extend the time.
+  do {
+    let (client, accepted) = try pair()
+    let writer = Task.detached {
+      _ = write(client.descriptor, [0, 0, 1, 0] as [UInt8], 4)
+      for _ in 0..<20 {
+        try? await Task.sleep(for: .milliseconds(200))
+        _ = write(client.descriptor, [1] as [UInt8], 1)
+      }
+    }
+    let start = ContinuousClock.now
+    refuses(.broken) { _ = try accepted.receive() }
+    precondition(ContinuousClock.now - start < .seconds(2))
+    accepted.close()
+    await writer.value
+    client.close()
+  }
+  try await testConversation(pair)
+}
+
+private func testConversation(_ pair: () throws -> (LocalSocket, LocalSocket)) async throws {
+  print("• only whoever has the key can ask or answer, and only once")
+  let key = SymmetricKey(size: .bits256)
+  let stranger = SymmetricKey(size: .bits256)
+
+  func isNotAuthentic(_ result: Result<Void, any Error>) -> Bool {
+    guard case .failure(let error) = result else { return false }
+    return error as? LocalSocket.Failure == .notAuthentic
+  }
+  /// Runs the extension's side meanwhile.
+  func asking(_ socket: LocalSocket, _ key: SymmetricKey) -> Task<Data?, any Error> {
+    Task.detached {
+      let answer = try SecureConversation.ask(
+        ["method": "create", "arguments": ["id": Data([1, 2])]], over: socket, key: key)
+      return answer["credentialId"] as? Data
+    }
+  }
+
+  // The real two.
+  var (client, app) = try pair()
+  var asked = asking(client, key)
+  let heard = try SecureConversation.listen(on: app, key: key)
+  precondition(heard.question["method"] as? String == "create")
+  precondition((heard.question["arguments"] as? [String: Any])?["id"] as? Data == Data([1, 2]))
+  try heard.conversation.answer(["credentialId": Data([7])])
+  let answered = try await asked.value
+  precondition(answered == Data([7]))
+  client.close()
+  app.close()
+
+  // A stranger asks.
+  (client, app) = try pair()
+  asked = asking(client, stranger)
+  precondition(
+    isNotAuthentic(Result { _ = try SecureConversation.listen(on: app, key: key) }))
+  app.close()
+  _ = await asked.result
+  client.close()
+
+  // A stranger answers. It cannot read the question, so it makes something up,
+  // or sends the question back.
+  for echo in [false, true] {
+    (client, app) = try pair()
+    asked = asking(client, key)
+    try app.send(Data(count: 32))
+    let secret = try app.receive()
+    precondition(secret.range(of: Data("create".utf8)) == nil)
+    try app.send(echo ? Data(secret.dropFirst(32)) : Data(count: 64))
+    let result = await asked.result.map { _ in }
+    precondition(isNotAuthentic(result))
+    client.close()
+    app.close()
+  }
+
+  // A recorded question.
+  (client, app) = try pair()
+  asked = asking(client, key)
+  try app.send(Data(count: 32))
+  let recorded = try app.receive()
+  app.close()
+  _ = await asked.result
+  client.close()
+  (client, app) = try pair()
+  try client.send(recorded)
+  precondition(
+    isNotAuthentic(Result { _ = try SecureConversation.listen(on: app, key: key) }))
+  client.close()
+  app.close()
 }

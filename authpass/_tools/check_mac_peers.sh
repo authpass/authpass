@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks with a signed development build that the app and its AutoFill extension
-# accept each other over their socket, and that the app refuses the same signed
-# program from any other place.
+# accept each other over their socket. The app has to refuse the same signed
+# program from any other place, and also from the right place without the key.
+# A program without our provisioning profile must not get that key.
 #
 #   flutter build macos --debug -t lib/env/development.dart
 #   _tools/check_mac_peers.sh
@@ -40,6 +41,7 @@ codesign -d --entitlements "$work/extension.plist" --xml "$extension" 2>/dev/nul
 codesign -d --entitlements "$work/app.plist" --xml "$app" 2>/dev/null
 
 cat >"$work/main.swift" <<'SWIFT'
+import CryptoKit
 import Foundation
 
 @available(macOS 15.0, *)
@@ -47,7 +49,8 @@ func run() throws {
   let app = URL(fileURLWithPath: CommandLine.arguments[1])
   let group = Bundle.main.object(forInfoDictionaryKey: "AuthPassAppGroup") as! String
   let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)!
-  let socket = try LocalSocket.connect(to: folder.appendingPathComponent(LocalSocket.name).path)
+  let strange = CommandLine.arguments.contains("strange-key")
+  var socket = try LocalSocket.connect(to: folder.appendingPathComponent(LocalSocket.name).path)
   defer { socket.close() }
   let identifier = String(Bundle.main.bundleIdentifier!.dropLast(".autofill".count))
   guard Peer(identifier: identifier, location: app).isConnected(to: socket.descriptor) else {
@@ -59,9 +62,10 @@ func run() throws {
     !Peer(identifier: identifier, location: app.appendingPathComponent("x"))
       .isConnected(to: socket.descriptor))
   socket.setTimeout(10)
+  let key = strange ? SymmetricKey(size: .bits256) : try ConnectionKey.load(accessGroup: group)
   do {
-    try socket.send(["method": "vaults", "arguments": [:] as [String: Any]])
-    let answer = try socket.receive()
+    let answer = try SecureConversation.ask(
+      ["method": "vaults", "arguments": [:] as [String: Any]], over: socket, key: key)
     print(answer["vaults"] is [Any] && answer["isOpen"] is Bool ? "accepted" : "unexpected answer")
   } catch {
     print("refused")
@@ -72,7 +76,36 @@ if #available(macOS 15.0, *) {
 }
 SWIFT
 xcrun swiftc -D DEBUG -target "$(uname -m)-apple-macosx15.0" \
-  macos/Shared/{PeerCheck,LocalSocket}.swift "$work/main.swift" -o "$work/client"
+  macos/Shared/*.swift "$work/main.swift" -o "$work/client"
+
+# A stranger who claims our app group, but has no profile for it.
+cat >"$work/stranger.swift" <<'SWIFT'
+import Foundation
+
+@main struct Stranger {
+  static func main() {
+    do {
+      _ = try ConnectionKey.load(accessGroup: CommandLine.arguments[1])
+      print("got the key")
+    } catch ConnectionKey.Failure.keychain(let status) {
+      print(status == errSecMissingEntitlement ? "refused" : "keychain error \(status)")
+    } catch {
+      print("failed")
+    }
+  }
+}
+SWIFT
+xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx15.0" \
+  macos/Shared/{LocalSocket,SecureConversation}.swift "$work/stranger.swift" -o "$work/stranger"
+group=$(plutil -extract AuthPassAppGroup raw "$extension/Contents/Info.plist")
+cat >"$work/stranger.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.application-groups</key><array><string>$group</string></array>
+</dict></plist>
+PLIST
+codesign -f -s - --entitlements "$work/stranger.plist" "$work/stranger" 2>/dev/null
 
 ditto "$app" "$work/original.app"
 cp "$work/client" "$program"
@@ -88,8 +121,13 @@ for _ in {1..40}; do
   result=$("$program" "$app" 2>&1 || true)
   [[ $result == "failed: notConnected" ]] || break
 done
+keyless=$("$program" "$app" strange-key 2>&1 || true)
+stranger=$("$work/stranger" "$group" 2>&1 || true)
 elsewhere=$("$work/AuthPassAutofill.appex/Contents/MacOS/AuthPassAutofill" "$app" 2>&1 || true)
 echo "extension: $result"
+echo "extension without the key: $keyless"
+echo "stranger who wants the key: ${stranger:-did not start}"
 echo "same program elsewhere: $elsewhere"
 grep -a "\[passkeys\]" "$work/app.log" || true
-[[ $result == accepted && $elsewhere == refused ]]
+[[ $result == accepted && $keyless == refused && $elsewhere == refused ]]
+[[ $stranger != "got the key" ]]

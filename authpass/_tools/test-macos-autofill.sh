@@ -37,6 +37,6 @@ fi
 
 xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" \
   macos/AuthPassAutofill/{AutofillUnlock,AutofillFiles,AutofillSheetModel,AutofillText,NewPasskeyModel,Requester,TouchIDPresence}.swift \
-  macos/Shared/LocalSocket.swift test/autofill/{AutofillUnlockTests,NewPasskeyTests}.swift -o "$work/test"
+  macos/Shared/{LocalSocket,SecureConversation}.swift test/autofill/{AutofillUnlockTests,NewPasskeyTests}.swift -o "$work/test"
 # The tests expect the English texts, whatever the language of this Mac.
 "$work/test" "$work" -AppleLanguages '(en)'

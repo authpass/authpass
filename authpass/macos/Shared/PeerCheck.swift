@@ -4,9 +4,10 @@ import Security
 
 /// Which program is at the other end of a socket.
 ///
-/// The app and its AutoFill extension accept nobody but each other: a stranger
-/// could otherwise create passkeys without Touch ID, or hand a website a key of
-/// its own. Every program of the user can reach the socket's folder.
+/// This turns strangers away early, but it proves nothing. A program can connect,
+/// write and then replace itself with the real one before we look, and somebody
+/// else may still hold the same connection. What proves who is there is the key
+/// of `SecureConversation`.
 @available(macOS 15.0, *)
 struct Peer {
   let identifier: String
@@ -15,8 +16,7 @@ struct Peer {
 
   private static let team = "64ZPC769JY"
 
-  /// Asks the kernel who opened the other end. The process cannot influence the
-  /// answer, and the audit token stays unique when a process id is used again.
+  /// Looks at the program which used the other end last.
   func isConnected(to socket: Int32) -> Bool {
     var token = audit_token_t()
     var size = socklen_t(MemoryLayout<audit_token_t>.size)

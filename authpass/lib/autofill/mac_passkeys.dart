@@ -28,8 +28,12 @@ class MacPasskeys {
   /// Does nothing before macOS 15 and in a build without the extension.
   Future<void> start() async {
     _channel.setMethodCallHandler(handle);
-    await _channel.invokeMethod<void>('listen'); // NON-NLS
+    await listen();
   }
+
+  /// Again whenever the user returns, in case another copy of the app had the
+  /// connection until now, or somebody removed its file.
+  Future<void> listen() => _channel.invokeMethod<void>('listen'); // NON-NLS
 
   void dispose() => _channel.setMethodCallHandler(null);
 
