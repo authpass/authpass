@@ -83,9 +83,10 @@ below so it can be added later without a redesign.
    with or without a passkey, still import silently. Whether a staged
    operation is new or a change is decided at merge time, against the main
    file as it is then: a sync can have created the entry meanwhile, and then
-   it is shown as a diff too. **The merge must be safe first**: issue #439
-   records silent data loss on several paths of `KdbxFile.merge`
-   (kdbx.dart issues #22–#27); this staging merge waits for those fixes.
+   it is shown as a diff too. The merge fixes this waited for (issue #439,
+   kdbx.dart issues #22–#27) have shipped. A merge still keeps one whole
+   version of an entry edited on both sides, so new passkeys get their own
+   entry ([passkeys.md](passkeys.md)).
    Timeliness: reminder in the extension UI while
    staging is pending
    (KeePassium 2.4 ships this pattern); optional AuthPass Cloud silent push as

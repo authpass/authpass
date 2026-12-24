@@ -15,7 +15,7 @@ how a request reaches AuthPass.
 | Platform | Route | Can we build it now? |
 |---|---|---|
 | Android 14+ | System API, `CredentialProviderService` | Yes. Covers apps and browsers that use Credential Manager |
-| macOS 14+ | System AutoFill extension | Yes, but AuthPass has no macOS AutoFill extension yet. It has to be built first |
+| macOS 14+, creating from 15 | System AutoFill extension | Yes, but AuthPass has no macOS AutoFill extension yet. It has to be built first |
 | Chrome on macOS and Windows | AuthPass extension | Probably, after a compatibility test. It conflicts with some other password managers |
 | Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
 | Chrome on Linux | AuthPass extension | Only after Linux gets the desktop helper the extension talks to |
@@ -46,20 +46,25 @@ Like that package it must not depend on Flutter.
 **Storage.** Use the `KPEX_PASSKEY_*` fields KeePassXC defined
 ([source](https://github.com/keepassxreboot/keepassxc/blob/develop/src/core/EntryAttributes.cpp)):
 
-| Field | Protected |
-|---|---|
-| `KPEX_PASSKEY_CREDENTIAL_ID` | yes |
-| `KPEX_PASSKEY_PRIVATE_KEY_PEM` | yes |
-| `KPEX_PASSKEY_USER_HANDLE` | yes |
-| `KPEX_PASSKEY_RELYING_PARTY` | no |
-| `KPEX_PASSKEY_USERNAME` | no |
-| `KPEX_PASSKEY_FLAG_BE`, `KPEX_PASSKEY_FLAG_BS` | no |
+| Field | Content | Protected |
+|---|---|---|
+| `KPEX_PASSKEY_CREDENTIAL_ID` | base64url without padding. 32 random bytes for new ones | yes |
+| `KPEX_PASSKEY_PRIVATE_KEY_PEM` | PKCS#8 PEM | yes |
+| `KPEX_PASSKEY_USER_HANDLE` | base64url without padding | yes |
+| `KPEX_PASSKEY_RELYING_PARTY` | `rpId` | no |
+| `KPEX_PASSKEY_USERNAME` | account name | no |
+| `KPEX_PASSKEY_FLAG_BE`, `KPEX_PASSKEY_FLAG_BS` | `1` or `0`. Also accept `true`. Missing means `1` | no |
 
-- Also read the older names `KPEX_PASSKEY_GENERATED_USER_ID` and
-  `KPXC_PASSKEY_USERNAME`.
-- The kdbx format does not change. `kdbx.dart` already has tests that these
-  fields survive saving and merging.
-- An entry holds one passkey. Never overwrite an existing one.
+- Two older names win over the current ones when present, as in KeePassXC:
+  `KPEX_PASSKEY_GENERATED_USER_ID` holds the **credential id** despite its
+  name, and `KPXC_PASSKEY_USERNAME` holds the account name.
+- The kdbx format does not change.
+- **A new passkey always gets its own new entry.** When two devices edit the
+  same entry, a merge keeps one whole version and moves the other to the
+  history. A passkey added to an existing entry could vanish that way and lock
+  the user out. Adding one to an existing login needs a merge that keeps these
+  fields first.
+- Never overwrite an existing passkey.
 
 **Two layers.** The platforms ask for different things:
 
@@ -86,6 +91,26 @@ If one is left out of the first release, show that passkey as unsupported.
 
 **Matching.** Look up passkeys by exact `rpId` and credential id. Never use the
 password `CredentialMatcher`, which is deliberately lenient.
+
+**Creating.** These rules apply on every platform:
+
+- Use ES256 if the site accepts it. Otherwise fail with `NotSupportedError`.
+- If the site lists a passkey we already hold (`excludeCredentials`), ask the
+  user first and only then answer `InvalidStateError`. An immediate refusal
+  would tell the site which accounts exist.
+- Keep one passkey per `rpId` and user handle. If there is one already, explain
+  it to the user and refuse.
+- Any other refusal is `NotAllowedError`, whatever the reason.
+- If several databases are open, the user picks one. If none is open, unlock
+  first. Excluded and read-only databases are not offered.
+- Store the verified origin or app that created the passkey in its own field.
+  The rules are in
+  [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
+  Chrome*).
+- Report success only after the vault is saved where it lives. For a cloud file
+  that means after the upload. If saving fails, creation fails and the new
+  entry is removed. AuthPass keeps unsent changes only in memory today, so
+  creating while offline needs an encrypted store for pending changes first.
 
 **Logs.** Private keys, user handles, challenges and signatures never appear in
 logs, errors or analytics.
@@ -128,10 +153,16 @@ AutoFill is also excluded here.
 
 - *Browsers:* `callingAppInfo.getOrigin()` with an allowlist of package names
   and signatures. Generate it from the same source as `BrowserSignatures`, so
-  there is one list. Unknown browsers are refused.
+  there is one list. Unknown browsers are refused. If `getOrigin()` throws, stop.
+  Never treat that caller as a native app.
+  The browser has already checked `rpId` against the page. Do not repeat that
+  check, because sites may legitimately use a related domain. Sign the hash the
+  browser supplies and return a placeholder for the client data.
 - *Native apps:* fetch `https://<rpId>/.well-known/assetlinks.json` and check
-  the package name, signature and `get_login_creds` relation. On failure,
-  including no network, refuse with a clear message.
+  the package name, signature (including older certificates after a key change)
+  and `get_login_creds` relation. On failure, including no network, refuse with
+  a clear message. The origin is `android:apk-key-hash:` followed by the hash of
+  the signing certificate.
 - The network check tells the site's server that a sign-in is happening. Do not
   route it through an AuthPass server.
 
@@ -140,11 +171,8 @@ AutoFill is also excluded here.
 - The popup picker is read-only today, so this adds a new way to write.
 - Only one Flutter engine may write the vault. If the main app has it open, the
   main app saves. Otherwise the picker opens, saves and closes it.
-- Report success only after the passkey is stored durably. Otherwise the site
-  would register a key that AuthPass does not have.
-- If a remote file cannot be uploaded, keep the change locally, upload it later
-  and tell the user.
-- Refuse when the site lists a credential we already hold (`excludeCredentials`).
+- The rules under [Shared core](#shared-core) apply, including saving before
+  reporting success.
 
 **Settings.** Show a separate passkey status next to the AutoFill status, with
 a button that opens the system screen (`createSettingsPendingIntent()`).
@@ -153,7 +181,8 @@ this, and test Samsung's extra selection screens.
 
 **Limits to explain to users**
 
-- Chrome must allow other providers (**Autofill using another service**).
+- Chrome may need **Autofill using another service** turned on. Whether that
+  affects passkeys is a question for the prototype.
 - Bitwarden users [report](https://github.com/bitwarden/android/issues/5499)
   that Samsung phones sometimes lose the selected provider.
 
@@ -180,7 +209,8 @@ confirms it, the Chrome extension does not need passkeys on macOS.
   the extension shows the prompt. The AuthPass app then saves it, because it is
   the only writer of the vault. If AuthPass is closed, the extension starts it.
 - That needs a connection between the extension and the app, which can reuse
-  code from the Chrome extension's connection.
+  code from the Chrome extension's connection. It requires macOS 15, so macOS 14
+  can sign in with passkeys but not create them.
 
 ## iOS
 
@@ -248,8 +278,8 @@ those two systems. Passkeys come to macOS first, then Windows.
 `create` in the page and sends the request to the app. The app checks it, asks
 the user and signs. The private key never reaches the browser. The full rules
 are in [autofill-and-save.md](../agent-access/autofill-and-save.md) and apply
-unchanged, except that Windows Hello must be accepted wherever they name only
-Touch ID.
+unchanged, except that they name only Touch ID. Windows Hello, and on Linux the
+vault password entered for that request, must be accepted too.
 
 **Evidence that supports that design's warnings**
 

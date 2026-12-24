@@ -463,10 +463,10 @@ page offers one.
 
 ## Passkeys in Chrome
 
-Chrome on the desktop does not pass passkey requests to third-party password
-managers itself, as it does not for passwords
-([research.md](../autofill/research.md)); whether they reach one through the
-operating system's passkey providers is spike S15. Browser-extension
+Chrome on macOS passes passkey requests to system providers by design, probably
+including third-party ones ([macos.md](../autofill/macos.md#7-chrome-on-macos-s15);
+the hands-on test, spike S15, is open). Where that is not available,
+browser-extension
 password managers step in front of the page's WebAuthn call instead;
 KeePassXC-Browser does this with KeePassXC. AuthPass's extension can do the
 same, and nearly everything it needs is already in this plan.

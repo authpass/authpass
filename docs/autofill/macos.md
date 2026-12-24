@@ -126,7 +126,7 @@ that removes them on exit).
 **Decision: work as on Android.** One Touch ID unlocks password filling for a
 short time.
 
-What Android does today (**confirmed**, `LockPolicy.kt`):
+What Android does today (**confirmed**, `LockPolicy.kt`, `LauncherLock.kt`):
 
 - AuthPass locks after 5 minutes without input (choices: immediately to never).
 - After leaving AuthPass or filling, AutoFill works for 60 seconds without
@@ -135,10 +135,14 @@ What Android does today (**confirmed**, `LockPolicy.kt`):
 
 On macOS:
 
-- Use the same choices and the same default of 60 seconds. The time starts at
-  Touch ID and further fills do not extend it.
+- Use the same choices and the same default of 60 seconds. Unlike on Android the
+  time starts at Touch ID, and further fills do not extend it.
 - End it when the screen locks, the Mac sleeps, the user locks AuthPass or the
   database is closed.
+- The extension cannot see that the user locked AuthPass, because locking leaves
+  the mirrored vault and keys in place. The app therefore writes a lock marker
+  to the app group. The extension checks the marker and the list of databases
+  before every fill.
 - Passkeys ask for Touch ID each time. Otherwise AuthPass could not honestly
   tell the site that the user was verified for this request.
 - iOS asks for every fill today. It could get the same setting later.
@@ -178,7 +182,8 @@ does not apply to the extension.
   `SecCodeCheckValidityWithProcessRequirement`, and `Presence.swift` uses
   `LAEnvironment`. Both start at macOS 15 (**confirmed** in the SDK). macOS 14
   would need an older API for the check. Requiring macOS 15 for the connection
-  alone is acceptable.
+  alone is acceptable. Creating passkeys and Macs without Touch ID then need
+  macOS 15.
 - *Apple Silicon:* the build script targets it, and the bundled Dart runtime
   has no Intel code. The extension uses neither.
 
@@ -369,7 +374,7 @@ revised here.
 | 1 | Foundations: development ids, profiles, target script, build, release checks | M | Both release builds contain the signed extension, and notarization and an App Store upload accept it |
 | 2 | Passwords | M–L | Safari and a native app fill from an open vault and with AuthPass quit. It also fills while AuthPass is locked. The short unlocked time works, or every fill asks if the prototype ruled it out. Closed database, cancel, outdated key and missing Touch ID show the right message. Tested on macOS 14, 15, 26 and 27, and on Intel |
 | 3 | Connection to the app | M | The app and extension accept only each other. The extension starts AuthPass when needed. Macs without Touch ID can fill after approval in the app |
-| 4 | Passkeys | L | Sign-in and creation work in Safari, Chrome and a native app. Sign-in works with AuthPass quit |
+| 4 | Passkeys | L | Sign-in works on macOS 14 and later, creation on macOS 15 and later, in Safari, Chrome and a native app. Sign-in works with AuthPass quit |
 
 Phase 4 needs the shared passkey core from [passkeys.md](passkeys.md). Phases 2,
 3 and 4 each need a security review.
@@ -393,6 +398,8 @@ It has to answer:
 8. Does the extension stay alive between fills, so a second fill within 60
    seconds needs no Touch ID?
 9. Does macOS show its own Touch ID prompt in addition to ours?
+10. Does the extension see a lock marker written by the app, and stop filling
+    without Touch ID at once?
 
 **What the maintainer has to do:** allow Xcode to
 sign with the development certificate, and turn the extension on in System

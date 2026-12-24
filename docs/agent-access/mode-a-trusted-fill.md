@@ -165,7 +165,9 @@ and the browser hands the request to an authenticator. There are two routes:
    too ([Mondello, 2023](https://hachyderm.io/@rmondello/110509448037547578)).
    If that holds, one macOS provider extension that declares passkey support
    covers Safari *and* Chrome.
-   - **Unconfirmed.** Google's docs name only Google Password Manager and
+   - **Likely, not yet tested.** Chrome's source and Apple's documentation
+     support it ([macos.md](../autofill/macos.md#7-chrome-on-macos-s15)).
+     Google's docs name only Google Password Manager and
      iCloud Keychain on macOS
      ([Google](https://developers.google.com/identity/passkeys/supported-environments)).
      Reports that third-party managers work in Chrome on macOS do not
