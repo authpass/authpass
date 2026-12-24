@@ -3015,7 +3015,8 @@ void main() {
       expect(store.lastWritten, hasLength(2));
       store.writeFailure = AuthExceptionCode.userCanceled;
       await bloc.saveAs(first, _PlainFileSource(uuid: 'moved'));
-      expect(delegate.canceledSetups, 1);
+      expect(delegate.failedSetups, 1);
+      expect(delegate.canceledSetups, 0);
       expect(store.lastWritten, isEmpty);
 
       store.writeFailure = null;

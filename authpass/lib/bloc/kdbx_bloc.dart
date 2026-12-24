@@ -2498,13 +2498,17 @@ class KdbxBloc {
           _openedFilesQuickUnlock.add(output);
         }
       } on Exception catch (e, stackTrace) {
-        if (oldSource.uuid != output.uuid) {
+        final forget = oldSource.uuid != output.uuid;
+        if (forget) {
           await _forgetQuickUnlockAfterMove();
         }
         _quickUnlockNotSaved(
           e,
           stackTrace,
-          onCanceled: () => delegate?.quickUnlockSetupCanceled(),
+          // Once the record is gone, the password is needed after a cancel too.
+          onCanceled: () => forget
+              ? delegate?.quickUnlockSetupFailed()
+              : delegate?.quickUnlockSetupCanceled(),
         );
       }
     }
