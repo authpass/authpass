@@ -381,6 +381,10 @@ AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" -
 flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_windows_test.dart
 ```
 
+Keep `out` off `/tmp`. The folder and peer checks compare real paths and
+reject its symbolic link. The app waits for drawn frames, so leave the Mac
+alone while a test runs.
+
 The upgrade check requires commit `0366ccb7911916de34a95de2104a08ae0752475f`
 in local Git history for the 0.4.0 client. The test pairs that client and
 loads the current extension at the same path with the same test key,

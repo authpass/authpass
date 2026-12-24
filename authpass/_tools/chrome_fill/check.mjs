@@ -260,18 +260,19 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await click('document.querySelector("input")');
   assert(await site('!' + icon));
   const toolbar = 'chrome.tabs.query({active:true}).then(([tab]) => start(tab))';
-  await worker(toolbar);
-  await empty();
-  assert.equal(screen(), 'idle');
-  driver.write('enable-fixture\n');
-  await until('site opt-in', () => screen() === 'enable-fixture');
+  // Pairing allows other sites by default.
   await worker(toolbar);
   await prompt();
   driver.write('cancel\n');
   await empty();
   driver.write('disable-fixture\n');
   await until('site opt-out', () => screen() === 'disable-fixture');
-  console.log('Verified opt-in, toolbar injection and cancellation on a second sample origin');
+  // AuthPass declines the next request without showing the chooser.
+  await worker(toolbar);
+  await until('declined request', () => worker('!pending'));
+  await untouched();
+  assert.equal(screen(), 'disable-fixture');
+  console.log('Verified the default, toolbar injection, cancellation and opt-out on a second sample origin');
 
   const firstInput = 'document.querySelector("input")';
   await visit('/username', `
