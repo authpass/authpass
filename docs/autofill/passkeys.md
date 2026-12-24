@@ -1,7 +1,7 @@
 # Passkeys in AuthPass: plan
 
-Status: 2026-12-24. Signing in on Android is written but has not run on a device
-yet. Everything else is a proposal. This is the separate
+Status: 2026-12-24. Signing in on Android is built and works on an emulator.
+Everything else is a proposal. This is the separate
 passkey plan that [plan.md](plan.md) asks for. Background is in
 [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
@@ -198,7 +198,7 @@ test app on the branch `claude/passkey-android-probe`)
 - Not tested: a Samsung phone, fingerprint, native apps, other browsers, and
   the step after unlocking up to the finished sign-in.
 
-**Sign-in as built** (2026-12-24, not tested on a device yet)
+**Sign-in as built** (2026-12-24)
 
 - One check covers both steps. Quick Unlock or a master password entered for a
   request also confirms it, for that request, caller and site only, for 60
@@ -210,15 +210,23 @@ test app on the branch `claude/passkey-android-probe`)
 - `include` statements in `assetlinks.json` are not followed. Apps of sites that
   use them are refused.
 - The `Action` that opens AuthPass is not there yet.
-- To test: whether the unlocked engine is ready when a row is tapped quickly,
-  cancelling and choosing again, Samsung's own selector, a native app, other
-  browsers and a minified release build.
+- Tested in AuthPass on the Android 16 emulator with Chrome 128. The page
+  verified all five completed sign-ins: open vault, locked vault with one
+  password entry, one allowed passkey, rotating during the check, and a vault
+  that locked while the list was showing. Cancelling and choosing again works.
+  An unknown passkey shows a message, and screen off closes that window.
+- Not tested: Quick Unlock, a real phone, Samsung's own selector, a native app,
+  other browsers, current Chrome and a minified release build.
 
 **Limits to explain to users**
 
 - Passkeys in Chrome do not need **Autofill using another service** and AuthPass
   does not have to be the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
+- Chrome 128 asks other password managers only while Google has switched on
+  `WebAuthenticationAndroidCredMan` remotely. This changed between two starts of
+  Chrome, and it then said "No passkeys available" without asking AuthPass. The
+  later tests forced it on. The current Chrome source no longer has this switch.
 - Bitwarden users [report](https://github.com/bitwarden/android/issues/5499)
   that Samsung phones sometimes lose the selected provider.
 
