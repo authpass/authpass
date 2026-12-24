@@ -470,8 +470,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get macAutofillTitle => 'AutoFill in Safari and other apps';
 
   @override
-  String get macAutofillOff =>
-      'Off. Click to turn on AuthPass in System Settings. Needs Touch ID.';
+  String get macAutofillOff => 'Off. Click to turn it on. Needs Touch ID.';
 
   @override
   String get macAutofillOn =>

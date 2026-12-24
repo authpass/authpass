@@ -547,7 +547,7 @@
   },
   "macAutofillTitle": "AutoFill in Safari and other apps",
   "@macAutofillTitle": {"description": "macOS preference which opens the System Settings page for password AutoFill."},
-  "macAutofillOff": "Off. Click to turn on AuthPass in System Settings. Needs Touch ID.",
+  "macAutofillOff": "Off. Click to turn it on. Needs Touch ID.",
   "@macAutofillOff": {"description": "Shown below macAutofillTitle while macOS does not use AuthPass for AutoFill."},
   "macAutofillOn": "On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.",
   "@macAutofillOn": {"description": "Shown below macAutofillTitle while macOS uses AuthPass for AutoFill."},

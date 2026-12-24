@@ -925,7 +925,7 @@ abstract class AppLocalizations {
   /// Shown below macAutofillTitle while macOS does not use AuthPass for AutoFill.
   ///
   /// In en, this message translates to:
-  /// **'Off. Click to turn on AuthPass in System Settings. Needs Touch ID.'**
+  /// **'Off. Click to turn it on. Needs Touch ID.'**
   String get macAutofillOff;
 
   /// Shown below macAutofillTitle while macOS uses AuthPass for AutoFill.
