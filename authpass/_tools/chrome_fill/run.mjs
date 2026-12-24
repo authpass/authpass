@@ -139,13 +139,22 @@ async function automate(origin, args) {
 
 async function checkBrowser(root, origin, args, stage) {
   await withChrome(chrome, root, async (_, product, api) => {
-    // Keep the extension ID, profile and native registration across updates.
-    const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
-    assert.equal(loaded.id, id, 'Unexpected demo extension');
-    // Chrome can answer before its first tab exists.
+    // Find the blank tab first. A new extension opens its page in there.
     const target = await until('first tab', async () =>
       (await api.send('Target.getTargets')).targetInfos.find(t =>
         t.type === 'page' && t.url === 'about:blank'));
+    // Keep the extension ID, profile and native registration across updates.
+    const loaded = await api.send('Extensions.loadUnpacked', { path: extension });
+    assert.equal(loaded.id, id, 'Unexpected demo extension');
+    // Chrome reports an installation each time, which opens the setup page.
+    // Opening later, it would cover the login page and end a request. Version
+    // 0.4.0 has no such page, and Chrome reports nothing when it is replaced.
+    const silent = upgrade && (stage === 'pair' || stage === 'browser-only');
+    if (!silent) {
+      await until('setup page after installation', async () =>
+        (await api.send('Target.getTargets')).targetInfos.some(t =>
+          t.targetId === target.targetId && t.url === 'chrome-extension://' + id + '/pair.html'));
+    }
     const page = await api.attach(target.targetId);
     await page('Page.bringToFront');
     console.log(product + ' connected');

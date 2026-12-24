@@ -39,6 +39,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     assert.equal(version, previous ? '0.4.0' : manifest.version);
     console.log('Verified extension version ' + version);
   }
+  // Version 0.4.0, used for the upgrade test, never sends its version.
+  assert(previous || await worker('manualVersion') === manifest.version,
+    'Chrome does not report a manual installation');
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
@@ -180,12 +183,24 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   async function visit(path, edit = '') {
     await page('Page.bringToFront');
     const url = origin + path;
+    // A late loading event for this page would end the request that follows.
+    await worker(`{
+      globalThis.loaded = false;
+      const done = (_, change, tab) => {
+        if (change.status !== 'complete' || tab.url !== ${JSON.stringify(url)}) return;
+        chrome.tabs.onUpdated.removeListener(done);
+        globalThis.loaded = true;
+      };
+      chrome.tabs.onUpdated.addListener(done);
+      true;
+    }`);
     await page('Page.navigate', { url });
     await until('fixture', () => site('location.href === ' + JSON.stringify(url) +
       ' && document.readyState === "complete" && typeof submissions === "number"'));
     await until('active tab', () => worker(
       'chrome.tabs.query({active:true}).then(([tab]) => eligible(tab) && tab.url === ' +
         JSON.stringify(url) + ')'));
+    await until('page load in the extension', () => worker('loaded'));
     if (edit) await site(edit + ';true');
   }
 
