@@ -12,6 +12,17 @@ class PreviewVisibility extends ValueNotifier<bool> {
     debugLabel: 'Chrome workspace switch', // NON-NLS
   );
 
+  /// The back button of the settings.
+  final backFocus = FocusNode(debugLabel: 'Back to AuthPass'); // NON-NLS
+
+  void focusBack() {
+    final context = backFocus.context;
+    // Not behind an open dialog.
+    if (context != null && (ModalRoute.isCurrentOf(context) ?? false)) {
+      backFocus.requestFocus();
+    }
+  }
+
   bool? _before;
   bool _requested = false;
 
@@ -21,6 +32,7 @@ class PreviewVisibility extends ValueNotifier<bool> {
   @override
   void dispose() {
     switchFocus.dispose();
+    backFocus.dispose();
     super.dispose();
   }
 
@@ -53,6 +65,7 @@ void showRequests(
   PreviewVisibility visible,
 ) {
   var unlocking = false;
+  var ready = false;
   Request? shown;
   Route<void>? route;
 
@@ -68,10 +81,12 @@ void showRequests(
 
   demo.addListener(() {
     final unlock = demo.requestedUnlock;
-    if (unlock && !unlocking) {
+    // Also come back once the person has opened the paired databases.
+    if (unlock && (!unlocking || (demo.ready && !ready))) {
       visible._request(settings: true);
     }
     unlocking = unlock;
+    ready = demo.ready;
 
     final request = demo.locked ? null : demo.pending;
     if (identical(request, shown)) {

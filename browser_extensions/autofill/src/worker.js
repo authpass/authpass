@@ -53,13 +53,23 @@ function syncFields() {
   });
   return updating;
 }
-chrome.runtime.onInstalled.addListener(syncFields);
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  // Nothing works before pairing, and Chrome hides the button at first.
+  if (reason === 'install') void chrome.runtime.openOptionsPage();
+  return syncFields();
+});
 chrome.runtime.onStartup.addListener(syncFields);
 // The options tab can close during a prompt, or Chrome may restore a
 // withheld grant directly. Reconcile independently of the options UI.
 chrome.permissions.onAdded.addListener(syncFields);
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.url !== chrome.runtime.getURL('pair.html') || message !== 'sync-fields') return;
+  if (sender.url !== chrome.runtime.getURL('pair.html')) return;
+  if (message === 'no-form') {
+    reply(noForm);
+    noForm = false;
+    return;
+  }
+  if (message !== 'sync-fields') return;
   syncFields().then(() => reply(true), () => reply(false));
   return true;
 });
@@ -131,10 +141,17 @@ async function start(tab) {
     finish(request);
   }
 }
+// Whether the extension page still has to explain why nothing was filled.
+let noForm = false;
+
 // Without a pairing or a form there is nothing to fill. Show the connection
 // and what to do next instead.
 async function clicked(tab) {
-  if (eligible(tab) && await profileStore().catch(() => {}) && await start(tab) !== false) return;
+  noForm = false;
+  if (eligible(tab) && await profileStore().catch(() => {})) {
+    if (await start(tab) !== false) return;
+    noForm = true;
+  }
   await chrome.runtime.openOptionsPage();
 }
 chrome.action.onClicked.addListener(clicked);

@@ -102,7 +102,7 @@ Future<void> startDriver(
     if (command.startsWith('compare ')) {
       await _rendered('comparison');
       final label = _keys['comparison']!.currentWidget! as Text;
-      if (label.data != command.substring(8)) {
+      if (label.data!.replaceAll(' ', '') != command.substring(8)) {
         exit(3);
       }
       stdout.writeln('matched');
@@ -182,6 +182,17 @@ Future<void> startDriver(
       showSettings();
       await WidgetsBinding.instance.endOfFrame;
     }
+    if (command.contains('@')) {
+      // The list ignores clicks at first, see Chooser.
+      await _rendered(command);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
+    await _rendered(command);
+    // The settings scroll in a small window.
+    await Scrollable.ensureVisible(
+      _context(command)!,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
     final box = await _rendered(command);
     final center = box.localToGlobal(box.size.center(Offset.zero));
     final binding = WidgetsBinding.instance;

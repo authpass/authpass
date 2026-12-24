@@ -283,14 +283,17 @@ async function testWorker(manifest = readManifest()) {
   const scripts = new Map();
   const origins = new Set();
   const messages = [];
-  let added, removed;
+  let added, removed, installed, received;
   const url = 'https://login.example.com:8444/path?test=true';
   const tab = { id: 8, active: true, url, status: 'complete' };
   const chrome = {
     action: { onClicked: event, setBadgeText: async () => {}, setTitle: async ({ title }) => { profile.title = title; } },
     tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [tab],
       sendMessage: async (_, message) => { messages.push(message); } },
-    runtime: { onConnect: event, onInstalled: event, onStartup: event, onMessage: event, getManifest: () => manifest,
+    runtime: { onConnect: event, onStartup: event, getManifest: () => manifest,
+      onInstalled: { addListener(callback) { installed = callback; } },
+      onMessage: { addListener(callback) { received = callback; } },
+      getURL: path => 'chrome-extension://id/' + path,
       openOptionsPage: async () => { profile.opened++; } },
     permissions: {
       getAll: async () => ({ origins: [...origins] }),
@@ -326,6 +329,13 @@ async function testWorker(manifest = readManifest()) {
   });
   return {
     ...worker, profile, scripts, injections, messages, tab, url,
+    install: reason => installed({ reason }),
+    // Only the synchronous answers of the worker.
+    ask: (message, url = 'chrome-extension://id/pair.html') => {
+      let answer;
+      received(message, { url }, reply => { answer = reply; });
+      return answer;
+    },
     grant: (...patterns) => {
       patterns.forEach(pattern => origins.add(pattern));
       return added({ origins: patterns });
@@ -373,13 +383,74 @@ test('the toolbar shows how to connect until this profile is paired', async () =
   assert.equal(injections.length, 2);
 });
 
+test('only a new installation opens the extension page', async () => {
+  const { install, profile } = await testWorker();
+  for (const reason of ['update', 'chrome_update', 'shared_module_update']) await install(reason);
+  assert.equal(profile.opened, 0);
+  await install('install');
+  assert.equal(profile.opened, 1);
+});
+
+test('a page loses its button as soon as nothing allows it any more', async () => {
+  const read = file => readFile(join(import.meta.dirname, '../src', file), 'utf8');
+  const listeners = {};
+  let receive;
+  let watching = false;
+  const element = () => ({
+    style: {}, append() {}, prepend() {}, setAttribute() {}, addEventListener() {}, remove() {},
+  });
+  class Observer {
+    observe() { watching = true; }
+    disconnect() { watching = false; }
+  }
+  class HTMLInputElement {
+    type = 'text';
+    value = '';
+  }
+  const page = {
+    origin: 'https://accounts.example.com', URL, AbortController, HTMLInputElement, MutationObserver: Observer,
+    addEventListener() {}, inspectLogin: () => undefined,
+    document: {
+      activeElement: null, createElement: element, createTextNode: data => ({ data }),
+      addEventListener(type, listener, { signal }) {
+        listeners[type] = listener;
+        signal.addEventListener('abort', () => delete listeners[type]);
+      },
+    },
+    location: { href: 'https://accounts.example.com/sign-in' }, fieldLogo: '',
+    chrome: {
+      extension: { inIncognitoContext: false },
+      runtime: { onMessage: { addListener(callback) { receive = callback; } }, getManifest: readManifest },
+    },
+  };
+  page.window = page.top = page;
+  runInNewContext(await read('site.js') + await read('button.js'), page);
+  const focus = () => listeners.focusin?.({ target: new HTMLInputElement() });
+  focus();
+  assert(watching);
+  receive({ matches: ['https://*/*'] });
+  receive({ matches: ['https://accounts.example.com/*'] });
+  assert(watching);
+  receive({ matches: ['https://signin.example.org/*'] });
+  assert(!watching);
+  assert.deepEqual(Object.keys(listeners), []);
+});
+
 test('a page without a sign-in form opens the extension page', async () => {
-  const { clicked, active, profile, tab } = await testWorker();
+  const { clicked, active, ask, profile, tab } = await testWorker();
+  assert.equal(ask('no-form'), false);
   profile.stored = {};
   await clicked(tab);
   assert.equal(profile.opened, 1);
   assert(!active());
   assert.match(profile.title, /No sign-in form/);
+  // The page explains it once. No other page can ask.
+  assert.equal(ask('no-form', 'https://example.com/pair.html'), undefined);
+  assert.equal(ask('no-form'), true);
+  assert.equal(ask('no-form'), false);
+  // Nobody expects a form on a page Chrome keeps to itself.
+  await clicked({ ...tab, url: 'chrome://newtab/' });
+  assert.equal(ask('no-form'), false);
 });
 
 test('an unanswered request opens the extension page unless AuthPass confirms the pairing', async () => {

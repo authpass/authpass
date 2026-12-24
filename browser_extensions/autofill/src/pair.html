@@ -22,9 +22,11 @@
           <output aria-label="Pairing code"></output>
           <p id="status"></p>
         </div>
+        <p id="pin" hidden>To keep AuthPass in view, click the puzzle piece in Chrome’s toolbar, then the pin next to AuthPass.</p>
         <div class="actions">
           <button id="pair" hidden disabled>Compare codes</button>
           <a hidden>Open test page <span aria-hidden="true">→</span></a>
+          <a id="get" href="https://authpass.app/docs/chrome-autofill/" target="_blank" hidden>Get the AuthPass beta <span aria-hidden="true">→</span></a>
           <button id="everywhere" hidden>Show on all websites</button>
           <button id="later" hidden>Not now</button>
           <button id="retry" disabled>Check connection</button>
@@ -75,7 +77,7 @@
         <ul id="sites" aria-label="Sites with field buttons"></ul>
       </div>
       <p>You choose each login in AuthPass, whichever way you ask for it. To stop filling on websites,
-        turn off <b>Allow other HTTPS sites</b> there.</p>
+        turn off <b>Fill logins on websites</b> there.</p>
     </aside>
   </main>
   <footer>
@@ -83,11 +85,10 @@
       <summary>Connection help</summary>
       <p>This extension needs the AuthPass desktop beta, version 1.10.0 or later.
         The Chrome Web Store page of this extension tells you where to get it.</p>
-      <p>Open a database in AuthPass. In <b>Preferences → Chrome autofill</b>, choose
-        <b>Register helper</b> once so Chrome can find the app, then <b>Pair Chrome</b>.
-        Return here and select <b>Compare codes</b>.</p>
+      <p>Open a database in AuthPass. Choose <b>Preferences → Chrome autofill → Pair Chrome</b>.
+        Then click <b>Compare codes</b> here.</p>
       <p>On Windows 11 you’ll need Windows Hello, and Chrome installed for all users in
-        C:\Program Files. Registration applies to your Windows user.</p>
+        C:\Program Files.</p>
       <p>On an Apple Silicon Mac with macOS 15 or later, confirm Chrome’s NativeMessagingHosts folder
         when asked. AuthPass uses Touch ID, Apple Watch or, on a Mac with neither, your Mac password.</p>
       <p>Before moving or removing the app, choose <b>Disconnect Chrome</b> and
