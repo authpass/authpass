@@ -32,7 +32,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chromeAskMac =>
-      'Ask for Touch ID or Apple Watch before filling in Chrome';
+      'Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome';
 
   @override
   String get chromeBetweenChecks =>
@@ -54,7 +54,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chromeResetMac =>
-      'Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.';
+      'Check Keychain access and Touch ID, Apple Watch or your Mac password. Reset the pairing to connect again.';
 
   @override
   String get chromeReset => 'Reset pairing';
@@ -67,7 +67,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chromeChoose =>
-      'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.';
+      'Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Start with test logins in this beta.';
+
+  @override
+  String get chromeRegisterFirst =>
+      'Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.';
 
   @override
   String get chromeHelloUnavailable =>
@@ -75,7 +79,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chromeTouchUnavailable =>
-      'Set up Touch ID or Apple Watch and restart AuthPass to pair.';
+      'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.';
 
   @override
   String get chromeOpenFirst => 'Open a database in AuthPass first.';
@@ -230,11 +234,11 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get chromeOtherSites => 'Allow other HTTPS sites until AuthPass quits';
+  String get chromeOtherSites => 'Allow other HTTPS sites';
 
   @override
   String get chromeOtherSitesInfo =>
-      'Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.';
+      'On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to stop filling on websites. Disconnecting Chrome restores the default.';
 
   @override
   String get chromeRegistrationFailed =>
@@ -246,6 +250,10 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get chromeRepairDetails =>
       'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?';
+
+  @override
+  String get chromeRepairDetailsMac =>
+      'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?';
 
   @override
   String get chromeWindowsHelper =>

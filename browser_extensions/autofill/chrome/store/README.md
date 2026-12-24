@@ -1,113 +1,167 @@
 # Chrome Web Store listing
 
-**AuthPass – KeePass Autofill (Beta)** · English · Privacy & Security
+Copy each field below into the [dashboard](https://chrome.google.com/webstore/devconsole)
+item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
+come from [the manifest](../manifest.json) when you upload the ZIP.
 
-Use the title and short description from [the manifest](../manifest.json).
-Use the [128 px store icon](../../src/icon128.png) and the screenshots of
-[autofill](fill.png), [setup](connect.png) and [the paired profile](connected.png).
+## Store listing tab
 
-## Detailed description
+**Description**
+
+```text
+THIS EXTENSION IS FOR BETA TESTING
 
 Use your KeePass logins in Chrome without copying and pasting passwords.
 
-Click AuthPass in the Chrome toolbar and choose a login in the desktop
-app. AuthPass shows you which site is asking, then fills in your
-username and password. You decide when to sign in.
+Click AuthPass in the Chrome toolbar and choose a login in the desktop app. AuthPass shows you which site is asking, then fills in your username and password. You decide when to sign in.
 
-Two accounts on the same site? Pick the right one each time. You can
-also keep work and personal logins separate by choosing which databases
-your paired Chrome profile can use.
+Two accounts on the same site? Pick the right one each time. You can also keep work and personal logins separate by choosing which databases your paired Chrome profile can use.
 
-Your KeePass files stay where they are. There’s no need to import them
-into Chrome or sign up for another service.
+Your KeePass files stay where they are. There’s no need to import them into Chrome or sign up for another service.
 
-This private beta requires the AuthPass desktop beta for Mac or Windows.
-Please use test logins and a separate Chrome profile.
+WHAT YOU NEED
+• The AuthPass desktop beta, version 1.10.0 or later.
+• Windows 11 with Windows Hello: https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe
+• Or an Apple Silicon Mac with macOS 15 or later, using the AuthPass beta in TestFlight.
 
-## Privacy practices
+This is a beta, so please start with a test database. Try it at https://web.authpass.app/autofill-test.html
 
-**Single purpose** — Fill a login on a compatible HTTPS form after
-the user chooses an account in the paired AuthPass app.
+Questions and problems: https://github.com/authpass/authpass/issues
+```
 
-| Access | Reason |
+| Field | Value |
 | --- | --- |
-| `nativeMessaging` | Connect to the local AuthPass app to pair, verify connection status and request the approved fields. |
-| `activeTab` | Temporarily access the current tab when the user invokes the toolbar action or shortcut. |
-| `scripting` | Check and fill the current top-level sign-in form on request and register the field button on hosts the user adds. |
-| `webNavigation` | Identify the active top-level document and cancel an outstanding fill if it navigates. The extension does not record browsing history. |
-| `https://login.example.com/*` | Offer the field button and fill the approved login on the local sample page. The client also checks the exact origin including port 8443. |
-| Optional `https://*/*` | Request access to one exact HTTPS host when the user adds it. Show the login button on that host's standard HTTPS port. The toolbar also works without saving a host grant. |
-| Remote code | None. The extension ships all executable code in its package. |
+| Category | Privacy & Security |
+| Language | English |
+| Store icon | [icon128.png](../../src/icon128.png) |
+| Screenshots | [fill.png](fill.png), [connect.png](connect.png), [connected.png](connected.png) |
+| Small promo tile, marquee, video | Leave empty |
+| Homepage URL | `https://authpass.app/` |
+| Support URL | `https://github.com/authpass/authpass/issues` |
+| Mature content | No |
 
-Use [the privacy notice](PRIVACY.md) for the disclosure review. The client
-handles local pairing keys, site and form information, user interactions
-and authentication data. No data goes to a developer backend.
-Verify the dashboard definitions and certifications for this exact build.
+## Privacy tab
 
-## Reviewer instructions
+**Single purpose**
 
-### Desktop release test
+```text
+Fill a username and password into the sign-in form on the current HTTPS page after the user chooses the login in the AuthPass desktop app.
+```
 
-After the beta ships, give the reviewer the verified versioned Windows
-`AuthPass-setup-<version>_<build>.exe` or notarized Mac download link
-alongside these steps. Check that the [test page](../../../../authpass/web/autofill-test.html)
-is live at `https://web.authpass.app/autofill-test.html` first. The web
-release deploys it separately. The test needs no AuthPass account,
-command-line tools or real passwords.
+**nativeMessaging justification**
 
-1. Use a separate test user with Google Chrome Stable and the review
-   extension. Install the linked desktop beta. Use Windows 11 x64 with
-   machine-installed Chrome and Windows Hello, or Apple Silicon with
-   macOS 15+ and Touch ID or a paired Apple Watch.
-2. Create and save an empty KeePass database in AuthPass. Add one entry
-   for `https://web.authpass.app/autofill-test.html`, with username
-   `sam@example.invalid` and a made-up password. Save and leave it open.
-3. In **Preferences → Chrome autofill**, choose **Register helper**. On
-   Mac, select or create `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`.
-   Choose **Pair Chrome**, then **Compare codes** in extension options.
-   If both codes match, select just the test database and approve with
-   device authentication.
-4. Turn on **Allow other HTTPS sites until AuthPass quits**. Navigate
-   directly to the test page above. The extension's **Open sample sign-in**
-   link is for the local kit below. Click AuthPass in the Chrome toolbar,
-   verify `https://web.authpass.app` and choose the test entry. Check that
-   both fields fill and the page stays open. Click **Clear fields**.
-5. In AuthPass, disconnect Chrome and remove the registration. On Mac
-   select the same folder again. Remove the extension and the test file.
+```text
+Logins are stored in the AuthPass desktop app, not in the extension. Native messaging connects the extension to that app on the same computer to pair, check the connection and request the login the user chooses.
+```
 
-### Local test kit
+**activeTab justification**
 
-1. Follow the [kit guide](../../../../authpass/_tools/chrome_fill/BETA.md).
-   Start `node sample.mjs` and install the review item in the dedicated
-   Chrome profile instead of loading the unpacked copy. Open the supplied
-   `personal.kdbx` with `sample-personal` in AuthPass. Choose **Preferences →
-   Chrome autofill → Register helper**. On Mac choose **Test profile** and select
-   the `demo-profile/NativeMessagingHosts` folder. On Windows use an isolated
-   test user because registration applies to all of that user's profiles.
-2. Open the extension options. Choose **Pair Chrome** in AuthPass and
-   **Compare codes** in Chrome. If the codes agree, select Personal and
-   confirm with Touch ID, Apple Watch or Windows Hello. No AuthPass account is needed.
-3. Choose **Open sample sign-in** and click **AuthPass** in the empty
-   username field. Select the Personal account in AuthPass. Both fields
-   should fill without submitting. Disconnect Chrome and remove the registration.
+```text
+When the user clicks the toolbar button or presses the shortcut, the extension needs temporary access to the current tab to find its sign-in form and fill the login the user chooses.
+```
+
+**scripting justification**
+
+```text
+Used to check and fill the sign-in form in the current tab when the user asks for a login, and to register the AuthPass button for login fields on sites the user has added in the options. Every script is part of the package.
+```
+
+**webNavigation justification**
+
+```text
+Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. Browsing history is not recorded.
+```
+
+**Host permission justification** (optional `https://*/*`)
+
+```text
+The extension has no site access when installed. Users can add a single HTTPS hostname in the options to show the AuthPass button in that site's login fields. The extension then asks Chrome for that one host. The pattern has to be broad because sign-in pages can be on any host. It is never requested as a whole. The toolbar button works without it.
+```
+
+**Remote code** — No, I am not using remote code.
+
+**Data usage** — tick these and nothing else:
+
+| Category | Why |
+| --- | --- |
+| Personally identifiable information | A username filled into a form can be an email address. |
+| Authentication information | The username and password the user chooses, and local pairing keys. |
+| Web history | The origin of the page goes to the local app when the user requests a login. Nothing is stored. |
+| Website content | The extension looks for sign-in fields on the current page. |
+
+All of it stays on the user's computer. Compare these answers with the
+dashboard's own definitions before you tick them. The three certifications
+(no sale, no unrelated use, no creditworthiness use) match this build. They
+are statements by the publisher, so read and tick them yourself.
+
+**Privacy policy URL**
+
+```text
+https://github.com/authpass/authpass/blob/main/browser_extensions/autofill/chrome/store/PRIVACY.md
+```
+
+Merge [the privacy notice](PRIVACY.md) to `main` before submitting so the
+URL shows this version. Google also wants the
+[Limited Use statement](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)
+on a website you own. Add the notice's **Limited use** paragraph
+to the [AuthPass privacy policy](https://authpass.app/legal/privacy-policy/).
+
+## Distribution tab
+
+Choose **Private** and add the tester accounts or a Google Group you own.
+Private items get the same review. Free, all regions.
+
+## Test instructions tab
+
+No user name or password is needed. Before pasting, replace the installer
+with the exact build you tested if it is newer. Use build 2508 or later.
+Earlier builds block other HTTPS sites until a tester changes a setting.
+
+```text
+The extension needs the AuthPass desktop app. No account is required.
+
+You need Windows 11 x64 with Google Chrome and Windows Hello (a PIN is enough).
+
+1. Install https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2508.exe. This beta installer is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
+2. In AuthPass, create a new password database. Add an entry with website https://web.authpass.app/autofill-test.html, user name sam@example.invalid and any made-up password. Save, and keep the database open.
+3. In AuthPass, open Preferences > Chrome autofill. Choose Register helper, then Pair Chrome.
+4. In Chrome, open the options of this extension and choose Compare codes. If AuthPass shows the same code, select your database there, choose "Codes match · Pair" and confirm with Windows Hello.
+5. Open https://web.authpass.app/autofill-test.html and click the AuthPass button in the Chrome toolbar. AuthPass comes to the front and shows https://web.authpass.app. Choose the login.
+6. Both fields are filled and the form is not submitted. Choose Clear fields.
+7. Optional: in the extension options, add web.authpass.app under "Show AuthPass in login fields" and approve Chrome's prompt. Reload the page and click into the empty username field to see the button.
+8. To clean up, choose Disconnect Chrome and Remove registration in AuthPass.
+```
+
+There is no public Mac download with Chrome support yet. The Mac beta is
+only in TestFlight, so the reviewer steps use Windows. A Mac tester confirms
+Chrome's `NativeMessagingHosts` folder in step 3 and uses Touch ID, Apple
+Watch or, on a Mac with neither, the Mac password.
 
 ## Before submission
 
-- Use the [registered item](../../README.md#registered-identity). Keep the
-  beta in draft until both platforms pass with real device authentication.
-  Provide the tested desktop release links and matching instructions.
-  Use the local kit steps only when supplying a kit with its launcher.
-  Check all links from a signed-out browser.
-- Verify that the [privacy notice](PRIVACY.md) is publicly readable at
-  the URL entered in the dashboard. Include the
-  [support page](https://github.com/authpass/authpass/issues).
-- Test fresh installation, pairing, Chrome and app restarts, disconnection
-  and removal with the actual distribution build. Verify the store name,
-  site access and screenshots against that build.
-- To refresh screenshots, follow the [smoke setup](../../../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
-  and set `AUTHPASS_STORE_SHOTS` to an empty absolute output directory on
-  the `--smoke-headed` command. Inspect the 1280 × 800 PNGs before copying them here.
-  Never capture pairing codes or populated fields.
+- Keep the item in draft until both platforms pass with real device
+  authentication. Test a fresh installation, pairing, Chrome and app
+  restarts, disconnection and removal with the actual distribution builds.
+- Turn on 2-Step Verification for the publisher's Google account.
+- Check that the [live test page](https://web.authpass.app/autofill-test.html)
+  matches the [reviewed form](../../../../authpass/web/autofill-test.html).
+  The web release deploys it separately.
+- Open every link above from a signed-out browser. The
+  [artifact directory](https://data.authpass.app/data/artifacts/) lists all
+  builds. The `latest` links change as new builds arrive.
+- Refresh the screenshots after changing the options page. Set `out` to an
+  empty absolute directory, inspect the PNGs and copy them here. The script
+  uses the public test page and needs no desktop app. It never shows a
+  pairing code or a filled field.
+
+  ```sh
+  node browser_extensions/autofill/chrome/store_shots.mjs "$chrome" "$out"
+  ```
+
 - Review Google's [listing](https://developer.chrome.com/docs/webstore/cws-dashboard-listing)
   and [privacy](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy)
   requirements before submitting.
+
+To test with the local sample page instead, follow the
+[kit guide](../../../../authpass/_tools/chrome_fill/BETA.md). Only the kit's
+unpacked extension has access to that page and shows the button there.

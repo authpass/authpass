@@ -70,6 +70,12 @@ function buildUnpacked(manifest, resource, extension, mode) {
   if (mode === '--chooser-smoke' && id === storeId) {
     throw Error('Smoke build cannot use the Chrome Web Store ID');
   }
+  // Test kits serve a sample page on this computer. The Store package must
+  // never request this host.
+  manifest.host_permissions = ['https://login.example.com/*'];
+  manifest.content_scripts = [{
+    matches: manifest.host_permissions, js: ['site.js', 'fields.js', 'button.js'], run_at: 'document_end',
+  }];
   assemble(extension, manifest);
   writeFileSync(resource, key, { flag: 'wx' });
   console.log('chrome-extension://' + id + '/');

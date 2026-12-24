@@ -24,7 +24,7 @@
         </div>
         <div class="actions">
           <button id="pair" hidden disabled>Compare codes</button>
-          <a hidden>Open sample sign-in <span aria-hidden="true">→</span></a>
+          <a hidden>Open test page <span aria-hidden="true">→</span></a>
           <button id="retry" disabled>Check connection</button>
         </div>
       </div>
@@ -42,12 +42,12 @@
       </div>
     </section>
     <aside aria-labelledby="instructions">
-      <h2 id="instructions">Try autofill with sample accounts</h2>
-      <p>Start on the local sign-in page. Use only sample databases and test accounts in this beta.</p>
+      <h2 id="instructions">Fill a login</h2>
+      <p>This is a beta, so start with a test database. Add a login for web.authpass.app to try the test page.</p>
       <ol>
-        <li><b>Open the sample page</b>Once connected, open the sign-in page from here.</li>
-        <li><b>Request a login</b>Click AuthPass in an empty field or <span id="shortcut">use the toolbar button</span>.</li>
-        <li><b>Choose an account</b>Check the site in AuthPass and choose a login. The form stays on screen.</li>
+        <li><b>Open a sign-in page</b>Go to a website with a login in your database.</li>
+        <li><b>Request a login</b>Click AuthPass in the Chrome toolbar<span id="shortcut"></span>.</li>
+        <li><b>Choose an account</b>Check the site in AuthPass and choose a login. You decide when to sign in.</li>
       </ol>
     </aside>
     <aside class="sites" aria-labelledby="sites-heading">
@@ -65,23 +65,24 @@
       </form>
       <p id="site-status" role="status"></p>
       <ul id="sites" aria-label="Sites with field buttons"></ul>
-      <p>To fill on other sites, also allow them in AuthPass each time you open the app.
-        You still choose each login in AuthPass.</p>
+      <p>You choose each login in AuthPass, whichever way you ask for it. To stop filling on websites,
+        turn off <b>Allow other HTTPS sites</b> there.</p>
     </aside>
   </main>
   <footer>
     <details>
       <summary>Connection help</summary>
-      <p>Open the sample databases in the AuthPass desktop beta. Choose <b>Preferences → Chrome autofill</b>
-        and select <b>Register helper</b>.</p>
-      <p>On Windows, registration applies to your Windows user. You’ll need Windows Hello.</p>
-      <p>On an Apple Silicon Mac with macOS 15 or later, choose <b>Google Chrome</b> for regular
-        browsing or <b>Test profile</b> for the local sample page. Select the corresponding
-        NativeMessagingHosts folder. You’ll need Touch ID or Apple Watch.</p>
-      <p>Return here and select <b>Check connection</b>. Before moving or removing the app,
-        choose <b>Disconnect Chrome</b> and <b>Remove registration</b> in AuthPass.</p>
-      <p>The local sample page already has a field button. Other sites you add here stay enabled
-        in this Chrome profile until you remove them.</p>
+      <p>This extension needs the AuthPass desktop beta, version 1.10.0 or later.
+        The Chrome Web Store page of this extension tells you where to get it.</p>
+      <p>Open a database in AuthPass. In <b>Preferences → Chrome autofill</b>, choose
+        <b>Register helper</b> once so Chrome can find the app, then <b>Pair Chrome</b>.
+        Return here and select <b>Compare codes</b>.</p>
+      <p>On Windows 11 you’ll need Windows Hello. Registration applies to your Windows user.</p>
+      <p>On an Apple Silicon Mac with macOS 15 or later, confirm Chrome’s NativeMessagingHosts folder
+        when asked. AuthPass uses Touch ID, Apple Watch or, on a Mac with neither, your Mac password.</p>
+      <p>Before moving or removing the app, choose <b>Disconnect Chrome</b> and
+        <b>Remove registration</b> in AuthPass. Sites you add here stay enabled in this
+        Chrome profile until you remove them.</p>
     </details>
     <details>
       <summary>Privacy</summary>

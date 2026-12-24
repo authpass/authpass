@@ -270,8 +270,8 @@ extension-plus-native-host designs in general. Defences:
   15 minutes without one**, on every Mac with Touch ID or a paired Watch.
   The app keeps the time of the last check; a fill after the window first
   asks for Touch ID or the Watch. It is a setting under the browser
-  extension, "**Ask for Touch ID or Apple Watch before filling in
-  Chrome**":
+  extension, "**Ask for Touch ID, Apple Watch or your Mac password before
+  filling in Chrome**":
   - *After 15 minutes without a fill* (default);
   - *Before every fill*;
   - *Never*, which shows the risk: "Any program running as you could then
@@ -279,10 +279,11 @@ extension-plus-native-host designs in general. Defences:
 
   Loosening the setting needs Mac presence, so a program that can click in
   AuthPass cannot switch it off; tightening needs nothing. On a Mac
-  without Touch ID or a Watch it stays at *Never*, with the same sentence:
-  the master password every 15 minutes would make the extension unusable,
-  and P15's master-password rule covers saves, not fills. Setup shows the
-  choice once, at the pairing step;
+  without Touch ID or a Watch the check asks for the Mac's login password
+  instead, with the same choices and default. That is weaker, because a
+  program that knows the password can type it, but better than no check.
+  It applies to a person's fills only and never approves anything for an
+  agent. Setup shows the choice once, at the pairing step;
 - the residual is stated in the pairing dialog, for people as plainly as
   for agents, and in the threat table below.
 
@@ -827,7 +828,10 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   it. The first version turned it on only while an agent was paired, but
   the risk is any process with a shell, paired or not. Without it, any
   process running as you that reads the pairing key could ask for every
-  password silently.
+  password silently. Revised 2026-12-23: a Mac with neither Touch ID nor a
+  Watch asks for the login password instead of staying at *Never*, so
+  Chrome can be paired there at all. Where either is set up, the password
+  is never offered.
 
 - **P13. Unconfirmed entries. Decided 2026-12-21: the tag clears only by
   hand.** Saved before the fill and tagged unconfirmed. A submitted fill does

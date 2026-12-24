@@ -16,6 +16,9 @@ typedef _Int = int Function();
 final startMonitor = library.lookupFunction<_Query, _Int>(
   'startMonitor', // NON-NLS
 );
+final hostStatus = library.lookupFunction<_Query, _Int>(
+  'hostStatus', // NON-NLS
+);
 final registerHost = library
     .lookupFunction<Int32 Function(Int32), int Function(int)>(
       'registerHost', // NON-NLS
