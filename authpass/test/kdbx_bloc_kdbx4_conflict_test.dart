@@ -18,6 +18,18 @@ import 'package:kdbx/src/kdbx_object.dart' show KdbxObjectInternal;
 import 'util/kdbx3_fixture.dart';
 import 'util/kdbx4_upgrade_util.dart';
 
+/// Tells when a file was decrypted.
+class _WatchedFormat extends KdbxFormat {
+  void Function()? onRead;
+
+  @override
+  Future<KdbxFile> read(Uint8List input, Credentials credentials) async {
+    final file = await super.read(input, credentials);
+    onRead?.call();
+    return file;
+  }
+}
+
 /// This device has the KDBX 3 file open, and another one upgraded it.
 void main() {
   late Uint8List original;
@@ -358,19 +370,175 @@ void main() {
     expectSaved(harness);
   });
 
-  test('an edit while a reload decrypts the upgraded file', () async {
-    final harness = await UpgradeHarness.open(original);
-    harness.source.changeElsewhere(upgraded);
-    await for (final status in harness.bloc.reload(harness.opened)) {
-      if (status == ReloadStatus.decrypting) {
-        // Lands once the reload goes on.
-        scheduleMicrotask(() => edit(harness, 'here'));
+  for (final read in [1, 2]) {
+    test('an edit while a reload decrypts the file (read $read)', () async {
+      final format = _WatchedFormat();
+      final harness = await UpgradeHarness.open(original, format: format);
+      harness.source.changeElsewhere(upgraded);
+      var reads = 0;
+      format.onRead = () {
+        if (++reads == read) {
+          edit(harness, 'here');
+        }
+      };
+      expect(
+        await harness.bloc.reload(harness.opened).last,
+        ReloadStatus.merged,
+      );
+      format.onRead = null;
+      expect(reads, greaterThanOrEqualTo(read));
+      expect(harness.file.isDirty, isTrue);
+      expect(harness.mirror.opened, isEmpty);
+      await harness.bloc.saveFile(harness.file);
+      await expectStored(harness, {'here', 'elsewhere'});
+      expectSaved(harness);
+    });
+  }
+
+  /// Changes [bytes] without the app.
+  Future<Uint8List> changed(
+    Uint8List bytes,
+    void Function(KdbxFile file) change,
+  ) async {
+    final file = await KdbxFormat().read(bytes, kdbx3FixtureCredentials());
+    change(file);
+    final ret = await file.save();
+    file.dispose();
+    return ret;
+  }
+
+  KdbxEntry other(KdbxFile file) => file.body.rootGroup
+      .getAllEntries()
+      .singleWhere((entry) => entry.label == 'Other');
+
+  /// The other device upgraded an old copy, which does not have these.
+  final onlyHere = <String, void Function(KdbxFile file)>{
+    'entry': (file) {
+      final root = file.body.rootGroup;
+      root.addEntry(
+        KdbxEntry.create(file, root)
+          ..setString(KdbxKeyCommon.URL, PlainValue('only here')),
+      );
+    },
+    'edit': (file) => file.body.rootGroup
+        .getAllEntries()
+        .singleWhere((entry) => entry.label == 'Login')
+        .setString(KdbxKeyCommon.URL, PlainValue('only here')),
+    'move': (file) {
+      final entry = other(file);
+      file.move(entry, file.body.rootGroup.groups.first);
+      entry.times.locationChanged.set(DateTime.utc(2030));
+    },
+    'setting': (file) {
+      file.body.meta.databaseName.set('Only here');
+      file.body.meta.databaseNameChanged.set(DateTime.utc(2030));
+    },
+  };
+  for (final MapEntry(key: name, value: change) in onlyHere.entries) {
+    test('a reload keeps what only the open file has ($name)', () async {
+      final harness = await UpgradeHarness.open(
+        await changed(original, change),
+      );
+      final converted = await convertToKdbx4(
+        KdbxFormat(),
+        original,
+        kdbx3FixtureCredentials(),
+      );
+      harness.source.changeElsewhere(
+        await changed(
+          converted.bytes,
+          // So that only the change here is left to save.
+          (file) => file.body.meta.settingsChanged.set(
+            harness.file.body.meta.settingsChanged.get(),
+          ),
+        ),
+      );
+      expect(
+        await harness.bloc.reload(harness.opened).last,
+        ReloadStatus.merged,
+      );
+      // So that it is not lost when the database is closed.
+      expect(harness.file.isDirty, isTrue);
+      await harness.bloc.saveFile(harness.file);
+      final stored = await harness.readStored();
+      expect(stored.header.version, KdbxVersion.V4);
+      switch (name) {
+        case 'move':
+          expect(other(stored).parent!.name.get(), 'Group');
+        case 'setting':
+          expect(stored.body.meta.databaseName.get(), 'Only here');
+        default:
+          expect(urlsOf(stored), contains('only here'));
       }
-    }
-    expect(harness.file.isDirty, isTrue);
+      expectSaved(harness);
+      expect(harness.mirror.opened, hasLength(1));
+    });
+  }
+
+  test('a reload follows an edit here and a deletion elsewhere', () async {
+    // Both were stored before the other device upgraded the file.
+    final harness = await UpgradeHarness.open(original);
+    edit(harness, 'here');
     await harness.bloc.saveFile(harness.file);
-    await expectStored(harness, {'here', 'elsewhere'});
+    final converted = await convertToKdbx4(
+      KdbxFormat(),
+      harness.source.stored,
+      kdbx3FixtureCredentials(),
+    );
+    harness.source.changeElsewhere(
+      await changed(converted.bytes, (file) {
+        final entry = other(file);
+        file.deletePermanently(entry);
+        file.body.deletedObjects
+            .singleWhere((record) => record.uuid == entry.uuid)
+            .deletionTime
+            .set(DateTime.utc(2030));
+      }),
+    );
+    await harness.bloc.reload(harness.opened).last;
+    expect(urlsOf(harness.file), contains('here'));
+    expect(harness.file.body.rootGroup.getAllEntries(), hasLength(1));
     expectSaved(harness);
+    expect(harness.mirror.opened, hasLength(1));
+  });
+
+  test('a reload also renames the recent file', () async {
+    final harness = await UpgradeHarness.open(original);
+    final appData = harness.bloc.appDataBloc as FakeAppDataBloc;
+    await appData.update(
+      (b, _) => b.previousFiles.add(harness.opened.openedFile),
+    );
+    harness.source.changeElsewhere(
+      await changed(
+        upgraded,
+        (file) => file.body.meta.databaseName.set('Renamed'),
+      ),
+    );
+    await harness.bloc.reload(harness.opened).last;
+    expect(harness.opened.openedFile.name, 'Renamed');
+    expect(appData.appData.previousFiles.single.name, 'Renamed');
+  });
+
+  test('a reload never overwrites another database', () async {
+    final harness = await UpgradeHarness.open(original);
+    harness.source.knowsRevisions = false;
+    final another = await convertToKdbx4(
+      KdbxFormat(),
+      await createKdbx3Fixture(),
+      kdbx3FixtureCredentials(),
+    );
+    harness.source.changeElsewhere(another.bytes);
+    await expectLater(
+      harness.bloc.reload(harness.opened).last,
+      throwsA(anything),
+    );
+    edit(harness, 'here');
+    await expectLater(
+      harness.bloc.saveFile(harness.file),
+      throwsA(anything),
+    );
+    expect(harness.source.written, isEmpty);
+    expect(harness.source.stored, another.bytes);
   });
 
   test('a reload during an upgrade with a lost response', () async {

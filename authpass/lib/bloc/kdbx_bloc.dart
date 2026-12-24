@@ -1127,7 +1127,10 @@ class KdbxBloc {
       // Only carry the name into Recents. A setting could have changed since
       // the cached version was opened, or the file could have been renamed.
       await appDataBloc.update<void>((builder, data) {
-        if (_isCurrentLoad(source, updated)) {
+        final opened = _openedFiles.value[source];
+        if (opened != null &&
+            identical(opened.kdbxFile, updated.kdbxFile) &&
+            opened.openedFile.name == updated.openedFile.name) {
           builder.previousFiles.map(
             (recent) =>
                 recent.uuid == source.uuid &&
@@ -3129,17 +3132,12 @@ class KdbxBloc {
       remoteFile = null;
     } else {
       yield ReloadStatus.decrypting;
-      final readArgs = KdbxReadArgs(
-        reloadedContent.content,
-        file.kdbxFile.credentials,
-      );
-      remoteFile = (await readKdbxFile(kdbxFormat, readArgs)).file!;
-      if (await _replaceWithUpgraded(
+      remoteFile = await _replaceWithUpgraded(
         file,
         startingContent,
         reloadedContent,
-        remoteFile,
-      )) {
+      );
+      if (remoteFile == null) {
         yield ReloadStatus.merged;
         return;
       }
@@ -3162,7 +3160,14 @@ class KdbxBloc {
         if (_deferDuplicateRepair(current, remoteFile)) {
           return ReloadStatus.error;
         }
+        final wasKdbx3 = file.kdbxFile.header.version < KdbxVersion.V4;
         mergeStoredFile(file.kdbxFile, remoteFile);
+        if (wasKdbx3 &&
+            file.kdbxFile.header.version >= KdbxVersion.V4 &&
+            !file.kdbxFile.isDirty) {
+          // Only this copy has everything, and AutoFill needs a save.
+          file.kdbxFile.body.meta.modify(() {});
+        }
         _invalidateEditors(file.kdbxFile);
       }
       _recordAcceptedContent(
@@ -3181,18 +3186,24 @@ class KdbxBloc {
     yield status;
   }
 
-  /// Replaces a KDBX 3 database without unsaved changes if [stored] was
-  /// upgraded by another device. Returns false if it has to be merged.
+  /// Replaces a KDBX 3 database with [origin] if another device upgraded it,
+  /// and the open one has nothing which is missing there. Otherwise returns
+  /// the decrypted [origin], which has to be merged.
   ///
-  /// A merge would leave nothing to save, and AutoFill only gets a copy of
-  /// bytes which were read or written as a whole.
-  Future<bool> _replaceWithUpgraded(
+  /// AutoFill only gets a copy of bytes which were read or written as a whole.
+  /// So after a merge it would have to wait for a save.
+  Future<KdbxFile?> _replaceWithUpgraded(
     KdbxOpenedFile file,
     FileContent accepted,
     FileContent origin,
-    KdbxFile stored,
   ) async {
     final kdbxFile = file.kdbxFile;
+    Future<KdbxFile> read() async => (await readKdbxFile(
+      kdbxFormat,
+      KdbxReadArgs(origin.content, kdbxFile.credentials),
+    )).file!;
+
+    final stored = await read();
     bool isCurrent() {
       final current = _openedFileFor(kdbxFile);
       return current != null &&
@@ -3208,9 +3219,20 @@ class KdbxBloc {
         !isCurrent() ||
         stored.duplicateUuidsOnOpen.isNotEmpty ||
         kdbxFile.findDuplicateUuidObjects().isNotEmpty) {
-      return false;
+      return stored;
     }
-    return _replaceWithOrigin(_openedFileFor(kdbxFile)!, origin, isCurrent);
+    // If this fails, the next save must not overwrite what is stored now.
+    _needsReconciliation[accepted] = true;
+    if (!hasChangesMissingIn(stored, kdbxFile) &&
+        await _replaceWithOrigin(
+          _openedFileFor(kdbxFile)!,
+          origin,
+          isCurrent,
+        )) {
+      return null;
+    }
+    // The comparison changed the first one.
+    return read();
   }
 
   Future<AttachmentProvider> attachmentProviderForFileSource(

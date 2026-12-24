@@ -167,6 +167,24 @@ MergeContext mergeStoredFile(KdbxFile file, KdbxFile stored) {
   return result;
 }
 
+/// Whether [file] has a change which [stored] neither has nor replaced.
+///
+/// This happens if another device wrote an older copy of the database. It
+/// merges into [stored], which must not be used for anything else afterwards.
+bool hasChangesMissingIn(KdbxFile stored, KdbxFile file) {
+  final ours = file.body.meta;
+  final theirs = stored.body.meta;
+  // A merge does not report changed settings.
+  return ours.databaseNameChanged.isAfter(theirs.databaseNameChanged) ||
+      ours.databaseDescriptionChanged.isAfter(
+        theirs.databaseDescriptionChanged,
+      ) ||
+      ours.defaultUserNameChanged.isAfter(theirs.defaultUserNameChanged) ||
+      ours.recycleBinChanged.isAfter(theirs.recycleBinChanged) ||
+      ours.settingsChanged.isAfter(theirs.settingsChanged) ||
+      stored.merge(file).totalChanges() > 0;
+}
+
 /// Digests of everything a database file contains, to compare two files which
 /// use a different version of the format.
 ///
