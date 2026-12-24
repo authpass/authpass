@@ -165,7 +165,9 @@ and the browser hands the request to an authenticator. There are two routes:
    too ([Mondello, 2023](https://hachyderm.io/@rmondello/110509448037547578)).
    If that holds, one macOS provider extension that declares passkey support
    covers Safari *and* Chrome.
-   - **Unconfirmed.** Google's docs name only Google Password Manager and
+   - **Likely, not yet tested.** Chrome's source and Apple's documentation
+     support it ([macos.md](../autofill/macos.md#7-chrome-on-macos-s15)).
+     Google's docs name only Google Password Manager and
      iCloud Keychain on macOS
      ([Google](https://developers.google.com/identity/passkeys/supported-environments)).
      Reports that third-party managers work in Chrome on macOS do not
@@ -181,13 +183,11 @@ and the browser hands the request to an authenticator. There are two routes:
    easy to get wrong. The details, and passkeys for agents, are in
    [autofill-and-save.md](autofill-and-save.md) (*Passkeys in Chrome*).
 
-**The same socket can serve macOS autofill.** The autofill plan names IPC to
-the running app as an optional fast path for its phase 5 macOS extension. The
-research behind it also notes that a FlutterEngine cannot boot in a macOS
-`.appex` ([flutter#124755](https://github.com/flutter/flutter/issues/124755)),
-which may turn that option into a necessity. Either way, the app-side socket
-proposed below can serve that extension, the browser extension and the MCP
-bridge alike.
+**The same socket can serve macOS autofill.** The macOS extension opens the
+vault itself and needs the app only to create passkeys and on Macs without
+Touch ID ([macos.md](../autofill/macos.md)). The code of the app-side socket
+proposed below can serve that extension, on a socket of its own, as well as the
+browser extension and the MCP bridge.
 
 The passkey authenticator core stays in shared Dart, over the `KPEX_PASSKEY_*`
 fields ([plan](../autofill/plan.md), "Later — passkeys"), whichever transport

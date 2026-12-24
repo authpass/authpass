@@ -1012,7 +1012,7 @@ are those in *Phases* above.
 | S5 | HPKE in Dart | open | design.md | phase 3 |
 | S6 | merged into S15 | — | — | — |
 | S7 | Automation detection | open | autofill-and-save.md | a supplement only |
-| S8 | macOS save flows | open | autofill-and-save.md | macOS saving |
+| S8 | macOS save flows | answered: macOS has none ([macos.md](../autofill/macos.md)) | autofill-and-save.md | macOS saving |
 | S9 | Popup identity | open | autofill-and-save.md | phase 1 |
 | S10 | Exclusive handoff | open, external | design.md | nothing (P19) |
 | S11 | Login forms in the wild | [first screens measured](../../authpass/_tools/s11/README.md), script behavior open | design.md | phase 1 rules |
