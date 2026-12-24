@@ -462,9 +462,9 @@ Chrome was not tested again with this build, see [above](#chrome-over-https).
 
 In Brave, a [login form without autocomplete tokens](https://the-internet.herokuapp.com/login)
 got no offer (`unsupported`), although Firefox offered Search there in an earlier
-check. The likely cause is that the field plan rejects a password field without a
-password hint. The code of version 1.9.14 accepted any password field, so such
-sites may stop working for existing users on Android 12 or later.
+check. Build 2602 rejected a password field without a password hint. Version 1.9.14
+accepted any password field. The field plan now accepts
+[such logins](#login-forms-without-autocomplete) too.
 
 ### Search AuthPass in the open vault
 
