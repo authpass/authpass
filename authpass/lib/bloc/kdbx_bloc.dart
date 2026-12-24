@@ -712,12 +712,15 @@ class KdbxBloc {
     if (!isOn) {
       // Tried again next time if a copy may be left.
       _macAutofillOn = await autofillMirror.clear() ? false : null;
+      await autofillMirror.noteSwitchedOn(false);
       return;
     }
     _macAutofillOn = true;
     for (final file in _openedFiles.value.values.toList()) {
       await _syncAutofillMirror(file, file.kdbxFileContent.content);
     }
+    // After the copies, or the extension could say that no vault is open.
+    await autofillMirror.noteSwitchedOn(true);
   }
 
   /// Removes the AutoFill copies which could not be removed when their vault

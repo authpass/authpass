@@ -479,9 +479,15 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   final resumeClear = Completer<void>();
   int locks = 0;
   int clears = 0;
+  bool? switchedOn;
 
   @override
   MacAutofill? macAutofill;
+
+  @override
+  Future<void> noteSwitchedOn(bool isOn) async {
+    switchedOn = isOn;
+  }
 
   @override
   Future<void> markLocked() async {
@@ -2713,7 +2719,9 @@ void main() {
 
       await bloc.followMacAutofillSwitch(null);
       expect(mirror.synced, ['cached']);
+      expect(mirror.switchedOn, isNull);
       await bloc.followMacAutofillSwitch(true);
+      expect(mirror.switchedOn, isTrue);
       expect(mirror.synced, ['cached', 'cached']);
       await bloc.followMacAutofillSwitch(true);
       expect(mirror.synced, ['cached', 'cached']);
@@ -2721,6 +2729,7 @@ void main() {
       expect(mirror.clears, 0);
       await bloc.followMacAutofillSwitch(false);
       expect(mirror.clears, 1);
+      expect(mirror.switchedOn, isFalse);
       // The first attempt failed, so it has to be tried again. Then never.
       mirror.canClear = true;
       await bloc.followMacAutofillSwitch(false);

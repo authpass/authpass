@@ -10,6 +10,9 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     AutofillIdentityChannel.register(with: flutterViewController.engine.binaryMessenger)
+    if #available(macOS 15.0, *) {
+      PasskeyListener.register(with: flutterViewController.engine.binaryMessenger)
+    }
     #if arch(arm64) && (AUTHPASS_CHROME_PREVIEW || AUTHPASS_CHROME_RELEASE)
     if #available(macOS 15.0, *) {
       registerChromePreview(registry: flutterViewController)
