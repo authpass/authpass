@@ -574,6 +574,25 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await empty();
   console.log('Rejected unsafe and ambiguous forms and masked checkout fields');
 
+  // Chrome hides a page that AuthPass covers completely. Simulate it, as
+  // window sizes and positions differ between machines.
+  await begin('/');
+  await prompt();
+  assert(await worker(`chrome.scripting.executeScript({
+    target: { tabId: pending.tab.id },
+    func: () => {
+      Object.defineProperty(document, 'hidden', { value: true });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      return document.hidden && typeof bindLogin === 'function';
+    },
+  }).then(([{ result }]) => result)`), 'Not covered');
+  await untouched();
+  driver.write('personal@example.com\n');
+  await finished();
+  assert(await site('form.elements[0].value === "personal@example.com" && Boolean(form.elements[1].value)'),
+    'Not filled while covered');
+  console.log('Filled a page that another window covers');
+
   // Property assignment need not queue a mutation or an input event.
   await begin('/', 'form.elements[0].removeAttribute("autocomplete"); form.elements[0].name = "login"');
   await prompt();
