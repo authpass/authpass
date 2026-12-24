@@ -2210,6 +2210,130 @@ class KdbxBloc {
     }
   }
 
+  /// Like [canAddAutofillLink], but a waiting download does not matter. The
+  /// save merges it first, and nobody is editing here. Neither does the save
+  /// counter, which a failed save leaves changed. Any other unsaved setting
+  /// does, above all a master password whose change could not be saved.
+  bool canAddSavedEntry(KdbxFile file) {
+    final opened = _openedFileFor(file);
+    return opened != null &&
+        opened.fileSource.supportsWrite &&
+        opened.openedFile.autofillEnabledOrDefault &&
+        file.duplicateUuidsOnOpen.isEmpty &&
+        _pendingForms[file]?.isNotEmpty != true &&
+        file.dirtyObjects.isEmpty &&
+        !file.body.meta.isDirty &&
+        !file.saveLock.locked &&
+        (_activeSaves[file] ?? 0) == 0;
+  }
+
+  /// Loads the current file from where it lives, so that a decision about a new
+  /// entry is not made on an old copy. Returns whether [addSavedEntry] can
+  /// follow. False without a connection to a cloud file.
+  ///
+  /// This replaces the open copy instead of merging, because a merge leaves
+  /// unsaved changes which look like edits of the user.
+  Future<bool> refreshForSavedEntry(KdbxFile file) async {
+    // The refresh after opening a cached file can finish first. What was
+    // downloaded here may then be older, so start again.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final accepted = _openedFileFor(file)?._acceptedOrigin;
+      if (await _refreshForSavedEntry(file)) {
+        return true;
+      }
+      if (identical(_openedFileFor(file)?._acceptedOrigin, accepted)) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  Future<bool> _refreshForSavedEntry(KdbxFile file) async {
+    final opened = _openedFileFor(file);
+    if (opened == null || !canAddSavedEntry(file)) {
+      return false;
+    }
+    final source = opened.fileSource;
+    final accepted = opened._acceptedOrigin;
+    bool isCurrent() {
+      final current = _openedFileFor(file);
+      return current != null &&
+          current.fileSource == source &&
+          identical(current._acceptedOrigin, accepted) &&
+          canAddSavedEntry(file);
+    }
+
+    try {
+      final origin = await source.content(updateCache: false).last;
+      if (origin.source != FileContentSource.origin || !isCurrent()) {
+        return false;
+      }
+      if (ByteUtils.eq(origin.content, accepted.content)) {
+        return true;
+      }
+      // Without an ETag, only this makes the next save merge the new file.
+      _needsReconciliation[accepted] = true;
+      if (file.isDirty) {
+        // The counter of a failed save. The next save merges.
+        return true;
+      }
+      final refresh = await file.prepareRefresh(origin.content);
+      if (!isCurrent() || refresh.apply() == null) {
+        return false;
+      }
+      if (_hasAutofillMirror) {
+        _autofillKeys[origin.content] = file.transformedKeyCredentials;
+        _forgetAutofillKey(opened.kdbxFileContent);
+      }
+      await _acceptBackgroundChange(source, origin, exact: true);
+    } catch (_) {
+      // The file source has logged a failed download.
+      return false;
+    }
+    return canAddSavedEntry(file);
+  }
+
+  /// Adds an entry to the root group and saves it where the file lives.
+  /// [fill] must set its fields synchronously.
+  ///
+  /// Returns true only once storage has acknowledged the entry. Otherwise the
+  /// entry is removed again and leaves nothing to save behind.
+  Future<bool> addSavedEntry(
+    KdbxFile file,
+    void Function(KdbxEntry entry) fill,
+  ) async {
+    if (!canAddSavedEntry(file)) {
+      return false;
+    }
+    final group = file.body.rootGroup;
+    final entry = KdbxEntry.create(file, group);
+    fill(entry);
+    group.addEntry(entry);
+    final groupData = _groupData(group);
+    var written = false;
+    try {
+      await _markedSave(
+        file,
+        () => _saveFile(file, onWritten: () => written = true),
+      );
+    } catch (_) {
+      // Analytics or mirror updates can fail after storage acknowledged the
+      // write. The file source has logged any other error.
+    }
+    if (written && !entry.isRemovedByMerge) {
+      return true;
+    }
+    if (_openedFileFor(file) != null && !entry.isRemovedByMerge) {
+      final untouched = _groupData(group) == groupData;
+      file.deletePermanently(entry);
+      file.markClean([
+        entry,
+        if (untouched) ...[group],
+      ]);
+    }
+    return false;
+  }
+
   Future<FileContent> saveFile(
     KdbxFile file, {
     FileSource? toFileSource,

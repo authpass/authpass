@@ -160,6 +160,11 @@ android {
         defaultConfig.resValue 'string', 'passkey_refused', strings.passkeyRefused
         defaultConfig.resValue 'string', 'passkey_failed', strings.passkeyFailed
         defaultConfig.resValue 'string', 'passkey_screen_lock', strings.passkeyScreenLock
+        defaultConfig.resValue 'string', 'passkey_choose_database', strings.passkeyChooseDatabase
+        defaultConfig.resValue 'string', 'passkey_no_database', strings.passkeyNoDatabase
+        defaultConfig.resValue 'string', 'passkey_exists', strings.passkeyExists
+        defaultConfig.resValue 'string', 'passkey_not_saved', strings.passkeyNotSaved
+        defaultConfig.resValue 'string', 'passkey_busy', strings.passkeyBusy
     }
     lint {
         checkReleaseBuilds false

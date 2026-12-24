@@ -9,7 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 /// Follows unlocking a vault for an Android passkey request. Normally Android
-/// closes it at once. It stays only if the vault has no matching passkey.
+/// closes it at once. It stays only if the vault has no matching passkey, or
+/// cannot take a new one.
 class PasskeyUnlockScreen extends StatefulWidget {
   const PasskeyUnlockScreen({super.key});
 
@@ -77,7 +78,9 @@ class _PasskeyUnlockScreenState extends State<PasskeyUnlockScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      loc.passkeyNotFound(missing),
+                      missing.isEmpty
+                          ? loc.passkeyNoDatabase
+                          : loc.passkeyNotFound(missing),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),

@@ -891,19 +891,39 @@
       }
     }
   },
-  "passkeyRefused": "AuthPass couldn’t verify that this app may use the passkey.",
+  "passkeyRefused": "AuthPass couldn’t verify that this app may use passkeys for this site.",
   "@passkeyRefused": {
-    "description": "Android message when a passkey sign-in is refused because the requesting app is an unknown browser or is not listed by the website."
+    "description": "Android message when signing in with a passkey or creating one is refused because the requesting app is an unknown browser or is not listed by the website."
   },
   "passkeyFailed": "AuthPass couldn’t sign in with this passkey. Try again.",
   "@passkeyFailed": {
     "description": "Android message when signing with a chosen passkey failed, for example because it was deleted or the phone was locked."
   },
-  "passkeyScreenLock": "Set a screen lock on this device to use this passkey.",
+  "passkeyScreenLock": "Set a screen lock on this device to use passkeys.",
   "@passkeyScreenLock": {
     "description": "Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it."
   },
-  "androidPasskeysOn": "Android can sign in with passkeys from your databases. AuthPass can’t create new ones yet.",
+  "passkeyChooseDatabase": "Save passkey in",
+  "@passkeyChooseDatabase": {
+    "description": "Title of an Android dialog that lists the open databases when a website or app wants to create a passkey. The user taps the database that should store it."
+  },
+  "passkeyNoDatabase": "None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.",
+  "@passkeyNoDatabase": {
+    "description": "Android message when a website or app wants to create a passkey, but no open database can store it."
+  },
+  "passkeyExists": "Your database already has a passkey for this account.",
+  "@passkeyExists": {
+    "description": "Android message when a website or app wants to create a passkey for an account that already has one in the open databases."
+  },
+  "passkeyNotSaved": "AuthPass couldn’t save the passkey. Try again.",
+  "@passkeyNotSaved": {
+    "description": "Android message when creating a passkey failed because the database could not be saved, for example without an internet connection."
+  },
+  "passkeyBusy": "Open AuthPass and unlock your database there, then try again.",
+  "@passkeyBusy": {
+    "description": "Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked."
+  },
+  "androidPasskeysOn": "Android can sign in with passkeys from your databases and save new ones.",
   "@androidPasskeysOn": {
     "description": "Status in Android autofill settings when AuthPass is turned on as a passkey provider."
   },
