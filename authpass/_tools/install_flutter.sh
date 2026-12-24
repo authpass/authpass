@@ -30,8 +30,17 @@ case "${platform}" in
     ;;
     Darwin*)    FLUTTER_PLATFORM=macos
                 FLUTTER_VERSION=${FLUTTER_MACOS_VERSION}
-                FLUTTER_SHA256=${FLUTTER_MACOS_SHA256}
-                FLUTTER_ARCHIVE=${FLUTTER_MACOS_ARCHIVE}
+                case "$(uname -m)" in
+                    arm64)
+                        FLUTTER_SHA256=${FLUTTER_MACOS_ARM64_SHA256}
+                        FLUTTER_ARCHIVE=${FLUTTER_MACOS_ARM64_ARCHIVE}
+                        ;;
+                    x86_64)
+                        FLUTTER_SHA256=${FLUTTER_MACOS_SHA256}
+                        FLUTTER_ARCHIVE=${FLUTTER_MACOS_ARCHIVE}
+                        ;;
+                    *) echo "Unsupported macOS architecture: $(uname -m)" >&2; exit 1 ;;
+                esac
     ;;
     MINGW*)     FLUTTER_PLATFORM=windows
                 FLUTTER_VERSION=${FLUTTER_WINDOWS_VERSION}

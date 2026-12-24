@@ -24,9 +24,9 @@
   "@chromeAskWindows": {
     "description": "Chrome autofill setup in AuthPass preferences for ask windows"
   },
-  "chromeAskMac": "Ask for Touch ID or Apple Watch before filling in Chrome",
+  "chromeAskMac": "Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome",
   "@chromeAskMac": {
-    "description": "Chrome autofill setup in AuthPass preferences for ask mac"
+    "description": "Chrome autofill setup in AuthPass preferences for ask mac. The password is used only on a Mac with neither Touch ID nor a paired Watch."
   },
   "chromeBetweenChecks": "Between checks, another program controlling this profile could request a fill.",
   "@chromeBetweenChecks": {
@@ -48,7 +48,7 @@
   "@chromeResetWindows": {
     "description": "Chrome autofill setup in AuthPass preferences for reset windows"
   },
-  "chromeResetMac": "Check Keychain access and Touch ID or Apple Watch. Reset the pairing to connect again.",
+  "chromeResetMac": "Check Keychain access and Touch ID, Apple Watch or your Mac password. Reset the pairing to connect again.",
   "@chromeResetMac": {
     "description": "Chrome autofill setup in AuthPass preferences for reset mac"
   },
@@ -64,15 +64,19 @@
   "@chromeConnect": {
     "description": "Chrome autofill setup in AuthPass preferences for connect"
   },
-  "chromeChoose": "Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Use only test accounts in this beta.",
+  "chromeChoose": "Choose from saved databases already open in AuthPass. Chrome access starts locked each time. Start with test logins in this beta.",
   "@chromeChoose": {
     "description": "Chrome autofill setup in AuthPass preferences for choose"
+  },
+  "chromeRegisterFirst": "Pair Chrome will first register the helper so Chrome can talk to AuthPass. This is a one-time step.",
+  "@chromeRegisterFirst": {
+    "description": "Explains the one-time helper registration before pairing Chrome"
   },
   "chromeHelloUnavailable": "Windows Hello is unavailable. Set it up and restart AuthPass to pair.",
   "@chromeHelloUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for hello unavailable"
   },
-  "chromeTouchUnavailable": "Set up Touch ID or Apple Watch and restart AuthPass to pair.",
+  "chromeTouchUnavailable": "Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.",
   "@chromeTouchUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for touch unavailable"
   },
@@ -128,6 +132,22 @@
   "@chromeCompareHint": {
     "description": "Chrome autofill setup in AuthPass preferences for compare hint"
   },
+  "chromeCompareFind": "Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.",
+  "@chromeCompareFind": {
+    "description": "Where to find the Compare codes button. AuthPass also opens a help page in Chrome. Options is an entry in Chrome’s own menu."
+  },
+  "chromeFolderTitle": "One click in the next window",
+  "@chromeFolderTitle": {
+    "description": "Title of the dialog shown before the macOS folder picker opens"
+  },
+  "chromeFolderDetails": "Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.",
+  "@chromeFolderDetails": {
+    "description": "Explains the macOS folder picker. The button in the picker is always the English text Register helper."
+  },
+  "chromeMacOther": "Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.",
+  "@chromeMacOther": {
+    "description": "Shown on macOS when another AuthPass copy registered the native messaging helper"
+  },
   "chromeLocked": "Chrome access locked",
   "@chromeLocked": {
     "description": "Chrome autofill setup in AuthPass preferences for locked"
@@ -152,9 +172,66 @@
   "@chromeFinishing": {
     "description": "Chrome account chooser after a site requests a login for finishing"
   },
-  "chromeNoLogins": "No matching logins in the selected databases.",
+  "chromeNoLogins": "No login is saved for this website. You can still choose another one.",
   "@chromeNoLogins": {
-    "description": "Chrome account chooser after a site requests a login for no logins"
+    "description": "Chrome account chooser: shown above the list of all logins when none is saved for the website"
+  },
+  "chromeSearch": "Search all logins",
+  "@chromeSearch": {
+    "description": "Chrome account chooser: last item below the logins saved for the website. Lists all logins this browser may use and starts a search."
+  },
+  "chromeNewLogin": "New login",
+  "@chromeNewLogin": {
+    "description": "Chrome account chooser: button to save a new login for the website"
+  },
+  "chromeNewLoginDetails": "AuthPass saves this login for the website, then fills it in Chrome.",
+  "@chromeNewLoginDetails": {
+    "description": "Chrome account chooser: explanation above the user name and password fields"
+  },
+  "chromeSaveFill": "Save and fill",
+  "@chromeSaveFill": {
+    "description": "Chrome account chooser: button to save the new login and fill it in Chrome"
+  },
+  "chromeSaveTo": "Save to",
+  "@chromeSaveTo": {
+    "description": "Chrome account chooser: label of the list of databases to save the new login in"
+  },
+  "chromeSaveFailed": "AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.",
+  "@chromeSaveFailed": {
+    "description": "Chrome account chooser: shown after saving a new login or a remembered website failed"
+  },
+  "chromeElsewhere": "{username} isn’t saved for this website. Compare the addresses and only continue if you trust this one.",
+  "@chromeElsewhere": {
+    "description": "Chrome account chooser: warning before filling a login that is saved for a different website or for none",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeSavedFor": "Saved for",
+  "@chromeSavedFor": {
+    "description": "Chrome account chooser: label above the website the login is saved for"
+  },
+  "chromeThisWebsite": "This website",
+  "@chromeThisWebsite": {
+    "description": "Chrome account chooser: label above the address of the website asking for a login"
+  },
+  "chromeNoWebsite": "No website",
+  "@chromeNoWebsite": {
+    "description": "Chrome account chooser: shown instead of an address if the login has none"
+  },
+  "chromeRememberSite": "Remember this website for this login",
+  "@chromeRememberSite": {
+    "description": "Chrome account chooser: checkbox to add the website to the login"
+  },
+  "chromeFillRemember": "Fill and remember",
+  "@chromeFillRemember": {
+    "description": "Chrome account chooser: button to fill the login and add the website to it"
+  },
+  "chromeBackToLogins": "Back",
+  "@chromeBackToLogins": {
+    "description": "Chrome account chooser: button to go back to the list of logins"
   },
   "chromeOnce": "Fill once",
   "@chromeOnce": {
@@ -227,15 +304,6 @@
   "@chromeFillPassword": {
     "description": "Chrome account chooser after a site requests a login for fill password"
   },
-  "chromeOtherLogins": "Other logins on {domain}",
-  "@chromeOtherLogins": {
-    "description": "Chrome account chooser after a site requests a login for other logins",
-    "placeholders": {
-      "domain": {
-        "type": "String"
-      }
-    }
-  },
   "chromeConfirmRelated": "Use {username} saved for {site} here?",
   "@chromeConfirmRelated": {
     "description": "Chrome account chooser after a site requests a login for confirm related",
@@ -296,13 +364,13 @@
       }
     }
   },
-  "chromeOtherSites": "Allow other HTTPS sites until AuthPass quits",
+  "chromeOtherSites": "Allow other HTTPS sites",
   "@chromeOtherSites": {
-    "description": "Session-only opt-in for the paired Chrome profile"
+    "description": "Saved site access for the paired Chrome profile"
   },
-  "chromeOtherSitesInfo": "Use the toolbar button or keyboard shortcut on a sign-in page. Check the site in AuthPass before choosing a login. Leave this off for the sample page.",
+  "chromeOtherSitesInfo": "On by default. Use the toolbar button or keyboard shortcut on a sign-in page and check the site in AuthPass before choosing a login. Turn this off to stop filling on websites. Disconnecting Chrome restores the default.",
   "@chromeOtherSitesInfo": {
-    "description": "Explains on-demand access on other sites in the private beta"
+    "description": "Explains default access on other HTTPS sites and how to limit it"
   },
   "chromeRegistrationFailed": "Could not register the helper. Check the installation and remove any previous registration from its original app.",
   "@chromeRegistrationFailed": {
@@ -310,19 +378,23 @@
   },
   "chromeRepair": "Repair registration",
   "@chromeRepair": {
-    "description": "Windows Chrome helper registration repair dialog title and confirmation button"
+    "description": "Chrome helper registration repair dialog title and confirmation button"
   },
   "chromeRepairDetails": "Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?",
   "@chromeRepairDetails": {
     "description": "Ask before replacing a missing Windows native messaging helper after moving AuthPass"
   },
+  "chromeRepairDetailsMac": "Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?",
+  "@chromeRepairDetailsMac": {
+    "description": "Ask before replacing the native messaging helper of another AuthPass copy on macOS"
+  },
   "chromeWindowsHelper": "Install the AuthPass extension in Chrome. Register the helper for this Windows user, then pair your Chrome profile.",
   "@chromeWindowsHelper": {
     "description": "Windows native host registration instructions"
   },
-  "chromeMacHelper": "Install the AuthPass extension in Chrome. To register the helper, select Chrome’s NativeMessagingHosts folder. Then pair your Chrome profile.",
+  "chromeMacHelper": "Install the AuthPass extension in Chrome. Register the helper once, then pair your Chrome profile.",
   "@chromeMacHelper": {
-    "description": "macOS native host folder picker instructions"
+    "description": "macOS native host registration instructions"
   },
   "chromeAutofill": "Chrome autofill",
   "@chromeAutofill": {

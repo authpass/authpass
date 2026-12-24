@@ -148,7 +148,7 @@ if (window === top && !chrome.extension.inIncognitoContext &&
     hide();
   }, { signal });
   chrome.runtime.onMessage.addListener(message => {
-    if (message.removed?.includes(window.origin + '/*')) {
+    if (message.matches && window.origin !== DEMO_ORIGIN && !offersField(message.matches, window.origin)) {
       lifetime.abort();
       changes.disconnect();
       hide();
