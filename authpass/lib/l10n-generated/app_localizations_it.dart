@@ -63,8 +63,25 @@ class AppLocalizationsIt extends AppLocalizations {
   String get chromeConnect => 'Connect a Chrome profile';
 
   @override
-  String get chromeChoose =>
-      'Add the AuthPass extension to Chrome, then choose Pair Chrome. AuthPass asks you to unlock Chrome access after each start. Start with test logins in this beta.';
+  String get chromeStartTest => 'Start with test logins in this beta.';
+
+  @override
+  String get chromeAddExtension => 'Add the AuthPass extension to Chrome';
+
+  @override
+  String get chromeAddExtensionInfo =>
+      'Chrome opens the AuthPass page, which leads you through it.';
+
+  @override
+  String get chromePairStep => 'Pair Chrome with AuthPass';
+
+  @override
+  String get chromePairStepInfo =>
+      'Both show the same code. Compare it, then choose the databases Chrome may use.';
+
+  @override
+  String get chromeAfterStart =>
+      'AuthPass asks you to unlock Chrome access after each start.';
 
   @override
   String get chromeGetExtension => 'Get the extension';
@@ -155,6 +172,13 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get chromeHelperMissing =>
       'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.';
+
+  @override
+  String get chromeExtensionOutdated =>
+      'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.';
+
+  @override
+  String get chromeUpdateExtension => 'Update the extension';
 
   @override
   String get chromeLocked => 'Chrome access locked';

@@ -482,3 +482,17 @@ test('accept v1 discovery and fail closed on incompatible or malformed hosts', a
   await assert.rejects(probe({ run, extra: true }));
   await assert.rejects(probe({ run: 'invalid' }));
 });
+
+test('only an extension installed by hand sends its version', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const body = async getSelf => JSON.parse(await runInNewContext(source + `
+    signedRequest({ app: 'app', signing }, 'both', 'https://example.com', 'nonce', 'run').then(r => r.body)`, {
+    TextEncoder, btoa, signing: {}, crypto: { subtle: { sign: async () => new ArrayBuffer(64) } },
+    chrome: { management: { getSelf }, runtime: { getManifest: readManifest } },
+  }));
+  const usual = { run: 'run', app: 'app', origin: 'https://example.com', step: 'both', nonce: 'nonce' };
+  assert.deepEqual(await body(async () => ({ installType: 'normal' })), usual);
+  assert.deepEqual(await body(async () => { throw Error(); }), usual);
+  assert.deepEqual(await body(async () => ({ installType: 'development' })),
+    { ...usual, manual: readManifest().version });
+});

@@ -187,6 +187,12 @@ Future<void> startDriver(
       await _rendered(command);
       await Future<void>.delayed(const Duration(milliseconds: 600));
     }
+    await _rendered(command);
+    // The settings scroll in a small window.
+    await Scrollable.ensureVisible(
+      _context(command)!,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
     final box = await _rendered(command);
     final center = box.localToGlobal(box.size.center(Offset.zero));
     final binding = WidgetsBinding.instance;

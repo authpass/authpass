@@ -226,11 +226,41 @@ abstract class AppLocalizations {
   /// **'Connect a Chrome profile'**
   String get chromeConnect;
 
-  /// First steps above the Pair Chrome button
+  /// Below the title “Connect a Chrome profile”
   ///
   /// In en, this message translates to:
-  /// **'Add the AuthPass extension to Chrome, then choose Pair Chrome. AuthPass asks you to unlock Chrome access after each start. Start with test logins in this beta.'**
-  String get chromeChoose;
+  /// **'Start with test logins in this beta.'**
+  String get chromeStartTest;
+
+  /// Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”
+  ///
+  /// In en, this message translates to:
+  /// **'Add the AuthPass extension to Chrome'**
+  String get chromeAddExtension;
+
+  /// Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome opens the AuthPass page, which leads you through it.'**
+  String get chromeAddExtensionInfo;
+
+  /// Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Chrome with AuthPass'**
+  String get chromePairStep;
+
+  /// Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Both show the same code. Compare it, then choose the databases Chrome may use.'**
+  String get chromePairStepInfo;
+
+  /// Note below the two steps to connect Chrome. After each start of AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass asks you to unlock Chrome access after each start.'**
+  String get chromeAfterStart;
 
   /// Link that opens the setup page for the AuthPass extension in Chrome
   ///
@@ -381,6 +411,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.'**
   String get chromeHelperMissing;
+
+  /// Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”
+  ///
+  /// In en, this message translates to:
+  /// **'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.'**
+  String get chromeExtensionOutdated;
+
+  /// Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store
+  ///
+  /// In en, this message translates to:
+  /// **'Update the extension'**
+  String get chromeUpdateExtension;
 
   /// Chrome autofill setup in AuthPass preferences for locked
   ///

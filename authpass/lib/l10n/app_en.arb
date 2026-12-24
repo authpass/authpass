@@ -60,9 +60,29 @@
   "@chromeConnect": {
     "description": "Chrome autofill setup in AuthPass preferences for connect"
   },
-  "chromeChoose": "Add the AuthPass extension to Chrome, then choose Pair Chrome. AuthPass asks you to unlock Chrome access after each start. Start with test logins in this beta.",
-  "@chromeChoose": {
-    "description": "First steps above the Pair Chrome button"
+  "chromeStartTest": "Start with test logins in this beta.",
+  "@chromeStartTest": {
+    "description": "Below the title “Connect a Chrome profile”"
+  },
+  "chromeAddExtension": "Add the AuthPass extension to Chrome",
+  "@chromeAddExtension": {
+    "description": "Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”"
+  },
+  "chromeAddExtensionInfo": "Chrome opens the AuthPass page, which leads you through it.",
+  "@chromeAddExtensionInfo": {
+    "description": "Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”"
+  },
+  "chromePairStep": "Pair Chrome with AuthPass",
+  "@chromePairStep": {
+    "description": "Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”"
+  },
+  "chromePairStepInfo": "Both show the same code. Compare it, then choose the databases Chrome may use.",
+  "@chromePairStepInfo": {
+    "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
+  },
+  "chromeAfterStart": "AuthPass asks you to unlock Chrome access after each start.",
+  "@chromeAfterStart": {
+    "description": "Note below the two steps to connect Chrome. After each start of AuthPass"
   },
   "chromeGetExtension": "Get the extension",
   "@chromeGetExtension": {
@@ -163,6 +183,14 @@
   "chromeHelperMissing": "Chrome can’t reach AuthPass any more. Choose Register helper to fix this.",
   "@chromeHelperMissing": {
     "description": "Shown if the native messaging helper of a paired Chrome is not registered"
+  },
+  "chromeExtensionOutdated": "Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.",
+  "@chromeExtensionOutdated": {
+    "description": "Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”"
+  },
+  "chromeUpdateExtension": "Update the extension",
+  "@chromeUpdateExtension": {
+    "description": "Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store"
   },
   "chromeLocked": "Chrome access locked",
   "@chromeLocked": {

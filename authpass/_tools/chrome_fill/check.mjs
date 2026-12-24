@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
 
-async function until(label, probe) {
+export async function until(label, probe) {
   for (let attempt = 0; attempt < (process.platform === 'win32' ? 400 : 120); attempt++) {
     const value = await probe();
     if (value) return value;
@@ -39,6 +39,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     assert.equal(version, previous ? '0.4.0' : manifest.version);
     console.log('Verified extension version ' + version);
   }
+  // Version 0.4.0, used for the upgrade test, never sends its version.
+  assert(previous || await worker('manualVersion') === manifest.version,
+    'Chrome does not report a manual installation');
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
