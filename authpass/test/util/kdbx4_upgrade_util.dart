@@ -204,6 +204,7 @@ class UpgradeHarness {
   static Future<UpgradeHarness> create(
     UpgradeFileSource source, {
     KdbxFormat? format,
+    QuickUnlockStorage? quickUnlock,
   }) async {
     final mirror = RecordingMirror();
     final bloc = KdbxBloc(
@@ -212,7 +213,7 @@ class UpgradeHarness {
       analytics: _FakeAnalytics(),
       cloudStorageBloc: _FakeCloudStorageBloc(),
       kdbxFormat: format ?? KdbxFormat(),
-      quickUnlockStorage: UntouchedQuickUnlock(),
+      quickUnlockStorage: quickUnlock ?? UntouchedQuickUnlock(),
       autofillMirror: mirror,
     );
     return UpgradeHarness._(source, bloc, mirror);

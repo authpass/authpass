@@ -3938,6 +3938,12 @@ abstract class AppLocalizations {
   /// **'Successfully saved master password.'**
   String get changeMasterPasswordSuccess;
 
+  /// Shown if changing the master password first failed with an error, but the file in the cloud storage turns out to have the new password.
+  ///
+  /// In en, this message translates to:
+  /// **'The earlier change of the master password for {fileName} was saved after all. Use the new password from now on.'**
+  String changeMasterPasswordConfirmed(String fileName);
+
   /// app bar title for change password screen.
   ///
   /// In en, this message translates to:

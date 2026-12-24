@@ -425,6 +425,10 @@ abstract class KdbxBlocDelegate {
   /// A vault was closed or moved, but its AutoFill copy is still there. It is
   /// removed later, see [KdbxBloc.retryAutofillRemovals].
   void autofillCopyNotRemoved();
+
+  /// Storage has the new master password of a change which was reported as
+  /// failed. So this is the password to use from now on.
+  void passwordChangeConfirmed(FileSource fileSource);
 }
 
 typedef OpenedFileUpdater = void Function(OpenedFileBuilder b);
@@ -988,6 +992,10 @@ class KdbxBloc {
 
   /// How many upgrades of a database failed although storage can have them.
   final _unconfirmedUpgrades = Expando<int>();
+
+  /// The master passwords the stored database can have after a change failed.
+  /// Nobody can tell whether a write whose response was lost was stored.
+  final _possibleCredentials = Expando<Set<Credentials>>();
   final _backgroundRevision = Expando<Object>();
 
   /// Release the hold once the editor commits its fields or is disposed.
@@ -1009,6 +1017,62 @@ class KdbxBloc {
   void _checkPendingForms(KdbxFile file) {
     if (_pendingForms[file]?.isNotEmpty == true) {
       throw StorageConflictException('Uncommitted editor changes'); // NON-NLS
+    }
+  }
+
+  /// Decrypts what is stored for the open [file], which has [credentials].
+  /// The result has other ones if a failed change of the master password did
+  /// reach storage. See [_adoptStoredCredentials].
+  Future<KdbxFile> _readStored(
+    KdbxFile file,
+    Uint8List bytes,
+    Credentials credentials,
+  ) async {
+    try {
+      return await kdbxFormat.read(bytes, credentials);
+    } on KdbxInvalidKeyException {
+      for (final possible in [...?_possibleCredentials[file]]) {
+        if (identical(possible, credentials)) {
+          continue;
+        }
+        try {
+          return await kdbxFormat.read(bytes, possible);
+        } on KdbxInvalidKeyException {
+          continue;
+        }
+      }
+      rethrow;
+    }
+  }
+
+  /// Makes further saves of [file] keep the master password of [stored].
+  /// Returns whether it is another one than the [expected] one. Then
+  /// [_passwordChangeConfirmed] has to follow.
+  bool _adoptStoredCredentials(
+    KdbxFile file,
+    KdbxFile stored,
+    Credentials expected,
+  ) {
+    if (identical(stored.credentials, expected)) {
+      return false;
+    }
+    file.credentials = stored.credentials;
+    return true;
+  }
+
+  Future<void> _passwordChangeConfirmed(FileSource source) async {
+    delegate?.passwordChangeConfirmed(source);
+    await _updateQuickUnlockPassword(source);
+  }
+
+  /// Stores the new master password of an open database for quick unlock.
+  Future<void> _updateQuickUnlockPassword(FileSource source) async {
+    try {
+      await _updateQuickUnlockStore(ifRequiredFor: source);
+    } on Exception catch (e, stackTrace) {
+      // Don't retry the new password on an unrelated enrollment.
+      _openedFilesQuickUnlock.remove(source);
+      _quickUnlockNotSaved(e, stackTrace);
     }
   }
 
@@ -1514,7 +1578,9 @@ class KdbxBloc {
     if (origin.source != FileContentSource.origin) {
       throw StorageConflictException('Origin unavailable'); // NON-NLS
     }
-    final remote = await kdbxFormat.read(origin.content, file.credentials);
+    final credentials = file.credentials;
+    final remote = await _readStored(file, origin.content, credentials);
+    var passwordChanged = false;
     try {
       checkCurrent();
       if (remote.body.rootGroup.uuid != file.body.rootGroup.uuid ||
@@ -1562,11 +1628,15 @@ class KdbxBloc {
           _mergeRepairedOrigin(file, remote);
         }
       }
+      passwordChanged = _adoptStoredCredentials(file, remote, credentials);
       repaired.addAll(remoteRepairs);
       if (repaired.isEmpty) {
         // Another device repaired it. Apply the download without writing
         // anything, even if the user has unsaved local edits.
         await _acceptBackgroundChange(source, origin, exact: exact);
+        if (passwordChanged) {
+          await _passwordChangeConfirmed(source);
+        }
         return;
       }
     } finally {
@@ -1581,6 +1651,9 @@ class KdbxBloc {
       replacesVaultBytes: false,
       databaseName: file.body.meta.databaseName.get(),
     );
+    if (passwordChanged) {
+      await _passwordChangeConfirmed(source);
+    }
     await _saveFile(file);
   }
 
@@ -2790,19 +2863,6 @@ class KdbxBloc {
     }
     final oldCredentials = file.credentials;
 
-    Future<void> updateQuickUnlock() async {
-      if (updateCredentials == null) {
-        return;
-      }
-      try {
-        await _updateQuickUnlockStore(ifRequiredFor: fileSource);
-      } on Exception catch (e, stackTrace) {
-        // Don't retry the new password on an unrelated enrollment.
-        _openedFilesQuickUnlock.remove(fileSource);
-        _quickUnlockNotSaved(e, stackTrace);
-      }
-    }
-
     Future<FileContent> write(
       Uint8List bytes, {
       FileContent? mergedOrigin,
@@ -2832,27 +2892,68 @@ class KdbxBloc {
       if (current != null && current.fileSource == fileSource) {
         // Keep this inside saveTo's lock so the next save uses this revision.
         _recordAcceptedContent(current, saved);
+        _possibleCredentials[file] = null;
       }
       return saved;
     }
 
     Future<FileContent> persist({FileContent? origin}) async {
+      final storedCredentials = file.credentials;
+
+      /// Storage still has the old password, unless only the response was
+      /// lost. So keep that one, and find out before the next write.
+      void undoPasswordChange(Object error) {
+        if (updateCredentials == null ||
+            !identical(file.credentials, updateCredentials)) {
+          return;
+        }
+        file.credentials = storedCredentials;
+        if (error is StorageConflictException) {
+          return;
+        }
+        (_possibleCredentials[file] ??= {}).addAll([
+          storedCredentials,
+          updateCredentials,
+        ]);
+        final opened = _openedFileFor(file);
+        if (opened != null) {
+          _needsReconciliation[opened._acceptedOrigin] = true;
+        }
+      }
+
       // The preflight may fail before any write. Leave the password needed
       // to read the origin in place until we actually start serializing.
-      if (updateCredentials != null && (deferred || origin == null)) {
+      if (updateCredentials != null) {
         file.credentials = updateCredentials;
       }
       final elapsed = Stopwatch()..start();
-      final ret = await _saveFileToBytes(
-        file,
-        (bytes) => write(bytes, mergedOrigin: origin),
-        stampSettings: stampSettings,
-      );
+      final FileContent ret;
+      try {
+        ret = await _saveFileToBytes(
+          file,
+          (bytes) async {
+            try {
+              return await write(bytes, mergedOrigin: origin);
+            } catch (e) {
+              // Still inside the lock. Another save can be waiting for it, and
+              // must not write the new password.
+              undoPasswordChange(e);
+              rethrow;
+            }
+          },
+          stampSettings: stampSettings,
+        );
+      } catch (e) {
+        undoPasswordChange(e);
+        rethrow;
+      }
       elapsed.stop();
       await _syncAutofillMirrorAfterSave(file, ret.content);
       analytics.events.trackSave();
       analytics.trackTiming('saveFile', elapsed.elapsedMilliseconds);
-      await updateQuickUnlock();
+      if (updateCredentials != null) {
+        await _updateQuickUnlockPassword(fileSource);
+      }
       return ret;
     }
 
@@ -2890,8 +2991,9 @@ class KdbxBloc {
       checkCurrent();
       return persist(origin: content);
     }
-    final remoteFile = await kdbxFormat.read(content.content, oldCredentials);
+    final remoteFile = await _readStored(file, content.content, oldCredentials);
     final MergeContext mergeResult;
+    final bool passwordChanged;
     try {
       checkCurrent();
       if (acceptedAtStart != null &&
@@ -2899,6 +3001,11 @@ class KdbxBloc {
         throw StorageConflictException('Duplicate entries'); // NON-NLS
       }
       mergeResult = mergeStoredFile(file, remoteFile);
+      passwordChanged = _adoptStoredCredentials(
+        file,
+        remoteFile,
+        oldCredentials,
+      );
       _invalidateEditors(file);
     } finally {
       remoteFile.dispose();
@@ -2907,9 +3014,15 @@ class KdbxBloc {
       final ret = await persist(origin: content);
       delegate?.conflictMerged(fileSource, file, mergeResult);
       analytics.events.trackSaveConflict(success: true);
+      if (passwordChanged && updateCredentials == null) {
+        await _passwordChangeConfirmed(fileSource);
+      }
       return ret;
     } catch (e) {
       analytics.events.trackSaveConflict(success: false);
+      if (passwordChanged) {
+        await _passwordChangeConfirmed(fileSource);
+      }
       rethrow;
     }
   }
@@ -3137,6 +3250,7 @@ class KdbxBloc {
     final startingContent =
         _openedFileFor(file.kdbxFile)?._acceptedOrigin ?? file._acceptedOrigin;
     final unconfirmedUpgrades = _unconfirmedUpgrades[file.kdbxFile];
+    final credentials = file.kdbxFile.credentials;
     yield ReloadStatus.downloading;
     final reloadedContent = await file.fileSource.content().last;
     assert(reloadedContent.source == FileContentSource.origin);
@@ -3149,6 +3263,7 @@ class KdbxBloc {
         file,
         startingContent,
         reloadedContent,
+        credentials,
       );
       if (remoteFile == null) {
         yield ReloadStatus.merged;
@@ -3160,6 +3275,7 @@ class KdbxBloc {
     // save or another reload may have moved the base while this was reading.
     KdbxOpenedFile? previous;
     KdbxOpenedFile? updated;
+    var passwordChanged = false;
     final status = await file.kdbxFile.saveLock.synchronized(() {
       final current = _openedFileFor(file.kdbxFile);
       if (current == null ||
@@ -3183,6 +3299,11 @@ class KdbxBloc {
           // to offer a save. See [KdbxFileUnsavedChanges.hasChangesToSave].
           file.kdbxFile.body.meta.modify(() {});
         }
+        passwordChanged = _adoptStoredCredentials(
+          file.kdbxFile,
+          remoteFile,
+          credentials,
+        );
         _invalidateEditors(file.kdbxFile);
       }
       previous = current;
@@ -3205,6 +3326,9 @@ class KdbxBloc {
     if ((previous, updated) case (final before?, final after?)) {
       await _updateRecentName(before, after);
     }
+    if (passwordChanged) {
+      await _passwordChangeConfirmed(file.fileSource);
+    }
     yield status;
   }
 
@@ -3218,12 +3342,11 @@ class KdbxBloc {
     KdbxOpenedFile file,
     FileContent accepted,
     FileContent origin,
+    Credentials credentials,
   ) async {
     final kdbxFile = file.kdbxFile;
-    Future<KdbxFile> read() async => (await readKdbxFile(
-      kdbxFormat,
-      KdbxReadArgs(origin.content, kdbxFile.credentials),
-    )).file!;
+    Future<KdbxFile> read() =>
+        _readStored(kdbxFile, origin.content, credentials);
 
     final stored = await read();
     bool isCurrent() {
