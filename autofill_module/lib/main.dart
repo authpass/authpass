@@ -409,6 +409,7 @@ class AutofillVaultService {
         'username': passkey.username.isNotEmpty
             ? passkey.username
             : candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+        'credentialId': passkey.credentialId,
       },
     ],
   ];
@@ -470,7 +471,7 @@ class AutofillVaultService {
           continue;
         }
         passkey = KdbxPasskey.read(candidate.entry);
-      } on FormatException {
+      } catch (_) {
         // One damaged passkey must not hide the others.
         continue;
       }

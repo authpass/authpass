@@ -112,7 +112,7 @@ it, and option A does not need one.
 | Situation | Passwords (phase 2) | Passkeys (phase 4) |
 |---|---|---|
 | Database open in AuthPass | Choose, Touch ID, filled. For a short time after that, AuthPass does not ask again, but Safari may ([when](#prototype-results)) | Touch ID every time. Creating saves through the app |
-| AuthPass quit or locked | The same. The app does not start | Sign-in is the same. Creating starts AuthPass and asks to unlock it |
+| AuthPass quit or locked | The same. The app does not start | Sign-in is the same. Creating offers to open AuthPass and waits until it is unlocked |
 | Database closed in AuthPass | "Open AuthPass to use AutoFill" and an **Open AuthPass** button | The same |
 | Mac without Touch ID | A message that this needs Touch ID, until phase 3 | The same |
 | Old database format (kdbx 3) | Not offered, as on iOS | Not offered |
@@ -465,9 +465,7 @@ Not tested by hand: sleep, changed fingerprints, Macs without Touch ID, macOS 14
   the sheet says so and offers no list.
 - **The list** shows the passkeys of the site first, then its passwords. An entry
   with both has two rows.
-- **Creating** a passkey only shows a message that it does not work yet.
-  `ProvidesPasskeys` stands for both signing in and creating, so macOS may offer
-  AuthPass for new passkeys too.
+- **Creating** is described [below](#creating-passkeys-as-built).
 - **While Touch ID is asked for,** the window shows the AuthPass logo, the site and,
   for a clicked suggestion, the user name. The Touch ID prompt names neither. The
   window cannot be hidden: macOS only lets the extension ask while it is open.
@@ -493,10 +491,60 @@ and a local test page:
 
 Still needed before a release:
 
-- A security review.
 - The same test in other apps and with a signed release.
 - The icon. System Settings and Safari showed an empty one for the development
   build, although the app and the extension both contain it.
+
+**Security review** of signing in, 2026-12-24, on commit `53f81cc2`: nothing critical
+or high. Three findings are fixed:
+
+- A damaged RSA passkey could stop new suggestions and break the list of its site.
+- A passkey chosen from the list now only signs with the credential id of that row.
+- One Touch ID can sign with a passkey for one minute, even if passwords stay
+  unlocked longer.
+
+### Creating passkeys, as built
+
+Needs macOS 15. Before that, the window says so.
+
+1. A website asks for a passkey and the user chooses AuthPass in the system's
+   window. The extension shows the site and the account.
+2. The extension asks the app which open databases can store a passkey. With one,
+   it goes straight to Touch ID. With several, the user chooses first.
+3. After Touch ID it sends the request to the app. The app creates the key, saves it
+   in a new entry and only then answers. The private key never leaves the app.
+
+If AuthPass is closed or locked, the window offers to open it, stays open and
+continues once a database is unlocked. It then waits for a click before Touch ID,
+because the user may still be in AuthPass.
+
+- **Which databases:** open, writable, without unsaved changes, with AutoFill on and
+  with a copy for the extension. Without a copy this Mac could not sign in with the
+  new passkey.
+- **One passkey per account.** If the site lists one we have, macOS gets the matching
+  error, after Touch ID. If the site does not mention it, the window says that there
+  is one already.
+- **Lost answer:** if the window closes while the app saves, the passkey stays in the
+  database. Trying again within ten minutes returns the same one. Android does the
+  same, with the same code (`lib/autofill/open_passkeys.dart`).
+
+**The connection** is a Unix socket in the app group folder, `app.sock`. Code:
+`macos/Shared/`, `PasskeyListener.swift` in the app, `AppConnection.swift` in the
+extension and `lib/autofill/mac_passkeys.dart`.
+
+- Both sides check each other before anything is read or sent: the audit token from
+  the kernel, our team, the exact id, a release channel (or a development signature in
+  a debug build) and the place inside the app. The app must know that Touch ID was
+  asked for. The extension must know that the key it hands to the site is ours.
+- The Chrome bridge has the same check in Objective-C. Its socket and folder stay
+  separate, so the Chrome helper cannot reach this one.
+- The app can do two things over it: list the names of databases that can store a
+  passkey, and create one. It never sends an entry.
+- `_tools/check_mac_peers.sh` checks with a signed development build that the two
+  accept each other and that the app refuses the same program from another place.
+
+Still needed before a release: a security review of this part, a signed release, and
+a native app.
 
 ## First prototype
 

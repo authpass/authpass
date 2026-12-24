@@ -182,12 +182,16 @@ struct EntryRow: Identifiable, Equatable {
   let username: String
   let database: String
   let matchesSite: Bool
+  /// Of a passkey. Signing must not use any other.
+  let credentialID: Data?
 
   init?(_ answer: Any?, isPasskey: Bool = false) {
     guard let fields = answer as? [String: Any],
       let file = fields["fileUuid"] as? String,
       let entry = fields["uuid"] as? String
     else { return nil }
+    credentialID = fields["credentialId"] as? Data
+    if isPasskey, credentialID?.isEmpty != false { return nil }
     id = ID(entry: EntryID(file: file, entry: entry), isPasskey: isPasskey)
     label = fields["label"] as? String ?? ""
     username = fields["username"] as? String ?? ""
@@ -457,6 +461,7 @@ final class AutofillRequest {
   /// not need it. Passkeys do, because the site is told that the user was
   /// verified: they must not rely on the unlocked time.
   private(set) var isUserVerified = false
+  private var verifiedAt: Moment?
 
   /// The unlocked time ended while the sheet was open.
   var onSessionEnd: (() -> Void)?
@@ -521,7 +526,11 @@ final class AutofillRequest {
   func sign(
     _ query: PasskeyQuery, with entry: EntryID, complete: (SignedPasskey) -> Void
   ) async throws {
-    guard let session, isUserVerified else { throw AutofillProblem.expired }
+    // Not for as long as passwords may be filled, whatever the setting says.
+    guard let session, isUserVerified, let verifiedAt,
+      unlock.environment.now().includingSleep - verifiedAt.includingSleep
+        < UnlockedSession.singleUse
+    else { throw AutofillProblem.expired }
     var arguments = query.arguments
     arguments["fileUuid"] = entry.file
     arguments["uuid"] = entry.entry
@@ -608,6 +617,7 @@ final class AutofillRequest {
         unavailable: before.vaults.filter { !opened.contains($0.fileUuid) }.map(\.name))
       if let problem = session.check() { throw problem }
       isUserVerified = true
+      self.verifiedAt = verifiedAt
       attach(session)
       unlock.adopt(session)
     } catch {

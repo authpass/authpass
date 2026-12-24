@@ -55,7 +55,7 @@ class OpenPasskeys {
         final Passkey? passkey;
         try {
           passkey = KdbxPasskey.read(entry);
-        } on FormatException {
+        } catch (_) {
           // One damaged passkey must not hide the others.
           continue;
         }

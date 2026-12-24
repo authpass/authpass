@@ -183,7 +183,8 @@ final class FakeReader: VaultReader {
     if method == "signPasskey" { return signAnswer }
     if method == "matchPasskeys" {
       // The same entry as the first below: it has both.
-      return [["fileUuid": "one", "uuid": "a", "label": "Here", "username": "ann@home", "fileName": "One"]]
+      return [["fileUuid": "one", "uuid": "a", "label": "Here", "username": "ann@home", "fileName": "One",
+        "credentialId": Data([6])]]
     }
     return [
       ["fileUuid": "one", "uuid": "a", "label": "Here", "username": "ann", "fileName": "One", "quality": "host"],
@@ -833,6 +834,21 @@ let tests: [(String, () async throws -> Void)] = [
     await started.value
     precondition(sheet.content == .problem(.cancelled))
   }),
+  ("a Touch ID signs for a minute, however long passwords stay unlocked", {
+    let world = World()
+    world.reuseTime = .seconds(300)
+    let request = AutofillRequest(world.unlock)
+    try await request.unlockVaults(forPasskey: true)
+    world.pass(.seconds(59))
+    var signed = 0
+    try await request.sign(passkey, with: entry) { _ in signed += 1 }
+    precondition(signed == 1)
+    world.pass(.seconds(1))
+    await expect(.expired) {
+      try await request.sign(passkey, with: entry) { _ in fatalError("signed") }
+    }
+    precondition(request.isUnlocked)
+  }),
   ("closing the sheet or locking while a passkey signs answers nothing", {
     let endings: [((World, AutofillRequest) -> Void, AutofillProblem)] = [
       ({ $1.finish() }, .cancelled),
@@ -901,6 +917,8 @@ let tests: [(String, () async throws -> Void)] = [
     sheet.unconfirmed = nil
     await sheet.pick(sheet.rows[0])
     precondition(signed == 1 && filled == 0 && world.presences.count == 1)
+    // Only the passkey of that row, although the site accepts another one.
+    precondition(world.readers[0].calls.last!.arguments["allowed"] as? [Data] == [Data([6])])
 
     // Without a passkey request there is no passkey to offer.
     let passwords = model(world)

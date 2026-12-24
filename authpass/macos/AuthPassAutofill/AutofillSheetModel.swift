@@ -112,7 +112,9 @@ final class AutofillSheetModel: ObservableObject {
   func pick(_ row: EntryRow) async {
     guard content == .entries else { return }
     if row.id.isPasskey {
-      guard let passkey else { return }
+      guard let query = passkey, let credentialID = row.credentialID else { return }
+      let passkey = PasskeyQuery(
+        site: query.site, clientDataHash: query.clientDataHash, allowed: [credentialID])
       let step = nextStep()
       await run(step) { [self] in try await sign(passkey, with: row.id.entry) }
     } else if row.matchesSite {

@@ -146,7 +146,11 @@ final class EngineReader: VaultReader {
   }
 
   private static func fromDart(_ answer: Any?) -> Any? {
-    guard let fields = answer as? [String: Any] else { return answer }
-    return fields.mapValues { ($0 as? FlutterStandardTypedData)?.data ?? $0 }
+    switch answer {
+    case let bytes as FlutterStandardTypedData: return bytes.data
+    case let fields as [String: Any]: return fields.mapValues { fromDart($0) ?? $0 }
+    case let list as [Any]: return list.map { fromDart($0) ?? $0 }
+    default: return answer
+    }
   }
 }

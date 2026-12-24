@@ -135,7 +135,8 @@ class AutofillIdentities {
     final Passkey? passkey;
     try {
       passkey = KdbxPasskey.read(entry);
-    } on FormatException {
+    } catch (_) {
+      // It must not hold back the other suggestions.
       return null;
     }
     if (passkey == null) {

@@ -124,6 +124,7 @@ void main() {
       'uuid': entry.uuid.uuid,
       'label': 'Shop',
       'username': 'ann',
+      'credentialId': passkey(1).credentialId,
     });
     expect(found.map((e) => e['username']), ['ann', 'entry user']);
     expect((await match('login.example.com')).single['label'], 'Other site');

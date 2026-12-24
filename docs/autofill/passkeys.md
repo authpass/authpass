@@ -16,7 +16,7 @@ how a request reaches AuthPass.
 | Platform | Route | Can we build it now? |
 |---|---|---|
 | Android 14+ | System API, `CredentialProviderService` | Yes. Covers apps and browsers that use Credential Manager |
-| macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in is written, creating needs a connection to the app first |
+| macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in and creating are written, not released |
 | Chrome on macOS and Windows | AuthPass extension | Probably, after a compatibility test. It conflicts with some other password managers |
 | Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
 | Chrome on Linux | AuthPass extension | Only after Linux gets the desktop helper the extension talks to |
@@ -345,10 +345,11 @@ confirms it, the Chrome extension does not need passkeys on macOS.
   passwords does not apply.
 - *Creating a passkey:* a website or app asks for one, macOS offers AuthPass and
   the extension shows the prompt. The AuthPass app then saves it, because it is
-  the only writer of the vault. If AuthPass is closed, the extension starts it.
-- That needs a connection between the extension and the app, which can reuse
-  code from the Chrome extension's connection. It requires macOS 15, so macOS 14
-  can sign in with passkeys but not create them.
+  the only writer of the vault. If AuthPass is closed, the extension offers to
+  open it.
+- The [connection](macos.md#creating-passkeys-as-built) between the extension and
+  the app requires macOS 15, so macOS 14 can sign in with passkeys but not create
+  them.
 
 ## iOS
 
