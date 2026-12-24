@@ -128,8 +128,9 @@ bridge protocol together. The build never uploads or publishes anything.
   and the extension refuse to pair with an older one, and the newer side asks
   for the update. Never add a fallback. Unlike other bridge changes, version 2
   needs the extension in the store before the app ships, because only the new
-  extension protects people and 0.5.2 cannot pair with the new app. Connections that are already paired keep working in
-  both directions, because later requests did not change.
+  extension protects people and 0.5.2 cannot pair with the new app.
+  Connections that are already paired keep working in both directions,
+  because later requests did not change.
 - **Recovery** uses a higher extension version containing the last working
   code. Recheck permissions, privacy disclosures and screenshots for each
   release. Keep the same origin and database checks on rollback.
