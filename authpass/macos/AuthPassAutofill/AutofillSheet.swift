@@ -27,7 +27,7 @@ struct AutofillSheet: View {
 
   private var entries: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(model.site.map { "Passwords for \($0)" } ?? "Passwords")
+      Text(model.requester.name.map { "Passwords for \($0)" } ?? "Passwords")
         .font(.headline)
         .lineLimit(1)
         .truncationMode(.head)
@@ -58,7 +58,7 @@ struct AutofillSheet: View {
     .padding([.horizontal, .top], 16)
     .padding(.bottom, 8)
     .alert(
-      "Fill on another site?",
+      "Fill somewhere else?",
       isPresented: Binding(
         get: { model.unconfirmed != nil }, set: { if !$0 { model.unconfirmed = nil } }),
       presenting: model.unconfirmed
@@ -68,7 +68,7 @@ struct AutofillSheet: View {
       }
       Button("Cancel", role: .cancel) {}
     } message: { row in
-      Text("“\(row.label)” is not saved for \(model.site ?? "this app"). Only continue if you trust it with this password.")
+      Text("“\(row.label)” is not saved for \(model.requester.name ?? "this app"). Only continue if you trust it with this password.")
     }
   }
 

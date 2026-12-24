@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import LocalAuthentication
 
@@ -203,13 +204,22 @@ func until(line: UInt = #line, _ condition: () -> Bool) async {
   fatalError("never happened", line: line)
 }
 
+func service(
+  _ identifier: String, _ type: ASCredentialServiceIdentifier.IdentifierType = .domain
+) -> ASCredentialServiceIdentifier {
+  ASCredentialServiceIdentifier(identifier: identifier, type: type)
+}
+/// `.app`, which only macOS 26.2 has a name for.
+let appType = ASCredentialServiceIdentifier.IdentifierType(rawValue: 2)!
+
 @MainActor
 func model(
-  _ world: World, _ purpose: AutofillSheetModel.Purpose = .choose, sites: [String] = ["example.com"],
+  _ world: World, _ purpose: AutofillSheetModel.Purpose = .choose,
+  _ requester: Requester = Requester([service("example.com")]),
   onCancel: @escaping () -> Void = {}, onFill: @escaping (FilledCredential) -> Void = { _ in }
 ) -> AutofillSheetModel {
   AutofillSheetModel(
-    request: AutofillRequest(world.unlock), purpose: purpose, sites: sites, onFill: onFill,
+    request: AutofillRequest(world.unlock), purpose: purpose, requester: requester, onFill: onFill,
     onCancel: onCancel)
 }
 
@@ -251,9 +261,41 @@ let tests: [(String, () async throws -> Void)] = [
     try await world.unlocked().finish()
     world.pass(.seconds(31))
     world.reuseTime = .seconds(30)
+    world.change(world.current)
+    precondition(world.openReaders == 0, "the vault is dropped, not only refused")
     let filled = await world.fillWithoutPrompt()
     precondition(filled == .failure(.expired))
-    precondition(world.openReaders == 0)
+
+    let longer = World()
+    try await longer.unlocked().finish()
+    longer.reuseTime = .seconds(300)
+    longer.pass(.seconds(60), timers: false)
+    let late = await longer.fillWithoutPrompt()
+    precondition(late == .failure(.expired), "a longer time needs another Touch ID")
+  }),
+  ("the time starts at Touch ID, not when the vault is open", {
+    let world = World()
+    world.configureReader = { $0.during = { world.pass(.seconds(50)) } }
+    let request = try await world.unlocked()
+    world.readers[0].during = nil
+    precondition(world.presences[0].invalidated, "the keys cannot be read again")
+    request.finish()
+    world.pass(.seconds(10), timers: false)
+    let filled = await world.fillWithoutPrompt()
+    precondition(filled == .failure(.expired))
+  }),
+  ("a request is only verified by its own Touch ID", {
+    let world = World()
+    let one = try await world.unlocked()
+    precondition(one.isUserVerified)
+    world.lockAuthPass()
+    precondition(!one.isUserVerified)
+    let two = try await world.unlocked()
+    try await one.unlockVaults()
+    precondition(two.isUserVerified && !one.isUserVerified && world.presences.count == 2)
+    // Asking again on the same sheet does not keep an old answer either.
+    try await two.unlockVaults()
+    precondition(!two.isUserVerified)
   }),
   ("cancel stops a waiting Touch ID and cannot unlock anything afterwards", {
     let world = World()
@@ -528,6 +570,16 @@ let tests: [(String, () async throws -> Void)] = [
     try await Task.sleep(for: .milliseconds(20))
     let after = Moment.now()
     precondition(after.includingSleep - before.includingSleep >= .milliseconds(20))
+    var base = mach_timebase_info()
+    mach_timebase_info(&base)
+    func duration(_ ticks: UInt64) -> Duration {
+      .nanoseconds(Int64(Double(ticks) * Double(base.numer) / Double(base.denom)))
+    }
+    // Not corrected by the network's time, so they drift apart a little.
+    let continuous = duration(mach_continuous_time()) - after.includingSleep
+    let absolute = duration(mach_absolute_time()) - after.awake
+    precondition(continuous >= .seconds(-1) && continuous < .seconds(1), "includes sleep")
+    precondition(absolute >= .seconds(-1) && absolute < .seconds(1), "leaves sleep out")
     let world = World()
     try await world.unlocked().finish()
     world.clock -= .seconds(100)
@@ -542,6 +594,14 @@ let tests: [(String, () async throws -> Void)] = [
     world.readers[0].errorCode = "NO_MATCH"
     let refused = await world.fillWithoutPrompt()
     precondition(refused == .failure(.entryNotForSite))
+    world.readers[0].errorCode = nil
+
+    let granted = model(world, .fill(entry))
+    await granted.start()
+    let sent = world.readers[0].calls.last!
+    precondition(sent.method == "fillEntry")
+    precondition(sent.arguments["identifiers"] as? [String] == ["https://example.com"])
+    world.readers[0].errorCode = "NO_MATCH"
 
     let sheet = model(world, .fill(entry), onFill: { _ in fatalError("filled") })
     await sheet.start()
@@ -558,16 +618,55 @@ let tests: [(String, () async throws -> Void)] = [
     await sheet.pick(sheet.rows[1])
     precondition(filled.isEmpty && sheet.unconfirmed == sheet.rows[1])
     precondition(world.readers[0].calls.last!.method == "matchEntries")
+    // One of this site needs none, but it is still checked.
+    var picked = 0
+    let matching = model(world, onFill: { _ in picked += 1 })
+    await matching.start()
+    await matching.pick(matching.rows[0])
+    precondition(picked == 1)
+    precondition(
+      world.readers[0].calls.last!.arguments["identifiers"] as? [String] == ["https://example.com"])
     await sheet.confirm(sheet.rows[1])
     precondition(filled.count == 1)
     precondition(world.readers[0].calls.last!.arguments["identifiers"] == nil)
   }),
   ("an app without a name gets the whole list", {
     let world = World()
-    let sheet = model(world, sites: [])
+    var filled = 0
+    let sheet = model(world, .choose, Requester([]), onFill: { _ in filled += 1 })
     await sheet.start()
     precondition(world.readers[0].calls.last!.method == "searchEntries")
     precondition(sheet.content == .entries)
+    await sheet.pick(sheet.rows[1])
+    precondition(filled == 1)
+  }),
+  ("the id of an app is never taken for a website", {
+    for type in [appType, .URL] {
+      let world = World()
+      let app = Requester([service("TEAM.login.github.com", type)])
+      precondition(app.sites.isEmpty && app.name == "TEAM.login.github.com")
+      var filled = 0
+      let sheet = model(world, .choose, app, onFill: { _ in filled += 1 })
+      await sheet.start()
+      precondition(world.readers[0].calls.last!.arguments["identifiers"] as? [String] == [])
+      await sheet.pick(sheet.rows[1])
+      precondition(filled == 0 && sheet.unconfirmed != nil)
+      await sheet.confirm(sheet.rows[1])
+      precondition(filled == 1)
+    }
+  }),
+  ("every website is an address for Dart", {
+    let expected = [
+      ("example.com", "https://example.com", "example.com"),
+      ("localhost", "https://localhost", "localhost"), ("nas", "https://nas", "nas"),
+      ("::1", "https://[::1]", "::1"),
+    ]
+    for (domain, address, name) in expected {
+      let site = Requester([service(domain)])
+      precondition(site.sites == [address] && site.name == name, "\(site)")
+    }
+    let page = Requester([service("https://example.com/login?user=ann", .URL)])
+    precondition(page.sites == ["https://example.com/login?user=ann"] && page.name == "example.com")
   }),
   ("an unexpected answer never fills an empty user name or password", {
     let bad: [Any?] = [
@@ -631,7 +730,13 @@ let tests: [(String, () async throws -> Void)] = [
       AutofillFiles.manifestName,
       #"{"version":1,"entries":[{"fileUuid":"one","name":"One","fileName":"vaults/a.kdbx","updatedAt":1,"kdfFingerprint":"k"}]}"#)
     let state = try files.state()
-    precondition(state.lockMarker == Data("marker".utf8) && state.vaults[0].keyId == "one")
+    precondition(state.lockMarker != nil && state.vaults[0].keyId == "one")
+    // All the app can change on a full disk is the date.
+    try FileManager.default.setAttributes(
+      [.modificationDate: Date(timeIntervalSince1970: 1_000_000)],
+      ofItemAtPath: folder.appendingPathComponent(AutofillFiles.lockMarkerName).path)
+    let touched = try files.state()
+    precondition(touched != state)
     let path = try files.path(of: state.vaults[0])
     precondition(path == folder.path + "/vaults/a.kdbx")
     let outside = SharedVault(

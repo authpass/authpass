@@ -24,27 +24,24 @@ final class AutofillSheetModel: ObservableObject {
   /// An entry of another site, until the user confirms it.
   @Published var unconfirmed: EntryRow?
 
-  /// The site to show, without the rest of its address.
-  let site: String?
+  let requester: Requester
 
   private let request: AutofillRequest
   private var purpose: Purpose
-  private let sites: [String]
   private let onFill: (FilledCredential) -> Void
   private let onCancel: () -> Void
   /// Only the newest search or unlock may change what is shown.
   private var step = 0
 
   init(
-    request: AutofillRequest, purpose: Purpose, sites: [String],
+    request: AutofillRequest, purpose: Purpose, requester: Requester,
     onFill: @escaping (FilledCredential) -> Void, onCancel: @escaping () -> Void
   ) {
     self.request = request
     self.purpose = purpose
-    self.sites = sites
+    self.requester = requester
     self.onFill = onFill
     self.onCancel = onCancel
-    site = sites.first.map { URL(string: $0)?.host() ?? $0 }
     request.onSessionEnd = { [weak self] in self?.sessionEnded() }
   }
 
@@ -57,7 +54,7 @@ final class AutofillSheetModel: ObservableObject {
       try await request.unlockVaults()
       switch purpose {
       case .fill(let entry):
-        try await fill(entry, sites: sites)
+        try await fill(entry, sites: requester.sites)
       case .choose:
         try await load(step)
       }
@@ -78,8 +75,11 @@ final class AutofillSheetModel: ObservableObject {
 
   func pick(_ row: EntryRow) async {
     guard content == .entries else { return }
-    if row.matchesSite || sites.isEmpty {
-      await fillPicked(row, sites: row.matchesSite ? sites : nil)
+    if row.matchesSite {
+      await fillPicked(row, sites: requester.sites)
+    } else if requester.name == nil {
+      // There is nothing to compare with or to ask about.
+      await fillPicked(row, sites: nil)
     } else {
       unconfirmed = row
     }
@@ -111,7 +111,8 @@ final class AutofillSheetModel: ObservableObject {
 
   private func load(_ step: Int) async throws {
     let text = searchText.trimmingCharacters(in: .whitespaces)
-    // Some apps do not say who they are. Then the whole list is all we have.
+    let sites = requester.sites
+    // Not every app belongs to a website. Then the whole list is all we have.
     let found =
       text.isEmpty && !sites.isEmpty
       ? try await request.matches(for: sites)

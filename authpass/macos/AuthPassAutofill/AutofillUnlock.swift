@@ -237,8 +237,10 @@ final class UnlockedSession {
     let now = environment.now()
     let elapsed = now.includingSleep - since.includingSleep
     let slept = elapsed - (now.awake - since.awake)
+    // A shorter time chosen in AuthPass applies at once, a longer one does not.
+    let allowed = isReusable ? min(lifetime, environment.files.reuse()) : lifetime
     let problem: AutofillProblem?
-    if elapsed < .zero || elapsed >= lifetime || slept > .seconds(1) || environment.isScreenLocked() {
+    if elapsed < .zero || elapsed >= allowed || slept > .seconds(1) || environment.isScreenLocked() {
       problem = .expired
     } else if (try? environment.files.state()) != state {
       problem = .changed
@@ -251,10 +253,8 @@ final class UnlockedSession {
     return problem
   }
 
-  /// A shorter time chosen in AuthPass applies at once.
   func canBeReused() -> Bool {
-    guard isReusable, check() == nil else { return false }
-    return environment.now().includingSleep - since.includingSleep < environment.files.reuse()
+    isReusable && check() == nil
   }
 
   func call(_ method: String, _ arguments: [String: Any]) async throws -> Any? {
@@ -418,6 +418,7 @@ final class AutofillRequest {
   func unlockVaults() async throws {
     try stopIfFinished()
     guard presence == nil else { throw AutofillProblem.failed }
+    isUserVerified = false
     detach()
     if let session = unlock.reusable() {
       attach(session)
@@ -531,6 +532,7 @@ final class AutofillRequest {
     self.session = session
     session.attach(self) { [weak self] in
       self?.session = nil
+      self?.isUserVerified = false
       self?.onSessionEnd?()
     }
   }

@@ -91,7 +91,9 @@ final class TouchIDPresence: PresenceCheck {
     ]
     var result: CFTypeRef?
     let status = SecItemCopyMatching(query as CFDictionary, &result)
-    if status == errSecItemNotFound {
+    // Right after a successful Touch ID, a refusal means that the fingerprints
+    // are not those the keys were stored for.
+    if status == errSecItemNotFound || status == errSecAuthFailed {
       return [:]
     }
     guard status == errSecSuccess, let items = result as? [[String: Any]] else {

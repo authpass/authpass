@@ -265,10 +265,12 @@ class AutofillMirror {
   /// Ends the time in which the macOS extension fills without Touch ID. The
   /// copies stay, so that it can be unlocked again.
   ///
-  /// The extension only looks for a difference. So if the disk is full,
-  /// removing the marker does the same. Never throws, and does not wait for a
-  /// publication in progress.
+  /// The extension only looks for a difference, in the content or the date.
+  /// Never throws, and does not wait for a publication in progress.
   Future<void> markLocked() async {
+    if (macAutofill == null) {
+      return;
+    }
     File? marker;
     try {
       final dir = await container();
@@ -279,11 +281,24 @@ class AutofillMirror {
       await _replace(marker, const Uuid().v4());
     } catch (e, stackTrace) {
       _logger.warning('Unable to write the lock marker.', e, stackTrace);
-      try {
-        await marker?.delete();
-      } catch (e, stackTrace) {
-        _logger.warning('Unable to remove the lock marker.', e, stackTrace);
+      if (marker != null) {
+        await _touchLockMarker(marker);
       }
+    }
+  }
+
+  /// Changes the marker on a full disk, where no content can be written.
+  Future<void> _touchLockMarker(File marker) async {
+    try {
+      if (!marker.existsSync()) {
+        await marker.create();
+      }
+      await marker.setLastModified(DateTime.now());
+      // The extension watches the folder, which a new date does not change.
+      final moved = await marker.rename('${marker.path}.moved'); // NON-NLS
+      await moved.rename(marker.path);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to change the lock marker.', e, stackTrace);
     }
   }
 

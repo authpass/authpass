@@ -21,7 +21,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   // MARK: - requests
 
   override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
-    show(.choose, sites: serviceIdentifiers.map(\.identifier))
+    show(.choose, for: Requester(serviceIdentifiers))
   }
 
   /// A clicked suggestion. This one must not show anything.
@@ -30,7 +30,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     Task {
       do {
         guard let entry = wanted.entry else { throw AutofillProblem.entryNotForSite }
-        try await AutofillSystem.unlock.get().fillWithoutPrompt(entry, sites: wanted.sites) {
+        try await AutofillSystem.unlock.get().fillWithoutPrompt(
+          entry, sites: wanted.requester.sites
+        ) {
           complete($0)
         }
       } catch {
@@ -42,33 +44,33 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
     guard let wanted = Suggestion(credentialRequest) else { return cancel(.failed) }
-    show(wanted.entry.map { .fill($0) } ?? .choose, sites: wanted.sites)
+    show(wanted.entry.map { .fill($0) } ?? .choose, for: wanted.requester)
   }
 
   /// Only password requests are answered. Passkeys and one-time codes have types
   /// of their own, and later versions of macOS may add more.
   private struct Suggestion {
     let entry: EntryID?
-    let sites: [String]
+    let requester: Requester
 
     init?(_ request: any ASCredentialRequest) {
       guard request.type == .password,
         let identity = request.credentialIdentity as? ASPasswordCredentialIdentity
       else { return nil }
       entry = EntryID(recordIdentifier: identity.recordIdentifier)
-      sites = [identity.serviceIdentifier.identifier]
+      requester = Requester([identity.serviceIdentifier])
     }
   }
 
   // MARK: - the sheet and the answer
 
-  private func show(_ purpose: AutofillSheetModel.Purpose, sites: [String]) {
+  private func show(_ purpose: AutofillSheetModel.Purpose, for requester: Requester) {
     request?.finish()
     guard case .success(let unlock) = AutofillSystem.unlock else { return cancel(.failed) }
     let request = AutofillRequest(unlock)
     self.request = request
     let model = AutofillSheetModel(
-      request: request, purpose: purpose, sites: sites,
+      request: request, purpose: purpose, requester: requester,
       onFill: { [weak self] in self?.complete($0) },
       onCancel: { [weak self] in self?.cancel(.userCanceled) })
     let host = NSHostingView(

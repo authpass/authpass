@@ -22,7 +22,11 @@ void main() {
   setUp(() async {
     container = await Directory.systemTemp.createTemp('autofill-mirror-test');
     keys = _TestKeychain();
-    mirror = _TestMirror(container, keys);
+    mirror = _TestMirror(container, keys)
+      ..macAutofill = MacAutofill(
+        appGroup: 'group.test',
+        container: container.path,
+      );
     vault = format.create(
       Credentials(ProtectedValue.fromString('synthetic')),
       'Before',
@@ -310,10 +314,30 @@ void main() {
     expect(second, isNot(first));
     expect(await readVault('one'), 'Before');
 
-    // Stands in for a disk that takes no new file.
+    // Stands in for a disk that takes no new content. Every lock has to be
+    // seen, not only the first, and even if there never was a marker.
     await Directory('${marker.path}.next').create();
+    final old = DateTime(2020);
+    for (var i = 0; i < 2; i++) {
+      await marker.setLastModified(old);
+      await mirror.markLocked();
+      expect(await marker.readAsString(), second);
+      expect((await marker.lastModified()).isAfter(old), isTrue);
+    }
+    await marker.delete();
     await mirror.markLocked();
-    expect(marker.existsSync(), isFalse);
+    expect(marker.existsSync(), isTrue);
+  });
+
+  test('writes no lock marker where no macOS extension reads it', () async {
+    mirror.macAutofill = null;
+    await mirror.markLocked();
+    expect(
+      File(
+        p.join(container.path, AutofillMirror.lockMarkerFileName),
+      ).existsSync(),
+      isFalse,
+    );
   });
 
   test(

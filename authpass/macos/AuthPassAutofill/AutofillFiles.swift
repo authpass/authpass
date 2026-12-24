@@ -32,7 +32,12 @@ final class AutofillFiles: SharedFiles {
 
   func state() throws -> SharedState {
     // The marker first: a lock between the two reads must not go unnoticed.
-    let lockMarker = try read(Self.lockMarkerName)
+    // With its date, which the app can still change when the disk is full.
+    let lockMarker = try read(Self.lockMarkerName).map { content in
+      let path = folder.appendingPathComponent(Self.lockMarkerName).path
+      let date = try FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
+      return content + Data("\(date?.timeIntervalSince1970 ?? 0)".utf8)
+    }
     guard let data = try read(Self.manifestName) else {
       return SharedState(vaults: [], lockMarker: lockMarker)
     }

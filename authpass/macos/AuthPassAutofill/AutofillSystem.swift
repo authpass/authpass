@@ -53,16 +53,36 @@ enum AutofillSystem {
     ] {
       workspace.addObserver(forName: name, object: nil, queue: .main, using: interrupt)
     }
+    // The variant with a block would only deliver it once the extension is
+    // active again.
+    let observer = ScreenLockObserver { unlock.interrupt() }
+    screenLockObserver = observer
     DistributedNotificationCenter.default().addObserver(
-      forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main,
-      using: interrupt)
+      observer, selector: #selector(ScreenLockObserver.screenLocked),
+      name: Notification.Name("com.apple.screenIsLocked"), object: nil,
+      suspensionBehavior: .deliverImmediately)
   }
+
+  private static var screenLockObserver: ScreenLockObserver?
 
   static func openAuthPass() {
     // AuthPass.app/Contents/PlugIns/AuthPassAutofill.appex
     let app = Bundle.main.bundleURL
       .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+  }
+}
+
+/// Registered on the main thread, where the notification then arrives.
+private final class ScreenLockObserver: NSObject {
+  private let action: @MainActor () -> Void
+
+  init(_ action: @escaping @MainActor () -> Void) {
+    self.action = action
+  }
+
+  @objc func screenLocked() {
+    MainActor.assumeIsolated { action() }
   }
 }
 
