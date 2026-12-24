@@ -137,6 +137,64 @@ void continueAsKdbx4(KdbxFile file) {
   );
 }
 
+/// What a KDBX 4 header says about how to encrypt the file. Everything else in
+/// there is created again by each save.
+@NonNls
+const _encryptionSettings = {
+  'CipherID',
+  'CompressionFlags',
+  'KdfParameters',
+  'PublicCustomData',
+};
+
+/// Merges [stored] into the open [file], like [KdbxFile.merge].
+///
+/// If another device upgraded the stored file, the next save of [file] writes
+/// KDBX 4 as well, with the encryption settings chosen there. [file] must not
+/// be in the middle of a save.
+MergeContext mergeStoredFile(KdbxFile file, KdbxFile stored) {
+  // Leaves the file unchanged if it fails.
+  final result = file.merge(stored);
+  if (file.header.version < KdbxVersion.V4 &&
+      stored.header.version >= KdbxVersion.V4) {
+    continueAsKdbx4(file);
+    file.header.fields.addEntries(
+      stored.header.fields.entries.where(
+        (field) => _encryptionSettings.contains(field.key.name),
+      ),
+    );
+  }
+  return result;
+}
+
+/// Whether [file] has a change which [stored] neither has nor replaced.
+///
+/// This happens if another device wrote an older copy of the database. It
+/// merges into [stored], which must not be used for anything else afterwards.
+bool hasChangesMissingIn(KdbxFile stored, KdbxFile file) {
+  final ours = file.body.meta;
+  final theirs = stored.body.meta;
+  // A merge does not report changed settings. Those without a date, like the
+  // history limit, do not count: the other device can have changed them too.
+  return ours.customData.entries.any(
+        (item) => !theirs.customData.containsKey(item.key),
+      ) ||
+      ours.customIcons.keys.any(
+        (uuid) => !theirs.customIcons.containsKey(uuid),
+      ) ||
+      ours.entryTemplatesGroupChanged.isAfter(
+        theirs.entryTemplatesGroupChanged,
+      ) ||
+      ours.databaseNameChanged.isAfter(theirs.databaseNameChanged) ||
+      ours.databaseDescriptionChanged.isAfter(
+        theirs.databaseDescriptionChanged,
+      ) ||
+      ours.defaultUserNameChanged.isAfter(theirs.defaultUserNameChanged) ||
+      ours.recycleBinChanged.isAfter(theirs.recycleBinChanged) ||
+      ours.settingsChanged.isAfter(theirs.settingsChanged) ||
+      stored.merge(file).totalChanges() > 0;
+}
+
 /// Digests of everything a database file contains, to compare two files which
 /// use a different version of the format.
 ///
