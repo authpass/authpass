@@ -16,7 +16,7 @@ private final class FakeApp: PasskeySaver {
   /// What the app has open, one after the other. The last one stays.
   var open: [OpenVaults]
   var answer = NewPasskeyAnswer.created(created)
-  var error: AutofillProblem?
+  var error: (any Error)?
   var asked = 0
   var saved: [(passkey: NewPasskey, vault: OpenVault)] = []
   var beforeAnswer: () -> Void = {}
@@ -163,6 +163,23 @@ let newPasskeyTests: [(String, @MainActor () async throws -> Void)] = [
       precondition(window.results == ["created"] && window.prompts.count == 2)
     }
   }),
+  ("an app which cannot be verified gets time, but not forever", {
+    let window = Window(FakeApp(ready))
+    window.app.error = AppNotVerified()
+    window.onPause = { [unowned window] in
+      precondition(window.model.content == .waiting(isOpen: false))
+    }
+    await window.model.start()
+    precondition(window.model.content == .problem(.passkeyFailed))
+    precondition(window.app.asked == NewPasskeyModel.patience && window.prompts.isEmpty)
+
+    // The user opens AuthPass, and it repairs the connection.
+    window.onPause = { [unowned window] in
+      if window.pauses == 40 { window.app.error = nil }
+    }
+    await window.model.start()
+    precondition(window.model.content == .form && window.prompts.isEmpty)
+  }),
   ("what cannot work is said before Touch ID", {
     let algorithm = Window(
       FakeApp(ready),
@@ -179,7 +196,7 @@ let newPasskeyTests: [(String, @MainActor () async throws -> Void)] = [
     precondition(missing.model.content == .problem(.cannotCreateWithoutTouchID))
 
     let old = Window(FakeApp(ready))
-    old.app.error = .cannotCreatePasskeys
+    old.app.error = AutofillProblem.cannotCreatePasskeys
     await old.model.start()
     precondition(old.model.content == .problem(.cannotCreatePasskeys))
     for window in [algorithm, missing, old] {
@@ -382,7 +399,7 @@ func testDisplayName() {
   for (name, shown) in [
     ("ann@example.com", "ann@example.com"), (" ann\n", "ann"),
     ("ann\u{202e}moc.elpmaxe", "annmoc.elpmaxe"), ("a\u{61c}n\u{2028}n\u{feff}", "ann"),
-    ("Zoë 👩‍💻", "Zoë 👩‍💻"), (String(repeating: "👍", count: 120), String(repeating: "👍", count: 100)),
+    ("Zoë 👩‍💻", "Zoë 👩‍💻"), ("\u{200b}an\u{2060}n\u{200b}", "ann"), (String(repeating: "👍", count: 120), String(repeating: "👍", count: 100)),
   ] {
     precondition(displayName(name) == shown, name)
   }

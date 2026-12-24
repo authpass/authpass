@@ -42,6 +42,8 @@ enum AutofillProblem: Error, Equatable, CaseIterable {
   case passkeyExists
   /// The app did not confirm that the new passkey is in the database.
   case passkeyNotSaved
+  /// Like `failed`, in a window which is about a passkey.
+  case passkeyFailed
   case failed
 }
 

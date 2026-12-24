@@ -1522,6 +1522,18 @@ abstract class AppLocalizations {
   /// **'AuthPass could not save your database. Check there that it is open and can be saved, then try again.'**
   String get macAutofillWindowPasskeyNotSaved;
 
+  /// macOS AutoFill window, shown over Safari and other apps. Title of a message when creating a passkey or signing in with one failed. Explained by macAutofillWindowPasskeyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong with the passkey'**
+  String get macAutofillWindowPasskeyFailedTitle;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again. If it happens again, quit AuthPass and open it once more.'**
+  String get macAutofillWindowPasskeyFailed;
+
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowFailed.
   ///
   /// In en, this message translates to:

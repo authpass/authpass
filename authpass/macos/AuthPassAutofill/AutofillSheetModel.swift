@@ -202,7 +202,7 @@ final class AutofillSheetModel: ObservableObject {
     unavailable = []
     unconfirmed = nil
     searchText = ""
-    content = .problem(problem)
+    content = .problem(problem == .failed && passkey != nil ? .passkeyFailed : problem)
   }
 
   private func nextStep() -> Int {
@@ -239,6 +239,7 @@ extension AutofillProblem {
     case .passkeyNotAccepted: return autofillText("PasskeyNotAcceptedTitle")
     case .passkeyExists: return autofillText("PasskeyExistsTitle")
     case .passkeyNotSaved: return autofillText("PasskeyNotSavedTitle")
+    case .passkeyFailed: return autofillText("PasskeyFailedTitle")
     case .failed: return autofillText("FailedTitle")
     }
   }
@@ -263,6 +264,7 @@ extension AutofillProblem {
     case .passkeyNotAccepted: return autofillText("PasskeyNotAccepted")
     case .passkeyExists: return autofillText("PasskeyExists")
     case .passkeyNotSaved: return autofillText("PasskeyNotSaved")
+    case .passkeyFailed: return autofillText("PasskeyFailed")
     case .failed: return autofillText("Failed")
     }
   }
@@ -270,7 +272,8 @@ extension AutofillProblem {
   var action: Action {
     switch self {
     case .cancelled, .expired, .changed, .touchIDLockedOut, .touchIDDisconnected,
-      .touchIDNotRecognized, .passkeyExists, .passkeyNotSaved, .failed:
+      .touchIDNotRecognized, .passkeyExists, .passkeyNotSaved, .passkeyFailed,
+      .failed:
       return .unlock
     case .entryNotForSite, .entryWithoutPassword:
       return .showEntries

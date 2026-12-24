@@ -2,7 +2,8 @@
 
 Status: 2026-12-24. Creating passkeys and signing in on Android are built and
 work in Chrome, Firefox, Brave, Edge and Samsung Internet on a Samsung phone.
-Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
+Both are also built for the Mac and work in Safari with a development build, see
+[macos.md](macos.md#creating-passkeys-as-built). Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
 Background is in [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
 Chrome*). This document covers the order of work, Android, macOS, iOS, Windows

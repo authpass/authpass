@@ -196,6 +196,7 @@ void main() {
       ('ann\u202emoc.elpmaxe', 'annmoc.elpmaxe'),
       ('a\u061cn\u2028n\ufeff', 'ann'),
       ('Zoë 👩‍💻', 'Zoë 👩‍💻'),
+      ('\u200ban\u2060n\u200b', 'ann'),
       ('👍' * 120, '👍' * 100),
     ]) {
       expect(OpenPasskeys.clean(name), shown);

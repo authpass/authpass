@@ -27,6 +27,7 @@ final class PasskeyListener {
   private var source: DispatchSourceRead?
   /// Which file on disk is our socket.
   private var file: ino_t?
+  private var key: SymmetricKey?
   private let connections = DispatchQueue(
     label: "design.codeux.authpass.passkeys", attributes: .concurrent)
 
@@ -57,8 +58,13 @@ final class PasskeyListener {
   private func listen() {
     let path = folder.appendingPathComponent(LocalSocket.name).path
     if source != nil {
-      // Somebody may have deleted or replaced it. Then nobody can reach us.
-      if file != nil, file == Self.inode(of: path) { return }
+      // Somebody may have deleted or replaced the socket or the key. Then the
+      // extension cannot reach us.
+      if file != nil, file == Self.inode(of: path),
+        let key, key == (try? ConnectionKey.load(accessGroup: group))
+      {
+        return
+      }
       source?.cancel()
       source = nil
     }
@@ -88,6 +94,7 @@ final class PasskeyListener {
     source.resume()
     self.source = source
     file = Self.inode(of: path)
+    self.key = key
   }
 
   private static func inode(of path: String) -> ino_t? {

@@ -30,12 +30,10 @@ final class AppConnection: PasskeySaver {
     do {
       // The app may be busy opening a database. It is asked again.
       answer = try await ask("vaults", [:], timeout: 5)
-    } catch LocalSocket.Failure.pathTooLong {
-      throw AutofillProblem.failed
-    } catch is LocalSocket.Failure, is ConnectionKey.Failure {
-      // Also if somebody else sits there or the key is missing. Opening AuthPass
-      // repairs both.
+    } catch LocalSocket.Failure.notConnected, LocalSocket.Failure.broken {
       return .none
+    } catch LocalSocket.Failure.notAuthentic, is ConnectionKey.Failure {
+      throw AppNotVerified()
     }
     guard let isOpen = answer["isOpen"] as? Bool, let rows = answer["vaults"] as? [[String: Any]]
     else { throw AutofillProblem.failed }

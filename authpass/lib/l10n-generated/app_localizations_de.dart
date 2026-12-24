@@ -830,6 +830,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'AuthPass could not save your database. Check there that it is open and can be saved, then try again.';
 
   @override
+  String get macAutofillWindowPasskeyFailedTitle =>
+      'Something went wrong with the passkey';
+
+  @override
+  String get macAutofillWindowPasskeyFailed =>
+      'Try again. If it happens again, quit AuthPass and open it once more.';
+
+  @override
   String get macAutofillWindowFailedTitle => 'AuthPass could not fill';
 
   @override

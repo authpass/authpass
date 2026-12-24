@@ -2,7 +2,8 @@
 
 Status: design accepted and tried in a throwaway prototype on 2026-12-24
 ([results](#prototype-results)). Phases 1 and 2 are written, and
-every build contains the extension. This expands phase 5 of
+every build contains the extension. Signing in with passkeys and creating them are
+written too, but not released. This expands phase 5 of
 [plan.md](plan.md): passwords first, passkeys afterwards
 ([passkeys.md](passkeys.md)).
 
@@ -549,7 +550,7 @@ extension and `lib/autofill/mac_passkeys.dart`.
   reach this one.
 - Another program of the user can still delete or replace the socket. Then creating
   does not work until the user returns to AuthPass, which opens it again. The window
-  offers that. A program that holds the lock file `app.sock.lock` keeps AuthPass from
+  offers that, and says after half a minute that something is wrong. A program that holds the lock file `app.sock.lock` keeps AuthPass from
   listening for as long as it runs. Neither gets it an answer or a passkey.
 - The app can do two things over it: list the names of databases that can store a
   passkey, and create one. It never sends an entry.
@@ -574,7 +575,8 @@ else removed, connections that never ended, and account names with hidden charac
 
 A second review, on commit `c674a619`, confirmed that the high finding is closed. It
 found that a passkey was saved but not handed to the site if saving took longer than
-five seconds. That and four low findings are fixed.
+five seconds. That and four low findings are fixed. A code review of the whole pull
+request, on commit `52a4d2aa`, found nothing serious. Its five small findings are fixed.
 
 Still needed before a release: a signed release, and a native app.
 

@@ -48,11 +48,15 @@ enum NewPasskeyAnswer: Equatable {
   case failed
 }
 
+/// Something answers, but it is not our app, or the secret shared with it is
+/// missing. Returning to AuthPass usually repairs that.
+struct AppNotVerified: Error {}
+
 /// The AuthPass app.
 @MainActor
 protocol PasskeySaver: AnyObject {
-  /// `OpenVaults.none` if the app does not run or does not answer. Throws if
-  /// waiting for it cannot help.
+  /// `OpenVaults.none` if the app does not run or does not answer. Throws
+  /// `AppNotVerified`, or an `AutofillProblem` if waiting cannot help.
   func vaults() async throws -> OpenVaults
   func create(_ passkey: NewPasskey, in vault: OpenVault) async throws -> NewPasskeyAnswer
 }
@@ -73,6 +77,9 @@ final class NewPasskeyModel: ObservableObject {
   @Published var vault: OpenVault?
 
   let passkey: NewPasskey
+
+  /// About half a minute, enough to open AuthPass.
+  static let patience = 30
 
   private let app: any PasskeySaver
   private let makePresence: () -> (any PresenceCheck)?
@@ -118,8 +125,17 @@ final class NewPasskeyModel: ObservableObject {
       check.invalidate()
       if let obstacle { throw obstacle }
 
+      var refusals = 0
       while true {
-        let open = try await app.vaults()
+        let open: OpenVaults
+        do {
+          open = try await app.vaults()
+          refusals = 0
+        } catch is AppNotVerified {
+          refusals += 1
+          guard refusals < Self.patience else { throw AutofillProblem.passkeyFailed }
+          open = .none
+        }
         if isFinished { return }
         if !open.vaults.isEmpty {
           vaults = open.vaults
@@ -203,8 +219,11 @@ final class NewPasskeyModel: ObservableObject {
       try await action()
     } catch {
       guard !isFinished else { return }
-      let problem = error as? AutofillProblem ?? .failed
-      content = .problem(problem == .touchIDMissing ? .cannotCreateWithoutTouchID : problem)
+      switch error as? AutofillProblem ?? .failed {
+      case .touchIDMissing: content = .problem(.cannotCreateWithoutTouchID)
+      case .failed: content = .problem(.passkeyFailed)
+      case let problem: content = .problem(problem)
+      }
     }
   }
 }

@@ -892,7 +892,7 @@ let tests: [(String, () async throws -> Void)] = [
       world.configureReader = { $0.signAnswer = answer }
       let sheet = model(world, .fill(entry), passkey: passkey, onSign: { _ in fatalError("signed") })
       await sheet.start()
-      precondition(sheet.content == .problem(.failed), "\(String(describing: answer))")
+      precondition(sheet.content == .problem(.passkeyFailed), "\(String(describing: answer))")
     }
   }),
   ("the list shows passkeys first, and passwords as before", {
