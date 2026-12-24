@@ -414,11 +414,18 @@ entry. No form was submitted.
 | [Mozilla's forms](https://mozilla.github.io/form-fill-examples/password_manager/login_and_pw_change_forms.html): registration, password change and five passwords | No offer on any field tried |
 | Mozilla's login with `current-password` | Offered, as before |
 
-The fill was done with the first version of the rule. After the change for labels,
-all of these forms were checked again for an offer. Later, a label that mentions a
-code and `autocomplete="off"` on the username stopped counting against a login.
-Those two changes only have unit tests. Chrome, Edge, one-time codes
-and a registration form with a single unmarked password were not tried on the phone.
+The fill in Brave was done with the first version of the rule. After the change for
+labels, all of these forms were checked again for an offer.
+
+The final version was checked in Chrome 159 in the same way. All forms in the table
+gave the same results, except that the login with an email field was a
+[different one](https://qa-practice.netlify.app/auth_ecommerce), because a consent
+dialog covered the first. The test login was filled with username and password.
+A [login with a field named `userName`](https://demo.guru99.com/test/newtours/) also
+got an offer.
+
+Only unit tests cover a label that mentions a code, `autocomplete="off"`, one-time
+codes and a registration form with a single unmarked password. Edge was not tried.
 
 ### Firefox on the Galaxy A54
 
