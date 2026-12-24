@@ -1,17 +1,16 @@
-# AutoFill — where this branch stands
+# AutoFill — where the iOS extension stands
 
-Written 2026-08-10, when work paused to finish the release/signing migration
-first. Read [plan.md](plan.md) for the design; this file is only "what is on
-this branch, what is proven, and what to pick up next".
+Written 2026-08-10, checked against the code on 2026-12-24. Read
+[plan.md](plan.md) for the design; this file is only "what exists, what is
+proven, and what to pick up next". macOS has no extension yet, see
+[macos.md](macos.md).
 
-## Branch layout
+## Where it is
 
-Branched from `main`, and not pushed. The release work this used to be stacked
-on — fastlane and match removed, signing against stored profiles — landed in
-`main` on 2026-08-10, so the extension's provisioning is already there:
-`AuthPass iOS AutoFill AppStore`, in blackbox, listed in
-`ios/ExportOptions.plist` and in the `PROFILES` array of `_tools/build-ios.sh`.
-See [../apple-signing.md](../apple-signing.md).
+Everything below is in `main` and has shipped. The extension's profile,
+`AuthPass iOS AutoFill AppStore`, is stored in `secrets/release.yaml` as
+`ios_appstore_autofill`, listed in `ios/ExportOptions.plist` and passed to
+`keychain exec` in `ios.yaml`. Blackbox is no longer used.
 
 ## Done
 
@@ -22,12 +21,10 @@ memory budget. Numbers and traps in [plan.md](plan.md#phase-0).
 **Phase 1, the shared foundations:**
 
 - **kdbx.dart** — `TransformedKeyCredentials` + `kdfFingerprint`, so the
-  extension opens a vault without running Argon2. Submodule branch
-  `autofill-transformed-key`, released as 2.5.0, pinned in `pubspec.yaml` by
-  commit ref until it is on pub.
+  extension opens a vault without running Argon2. Released in 2.5.0 and used
+  from pub.
 - **biometric_storage** — `darwinKeychainAccessGroup`, so the extension can
-  read the keys the app caches. Branch `autofill-access-group`, 5.2.0-dev.1,
-  also pinned by ref.
+  read the keys the app caches. In 5.2.0-dev.1 and later, used from pub.
 - **eTLD+1 matcher** — `autofill_shared/`, a plain Dart package holding the
   matcher and the manifest: the contract between app and extension, since the
   module cannot depend on the app. Vendored public suffix list, 64 tests.
@@ -39,7 +36,7 @@ memory budget. Numbers and traps in [plan.md](plan.md#phase-0).
   `ios/add_autofill_target.rb`. Debug signs automatically; Release and Profile
   sign manually against `AuthPass iOS AutoFill AppStore`.
 - **Provisioning** — bundle ids, app group and capability registered; the
-  extension's distribution profile is in blackbox.
+  extension's distribution profile is in `secrets/release.yaml`.
 
 Verified 2026-08-10 by a real signed build: the exported `.ipa` embeds
 `AuthPassAutofill.appex`, signed `Apple Distribution` with the right profile,
@@ -77,8 +74,8 @@ The lookup path:
 The consent gate is the iOS Settings switch — turning AuthPass on as a
 credential provider is the decision, and it is the user's. Once that is on, a
 database being open is what makes it available, and closing it is what takes it
-away again. There is no per-database preference to find and no state to explain
-beyond "is it open".
+away again. Locking the app does not. Each database has an **AutoFill** switch
+that is on by default and can exclude it.
 
 ### Phase 3 is a prerequisite for phase 2, not later polish
 
@@ -123,9 +120,9 @@ move into the shared access group — and biometry-bound items cannot be moved
 after the fact. The implementation went a different way, so nothing moves:
 
 - Quick unlock keeps its own keychain item (`…QuickUnlock`, holding composite
-  hashes) and the extension reads its own, one per mirrored vault
-  (`AutofillTransformedKeys_<file uuid>`, in the app group). Different items,
-  different contents.
+  hashes) and the extension reads its own, one per mirrored revision of a vault
+  (`AutofillTransformedKeys_<revision id>`, in the app group; older ones are
+  named by file uuid). Different items, different contents.
 - One item **per file** rather than one holding a map of them all, because the
   map made every save ask for Face ID: the app had to read the map to add to
   it, and the write then found the item present and became a `SecItemUpdate`,
@@ -149,7 +146,7 @@ for a vault appears the first time it is opened or saved with autofill on.
   the exact bytes it read or wrote. Saving through kdbx would rotate the KDF
   salt and strand the cached transformed key.
 - **Never commit the `dependency_overrides`** in `pubspec.yaml`. The two
-  submodules are consumed as pinned git refs, not path deps.
+  submodules are consumed as published packages, not path deps.
 - **`autofill_module/` is a separate Flutter module** built by
   `build_ios_framework.sh` into `autofill_module/build/framework/Release`
   (gitignored). The Xcode target references those xcframeworks; if they are
@@ -195,7 +192,7 @@ and only when no child controller has claimed the screen.
    prompt-free open/save path in the app (delete-then-add, never a read).
 2. `provideCredentialWithoutUserInteraction`, the fast path that fills without
    showing the picker at all.
-3. Delete the phase 0 spike from the shipping extension; it has served its
-   purpose and is the only thing left that can open a vault nobody asked for.
-4. Unpin `kdbx` and `biometric_storage` once 2.5.0 / 5.2.0 are on pub — three
-   pubspecs name the same git ref, and they have to agree.
+3. ~~Delete the phase 0 spike from the shipping extension.~~ Done in the Swift
+   code. The Dart module still has its `openVault` and `listEntries` methods,
+   which nothing in the extension calls.
+4. ~~Unpin `kdbx` and `biometric_storage`.~~ Done, both come from pub.

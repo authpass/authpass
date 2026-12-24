@@ -350,25 +350,22 @@ It is never used to label anything else in the dialog.
 
 ## Saving back on macOS
 
-The macOS credential provider extension ([plan](../autofill/plan.md) phase 5)
-can use the same socket:
+The macOS credential provider extension ([macos.md](../autofill/macos.md)) can
+connect to the app through a second socket built from the same code:
 
-- **Filling**: when the database is already open in the app, the extension
-  asks it instead of unlocking a mirror again with biometrics. This is the
-  plan's "optional fast path".
-- **Saving**: the system save and generate-password requests listed in plan
-  decision 8 go to the running app, through the same save prompt, and into the
-  open database. Those requests are iOS 26.2 in the plan; what exists on macOS
-  is spike S8. The staging mini-kdbx remains the fallback when the app is not
-  running.
+- **Filling**: the extension opens the mirrored vault itself. The connection is
+  for Macs without Touch ID, where you approve in the app. It may also hold the
+  short unlocked time after Touch ID.
+- **Saving**: macOS has no system save or generate-password requests (this
+  answers spike S8). Only new passkeys are saved this way. The app writes them,
+  and the extension starts the app if it is closed.
 - **Who may connect**: the app checks the connecting process's code signature
   (team id and bundle id of the appex) before treating it as the macOS
   extension. Mode A's precondition already keeps the agent's shell off the
   socket; this check keeps any other local process off the extension's role.
 
-A FlutterEngine cannot boot in a macOS `.appex`, so the extension is native
-Swift either way. The socket lets it delegate matching, prompts and writes to
-the app instead of rebuilding them.
+If the prototype shows that Flutter does not run in a hosted macOS extension,
+the extension delegates matching and prompts to the app over this socket too.
 
 ## Creating a login for an agent
 
@@ -473,6 +470,8 @@ operating system's passkey providers is spike S15. Browser-extension
 password managers step in front of the page's WebAuthn call instead;
 KeePassXC-Browser does this with KeePassXC. AuthPass's extension can do the
 same, and nearly everything it needs is already in this plan.
+[passkeys.md](../autofill/passkeys.md) sets the order across platforms,
+including the Windows system provider and Linux.
 
 **How it works:**
 
@@ -890,8 +889,9 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   warning acceptable? Also: does an open DevTools window set the flag? If
   so, a developer's own tab must not turn into an agent tab, or the popup
   must say why it did.
-- **S8. macOS save flows**: which of the system save and generate-password
-  requests in plan decision 8 exist on macOS, and from which version?
+- **S8. macOS save flows**: answered. The system save and generate-password
+  requests in plan decision 8 do not exist on macOS
+  ([macos.md](../autofill/macos.md)).
 - **S9. Popup reachability**: can a CDP client open the extension's popup page
   as a tab, and can the popup tell when it was not opened as the action popup?
   `runtime.getContexts` (Chrome 116) reports a `POPUP` context with its
