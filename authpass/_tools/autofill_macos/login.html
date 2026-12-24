@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>AutoFill prototype</title>
+<style>body { font: 16px system-ui; margin: 3em } input { display: block; margin: .5em 0 1em; font: inherit }</style>
+<h1>Test login</h1>
+<p>Nothing is sent anywhere.</p>
+<form onsubmit="event.preventDefault()">
+  <label>User <input name="username" autocomplete="username"></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+  <button>Sign in</button>
+</form>
+<p id="result">Not filled yet</p>
+<script>
+  const [user, password] = document.querySelectorAll('input');
+  const show = () => {
+    const name = user.value.split('-')[0];
+    const right = password.value !== '' && password.value === `secret-of-${user.value}`;
+    document.querySelector('#result').textContent = right
+      ? `Correct password for ${name}, ${new Date().toLocaleTimeString()}`
+      : 'Not filled, or the wrong password';
+  };
+  addEventListener('input', show);
+  addEventListener('change', show);
+</script>
