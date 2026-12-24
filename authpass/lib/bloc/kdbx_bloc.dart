@@ -717,12 +717,15 @@ class KdbxBloc {
     if (!isOn) {
       // Tried again next time if a copy may be left.
       _macAutofillOn = await autofillMirror.clear() ? false : null;
+      await autofillMirror.noteSwitchedOn(false);
       return;
     }
     _macAutofillOn = true;
     for (final file in _openedFiles.value.values.toList()) {
       await _syncAutofillMirror(file, file.kdbxFileContent.content);
     }
+    // After the copies, or the extension could say that no vault is open.
+    await autofillMirror.noteSwitchedOn(true);
   }
 
   /// Removes the AutoFill copies which could not be removed when their vault
@@ -2458,7 +2461,11 @@ class KdbxBloc {
       final String saveCounter =
           file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
       final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
-      file.body.meta.customData[_customDataSaveCount] = newCounter.toString();
+      // Counting saves is no reason to turn a KDBX 4.0 file into 4.1.
+      file.body.meta.customData.setKeepingVersion(
+        _customDataSaveCount,
+        newCounter.toString(),
+      );
     }
     return await file.saveTo((bytes) async {
       if (_hasAutofillMirror) {

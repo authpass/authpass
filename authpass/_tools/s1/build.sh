@@ -143,7 +143,7 @@ add_group() {
   "$buddy" -c "Print $key" "$1" >/dev/null 2>&1 || "$buddy" -c "Add $key array" "$1"
   "$buddy" -c "Add $key: string $2" "$1"
 }
-if [[ ${2:-} == --release-host && ${AUTHPASS_MAC_AUTOFILL:-NO} == YES ]]; then
+if [[ ${2:-} == --release-host && ${AUTHPASS_MAC_AUTOFILL:?set by build-macos.sh} == YES ]]; then
   # Only a release with the AutoFill extension: the profile has to allow both.
   # Xcode fills in the group, see macos/Runner/Configs/Autofill.xcconfig.
   "$buddy" -c 'Add :com.apple.developer.authentication-services.autofill-credential-provider bool true' \

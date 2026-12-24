@@ -179,6 +179,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.';
 
   @override
+  String get chromeExtensionTooOld =>
+      'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.';
+
+  @override
   String get chromeUpdateExtension => 'Update the extension';
 
   @override
@@ -596,6 +600,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get macAutofillWindowPasswords => 'Passwords';
 
   @override
+  String macAutofillWindowSignInTo(String site) {
+    return 'Sign in to $site';
+  }
+
+  @override
   String get macAutofillWindowSearch => 'Search all entries';
 
   @override
@@ -628,6 +637,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get macAutofillWindowFill => 'Fill';
 
   @override
+  String get macAutofillWindowSignIn => 'Sign In';
+
+  @override
   String get macAutofillWindowUnlock => 'Unlock';
 
   @override
@@ -643,7 +655,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get macAutofillWindowNoUserName => 'No user name';
 
   @override
+  String get macAutofillWindowPasskey => 'Passkey';
+
+  @override
   String get macAutofillWindowTouchIdReason => 'fill a password';
+
+  @override
+  String get macAutofillWindowTouchIdSignInReason => 'sign in with a passkey';
 
   @override
   String get macAutofillWindowLockedTitle => 'AuthPass is locked';
@@ -651,6 +669,13 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get macAutofillWindowLocked =>
       'Use Touch ID to fill from your databases.';
+
+  @override
+  String get macAutofillWindowNotPreparedTitle => 'Almost ready';
+
+  @override
+  String get macAutofillWindowNotPrepared =>
+      'You turned on AutoFill, but AuthPass has not prepared your databases for it yet. Open AuthPass, unlock your database if it is locked, then try again here.';
 
   @override
   String get macAutofillWindowNoDatabasesTitle =>
@@ -726,6 +751,94 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get macAutofillWindowEntryWithoutPassword =>
       'Add one in AuthPass, or choose another entry.';
+
+  @override
+  String get macAutofillWindowPasskeyNotFoundTitle =>
+      'This passkey is not available';
+
+  @override
+  String get macAutofillWindowPasskeyNotFound =>
+      'It was removed or changed in AuthPass. Cancel, and sign in another way.';
+
+  @override
+  String get macAutofillWindowCannotCreatePasskeysTitle =>
+      'Creating passkeys needs macOS 15';
+
+  @override
+  String get macAutofillWindowCannotCreatePasskeys =>
+      'Update macOS, or cancel and save this passkey somewhere else. Signing in with passkeys from AuthPass works on this Mac.';
+
+  @override
+  String get macAutofillWindowCannotCreateWithoutTouchId =>
+      'This Mac has no Touch ID, or it cannot be used right now. Cancel, and save this passkey somewhere else.';
+
+  @override
+  String macAutofillWindowNewPasskeyFor(String site) {
+    return 'Create a passkey for $site';
+  }
+
+  @override
+  String get macAutofillWindowSavePasskeyIn => 'Save in';
+
+  @override
+  String get macAutofillWindowCreatePasskey => 'Create';
+
+  @override
+  String get macAutofillWindowTryAgain => 'Try Again';
+
+  @override
+  String get macAutofillWindowSavingPasskey => 'Saving the passkey…';
+
+  @override
+  String get macAutofillWindowTouchIdCreateReason => 'create a passkey';
+
+  @override
+  String get macAutofillWindowUnlockForPasskeyTitle =>
+      'Unlock your database in AuthPass';
+
+  @override
+  String get macAutofillWindowUnlockForPasskey =>
+      'AuthPass saves the new passkey there. This window continues by itself.';
+
+  @override
+  String get macAutofillWindowCannotStorePasskeyTitle =>
+      'No open database can store the passkey';
+
+  @override
+  String get macAutofillWindowCannotStorePasskey =>
+      'A database can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.';
+
+  @override
+  String get macAutofillWindowPasskeyNotAcceptedTitle =>
+      'This website needs another kind of passkey';
+
+  @override
+  String get macAutofillWindowPasskeyNotAccepted =>
+      'AuthPass cannot create it. Cancel, and save this passkey somewhere else.';
+
+  @override
+  String get macAutofillWindowPasskeyExistsTitle =>
+      'You already have this passkey';
+
+  @override
+  String get macAutofillWindowPasskeyExists =>
+      'Your database has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.';
+
+  @override
+  String get macAutofillWindowPasskeyNotSavedTitle =>
+      'The passkey was not saved';
+
+  @override
+  String get macAutofillWindowPasskeyNotSaved =>
+      'AuthPass could not save your database. Check there that it is open and can be saved, then try again.';
+
+  @override
+  String get macAutofillWindowPasskeyFailedTitle =>
+      'Something went wrong with the passkey';
+
+  @override
+  String get macAutofillWindowPasskeyFailed =>
+      'Try again. If it happens again, quit AuthPass and open it once more.';
 
   @override
   String get macAutofillWindowFailedTitle => 'AuthPass could not fill';

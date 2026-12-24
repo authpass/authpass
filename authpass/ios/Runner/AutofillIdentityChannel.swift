@@ -21,7 +21,8 @@ import Flutter
 /// Deliberately in the app rather than the extension: only the app has the
 /// unlocked database, and the store is written from the side that knows.
 /// Nothing secret goes in — a service identifier, a username, and an opaque
-/// record id. The password is fetched later, by the extension, from the
+/// record id, and for a passkey the credential id and user handle Apple asks
+/// for. The password or key is fetched later, by the extension, from the
 /// mirrored vault.
 enum AutofillIdentityChannel {
   static let channelName = "design.codeux.authpass/autofill_identities"
@@ -73,17 +74,21 @@ enum AutofillIdentityChannel {
   }
 
   #if os(macOS)
-  /// The app group this build shares with its extension, or nil if it has no
-  /// extension or this Mac is too old for it.
-  private static func macAutofill() -> [String: String]? {
+  /// The extension of this build and the folder of the app group both share, or
+  /// nil if it has no extension or this Mac is too old for it.
+  static var provider: (bundle: Bundle, group: String, folder: URL)? {
     guard isSupported(),
       let plugIns = Bundle.main.builtInPlugInsURL,
-      let provider = Bundle(url: plugIns.appendingPathComponent("AuthPassAutofill.appex")),
-      let group = provider.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
-      let container = FileManager.default.containerURL(
+      let bundle = Bundle(url: plugIns.appendingPathComponent("AuthPassAutofill.appex")),
+      let group = bundle.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
+      let folder = FileManager.default.containerURL(
         forSecurityApplicationGroupIdentifier: group)
     else { return nil }
-    return ["appGroup": group, "container": container.path]
+    return (bundle, group, folder)
+  }
+
+  private static func macAutofill() -> [String: String]? {
+    provider.map { ["appGroup": $0.group, "container": $0.folder.path] }
   }
   #endif
 
@@ -151,8 +156,7 @@ enum AutofillIdentityChannel {
       return
     }
 
-    // A mixed list: passkeys will be published together with the passwords.
-    let identities: [any ASCredentialIdentity] = raw.compactMap { entry in
+    let passwords: [any ASCredentialIdentity] = raw.compactMap { entry in
       guard
         let serviceIdentifier = entry["serviceIdentifier"] as? String,
         let user = entry["user"] as? String,
@@ -166,6 +170,26 @@ enum AutofillIdentityChannel {
         user: user,
         recordIdentifier: recordIdentifier)
     }
+    let passkeys: [any ASCredentialIdentity] = (arguments["passkeys"] as? [[String: Any]] ?? [])
+      .compactMap { entry in
+        guard
+          let relyingParty = entry["relyingParty"] as? String,
+          let user = entry["user"] as? String,
+          let credentialID = entry["credentialId"] as? FlutterStandardTypedData,
+          let userHandle = entry["userHandle"] as? FlutterStandardTypedData,
+          let recordIdentifier = entry["recordIdentifier"] as? String
+        else {
+          return nil
+        }
+        return ASPasskeyCredentialIdentity(
+          relyingPartyIdentifier: relyingParty,
+          userName: user,
+          credentialID: credentialID.data,
+          userHandle: userHandle.data,
+          recordIdentifier: recordIdentifier)
+      }
+    // One list, because replacing removes everything that is not in it.
+    let identities = passwords + passkeys
 
     // Replace rather than save: the app knows the whole set, and replacing is
     // the only way an entry the user deleted stops being offered. Incremental
@@ -180,7 +204,7 @@ enum AutofillIdentityChannel {
             details: nil))
         return
       }
-      log("published \(identities.count) identities")
+      log("published \(passwords.count) passwords and \(passkeys.count) passkeys")
       result(success)
     }
   }
