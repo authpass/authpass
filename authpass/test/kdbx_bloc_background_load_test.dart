@@ -17,7 +17,6 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
-import 'package:clock/clock.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter/services.dart' show PlatformException;
@@ -554,6 +553,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   Uint8List bytes;
   var revision = 1;
   var offline = false;
+
+  /// Delays downloads started while it is set.
+  Completer<void>? hold;
   final savedAgainst = <Map<String, dynamic>?>[];
 
   Map<String, dynamic> get _metadata => {'revision': revision};
@@ -568,8 +570,14 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   String displayNameFromPath(Map<String, String?> fileInfo) => 'vault';
 
   @override
-  Future<FileContent> loadFile(Map<String, String?> fileInfo) async =>
-      offline ? throw StateError('offline') : FileContent(bytes, _metadata);
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async {
+    final content = FileContent(bytes, _metadata);
+    if (offline) {
+      throw StateError('offline');
+    }
+    await hold?.future;
+    return content;
+  }
 
   @override
   Future<Map<String, dynamic>> saveFile(
@@ -888,7 +896,8 @@ void main() {
       await saveElsewhere(provider);
       expect(await bloc.refreshForSavedEntry(file), isTrue);
       expect(titles(file), unorderedEquals(['cached', 'other device']));
-      // A failed upload does not turn the merge into an edit of the user.
+      expect(file.isDirty, isFalse);
+      // A failed upload does not get in the way of the next try.
       provider.offline = true;
       expect(await bloc.addSavedEntry(file, fill), isFalse);
       expect(titles(file), unorderedEquals(['cached', 'other device']));
@@ -901,20 +910,66 @@ void main() {
       expect(titles(saved), unorderedEquals(['cached', 'other device', 'new']));
     });
 
-    test('wait for an edit made after the merge', () async {
+    test('do not fail if the vault is refreshed at the same time', () async {
+      for (final changed in [false, true]) {
+        final (first, provider) = await openCloud();
+        final source = bloc.fileForKdbxFile(first).fileSource;
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        if (changed) {
+          await saveElsewhere(provider);
+        }
+        final loads = StreamIterator(bloc.openFile(source, _credentials));
+        expect(await loads.moveNext(), isTrue);
+        final file = loads.current.kdbxOpenedFile!.kdbxFile;
+        final hold = provider.hold = Completer<void>();
+        final refresh = bloc.refreshForSavedEntry(file);
+        await pumpEventQueue();
+        provider.hold = null;
+        while (await loads.moveNext()) {}
+        hold.complete();
+        expect(await refresh, isTrue);
+        expect(
+          titles(file),
+          unorderedEquals(['cached', if (changed) 'other device']),
+        );
+        expect(await bloc.addSavedEntry(file, fill), isTrue);
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+      }
+    });
+
+    test('wait for edits made before, during and after the refresh', () async {
       final (file, provider) = await openCloud();
       await saveElsewhere(provider);
-      expect(await bloc.refreshForSavedEntry(file), isTrue);
-      await withClock(
-        Clock.fixed(DateTime.now().add(const Duration(minutes: 1))),
-        () async {
-          for (final entry in file.body.rootGroup.getAllEntries()) {
-            entry.setString(_title, PlainValue('typed'));
-          }
-        },
+      final refresh = bloc.refreshForSavedEntry(file);
+      final group = file.body.rootGroup;
+      group.addEntry(
+        KdbxEntry.create(file, group)..setString(_title, PlainValue('typed')),
       );
-      expect(await bloc.addSavedEntry(file, fill), isFalse);
+      expect(await refresh, isFalse);
+      expect(titles(file), unorderedEquals(['cached', 'typed']));
+      expect(await bloc.refreshForSavedEntry(file), isFalse);
       expect(provider.savedAgainst, isEmpty);
+    });
+
+    test('do not save a deletion, move or setting of the user', () async {
+      for (final edit in <void Function(KdbxFile file)>[
+        (file) => file.deletePermanently(
+          file.body.rootGroup.getAllEntries().firstWhere(
+            (entry) => entry.getString(_title)?.getText() == 'other device',
+          ),
+        ),
+        (file) => file.deleteEntry(file.body.rootGroup.getAllEntries().first),
+        (file) => file.body.meta.databaseName.set('renamed'),
+      ]) {
+        final (file, provider) = await openCloud();
+        await saveElsewhere(provider);
+        expect(await bloc.refreshForSavedEntry(file), isTrue);
+        edit(file);
+        expect(await bloc.refreshForSavedEntry(file), isFalse);
+        expect(await bloc.addSavedEntry(file, fill), isFalse);
+        expect(provider.savedAgainst, isEmpty);
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+      }
     });
 
     test('do not finish a failed change of the password', () async {

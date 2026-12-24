@@ -374,19 +374,6 @@ class _NewEntry {
   final String parentData;
 }
 
-/// See [KdbxBloc.refreshForSavedEntry].
-class _MergedState {
-  _MergedState({
-    required this.credentials,
-    required this.settings,
-    required this.objects,
-  });
-
-  final Credentials credentials;
-  final bool settings;
-  final Map<KdbxObject, DateTime?> objects;
-}
-
 class OpenedKdbxFiles {
   OpenedKdbxFiles(Map<FileSource, KdbxOpenedFile> files)
     : _files = Map.unmodifiable(files);
@@ -2234,57 +2221,75 @@ class KdbxBloc {
         opened.openedFile.autofillEnabledOrDefault &&
         file.duplicateUuidsOnOpen.isEmpty &&
         _pendingForms[file]?.isNotEmpty != true &&
-        _hasNoOwnEdits(file) &&
+        file.dirtyObjects.isEmpty &&
+        !file.body.meta.isDirty &&
         !file.saveLock.locked &&
         (_activeSaves[file] ?? 0) == 0;
   }
 
-  /// What [refreshForSavedEntry] left unsaved. Merging marks what it changed,
-  /// although that already is where the file lives.
-  final _merged = Expando<_MergedState>();
-
-  bool _hasNoOwnEdits(KdbxFile file) {
-    final meta = file.body.meta;
-    if (file.dirtyObjects.isEmpty && !meta.isDirty) {
-      return true;
+  /// Loads the current file from where it lives, so that a decision about a new
+  /// entry is not made on an old copy. Returns whether [addSavedEntry] can
+  /// follow. False without a connection to a cloud file.
+  ///
+  /// This replaces the open copy instead of merging, because a merge leaves
+  /// unsaved changes which look like edits of the user.
+  Future<bool> refreshForSavedEntry(KdbxFile file) async {
+    // The refresh after opening a cached file can finish first. What was
+    // downloaded here may then be older, so start again.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final accepted = _openedFileFor(file)?._acceptedOrigin;
+      if (await _refreshForSavedEntry(file)) {
+        return true;
+      }
+      if (identical(_openedFileFor(file)?._acceptedOrigin, accepted)) {
+        return false;
+      }
     }
-    final merged = _merged[file];
-    return merged != null &&
-        identical(merged.credentials, file.credentials) &&
-        (merged.settings || !meta.isDirty) &&
-        // An edit after the merge changes the time.
-        file.dirtyObjects.every(
-          (object) =>
-              merged.objects.containsKey(object) &&
-              merged.objects[object] == object.times.lastModificationTime.get(),
-        );
+    return false;
   }
 
-  /// Merges what the file contains where it lives, so that a decision about a
-  /// new entry is not made on an old copy. Returns whether [addSavedEntry] can
-  /// follow. False without a connection to a cloud file.
-  Future<bool> refreshForSavedEntry(KdbxFile file) async {
+  Future<bool> _refreshForSavedEntry(KdbxFile file) async {
     final opened = _openedFileFor(file);
     if (opened == null || !canAddSavedEntry(file)) {
       return false;
     }
+    final source = opened.fileSource;
+    final accepted = opened._acceptedOrigin;
+    bool isCurrent() {
+      final current = _openedFileFor(file);
+      return current != null &&
+          current.fileSource == source &&
+          identical(current._acceptedOrigin, accepted) &&
+          canAddSavedEntry(file);
+    }
+
     try {
-      if (await reload(opened).last == ReloadStatus.error) {
+      final origin = await source.content(updateCache: false).last;
+      if (origin.source != FileContentSource.origin || !isCurrent()) {
         return false;
       }
+      if (ByteUtils.eq(origin.content, accepted.content)) {
+        return true;
+      }
+      // Without an ETag, only this makes the next save merge the new file.
+      _needsReconciliation[accepted] = true;
+      if (file.isDirty) {
+        // The counter of a failed save. The next save merges.
+        return true;
+      }
+      final refresh = await file.prepareRefresh(origin.content);
+      if (!isCurrent() || refresh.apply() == null) {
+        return false;
+      }
+      if (_hasAutofillMirror) {
+        _autofillKeys[origin.content] = file.transformedKeyCredentials;
+        _forgetAutofillKey(opened.kdbxFileContent);
+      }
+      await _acceptBackgroundChange(source, origin, exact: true);
     } catch (_) {
+      // The file source has logged a failed download.
       return false;
     }
-    _merged[file] = _MergedState(
-      credentials: file.credentials,
-      settings: file.body.meta.isDirty,
-      objects: Map.identity()
-        ..addEntries([
-          for (final object in file.dirtyObjects) ...[
-            MapEntry(object, object.times.lastModificationTime.get()),
-          ],
-        ]),
-    );
     return canAddSavedEntry(file);
   }
 
@@ -2301,7 +2306,6 @@ class KdbxBloc {
       return false;
     }
     final group = file.body.rootGroup;
-    final groupWasClean = !file.dirtyObjects.contains(group);
     final entry = KdbxEntry.create(file, group);
     fill(entry);
     group.addEntry(entry);
@@ -2320,7 +2324,7 @@ class KdbxBloc {
       return true;
     }
     if (_openedFileFor(file) != null && !entry.isRemovedByMerge) {
-      final untouched = groupWasClean && _groupData(group) == groupData;
+      final untouched = _groupData(group) == groupData;
       file.deletePermanently(entry);
       file.markClean([
         entry,
