@@ -82,45 +82,49 @@ class SelectFileScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(loc.selectKeepassFile),
         actions: <Widget>[
-          AppBarMenu.createOverflowMenuButton(
-            context,
-            isOnOpenFileScreen: true,
-            secondaryBuilder: (context) {
-              return [
-                PopupMenuItem(
-                  value: () {
-                    Navigator.of(context).pushAndRemoveUntil(
-                      OnboardingScreen.route(),
-                      (route) => false,
-                    );
-                  },
-                  child: ListTile(
-                    leading: const FaIcon(FontAwesomeIcons.route),
-                    title: Text(loc.onboardingBackToOnboarding),
-                    subtitle: Text(loc.onboardingBackToOnboardingSubtitle),
+          // Another vault may already be open here. The menu would let
+          // someone manage it, even change its password.
+          if (!AndroidPopupSession.isPasskey) ...[
+            AppBarMenu.createOverflowMenuButton(
+              context,
+              isOnOpenFileScreen: true,
+              secondaryBuilder: (context) {
+                return [
+                  PopupMenuItem(
+                    value: () {
+                      Navigator.of(context).pushAndRemoveUntil(
+                        OnboardingScreen.route(),
+                        (route) => false,
+                      );
+                    },
+                    child: ListTile(
+                      leading: const FaIcon(FontAwesomeIcons.route),
+                      title: Text(loc.onboardingBackToOnboarding),
+                      subtitle: Text(loc.onboardingBackToOnboardingSubtitle),
+                    ),
                   ),
-                ),
-                PopupMenuItem(
-                  value: () async {
-                    final navigator = Navigator.of(context);
-                    final source = await showDialog<FileSourceUrl>(
-                      context: context,
-                      builder: (context) => SelectUrlDialog(),
-                    );
-                    if (source != null) {
-                      // _loadAndGoToCredentials(source);
-                      await navigator.push(CredentialsScreen.route(source));
-                    }
-                  },
-                  child: ListTile(
-                    key: const ValueKey('downloadFromUrl'),
-                    leading: const FaIcon(FontAwesomeIcons.fileCode),
-                    title: Text(loc.loadFromRemoteUrl),
+                  PopupMenuItem(
+                    value: () async {
+                      final navigator = Navigator.of(context);
+                      final source = await showDialog<FileSourceUrl>(
+                        context: context,
+                        builder: (context) => SelectUrlDialog(),
+                      );
+                      if (source != null) {
+                        // _loadAndGoToCredentials(source);
+                        await navigator.push(CredentialsScreen.route(source));
+                      }
+                    },
+                    child: ListTile(
+                      key: const ValueKey('downloadFromUrl'),
+                      leading: const FaIcon(FontAwesomeIcons.fileCode),
+                      title: Text(loc.loadFromRemoteUrl),
+                    ),
                   ),
-                ),
-              ];
-            },
-          ),
+                ];
+              },
+            ),
+          ],
         ],
       ),
       body: Provider<CloudStorageBloc>.value(

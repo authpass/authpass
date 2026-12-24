@@ -137,6 +137,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  authpass_passkey:
+    dependency: "direct main"
+    description:
+      path: "../authpass_passkey"
+      relative: true
+    source: path
+    version: "1.0.0"
   authpass_totp:
     dependency: "direct main"
     description:
