@@ -464,6 +464,10 @@
   "@quickUnlockSetupCanceled": {
     "description": "The vault opened, but the user cancelled saving its credentials. An earlier Quick Unlock enrollment may still work."
   },
+  "quickUnlockSetupFailed": "Could not save your password for Quick Unlock. You will need to enter it next time.",
+  "@quickUnlockSetupFailed": {
+    "description": "The vault was opened or saved, but the device's biometric key store failed to save its credentials."
+  },
   "openFileProgress": "Opening {fileName} … ({current} / {totalCount})",
   "@openFileProgress": {
     "description": "Progress shown while files are loaded during quick unlock.",
