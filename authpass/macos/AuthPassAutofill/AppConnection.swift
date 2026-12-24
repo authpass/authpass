@@ -30,7 +30,11 @@ final class AppConnection: PasskeySaver {
     do {
       // The app may be busy opening a database. It is asked again.
       answer = try await ask("vaults", [:], timeout: 5)
-    } catch LocalSocket.Failure.notConnected, LocalSocket.Failure.broken {
+    } catch LocalSocket.Failure.pathTooLong {
+      throw AutofillProblem.failed
+    } catch is LocalSocket.Failure, is ConnectionKey.Failure {
+      // Also if somebody else sits there or the key is missing. Opening AuthPass
+      // repairs both.
       return .none
     }
     guard let isOpen = answer["isOpen"] as? Bool, let rows = answer["vaults"] as? [[String: Any]]
@@ -55,7 +59,7 @@ final class AppConnection: PasskeySaver {
           "username": passkey.account, "algorithms": passkey.algorithms,
           "excluded": passkey.excluded,
         ], timeout: 300)
-    } catch LocalSocket.Failure.notConnected, LocalSocket.Failure.broken {
+    } catch is LocalSocket.Failure, is ConnectionKey.Failure {
       return .failed
     }
     switch answer["error"] as? String {
@@ -81,7 +85,9 @@ final class AppConnection: PasskeySaver {
           with: Result {
             var socket = try LocalSocket.connect(to: path)
             defer { socket.close() }
-            guard app.isConnected(to: socket.descriptor) else { throw AutofillProblem.failed }
+            guard app.isConnected(to: socket.descriptor) else {
+              throw LocalSocket.Failure.notAuthentic
+            }
             socket.setTimeout(timeout)
             return try SecureConversation.ask(
               ["method": method, "arguments": arguments], over: socket,

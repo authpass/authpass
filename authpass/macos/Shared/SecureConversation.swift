@@ -32,7 +32,13 @@ enum ConnectionKey {
   static func loadOrCreate(accessGroup: String) throws -> SymmetricKey {
     do {
       return try load(accessGroup: accessGroup)
-    } catch Failure.keychain(errSecItemNotFound) {
+    } catch Failure.keychain(let status)
+      where status == errSecItemNotFound || status == errSecDecode
+    {
+      if status == errSecDecode {
+        // Damaged. It protects nothing which is stored, so a new one will do.
+        SecItemDelete(item(accessGroup) as CFDictionary)
+      }
       var new = item(accessGroup)
       new[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
       new[kSecValueData] = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
@@ -103,7 +109,11 @@ struct SecureConversation {
     return (question, conversation)
   }
 
-  func answer(_ message: [String: Any]) throws {
+  /// The time starts now. Saving the passkey may have taken longer than the
+  /// question was given.
+  func answer(_ message: [String: Any], within seconds: Int) throws {
+    var socket = socket
+    socket.setTimeout(seconds)
     try socket.send(Self.seal(message, with: answerKey))
   }
 

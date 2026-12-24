@@ -29,7 +29,7 @@ class OpenPasskeys {
   final KdbxBloc _bloc;
 
   static final _unsafe = RegExp(
-    r'[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]', // NON-NLS
+    r'[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]', // NON-NLS
   );
 
   /// How long loading the current vault may take before creating a passkey.

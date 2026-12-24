@@ -548,7 +548,9 @@ extension and `lib/autofill/mac_passkeys.dart`.
 - The socket and folder of the Chrome bridge are separate, so the Chrome helper cannot
   reach this one.
 - Another program of the user can still delete or replace the socket. Then creating
-  does not work until the user returns to AuthPass, which opens it again.
+  does not work until the user returns to AuthPass, which opens it again. The window
+  offers that. A program that holds the lock file `app.sock.lock` keeps AuthPass from
+  listening for as long as it runs. Neither gets it an answer or a passkey.
 - The app can do two things over it: list the names of databases that can store a
   passkey, and create one. It never sends an entry.
 - `_tools/check_mac_peers.sh` checks with a signed development build that the two
@@ -560,7 +562,7 @@ extension and `lib/autofill/mac_passkeys.dart`.
 local test page:
 
 - A new passkey passed the page's checks, was in the database afterwards and could
-  sign in.
+  sign in. Creating was tested again with the encrypted connection.
 - A passkey the page already knew was refused after Touch ID, without a second entry.
 - With AuthPass closed, the window asked to unlock the database and continued by
   itself.
@@ -570,8 +572,11 @@ the check of the calling process could be passed by a stranger, in both directio
 The key described above fixes it. Three low findings are fixed too: a socket somebody
 else removed, connections that never ended, and account names with hidden characters.
 
-Still needed before a release: a review of these fixes, a signed release, and a
-native app.
+A second review, on commit `c674a619`, confirmed that the high finding is closed. It
+found that a passkey was saved but not handed to the site if saving took longer than
+five seconds. That and four low findings are fixed.
+
+Still needed before a release: a signed release, and a native app.
 
 ## First prototype
 

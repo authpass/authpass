@@ -1,5 +1,6 @@
 import 'package:authpass/autofill/autofill_mirror.dart';
 import 'package:authpass/autofill/mac_passkeys.dart';
+import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -185,6 +186,20 @@ void main() {
     mirror.uuids = {};
     expect(await create(), failed);
     verifyNever(bloc.addSavedEntry(any, any));
+  });
+
+  // The same cases as testDisplayName in NewPasskeyTests.swift.
+  test('account names cannot hide or reorder anything', () {
+    for (final (name, shown) in [
+      ('ann@example.com', 'ann@example.com'),
+      (' ann\n', 'ann'),
+      ('ann\u202emoc.elpmaxe', 'annmoc.elpmaxe'),
+      ('a\u061cn\u2028n\ufeff', 'ann'),
+      ('Zoë 👩‍💻', 'Zoë 👩‍💻'),
+      ('👍' * 120, '👍' * 100),
+    ]) {
+      expect(OpenPasskeys.clean(name), shown);
+    }
   });
 
   test('adds nothing the site or the vault does not know', () async {

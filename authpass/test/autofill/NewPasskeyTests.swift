@@ -287,11 +287,54 @@ private func testConversation(_ pair: () throws -> (LocalSocket, LocalSocket)) a
   let heard = try SecureConversation.listen(on: app, key: key)
   precondition(heard.question["method"] as? String == "create")
   precondition((heard.question["arguments"] as? [String: Any])?["id"] as? Data == Data([1, 2]))
-  try heard.conversation.answer(["credentialId": Data([7])])
+  try heard.conversation.answer(["credentialId": Data([7])], within: 1)
   let answered = try await asked.value
   precondition(answered == Data([7]))
   client.close()
   app.close()
+
+  // Saving takes longer than the time the question had.
+  (client, app) = try pair()
+  client.setTimeout(10)
+  asked = asking(client, key)
+  let slow = try SecureConversation.listen(on: app, key: key)
+  try await Task.sleep(for: .milliseconds(1200))
+  try slow.conversation.answer(["credentialId": Data([8])], within: 1)
+  let late = try await asked.value
+  precondition(late == Data([8]))
+  client.close()
+  app.close()
+
+  // Somebody in between can pass everything on, but what they record is no
+  // answer to the next question.
+  do {
+    let (asker, near) = try pair()
+    let (far, real) = try pair()
+    asked = asking(asker, key)
+    let answering = Task.detached {
+      try SecureConversation.listen(on: real, key: key).conversation.answer(
+        ["credentialId": Data([9])], within: 1)
+    }
+    let start = try far.receive()
+    try near.send(start)
+    try far.send(near.receive())
+    let recorded = try far.receive()
+    try near.send(recorded)
+    let passedOn = try await asked.value
+    precondition(passedOn == Data([9]))
+    try await answering.value
+    for socket in [asker, near, far, real] { socket.close() }
+
+    (client, app) = try pair()
+    asked = asking(client, key)
+    try app.send(start)
+    _ = try app.receive()
+    try app.send(recorded)
+    let result = await asked.result.map { _ in }
+    precondition(isNotAuthentic(result))
+    client.close()
+    app.close()
+  }
 
   // A stranger asks.
   (client, app) = try pair()
@@ -331,4 +374,16 @@ private func testConversation(_ pair: () throws -> (LocalSocket, LocalSocket)) a
     isNotAuthentic(Result { _ = try SecureConversation.listen(on: app, key: key) }))
   client.close()
   app.close()
+}
+
+/// The same cases as in test/autofill/mac_passkeys_test.dart.
+func testDisplayName() {
+  print("• account names cannot hide or reorder anything")
+  for (name, shown) in [
+    ("ann@example.com", "ann@example.com"), (" ann\n", "ann"),
+    ("ann\u{202e}moc.elpmaxe", "annmoc.elpmaxe"), ("a\u{61c}n\u{2028}n\u{feff}", "ann"),
+    ("Zoë 👩‍💻", "Zoë 👩‍💻"), (String(repeating: "👍", count: 120), String(repeating: "👍", count: 100)),
+  ] {
+    precondition(displayName(name) == shown, name)
+  }
 }

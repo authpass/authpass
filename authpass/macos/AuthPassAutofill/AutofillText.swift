@@ -7,11 +7,14 @@ func displayName(_ text: String) -> String {
     String.UnicodeScalarView(
       text.unicodeScalars.filter { scalar in
         switch scalar.value {
-        case 0...0x1f, 0x7f...0x9f, 0x200e, 0x200f, 0x202a...0x202e, 0x2066...0x2069: false
+        case 0...0x1f, 0x7f...0x9f, 0x61c, 0x200e, 0x200f, 0x2028...0x202e, 0x2066...0x2069,
+          0xfeff:
+          false
         default: true
         }
       }))
-  return String(clean.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+  let trimmed = clean.trimmingCharacters(in: .whitespacesAndNewlines)
+  return String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(100)))
 }
 
 /// A text of lib/l10n/app_en.arb in the user's language. Its key there starts with

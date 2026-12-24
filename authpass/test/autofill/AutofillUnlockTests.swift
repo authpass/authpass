@@ -995,7 +995,8 @@ struct AutofillUnlockTests {
       print("•", name)
       try await test()
     }
+    testDisplayName()
     try await testSocket(in: URL(fileURLWithPath: CommandLine.arguments[1]))
-    print("\(tests.count + newPasskeyTests.count + 2) tests passed")
+    print("\(tests.count + newPasskeyTests.count + 3) tests passed")
   }
 }

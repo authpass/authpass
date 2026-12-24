@@ -12,6 +12,10 @@ final class PasskeyListener {
   private static let channelName = "design.codeux.authpass/mac_passkeys"
   /// The app can be open twice. Only the first one listens.
   private static let lockName = "app.sock.lock"
+  /// Seconds for sending or receiving one message.
+  private static let messageTime = 5
+  /// Seconds. Longer than the extension waits.
+  private static let answerTime = 330.0
 
   private static var shared: PasskeyListener?
 
@@ -93,7 +97,7 @@ final class PasskeyListener {
 
   private func answer(_ connection: LocalSocket, _ key: SymmetricKey) {
     var client = connection
-    client.setTimeout(5)
+    client.setTimeout(Self.messageTime)
     guard extensionPeer.isConnected(to: client.descriptor) else {
       NSLog("[passkeys] refused a connection which is not the AutoFill extension")
       return client.close()
@@ -104,14 +108,21 @@ final class PasskeyListener {
     else { return client.close() }
     let arguments = (question["arguments"] as? [String: Any])?.mapValues(Self.toDart)
     DispatchQueue.main.async {
+      // Only used on the main thread, so the connection is closed once.
+      var isWaiting = true
       self.channel.invokeMethod(method, arguments: arguments) { answer in
+        guard isWaiting else { return }
+        isWaiting = false
         self.connections.async {
           let fields = (answer as? [String: Any])?.mapValues(Self.fromDart)
-          var client = connection
-          client.setTimeout(5)
-          try? conversation.answer(fields ?? ["error": "failed"])
-          client.close()
+          try? conversation.answer(fields ?? ["error": "failed"], within: Self.messageTime)
+          connection.close()
         }
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + Self.answerTime) {
+        guard isWaiting else { return }
+        isWaiting = false
+        connection.close()
       }
     }
   }
