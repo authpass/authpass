@@ -62,7 +62,15 @@ export async function checkPairing(site, page, worker, driver, screen, until, pe
   }
   async function approve(databases) {
     driver.write(databases + '\napprove\n');
-    await until('encrypted pairing acknowledgement', () => site('!link.hidden'));
+    // Version 0.4.0, used for the upgrade test, does not ask about login fields.
+    if (await site('typeof later === "undefined"')) {
+      await until('encrypted pairing acknowledgement', () => site('!link.hidden'));
+    } else {
+      await until('question after pairing', () => site('!later.hidden && !everywhere.hidden && link.hidden'));
+      await site('later.click(); true');
+      assert(await site('later.hidden && everywhere.hidden && !link.hidden && !retry.hidden'));
+      assert(await worker('fieldMatches().then(sites => !sites.includes(ALL_SITES))'), 'Declining granted access');
+    }
     assert.equal(screen(), 'presence', 'Missing pairing authentication');
     assert(await worker('profileStore().then(p => !p.signing.extractable && !p.replies.extractable)'));
   }

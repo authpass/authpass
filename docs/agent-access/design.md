@@ -398,7 +398,9 @@ dialog, even when it is labelled as untrusted.
 
 **Who approves what.** This table is the one policy; other sections refer to
 it. "Mac presence" means Touch ID, or a double-press on the paired Watch.
-The Mac's login password approves nothing, anywhere.
+The Mac's login password approves nothing in this table. The one exception
+is outside it: a person's own fills in Chrome, on a Mac with neither Touch ID
+nor a Watch (P24 in autofill-and-save.md).
 
 | Operation | On the Mac | Without Mac presence | Without either |
 |---|---|---|---|

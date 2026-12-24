@@ -159,7 +159,9 @@ Future<void> startApp(Env env) async {
     isFirstRun: appData.previousFiles.isEmpty,
   );
   runApp(
-    env.featureChromeAutofill ? chrome.attach(deps.kdbxBloc, app) : app,
+    env.featureChromeAutofill
+        ? chrome.attach(deps.kdbxBloc, navigatorKey, app)
+        : app,
   );
 }
 

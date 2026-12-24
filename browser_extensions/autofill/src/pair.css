@@ -30,8 +30,8 @@ a span { margin-left: 8px }
 button:hover, a:hover { background: #393f94 }
 button:disabled { opacity: .65; cursor: wait }
 :focus-visible { outline: 3px solid #252b85; outline-offset: 3px }
-.actions:has(:is(#pair, a):not([hidden])) #retry { background: transparent; color: #444c99 }
-#retry:hover { text-decoration: underline }
+.actions:has(:is(#pair, a):not([hidden])) #retry, #later { background: transparent; color: #444c99 }
+:is(#retry, #later):hover { text-decoration: underline }
 ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; list-style: none; padding: 0; margin: 30px 0 0 }
 ol li { color: #515875; font-size: 15px; counter-increment: step }
 ol li::before { content: counter(step); float: left; text-align: center; width: 24px; line-height: 24px;
@@ -40,7 +40,16 @@ li b { display: block; font-size: 16px; color: #202441; margin-bottom: 8px }
 kbd { font: 600 14px system-ui; white-space: nowrap }
 .sites { border-top: 1px solid #dfe2f0 }
 .sites p { max-width: 76ch }
-#add-site { margin: 20px 0 12px }
+.switch { display: flex; align-items: center; gap: 12px; width: fit-content; margin: 20px 0 8px;
+  font-weight: 600; cursor: pointer }
+.switch input { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; padding: 3px;
+  border-radius: 13px; background: #7a80a0; cursor: pointer }
+.switch input::before { content: ''; display: block; width: 20px; height: 20px; border-radius: 50%; background: white }
+.switch input:checked { background: #4d55b6 }
+.switch input:checked::before { margin-left: 18px }
+#single-sites { margin-top: 20px }
+#single-sites + p { margin-top: 16px }
+#add-site { margin: 14px 0 12px }
 #add-site label { font-size: 14px; font-weight: 600 }
 #add-site .actions { margin-top: 5px }
 #site { padding: 11px 14px; font: inherit; color: inherit; min-width: 0; width: min(100%, 360px);
