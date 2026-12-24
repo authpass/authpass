@@ -108,12 +108,8 @@ target.build_configurations.each do |config|
   }
   # Debug Dart code is compiled while it runs. Release code is not.
   config.build_settings['RUNTIME_EXCEPTION_ALLOW_JIT'] = 'YES' if config.name == 'Debug'
-  # Without the extension there is nothing to compile, and no profile to ask for.
-  config.build_settings.merge!(
-    'AUTHPASS_SKIPPED_SOURCES_NO' => '*',
-    'CODE_SIGNING_ALLOWED' => '$(AUTHPASS_MAC_AUTOFILL)',
-    'EXCLUDED_SOURCE_FILE_NAMES' => '$(AUTHPASS_SKIPPED_SOURCES_$(AUTHPASS_MAC_AUTOFILL))'
-  )
+  # An app without the extension still compiles it, but needs no profile for it.
+  config.build_settings['CODE_SIGNING_ALLOWED'] = '$(AUTHPASS_MAC_AUTOFILL)'
 end
 
 # --- embed into the app ------------------------------------------------------------
