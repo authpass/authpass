@@ -486,13 +486,15 @@ and a local test page:
   signature, user, challenge, site and user verification.
 - When the page allowed only one passkey, Safari offered only that one.
 - With the vault opened before AuthPass was turned on in System Settings, Safari
-  found no passkey until the user returned to AuthPass. "Almost ready" was added
-  after this test.
+  found no passkey until the user returned to AuthPass. The window now says
+  "Almost ready" in that case.
+- The window behind Touch ID shows the logo, the site and the user name.
+- Signing in also works with AuthPass closed.
 
 Still needed before a release:
 
 - A security review.
-- The same test with AuthPass closed, in other apps and with a signed release.
+- The same test in other apps and with a signed release.
 - The icon. System Settings and Safari showed an empty one for the development
   build, although the app and the extension both contain it.
 
