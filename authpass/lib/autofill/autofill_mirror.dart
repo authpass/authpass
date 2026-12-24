@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
@@ -27,7 +28,8 @@ final _logger = Logger('autofill_mirror');
 /// Read-only from the extension's side in v1, but the layout is meant to carry
 /// a staging file alongside the mirror later, for passkey registration.
 ///
-/// iOS only; every method is a no-op elsewhere.
+/// iOS, and macOS builds with an AutoFill extension. Every method is a no-op
+/// elsewhere.
 class AutofillMirror {
   AutofillMirror({
     required this.appGroupIdentifier,
@@ -35,6 +37,13 @@ class AutofillMirror {
     BiometricStorage? biometricStorage,
   }) : _pathProvider = pathProvider,
        _biometricStorage = biometricStorage ?? BiometricStorage();
+
+  /// Set on macOS once it is known that this build has an extension.
+  MacAutofill? macAutofill;
+
+  /// Asked before every publication. On macOS copies are only made after the
+  /// user turned AutoFill on.
+  Future<bool> Function()? mayPublish;
 
   /// e.g. `group.design.codeux.authpass`. Doubles as the keychain access
   /// group: an app group identifier is a valid `kSecAttrAccessGroup` and,
@@ -64,6 +73,13 @@ class AutofillMirror {
   @NonNls
   static const _vaultExtension = '.kdbx';
 
+  /// Names shared with AutofillFiles.swift in the macOS extension.
+  @NonNls
+  static const lockMarkerFileName = 'autofill_lock';
+
+  @NonNls
+  static const settingsFileName = 'autofill_settings.json';
+
   // Only the app writes. Serialize its read-modify-publish sequences so two
   // vaults cannot replace the same manifest from different starting points.
   static final _writes = Lock();
@@ -71,20 +87,19 @@ class AutofillMirror {
   Directory? _containerCache;
 
   /// The app group container, or null when there is none — every platform
-  /// except iOS (see below), and iOS builds whose entitlements lack the group.
+  /// except iOS and macOS, and builds whose entitlements lack the group.
   ///
   /// Answered without `dart:io`, which throws rather than reporting a platform
   /// on the web. Every other method funnels through here, so this one check
-  /// keeps the whole mirror inert off iOS.
+  /// keeps the whole mirror inert elsewhere.
   /// A lookup error propagates so revocation can report that it failed.
   Future<Directory?> container() async {
     if (_containerCache != null) {
       return _containerCache;
     }
-    // iOS only, deliberately. There is no credential provider extension under
-    // macos/ yet, so mirroring there would write a decrypted copy of every
-    // open vault into a shared container that nothing reads — cost with no
-    // benefit. Lift this when the macOS extension exists.
+    if (macAutofill case final mac?) {
+      return _containerCache = Directory(mac.container);
+    }
     if (!AuthPassPlatform.isIOS) {
       return null;
     }
@@ -130,6 +145,9 @@ class AutofillMirror {
     try {
       final dir = await container();
       if (dir == null || credentials == null) {
+        return false;
+      }
+      if (await mayPublish?.call() == false) {
         return false;
       }
       final previous = await _readManifest(dir);
@@ -200,6 +218,8 @@ class AutofillMirror {
       _logger.warning('Unable to un-mirror $fileUuid.', e, stackTrace);
       if (removeKeyOnFailure && old != null) {
         await _removeKeys([old]);
+        // The unchanged manifest does not tell an unlocked extension.
+        await markLocked();
       }
       return false;
     }
@@ -237,9 +257,88 @@ class AutofillMirror {
     } catch (e, stackTrace) {
       _logger.warning('Unable to clear the autofill mirror.', e, stackTrace);
       await _removeKeys(entries);
+      await markLocked();
       return false;
     }
   });
+
+  /// Ends the time in which the macOS extension fills without Touch ID. The
+  /// copies stay, so that it can be unlocked again.
+  ///
+  /// The extension only looks for a difference, in the content or the date.
+  /// Never throws, and does not wait for a publication in progress.
+  Future<void> markLocked() async {
+    if (macAutofill == null) {
+      return;
+    }
+    File? marker;
+    try {
+      final dir = await container();
+      if (dir == null) {
+        return;
+      }
+      marker = File(p.join(dir.path, lockMarkerFileName));
+      await _replace(marker, const Uuid().v4());
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to write the lock marker.', e, stackTrace);
+      if (marker != null) {
+        await _touchLockMarker(marker);
+      }
+    }
+  }
+
+  /// Changes the marker on a full disk, where no content can be written.
+  Future<void> _touchLockMarker(File marker) async {
+    try {
+      if (!marker.existsSync()) {
+        await marker.create();
+      }
+      await marker.setLastModified(DateTime.now());
+      // The extension watches the folder, which a new date does not change.
+      final moved = await marker.rename('${marker.path}.moved'); // NON-NLS
+      await moved.rename(marker.path);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to change the lock marker.', e, stackTrace);
+    }
+  }
+
+  /// Seconds for which the macOS extension reuses one Touch ID.
+  Future<int> reuseSeconds() async {
+    try {
+      final dir = await container();
+      if (dir == null) {
+        return MacAutofill.defaultReuseSeconds;
+      }
+      final file = File(p.join(dir.path, settingsFileName));
+      if (!file.existsSync()) {
+        return MacAutofill.defaultReuseSeconds;
+      }
+      final seconds = switch (json.decode(await file.readAsString())) {
+        {'reuseSeconds': final int seconds} => seconds, // NON-NLS
+        _ => 0,
+      };
+      return MacAutofill.reuseChoices.contains(seconds) ? seconds : 0;
+    } catch (e, stackTrace) {
+      // What the extension does as well.
+      _logger.warning('Unable to read the AutoFill settings.', e, stackTrace);
+      return 0;
+    }
+  }
+
+  /// Throws if it could not be stored.
+  Future<void> setReuseSeconds(int seconds) async {
+    final dir = (await container())!;
+    await _replace(
+      File(p.join(dir.path, settingsFileName)),
+      json.encode({'reuseSeconds': seconds}), // NON-NLS
+    );
+  }
+
+  Future<void> _replace(File file, String content) async {
+    final staged = File('${file.path}.next'); // NON-NLS
+    await staged.writeAsString(content, flush: true);
+    await staged.rename(file.path);
+  }
 
   /// What the mirror holds, or an empty manifest.
   ///
@@ -296,12 +395,7 @@ class AutofillMirror {
   Future<void> _publishManifest(
     Directory dir,
     AutofillManifest manifest,
-  ) async {
-    final destination = _manifestFile(dir);
-    final staged = File('${destination.path}.next'); // NON-NLS
-    await staged.writeAsString(manifest.encode(), flush: true);
-    await staged.rename(destination.path);
-  }
+  ) => _replace(_manifestFile(dir), manifest.encode());
 
   Future<void> _cleanVaults(Directory dir, AutofillManifest manifest) async {
     final active = manifest.entries.map((entry) => entry.keyId).toSet();
@@ -382,7 +476,8 @@ class AutofillMirror {
       _biometricStorage.getStorage(
         '$_keyStorePrefix$keyId',
         options: StorageFileInitOptions(
-          darwinKeychainAccessGroup: appGroupIdentifier,
+          darwinKeychainAccessGroup:
+              macAutofill?.appGroup ?? appGroupIdentifier,
         ),
       );
 

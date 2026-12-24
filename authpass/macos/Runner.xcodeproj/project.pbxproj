@@ -21,16 +21,27 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		0A7A86565DA04C94142AAB80 /* AutofillSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9137515797BD6B71BB0D98E6 /* AutofillSystem.swift */; };
+		17CB812B51E2D6E658AE3554 /* AuthPassAutofill.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 23B0EAA8DFC7D952F5E31532 /* AuthPassAutofill.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		24C8787486EF999265EAE536 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CFC85C8DBBD2F982F81DB637 /* Pods_Runner.framework */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
+		44368BB09D7A8A7EC623E6AD /* AutofillSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D72A932619E281A40E5E5A31 /* AutofillSheet.swift */; };
+		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		8DBA431EC2D70A6A9CF5B53E /* AutofillSheetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3E1FE8DE18F730EEBA90A5D /* AutofillSheetModel.swift */; };
+		9303B5D9BC2DE521781C784E /* CredentialProviderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 543083B1F828F7ABF66DB135 /* CredentialProviderViewController.swift */; };
+		9551F8DAAA97AF5483DA811B /* AutofillFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6169D916584333AAA9D1BBA3 /* AutofillFiles.swift */; };
+		A9E0A039D0B7EE9AAC8147CD /* Requester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 994703054CBF117DF54239BF /* Requester.swift */; };
+		B2AC77953EF32B932E68387F /* AutofillEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBDEAD6667A20A4354F4371A /* AutofillEngine.swift */; };
+		F08BB578B4D95B2F84F27FEC /* AutofillUnlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB678B9CC55A2C99AB0FBDE8 /* AutofillUnlock.swift */; };
+		F6A3E46E5F588ABBDF0DD82F /* TouchIDPresence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B3B98240001E2FF37F454B7 /* TouchIDPresence.swift */; };
 		FB44F0EB10101A0000000001 /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB44F0EB10101B0000000001 /* Demo.swift */; };
 		FB44F0EB10101A0000000002 /* Host.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB44F0EB10101B0000000002 /* Host.swift */; };
 		FB44F0EB10101A0000000003 /* Presence.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB44F0EB10101B0000000003 /* Presence.swift */; };
-		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		FD7825715AD1ADA19088D138 /* AutofillIdentityChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90779A824C187DE80A40EDC4 /* AutofillIdentityChannel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -41,9 +52,34 @@
 			remoteGlobalIDString = 33CC111A2044C6BA0003C045;
 			remoteInfo = FLX;
 		};
+		3EEEE08D216973C8B909C235 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FBF49DA3A86A9DFF9FC7C230;
+			remoteInfo = AuthPassAutofill;
+		};
+		91B4194001E3B1B28EF9C9C2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 33CC111A2044C6BA0003C045;
+			remoteInfo = "Flutter Assemble";
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		29217471F728D8E5D56B136C /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				17CB812B51E2D6E658AE3554 /* AuthPassAutofill.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		33CC110E2044A8840003C045 /* Bundle Framework */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -58,6 +94,8 @@
 
 /* Begin PBXFileReference section */
 		03B740B041F0EDC35418C833 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
+		1B3B98240001E2FF37F454B7 /* TouchIDPresence.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TouchIDPresence.swift; sourceTree = "<group>"; };
+		23B0EAA8DFC7D952F5E31532 /* AuthPassAutofill.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AuthPassAutofill.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
 		33CC10ED2044A3C60003C045 /* AuthPass.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AuthPass.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -66,21 +104,33 @@
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
 		33CC11122044BFA00003C045 /* MainFlutterWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainFlutterWindow.swift; sourceTree = "<group>"; };
-		FB44F0EB10101B0000000001 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../_tools/chrome_fill/Demo.swift; sourceTree = SOURCE_ROOT; };
-		FB44F0EB10101B0000000002 /* Host.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../_tools/chrome_fill/Host.swift; sourceTree = SOURCE_ROOT; };
-		FB44F0EB10101B0000000003 /* Presence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../_tools/chrome_fill/Presence.swift; sourceTree = SOURCE_ROOT; };
 		33CEB47222A05771004F2AC0 /* Flutter-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Debug.xcconfig"; sourceTree = "<group>"; };
 		33CEB47422A05771004F2AC0 /* Flutter-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Release.xcconfig"; sourceTree = "<group>"; };
 		33CEB47722A0578A004F2AC0 /* Flutter-Generated.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "Flutter-Generated.xcconfig"; path = "ephemeral/Flutter-Generated.xcconfig"; sourceTree = "<group>"; };
 		33E51913231747F40026EE4D /* DebugProfile.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DebugProfile.entitlements; sourceTree = "<group>"; };
 		33E51914231749380026EE4D /* Release.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; path = Release.entitlements; sourceTree = "<group>"; };
 		33E5194F232828860026EE4D /* AppInfo.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppInfo.xcconfig; sourceTree = "<group>"; };
+		3FA8595B81EF9B561A970722 /* embed_dart.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = embed_dart.sh; sourceTree = "<group>"; };
 		50C0FB2935F3569C74B1A2EC /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		543083B1F828F7ABF66DB135 /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialProviderViewController.swift; sourceTree = "<group>"; };
+		6169D916584333AAA9D1BBA3 /* AutofillFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillFiles.swift; sourceTree = "<group>"; };
+		6F9E374F5345112ADB6F447F /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		90779A824C187DE80A40EDC4 /* AutofillIdentityChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutofillIdentityChannel.swift; path = ../../ios/Runner/AutofillIdentityChannel.swift; sourceTree = "<group>"; };
+		9137515797BD6B71BB0D98E6 /* AutofillSystem.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillSystem.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		994703054CBF117DF54239BF /* Requester.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Requester.swift; sourceTree = "<group>"; };
+		A0683698A8C6E711F2E1E32B /* AuthPassAutofill.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = AuthPassAutofill.entitlements; sourceTree = "<group>"; };
+		AB678B9CC55A2C99AB0FBDE8 /* AutofillUnlock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillUnlock.swift; sourceTree = "<group>"; };
 		CCA1E8B7F953FE976AFC92B2 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		CFC85C8DBBD2F982F81DB637 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		D3E1FE8DE18F730EEBA90A5D /* AutofillSheetModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillSheetModel.swift; sourceTree = "<group>"; };
+		D72A932619E281A40E5E5A31 /* AutofillSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillSheet.swift; sourceTree = "<group>"; };
+		EBDEAD6667A20A4354F4371A /* AutofillEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutofillEngine.swift; path = ../../ios/AuthPassAutofill/AutofillEngine.swift; sourceTree = "<group>"; };
+		FB44F0EB10101B0000000001 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../_tools/chrome_fill/Demo.swift; sourceTree = SOURCE_ROOT; };
+		FB44F0EB10101B0000000002 /* Host.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../_tools/chrome_fill/Host.swift; sourceTree = SOURCE_ROOT; };
+		FB44F0EB10101B0000000003 /* Presence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../_tools/chrome_fill/Presence.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -90,6 +140,13 @@
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
 				24C8787486EF999265EAE536 /* Pods_Runner.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		796A5EB3F0D832E2870A838D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,6 +182,7 @@
 				33CC10EE2044A3C60003C045 /* Products */,
 				D73912EC22F37F3D000D13A0 /* Frameworks */,
 				24C3C70BE603629DA3B9CFC6 /* Pods */,
+				CF9D045BF8F1AF86C5A7836B /* AuthPassAutofill */,
 			);
 			sourceTree = "<group>";
 		};
@@ -132,6 +190,7 @@
 			isa = PBXGroup;
 			children = (
 				33CC10ED2044A3C60003C045 /* AuthPass.app */,
+				23B0EAA8DFC7D952F5E31532 /* AuthPassAutofill.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -171,8 +230,29 @@
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
 				33BA886A226E78AF003329D5 /* Configs */,
+				90779A824C187DE80A40EDC4 /* AutofillIdentityChannel.swift */,
 			);
 			path = Runner;
+			sourceTree = "<group>";
+		};
+		CF9D045BF8F1AF86C5A7836B /* AuthPassAutofill */ = {
+			isa = PBXGroup;
+			children = (
+				6169D916584333AAA9D1BBA3 /* AutofillFiles.swift */,
+				D72A932619E281A40E5E5A31 /* AutofillSheet.swift */,
+				D3E1FE8DE18F730EEBA90A5D /* AutofillSheetModel.swift */,
+				9137515797BD6B71BB0D98E6 /* AutofillSystem.swift */,
+				AB678B9CC55A2C99AB0FBDE8 /* AutofillUnlock.swift */,
+				543083B1F828F7ABF66DB135 /* CredentialProviderViewController.swift */,
+				994703054CBF117DF54239BF /* Requester.swift */,
+				1B3B98240001E2FF37F454B7 /* TouchIDPresence.swift */,
+				EBDEAD6667A20A4354F4371A /* AutofillEngine.swift */,
+				6F9E374F5345112ADB6F447F /* Info.plist */,
+				A0683698A8C6E711F2E1E32B /* AuthPassAutofill.entitlements */,
+				3FA8595B81EF9B561A970722 /* embed_dart.sh */,
+			);
+			name = AuthPassAutofill;
+			path = AuthPassAutofill;
 			sourceTree = "<group>";
 		};
 		D73912EC22F37F3D000D13A0 /* Frameworks */ = {
@@ -194,6 +274,7 @@
 				33CC10E92044A3C60003C045 /* Sources */,
 				33CC10EA2044A3C60003C045 /* Frameworks */,
 				33CC10EB2044A3C60003C045 /* Resources */,
+				29217471F728D8E5D56B136C /* Embed App Extensions */,
 				33CC110E2044A8840003C045 /* Bundle Framework */,
 				3399D490228B24CF009A79C7 /* ShellScript */,
 				0F341DCAEA2C592A88145BCC /* [CP] Embed Pods Frameworks */,
@@ -203,6 +284,7 @@
 			);
 			dependencies = (
 				33CC11202044C79F0003C045 /* PBXTargetDependency */,
+				C6BE31EAD714FBD1F12ACE2B /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -211,6 +293,25 @@
 			productName = Runner;
 			productReference = 33CC10ED2044A3C60003C045 /* AuthPass.app */;
 			productType = "com.apple.product-type.application";
+		};
+		FBF49DA3A86A9DFF9FC7C230 /* AuthPassAutofill */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0FA4D3033F122B6042350E3E /* Build configuration list for PBXNativeTarget "AuthPassAutofill" */;
+			buildPhases = (
+				25D95CF190DF3D60E9AC767A /* Sources */,
+				796A5EB3F0D832E2870A838D /* Frameworks */,
+				26468C9731B1894738C94AE0 /* Resources */,
+				D10D351EFC5F4F2E7E21D3BB /* Embed Dart code */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B0E55FD8D9734F4FD50C2C0D /* PBXTargetDependency */,
+			);
+			name = AuthPassAutofill;
+			productName = AuthPassAutofill;
+			productReference = 23B0EAA8DFC7D952F5E31532 /* AuthPassAutofill.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -255,11 +356,19 @@
 			targets = (
 				33CC10EC2044A3C60003C045 /* Runner */,
 				33CC111A2044C6BA0003C045 /* Flutter Assemble */,
+				FBF49DA3A86A9DFF9FC7C230 /* AuthPassAutofill */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		26468C9731B1894738C94AE0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		33CC10EB2044A3C60003C045 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -272,18 +381,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		FB44F0EB10101C0000000001 /* Embed Chrome helper */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = ();
-			inputPaths = ();
-			name = "Embed Chrome helper";
-			outputPaths = ();
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/bash;
-			shellScript = "if [[ -n \"$AUTHPASS_CHROME_PAYLOAD\" ]]; then\n  bash \"$PROJECT_DIR/../_tools/chrome_fill/embed_mac.sh\"\nfi\n";
-		};
 		0F341DCAEA2C592A88145BCC /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -364,9 +461,59 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
+		D10D351EFC5F4F2E7E21D3BB /* Embed Dart code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed Dart code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "bash \"$PROJECT_DIR/AuthPassAutofill/embed_dart.sh\"\n";
+		};
+		FB44F0EB10101C0000000001 /* Embed Chrome helper */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Embed Chrome helper";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "if [[ -n \"$AUTHPASS_CHROME_PAYLOAD\" ]]; then\n  bash \"$PROJECT_DIR/../_tools/chrome_fill/embed_mac.sh\"\nfi\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		25D95CF190DF3D60E9AC767A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9551F8DAAA97AF5483DA811B /* AutofillFiles.swift in Sources */,
+				44368BB09D7A8A7EC623E6AD /* AutofillSheet.swift in Sources */,
+				8DBA431EC2D70A6A9CF5B53E /* AutofillSheetModel.swift in Sources */,
+				0A7A86565DA04C94142AAB80 /* AutofillSystem.swift in Sources */,
+				F08BB578B4D95B2F84F27FEC /* AutofillUnlock.swift in Sources */,
+				9303B5D9BC2DE521781C784E /* CredentialProviderViewController.swift in Sources */,
+				A9E0A039D0B7EE9AAC8147CD /* Requester.swift in Sources */,
+				F6A3E46E5F588ABBDF0DD82F /* TouchIDPresence.swift in Sources */,
+				B2AC77953EF32B932E68387F /* AutofillEngine.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		33CC10E92044A3C60003C045 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -377,6 +524,7 @@
 				FB44F0EB10101A0000000003 /* Presence.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
+				FD7825715AD1ADA19088D138 /* AutofillIdentityChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -387,6 +535,18 @@
 			isa = PBXTargetDependency;
 			target = 33CC111A2044C6BA0003C045 /* Flutter Assemble */;
 			targetProxy = 33CC111F2044C79F0003C045 /* PBXContainerItemProxy */;
+		};
+		B0E55FD8D9734F4FD50C2C0D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "Flutter Assemble";
+			target = 33CC111A2044C6BA0003C045 /* Flutter Assemble */;
+			targetProxy = 91B4194001E3B1B28EF9C9C2 /* PBXContainerItemProxy */;
+		};
+		C6BE31EAD714FBD1F12ACE2B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = AuthPassAutofill;
+			target = FBF49DA3A86A9DFF9FC7C230 /* AuthPassAutofill */;
+			targetProxy = 3EEEE08D216973C8B909C235 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -454,6 +614,7 @@
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				AUTHPASS_SKIPPED_EXTENSION_NO = AuthPassAutofill.appex;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -461,6 +622,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				DEVELOPMENT_TEAM = 64ZPC769JY;
 				ENABLE_HARDENED_RUNTIME = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(AUTHPASS_SKIPPED_EXTENSION_$(AUTHPASS_MAC_AUTOFILL))";
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/Flutter/ephemeral",
@@ -588,6 +750,7 @@
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				AUTHPASS_SKIPPED_EXTENSION_NO = AuthPassAutofill.appex;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -595,6 +758,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				DEVELOPMENT_TEAM = 64ZPC769JY;
 				ENABLE_HARDENED_RUNTIME = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(AUTHPASS_SKIPPED_EXTENSION_$(AUTHPASS_MAC_AUTOFILL))";
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/Flutter/ephemeral",
@@ -616,16 +780,17 @@
 			baseConfigurationReference = 33E5194F232828860026EE4D /* AppInfo.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CLANG_ENABLE_MODULES = YES;
 				AUTHPASS_RUNNER_ENTITLEMENTS = Runner/Release.entitlements;
+				AUTHPASS_SKIPPED_EXTENSION_NO = AuthPassAutofill.appex;
+				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = "$(AUTHPASS_RUNNER_ENTITLEMENTS)";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(AUTHPASS_CHROME_FLAGS)";
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				DEVELOPMENT_TEAM = 64ZPC769JY;
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 64ZPC769JY;
 				ENABLE_HARDENED_RUNTIME = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(AUTHPASS_SKIPPED_EXTENSION_$(AUTHPASS_MAC_AUTOFILL))";
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/Flutter/ephemeral",
@@ -637,6 +802,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				PROVISIONING_PROFILE_SPECIFIER = "AuthPass macOS AppStore";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(AUTHPASS_CHROME_FLAGS)";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -657,9 +823,110 @@
 			};
 			name = Release;
 		};
+		A3A1595DCE062EB4319AF439 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 33CEB47722A0578A004F2AC0 /* Flutter-Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGNING_ALLOWED = "$(AUTHPASS_MAC_AUTOFILL)";
+				CODE_SIGN_ENTITLEMENTS = AuthPassAutofill/AuthPassAutofill.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 64ZPC769JY;
+				ENABLE_HARDENED_RUNTIME = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Flutter/ephemeral",
+				);
+				INFOPLIST_FILE = AuthPassAutofill/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AUTHPASS_APP_ID).autofill";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				RUNTIME_EXCEPTION_ALLOW_JIT = YES;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		B2F0342F2A8EF21A0B9D8078 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 33CEB47722A0578A004F2AC0 /* Flutter-Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGNING_ALLOWED = "$(AUTHPASS_MAC_AUTOFILL)";
+				CODE_SIGN_ENTITLEMENTS = AuthPassAutofill/AuthPassAutofill.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = 64ZPC769JY;
+				ENABLE_HARDENED_RUNTIME = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Flutter/ephemeral",
+				);
+				INFOPLIST_FILE = AuthPassAutofill/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AUTHPASS_APP_ID).autofill";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "AuthPass macOS AutoFill AppStore";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		ED3B66995DB27F7C5B68DFD0 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 33CEB47722A0578A004F2AC0 /* Flutter-Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGNING_ALLOWED = "$(AUTHPASS_MAC_AUTOFILL)";
+				CODE_SIGN_ENTITLEMENTS = AuthPassAutofill/AuthPassAutofill.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 64ZPC769JY;
+				ENABLE_HARDENED_RUNTIME = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Flutter/ephemeral",
+				);
+				INFOPLIST_FILE = AuthPassAutofill/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AUTHPASS_APP_ID).autofill";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0FA4D3033F122B6042350E3E /* Build configuration list for PBXNativeTarget "AuthPassAutofill" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2F0342F2A8EF21A0B9D8078 /* Release */,
+				A3A1595DCE062EB4319AF439 /* Debug */,
+				ED3B66995DB27F7C5B68DFD0 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		33CC10E82044A3C60003C045 /* Build configuration list for PBXProject "Runner" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

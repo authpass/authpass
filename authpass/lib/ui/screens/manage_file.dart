@@ -209,7 +209,9 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     setState(() {});
                   },
                 ),
-                if (AuthPassPlatform.isIOS || android) ...[
+                if (AuthPassPlatform.isIOS ||
+                    _kdbxBloc.macAutofill != null ||
+                    android) ...[
                   SwitchListTile(
                     secondary: const Icon(Icons.password),
                     title: Text(loc.databaseAutofill),

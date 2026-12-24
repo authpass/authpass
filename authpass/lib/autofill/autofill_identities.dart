@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +8,7 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 final _logger = Logger('autofill_identities');
 
-/// Tells iOS which credentials exist, so it can offer them.
+/// Tells iOS and macOS which credentials exist, so they can offer them.
 ///
 /// On iOS 18 and later the QuickType bar is built from
 /// `ASCredentialIdentityStore`, and a provider that has registered nothing is
@@ -52,7 +53,10 @@ class AutofillIdentities {
     );
   }
 
-  bool get _isAvailable => AuthPassPlatform.isIOS;
+  /// Set on macOS once it is known that this build has an extension.
+  MacAutofill? macAutofill;
+
+  bool get _isAvailable => AuthPassPlatform.isIOS || macAutofill != null;
 
   /// Publishes every entry of every enabled vault, replacing what was there.
   ///
@@ -138,6 +142,18 @@ class AutofillIdentities {
     } on PlatformException catch (e, stackTrace) {
       _logger.warning('Unable to request autofill be enabled.', e, stackTrace);
       return false;
+    }
+  }
+
+  /// Opens the page of System Settings which turns AuthPass on or off.
+  Future<void> openSettings() async {
+    if (!_isAvailable) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<bool>('openSettings'); // NON-NLS
+    } on PlatformException catch (e, stackTrace) {
+      _logger.warning('Unable to open the autofill settings.', e, stackTrace);
     }
   }
 
