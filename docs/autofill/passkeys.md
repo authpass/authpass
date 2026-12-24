@@ -1,6 +1,6 @@
 # Passkeys in AuthPass: plan
 
-Status: 2026-12-24. Signing in on Android is built and works on an emulator.
+Status: 2026-12-24. Signing in on Android is built and works on a Samsung phone.
 Everything else is a proposal. This is the separate
 passkey plan that [plan.md](plan.md) asks for. Background is in
 [research.md](research.md). The rules for Chrome on the desktop stay in
@@ -222,8 +222,12 @@ test app on the branch `claude/passkey-android-probe`)
 - Tested again after the second review: open and locked vault, choosing at once
   after unlocking, a second vault without a match, and a new request while an
   older window is open.
-- Not tested: Quick Unlock, a real phone, Samsung's own selector, a native app,
-  other browsers, current Chrome and a minified release build.
+- Tested on a Samsung Galaxy A54 with Android 17 and Chrome 159, with Samsung
+  Pass as the preferred service. Samsung's selector lists AuthPass next to
+  Samsung Pass. The page verified all four sign-ins: master password, one allowed
+  passkey, open vault with a fingerprint, and Quick Unlock. Each asked the user
+  only once.
+- Not tested: a native app, other browsers and a minified release build.
 
 **Limits to explain to users**
 
