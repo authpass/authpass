@@ -153,6 +153,13 @@ jobs:
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
       run: "./authpass/_tools/ci-install-deps.sh linux"
+    # Compiling cnativeapi's C++ takes over a minute per architecture. The build
+    # checks the files and settings behind each result before reusing it.
+    - name: Cache compiled native assets
+      uses: actions/cache@v4
+      with:
+        path: authpass/.dart_tool/hooks_runner
+        key: native-assets-${{ runner.os }}-${{ github.job }}-${{ hashFiles('authpass/pubspec.lock', 'authpass/_tools/_flutter_version.sh', 'authpass/android/gradle.properties') }}
     # The emulator is unusably slow without hardware acceleration, and the
     # runner's kvm device is root-only by default.
     - name: Enable KVM
