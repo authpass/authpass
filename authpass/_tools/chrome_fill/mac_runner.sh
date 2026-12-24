@@ -43,7 +43,8 @@ cd macos
 pod install --deployment
 xcodebuild -quiet -workspace Runner.xcworkspace -scheme Runner -configuration Release \
   -derivedDataPath "$stage/build" -destination 'platform=macOS,arch=arm64' \
-  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+  AUTHPASS_MAC_AUTOFILL=NO build
 ditto "$stage/build/Build/Products/Release/AuthPass.app" "$out/AuthPass.app"
 if [[ $mode == --chooser ]]; then
   # Never ask people to open an editable file inside a signed app bundle.
