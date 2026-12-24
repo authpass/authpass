@@ -86,6 +86,20 @@ void main() {
     expect(created.innerText, isNot(contains(':')));
   });
 
+  test('accepts the spelling of booleans in KeePass', () async {
+    // Versions of kdbx after 2.8 correct it when they save a file.
+    for (final spelling in ['true', 'True']) {
+      final converted = await convertToKdbx4(
+        _FaultyFormat((file) {
+          login(file).times.node.getElement('Expires')!.innerText = spelling;
+        }),
+        original,
+        credentials,
+      );
+      expect(converted.entryCount, 2);
+    }
+  });
+
   test('needs the same credentials to read the result', () async {
     await expectLater(
       convertToKdbx4(

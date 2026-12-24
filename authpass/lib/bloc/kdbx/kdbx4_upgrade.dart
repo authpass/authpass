@@ -136,6 +136,8 @@ Future<(Uint8List, KdbxContentDigest)> _upgrade(
 /// have no meaning:
 ///
 ///  * dates are text in KDBX 3 and can be binary in KDBX 4, in full seconds,
+///  * AuthPass used to write `true` where KeePass and newer versions of the kdbx
+///    package write `True`,
 ///  * KDBX 3 keeps attachments in the settings, KDBX 4 in the header. Their
 ///    ids can change, and those which no entry uses are removed,
 ///  * the header hash only exists in KDBX 3, and an upgrade updates the time
@@ -186,6 +188,17 @@ class _DigestBuilder {
     'CustomIcons',
     'DeletedObjects',
     'History',
+  };
+
+  /// Yes or no values the kdbx package can spell differently when it saves,
+  /// with the element they are in.
+  @NonNls
+  static const _booleanParents = {
+    'Expires': 'Times',
+    'RecycleBinEnabled': 'Meta',
+    'IsExpanded': 'Group',
+    'EnableAutoType': 'Group',
+    'EnableSearching': 'Group',
   };
   @NonNls
   static final _dateName = RegExp(r'(Time|Changed)$');
@@ -266,6 +279,8 @@ class _DigestBuilder {
     return [
       if (text.isNotEmpty && _dateName.hasMatch(name)) ...[
         _seconds(text) ?? text,
+      ] else if (parent != null && _booleanParents[name] == parent) ...[
+        text.toLowerCase(),
       ] else ...[
         text,
       ],
