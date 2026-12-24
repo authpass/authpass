@@ -545,6 +545,9 @@ void main() {
         if (call.method == 'openGuide' || call.method == 'forget') {
           return call.method == 'forget' ? replies['forget'] != 'failed' : null;
         }
+        if (call.method == 'commit') {
+          return 'promise';
+        }
         if (call.method == 'offer') {
           return {'app': 'session', 'code': '5EF0EDDB'};
         }
@@ -669,10 +672,29 @@ void main() {
       expect(demo.profile, isNotNull);
     });
 
-    Future<void> compare(WidgetTester tester, Demo demo) async {
+    testWidgets('asks to update an extension that is too old to pair', (
+      tester,
+    ) async {
+      final (demo, _) = await open(tester, {'hostStatus': 'installed'});
       await pair(tester);
       await demo.profile!.offer({
         'run': 'run',
+        'signing': 'profile',
+        'box': 'recipient',
+      });
+      demo.releaseSession();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('can’t pair with AuthPass'), findsOneWidget);
+      expect(find.text('Update the extension'), findsOneWidget);
+      expect(demo.profile!.comparing, isFalse);
+    });
+
+    Future<void> compare(WidgetTester tester, Demo demo) async {
+      await pair(tester);
+      await demo.profile!.commit();
+      await demo.profile!.offer({
+        'run': 'run',
+        'commitment': 'promise',
         'signing': 'profile',
         'box': 'recipient',
       });

@@ -18,20 +18,27 @@ function show(kind, label, heading, detail) {
   message.textContent = detail;
 }
 
+function updateApp() {
+  show('attention', 'Update required', 'Incompatible versions',
+    'Update the AuthPass desktop app and extension, then check the connection again.');
+}
+
 async function compare() {
-  const run = await discoverRun();
+  const offer = await pairingOffer();
+  const { run } = offer;
   const signing = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
   const box = await crypto.subtle.generateKey('X25519', false, ['deriveBits']);
   const hello = {
-    run,
+    ...offer,
     signing: encode(await crypto.subtle.exportKey('raw', signing.publicKey)),
     box: encode(await crypto.subtle.exportKey('raw', box.publicKey)),
   };
   const { app } = await chrome.runtime.sendNativeMessage('app.authpass.demo', hello);
+  await checkCommitment(offer, app);
   const peer = await crypto.subtle.importKey('raw', decode(app), 'X25519', false, []);
   const shared = await crypto.subtle.deriveBits({ name: 'X25519', public: peer }, box.privateKey, 256);
   const key = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits', 'deriveKey']);
-  const salt = bytes(['AuthPass demo 1', run, app, hello.signing, hello.box].join('\n'));
+  const salt = bytes(['AuthPass demo 2', run, app, hello.signing, hello.box].join('\n'));
   const params = label => ({ name: 'HKDF', hash: 'SHA-256', salt, info: bytes(label) });
   const replies = await crypto.subtle.deriveKey(params('replies'), key,
     { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
@@ -129,8 +136,7 @@ async function restore() {
     button.hidden = false;
   } catch (error) {
     if (error instanceof IncompatibleBridge) {
-      show('attention', 'Update required', 'Incompatible versions',
-        'Update the AuthPass desktop app and extension, then check the connection again.');
+      updateApp();
     } else {
       // Someone who has paired before only needs to start AuthPass.
       const paired = Boolean(await profileStore().catch(() => {}));
@@ -151,9 +157,13 @@ button.onclick = async () => {
     await compare();
     if ((await fieldMatches()).includes(ALL_SITES)) connected();
     else askEverywhere();
-  } catch {
-    show('attention', 'Not connected', 'Try pairing again',
-      'AuthPass wasn’t waiting for Chrome, or pairing was cancelled or took longer than 90 seconds. Choose Pair Chrome in AuthPass again, then click Compare codes.');
+  } catch (error) {
+    if (error instanceof IncompatibleBridge) {
+      updateApp();
+    } else {
+      show('attention', 'Not connected', 'Try pairing again',
+        'AuthPass wasn’t waiting for Chrome, or pairing was cancelled or took longer than 90 seconds. Choose Pair Chrome in AuthPass again, then click Compare codes.');
+    }
     button.hidden = false;
     button.disabled = false;
   } finally {

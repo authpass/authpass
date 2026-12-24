@@ -197,6 +197,22 @@ Future<void> handle(
       await socket.send(Frame.encode({'run': demo.run}));
       return;
     }
+    // Before pairing, Chrome asks for our commitment. An answer without one
+    // means that AuthPass isn't waiting, no answer that it is too old.
+    if (data.length == 2 && data['discover'] == true && data['pairing'] == 2) {
+      final commitment = await profile?.commit();
+      if (!closed) {
+        await socket.send(
+          Frame.encode({
+            'run': demo.run,
+            if (commitment != null && demo.profile == profile) ...{
+              'commitment': commitment,
+            },
+          }),
+        );
+      }
+      return;
+    }
     // Remembering a website can still be saving after the last fill.
     if (!demo.locked && !demo.writing && !demo.checkFiles()) {
       return;

@@ -44,6 +44,28 @@ async function discoverRun() {
   return reply.run;
 }
 
+// AuthPass has to fix its key before it sees ours. Without that, a program in
+// between could pick keys that make both sides show the same code. Never fall
+// back to pairing without the commitment, whoever claims to need it.
+async function pairingOffer() {
+  const run = await discoverRun();
+  let reply;
+  try {
+    reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', { discover: true, pairing: 2 });
+  } catch {
+    // It just answered. An AuthPass from before the commitment stays silent.
+    throw new IncompatibleBridge();
+  }
+  // Without a commitment, AuthPass isn't waiting for Chrome.
+  if (reply?.run !== run || typeof reply.commitment !== 'string') throw Error();
+  return { run, commitment: reply.commitment };
+}
+
+async function checkCommitment({ run, commitment }, app) {
+  const promise = await crypto.subtle.digest('SHA-256', bytes(['AuthPass pairing 2', run, app].join('\n')));
+  if (typeof app !== 'string' || encode(promise) !== commitment) throw Error();
+}
+
 // Chrome updates copies from the store by itself, but not one that somebody
 // installed by hand. Give AuthPass its version, so it can say when to update.
 const manualVersion = Promise.resolve(chrome.management?.getSelf()).then(

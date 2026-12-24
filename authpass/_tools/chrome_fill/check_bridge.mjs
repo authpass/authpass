@@ -149,6 +149,7 @@ export async function checkBridge(worker, driver, screen, until) {
   // and return only a fixed diagnostic, never the message or its reply.
   const cases = {
     discovery: '{ discover: true, extra: true }',
+    pairing: '{ discover: true, pairing: 1 }',
     unsigned: "{ origin: DEMO_ORIGIN, run: await discoverRun(), step: 'both' }",
     revoked: "await signedRequest(oldProfile, 'both')",
     signature: "await signedRequest({ ...profile, signing: oldProfile.signing }, 'both')",

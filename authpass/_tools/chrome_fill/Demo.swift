@@ -94,6 +94,21 @@ private final class GrantStore {
     }
 }
 
+// Made before AuthPass sees any key from Chrome. Chrome gets only the
+// commitment until its own keys are fixed, so neither side can choose a key
+// that depends on the other one.
+private struct PendingKey {
+    let run: String
+    let key = Curve25519.KeyAgreement.PrivateKey()
+
+    var app: String { key.publicKey.rawRepresentation.base64EncodedString() }
+
+    var commitment: String {
+        let promise = ["AuthPass pairing 2", run, app].joined(separator: "\n")
+        return Data(SHA256.hash(data: Data(promise.utf8))).base64EncodedString()
+    }
+}
+
 private struct Session {
     let app: String
     let code: String
@@ -115,16 +130,16 @@ private struct Session {
               settings: settings)
     }
 
-    init?(_ args: [String: String]) throws {
-        guard let run = args["run"], let signing = args["signing"], let box = args["box"],
+    init?(_ args: [String: String], pending: PendingKey) throws {
+        guard let run = args["run"], run == pending.run,
+              args["commitment"] == pending.commitment, let signing = args["signing"], let box = args["box"],
               let signingBytes = Data(base64Encoded: signing), let boxBytes = Data(base64Encoded: box)
         else { return nil }
         signer = try Curve25519.Signing.PublicKey(rawRepresentation: signingBytes)
         let recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: boxBytes)
-        let key = Curve25519.KeyAgreement.PrivateKey()
-        app = key.publicKey.rawRepresentation.base64EncodedString()
-        let shared = try key.sharedSecretFromKeyAgreement(with: recipient)
-        let transcript = ["AuthPass demo 1", run, app, signing, box].joined(separator: "\n")
+        app = pending.app
+        let shared = try pending.key.sharedSecretFromKeyAgreement(with: recipient)
+        let transcript = ["AuthPass demo 2", run, app, signing, box].joined(separator: "\n")
         func derive(_ label: String) -> SymmetricKey {
             shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data(transcript.utf8),
                                           sharedInfo: Data(label.utf8), outputByteCount: 32)
@@ -158,6 +173,7 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
     let messenger = registry.registrar(forPlugin: "ChromeDemo").messenger
     let channel = FlutterMethodChannel(name: "authpass/chrome-demo", binaryMessenger: messenger)
     var session: Session?
+    var pending: PendingKey?
     let presence = Presence()
     let store = GrantStore()
     func lockSession() {
@@ -231,8 +247,16 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
             presence.cancel()
             result(nil)
             return
+        case "commit":
+            guard let run = args["run"] else { result(nil); return }
+            let key = PendingKey(run: run)
+            pending = key
+            result(key.commitment)
+            return
         case "offer":
-            session = try? Session(args)
+            session = pending.flatMap { try? Session(args, pending: $0) }
+            // Each key belongs to a single pairing.
+            if session != nil { pending = nil }
             result(session.map { ["app": $0.app, "code": $0.code] })
             return
         case "restore":
@@ -262,6 +286,7 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
             return
         case "forget":
             session = nil
+            pending = nil
             result(store?.remove() == true)
             return
         default:

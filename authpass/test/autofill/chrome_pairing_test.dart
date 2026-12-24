@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:authpass/browser/frame.dart';
 import 'package:authpass/browser/main.dart' show DemoConnection, handle;
@@ -18,7 +19,12 @@ import '../../_tools/chrome_fill/generate.dart' show generateSamples;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const origin = 'https://login.example.com:8443';
-  const hello = {'run': 'run', 'signing': 'profile', 'box': 'recipient'};
+  const hello = {
+    'run': 'run',
+    'commitment': 'promise',
+    'signing': 'profile',
+    'box': 'recipient',
+  };
   const request = {
     'run': 'run',
     'app': 'session',
@@ -35,6 +41,7 @@ void main() {
   Map<Object?, Object?>? stored;
   final windows = <String>[];
   late Future<bool> Function() authenticate;
+  var commits = 0;
   var writable = true;
   var resetRequired = false;
 
@@ -49,6 +56,7 @@ void main() {
 
   setUp(() {
     stored = null;
+    commits = 0;
     writable = true;
     resetRequired = false;
     authenticate = () async => true;
@@ -56,6 +64,10 @@ void main() {
     // the actual Web Crypto and CryptoKit operations together.
     messenger.setMockMethodCallHandler(demoChannel, (call) async {
       switch (call.method) {
+        case 'commit':
+          expect(call.arguments, {'run': 'run'});
+          commits++;
+          return 'promise';
         case 'offer':
           return {'app': 'session', 'code': 'DEMO'};
         case 'verify':
@@ -110,6 +122,7 @@ void main() {
   Future<Profile> start() async {
     demo.start();
     final profile = demo.profile!;
+    expect(await profile.commit(), 'promise');
     expect(await profile.offer(hello), 'session');
     return profile;
   }
@@ -136,6 +149,76 @@ void main() {
     expect(await approval, isNull);
     expect(demo.profile, isNull);
     expect(profile.candidates(demo.databases), isEmpty);
+  });
+
+  // Sends one message like the helper does and returns the answer, if any.
+  Future<Object?> send(Map<String, Object> message) async {
+    final visible = PreviewVisibility(true);
+    addTearDown(visible.dispose);
+    final input = StreamController<List<int>>();
+    final body = utf8.encode(jsonEncode(message));
+    input.add([
+      ...Uint8List.sublistView(Uint32List.fromList([body.length])),
+      ...body,
+    ]);
+    Object? answer;
+    await handle(
+      DemoConnection(
+        input.stream,
+        () async => true,
+        () => true,
+        (bytes) async => answer = jsonDecode(utf8.decode(bytes.sublist(4))),
+        () {},
+      ),
+      demo,
+      visible,
+    );
+    await input.close();
+    return answer;
+  }
+
+  test('fixes its key before Chrome sends one, once per pairing', () async {
+    const ask = {'discover': true, 'pairing': 2};
+    // Not waiting is an answer, so that Chrome can tell it from an old app.
+    expect(await send(ask), {'run': 'run'});
+    expect(await send({'discover': true, 'pairing': 1}), isNull);
+    expect(commits, 0);
+    demo.start();
+    final profile = demo.profile!;
+    // Nobody asked for the commitment yet.
+    expect(await send(hello), isNull);
+    expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
+    expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
+    expect(commits, 1);
+    expect(await send({...hello, 'commitment': 'other'}), isNull);
+    expect(await send({...hello, 'extra': 'value'}), isNull);
+    expect(profile.app, isNull);
+    expect(await send(hello), {'app': 'session'});
+    expect(await send(ask), {'run': 'run'});
+    // The usual question gets the same answer as before.
+    expect(await send({'discover': true}), {'run': 'run'});
+    await demo.forget();
+    demo.start();
+    expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
+    expect(commits, 2);
+  });
+
+  test('never pairs with an extension that skips the commitment', () async {
+    final old = {...hello}..remove('commitment');
+    demo.start();
+    final profile = demo.profile!;
+    for (final asked in [false, true]) {
+      if (asked) {
+        await profile.commit();
+      }
+      expect(await send(old), isNull);
+      expect(profile.app, isNull);
+      expect(profile.code, isNull);
+      expect(profile.tooOld, isTrue);
+    }
+    // An updated extension can still use the same attempt.
+    expect(await send(hello), {'app': 'session'});
+    expect(profile.tooOld, isFalse);
   });
 
   testWidgets('the time limit starts again with the comparison', (
