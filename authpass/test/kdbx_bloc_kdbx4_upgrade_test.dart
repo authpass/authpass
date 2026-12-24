@@ -253,8 +253,37 @@ void main() {
     };
     await harness.bloc.upgradeToKdbx4(plan);
     await save;
+    expect(harness.source.written, hasLength(2));
+    expect(harness.file.isDirty, isFalse);
     final stored = await harness.readStored();
     expect(stored.header.version, KdbxVersion.V4);
+    // This save wrote the old objects, which still had their dates as text.
+    expect(textDates(stored), isEmpty);
+    expect(
+      stored.body.rootGroup.getAllEntries().map(
+        (entry) => entry.getString(KdbxKeyCommon.URL)?.getText(),
+      ),
+      contains('during'),
+    );
+  });
+
+  test('keeps an edit which is saved later', () async {
+    final harness = await UpgradeHarness.open(original);
+    final plan = await harness.bloc.prepareKdbx4Upgrade(harness.file);
+    harness.source.duringWrite = () {
+      harness.source.duringWrite = null;
+      harness.entry().setString(KdbxKeyCommon.URL, PlainValue('during'));
+    };
+    await harness.bloc.upgradeToKdbx4(plan);
+    expect(harness.file.isDirty, isTrue);
+    expect(harness.source.written, hasLength(1));
+
+    await harness.bloc.saveFile(harness.file);
+    expect(harness.file.isDirty, isFalse);
+    final stored = await harness.readStored();
+    expect(stored.header.version, KdbxVersion.V4);
+    expect(stored.body.meta.headerHash.get(), isNull);
+    expect(textDates(stored), isEmpty);
     expect(
       stored.body.rootGroup.getAllEntries().map(
         (entry) => entry.getString(KdbxKeyCommon.URL)?.getText(),

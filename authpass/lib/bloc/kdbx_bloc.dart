@@ -1750,20 +1750,21 @@ class KdbxBloc {
       }
       // A save can be waiting for this lock, with an edit made during the
       // write. It must not turn the stored file into KDBX 3 again.
-      file.header.upgrade(KdbxVersion.V4.major);
+      continueAsKdbx4(file);
       final current = _openedFileFor(file);
       if (current != null) {
         _recordAcceptedContent(current, saved);
       }
       return saved;
     });
-    analytics.events.trackSave();
-    analytics.trackTiming('saveFile', elapsed.elapsedMilliseconds);
+    elapsed.stop();
 
     // It can have been closed or locked during the write.
     if (_openedFileFor(file) != null) {
       await _openUpgradedFile(file, refresh, source, saved);
     }
+    analytics.events.trackSave();
+    analytics.trackTiming('saveFile', elapsed.elapsedMilliseconds);
     return converted.entryCount;
   }
 
@@ -1785,9 +1786,8 @@ class KdbxBloc {
       );
     }
     if (!replaced) {
-      // Edited during the write. The header is upgraded already, so the next
-      // save adds the edit to the new file.
-      file.body.meta.headerHash.remove();
+      // Edited during the write. The next save adds the edit to the new file,
+      // see [continueAsKdbx4].
       return;
     }
     if (_hasAutofillMirror) {

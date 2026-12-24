@@ -151,7 +151,7 @@ class PasskeyActivity : Activity(), PasskeySaver {
             taken = session.first
             session.first.popupChannel()
         } else app.passkeyChannel() ?: return unlock()
-        verifyPasskeyCaller(request.callingAppInfo, site, option.clientDataHash, app.handler) { proof ->
+        verifyPasskeyCaller(request.callingAppInfo, site, option.clientDataHash, app) { proof ->
             if (isFinishing || isDestroyed) return@verifyPasskeyCaller
             if (proof == null) return@verifyPasskeyCaller refused()
             // Unlocking the vault for this request was the user check.

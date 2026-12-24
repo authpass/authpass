@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
 
-async function until(label, probe) {
+export async function until(label, probe) {
   for (let attempt = 0; attempt < (process.platform === 'win32' ? 400 : 120); attempt++) {
     const value = await probe();
     if (value) return value;
@@ -39,6 +39,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     assert.equal(version, previous ? '0.4.0' : manifest.version);
     console.log('Verified extension version ' + version);
   }
+  // Version 0.4.0, used for the upgrade test, never sends its version.
+  assert(previous || await worker('manualVersion') === manifest.version,
+    'Chrome does not report a manual installation');
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
@@ -54,19 +57,22 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     })()`);
     await restart(async () => {
       await site('retry.click(); true');
-      await until('closed app', () => site('!retry.disabled && link.hidden && title.textContent === "AuthPass unavailable"'));
+      // The upgrade test begins with version 0.4.0 and its older wording.
+      await until('closed app', () => site(
+        `!retry.disabled && link.hidden && (title.textContent === 'AuthPass unavailable' ||
+          title.textContent === 'Can’t reach AuthPass' && get.hidden)`));
     });
     assert(await site(`chrome.runtime.sendNativeMessage('app.authpass.demo', oldProof)
       .then(() => false, () => true)`), 'Pre-restart signature accepted');
     await site('retry.click(); true');
-    await until('independent reconnect', () =>
-      site('!link.hidden && title.textContent === "AuthPass locked"'));
+    await until('independent reconnect', () => site(
+      '!link.hidden && (title.textContent === "AuthPass locked" || message.textContent.endsWith("unlock first."))'));
     console.log('Same extension detected closed app, rejected stale request and reconnected locked');
     return;
   }
   if (phase === 'browser-only') {
     await until('Chrome-only restart', () =>
-      site('typeof link !== "undefined" && !link.hidden && title.textContent === "AuthPass locked"'));
+      site('typeof link !== "undefined" && !link.hidden && message.textContent.endsWith("unlock first.")'));
     assert(await worker("typeof chrome.scripting?.executeScript === 'function'"),
       'Scripting permission missing after upgrade');
     assert(await worker("typeof siteFor === 'function'"), 'Previous worker still running');
@@ -177,12 +183,24 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   async function visit(path, edit = '') {
     await page('Page.bringToFront');
     const url = origin + path;
+    // A late loading event for this page would end the request that follows.
+    await worker(`{
+      globalThis.loaded = false;
+      const done = (_, change, tab) => {
+        if (change.status !== 'complete' || tab.url !== ${JSON.stringify(url)}) return;
+        chrome.tabs.onUpdated.removeListener(done);
+        globalThis.loaded = true;
+      };
+      chrome.tabs.onUpdated.addListener(done);
+      true;
+    }`);
     await page('Page.navigate', { url });
     await until('fixture', () => site('location.href === ' + JSON.stringify(url) +
       ' && document.readyState === "complete" && typeof submissions === "number"'));
     await until('active tab', () => worker(
       'chrome.tabs.query({active:true}).then(([tab]) => eligible(tab) && tab.url === ' +
         JSON.stringify(url) + ')'));
+    await until('page load in the extension', () => worker('loaded'));
     if (edit) await site(edit + ';true');
   }
 

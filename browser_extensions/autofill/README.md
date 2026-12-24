@@ -44,6 +44,29 @@ The ZIP contains only the allowlisted client files with a root manifest.
 Run `bash browser_extensions/autofill/icons.sh` with librsvg after changing
 the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
 
+## Build a ZIP for manual installation
+
+Until the extension is in the store, people can load it by hand with the
+[Windows guide](https://authpass.app/docs/chrome-extension-windows/).
+
+```sh
+node browser_extensions/autofill/chrome/package.mjs "$out/release" --manual
+```
+
+This ZIP keeps the manifest key, so Chrome gives it the registered ID and
+AuthPass accepts it. Never upload it to the store. To publish it, push a tag
+with the extension version on a commit from `main`, such as
+`chrome-extension-0.5.1`. The [release workflow](../../.github/workflows/chrome-extension.yml)
+tests and packages it, then creates a GitHub pre-release. Update the version in
+the download link on the installation page. Chrome doesn't update it. The extension therefore tells
+AuthPass its version if it was installed by hand. AuthPass compares it with
+`extensionVersion` in [pairing.dart](../../authpass/lib/browser/pairing.dart)
+and links to the [manual installation page](https://authpass.app/docs/chrome-extension-manual/)
+if it is older. A test keeps that constant and the manifest version equal.
+Once the extension is in the store, change that page to send people there.
+Then increase both versions, so AuthPass tells them to move. Betas before
+this check, such as build 2508, ignore requests from a manual installation.
+
 ## Registered identity
 
 Use the existing [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
@@ -110,7 +133,7 @@ bridge protocol together. The build never uploads or publishes anything.
 
 Use the [release script](chrome/release.mjs) on macOS or Linux with the
 same tools and checkout used to build the ZIP. CI tests the API calls with
-fake responses. No app build or tag publishes the extension.
+fake responses. No app build or tag publishes the extension to the store.
 
 1. Follow [Google’s setup guide](https://developer.chrome.com/docs/webstore/using-api).
    Enable the Chrome Web Store API and configure a publisher identity.

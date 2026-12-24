@@ -61,10 +61,12 @@ Future<void> _listen(
     }
     stdout.writeln('Opened both samples in AuthPass'); // NON-NLS
   }
+  final files = OpenFiles(bloc, samples: samples);
   await _serve(
     Platform.isWindows ? windows.bind : _bindMac,
-    files: OpenFiles(bloc, samples: samples),
+    files: files,
     visible: visible,
+    preferences: bloc.appDataBloc.store,
     closeSample: smoke
         ? () async {
             await bloc.close(
@@ -80,13 +82,10 @@ Future<void> _listen(
     attach: (demo, widget) {
       panel.value = widget;
       showRequests(demo, navigator, visible);
-      var previous = bloc.openedFiles;
-      bloc.openedFilesChanged.listen((current) {
-        if (!identical(previous, current)) {
-          demo.filesChanged(onlyAdded: OpenFiles.onlyAdded(previous, current));
-          previous = current;
-        }
-      });
+      files.watch(
+        onFiles: demo.filesChanged,
+        onContents: demo.contentsChanged,
+      );
       if (Platform.isWindows) {
         windows.monitor(demo);
       }
@@ -111,21 +110,22 @@ class ChromeWorkspace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: chromeLocalizations,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (_, _) => ListenableBuilder(
       listenable: Listenable.merge([panel, visible]),
       builder: (context, _) {
         final shown = visible.value && panel.value != null;
-        final showSwitch = shown || (showPreviewSwitch && panel.value != null);
+        final showSwitch = showPreviewSwitch && panel.value != null;
         return BrowserSettings(
           open: panel.value == null ? null : () => visible.value = true,
           child: CallbackShortcuts(
             bindings: {
-              if (showSwitch) ...{
+              if (shown || showSwitch) ...{
                 // Each nested navigator keeps Tab within its current route.
-                const SingleActivator(LogicalKeyboardKey.f6): () =>
-                    visible.switchFocus.requestFocus(),
+                const SingleActivator(LogicalKeyboardKey.f6): showSwitch
+                    ? visible.switchFocus.requestFocus
+                    : visible.focusBack,
               },
               if (panel.value != null) ...{
                 SingleActivator(

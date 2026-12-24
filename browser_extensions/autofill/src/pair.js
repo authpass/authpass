@@ -3,6 +3,8 @@ const code = document.querySelector('output');
 const message = document.querySelector('#status');
 const link = document.querySelector('a');
 const retry = document.querySelector('#retry');
+const get = document.querySelector('#get');
+const pin = document.querySelector('#pin');
 const everywhere = document.querySelector('#everywhere');
 const later = document.querySelector('#later');
 const title = document.querySelector('h1');
@@ -34,11 +36,12 @@ async function compare() {
   const replies = await crypto.subtle.deriveKey(params('replies'), key,
     { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   const comparison = await crypto.subtle.deriveBits(params('compare'), key, 256);
+  // AuthPass shows it in the same groups.
   code.textContent = [...new Uint8Array(comparison, 0, 4)]
-    .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase().replace(/....(?=.)/, '$& ');
   show('pairing', 'Pairing in progress', 'Check the code',
-    'If the codes match, choose your databases and confirm in AuthPass. Otherwise, cancel in the app.');
-  button.hidden = true;
+    'Switch to AuthPass. If it shows the same code, choose your databases and confirm there. If not, choose Cancel there.');
+  button.hidden = retry.hidden = true;
   const profile = { app, replies, signing: signing.privateKey };
   const proof = await signedRequest(profile, 'pair', DEMO_ORIGIN, crypto.randomUUID(), run);
   const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', proof);
@@ -53,14 +56,29 @@ async function compare() {
 
 function connected(locked = false) {
   button.hidden = true;
-  show('connected', 'Connected to AuthPass', locked ? 'AuthPass locked' : 'Ready to fill',
-    locked ? 'Unlock Chrome access in AuthPass, then click AuthPass in the toolbar on a sign-in page.'
-      : 'This Chrome profile is paired. Go to a page with a sign-in form, then click AuthPass in the toolbar.');
+  show('connected', 'Connected to AuthPass', 'Ready to fill',
+    (allSites.checked ? 'Click into an empty login field, then click the AuthPass button.'
+      : 'Click AuthPass in the toolbar on a sign-in page.') +
+    (locked ? ' AuthPass will ask you to unlock first.' : ''));
   link.href = sampleKit() ? DEMO_ORIGIN + '/' : 'https://web.authpass.app/autofill-test.html';
   link.hidden = false;
 }
 
-// Ask once, right after pairing. The switch below changes the answer later.
+// The toolbar opens this page if it found nothing to fill. The worker keeps
+// that until this page can show it.
+async function explainNoForm() {
+  if (state.dataset.state === 'connected' && everywhere.hidden &&
+      await chrome.runtime.sendMessage('no-form').catch(() => {}) === true) {
+    show('connected', 'Connected to AuthPass', 'No empty sign-in form found',
+      'If a username or password is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet.');
+  }
+}
+
+async function showPin() {
+  pin.hidden = (await chrome.action.getUserSettings()).isOnToolbar;
+}
+
+// Ask right after each pairing. The switch below changes the answer later.
 function askEverywhere() {
   button.hidden = retry.hidden = link.hidden = true;
   everywhere.hidden = later.hidden = false;
@@ -88,14 +106,17 @@ later.onclick = answered;
 // A local key alone does not mean the app still authorizes this profile.
 async function restore() {
   retry.disabled = button.disabled = true;
-  button.hidden = link.hidden = true;
+  button.hidden = link.hidden = get.hidden = true;
   show('checking', 'Connection', 'Checking AuthPass…', '');
   try {
     const run = await discoverRun();
     const profile = await profileStore();
     if (profile) {
       try {
-        return connected((await pairingStatus(profile, run)).locked);
+        const { locked } = await pairingStatus(profile, run);
+        await sitesShown;
+        connected(locked);
+        return await explainNoForm();
       } catch {
         // A stored key can outlive a disconnected or reset pairing.
         show('attention', 'Connection unconfirmed', 'Check your pairing',
@@ -103,7 +124,7 @@ async function restore() {
       }
     } else {
       show('setup', 'Set up autofill', 'Connect to AuthPass',
-        'Choose Pair Chrome in AuthPass. Then select Compare codes here to link this Chrome profile.');
+        'First choose Preferences → Chrome autofill → Pair Chrome in AuthPass. Then click Compare codes here.');
     }
     button.hidden = false;
   } catch (error) {
@@ -111,8 +132,12 @@ async function restore() {
       show('attention', 'Update required', 'Incompatible versions',
         'Update the AuthPass desktop beta and extension, then check the connection again.');
     } else {
-      show('attention', 'Not connected', 'AuthPass unavailable',
-        'Start the AuthPass desktop beta on this computer. See Connection help below to install and set it up.');
+      // Someone who has paired before only needs to start AuthPass.
+      const paired = Boolean(await profileStore().catch(() => {}));
+      show('attention', 'Not connected', 'Can’t reach AuthPass', paired
+        ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → Chrome autofill there.'
+        : 'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get the AuthPass beta.');
+      get.hidden = paired;
     }
   } finally {
     button.disabled = button.hidden;
@@ -128,11 +153,12 @@ button.onclick = async () => {
     else askEverywhere();
   } catch {
     show('attention', 'Not connected', 'Try pairing again',
-      'Pairing did not finish. Cancel any open request in AuthPass, then choose Pair Chrome in the app.');
+      'AuthPass wasn’t waiting for Chrome, or pairing was cancelled or took longer than 90 seconds. Choose Pair Chrome in AuthPass again, then click Compare codes.');
     button.hidden = false;
     button.disabled = false;
   } finally {
     code.textContent = '';
+    retry.hidden = !everywhere.hidden;
     retry.disabled = false;
   }
 };
@@ -140,6 +166,8 @@ retry.onclick = restore;
 // People leave this page to start or set up AuthPass. Look again when they
 // return, unless the page already offers to pair.
 addEventListener('focus', () => {
+  void showPin();
+  void explainNoForm();
   if (state.dataset.state === 'attention' && button.hidden && !retry.disabled) void restore();
 });
 chrome.commands.getAll().then(commands => {
@@ -150,7 +178,7 @@ chrome.commands.getAll().then(commands => {
     document.querySelector('#shortcut').replaceChildren(' or press ', keys);
   }
 });
-void restore();
+void showPin();
 
 const siteList = document.querySelector('#sites');
 const siteInput = document.querySelector('#site');
@@ -218,4 +246,5 @@ siteForm.onsubmit = event => {
 allSites.onchange = () => changeSite(ALL_SITES, allSites.checked);
 chrome.permissions.onRemoved.addListener(showSites);
 chrome.permissions.onAdded.addListener(showSites);
-void showSites();
+const sitesShown = showSites();
+void restore();

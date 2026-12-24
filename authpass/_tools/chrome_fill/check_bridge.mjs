@@ -48,7 +48,7 @@ export async function checkPairing(site, page, worker, driver, screen, until, pe
   await until('setup page', () => site('typeof compare === "function" && !button.disabled'));
   await site('button.click(); true');
   await until('denied unsolicited pairing', () =>
-    site('!button.disabled && message.textContent.startsWith("Pairing did not")'));
+    site('!button.disabled && /^(Pairing did not|AuthPass wasn)/.test(message.textContent)'));
 
   async function start() {
     driver.write('start\nwait-for-chrome\n');
@@ -56,8 +56,9 @@ export async function checkPairing(site, page, worker, driver, screen, until, pe
     await site('button.click(); true');
     // Compare the rendered codes via the private test pipe, never the log.
     const code = await until('extension comparison', () => site('code.textContent'));
-    assert(/^[0-9A-F]{8}$/.test(code), 'Unexpected comparison format');
-    driver.write('compare ' + code + '\n');
+    // Version 0.4.0, used for the upgrade test, does not group the code.
+    assert(/^[0-9A-F]{4} ?[0-9A-F]{4}$/.test(code), 'Unexpected comparison format');
+    driver.write('compare ' + code.replace(' ', '') + '\n');
     await until('matching codes', () => screen() === 'matched');
   }
   async function approve(databases) {

@@ -1,7 +1,6 @@
 package design.codeux.authpass
 
 import android.content.pm.Signature
-import android.os.Handler
 import android.util.Log
 import androidx.credentials.provider.CallingAppInfo
 import org.json.JSONArray
@@ -92,14 +91,16 @@ private fun fetchLinks(rpId: String): String? {
 }
 
 /**
- * Decides who is asking. A caller that names a website has to be a known
- * browser. If it is not, it must never be treated as an ordinary app.
+ * Decides who is asking. A caller that names a website has to be on the list of
+ * browsers and of apps that ask for them. Chrome, for example, can leave creating
+ * a passkey to Google Play services. A caller that is not listed must never be
+ * treated as an ordinary app.
  */
 internal fun verifyPasskeyCaller(
     caller: CallingAppInfo,
     rpId: String,
     hash: ByteArray?,
-    handler: Handler,
+    app: PopupApplication,
     done: (PasskeyProof?) -> Unit,
 ) {
     fun refuse(reason: String) {
@@ -108,7 +109,7 @@ internal fun verifyPasskeyCaller(
     }
     if (caller.isOriginPopulated()) {
         val origin = try {
-            caller.getOrigin(BrowserSignatures.allowlist)
+            caller.getOrigin(app.passkeyApps)
         } catch (_: IllegalStateException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -133,13 +134,13 @@ internal fun verifyPasskeyCaller(
         answered = true
         if (allowed) done(PasskeyProof.App(origin)) else refuse("not listed by the site")
     }
-    handler.postDelayed({ answer(false) }, LINKS_TOTAL_MS)
+    app.handler.postDelayed({ answer(false) }, LINKS_TOTAL_MS)
     linkWorker.execute {
         val allowed = try {
             fetchLinks(rpId)?.let { assetLinksAllow(it, caller.packageName, certificates) } == true
         } catch (_: java.io.IOException) {
             false
         }
-        handler.post { answer(allowed) }
+        app.handler.post { answer(allowed) }
     }
 }

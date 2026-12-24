@@ -510,7 +510,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         theme: _customizeTheme(authPassLightTheme, _appData),
         darkTheme: _customizeTheme(authPassDarkTheme, _appData),
         themeMode: _toThemeMode(_appData?.theme),
-        locale: _parseLocale(_appData?.localeOverride),
+        locale: _appData?.locale,
         //        themeMode: ThemeMode.light,
         builder: (context, child) {
           final mq = MediaQuery.of(context);
@@ -605,18 +605,6 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         //        home: const SelectFileScreen(),
       ),
     );
-  }
-
-  // TODO maybe support more than language code?
-  Locale? _parseLocale(String? localeString) {
-    if (localeString == null) {
-      return null;
-    }
-    final parts = localeString.split(CharConstants.underScore);
-    if (parts.length == 1) {
-      return Locale(parts[0]);
-    }
-    return Locale(parts[0], parts[1]);
   }
 
   ThemeMode? _toThemeMode(AppDataTheme? theme) {

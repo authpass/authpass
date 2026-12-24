@@ -7,6 +7,7 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/env/_base.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/uuid_util.dart';
 import 'package:built_collection/built_collection.dart';
@@ -16,7 +17,7 @@ import 'package:built_value/standard_json_plugin.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/local.dart';
-import 'package:flutter/material.dart' show Color;
+import 'package:flutter/material.dart' show Color, Locale;
 import 'package:logging/logging.dart';
 import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -284,6 +285,12 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   /// allows overriding system locale to a specific language.
   String? get localeOverride;
+  Locale? get locale =>
+      switch (localeOverride?.split(CharConstants.underScore)) {
+        null => null,
+        [final language] => Locale(language),
+        final parts => Locale(parts[0], parts[1]),
+      };
 
   /// whether to fetch icons for password entries with websites from
   /// the internet, instead of showing kdbx icons.
