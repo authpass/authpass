@@ -4,17 +4,23 @@
 
 The Windows installer and portable ZIP and both Mac exports include the
 native host. The extension has its own version and distribution. The
-[reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#desktop-release-test)
+[reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#test-instructions-tab)
 covers a regular install. Use only synthetic logins during testing.
 
 Open **Preferences → Chrome autofill** or use **Ctrl+Shift+Y** on Windows
 or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
 or share databases. **Register helper** enables discovery for the current
-OS user. Pairing requires device authentication and explicit database
+OS user. **Pair Chrome** registers it first if needed. Opening the settings
+only reads the registration. If it belongs to another copy, AuthPass asks
+before replacing it. Pairing requires device authentication and explicit database
 selection. Access starts locked after an app restart. Disconnect before
 removing registration or switching installations.
 
 - Windows x64 requires machine-installed Chrome Stable and Windows Hello.
+  Use the [latest beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
+  or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip).
+  See the [Windows beta guide](BETA.md#windows-desktop-beta) for build numbers
+  and setup with a test database.
   [Release staging](../windows/create_release.sh) compiles the helper with
   MSVC and writes its manifest beside AuthPass. The installer removes
   the current user's registration only if it still points at this install.
@@ -29,7 +35,8 @@ removing registration or switching installations.
   verification of registry access from outside the package. Linux has no host.
 - On Apple Silicon with macOS 15 or later, select or create
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`
-  when prompted. The [archive build](../build-macos.sh) stages a signed
+  when prompted. AuthPass remembers that folder as a security-scoped bookmark
+  and does not ask again. The [archive build](../build-macos.sh) stages a signed
   helper for App Group `64ZPC769JY.authpass.chrome` before Xcode seals
   the app. Build on Apple Silicon with macOS 15+, Node 22+ and the release
   signing keychain. [Checks](check_release.py) verify the archive, the
@@ -58,7 +65,7 @@ Expect all three signing identifiers to pass. The tool applies the live
 bridge’s identity rule to files on disk. It also accepts Developer ID.
 Record the installation channel and build separately. Then launch the
 downloaded build in a clean macOS test account with Chrome Stable, register
-the helper and follow the [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#desktop-release-test)
+the helper and follow the [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#test-instructions-tab)
 with a synthetic database. Verify discovery, matching pairing codes, scoped
 fill and lock after restart. This exercises the sandbox and the live peer
 checks that the offline tool cannot test.
@@ -98,14 +105,15 @@ anything, start AuthPass or enable remote debugging.
 
 1. In that Chrome window open `chrome://extensions`, enable **Developer
    mode** and choose **Load unpacked**. Select `$out/demo/extension`.
-   Look for **AuthPass – KeePass Autofill (Beta)** with ID
+   Look for **AuthPass – KeePass Autofill (BETA)** with ID
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
    `sample-work`. Choose **Preferences → Chrome autofill → Register helper**.
    Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
-   Repeat this step if the app moves. No folder bookmark is retained.
+   Repeat this step if the app moves. The kit remembers the folder until you
+   remove the registration, so you can then choose the other profile.
    In AuthPass, use **⇧⌘Y** to switch between the vault and Chrome preview.
    **F6** focuses the switch. Press Enter or Space to activate it.
 3. Open **Extension options**. Choose **Check connection** after
@@ -117,8 +125,9 @@ anything, start AuthPass or enable remote debugging.
    **Compare codes** within 90 seconds. Cancel if the codes differ.
 2. Select **Personal**, **Work** or both in AuthPass. Neither is preselected.
    Choose when to authenticate. Click **Codes match · Pair** and confirm with
-   Touch ID or Apple Watch. Then click **Open sample sign-in** in Chrome.
-   Without either method, pairing is disabled. If you have an older
+   Touch ID or Apple Watch. A Mac with neither asks for the login password.
+   Then click **Open test page** in Chrome, which opens the sample page in
+   the kit. If you have an older
    sample-only pairing, reset it in the app and pair again.
 3. Press **⇧⌘Y** (Shift-Command-Y) on the sample page to open the AuthPass
    chooser. Or focus an empty username or password field. Click **AuthPass** at its
@@ -127,10 +136,12 @@ anything, start AuthPass or enable remote debugging.
    clearing the field brings it back. **AuthPass** in Chrome's
    Extensions menu still works. If the shortcut is taken, open
    `chrome://extensions/shortcuts` and assign a free key to AuthPass.
-4. In AuthPass, check the destination and choose a login. Personal offers
-   **personal**. Work offers **work** and **shared**. The latter requires
-   **Fill once** because it belongs to a different host. An unrelated login,
-   a deleted login and one in a search-disabled group should never appear.
+4. AuthPass shows the destination above its password list. Check it and
+   choose a login. Personal offers **personal**. Work offers **work** and
+   **shared**. The latter requires **Fill once** because it belongs to a
+   different host. An unrelated login only appears when you search or choose
+   **Search all logins**. A deleted login and one in a search-disabled group
+   should never appear.
 5. Check the filled fields. The extension never submits. The page blocks
    submissions as well. Reload to try another account, or follow the
    username-only and password-only links and make a fresh choice on each.
@@ -145,8 +156,9 @@ anything, start AuthPass or enable remote debugging.
    `node` command again. Leave AuthPass running. No new pairing is needed.
    Open the sample page and request a fill. AuthPass asks you to **Unlock**
    before showing any accounts. Cancel or navigate away to stop that request.
-7. Try **Disconnect Chrome** while the chooser is open. This cancels the
-   request and revokes access. To change the selection, go back to the
+7. While the chooser is open, press **⇧⌘Y** in AuthPass to switch to **Chrome
+   autofill** and try **Disconnect Chrome**. This cancels the request and
+   revokes access. To change the selection, go back to the
    pairing page in Chrome, reload it and start again from AuthPass.
 
 The [manifest key](../../../browser_extensions/autofill/chrome/manifest.json)
@@ -174,15 +186,20 @@ registration by itself does not revoke a pairing.
 ### Platform scope
 
 The Manifest V3 package uses Chrome's [native messaging API](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
-Both platforms default to the sample origin. The extension's **Add site**
-control requests optional access for one HTTPS hostname at a time. Chrome's
-grant covers all ports. The client limits the extra field button to port
-443 on that exact hostname. Reload the page after granting access. Removing
-access cancels any in-flight field request. The toolbar action
+The Store package has no site access when installed. Only the kit's unpacked
+extension may use the local sample site. After pairing, the extension asks
+once whether to show its button in login fields on all websites. The same
+choice is a switch in the options. **Add site** requests optional access
+for one HTTPS hostname instead. Chrome's grant covers all ports. The client
+limits the extra field button to port 443, and a single grant to that exact
+hostname. Reload the page after granting access. Turning off all websites
+keeps single sites. Removing the last grant for a page cancels its in-flight
+field request. The toolbar action
 uses [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)
-and `scripting` to check the current document. AuthPass rejects these
-requests unless the user opts in after pairing and unlocking. Quitting or
-disconnecting clears the opt-in. The automated test exercises this branch
+and `scripting` to check the current document. AuthPass allows
+these requests by default once paired and unlocked. The user can turn off
+**Allow other HTTPS sites**. The choice survives a restart. Disconnecting
+restores the default. The automated test exercises this branch
 on the local site at port 8444. Linux has no native host yet.
 The Store item is an unpublished draft.
 
@@ -323,14 +340,38 @@ returning a login. The [human matcher](../../../autofill_shared/lib/human_autofi
 checks the URL and additional KP2A URLs. The chooser skips deleted entries,
 search-disabled groups, protected previews and field references.
 
+The chooser is AuthPass's own [password list](../../lib/ui/screens/password_list.dart),
+limited to the logins of the paired databases that can be filled. It opens
+over whatever AuthPass has open and gives that back afterwards. Logins saved
+for the site come first. Without any, all are listed. Searching works as it
+does everywhere in AuthPass, and the request never fills in a search.
+A login saved for another registrable domain, or for none, needs its own
+confirmation showing both addresses. That approval covers one request.
+**Remember this website for this login** saves the origin after the fill, as
+the main URL if there is none and otherwise as the next free `KP2A_URL` alias.
+
+**New login** saves an entry for the requesting origin before filling it.
+Both saves refuse a database with unsaved edits, an open editor or no write
+access, and never merge. While AuthPass saves, status requests are answered
+and fills wait. A failed save removes the change again. **New login** then
+stays open for another try. The next request shows that a website could not
+be remembered.
+If Chrome disconnects or the request times out during a save, the login can
+still end up saved without being filled. The smoke build pins its databases,
+so it tests search but not saving.
+
 ## Mac presence (P24)
 
 The [interactive Runner](Presence.swift) uses a fresh LocalAuthentication
 context for pairing, for reducing how often it asks, and when a fill requires
 a check. It uses Touch ID alone or Apple's
 [biometrics or companion policy](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthenticationwithbiometricsorcompanion)
-when the paired companion type is Apple Watch. It never requests the Mac
-login password. A failed or cancelled prompt denies the operation.
+when the paired companion type is Apple Watch. Only a Mac with neither uses
+[device owner authentication](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication),
+which asks for the login password. Where Touch ID or a Watch is set up, the
+password is never offered, even after a lockout. Any program that knows the
+login password can pass this check, so it protects less than Touch ID.
+A failed or cancelled prompt denies the operation.
 
 The choice applies to this pairing. You can change it in the connected
 AuthPass window. Tightening takes effect immediately.
@@ -365,6 +406,10 @@ node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
 AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
 flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_windows_test.dart
 ```
+
+Keep `out` off `/tmp`. The folder and peer checks compare real paths and
+reject its symbolic link. The app waits for drawn frames, so leave the Mac
+alone while a test runs.
 
 The upgrade check requires commit `0366ccb7911916de34a95de2104a08ae0752475f`
 in local Git history for the 0.4.0 client. The test pairs that client and
@@ -520,7 +565,7 @@ Only one demo Runner can own the listener at a time.
   across the choice. It checks them again after DOM updates and immediately
   before writing. Unrelated updates can continue. Detaching a bound element,
   editing a bound input, changing the destination, hiding the page,
-  navigation, a disconnect or a 90-second timeout cancels the request.
+  navigation, a disconnect or a five-minute timeout cancels the request.
 - Prefer explicit username and email autocomplete tokens. Following
   [S11](../s11/README.md), infer a username only alongside a password in
   the same form. The only usable text, email or telephone field must be
@@ -532,7 +577,7 @@ Only one demo Runner can own the listener at a time.
 - Only the requested fields of one chosen entry cross the socket. The demo
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
-  account list, clipboard, saving, submission or multi-page approval.
+  account list, clipboard, submission or multi-page approval.
 - This is a local Developer ID build with synthetic accounts. Between
   checks, a process controlling the paired profile and desktop could
   request fills and choose an account. The protocol is a

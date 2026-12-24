@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
@@ -172,23 +170,8 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await untouched();
     return;
   }
-  // Capture only known, empty preview states in the disposable browser.
-  const shots = process.env.AUTHPASS_STORE_SHOTS;
-  async function capture(name) {
-    const { data } = await page('Page.captureScreenshot', { format: 'png' });
-    await writeFile(join(shots, name + '.png'), Buffer.from(data, 'base64'), { flag: 'wx' });
-  }
-  if (shots) {
-    await page('Emulation.setDeviceMetricsOverride', {
-      width: 1280, height: 800, deviceScaleFactor: 1, mobile: false,
-    });
-    await until('setup artwork', () => site('typeof state !== "undefined" && state.dataset.state === "setup" && ' +
-      '!code.textContent && [...document.images].every(img => img.naturalWidth)'));
-    await capture('connect');
-  }
   await checkPairing(site, page, worker, driver, screen, until);
   assert(await site('state.dataset.state === "connected" && !code.textContent && !link.hidden'));
-  if (shots) await capture('connected');
   await checkBridge(worker, driver, screen, until);
 
   async function visit(path, edit = '') {
@@ -277,18 +260,20 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await click('document.querySelector("input")');
   assert(await site('!' + icon));
   const toolbar = 'chrome.tabs.query({active:true}).then(([tab]) => start(tab))';
-  await worker(toolbar);
-  await empty();
-  assert.equal(screen(), 'idle');
-  driver.write('enable-fixture\n');
-  await until('site opt-in', () => screen() === 'enable-fixture');
+  // Pairing allows other sites by default.
   await worker(toolbar);
   await prompt();
   driver.write('cancel\n');
   await empty();
   driver.write('disable-fixture\n');
   await until('site opt-out', () => screen() === 'disable-fixture');
-  console.log('Verified opt-in, toolbar injection and cancellation on a second sample origin');
+  // AuthPass declines the next request without showing the chooser.
+  assert(await worker('chrome.tabs.query({active:true}).then(([tab]) => { start(tab); return Boolean(pending); })'),
+    'The request never started');
+  await until('declined request', () => worker('!pending'));
+  await untouched();
+  assert.equal(screen(), 'disable-fixture');
+  console.log('Verified the default, toolbar injection, cancellation and opt-out on a second sample origin');
 
   const firstInput = 'document.querySelector("input")';
   await visit('/username', `
@@ -327,10 +312,6 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   assert(await site('form.elements.length === 3 && form.elements[1].type === "password"'),
     'Field button changed the host form control order');
   await until('AuthPass field logo', () => site(icon + '.querySelector("img").naturalWidth === 32'));
-  if (shots) {
-    await untouched();
-    await capture('fill');
-  }
   await press('Escape', 27);
   assert(await site('!' + icon), 'Escape did not dismiss the button');
   await click('document.querySelector("input")');
@@ -500,6 +481,22 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
       inputs === ${path === '/' ? 2 : 1} && changes === inputs`), 'Missing field or event');
     console.log('Filled ' + path + ' without submission');
   }
+
+  // A login saved for another site is found only by searching for it, and
+  // needs its own confirmation before anything reaches the page.
+  for (const step of ['cancel', 'once']) {
+    await begin('/');
+    await prompt();
+    driver.write('query elsewhere\nelsewhere@example.com\nwait-for-confirmation\n');
+    await until('different site confirmation', () => screen() === 'confirm');
+    await untouched();
+    assert(await worker('Boolean(pending?.host && !pending.answered)'), 'Premature release');
+    driver.write(step + '\n');
+    await (step === 'cancel' ? empty() : finished());
+  }
+  assert(await site('inputs === 2 && form.elements[0].value === "elsewhere@example.com"' +
+    ' && form.elements[1].value === "demo-elsewhere"'), 'Searched login did not fill');
+  console.log('Searched for a login of another site and filled it only after confirmation');
 
   await begin('/');
   await prompt();

@@ -31,7 +31,7 @@ Future<void> initialize() async {
     // The disposable runner refuses to start with an existing registration.
     // Test the same registration and removal operations as Preferences.
     for (final remove in [0, 0, 1, 1, 0]) {
-      if (registerHost(remove) != 1) {
+      if (registerHost(remove) != 1 || hostStatus() != (remove == 1 ? 3 : 1)) {
         exit(66);
       }
     }

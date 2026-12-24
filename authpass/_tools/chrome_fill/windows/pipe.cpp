@@ -149,13 +149,37 @@ int updateHost(HKEY key, const std::wstring& file, int operation) {
   if (RegSetValueExW(key, nullptr, 0, REG_SZ, data, size) != ERROR_SUCCESS) return 0;
   return RegSetValueExW(key, owner, 0, REG_SZ, data, size) == ERROR_SUCCESS ? 1 : 0;
 }
+constexpr auto kHostKey = LR"(Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo)";
 }  // namespace
+
+// Read only. 1 is this copy, 2 a stale copy that registerHost can repair,
+// 3 no registration. 0 covers errors and an intact second installation.
+API int hostStatus() {
+  const auto file = sibling(L"app.authpass.demo.json");
+  if (file.empty()) return 0;
+  HKEY key{};
+  const auto status = RegOpenKeyExW(HKEY_CURRENT_USER, kHostKey, 0, KEY_QUERY_VALUE, &key);
+  if (status == ERROR_FILE_NOT_FOUND) return 3;
+  if (status != ERROR_SUCCESS) return 0;
+  std::wstring previous;
+  int result = 0;
+  if (readPath(key, nullptr, previous)) {
+    if (previous.empty()) {
+      result = 3;
+    } else if (previous == file) {
+      result = 1;
+    } else if (stale(key, previous)) {
+      result = 2;
+    }
+  }
+  RegCloseKey(key);
+  return result;
+}
 
 // 0 registers, 1 removes only this copy, 2 confirms a stale registration.
 API int registerHost(int operation) {
   if (operation < 0 || operation > 2) return 0;
   const bool remove = operation == 1;
-  constexpr auto path = LR"(Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo)";
   const auto file = sibling(L"app.authpass.demo.json");
   if (file.empty() || (!remove &&
       (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES ||
@@ -166,10 +190,10 @@ API int registerHost(int operation) {
   DWORD disposition{};
   constexpr REGSAM access = KEY_QUERY_VALUE | KEY_SET_VALUE;
   if (remove) {
-    auto status = RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, access, &key);
+    auto status = RegOpenKeyExW(HKEY_CURRENT_USER, kHostKey, 0, access, &key);
     if (status == ERROR_FILE_NOT_FOUND) return 1;
     if (status != ERROR_SUCCESS) return 0;
-  } else if (RegCreateKeyExW(HKEY_CURRENT_USER, path, 0, nullptr, 0, access,
+  } else if (RegCreateKeyExW(HKEY_CURRENT_USER, kHostKey, 0, nullptr, 0, access,
                              nullptr, &key, &disposition) != ERROR_SUCCESS) {
     return 0;
   }
@@ -322,7 +346,7 @@ int wmain(int argc, wchar_t** argv) {
   if (!GetNamedPipeServerProcessId(pipe, &server) ||
       !matches(server, sibling(L"authpass.exe")) || !browserPipes(input, output) ||
       !empty(input) || !writeAll(pipe, frame, request)) return 1;
-  DWORD reply = readFrame(pipe, frame, 95000, input);
+  DWORD reply = readFrame(pipe, frame, 305000, input);
   return reply && empty(input) && browserPipes(input, output) &&
       writeAll(output, frame, reply) ? 0 : 1;
 }
