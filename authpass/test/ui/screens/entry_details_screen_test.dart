@@ -10,6 +10,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:clock/clock.dart';
@@ -162,6 +163,57 @@ void main() {
 
     expect(find.text('b.txt'), findsOneWidget);
     expect(find.text('a.txt'), findsOneWidget);
+  });
+
+  testWidgets('an empty TOTP field does not show an error', (tester) async {
+    await initializeDateFormatting('en');
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final file = TestUtil().createFile();
+    final entry = KdbxEntry.create(file, file.body.rootGroup)
+      ..setString(KdbxKey('otp'), ProtectedValue.fromString(''))
+      ..setString(KdbxKey('TOTP Seed'), ProtectedValue.fromString('MZXW6'));
+    file.body.rootGroup.addEntry(entry);
+    final kdbxBloc = _RecordingKdbxBloc();
+    final openedFile = KdbxOpenedFile(
+      fileSource: FileSourceUrl(
+        Uri.parse('https://authpass.app/'),
+        uuid: AppDataBloc.createUuid(),
+      ),
+      openedFile: OpenedFile(
+        (b) => b
+          ..lastOpenedAt = clock.now().toUtc()
+          ..uuid = AppDataBloc.createUuid()
+          ..sourceType = OpenedFilesSourceType.Url
+          ..sourcePath = 'foo'
+          ..name = 'bar',
+      ),
+      kdbxFile: file,
+      kdbxFileContent: FileContent(Uint8List(0)),
+    );
+    when(kdbxBloc.fileForKdbxFile(any)).thenReturn(openedFile);
+    when(kdbxBloc.openedFilesKdbx).thenReturn([file]);
+
+    await tester.pumpWidget(
+      app(
+        entry: entry,
+        kdbxBloc: kdbxBloc,
+        openedFile: openedFile,
+        env: await TestUtil.createEnv(),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final loc = AppLocalizationsEn();
+    expect(find.byType(OtpFieldEntryEditor), findsOneWidget);
+    expect(
+      find.text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody)),
+      findsNothing,
+    );
+    // Stops the timer of the code.
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('leaving the entry details hands the entry to the bloc', (

@@ -8,7 +8,7 @@ environment:
 
 dependencies:
   cryptography: ^2.7.0
-  kdbx: ^2.9.0
+  kdbx: ^2.10.0
   pointycastle: ^4.0.0
 
 dev_dependencies:

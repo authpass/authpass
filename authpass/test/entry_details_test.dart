@@ -409,6 +409,29 @@ void main() {
       expect(entry.getString(renamed), isNull);
     });
 
+    test('a merge changing how an empty value is stored is no conflict', () {
+      for (final (before, after) in [
+        (ProtectedValue.fromString(''), PlainValue('')),
+        (PlainValue(''), ProtectedValue.fromString('')),
+      ]) {
+        entry.setString(password, before);
+        final draft = EntryFieldDraft(entry);
+        draft.setString(password, ProtectedValue.fromString('new'));
+        entry.setString(password, after);
+        expect(draft.commit(), isTrue);
+        expect(entry.getString(password)?.getText(), 'new');
+      }
+    });
+
+    test('a value which was empty before still blocks a stale edit', () {
+      entry.setString(password, ProtectedValue.fromString(''));
+      final draft = EntryFieldDraft(entry);
+      draft.setString(password, ProtectedValue.fromString('mine'));
+      entry.setString(password, ProtectedValue.fromString('theirs'));
+      expect(draft.commit(), isFalse);
+      expect(entry.getString(password)?.getText(), 'theirs');
+    });
+
     test('a newer protected token blocks a stale repair', () {
       final key = KdbxKey('otp');
       entry.setString(
