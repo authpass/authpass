@@ -137,6 +137,36 @@ void continueAsKdbx4(KdbxFile file) {
   );
 }
 
+/// What a KDBX 4 header says about how to encrypt the file. Everything else in
+/// there is created again by each save.
+@NonNls
+const _encryptionSettings = {
+  'CipherID',
+  'CompressionFlags',
+  'KdfParameters',
+  'PublicCustomData',
+};
+
+/// Merges [stored] into the open [file], like [KdbxFile.merge].
+///
+/// If another device upgraded the stored file, the next save of [file] writes
+/// KDBX 4 as well, with the encryption settings chosen there. [file] must not
+/// be in the middle of a save.
+MergeContext mergeStoredFile(KdbxFile file, KdbxFile stored) {
+  // Leaves the file unchanged if it fails.
+  final result = file.merge(stored);
+  if (file.header.version < KdbxVersion.V4 &&
+      stored.header.version >= KdbxVersion.V4) {
+    continueAsKdbx4(file);
+    file.header.fields.addEntries(
+      stored.header.fields.entries.where(
+        (field) => _encryptionSettings.contains(field.key.name),
+      ),
+    );
+  }
+  return result;
+}
+
 /// Digests of everything a database file contains, to compare two files which
 /// use a different version of the format.
 ///
