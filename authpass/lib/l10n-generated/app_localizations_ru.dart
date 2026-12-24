@@ -1562,6 +1562,17 @@ class AppLocalizationsRu extends AppLocalizations {
       'That name is reserved for one-time passwords. Choose another name.';
 
   @override
+  String get entryFieldNameReservedPasskey =>
+      'That name is reserved for passkeys. Choose another name.';
+
+  @override
+  String get entryPasskeyLabel => 'Passkey';
+
+  @override
+  String get entryPasskeyUnreadable =>
+      'This passkey is incomplete, damaged or not supported.';
+
+  @override
   String get promptDialogPasteActionTooltip => 'Вставить из буфера обмена';
 
   @override

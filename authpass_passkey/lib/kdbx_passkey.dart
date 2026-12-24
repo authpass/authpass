@@ -35,6 +35,10 @@ abstract final class KdbxPasskey {
     legacyUsername,
   ]);
 
+  /// Whether [key] is reserved for passkeys. Includes the older names and
+  /// [origin].
+  static bool isField(KdbxKey key) => key == origin || _fields.contains(key);
+
   /// Whether the entry has any passkey field, readable or not.
   static bool isPresent(KdbxEntry entry) =>
       _fields.any((field) => entry.getString(field) != null);

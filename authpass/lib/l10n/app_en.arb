@@ -1910,6 +1910,18 @@
   "@entryFieldNameReserved": {
     "description": "Shown when a regular entry field is renamed to a name used for TOTP data."
   },
+  "entryFieldNameReservedPasskey": "That name is reserved for passkeys. Choose another name.",
+  "@entryFieldNameReservedPasskey": {
+    "description": "Shown when a custom entry field is added with, or renamed to, a name used for passkey data."
+  },
+  "entryPasskeyLabel": "Passkey",
+  "@entryPasskeyLabel": {
+    "description": "Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry."
+  },
+  "entryPasskeyUnreadable": "This passkey is incomplete, damaged or not supported.",
+  "@entryPasskeyUnreadable": {
+    "description": "Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey."
+  },
   "promptDialogPasteActionTooltip": "Paste from Clipboard",
   "@promptDialogPasteActionTooltip": {
     "description": ""

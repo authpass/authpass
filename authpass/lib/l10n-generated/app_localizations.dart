@@ -2780,6 +2780,24 @@ abstract class AppLocalizations {
   /// **'That name is reserved for one-time passwords. Choose another name.'**
   String get entryFieldNameReserved;
 
+  /// Shown when a custom entry field is added with, or renamed to, a name used for passkey data.
+  ///
+  /// In en, this message translates to:
+  /// **'That name is reserved for passkeys. Choose another name.'**
+  String get entryFieldNameReservedPasskey;
+
+  /// Label of a read-only row in the entry details. The row shows the website and account name of the passkey stored in this entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get entryPasskeyLabel;
+
+  /// Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey is incomplete, damaged or not supported.'**
+  String get entryPasskeyUnreadable;
+
   ///
   ///
   /// In en, this message translates to:

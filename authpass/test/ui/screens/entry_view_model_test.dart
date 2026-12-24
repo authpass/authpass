@@ -9,6 +9,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,7 @@ import 'package:logging_appenders/logging_appenders.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
+import '../../util/passkey_fixture.dart';
 import '../../util/test_util.dart';
 import '../../util/test_util.mocks.dart';
 
@@ -100,6 +102,33 @@ void main() {
       );
       expect(find.text('private'), findsNothing);
       expect(find.text('*' * 10), findsOneWidget);
+    });
+
+    test('an entry without passkey fields has no passkey', () {
+      entry.setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('a'));
+      expect(EntryViewModel(entry, kdbxBloc).passkey, isNull);
+    });
+
+    test('a passkey is reduced to its site and account name', () {
+      KdbxPasskey.write(entry, generatePasskey());
+      final passkey = EntryViewModel(entry, kdbxBloc).passkey!;
+      expect(passkey.site, 'example.com');
+      expect(passkey.username, 'jane');
+    });
+
+    test('an incomplete or damaged passkey has no site', () {
+      KdbxPasskey.write(entry, generatePasskey());
+      for (final value in [
+        null,
+        PlainValue('damaged'),
+        ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
+      ]) {
+        entry.removeString(KdbxPasskey.privateKey);
+        entry.setString(KdbxPasskey.privateKey, value);
+        final passkey = EntryViewModel(entry, kdbxBloc).passkey!;
+        expect(passkey.site, isNull);
+        expect(passkey.username, isEmpty);
+      }
     });
 
     test('url transforms', () {

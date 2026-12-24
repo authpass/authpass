@@ -120,6 +120,9 @@ logs, errors or analytics.
 
 **In the app.** Entry details show that an entry has a passkey, with its site
 and account name. The private key is hidden from the normal custom field list.
+This is built, as one read-only row. No passkey field appears in the list, and
+no custom field can be given one of their names. A passkey that cannot be read
+gets a message instead of its site and account name.
 
 ## Android
 
@@ -259,7 +262,7 @@ test app on the branch `claude/passkey-android-probe`)
 - Known gap: if storage takes longer than 60 seconds, the passkey is reported as
   not saved. A write that still finishes later could overwrite a retry.
 - Not tested: a real phone, a real cloud file, a native app, other browsers and a
-  minified release build. Entry details do not show passkeys yet.
+  minified release build.
 
 **Limits to explain to users**
 
