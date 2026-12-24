@@ -725,6 +725,13 @@ class _EntryDetailsState extends State<EntryDetails> {
     });
   }
 
+  /// Drops every passkey field from the draft. Like a deleted field, the
+  /// passkey stays in the entry until the form is saved.
+  void _removePasskey() {
+    final keys = widget.fields.keys.where(KdbxPasskey.isField).toList();
+    setState(() => keys.forEach(widget.fields.removeString));
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -848,8 +855,10 @@ class _EntryDetailsState extends State<EntryDetails> {
                     ),
                   )
                   .expand((el) => [el, const SizedBox(height: 8)]),
-              if (vm.passkey case final passkey?) ...[
-                EntryPasskeyRow(passkey: passkey),
+              // Its fields are gone from the draft once it was removed here.
+              if (vm.passkey case final passkey?
+                  when widget.fields.keys.any(KdbxPasskey.isField)) ...[
+                EntryPasskeyRow(passkey: passkey, onRemove: _removePasskey),
                 const SizedBox(height: 8),
               ],
               AddFieldButton(

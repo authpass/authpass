@@ -2051,6 +2051,71 @@ void main() {
       });
     }
 
+    Future<void> removePasskey(WidgetTester tester, String answer) async {
+      await tester.tap(
+        find.byTooltip(AppLocalizationsEn().entryPasskeyRemoveAction),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(AppLocalizationsEn().entryPasskeyRemoveTitle),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(TextButton, answer));
+      await tester.pumpAndSettle();
+    }
+
+    final passkeyRow = find.byType(EntryPasskeyRow);
+
+    testWidgets('a declined confirmation keeps the passkey', (tester) async {
+      final entry = await pumpEntry(tester, extra: passkeyFields());
+      await removePasskey(tester, 'Cancel');
+      expect(passkeyRow, findsOneWidget);
+      expect(KdbxPasskey.read(entry), isNotNull);
+      // Nothing changed, so leaving does not ask to discard.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryDetailsScreen), findsNothing);
+    });
+
+    testWidgets('a removed passkey is kept until Save', (tester) async {
+      final entry = await pumpEntry(tester, extra: passkeyFields());
+      final remove = AppLocalizationsEn().entryPasskeyRemoveConfirm;
+      await removePasskey(tester, remove);
+      expect(passkeyRow, findsNothing);
+      expect(KdbxPasskey.read(entry), isNotNull);
+
+      await discardAndReopen(tester);
+      expect(passkeyRow, findsOneWidget);
+
+      await removePasskey(tester, remove);
+      await save(tester);
+      expect(passkeyRow, findsNothing);
+      expect(
+        entry.stringEntries.map((e) => e.key).where(KdbxPasskey.isField),
+        isEmpty,
+      );
+      expect(textOf(entry, 'Password'), 'original');
+    });
+
+    testWidgets('an undecodable passkey can be removed', (tester) async {
+      final entry = await pumpEntry(
+        tester,
+        extra: {
+          ...passkeyFields(),
+          KdbxPasskey.privateKey: ProtectedValue.fromBinary(
+            Uint8List.fromList([0xff]),
+          ),
+        },
+      );
+      await removePasskey(
+        tester,
+        AppLocalizationsEn().entryPasskeyRemoveConfirm,
+      );
+      await save(tester);
+      expect(passkeyRow, findsNothing);
+      expect(KdbxPasskey.isPresent(entry), isFalse);
+    });
+
     testWidgets('no field can take a passkey name and disappear', (
       tester,
     ) async {

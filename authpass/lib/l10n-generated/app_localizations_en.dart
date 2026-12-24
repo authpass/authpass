@@ -1563,6 +1563,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryPasskeyLabel => 'Passkey';
 
   @override
+  String get entryPasskeyRemoveAction => 'Remove passkey';
+
+  @override
+  String get entryPasskeyRemoveTitle => 'Remove this passkey?';
+
+  @override
+  String get entryPasskeyRemoveBody =>
+      'You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.';
+
+  @override
+  String get entryPasskeyRemoveConfirm => 'Remove';
+
+  @override
   String get entryPasskeyUnreadable =>
       'This passkey is incomplete, damaged or not supported.';
 

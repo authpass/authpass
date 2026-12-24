@@ -1,5 +1,6 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
@@ -37,34 +38,70 @@ class EntryPasskey {
 
 /// Read-only row for the passkey of an entry.
 class EntryPasskeyRow extends StatelessWidget {
-  const EntryPasskeyRow({super.key, required this.passkey});
+  const EntryPasskeyRow({
+    super.key,
+    required this.passkey,
+    required this.onRemove,
+  });
 
   final EntryPasskey passkey;
+
+  /// Called after the user confirmed.
+  final VoidCallback onRemove;
+
+  Future<void> _confirmRemove(BuildContext context) async {
+    final loc = AppLocalizations.of(context);
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.entryPasskeyRemoveTitle,
+        content: loc.entryPasskeyRemoveBody,
+        positiveButtonText: loc.entryPasskeyRemoveConfirm,
+      ),
+    );
+    if (confirmed && context.mounted) {
+      onRemove();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final site = passkey.site;
     return Padding(
-      // Leaves the space the other fields use for their menu.
-      padding: const EdgeInsets.only(left: 16, right: 64),
-      child: MergeSemantics(
-        child: InputDecorator(
-          decoration: InputDecoration(
-            filled: true,
-            prefixIcon: const Icon(Icons.key),
-            labelText: loc.entryPasskeyLabel,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: MergeSemantics(
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  filled: true,
+                  prefixIcon: const Icon(Icons.key),
+                  labelText: loc.entryPasskeyLabel,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(site ?? loc.entryPasskeyUnreadable),
+                    if (passkey.username.isNotEmpty) ...[
+                      Text(passkey.username),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(site ?? loc.entryPasskeyUnreadable),
-              if (passkey.username.isNotEmpty) ...[
-                Text(passkey.username),
-              ],
-            ],
+          // As wide as the menu of the other fields.
+          SizedBox.square(
+            dimension: 48,
+            child: IconButton(
+              icon: const Icon(Icons.delete),
+              tooltip: loc.entryPasskeyRemoveAction,
+              onPressed: () => _confirmRemove(context),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

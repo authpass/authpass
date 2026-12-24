@@ -2792,6 +2792,30 @@ abstract class AppLocalizations {
   /// **'Passkey'**
   String get entryPasskeyLabel;
 
+  /// Tooltip of the button beside the passkey in the entry details. It asks for confirmation before removing the passkey from the entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove passkey'**
+  String get entryPasskeyRemoveAction;
+
+  /// Title of the confirmation dialog for removing a passkey from an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this passkey?'**
+  String get entryPasskeyRemoveTitle;
+
+  /// Text of the confirmation dialog for removing a passkey from an entry. Until the user saves the entry, they can still discard the change.
+  ///
+  /// In en, this message translates to:
+  /// **'You won’t be able to sign in with it any more. Make sure you have another way to sign in. The passkey is removed when you save the entry.'**
+  String get entryPasskeyRemoveBody;
+
+  /// Button that confirms removing a passkey from an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get entryPasskeyRemoveConfirm;
+
   /// Shown in the passkey row of the entry details, in place of the website and account name, if AuthPass can’t read the stored passkey.
   ///
   /// In en, this message translates to:
