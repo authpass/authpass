@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -6,6 +7,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/main.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -20,10 +22,13 @@ import 'package:provider/provider.dart';
 final _logger = Logger('main_app_scaffold');
 
 class MainAppScaffold extends StatelessWidget {
-  static MaterialPageRoute<void> route() => MaterialPageRoute(
-    settings: const RouteSettings(name: '/main'),
-    builder: (context) => MainAppScaffold(),
-  );
+  /// Where every way of unlocking a vault leads.
+  static MaterialPageRoute<void> route() => AndroidPopupSession.isPasskey
+      ? PasskeyUnlockScreen.route()
+      : MaterialPageRoute(
+          settings: const RouteSettings(name: '/main'),
+          builder: (context) => MainAppScaffold(),
+        );
 
   @override
   Widget build(BuildContext context) {

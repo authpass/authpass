@@ -21,6 +21,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
   int _revision = 0;
   bool? _enabled;
   bool? _previews;
+  bool? _passkeys;
   bool _checking = true;
   List<BrowserAutofillStatus> _browsers = [];
 
@@ -46,6 +47,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       // Keep the retry visible even if device policy blocks the query.
     }
     final previews = await AndroidPopupSession.previews();
+    final passkeys = await AndroidPopupSession.passkeyStatus();
     List<BrowserAutofillStatus> browsers;
     try {
       browsers = await _service.getBrowserAutofillStatus();
@@ -59,6 +61,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       _checking = false;
       _enabled = enabled;
       _previews = previews;
+      _passkeys = passkeys;
       _browsers = browsers;
     });
   }
@@ -142,6 +145,21 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
               if (!await _service.openBrowserAutofillSettings(
                 browser.packageName,
               )) {
+                _settingsFailed();
+              }
+            },
+          ),
+        ],
+        if (_passkeys case final enabled?) ...[
+          ListTile(
+            leading: const Icon(Icons.key),
+            title: Text(loc.passkeys),
+            subtitle: Text(
+              enabled ? loc.androidPasskeysOn : loc.androidPasskeysOff,
+            ),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () async {
+              if (!await AndroidPopupSession.openPasskeySettings()) {
                 _settingsFailed();
               }
             },

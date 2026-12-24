@@ -10,7 +10,7 @@ pins=${4:?sample pins}
 stage="$out/runner"
 mkdir "$stage"
 mkdir "$stage/authpass"
-for dependency in deps authpass_totp autofill_shared; do
+for dependency in deps authpass_passkey authpass_totp autofill_shared; do
   ln -s "$PWD/../$dependency" "$stage/$dependency"
 done
 git ls-files -z -- macos ios/AuthPassAutofill ios/Runner/AutofillIdentityChannel.swift assets lib hook src pubspec.yaml pubspec.lock l10n.yaml \
