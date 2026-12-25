@@ -1448,6 +1448,11 @@ class _PasswordListContentState extends State<PasswordListContent>
         appBar: _filteredEntries == null
             ? _buildDefaultAppBar(context)
             : _buildFilterAppBar(context),
+        // Flutter does not tell Android about a drawer, so Back would close the
+        // app. After dragging it shut, Android can still take it for open. The
+        // next Back then goes to Flutter, which closes the app itself.
+        onDrawerChanged: (open) =>
+            NavigationNotification(canHandlePop: open).dispatch(context),
         drawer: picking
             ? null
             : Drawer(

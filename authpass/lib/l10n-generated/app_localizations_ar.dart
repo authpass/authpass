@@ -82,7 +82,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get chromeAfterStart =>
-      'AuthPass asks you to unlock Chrome access after each start.';
+      'Chrome asks the running AuthPass, so AuthPass and the database have to be open. You unlock Chrome access after each start.';
 
   @override
   String get chromeGetExtension => 'Get the extension';
@@ -99,6 +99,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chromeOpenFirst => 'Open a database in AuthPass first.';
 
   @override
+  String get chromeTurnOnFirst =>
+      'Turn AutoFill on for a database in the list first.';
+
+  @override
   String get chromePair => 'Pair Chrome';
 
   @override
@@ -113,8 +117,86 @@ class AppLocalizationsAr extends AppLocalizations {
       'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.';
 
   @override
-  String get chromeChangeScope =>
-      'To change access, disconnect and pair again.';
+  String get chromeDisconnectInfo =>
+      'After disconnecting, Chrome can’t use any database until you pair it again.';
+
+  @override
+  String get autofillPageTitle => 'AutoFill';
+
+  @override
+  String get autofillPageMac => 'Fill logins in Safari and other apps.';
+
+  @override
+  String get autofillPageMacChrome =>
+      'Fill logins in Safari, other apps and Chrome.';
+
+  @override
+  String get autofillPageChrome => 'Fill logins in Chrome.';
+
+  @override
+  String get autofillDatabases => 'Databases';
+
+  @override
+  String get autofillDatabasesInfo =>
+      'When you turn a database off here, AutoFill doesn’t offer its entries anywhere.';
+
+  @override
+  String autofillPlaceStatus(String place, String status) {
+    return '$place · $status';
+  }
+
+  @override
+  String get autofillPlaceSafari => 'Safari and other apps';
+
+  @override
+  String get autofillSystemOff => 'Turned off, see below';
+
+  @override
+  String get autofillNeedsKdbx4 =>
+      'Needs KDBX 4. Upgrade it in the settings of the database.';
+
+  @override
+  String get autofillReady => 'Ready';
+
+  @override
+  String get autofillClosed => 'Not open in AuthPass';
+
+  @override
+  String get autofillDatabaseOff => 'AutoFill is turned off for this database';
+
+  @override
+  String get chromeDatabaseNameless =>
+      'Not open in AuthPass. You’ll see its name once it’s open.';
+
+  @override
+  String get chromeDatabaseUnsaved => 'Save your changes in AuthPass first';
+
+  @override
+  String get chromeDatabaseNotAllowed => 'Not allowed';
+
+  @override
+  String get chromeRemoveDatabase => 'Remove';
+
+  @override
+  String chromeRemoveDatabaseNamed(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get chromeAddDatabase => 'Add…';
+
+  @override
+  String chromeAddDatabaseNamed(String name) {
+    return 'Add $name';
+  }
+
+  @override
+  String get chromeRemoveLastTitle => 'Disconnect Chrome?';
+
+  @override
+  String chromeRemoveLastDetails(String name) {
+    return 'Chrome may use only “$name”. If you remove it, AuthPass disconnects Chrome. To use Chrome again, you have to pair it again.';
+  }
 
   @override
   String get chromeWaitingForStorage =>
@@ -290,13 +372,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chromeDatabase => 'Database';
 
   @override
-  String chromeAllowed(String names) {
-    return 'Allowed databases · $names';
+  String chromeUsing(int ready, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'Chrome can use $ready of $total databases.',
+      one: 'Chrome can use its database.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String chromePairedNames(String names) {
-    return 'Paired with Chrome · $names';
+  String chromeUnlockSome(int ready, int total) {
+    return '$ready of $total databases can be unlocked.';
   }
 
   @override
@@ -305,8 +393,17 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get chromeOpenPaired =>
-      'Open the database you paired from your last opened files. If it’s already open, save your changes.';
+  String chromeOpenPaired(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other:
+          'Chrome can’t use any of its databases right now. The list of databases shows why.',
+      one:
+          'Chrome can’t use its database right now. The list of databases shows why.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chromeOpenPairedFor(String origin) {
@@ -369,6 +466,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String chromeAddReason(String name) {
+    return 'let Chrome also use $name';
+  }
+
+  @override
   String chromeClosed(String id) {
     return 'Closed database · $id';
   }
@@ -394,13 +496,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get chromeRepairDetailsMac =>
       'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?';
-
-  @override
-  String get chromeAutofill => 'Chrome autofill';
-
-  @override
-  String get chromeManage =>
-      'Connect Chrome and choose which open databases it can use.';
 
   @override
   String get chromeUnavailable =>
@@ -605,14 +700,18 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get macAutofillTitle => 'AutoFill in Safari and other apps';
-
-  @override
-  String get macAutofillOff => 'Off. Click to turn it on. Needs Touch ID.';
+  String get macAutofillOff =>
+      'Off. Needs Touch ID, and databases in the format KDBX 4.';
 
   @override
   String get macAutofillOn =>
-      'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.';
+      'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open database until you close the database. Needs KDBX 4.';
+
+  @override
+  String get macAutofillTurnOn => 'Turn on';
+
+  @override
+  String get macAutofillSystemSettings => 'System Settings';
 
   @override
   String get macAutofillReuseTitle => 'Ask for Touch ID again after';
@@ -1404,6 +1503,214 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get interruptedSaveTitle => 'Restore the last save?';
+
+  @override
+  String interruptedSaveBody(String fileName, String date) {
+    return '$fileName is damaged, probably because saving it was interrupted. AuthPass kept the version it was saving on $date, and your password opens it.\n\nRestoring replaces the damaged file.';
+  }
+
+  @override
+  String get interruptedSaveRestore => 'Restore';
+
+  @override
+  String unfinishedSaveBody(String fileName, String date) {
+    return 'AuthPass was interrupted while it was saving $fileName on $date. Your last changes are not in the file, but AuthPass kept them.\n\nIf you do not restore them now, they are lost the next time you save.';
+  }
+
+  @override
+  String interruptedSaveOpenApp(String fileName) {
+    return '$fileName is damaged, probably because saving it was interrupted. AuthPass kept a version which can be restored. Open the AuthPass app to do that.';
+  }
+
+  @override
+  String get unfinishedSaveDiscard => 'Don\'t restore';
+
+  @override
+  String unfinishedSaveChangesBody(String fileName, String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'your last $count changes are',
+      one: 'your last change is',
+    );
+    return 'AuthPass was interrupted while it was saving $fileName on $date. The file is fine, but $_temp0 not in it:';
+  }
+
+  @override
+  String unfinishedSaveMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'and $count more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unfinishedSaveWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'If you do not restore them now, they are lost the next time you save.',
+      one: 'If you do not restore it now, it is lost the next time you save.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unfinishedSaveMoreInfo => 'More info';
+
+  @override
+  String unfinishedSaveSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The file is fine. Only your last $count changes are not in it.',
+      one: 'The file is fine. Only your last change is not in it.',
+      zero: 'The file is fine. Only your last changes are not in it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unfinishedSaveFileDate => 'File saved';
+
+  @override
+  String get unfinishedSaveLastChange => 'Last change in the file';
+
+  @override
+  String get unfinishedSaveKeptDate => 'Kept by AuthPass';
+
+  @override
+  String get unfinishedSavePasswordHint =>
+      'If you already changed a password on the website, you need the new one.';
+
+  @override
+  String get unfinishedSaveRest => 'Everything else in the file stays.';
+
+  @override
+  String get unfinishedSaveHistory =>
+      'The old values stay in the history of the entries.';
+
+  @override
+  String comparisonAddedEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new entries',
+      one: '1 new entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String comparisonChangedEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changed entries',
+      one: '1 changed entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String comparisonDeletedEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count deleted entries',
+      one: '1 deleted entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String comparisonMovedEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count moved entries',
+      one: '1 moved entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String comparisonOtherChanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other changes',
+      one: '1 other change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get comparisonAddedEntry => 'New entry';
+
+  @override
+  String get comparisonDeletedEntry => 'Deleted entry';
+
+  @override
+  String get comparisonAddedGroup => 'New group';
+
+  @override
+  String get comparisonDeletedGroup => 'Deleted group';
+
+  @override
+  String comparisonChanged(String fields) {
+    return 'Changed: $fields';
+  }
+
+  @override
+  String comparisonMovedTo(String group) {
+    return 'Moved to $group';
+  }
+
+  @override
+  String get comparisonDatabase => 'Database settings';
+
+  @override
+  String get comparisonNew => 'New';
+
+  @override
+  String get comparisonOld => 'Old';
+
+  @override
+  String get comparisonAttachment => 'Attachment';
+
+  @override
+  String get comparisonName => 'Name';
+
+  @override
+  String get comparisonNotes => 'Notes';
+
+  @override
+  String get comparisonTags => 'Tags';
+
+  @override
+  String get comparisonIcon => 'Icon';
+
+  @override
+  String get comparisonExpiry => 'Expiry date';
+
+  @override
+  String get comparisonDefaultUserName => 'Default user name';
+
+  @override
+  String get comparisonHistory => 'Older versions';
+
+  @override
+  String get comparisonOther => 'Other details';
+
+  @override
+  String get comparisonHideValue => 'Hide protected field';
+
+  @override
   String get dialogContinue => 'Continue';
 
   @override
@@ -2128,6 +2435,18 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get databaseAutofillNeedsKdbx4 =>
       'AutoFill needs KDBX 4. Upgrade this database below to use it.';
+
+  @override
+  String get databaseAutofillChrome =>
+      'Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+
+  @override
+  String get databaseAutofillAlsoChrome =>
+      'This switch also applies to Chrome.';
+
+  @override
+  String get databaseAutofillOnlyChrome =>
+      'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.';
 
   @override
   String get databaseAutofillSystemHint =>

@@ -256,10 +256,10 @@ abstract class AppLocalizations {
   /// **'Both show the same code. Compare it, then choose the databases Chrome may use.'**
   String get chromePairStepInfo;
 
-  /// Note below the two steps to connect Chrome. After each start of AuthPass
+  /// Note in the Chrome part of the AutoFill page. “After each start” means of AuthPass
   ///
   /// In en, this message translates to:
-  /// **'AuthPass asks you to unlock Chrome access after each start.'**
+  /// **'Chrome asks the running AuthPass, so AuthPass and the database have to be open. You unlock Chrome access after each start.'**
   String get chromeAfterStart;
 
   /// Link that opens the setup page for the AuthPass extension in Chrome
@@ -286,6 +286,12 @@ abstract class AppLocalizations {
   /// **'Open a database in AuthPass first.'**
   String get chromeOpenFirst;
 
+  /// Shown instead of chromeOpenFirst if databases are open, but AutoFill is turned off for all of them. The list is on the same page
+  ///
+  /// In en, this message translates to:
+  /// **'Turn AutoFill on for a database in the list first.'**
+  String get chromeTurnOnFirst;
+
   /// Chrome autofill setup in AuthPass preferences for pair
   ///
   /// In en, this message translates to:
@@ -310,11 +316,143 @@ abstract class AppLocalizations {
   /// **'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.'**
   String get chromeField;
 
-  /// Chrome autofill setup in AuthPass preferences for change scope
+  /// Next to the button “Disconnect Chrome”
   ///
   /// In en, this message translates to:
-  /// **'To change access, disconnect and pair again.'**
-  String get chromeChangeScope;
+  /// **'After disconnecting, Chrome can’t use any database until you pair it again.'**
+  String get chromeDisconnectInfo;
+
+  /// Desktop preference, and the title of the page it opens. The page is about filling in Chrome, and on a Mac also in Safari and other apps
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill'**
+  String get autofillPageTitle;
+
+  /// Explanation under the preference “AutoFill” on a Mac that can’t connect Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in Safari and other apps.'**
+  String get autofillPageMac;
+
+  /// Explanation under the preference “AutoFill” on a Mac
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in Safari, other apps and Chrome.'**
+  String get autofillPageMacChrome;
+
+  /// Explanation under the preference “AutoFill” on Windows
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in Chrome.'**
+  String get autofillPageChrome;
+
+  /// Title of a list on the AutoFill page. Each open database has a switch that turns AutoFill on or off for it, and below its name the places where it is used
+  ///
+  /// In en, this message translates to:
+  /// **'Databases'**
+  String get autofillDatabases;
+
+  /// Below the title “Databases” on the AutoFill page. Explains the switch next to each database
+  ///
+  /// In en, this message translates to:
+  /// **'When you turn a database off here, AutoFill doesn’t offer its entries anywhere.'**
+  String get autofillDatabasesInfo;
+
+  /// Below the name of a database on the AutoFill page, for example “Chrome · Not open in AuthPass” or “Safari and other apps · Ready”
+  ///
+  /// In en, this message translates to:
+  /// **'{place} · {status}'**
+  String autofillPlaceStatus(String place, String status);
+
+  /// Title on the AutoFill page of a Mac, next to another one for Chrome. Also {place} in autofillPlaceStatus
+  ///
+  /// In en, this message translates to:
+  /// **'Safari and other apps'**
+  String get autofillPlaceSafari;
+
+  /// Status of a database on the AutoFill page of a Mac: macOS does not use AuthPass for AutoFill. A button below the list turns it on
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off, see below'**
+  String get autofillSystemOff;
+
+  /// Status of a database on the AutoFill page of a Mac: it has the older format KDBX 3, which only works in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Needs KDBX 4. Upgrade it in the settings of the database.'**
+  String get autofillNeedsKdbx4;
+
+  /// Status of a database on the AutoFill page: its entries can be filled there
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get autofillReady;
+
+  /// Status of a database on the AutoFill page: Chrome can’t use it until it is opened in AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Not open in AuthPass'**
+  String get autofillClosed;
+
+  /// Status of a database on the AutoFill page. The switch next to its name turns it on
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill is turned off for this database'**
+  String get autofillDatabaseOff;
+
+  /// Status of a database on the AutoFill page. It was paired with an older AuthPass, which did not remember the name
+  ///
+  /// In en, this message translates to:
+  /// **'Not open in AuthPass. You’ll see its name once it’s open.'**
+  String get chromeDatabaseNameless;
+
+  /// Status of a database on the AutoFill page: Chrome can’t use it while it has unsaved changes
+  ///
+  /// In en, this message translates to:
+  /// **'Save your changes in AuthPass first'**
+  String get chromeDatabaseUnsaved;
+
+  /// Status of a database on the AutoFill page: Chrome may not use it. The button “Add…” next to it changes that
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed'**
+  String get chromeDatabaseNotAllowed;
+
+  /// Button next to a database: Chrome may not use it any more. The database itself stays as it is
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get chromeRemoveDatabase;
+
+  /// What screen readers say for the button “Remove” next to a database
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String chromeRemoveDatabaseNamed(String name);
+
+  /// Button next to a database that is open: Chrome may use it, too. Asks for Touch ID or Windows Hello first
+  ///
+  /// In en, this message translates to:
+  /// **'Add…'**
+  String get chromeAddDatabase;
+
+  /// What screen readers say for the button “Add…” next to a database
+  ///
+  /// In en, this message translates to:
+  /// **'Add {name}'**
+  String chromeAddDatabaseNamed(String name);
+
+  /// Title of the question before removing the only database Chrome may use
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect Chrome?'**
+  String get chromeRemoveLastTitle;
+
+  /// Question before removing the only database Chrome may use. The buttons are “Cancel” and “Disconnect Chrome”
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome may use only “{name}”. If you remove it, AuthPass disconnects Chrome. To use Chrome again, you have to pair it again.'**
+  String chromeRemoveLastDetails(String name);
 
   /// Chrome autofill setup in AuthPass preferences for waiting for storage
   ///
@@ -616,17 +754,17 @@ abstract class AppLocalizations {
   /// **'Database'**
   String get chromeDatabase;
 
-  /// Chrome autofill setup in AuthPass preferences for allowed
+  /// Below the title “Chrome paired”. The list of databases on the same page shows why Chrome can’t use the other databases
   ///
   /// In en, this message translates to:
-  /// **'Allowed databases · {names}'**
-  String chromeAllowed(String names);
+  /// **'{total, plural, =1{Chrome can use its database.} other{Chrome can use {ready} of {total} databases.}}'**
+  String chromeUsing(int ready, int total);
 
-  /// Chrome autofill setup in AuthPass preferences for paired names
+  /// Below the title “Chrome access locked” if Chrome can’t use all of its databases now. The list of databases on the same page shows why. There are always at least two
   ///
   /// In en, this message translates to:
-  /// **'Paired with Chrome · {names}'**
-  String chromePairedNames(String names);
+  /// **'{ready} of {total} databases can be unlocked.'**
+  String chromeUnlockSome(int ready, int total);
 
   /// Chrome autofill setup in AuthPass preferences for unlock for
   ///
@@ -634,11 +772,11 @@ abstract class AppLocalizations {
   /// **'Unlock to choose a login for {origin}'**
   String chromeUnlockFor(String origin);
 
-  /// Shown instead of the unlock button while a database paired with Chrome is closed or has unsaved changes
+  /// Shown instead of the unlock button. The list of databases on the same page shows for each one for example “Not open in AuthPass” or “Save your changes in AuthPass first”
   ///
   /// In en, this message translates to:
-  /// **'Open the database you paired from your last opened files. If it’s already open, save your changes.'**
-  String get chromeOpenPaired;
+  /// **'{total, plural, =1{Chrome can’t use its database right now. The list of databases shows why.} other{Chrome can’t use any of its databases right now. The list of databases shows why.}}'**
+  String chromeOpenPaired(int total);
 
   /// Shown while a database paired with Chrome is closed and a website asks for a login
   ///
@@ -724,6 +862,12 @@ abstract class AppLocalizations {
   /// **'fill a one-time code on {origin}'**
   String chromeFillCodeReason(String origin);
 
+  /// Reason in the Touch ID or Windows Hello prompt before one more database is added to the pairing. On Mac it follows 'AuthPass is trying to'.
+  ///
+  /// In en, this message translates to:
+  /// **'let Chrome also use {name}'**
+  String chromeAddReason(String name);
+
   /// Paired database label with a short local identifier for closed
   ///
   /// In en, this message translates to:
@@ -765,18 +909,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?'**
   String get chromeRepairDetailsMac;
-
-  /// Desktop preference that opens Chrome autofill settings
-  ///
-  /// In en, this message translates to:
-  /// **'Chrome autofill'**
-  String get chromeAutofill;
-
-  /// Explanation under the Chrome autofill preference
-  ///
-  /// In en, this message translates to:
-  /// **'Connect Chrome and choose which open databases it can use.'**
-  String get chromeManage;
 
   /// Displayed when the local Chrome bridge cannot start or stops
   ///
@@ -1144,23 +1276,29 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
   String timeoutMinutes(int count);
 
-  /// macOS preference which opens the System Settings page for password AutoFill.
+  /// AutoFill page on a Mac, below autofillPlaceSafari, while macOS does not use AuthPass for AutoFill.
   ///
   /// In en, this message translates to:
-  /// **'AutoFill in Safari and other apps'**
-  String get macAutofillTitle;
-
-  /// Shown below macAutofillTitle while macOS does not use AuthPass for AutoFill.
-  ///
-  /// In en, this message translates to:
-  /// **'Off. Click to turn it on. Needs Touch ID.'**
+  /// **'Off. Needs Touch ID, and databases in the format KDBX 4.'**
   String get macAutofillOff;
 
-  /// Shown below macAutofillTitle while macOS uses AuthPass for AutoFill.
+  /// AutoFill page on a Mac, below autofillPlaceSafari, while macOS uses AuthPass for AutoFill. The copies also stay when AuthPass is locked.
   ///
   /// In en, this message translates to:
-  /// **'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.'**
+  /// **'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open database until you close the database. Needs KDBX 4.'**
   String get macAutofillOn;
+
+  /// Button next to macAutofillOff. macOS then asks whether AuthPass may fill passwords.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get macAutofillTurnOn;
+
+  /// Button next to macAutofillOn. Opens the macOS app of that name, where AutoFill can be turned off. Use its name in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'System Settings'**
+  String get macAutofillSystemSettings;
 
   /// macOS preference. Its values are 'Ask every time' (reuseDisabled), 30 seconds, 1 minute and 5 minutes.
   ///
@@ -1168,7 +1306,7 @@ abstract class AppLocalizations {
   /// **'Ask for Touch ID again after'**
   String get macAutofillReuseTitle;
 
-  /// Explains macAutofillReuseTitle in the dialog with its choices.
+  /// Explains macAutofillReuseTitle, below its choices.
   ///
   /// In en, this message translates to:
   /// **'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.'**
@@ -2489,6 +2627,252 @@ abstract class AppLocalizations {
   /// **'Unknown error while trying to open file. {error}'**
   String errorUnlockFileBody(Object error);
 
+  /// Title of the dialog shown when a database cannot be opened, but AuthPass still has the version which was being saved when it was interrupted
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the last save?'**
+  String get interruptedSaveTitle;
+
+  /// Body of the dialog which offers to restore a database after saving it was interrupted
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} is damaged, probably because saving it was interrupted. AuthPass kept the version it was saving on {date}, and your password opens it.\n\nRestoring replaces the damaged file.'**
+  String interruptedSaveBody(String fileName, String date);
+
+  /// Button which restores the version of the database AuthPass kept, or its changes
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get interruptedSaveRestore;
+
+  /// Body of the dialog which offers to restore the last changes. The database itself is intact, but still has the version from before the interrupted save
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass was interrupted while it was saving {fileName} on {date}. Your last changes are not in the file, but AuthPass kept them.\n\nIf you do not restore them now, they are lost the next time you save.'**
+  String unfinishedSaveBody(String fileName, String date);
+
+  /// Error shown while filling a password into another app, where a damaged database cannot be restored
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} is damaged, probably because saving it was interrupted. AuthPass kept a version which can be restored. Open the AuthPass app to do that.'**
+  String interruptedSaveOpenApp(String fileName);
+
+  /// Button which opens the database without the last changes
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t restore'**
+  String get unfinishedSaveDiscard;
+
+  /// Body of the dialog which offers to restore the last changes. The changes are listed below it
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass was interrupted while it was saving {fileName} on {date}. The file is fine, but {count, plural, =1{your last change is} other{your last {count} changes are}} not in it:'**
+  String unfinishedSaveChangesBody(String fileName, String date, int count);
+
+  /// Follows a list of the first few changes
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{and {count} more}}'**
+  String unfinishedSaveMore(int count);
+
+  /// Follows the changes which are not in the database
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{If you do not restore it now, it is lost the next time you save.} other{If you do not restore them now, they are lost the next time you save.}}'**
+  String unfinishedSaveWarning(int count);
+
+  /// Button which shows all changes AuthPass can restore
+  ///
+  /// In en, this message translates to:
+  /// **'More info'**
+  String get unfinishedSaveMoreInfo;
+
+  /// First line of the screen which shows all changes AuthPass can restore
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{The file is fine. Only your last changes are not in it.} =1{The file is fine. Only your last change is not in it.} other{The file is fine. Only your last {count} changes are not in it.}}'**
+  String unfinishedSaveSummary(int count);
+
+  /// Label of the date on which the version in the file was saved
+  ///
+  /// In en, this message translates to:
+  /// **'File saved'**
+  String get unfinishedSaveFileDate;
+
+  /// Label of a date. Shown if it is not known when the file was saved
+  ///
+  /// In en, this message translates to:
+  /// **'Last change in the file'**
+  String get unfinishedSaveLastChange;
+
+  /// Label of the date on which AuthPass kept the version with the last changes
+  ///
+  /// In en, this message translates to:
+  /// **'Kept by AuthPass'**
+  String get unfinishedSaveKeptDate;
+
+  /// Hint for deciding whether to restore a changed password
+  ///
+  /// In en, this message translates to:
+  /// **'If you already changed a password on the website, you need the new one.'**
+  String get unfinishedSavePasswordHint;
+
+  /// Follows the changes which are restored
+  ///
+  /// In en, this message translates to:
+  /// **'Everything else in the file stays.'**
+  String get unfinishedSaveRest;
+
+  /// Follows the changes which are restored, if entries were changed
+  ///
+  /// In en, this message translates to:
+  /// **'The old values stay in the history of the entries.'**
+  String get unfinishedSaveHistory;
+
+  /// Heading in a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new entry} other{{count} new entries}}'**
+  String comparisonAddedEntries(int count);
+
+  /// Heading in a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 changed entry} other{{count} changed entries}}'**
+  String comparisonChangedEntries(int count);
+
+  /// Heading in a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 deleted entry} other{{count} deleted entries}}'**
+  String comparisonDeletedEntries(int count);
+
+  /// Heading in a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 moved entry} other{{count} moved entries}}'**
+  String comparisonMovedEntries(int count);
+
+  /// Heading in a comparison of two databases, for groups and settings
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 other change} other{{count} other changes}}'**
+  String comparisonOtherChanges(int count);
+
+  /// Says what happened to an entry
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get comparisonAddedEntry;
+
+  /// Says what happened to an entry
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted entry'**
+  String get comparisonDeletedEntry;
+
+  /// Says what happened to a group of entries
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get comparisonAddedGroup;
+
+  /// Says what happened to a group of entries
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted group'**
+  String get comparisonDeletedGroup;
+
+  /// Says what is different in an entry, a group or the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Changed: {fields}'**
+  String comparisonChanged(String fields);
+
+  /// Says that an entry or group was moved to another group
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {group}'**
+  String comparisonMovedTo(String group);
+
+  /// Name for the settings of the database in a list of changes
+  ///
+  /// In en, this message translates to:
+  /// **'Database settings'**
+  String get comparisonDatabase;
+
+  /// Label of the new value of a field, next to the old one
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get comparisonNew;
+
+  /// Label of the old value of a field, next to the new one
+  ///
+  /// In en, this message translates to:
+  /// **'Old'**
+  String get comparisonOld;
+
+  /// Kind of a change in an entry
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment'**
+  String get comparisonAttachment;
+
+  /// Kind of a change in a group or database
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get comparisonName;
+
+  /// Kind of a change in a group or database
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get comparisonNotes;
+
+  /// Kind of a change in an entry or group
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get comparisonTags;
+
+  /// Kind of a change in an entry or group
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get comparisonIcon;
+
+  /// Kind of a change in an entry or group
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date'**
+  String get comparisonExpiry;
+
+  /// Kind of a change in a database
+  ///
+  /// In en, this message translates to:
+  /// **'Default user name'**
+  String get comparisonDefaultUserName;
+
+  /// Kind of a change in an entry, whose current version is the same
+  ///
+  /// In en, this message translates to:
+  /// **'Older versions'**
+  String get comparisonHistory;
+
+  /// Kind of a change which is not described any further
+  ///
+  /// In en, this message translates to:
+  /// **'Other details'**
+  String get comparisonOther;
+
+  /// Hides a password again which was shown before
+  ///
+  /// In en, this message translates to:
+  /// **'Hide protected field'**
+  String get comparisonHideValue;
+
   /// Dialog action to continue to next step (e.g. credential screen when finished with master password)
   ///
   /// In en, this message translates to:
@@ -3692,7 +4076,7 @@ abstract class AppLocalizations {
   /// **'Select a color to distinguish between files.'**
   String get databaseColorChoose;
 
-  /// Switch on the database screen, enabling this database for iOS AutoFill.
+  /// Switch on the database screen, enabling this database for AutoFill on iPhone, iPad and Mac, and in Chrome.
   ///
   /// In en, this message translates to:
   /// **'AutoFill'**
@@ -3721,6 +4105,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AutoFill needs KDBX 4. Upgrade this database below to use it.'**
   String get databaseAutofillNeedsKdbx4;
+
+  /// Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.'**
+  String get databaseAutofillChrome;
+
+  /// Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle
+  ///
+  /// In en, this message translates to:
+  /// **'This switch also applies to Chrome.'**
+  String get databaseAutofillAlsoChrome;
+
+  /// Explains the AutoFill switch of a kdbx3 database on a Mac, where Chrome can use it, but Safari and other apps can’t
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.'**
+  String get databaseAutofillOnlyChrome;
 
   /// Reminder that iOS needs AuthPass enabled as a credential provider as well.
   ///

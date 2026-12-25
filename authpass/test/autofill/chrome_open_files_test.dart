@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -23,10 +24,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart' as ui;
+import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
 class _Bloc extends Fake implements KdbxBloc {
   final _files = BehaviorSubject.seeded(OpenedKdbxFiles({}));
+
+  @override
+  MacAutofill? get macAutofill => null;
+
+  @override
+  Future<void> refreshAutofill() async {}
 
   @override
   OpenedKdbxFiles get openedFiles => _files.value;
@@ -38,10 +46,11 @@ class _Bloc extends Fake implements KdbxBloc {
   Future<void> publish(
     KdbxFile file, {
     String uuid = 'source',
+    String path = 'sample.kdbx',
     bool enabled = true,
   }) async {
     final source = FileSourceLocal(
-      FileSourceLocal.localFile('sample.kdbx'),
+      FileSourceLocal.localFile(path),
       uuid: uuid,
     );
     final content = FileContent(await file.save());
@@ -118,8 +127,11 @@ void main() {
     await bloc.publish(original);
     final grant = files.available.single;
     expect(await files.open(grant), same(original));
-    await bloc.publish(original, uuid: 'other');
+    await bloc.publish(original, uuid: 'other', path: 'copies/sample.kdbx');
     expect(await files.open(grant), isNull);
+    // Choosing the same file again only gives it another ID.
+    await bloc.publish(original, uuid: 'other');
+    expect(await files.open(grant), same(original));
     await bloc.publish(sample());
     expect(grant.label, 'Same name · sample.kdbx');
     expect(files.available.single.label, grant.label);
@@ -172,6 +184,9 @@ void main() {
             return true;
           case 'elapsed':
             return 0;
+          case 'update':
+            // The pairing had no name for the database yet.
+            return true;
           default:
             fail('Unexpected method');
         }
@@ -229,8 +244,11 @@ void main() {
   );
 
   testWidgets('Preferences exposes only an attached bridge', (tester) async {
-    const app = Scaffold(body: ChromeSettingsTile());
-    await tester.pumpWidget(const MaterialApp(home: app));
+    final app = Provider<KdbxBloc>.value(
+      value: _Bloc(),
+      child: const Scaffold(body: AutofillSettingsTile()),
+    );
+    await tester.pumpWidget(MaterialApp(home: app));
     expect(find.byType(ListTile), findsNothing);
     final panel = ValueNotifier<Widget?>(null);
     final visible = PreviewVisibility(false);
@@ -302,7 +320,12 @@ void main() {
       addTearDown(demo.dispose);
       await demo.restore();
       await tester.pumpWidget(
-        ChromePanel(demo, visible ?? shown(), appDataChanged: preferences),
+        ChromePanel(
+          demo,
+          visible ?? shown(),
+          files: files,
+          appDataChanged: preferences,
+        ),
       );
       await tester.pumpAndSettle();
       return (demo, bloc, calls);
@@ -450,7 +473,7 @@ void main() {
     });
 
     ui.ThemeData theme(WidgetTester tester) =>
-        ui.Theme.of(tester.element(find.text('Chrome autofill')));
+        ui.Theme.of(tester.element(find.text('AutoFill')));
 
     testWidgets('follows the preferences of AuthPass', (tester) async {
       final preferences = StreamController<AppData>();
@@ -491,6 +514,7 @@ void main() {
       expect(visible.value, isFalse);
       // Also while locked.
       expect(demo.locked, isTrue);
+      await tester.ensureVisible(find.text('Disconnect Chrome'));
       await tester.tap(find.text('Disconnect Chrome'));
       expect(calls, contains('forget'));
     });
@@ -559,10 +583,11 @@ void main() {
         await tester.runAsync(() => bloc.publish(sample(), uuid: '$i'));
         bloc.openedFiles = together(before, bloc.openedFiles);
       }
+      final files = OpenFiles(bloc);
       final demo = Demo(
         'run',
         'https://login.example.com',
-        OpenFiles(bloc),
+        files,
         configured: true,
       );
       final calls = <String>[];
@@ -585,7 +610,7 @@ void main() {
       // Also cancels the pairing timeout.
       addTearDown(demo.dispose);
       await tester.pumpWidget(
-        ChromePanel(demo, shown()),
+        ChromePanel(demo, shown(), files: files),
       );
       await tester.pumpAndSettle();
       expect(calls, ['hostStatus']);
@@ -596,6 +621,7 @@ void main() {
     }
 
     Future<void> pair(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Pair Chrome'));
       await tester.tap(find.text('Pair Chrome'));
       await tester.pumpAndSettle();
     }
@@ -783,10 +809,11 @@ void main() {
     tester,
   ) async {
     final visible = shown();
+    final files = OpenFiles(_Bloc());
     final demo = Demo(
       'run',
       'https://login.example.com',
-      OpenFiles(_Bloc()),
+      files,
       configured: true,
     );
     addTearDown(demo.dispose);
@@ -794,7 +821,9 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(demoChannel, (_) async => 'installed');
     addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
-    final panel = ValueNotifier<Widget?>(ChromePanel(demo, visible));
+    final panel = ValueNotifier<Widget?>(
+      ChromePanel(demo, visible, files: files),
+    );
     addTearDown(panel.dispose);
     await tester.pumpWidget(
       ChromeWorkspace(const MaterialApp(home: Text('Vault')), panel, visible),

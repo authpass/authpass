@@ -37,7 +37,7 @@ OtpAuth? fillableToken(KdbxEntry entry) {
 
 /// Whether a readable token makes ordinary codes from the time. The parser
 /// ignores the type, and would read a counter or Steam token as such a one.
-/// Somebody can have typed the names in another case.
+/// Somebody can have typed the names in another case, or a type twice.
 @NonNls
 bool _usesTime(String saved) {
   if (saved.startsWith('otpauth:')) {
@@ -47,9 +47,10 @@ bool _usesTime(String saved) {
   }
   // KeeOTP saves a query string, everything else is a bare seed.
   return !saved.contains('key=') ||
-      Uri.splitQueryString(saved).entries.every(
+      Uri(query: saved).queryParametersAll.entries.every(
         (it) =>
-            it.key.toLowerCase() != 'type' || it.value.toLowerCase() == 'totp',
+            it.key.toLowerCase() != 'type' ||
+            it.value.every((type) => type.toLowerCase() == 'totp'),
       );
 }
 

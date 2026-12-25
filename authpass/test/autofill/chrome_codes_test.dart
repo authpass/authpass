@@ -72,6 +72,7 @@ void main() {
       {'otp': 'key=$_secret&type=Hotp&counter=1'},
       {'otp': 'type=hotp&key=$_secret&counter=1'},
       {'otp': 'key=$_secret&Type=Hotp&counter=1'},
+      {'otp': 'key=$_secret&type=hotp&type=totp&counter=1'},
       {'otp': '$_uri&Encoder=steam'},
     ]) {
       expect(fillableToken(entry(fields)), isNull, reason: '${fields.keys}');
