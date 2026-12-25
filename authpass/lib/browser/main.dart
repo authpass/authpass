@@ -404,7 +404,7 @@ Future<void> handle(
           (demo.saveFailed || demo.savedOnly)) {
         // Saving the new login also ended the session, which closed the
         // chooser. The settings tell whether it was saved.
-        visible.value = true;
+        visible.tell();
       } else if (shown &&
           _headed &&
           demo.profile == profile &&

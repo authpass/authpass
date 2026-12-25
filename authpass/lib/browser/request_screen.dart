@@ -38,9 +38,30 @@ class PreviewVisibility extends ValueNotifier<bool> {
 
   void toggle() => value = !value;
 
+  /// The settings are only open to tell how the last request ended.
+  bool _told = false;
+
+  @override
+  set value(bool next) {
+    if (!next) {
+      _told = false;
+    }
+    super.value = next;
+  }
+
+  /// Opens the settings to tell how a request ended. The next request puts
+  /// back what was open before, unless the person left the settings.
+  void tell() {
+    if (!value) {
+      _told = true;
+      value = true;
+    }
+  }
+
   /// Shows what the current request needs next.
   void _request({required bool settings}) {
-    _before ??= value;
+    _before ??= value && !_told;
+    _told = false;
     _left = false;
     value = _requested = settings;
   }
