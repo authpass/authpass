@@ -15,6 +15,7 @@ release notes. Untagged entries go everywhere.
 * [linux, macos, windows] Ctrl+C (⌘C on a Mac) in an entry copies the selected text, if there is some, and otherwise the password.
 * One-time codes: say so when AuthPass does not support a token, for example a counter-based one, instead of showing wrong codes.
 * One-time codes: fix wrong codes for some tokens with SHA256 or SHA512, for example from KeeOTP.
+* [web] A vault saved in one browser tab no longer disappears from the recent files when another tab is open.
 
 ## 1.10.1
 

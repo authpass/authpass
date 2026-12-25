@@ -530,8 +530,14 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                                                     builder,
                                                     data,
                                                   ) {
+                                                    // Another tab can have
+                                                    // changed its name.
                                                     builder.previousFiles
-                                                        .remove(f);
+                                                        .removeWhere(
+                                                          (file) =>
+                                                              file.uuid ==
+                                                              f.uuid,
+                                                        );
                                                   });
                                                   Navigator.of(context).pop();
                                                 },
