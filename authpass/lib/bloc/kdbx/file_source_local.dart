@@ -270,19 +270,18 @@ class FileSourceLocal extends FileSource {
       return _writeFile(bytes);
     }
     try {
-      // Reading can update the uri which identifies the document.
-      final previous = await _accessFile((f) => f.readAsBytes());
-      await recoveryCopies.keep(await _document(), bytes, previous: previous);
+      await recoveryCopies.keep(
+        await _document(),
+        bytes,
+        previous: await _accessFile((f) => f.readAsBytes()),
+      );
     } catch (e, stackTrace) {
       // Not saving at all would be worse than saving without a copy.
       _logger.warning('Unable to keep a recovery copy.', e, stackTrace);
     }
     await _writeFile(bytes);
     try {
-      await recoveryCopies.saved(
-        await _document(),
-        await _accessFile((f) => f.readAsBytes()),
-      );
+      await recoveryCopies.saved(await _accessFile((f) => f.readAsBytes()));
     } catch (e, stackTrace) {
       _logger.warning('Keeping the recovery copy.', e, stackTrace);
     }
@@ -312,6 +311,31 @@ class FileSourceLocal extends FileSource {
     } catch (e, stackTrace) {
       _logger.warning('Unable to read the recovery copy.', e, stackTrace);
       return null;
+    }
+  }
+
+  @override
+  Future<List<RecoveryCopy>> findUnfinishedSaves(Uint8List stored) async {
+    if (!_isOverwrittenInPlace) {
+      return const [];
+    }
+    try {
+      return await recoveryCopies.findUnfinished(await _document(), stored);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to read the recovery copies.', e, stackTrace);
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> forgetRecoveryCopy(RecoveryCopy copy) async {
+    if (!_isOverwrittenInPlace) {
+      return;
+    }
+    try {
+      await recoveryCopies.forget(await _document(), copy);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to remove the recovery copy.', e, stackTrace);
     }
   }
 

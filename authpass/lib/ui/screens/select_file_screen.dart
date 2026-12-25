@@ -1391,6 +1391,19 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           return;
         }
         _logger.warning('File was damaged by a save.', e, stackTrace);
+        if (AndroidPopupSession.isPicker) {
+          // It must not write. Only the app itself offers to restore the file.
+          await _handleOpenError(
+            analytics: analytics,
+            result: TryUnlockResult.failure,
+            errorTitle: loc.errorUnlockFileTitle,
+            errorBody: loc.interruptedSaveOpenApp(
+              widget.kdbxFilePath.displayName,
+            ),
+            stopWatch: stopWatch,
+          );
+          return;
+        }
         analytics.trackTiming(
           'tryUnlockFile',
           stopWatch.elapsedMilliseconds,

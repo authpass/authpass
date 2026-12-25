@@ -133,6 +133,14 @@ abstract class FileSource {
   /// if this file has to be overwritten in place. Never throws.
   Future<RecoveryCopy?> findRecoveryCopy(Uint8List stored) async => null;
 
+  /// What interrupted saves were about to store and can still be missing in
+  /// [stored], an intact database. The last one is first. Never throws.
+  Future<List<RecoveryCopy>> findUnfinishedSaves(Uint8List stored) async =>
+      const [];
+
+  /// Removes a [copy] whose changes are stored, or not wanted. Never throws.
+  Future<void> forgetRecoveryCopy(RecoveryCopy copy) async {}
+
   /// Has to be called when this file had [stored], which could be opened. Never
   /// throws.
   Future<void> wasOpened(Uint8List stored) async {}

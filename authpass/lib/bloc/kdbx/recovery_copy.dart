@@ -41,12 +41,6 @@ class RecoveryCopy {
     return true;
   }
 
-  /// Whether [stored] has all of the new version already, and only the rest of
-  /// a longer previous one was not cut off yet.
-  bool isCompleteIn(Uint8List stored) =>
-      stored.length >= bytes.length &&
-      ByteUtils.eq(Uint8List.sublistView(stored, 0, bytes.length), bytes);
-
   /// Whether [stored] has enough content to tell whose it is. An empty file
   /// [explains] every save.
   static bool isDistinctive(Uint8List stored) =>
@@ -80,7 +74,7 @@ class RecoveryCopies {
 
   /// Marks a copy whose file was opened since. See [opened].
   @NonNls
-  static const _opened = '.opened';
+  static const _opened = 'opened';
 
   /// The length of the previous file, which comes next, before the new one.
   static const _headerLength = 4;
@@ -91,20 +85,15 @@ class RecoveryCopies {
 
   /// [document] identifies the file, for example by its path. It is hashed, as
   /// it can be too long for a file name.
-  Future<File> _fileFor(String document, {bool opened = false}) async {
-    final hash = SHA256Digest().process(utf8.encode(document));
-    return (await _base()).childFile(
-      [
-        for (final byte in hash) ...[
-          byte.toRadixString(16).padLeft(2, nonNls('0')),
-        ],
-        if (opened) ...[
-          _opened,
-        ],
-        _extension,
-      ].join(),
-    );
-  }
+  String _nameOf(String document) => [
+    for (final byte in SHA256Digest().process(utf8.encode(document))) ...[
+      byte.toRadixString(16).padLeft(2, nonNls('0')),
+    ],
+  ].join();
+
+  Future<File> _fileFor(String document) async => (await _base()).childFile(
+    [_nameOf(document), _extension].join(),
+  );
 
   /// Replaces an earlier copy only once the new one is completely written.
   Future<void> keep(
@@ -155,6 +144,27 @@ class RecoveryCopies {
         return last;
       });
 
+  /// The copies which can have changes missing in the [document], which has
+  /// [stored], an intact database. The last one is first.
+  ///
+  /// Another save of the file does not mean that it has these changes. So this
+  /// has all copies of the [document], not only those which explain [stored].
+  Future<List<RecoveryCopy>> findUnfinished(
+    String document,
+    Uint8List stored,
+  ) => _lock.synchronized(() async {
+    final name = _nameOf(document);
+    final copies = <RecoveryCopy>[];
+    for (final file in await _files()) {
+      final copy = await _read(file);
+      if (copy != null &&
+          (file.basename.startsWith(name) || copy.explains(stored))) {
+        copies.add(copy);
+      }
+    }
+    return copies..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+  });
+
   Future<RecoveryCopy?> _read(File file) async {
     if (!file.existsSync()) {
       return null;
@@ -178,38 +188,42 @@ class RecoveryCopies {
   /// intact database.
   Future<void> opened(String document, Uint8List stored) =>
       _lock.synchronized(() async {
-        await _removeStored(stored);
+        await _removeCopiesOf(stored);
         final own = await _fileFor(document);
         if (own.existsSync()) {
           // From now on, an empty file tells nothing about that save any more.
-          await own.rename((await _fileFor(document, opened: true)).path);
+          // The time keeps it apart from other saves nobody asked about yet.
+          final time = own.lastModifiedSync().microsecondsSinceEpoch;
+          await own.rename(
+            own.parent
+                .childFile(
+                  '${_nameOf(document)}.$time.$_opened$_extension', // NON-NLS
+                )
+                .path,
+          );
         }
       });
 
-  /// Has to be called after [document] was saved, and read again as [stored].
-  Future<void> saved(String document, Uint8List stored) =>
-      _lock.synchronized(() async {
-        if (!await _removeStored(stored)) {
-          return;
-        }
-        final outdated = await _fileFor(document, opened: true);
-        if (outdated.existsSync()) {
-          await outdated.delete();
-        }
-      });
+  /// Has to be called after a file was saved, and read again as [stored].
+  Future<void> saved(Uint8List stored) =>
+      _lock.synchronized(() => _removeCopiesOf(stored));
 
-  /// Removes every copy which is exactly [stored]. Returns whether there was
-  /// one.
-  Future<bool> _removeStored(Uint8List stored) async {
-    var removed = false;
+  /// Removes the [copy] of the [document], because it is not needed any more.
+  Future<void> forget(String document, RecoveryCopy copy) => _lock.synchronized(
+    () => _removeCopiesOf(copy.bytes, name: _nameOf(document)),
+  );
+
+  /// Removes every copy which is exactly [bytes].
+  Future<void> _removeCopiesOf(Uint8List bytes, {String name = ''}) async {
     for (final file in await _files()) {
+      if (!file.basename.startsWith(name)) {
+        continue;
+      }
       final copy = await _read(file);
-      if (copy != null && ByteUtils.eq(copy.bytes, stored)) {
+      if (copy != null && ByteUtils.eq(copy.bytes, bytes)) {
         await file.delete();
-        removed = true;
       }
     }
-    return removed;
   }
 
   Future<List<File>> _files() async {

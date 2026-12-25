@@ -288,16 +288,44 @@ void main() {
       await open(await start(), picked(), credentials: _otherCredentials());
     });
 
-    test('is opened as usual, and the copy is kept until a save', () async {
+    test('is opened as usual, and the copy survives a save', () async {
       await interruptSave((before, _) => before);
       final bloc = await start();
       final file = await open(bloc, picked());
       expect(urlIn(file), isNot('edited'));
       expect(kept(), hasLength(1));
 
-      edit(file, 'again');
+      // Creating a passkey for the browser saves without asking anything.
+      final entry = KdbxEntry.create(file, file.body.rootGroup);
+      file.body.rootGroup.addEntry(entry);
       await bloc.saveFile(file);
+      expect(kept(), hasLength(1));
+
+      final next = await start();
+      final source = picked();
+      final reopened = await open(next, source);
+      final (_, copy) = next.takeUnfinishedSave()!;
+      await next.restoreUnfinishedSave(source, copy);
+      expect(urlIn(reopened), 'edited');
+      expect(
+        reopened.body.rootGroup.getAllEntries().map((e) => e.uuid),
+        contains(entry.uuid),
+      );
       expect(kept(), isEmpty);
+    });
+
+    test('from the cache does not remove the copy of a damaged one', () async {
+      await interruptSave((_, bytes) => bytes);
+      final source = picked();
+      await source.contentPreCache();
+      final bytes = document.readAsBytesSync();
+      // Another save of the same changes, which was interrupted.
+      final same = await KdbxFormat().read(bytes, kdbx3FixtureCredentials());
+      await copies.keep(_uri, await same.save(), previous: bytes);
+      document.writeAsBytesSync(bytes.sublist(0, 200));
+      // Only until it is open. Then it is loaded again, which fails.
+      await (await start()).openFile(source, kdbx3FixtureCredentials()).first;
+      expect(kept(), hasLength(1));
     });
 
     test('which has everything needs no copy any more', () async {
@@ -379,7 +407,13 @@ void main() {
 
       final next = await start();
       await next.restoreInterruptedSave(await offered(next, picked()));
-      expect(urlIn(await open(await start(), picked())), 'again');
+      // Nobody was asked about the first one yet.
+      expect(kept(), hasLength(1));
+      final last = await start();
+      final source = picked();
+      expect(urlIn(await open(last, source)), 'again');
+      final (_, copy) = last.takeUnfinishedSave()!;
+      await last.restoreUnfinishedSave(source, copy);
       expect(kept(), isEmpty);
     });
   });
@@ -452,16 +486,29 @@ void main() {
         expect(urlIn(await open(await start(), picked())), 'edited');
       });
 
-      test('is offered every time until the file is saved', () async {
+      test('is offered until the file is saved without it', () async {
+        final source = picked();
         for (var i = 0; i < 2; i++) {
           final bloc = await start();
-          await open(bloc, picked());
-          expect(bloc.takeUnfinishedSave(), isNotNull);
+          await open(bloc, source);
+          final (_, copy) = bloc.takeUnfinishedSave()!;
+          bloc.declineUnfinishedSave(source, copy);
+          expect(kept(), hasLength(1));
         }
         final bloc = await start();
-        final file = await open(bloc, picked());
+        final file = await open(bloc, source);
+        final (_, copy) = bloc.takeUnfinishedSave()!;
+        bloc.declineUnfinishedSave(source, copy);
         edit(file, 'again');
+        damage = (old, _) => old;
+        await expectLater(
+          bloc.saveFile(file),
+          throwsA(isA<PlatformException>()),
+        );
+        damage = null;
+        expect(kept(), hasLength(2));
         await bloc.saveFile(file);
+        expect(kept(), isEmpty);
         final next = await start();
         await open(next, picked());
         expect(next.takeUnfinishedSave(), isNull);
@@ -496,12 +543,45 @@ void main() {
       expect(bloc.takeUnfinishedSave(), isNull);
     });
 
-    test('is not offered for a newer file', () async {
+    test('does not replace what was changed elsewhere since then', () async {
       await interruptSave((old, _) => old);
-      document.writeAsBytesSync(await savedElsewhere());
+      final other = await KdbxFormat().read(kdbx4, kdbx3FixtureCredentials());
+      edit(other, 'newer');
+      other.body.rootGroup
+          .getAllEntries()
+          .singleWhere((entry) => entry.label == 'Login')
+          .times
+          .lastModificationTime
+          .set(DateTime.now().toUtc().add(const Duration(minutes: 1)));
+      document.writeAsBytesSync(await other.save());
+
       final bloc = await start();
-      expect(urlIn(await open(bloc, picked())), 'newer');
-      expect(bloc.takeUnfinishedSave(), isNull);
+      final source = picked();
+      expect(urlIn(await open(bloc, source)), 'newer');
+      if (bloc.takeUnfinishedSave() case (_, final copy)?) {
+        await bloc.restoreUnfinishedSave(source, copy);
+      }
+      expect(urlIn(await open(await start(), picked())), 'newer');
+      expect(kept(), isEmpty);
+    });
+
+    test('is offered if another app saved the file since then', () async {
+      await interruptSave((old, _) => old);
+      final other = await KdbxFormat().read(kdbx4, kdbx3FixtureCredentials());
+      final entry = KdbxEntry.create(other, other.body.rootGroup);
+      other.body.rootGroup.addEntry(entry);
+      document.writeAsBytesSync(await other.save());
+
+      final bloc = await start();
+      final source = picked();
+      final file = await open(bloc, source);
+      final (_, copy) = bloc.takeUnfinishedSave()!;
+      await bloc.restoreUnfinishedSave(source, copy);
+      expect(urlIn(file), 'edited');
+      expect(
+        file.body.rootGroup.getAllEntries().map((e) => e.uuid),
+        contains(entry.uuid),
+      );
     });
 
     test('is forgotten when the file is closed', () async {

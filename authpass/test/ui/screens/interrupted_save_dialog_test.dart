@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -10,6 +9,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kdbx/kdbx.dart' show KdbxInvalidKeyException;
@@ -116,10 +116,7 @@ void main() {
 
   setUp(() => bloc = _Bloc());
 
-  Future<void> unlock(
-    WidgetTester tester, {
-    String body = 'Synthetic vault is damaged',
-  }) async {
+  Future<void> enterPassword(WidgetTester tester) async {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -136,6 +133,13 @@ void main() {
     await tester.enterText(find.byType(EditableText), 'synthetic');
     await tester.tap(find.text(loc.dialogContinue));
     await settle(tester);
+  }
+
+  Future<void> unlock(
+    WidgetTester tester, {
+    String body = 'Synthetic vault is damaged',
+  }) async {
+    await enterPassword(tester);
     expect(find.text(loc.interruptedSaveTitle), findsOneWidget);
     expect(find.textContaining(body), findsOneWidget);
     expect(find.textContaining('12/25/2026'), findsOneWidget);
@@ -153,6 +157,27 @@ void main() {
     bloc.stored = Uint8List(2);
     await unlock(tester, body: 'Your last changes are not in the file');
     expect(find.textContaining('damaged'), findsNothing);
+  });
+
+  testWidgets('only points to the app in the autofill picker', (tester) async {
+    const channel = MethodChannel('app.authpass/popup/v1');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'session' ? 'picker' : null,
+    );
+    await AndroidPopupSession.initialize();
+    addTearDown(() async {
+      messenger.setMockMethodCallHandler(channel, null);
+      await AndroidPopupSession.initialize();
+    });
+    await enterPassword(tester);
+    expect(find.textContaining('Open the AuthPass app'), findsOneWidget);
+    expect(find.text(loc.interruptedSaveRestore), findsNothing);
+    expect(bloc.restored, 0);
+    // Only one error can be shown at a time, also in the next test.
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('changes nothing if the user cancels', (tester) async {

@@ -94,7 +94,12 @@ class _UnfinishedSaveWatcherState extends State<UnfinishedSaveWatcher> {
       _kdbxBloc.returnUnfinishedSave(source, copy);
       return;
     }
-    if (confirmed != true) {
+    if (confirmed == null) {
+      // Closed without an answer. Opening the file asks again.
+      return;
+    }
+    if (!confirmed) {
+      _kdbxBloc.declineUnfinishedSave(source, copy);
       return;
     }
     try {

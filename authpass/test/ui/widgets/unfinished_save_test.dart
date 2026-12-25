@@ -42,6 +42,12 @@ class _Bloc extends Fake implements KdbxBloc {
     changed.add(null);
   }
 
+  final declined = <RecoveryCopy>[];
+
+  @override
+  void declineUnfinishedSave(FileSource source, RecoveryCopy copy) =>
+      declined.add(copy);
+
   @override
   Future<void> restoreUnfinishedSave(
     FileSource source,
@@ -117,8 +123,19 @@ void main() {
     await tester.tap(find.text(loc.unfinishedSaveLater));
     await tester.pumpAndSettle();
     expect(bloc.restored, isEmpty);
+    expect(bloc.declined, [copy]);
     expect(bloc.pending, isEmpty);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('does not take closing the dialog for an answer', (tester) async {
+    bloc.report(copy);
+    await pumpMain(tester);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(bloc.restored, isEmpty);
+    expect(bloc.declined, isEmpty);
   });
 
   testWidgets('asks about one file after the other', (tester) async {

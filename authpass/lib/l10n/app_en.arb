@@ -1480,6 +1480,17 @@
       }
     }
   },
+  "interruptedSaveOpenApp": "{fileName} is damaged, probably because saving it was interrupted. AuthPass kept a version which can be restored. Open the AuthPass app to do that.",
+  "@interruptedSaveOpenApp": {
+    "description": "Error shown while filling a password into another app, where a damaged database cannot be restored",
+    "context": "credential screen",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "Passwords"
+      }
+    }
+  },
   "unfinishedSaveLater": "Not now",
   "@unfinishedSaveLater": {
     "description": "Button which opens the database without the last changes"

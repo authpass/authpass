@@ -52,16 +52,18 @@ class MainAppScaffold extends StatelessWidget {
         ],
       );
     }
+    final content = KeyboardHandler(
+      systemWideShortcuts: systemWideShortcuts,
+      child: scaffold,
+    );
     // Unlocking a database lands here, which makes this the first route which
     // can hold a dialog about what opening it turned up - anything pushed
     // during the open goes away with the route stack this replaces.
     return DuplicateUuidWatcher(
-      child: UnfinishedSaveWatcher(
-        child: KeyboardHandler(
-          systemWideShortcuts: systemWideShortcuts,
-          child: scaffold,
-        ),
-      ),
+      // The autofill picker must not write. The app asks when it is opened.
+      child: AndroidPopupSession.isPicker
+          ? content
+          : UnfinishedSaveWatcher(child: content),
     );
   }
 }

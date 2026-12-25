@@ -1376,6 +1376,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String interruptedSaveOpenApp(String fileName) {
+    return '$fileName is damaged, probably because saving it was interrupted. AuthPass kept a version which can be restored. Open the AuthPass app to do that.';
+  }
+
+  @override
   String get unfinishedSaveLater => 'Not now';
 
   @override

@@ -2465,6 +2465,12 @@ abstract class AppLocalizations {
   /// **'AuthPass was interrupted while it was saving {fileName} on {date}. Your last changes are not in the file, but AuthPass kept them.\n\nIf you do not restore them now, they are lost the next time you save.'**
   String unfinishedSaveBody(String fileName, String date);
 
+  /// Error shown while filling a password into another app, where a damaged database cannot be restored
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} is damaged, probably because saving it was interrupted. AuthPass kept a version which can be restored. Open the AuthPass app to do that.'**
+  String interruptedSaveOpenApp(String fileName);
+
   /// Button which opens the database without the last changes
   ///
   /// In en, this message translates to:
