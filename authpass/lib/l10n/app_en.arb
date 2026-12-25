@@ -2634,6 +2634,10 @@
   "@databaseStorageDevice": {
     "description": "Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage."
   },
+  "fileSavedInBrowserOnly": "AuthPass saves changes in this browser only, not in a file on your device.",
+  "@fileSavedInBrowserOnly": {
+    "description": "Only on the website web.authpass.app. Shown below the name of a database file before it is unlocked, in its settings and after it was saved. A website cannot write to the file the user chose, so AuthPass keeps the changed copy in the browser."
+  },
   "databaseStorageUrl": "Web address",
   "@databaseStorageUrl": {
     "description": "Shown below the path of a database file which was opened from a URL, in place of the name of a cloud storage."

@@ -140,6 +140,11 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     if (sourceType != other.sourceType) {
       return false;
     }
+    if (sourceType == OpenedFilesSourceType.LocalWeb) {
+      // The browser hides where a chosen file is, and two files can have the
+      // same name. Each has its own copy in the browser.
+      return other.uuid == uuid;
+    }
     final uri = _documentUri(filePickerIdentifier);
     final otherUri = _documentUri(other.filePickerIdentifier);
     if (uri != null && otherUri != null) {
@@ -147,6 +152,15 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     }
     return other.sourcePath == sourcePath;
   }
+
+  /// Whether [other] was chosen in the browser with the same file name, while
+  /// this file was never saved there. Unless it is still open, there is nothing
+  /// to open again.
+  bool _isUnsavedWebFileLike(OpenedFile other) =>
+      sourceType == OpenedFilesSourceType.LocalWeb &&
+      other.sourceType == sourceType &&
+      other.sourcePath == sourcePath &&
+      !FileSourceWeb.isStored(uuid);
 
   static OpenedFile fromFileSource(
     FileSource fileSource,
@@ -166,7 +180,7 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
       } else if (fileSource is FileSourceWeb) {
         b
           ..sourceType = OpenedFilesSourceType.LocalWeb
-          ..sourcePath = dbName
+          ..sourcePath = fileSource.fileName ?? dbName
           ..name = dbName;
       } else if (fileSource is FileSourceUrl) {
         b
@@ -208,6 +222,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
         return FileSourceWeb(
           databaseName: name,
           uuid: uuid,
+          // The path of a database created here is only its name.
+          fileName: sourcePath == name ? null : sourcePath,
         );
       case OpenedFilesSourceType.Url:
         return FileSourceUrl(
@@ -252,6 +268,20 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   static const manualUserTypeAdmin = 'admin'; // NON-NLS
 
   BuiltList<OpenedFile> get previousFiles;
+
+  /// The [previousFiles] to offer, the last one first.
+  ///
+  /// Choosing the same file in the browser again and again lists it only once.
+  /// The older ones appear as soon as they are saved.
+  Iterable<OpenedFile> get recentFiles sync* {
+    final newer = <OpenedFile>[];
+    for (final file in previousFiles.reversed) {
+      if (!newer.any(file._isUnsavedWebFileLike)) {
+        yield file;
+      }
+      newer.add(file);
+    }
+  }
 
   int? get passwordGeneratorLength;
 
@@ -386,6 +416,8 @@ class AppDataBloc {
     }
   }
 
+  final _openedSinceStart = <String>{};
+
   ///
   /// if [oldFile] is defined non-essential data (e.g. colorCode) is copied from it.
   Future<OpenedFile> openedFile(
@@ -420,7 +452,15 @@ class AppDataBloc {
     }
     _logger.finest('openedFile: $openedFile');
     // TODO remove potential old storages?
-    b.previousFiles.removeWhere((file) => file.isSameFileAs(openedFile));
+    b.previousFiles.removeWhere(
+      (file) =>
+          file.isSameFileAs(openedFile) ||
+          // One opened since the start can still be open with changes, and
+          // needs its record to be found after it is saved.
+          !_openedSinceStart.contains(file.uuid) &&
+              file._isUnsavedWebFileLike(openedFile),
+    );
+    _openedSinceStart.add(openedFile.uuid);
     b.previousFiles.add(openedFile);
     return openedFile;
   });

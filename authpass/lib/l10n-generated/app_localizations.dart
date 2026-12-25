@@ -3872,6 +3872,12 @@ abstract class AppLocalizations {
   /// **'This device'**
   String get databaseStorageDevice;
 
+  /// Only on the website web.authpass.app. Shown below the name of a database file before it is unlocked, in its settings and after it was saved. A website cannot write to the file the user chose, so AuthPass keeps the changed copy in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass saves changes in this browser only, not in a file on your device.'**
+  String get fileSavedInBrowserOnly;
+
   /// Shown below the path of a database file which was opened from a URL, in place of the name of a cloud storage.
   ///
   /// In en, this message translates to:

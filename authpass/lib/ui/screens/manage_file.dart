@@ -442,6 +442,9 @@ class _FileLocationState extends State<_FileLocation> {
             if (storageName != null) ...[
               Text(storageName),
             ],
+            if (widget.fileSource.saveNotice(loc) case final notice?) ...[
+              Text(notice),
+            ],
             if (account != null && account.isNotEmpty) ...[
               Text(loc.databaseStorageAccount(account)),
             ],
