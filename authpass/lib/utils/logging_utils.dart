@@ -139,7 +139,8 @@ extension on IosDeviceInfo {
     'systemName': systemName,
     'systemVersion': systemVersion,
     'localizedModel': localizedModel,
-    'utsname': data['utsname'],
+    // The rest of utsname can contain the name of the device.
+    'machine': utsname.machine,
   };
 }
 

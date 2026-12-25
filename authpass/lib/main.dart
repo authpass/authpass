@@ -93,7 +93,8 @@ Future<void> startApp(Env env) async {
     '(${AuthPassPlatform.operatingSystem}, ${AuthPassPlatform.operatingSystemVersion}) ${startupStopwatch.elapsedMilliseconds}',
   );
   if (!AuthPassPlatform.isWeb) {
-    _logger.info('${AuthPassPlatform.debugInfo()}');
+    // The locations can contain the name of the user.
+    _logger.fine('${AuthPassPlatform.debugInfo()}');
     unawaited(
       Future<dynamic>.delayed(const Duration(seconds: 10)).then((
         dynamic value,

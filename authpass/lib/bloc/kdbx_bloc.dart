@@ -2499,8 +2499,7 @@ class KdbxBloc {
       }
     } catch (e, stackTrace) {
       _logger.severe(
-        'load:$debugName error while loading subsequent '
-        'data from $fileSource.',
+        'Error while loading subsequent data from $fileSource.',
         e,
         stackTrace,
       );

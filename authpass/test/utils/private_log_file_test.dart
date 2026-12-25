@@ -25,29 +25,34 @@ void main() {
         '/Users/sample/My Secret Vault.kdbx',
         OSError('Permission denied', 13),
       ): 'Cannot open file (Permission denied, errno 13)',
+      const PathAccessException(
+        '/Users/sample',
+        OSError('Permission denied', 13),
+        "Cannot rename file to '/My Documents/Bob's Secret Vault.kdbx.tmp'",
+      ): 'Cannot rename file to <private> (Permission denied, errno 13)',
       const SocketException(
         "Failed host lookup: 'secret.example.com'",
         osError: OSError('No address', 8),
-      ): '(No address, errno 8)',
+      ): 'Failed host lookup: <private> (No address, errno 8)',
       const FormatException('Unexpected character', 'secret input', 3):
           'Unexpected character',
       PlatformException(
         code: 'failed',
-        message: 'No access to file:///sample/Secret.kdbx',
+        message:
+            'Error Domain=NSCocoaErrorDomain Code=260 '
+            '„Secret Vault.kdbx“ UserInfo={NSFilePath=/Mobile Documents/Secret}',
         details: 'secret details',
-      ): 'failed No access to <private>',
+      ): 'failed Error Domain=NSCocoaErrorDomain Code=260 <private>',
       StorageException.unknown('Error 500', errorBody: 'secret body'):
           'unknown Error 500',
       LoadFileException(
         'Error while loading from cloud storage. '
         '[My Secret Vault](/Secret folder/My Secret Vault.kdbx) ',
-      ): 'Error while loading from cloud storage. <private>',
+      ): 'LoadFileException: <private>',
       ArgumentError.value(r'a "secret" value', 'name'): '(name): <private>',
       Exception(
-        "Failed host lookup: 'secret.example.com', "
-        'address = secret.example.com, port = 443, '
-        'uri=https://secret.example.com/dav/',
-      ): 'Exception: <private>, <private>, port = 443, uri=<private>',
+        'Failed FormatException: Invalid port (at character 25)\nsecret',
+      ): 'Exception: Failed FormatException: Invalid port',
     };
     for (final MapEntry(key: error, value: expected) in errors.entries) {
       test('of ${error.runtimeType} has no names', () {
@@ -58,6 +63,61 @@ void main() {
         expect(text.toLowerCase(), isNot(contains('secret')));
       });
     }
+  });
+
+  test('names, files and servers are left out of any text', () {
+    for (final secret in [
+      '[Secret (old)](/Secrets (2024)/Secret (old).kdbx)',
+      'My Secret [old].kdbx',
+      'My Secret Vault.KDBX: open failed',
+      'The secret file.keyx',
+      '„Secret Vault“',
+      '« Secret Vault »',
+      "'Secret Vault",
+      '"unterminated secret',
+      r'C:\Users\Secret Name\AppData\Local\AuthPass\authpass.exe',
+      'C:/Users/secret/Bank Vaults/key',
+      r'\\secret-nas\finance vaults\key',
+      '/storage/emulated/0/My Secret Docs/key',
+      '~/Secret Documents/key',
+      './secret folder/key',
+      'file:/Users/secret/key',
+      'https://secret.example.com/my secret path',
+      'host: secret.example.com, port: 8443',
+      'address = secret.example.com, port = 443',
+      'uri=secret.example.com',
+      'KdbxEntry{uuid=sample,name=My Secret Bank}',
+      'secret@example.com',
+    ]) {
+      final text = _format('Failed for $secret\nNext line');
+
+      expect(text.toLowerCase(), isNot(contains('secret')), reason: secret);
+      expect(text, contains('<private>'), reason: secret);
+      expect(text, endsWith('\nNext line'), reason: secret);
+    }
+  });
+
+  test('messages of packages that log names are left out', () {
+    final text = const PrivateLogFormatter().format(
+      LogRecord(
+        Level.WARNING,
+        'All Groups: sample: My Secret Group',
+        'kdbx_file',
+        const FormatException('Invalid group'),
+      ),
+    );
+
+    expect(text, contains('WARNING kdbx_file - <private>'));
+    expect(text, contains('Invalid group'));
+    expect(text, isNot(contains('Secret')));
+  });
+
+  test('long texts are fast', () {
+    final stopwatch = Stopwatch()..start();
+    for (final part in ['a', '[', "'", '/', '.', 'a.', 'a@', r'\', '~']) {
+      _format(part * 100000);
+    }
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 2)));
   });
 
   test('a cause is written, without names', () {
@@ -75,10 +135,27 @@ void main() {
     expect(text, isNot(contains('secret')));
   });
 
-  test('an ordinary message stays as it is', () {
-    const message = 'load:1/2 took 12:30, 50% in package:authpass/main.dart';
+  test('ordinary messages stay as they are', () {
+    for (final message in [
+      'load:1/2 took 12:30, 50% in package:authpass/main.dart',
+      "Can't open 2 / 3 files, KDBX 4.1 isn't supported.",
+      'Error while loading from FileSourceLocal:internal{uuid: sample}',
+      'DeviceInfo: {model: SM-A546B, version: {sdkInt: 36, release: 16}}',
+      'Error during call to webdav endpoint. PUT 500 Internal Server Error',
+    ]) {
+      expect(_format(message), endsWith('WARNING test - $message'));
+    }
+  });
 
-    expect(_format(message), endsWith('WARNING test - $message'));
+  test('a type error is written completely', () {
+    Object? error;
+    try {
+      (1 as dynamic) as String;
+    } on TypeError catch (e) {
+      error = e;
+    }
+
+    expect(_format('Failed.', error), contains("'int' is not a subtype of"));
   });
 
   group('a file source is written without its name and location', () {
@@ -134,7 +211,12 @@ void main() {
 
     test('replaces the files of older versions, but nothing else', () async {
       logs.createSync();
-      for (final name in ['app.log.txt', 'app.log.txt.1', 'app.log.txt.2']) {
+      for (final name in [
+        'app.log.txt',
+        'app.log.txt.1',
+        'app.log.txt.2',
+        'app.log.txt.3',
+      ]) {
         File(path.join(logs.path, name)).writeAsStringSync('secret');
       }
       File(path.join(logs.path, 'other.txt')).writeAsStringSync('other');

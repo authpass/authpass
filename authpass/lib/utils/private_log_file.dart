@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:logging/logging.dart';
 import 'package:logging_appenders/logging_appenders.dart';
@@ -57,18 +58,38 @@ class PrivateLogFileAppender extends RotatingFileAppender {
   }
 }
 
-/// Leaves out file names, addresses and quoted text, for example server
-/// responses. Messages should not contain them in the first place. This is for
-/// errors and packages, whose texts AuthPass doesn't control.
+/// Leaves out what could name a file, a server or something in a database.
+///
+/// Messages of AuthPass should not contain it in the first place. This is for
+/// errors and packages, whose texts AuthPass doesn't control. Nobody can tell
+/// where a name with spaces ends, so the rest of its line is left out too.
 @visibleForTesting
 class PrivateLogFormatter extends LogRecordFormatter {
   const PrivateLogFormatter();
+
+  /// Packages that log names without anything that marks them: groups and
+  /// entries, the text of a progress indicator, and the whole app data.
+  @NonNls
+  static const _loggersWithNames = {
+    'kdbx_file',
+    'kdbx.format',
+    'kdbx_dao',
+    'future_task_state_mixin',
+    'simple_json_persistence',
+  };
+
+  @NonNls
+  static const _leftOut = '<private>';
 
   @NonNls
   @override
   StringBuffer formatToStringBuffer(LogRecord rec, StringBuffer sb) {
     sb.write('${rec.time} ${rec.level.name} ${rec.loggerName} - ');
-    sb.write(_redact(rec.message));
+    sb.write(
+      _loggersWithNames.contains(rec.loggerName)
+          ? _leftOut
+          : _redact(rec.message),
+    );
     _writeError(sb, rec.error, rec.stackTrace);
     return sb;
   }
@@ -91,11 +112,12 @@ class PrivateLogFormatter extends LogRecordFormatter {
 
   @NonNls
   static String _describe(Object error) => switch (error) {
-    // Its text names the file.
+    // It quotes only types.
+    TypeError() => error.toString(),
     FileSystemException(:final message, :final osError) =>
       '${_redact(message)} ${_describeOsError(osError)}',
-    // Its text names the server.
-    SocketException(:final osError) => _describeOsError(osError),
+    SocketException(:final message, :final osError) =>
+      '${_redact(message)} ${_describeOsError(osError)}',
     // Its text quotes the input.
     FormatException(:final message) => _redact(message),
     // The details can be anything the platform has.
@@ -111,25 +133,52 @@ class PrivateLogFormatter extends LogRecordFormatter {
   static String _describeOsError(OSError? error) =>
       error == null ? '' : '(${error.message}, errno ${error.errorCode})';
 
-  static String _redact(String text) =>
-      text.replaceAll(_private, nonNls('<private>'));
+  static String _redact(String text) {
+    final input = text.indexOf(_quotedInput);
+    return (input < 0 ? text : text.substring(0, input))
+        .split(CharConstants.newLine)
+        .map(_redactLine)
+        .join(CharConstants.newLine);
+  }
 
+  static String _redactLine(String line) {
+    final start = line.indexOf(_privateStart);
+    final before = start < 0 ? line : line.substring(0, start);
+    if (before.contains(_privateName) ||
+        // A bracket can also be in the middle of the name.
+        (line.startsWith(nonNls('['), before.length) &&
+            line.contains(_privateName))) {
+      return _leftOut;
+    }
+    return start < 0 ? line : before + _leftOut;
+  }
+
+  /// A [FormatException] in another text. The input follows on its own lines.
   @NonNls
-  static final _private = RegExp(
+  static final _quotedInput = RegExp(r'\(at (?:character|line) \d');
+
+  /// Part of a file name or an email address. Any words before it can belong
+  /// to it.
+  @NonNls
+  static final _privateName = RegExp(
+    r'\.(?:kdbx?|keyx?)\b|\w@\w',
+    caseSensitive: false,
+  );
+
+  // Nothing here repeats without a limit, so that long texts stay fast.
+  @NonNls
+  static final _privateStart = RegExp(
     [
-      // An address of a website, a server or a file.
-      r'\b[a-zA-Z][a-zA-Z0-9+.-]*://\S+',
-      // FileSource.toStringDisplay()
-      r'\[[^\]\n]*\]\([^)\n]*\)',
-      r'"(?:\\.|[^"\\\n])*"',
-      '“[^”\n]*”',
-      // Network and file errors that are part of another message.
-      r"\b(?:Failed host lookup: |path = )'[^'\n]*'",
-      r'\baddress = [^\s,]+',
-      // A path, up to the first space.
-      r'(?<![\w:.])(?:/[^/\s]+){2,}',
-      r'\b[a-zA-Z]:\\\S+',
-      r'[^\s/\\]+\.kdbx?\b',
+      // Quotes in several languages, and FileSource.toStringDisplay().
+      r'["“”„«»‹›\[]',
+      // Not the apostrophe in a word.
+      r"(?<!\w)['‘]",
+      // A path, or an address after its scheme. Not `1/2` or `package:a/b`.
+      r'(?<![\w/\\])(?:~|\.{1,2})?[/\\]{1,3}[^\s/\\]',
+      // How exceptions and toString() introduce them.
+      r'\b(?:host|hostname|address|uri|url|path) ?[:=]',
+      r'\bname=',
     ].join('|'),
+    caseSensitive: false,
   );
 }
