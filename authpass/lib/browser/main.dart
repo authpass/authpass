@@ -398,9 +398,20 @@ Future<void> handle(
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
-      // On Mac, dismiss hides the entire application. A withdrawal or timeout
-      // must not interrupt someone who switched back to open their vault.
-      if (shown && _headed && demo.profile == profile && !demo.storageError) {
+      if (shown &&
+          active != null &&
+          demo.locked &&
+          (demo.saveFailed || demo.savedOnly)) {
+        // Saving the new login also ended the session, which closed the
+        // chooser. The settings tell whether it was saved.
+        visible.value = true;
+      } else if (shown &&
+          _headed &&
+          demo.profile == profile &&
+          !demo.storageError) {
+        // On Mac, dismiss hides the entire application. A withdrawal or
+        // timeout must not interrupt someone who switched back to open their
+        // vault.
         await demoChannel.invokeMethod<void>('dismiss');
       }
     }
