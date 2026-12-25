@@ -981,6 +981,33 @@ void main() {
     );
   }
 
+  testWidgets('a message keeps settings open which already were', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    visible.restore();
+    await tester.runAsync(() async {
+      Future<void> until(bool Function() ready) async {
+        for (var i = 0; i < 500 && !ready(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(ready(), isTrue);
+      }
+
+      visible
+        ..value = true
+        ..tell();
+      final answer = ask('both', site: origin);
+      await until(() => demo.pending != null);
+      expect(visible.value, isFalse);
+      demo.pending!.choose(match);
+      expect(await answer, isNotNull);
+      await until(() => calls.contains('dismiss'));
+      expect(visible.value, isTrue);
+    });
+  });
+
   test('labels only ever show the saved host', () {
     for (final MapEntry(key: url, value: label) in {
       'login.example.com/?next=https://x.example&t=secret': 'login.example.com',
