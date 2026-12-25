@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -100,12 +101,12 @@ class MacSettings extends StatelessWidget {
       spacing: 16,
       children: [
         StateHeader(
-          Icons.laptop_mac,
+          AppIcons.computer,
           loc.autofillPlaceSafari,
           details: enabled ? loc.macAutofillOn : loc.macAutofillOff,
           action: OutlinedButton.icon(
             onPressed: () => unawaited(status.openSystemSettings()),
-            icon: const Icon(Icons.open_in_new),
+            icon: const Icon(AppIcons.open),
             label: Text(
               enabled ? loc.macAutofillSystemSettings : loc.macAutofillTurnOn,
             ),

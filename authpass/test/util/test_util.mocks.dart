@@ -658,6 +658,14 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i9.KdbxEntry);
 
   @override
+  bool isNewEntry(_i9.KdbxEntry? entry) =>
+      (super.noSuchMethod(
+            Invocation.method(#isNewEntry, [entry]),
+            returnValue: false,
+          )
+          as bool);
+
+  @override
   bool discardUntouchedNewEntry(_i9.KdbxEntry? entry) =>
       (super.noSuchMethod(
             Invocation.method(#discardUntouchedNewEntry, [entry]),

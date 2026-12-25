@@ -5,6 +5,8 @@ files:
     translation: /metadata/android/%locale%/%original_file_name%
   - source: /authpass/lib/l10n/app_en.arb
     translation: /authpass/lib/l10n/app_%two_letters_code%.arb
+    # Otherwise a changed English text loses its translations.
+    update_option: update_as_unapproved
   - source: /authpass/android/fastlane/metadata/android/en-US/*.strings
     translation: /authpass/android/fastlane/metadata/android/%locale%/%original_file_name%
   - source: /authpass/ios/fastlane/screenshots/en-US/*.strings

@@ -13,10 +13,12 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
+import 'package:authpass/ui/screens/entry_code.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
@@ -37,6 +39,7 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/predefined_icons.dart';
+import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:badges/badges.dart' as badges;
 import 'package:built_collection/built_collection.dart';
@@ -48,7 +51,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -907,7 +909,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                 Builder(
                   builder: (context) => IconButton(
                     icon: Icon(
-                      Icons.save,
+                      AppIcons.save,
                       semanticLabel: loc.saveButtonLabel,
                     ),
                     onPressed: () => saveChangedFiles(context),
@@ -927,7 +929,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         //          },
         //        ),
         PopupMenuButton<VoidCallback>(
-          icon: const FaIcon(FontAwesomeIcons.filter),
+          icon: const Icon(AppIcons.filter),
           tooltip: loc.filterButtonLabel,
           onSelected: (value) async {
             value();
@@ -967,7 +969,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                   _createGroupFilter(loc, groupFilter);
                 },
                 child: ListTile(
-                  leading: const Icon(Icons.folder),
+                  leading: const Icon(AppIcons.folder),
                   title: Text(loc.filterCustomize),
                 ),
               ),
@@ -975,7 +977,7 @@ class _PasswordListContentState extends State<PasswordListContent>
           },
         ),
         IconButton(
-          icon: const Icon(Icons.search),
+          icon: const Icon(AppIcons.search),
           tooltip: loc.searchButtonLabel,
           onPressed: () {
             setState(() {
@@ -1006,6 +1008,7 @@ class _PasswordListContentState extends State<PasswordListContent>
             position: badges.BadgePosition.topEnd(top: 0, end: 3),
             child: PopupMenuButton<VoidCallback>(
               key: const ValueKey('appBarOverflowMenu'),
+              icon: const Icon(AppIcons.more),
               onSelected: (item) {
                 item();
               },
@@ -1023,7 +1026,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                     //                }
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.category),
+                    leading: const Icon(AppIcons.groups),
                     title: Text(loc.manageGroups),
                   ),
                 ),
@@ -1054,7 +1057,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                     );
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.exit_to_app),
+                    leading: const Icon(AppIcons.lock),
                     title: Text(loc.lockFiles),
                   ),
                 ),
@@ -1116,12 +1119,12 @@ class _PasswordListContentState extends State<PasswordListContent>
       backgroundColor: theme.colorScheme.surfaceContainer,
       leading: canGoBack
           ? IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(AppIcons.back),
               onPressed: () {
                 _cancelFilter();
               },
             )
-          : const Icon(Icons.search),
+          : const Icon(AppIcons.search),
       title: Theme(
         data: theme,
         child: TextField(
@@ -1445,6 +1448,12 @@ class _PasswordListContentState extends State<PasswordListContent>
                   maybePrimary: true,
                   builder: (context, scrollController) => ListView.builder(
                     controller: _scrollController = scrollController,
+                    padding: EdgeInsets.only(
+                      // Otherwise the add button covers those of the last row.
+                      bottom:
+                          MediaQuery.paddingOf(context).bottom +
+                          (picking ? 0 : 88),
+                    ),
                     itemCount: entries!.length + (showAll ? 2 : 1),
                     itemBuilder: (context, index) {
                       // handle [listPrefix]
@@ -1463,7 +1472,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                           // As wide as the icons of the logins above.
                           leading: const SizedBox(
                             width: 36,
-                            child: Icon(Icons.search),
+                            child: Icon(AppIcons.search),
                           ),
                           title: Text(loc.chromeSearch),
                           onTap: _showAllForPicker,
@@ -1487,6 +1496,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                         selectedEntry: widget.selectedEntry,
                         onEntrySelected: _selectEntry,
                         canCopy: !picking,
+                        showCopyButtons: !picking && !widget.isAutofillSelector,
                       );
                     },
                   ),
@@ -1502,7 +1512,7 @@ class _PasswordListContentState extends State<PasswordListContent>
             ? FloatingActionButton(
                 tooltip: loc.addNewPassword,
                 onPressed: _createEntry,
-                child: const Icon(Icons.add),
+                child: const Icon(AppIcons.add),
               )
             : _AddEntryMenu(
                 files: kdbxBloc.openedFiles.values,
@@ -1620,7 +1630,7 @@ class _PasswordListContentState extends State<PasswordListContent>
               badgeStyle: badges.BadgeStyle(
                 badgeColor: Theme.of(context).colorScheme.primary,
               ),
-              child: const Icon(Icons.cloud),
+              child: const Icon(AppIcons.cloud),
             ),
             title: Text(loc.menuItemAuthPassCloudMailboxes),
           ),
@@ -1636,7 +1646,7 @@ class _PasswordListContentState extends State<PasswordListContent>
             ).push(AuthPassCloudAuthScreen.route());
           },
           child: ListTile(
-            leading: const Icon(Icons.cloud),
+            leading: const Icon(AppIcons.cloud),
             title: Text(loc.menuItemAuthPassCloudAuthenticate),
           ),
         ),
@@ -1710,7 +1720,7 @@ class _AddEntryMenuState extends State<_AddEntryMenu> {
               ),
             )
             .toList(),
-        child: Icon(isOpen ? Icons.close : Icons.add),
+        child: Icon(isOpen ? AppIcons.close : AppIcons.add),
       ),
     );
   }
@@ -1737,6 +1747,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     required String? filterQuery,
     required this.onEntrySelected,
     this.canCopy = true,
+    this.showCopyButtons = true,
   }) : _filterQuery = filterQuery;
 
   final EntryViewModel entry;
@@ -1747,6 +1758,8 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
 
   /// Whether swiping copies the password or username.
   final bool canCopy;
+
+  final bool showCopyButtons;
 
   @override
   Widget build(BuildContext context) {
@@ -1784,6 +1797,12 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
             //                      Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
             onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
           },
+          trailing: showCopyButtons
+              ? (hovered) => _copyButtons(
+                  context,
+                  showUsername: hovered || entry.entry == selectedEntry,
+                )
+              : null,
         ),
       ),
     );
@@ -1817,7 +1836,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(Icons.lock),
+              const Icon(AppIcons.key),
               const SizedBox(height: 4),
               Text(loc.swipeCopyPassword),
             ],
@@ -1830,7 +1849,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(Icons.account_circle),
+              const Icon(AppIcons.user),
               const SizedBox(height: 4),
               Text(loc.swipeCopyUsername),
             ],
@@ -1847,6 +1866,63 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
         child: row,
       ),
     );
+  }
+
+  List<Widget> _copyButtons(
+    BuildContext context, {
+    required bool showUsername,
+  }) {
+    final loc = AppLocalizations.of(context);
+    final commonFields = Provider.of<CommonFields>(context);
+    final getString = entry.entry.getString;
+    return [
+      if (showUsername &&
+          !getString(commonFields.userName.key).isNullOrEmpty()) ...[
+        IconButton(
+          icon: const Icon(AppIcons.user),
+          tooltip: loc.swipeCopyUsername,
+          onPressed: () => _copyUsername(
+            context,
+            commonFields,
+            loc,
+            analyticsAction: 'button',
+          ),
+        ),
+      ],
+      if (KdbxTotp.preferredField(getString) case final key?) ...[
+        IconButton(
+          icon: const Icon(AppIcons.timer),
+          tooltip: loc.entryCopyValue(loc.entryCode),
+          onPressed: () => _copyCode(context, key),
+        ),
+      ],
+      if (!getString(commonFields.password.key).isNullOrEmpty()) ...[
+        IconButton(
+          icon: const Icon(AppIcons.copy),
+          tooltip: loc.swipeCopyPassword,
+          onPressed: () => _copyPassword(
+            context,
+            commonFields,
+            loc,
+            analyticsAction: 'button',
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Future<void> _copyCode(BuildContext context, KdbxKey key) async {
+    final loc = AppLocalizations.of(context);
+    final code = EntryCode.read(entry.entry.getString, key);
+    final totp = code.totp;
+    if (totp == null) {
+      context.showSnackBar(code.errorText(loc));
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: totp.code));
+    if (context.mounted) {
+      context.showSnackBar(loc.doneCopiedCode);
+    }
   }
 
   Future<void> _copyUsername(
@@ -1957,7 +2033,7 @@ class UnsupportedWrite extends StatelessWidget {
           padding: const EdgeInsets.all(16.0),
           child: Row(
             children: <Widget>[
-              Icon(Icons.warning, color: theme.colorScheme.error),
+              Icon(AppIcons.warning, color: theme.colorScheme.error),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -1995,19 +2071,33 @@ class UnsupportedWrite extends StatelessWidget {
   }
 }
 
-class PasswordEntryTile extends StatelessWidget {
+class PasswordEntryTile extends StatefulWidget {
   const PasswordEntryTile({
     super.key,
     required this.vm,
     required this.isSelected,
     required this.filterQuery,
     this.onTap,
+    this.trailing,
   });
 
   final EntryViewModel vm;
   final bool isSelected;
   final String? filterQuery;
   final VoidCallback? onTap;
+
+  /// The buttons of the row, which can depend on whether the mouse is over it.
+  final List<Widget> Function(bool hovered)? trailing;
+
+  @override
+  State<PasswordEntryTile> createState() => _PasswordEntryTileState();
+}
+
+class _PasswordEntryTileState extends State<PasswordEntryTile> {
+  bool _hovered = false;
+
+  EntryViewModel get vm => widget.vm;
+  bool get isSelected => widget.isSelected;
 
   Widget _defaultIcon(Color? fgColor, ThemeData theme, double size) =>
       EntryIcon.defaultIcon(vm, fgColor, theme, size);
@@ -2038,7 +2128,8 @@ class PasswordEntryTile extends StatelessWidget {
     );
 
     return InkWell(
-      onTap: onTap,
+      onTap: widget.onTap,
+      onHover: (hovered) => setState(() => _hovered = hovered),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
@@ -2082,30 +2173,43 @@ class PasswordEntryTile extends StatelessWidget {
                       style: theme.textTheme.bodyLarge!.copyWith(
                         fontSize: 12,
                         color: secondaryColor,
+                        fontFeatures: AuthPassTheme.exactCharacters,
                       ),
                     ),
                   ),
                   ...?vm.groupNames.length < 2
                       ? null
                       : [
-                          Text(
-                            nonNls('📁️  ') +
-                                vm.groupNames
-                                    .sublist(1)
-                                    .join(CharConstants.chevronRight),
-                            overflow: TextOverflow.fade,
-                            maxLines: 1,
-                            textAlign: TextAlign.right,
-                            style: theme.textTheme.bodySmall!.copyWith(
-                              fontSize: 10,
-                              color: secondaryColor,
-                            ),
+                          Row(
+                            children: [
+                              Icon(
+                                AppIcons.folder,
+                                size: 12,
+                                color: secondaryColor,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  vm.groupNames
+                                      .sublist(1)
+                                      .join(CharConstants.chevronRight),
+                                  overflow: TextOverflow.fade,
+                                  softWrap: false,
+                                  maxLines: 1,
+                                  style: theme.textTheme.bodySmall!.copyWith(
+                                    fontSize: 10,
+                                    color: secondaryColor,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                 ],
               ),
             ),
           ),
+          ...?widget.trailing?.call(_hovered),
         ],
       ),
     );
@@ -2115,7 +2219,7 @@ class PasswordEntryTile extends StatelessWidget {
     if (text == null) {
       return null;
     }
-    final filterQuery = this.filterQuery;
+    final filterQuery = widget.filterQuery;
     if (filterQuery == null || filterQuery.isEmpty) {
       return TextSpan(text: text);
     }
@@ -2223,8 +2327,7 @@ class EntryIcon extends StatelessWidget {
             fit: BoxFit.contain,
           ),
         ) ??
-        FaIcon(
-          PredefinedIcons.iconFor(entry.icon.get()!),
+        PredefinedIcons.iconFor(entry.icon.get()!).widget(
           color: fgColor ?? theme.colorScheme.onSurfaceVariant,
           size: size,
         );

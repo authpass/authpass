@@ -352,12 +352,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(screen, findsNothing);
 
-      bloc.readWithPassword = () async =>
-          format.read(stored, kdbx3FixtureCredentials());
-      await tester.runAsync(() async {
-        await tester.tap(find.text(loc.compareDatabasesCompare));
-        await pumpEventQueue(times: 200);
-      });
+      // Read outside of the fake time, however long this machine needs.
+      final again = await tester.runAsync(
+        () => format.read(stored, kdbx3FixtureCredentials()),
+      );
+      bloc.readWithPassword = () async => again;
+      await tester.tap(find.text(loc.compareDatabasesCompare));
       await tester.pumpAndSettle();
       expect(screen, findsOneWidget);
     });

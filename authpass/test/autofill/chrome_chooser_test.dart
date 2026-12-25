@@ -16,6 +16,7 @@ import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -310,6 +311,7 @@ void main() {
     expect(rows(tester), ['match@example.com', 'related@example.com']);
     // Copying a password would go around the confirmation in AuthPass.
     expect(find.byType(Dismissible), findsNothing);
+    expect(find.byIcon(AppIcons.copy), findsNothing);
     // Nothing is highlighted yet, so a stray Return picks nothing.
     await enter(tester);
     expect(request.choice.isCompleted, isFalse);
@@ -470,7 +472,7 @@ void main() {
     // Nothing leads away from the request.
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.byType(PopupMenuButton<VoidCallback>), findsNothing);
-    expect(find.byIcon(Icons.menu), findsNothing);
+    expect(find.byIcon(AppIcons.menu), findsNothing);
     for (final query in ['CORNER', 'shop@', 'example.net', 'shop corner']) {
       await search(tester, query);
       expect(rows(tester), ['shop@example.com'], reason: query);
@@ -521,14 +523,14 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    expect(find.byIcon(AppIcons.back), findsNothing);
     await tester.tap(find.text(loc.chromeSearch));
     await tester.pumpAndSettle();
     expect(rows(tester), hasLength(5));
     expect(find.text(loc.chromeSearch), findsNothing);
     await search(tester, 'router');
     expect(rows(tester), ['bare']);
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byIcon(AppIcons.back));
     await tester.pumpAndSettle();
     expect(rows(tester), ['match@example.com', 'related@example.com']);
     // Escape does the same.

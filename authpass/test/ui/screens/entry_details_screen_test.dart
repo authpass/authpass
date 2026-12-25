@@ -38,6 +38,9 @@ class _RecordingKdbxBloc extends MockKdbxBloc {
   final discarded = <KdbxEntry>[];
 
   @override
+  bool isNewEntry(KdbxEntry? entry) => false;
+
+  @override
   Object? backgroundRevision(KdbxFile? file) => null;
 
   @override
@@ -165,7 +168,7 @@ void main() {
     expect(find.text('a.txt'), findsOneWidget);
   });
 
-  /// Shows an entry with [fields].
+  /// Shows the form of an entry with [fields].
   Future<void> showEntry(
     WidgetTester tester,
     Map<String, StringValue> fields,
@@ -210,6 +213,8 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppLocalizationsEn().editAction));
     await tester.pumpAndSettle();
   }
 

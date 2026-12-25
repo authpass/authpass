@@ -16,6 +16,7 @@ void main() {
   final loc = AppLocalizationsEn();
   final list = find.byType(PasswordList);
   final details = find.byType(EntryDetailsScreen);
+  final form = find.byType(EntryDetails);
   final drawer = find.byType(Drawer);
   final unsavedChanges = find.text(loc.unsavedChangesWarningTitle);
 
@@ -109,6 +110,13 @@ void main() {
     expect(details, findsOneWidget);
   }
 
+  Future<void> editEntry(WidgetTester tester) async {
+    await openEntry(tester);
+    await tester.tap(find.text(loc.editAction));
+    await tester.pumpAndSettle();
+    expect(form, findsOneWidget);
+  }
+
   Future<void> openDrawer(WidgetTester tester) async {
     await tester.tap(find.byType(DrawerButton));
     await tester.pumpAndSettle();
@@ -129,9 +137,33 @@ void main() {
     expect(closed, 1);
   }, variant: layouts);
 
+  testWidgets('Back leads from the form to the entry', (tester) async {
+    await show(tester);
+    await editEntry(tester);
+
+    await back(tester);
+    expect(unsavedChanges, findsNothing);
+    expect(form, findsNothing);
+    expect(details, findsOneWidget);
+
+    await back(tester);
+    expect(details, findsNothing);
+    expect(closed, 0);
+  }, variant: layouts);
+
+  testWidgets('a swipe leads from the form to the entry', (tester) async {
+    await show(tester);
+    await editEntry(tester);
+
+    await swipeBack(tester);
+    expect(form, findsNothing);
+    expect(details, findsOneWidget);
+    expect(closed, 0);
+  }, variant: layouts);
+
   testWidgets('Back asks before it discards an edit', (tester) async {
     await show(tester);
-    await openEntry(tester);
+    await editEntry(tester);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Login'),
       'Edited',
@@ -151,6 +183,11 @@ void main() {
     await back(tester);
     await tester.tap(find.text(loc.unsavedChangesDiscardActionLabel));
     await tester.pumpAndSettle();
+    expect(form, findsNothing);
+    expect(details, findsOneWidget);
+    expect(find.text('Edited'), findsNothing);
+
+    await back(tester);
     expect(details, findsNothing);
     expect(list, findsOneWidget);
     expect(closed, 0);
@@ -201,7 +238,7 @@ void main() {
 
   testWidgets('a swipe asks before it discards an edit', (tester) async {
     await show(tester);
-    await openEntry(tester);
+    await editEntry(tester);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Login'),
       'Edited',
@@ -296,7 +333,7 @@ void main() {
 
   testWidgets('turning the device keeps an edit', (tester) async {
     await show(tester);
-    await openEntry(tester);
+    await editEntry(tester);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Login'),
       'Edited',
@@ -320,7 +357,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await openEntry(tester);
+    await editEntry(tester);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Login'),
       'Edited',
@@ -332,13 +369,13 @@ void main() {
     await turn(tester);
     await tester.tap(find.text(loc.unsavedChangesDiscardActionLabel));
     await tester.pumpAndSettle();
-    expect(details, findsNothing);
-    expect(list, findsOneWidget);
+    expect(form, findsNothing);
+    expect(details, findsOneWidget);
 
     // It does not come back.
     await turn(tester);
-    expect(details, findsNothing);
-    await openEntry(tester);
+    expect(form, findsNothing);
+    expect(details, findsOneWidget);
     expect(find.text('Edited'), findsNothing);
     expect(closed, 0);
   }, variant: layouts);

@@ -115,6 +115,10 @@ Native analytics use a small allowlist in `lib/bloc/analytics.dart`. Declare eve
 
 Screens live in `lib/ui/screens/`, reusable widgets in `lib/ui/widgets/`. Screens expose a static `route()` factory that supplies **named** `RouteSettings` — `AnalyticsNavigatorObserver._screenNameFor` asserts (in debug) when a non-popup route has no name, so a new screen without a named route will trip that assert.
 
+An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with.
+
+Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.
+
 ## Conventions
 
 ### Localization

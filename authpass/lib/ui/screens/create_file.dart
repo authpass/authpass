@@ -5,6 +5,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/import/import_into_vault.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
@@ -332,7 +333,7 @@ class _ImportChoice extends StatelessWidget {
       return Row(
         spacing: 8,
         children: [
-          const Icon(Icons.playlist_add_check),
+          const Icon(AppIcons.import),
           Expanded(
             child: Text(
               loc.importPasswordsPending(
@@ -344,7 +345,7 @@ class _ImportChoice extends StatelessWidget {
           IconButton(
             onPressed: onRemove,
             tooltip: loc.importPasswordsRemove,
-            icon: const Icon(Icons.close),
+            icon: const Icon(AppIcons.close),
           ),
         ],
       );
@@ -357,7 +358,7 @@ class _ImportChoice extends StatelessWidget {
         ],
         TextButton.icon(
           onPressed: onChoose,
-          icon: const Icon(Icons.playlist_add),
+          icon: const Icon(AppIcons.import),
           label: Text(loc.importPasswordsAction),
         ),
       ],

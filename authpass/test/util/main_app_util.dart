@@ -63,7 +63,11 @@ Future<void> pumpMainApp(
         Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
         Provider<Deps>.value(value: _Deps()),
         Provider<Analytics>.value(value: _Analytics()),
-        Provider<AppData>.value(value: AppData()),
+        Provider<AppData>.value(
+          // There is no cache for them.
+          value: AppData((b) => b.fetchWebsiteIcons = false),
+        ),
+        Provider<AppDataBloc>.value(value: bloc.appDataBloc),
         Provider<KdbxBloc>.value(value: bloc),
         Provider<OpenedKdbxFiles>.value(value: bloc.openedFiles),
         ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),

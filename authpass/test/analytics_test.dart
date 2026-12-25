@@ -11,6 +11,7 @@ import 'package:authpass/env/env.dart';
 import 'package:authpass/env/fdroid.dart';
 import 'package:authpass/env/web.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -542,7 +543,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     expect(find.textContaining('Could not save'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.save));
+    await tester.tap(find.byIcon(AppIcons.save));
     await tester.pumpAndSettle();
     expect(preference.writes, [false, false]);
     expect(find.textContaining('Could not save'), findsNothing);
@@ -553,7 +554,7 @@ void main() {
     expect(a.enabled.value, isFalse);
     expect(await preference.isEnabled(), isFalse);
     expect(find.textContaining('Could not save'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.save));
+    await tester.tap(find.byIcon(AppIcons.save));
     await tester.pumpAndSettle();
     expect(preference.writes, [false, false, true, true]);
     expect(a.enabled.value, isTrue);

@@ -36,6 +36,12 @@ final defaultAuthPassShortcuts = [
     isAvailable: (_, {required isWeb}) => !isWeb,
   ),
   AuthPassShortcut.def(
+    key: LogicalKeyboardKey.keyE,
+    intent: EditEntryIntent(),
+    label: (loc) => loc.entryEditTitle,
+    includeRepeats: false,
+  ),
+  AuthPassShortcut.def(
     key: LogicalKeyboardKey.keyB,
     intent: CopyUsernameIntent(),
     label: (loc) => loc.shortcutCopyUsername,
@@ -76,6 +82,8 @@ final defaultAuthPassShortcuts = [
     key: LogicalKeyboardKey.keyG,
     intent: GeneratePasswordIntent(),
     label: (loc) => loc.shortcutGeneratePassword,
+    // Holding the keys would fill the field and then open the generator.
+    includeRepeats: false,
   ),
   AuthPassShortcut.def(
     key: LogicalKeyboardKey.keyU,
@@ -124,10 +132,19 @@ class AuthPassShortcut {
     required LogicalKeyboardKey key,
     required Intent intent,
     required LabelProvider label,
+    bool includeRepeats = true,
   }) : this(
-         mac: SingleActivator(key, meta: true),
-         linux: SingleActivator(key, control: true),
-         windows: SingleActivator(key, control: true),
+         mac: SingleActivator(key, meta: true, includeRepeats: includeRepeats),
+         linux: SingleActivator(
+           key,
+           control: true,
+           includeRepeats: includeRepeats,
+         ),
+         windows: SingleActivator(
+           key,
+           control: true,
+           includeRepeats: includeRepeats,
+         ),
          intent: intent,
          label: label,
        );
@@ -153,6 +170,19 @@ class AuthPassShortcut {
   final LabelProvider label;
   final bool Function(TargetPlatform platform, {required bool isWeb})
   isAvailable;
+
+  /// The keys for an intent, or null where people have no keyboard.
+  static String? keysFor<T extends Intent>(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    return switch (platform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => null,
+      _ => shortcutsFor(
+        platform,
+      ).where((it) => it.intent is T).firstOrNull?.keysLabel(context),
+    };
+  }
 
   /// The keys as people know them, like ⌘F or Ctrl+F.
   ///

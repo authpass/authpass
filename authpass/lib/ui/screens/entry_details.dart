@@ -3,7 +3,6 @@
 
 import 'dart:async';
 import 'dart:io' as io;
-import 'dart:ui' as ui;
 
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
@@ -14,14 +13,17 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/barcodescan_screen.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
+import 'package:authpass/ui/screens/entry_actions.dart';
+import 'package:authpass/ui/screens/entry_code.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
-import 'package:authpass/ui/screens/group_list.dart';
+import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -30,12 +32,10 @@ import 'package:authpass/ui/widgets/icon_selector.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/mobile_file_picker.dart';
-import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
-import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/otp_migration.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
@@ -45,13 +45,11 @@ import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:authpass_totp/totp.dart';
-import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -92,6 +90,12 @@ class EntryDetailsScreen extends StatefulWidget {
     );
   }
 
+  /// Whether leaving the screen with [key] would lose an edit.
+  static bool hasUnsavedEdit(GlobalKey? key) {
+    final state = key?.currentState;
+    return state is _EntryDetailsScreenState && state.isFormDirty;
+  }
+
   final KdbxEntry entry;
 
   @override
@@ -116,6 +120,13 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   EntryViewModel? entryViewModel;
   KdbxBloc? _kdbxBloc;
 
+  /// Whether the form is shown instead of the entry.
+  bool _editing = false;
+
+  /// An entry which was just added and never saved. There is nothing to go
+  /// back to when its form is canceled.
+  bool _isNew = false;
+
   @override
   String? saveForm(FormState form) {
     // A merge can unlink the entry or an ancestor without changing any
@@ -128,7 +139,43 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
       return AppLocalizations.of(context).entryFieldConflict;
     }
     entryDetailsKey.currentState?._applyIcon();
+    _editing = false;
+    _isNew = false;
     return null;
+  }
+
+  void _createDraft() {
+    _fields = EntryFieldDraft(widget.entry, onChanged: onFormChanged);
+    entryDetailsKey = GlobalKey<_EntryDetailsState>();
+  }
+
+  void _startEditing() {
+    if (!_editing) {
+      setState(() {
+        _createDraft();
+        _editing = true;
+      });
+    }
+  }
+
+  /// Goes back from the form to the entry.
+  Future<void> _stopEditing() async {
+    if (isFormDirty && !await EntryDetailsScreen.confirmDiscard(context)) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    if (_isNew) {
+      // Turning the device can have moved this to another navigator.
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      discardFormChanges();
+      _createDraft();
+      _editing = false;
+    });
   }
 
   /// Deliberately held here rather than in [StreamSubscriberMixin]'s bag.
@@ -165,6 +212,10 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_kdbxBloc == null) {
+      _isNew = context.read<KdbxBloc>().isNewEntry(widget.entry);
+      _editing = _isNew;
+    }
     _kdbxBloc = context.watch<KdbxBloc>();
     // Reload publishes the accepted file through KdbxBloc even when the
     // merge does not produce a new dirty-object notification.
@@ -181,8 +232,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
         (!isFormDirty && !identical(revision, _displayedRevision))) {
       // Rebuild clean controllers and undo stacks together. A draft held
       // across a deletion stays available for copying or discarding.
-      _fields = EntryFieldDraft(widget.entry, onChanged: onFormChanged);
-      entryDetailsKey = GlobalKey<_EntryDetailsState>();
+      _createDraft();
       _displayedRevision = revision;
     }
     // The same provider also reports vault closure. Its file source can
@@ -206,18 +256,25 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
     final entry = widget.entry;
     final loc = AppLocalizations.of(context);
     final analytics = context.watch<Analytics>();
+    if (_editing) {
+      return _buildForm(vm);
+    }
     return Scaffold(
       appBar: AppBar(
-        title: Text(vm.label?.takeUnlessBlank() ?? loc.noTitle),
         actions: <Widget>[
-          ...?!isDirty
-              ? null
-              : [
-                  IconButton(
-                    icon: const Icon(Icons.save),
-                    onPressed: saveCallback,
-                  ),
-                ],
+          // After moving the entry, for example, or if saving did not work.
+          if (isDirty || entry.isDirty) ...[
+            IconButton(
+              icon: const Icon(AppIcons.save),
+              tooltip: loc.saveButtonLabel,
+              onPressed: saveCallback,
+            ),
+          ],
+          TextButton.icon(
+            icon: const Icon(AppIcons.edit),
+            label: Text(loc.editAction),
+            onPressed: _startEditing,
+          ),
           AppBarMenu.createOverflowMenuButton(
             context,
             builder: (context) => [
@@ -249,7 +306,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     );
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.delete_forever),
+                    leading: const Icon(AppIcons.deleteForever),
                     title: Text(loc.deletePermanentlyAction),
                   ),
                 ),
@@ -258,13 +315,9 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     final previousParent = entry.previousParentGroup.get()?.let(
                       (that) => entry.file.findGroupByUuid(that),
                     );
-                    final entryDetails = entryDetailsKey.currentState;
-                    if (entryDetails == null) {
-                      return;
-                    }
-                    await entryDetails._showMoveToGroup(
-                      loc,
-                      vm.entry,
+                    await moveEntryToGroup(
+                      this.context,
+                      entry,
                       toGroup:
                           previousParent == null ||
                               previousParent.isInRecycleBin() ||
@@ -274,11 +327,18 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     );
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.restore_from_trash),
+                    leading: const Icon(AppIcons.restore),
                     title: Text(loc.restoreFromRecycleBinAction),
                   ),
                 ),
               ] else if (_fields.isAttached) ...[
+                PopupMenuItem(
+                  value: () => moveEntryToGroup(this.context, entry),
+                  child: ListTile(
+                    leading: const Icon(AppIcons.folder),
+                    title: Text(loc.entryMoveToGroup),
+                  ),
+                ),
                 PopupMenuItem(
                   value: () {
                     final oldGroup = entry.parent;
@@ -321,7 +381,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     );
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.delete),
+                    leading: const Icon(AppIcons.delete),
                     title: Text(loc.deleteAction),
                   ),
                 ),
@@ -338,7 +398,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                           );
                         },
                         child: ListTile(
-                          leading: const Icon(Icons.bug_report),
+                          leading: const Icon(AppIcons.bug),
                           title: Text(nonNls('Debug: Copy XML')),
                         ),
                       ),
@@ -347,19 +407,38 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
           ),
         ],
       ),
-      //      floatingActionButton: FloatingActionButton(
-      //        child: Icon(Icons.add),
-      //        onPressed: () {},
-      //      ),
+      body: Form(
+        // Saving goes through it, also when only the entry changed.
+        key: formKey,
+        child: EntryView(vm: vm, onEdit: _startEditing),
+      ),
+    );
+  }
+
+  Widget _buildForm(EntryViewModel vm) {
+    final loc = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(AppIcons.close),
+          tooltip: loc.cancel,
+          onPressed: _stopEditing,
+        ),
+        title: Text(_isNew ? loc.entryNewTitle : loc.entryEditTitle),
+        actions: [
+          FilledButton.icon(
+            icon: const Icon(AppIcons.save),
+            label: Text(loc.saveButtonLabel),
+            onPressed: isDirty || widget.entry.isDirty ? saveCallback : null,
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
       body: PopScope(
-        canPop: !isFormDirty,
-        onPopInvokedWithResult: (didPop, result) async {
-          if (didPop) {
-            return;
-          }
-          if (await EntryDetailsScreen.confirmDiscard(context) && mounted) {
-            // Turning the device can have moved this to another navigator.
-            Navigator.of(context).pop();
+        canPop: _isNew && !isFormDirty,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) {
+            _stopEditing();
           }
         },
         child: Form(
@@ -369,7 +448,6 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
             key: entryDetailsKey,
             entry: vm,
             fields: _fields,
-            onSavedPressed: !isDirty && !entry.isDirty ? null : saveCallback,
           ),
         ),
       ),
@@ -396,6 +474,13 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
       final release = context.read<KdbxBloc>().holdBackgroundRefresh(file);
       setState(() => _releaseRefresh = release);
     }
+  }
+
+  /// Forgets that the form was changed. The caller replaces its fields.
+  @protected
+  void discardFormChanges() {
+    _releaseRefresh?.call();
+    _releaseRefresh = null;
   }
 
   @override
@@ -513,12 +598,10 @@ class EntryDetails extends StatefulWidget {
     super.key,
     required this.entry,
     required this.fields,
-    required this.onSavedPressed,
   });
 
   final EntryViewModel entry;
   final EntryFieldDraft fields;
-  final VoidCallback? onSavedPressed;
 
   @override
   _EntryDetailsState createState() => _EntryDetailsState();
@@ -566,30 +649,14 @@ class _EntryDetailsState extends State<EntryDetails> {
           final context = FocusManager.instance.primaryFocus?.context;
           if (context != null) {
             _logger.fine('context: $context');
-            if (context.widget is EditableText) {
-              final ctrl = (context.widget as EditableText).controller;
-              if (!ctrl.selection.isCollapsed && ctrl.selection.isNormalized) {
-                final data = ctrl.selection.textInside(ctrl.text);
-                if (data.isNotEmpty) {
-                  Clipboard.setData(ClipboardData(text: data));
-                  if (mounted) {
-                    final loc = AppLocalizations.of(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(loc.copiedToClipboard)),
-                    );
-                  }
-                  return;
-                }
-              }
+            if (copySelectedText(this.context)) {
+              return;
             }
 
             final entryFieldState = context
                 .findAncestorStateOfType<_EntryFieldState>();
             if (entryFieldState != null) {
               entryFieldState.copyValue();
-              return;
-            }
-            if (widget is EditableText) {
               return;
             }
           }
@@ -783,7 +850,6 @@ class _EntryDetailsState extends State<EntryDetails> {
     final vm = widget.entry;
     final entry = widget.entry.entry;
     final attached = widget.fields.isAttached;
-    final formatUtils = Provider.of<FormatUtils>(context);
     final theme = Theme.of(context);
     final loc = AppLocalizations.of(context);
 
@@ -818,23 +884,13 @@ class _EntryDetailsState extends State<EntryDetails> {
                       children: <Widget>[
                         const SizedBox(height: 16),
                         EntryMetaInfo(
-                          label: loc.entryInfoFile,
-                          value: entry.file.body.meta.databaseName.get(),
-                        ),
-                        EntryMetaInfo(
                           label: loc.entryInfoGroup,
                           value: attached
                               ? vm.groupNames.join(' » ') // NON-NLS
                               : loc.entryDeletedElsewhere,
                           onTap: attached
-                              ? () => _showMoveToGroup(loc, vm.entry)
+                              ? () => moveEntryToGroup(context, vm.entry)
                               : null,
-                        ),
-                        EntryMetaInfo(
-                          label: loc.entryInfoLastModified,
-                          value: formatUtils.formatDateFull(
-                            vm.entry.times.lastModificationTime.get()!,
-                          ),
                         ),
                         const SizedBox(height: 16),
                       ],
@@ -927,8 +983,8 @@ class _EntryDetailsState extends State<EntryDetails> {
                     child: Row(
                       children: <Widget>[
                         info == null
-                            ? const Icon(Icons.attach_file)
-                            : const Icon(Icons.cloud),
+                            ? const Icon(AppIcons.attachment)
+                            : const Icon(AppIcons.cloud),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Column(
@@ -960,78 +1016,15 @@ class _EntryDetailsState extends State<EntryDetails> {
                 );
               }),
               LinkButton(
-                icon: const Icon(Icons.attach_file),
+                icon: const Icon(AppIcons.attachment),
                 onPressed: attached ? _attachFile : null,
                 child: Text(loc.entryAddAttachment),
-              ),
-              const SizedBox(height: 16),
-              PrimaryButton(
-                icon: const Icon(Icons.save),
-                onPressed: widget.onSavedPressed,
-                child: Text(loc.saveButtonLabel),
               ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  Future<KdbxGroup?> _showMoveToGroup(
-    AppLocalizations loc,
-    KdbxEntry entry, {
-    final KdbxGroup? toGroup,
-  }) async {
-    final file = entry.file;
-    // The element itself, while there certainly is one. `State.context` throws
-    // once this screen has been disposed, and the snackbar below outlives it -
-    // so reading it inside the undo action would throw before the callee got
-    // the chance to check whether it is still any good.
-    final screenContext = context;
-    final newGroup =
-        toGroup ??
-        (await Navigator.of(context).push(
-          GroupListFlat.route(
-            {entry.parent!},
-            groupListMode: GroupListMode.singleSelect,
-            rootGroup: entry.file.body.rootGroup,
-          ),
-        ))?.firstOrNull;
-    if (newGroup != null && widget.fields.isAttached) {
-      final oldGroup = entry.parent;
-      try {
-        file.move(entry, newGroup);
-      } on KdbxDuplicateUuidException catch (e, trace) {
-        // The target group already holds another entry with this uuid, so the
-        // move was refused before it changed anything. Restoring an entry from
-        // the recycle bin comes through here too, which is the likeliest way
-        // into this for a database which needs repairing.
-        _logger.warning('Unable to move ${entry.uuid}', e, trace);
-        offerDuplicateUuidRepairForFile(screenContext, file);
-        return null;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(loc.movedEntryToGroup(newGroup.name.get()!)),
-          action: SnackBarAction(
-            label: loc.undoButtonLabel,
-            onPressed: () {
-              try {
-                file.move(entry, oldGroup!);
-              } on KdbxDuplicateUuidException catch (e, trace) {
-                _logger.warning(
-                  'Unable to undo moving ${entry.uuid}',
-                  e,
-                  trace,
-                );
-                offerDuplicateUuidRepairForFile(screenContext, file);
-              }
-            },
-          ),
-        ),
-      );
-    }
-    return newGroup;
   }
 
   Future<void> _attachFile() async {
@@ -1194,7 +1187,7 @@ class AttachmentBottomSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         ListTile(
-          leading: const Icon(Icons.open_in_new),
+          leading: const Icon(AppIcons.open),
           title: Text(loc.entryAttachmentOpenActionLabel),
           onTap: () async {
             analytics.events.trackAttachmentAction('open');
@@ -1218,7 +1211,7 @@ class AttachmentBottomSheet extends StatelessWidget {
           },
         ),
         ListTile(
-          leading: const Icon(Icons.share),
+          leading: const Icon(AppIcons.share),
           title: Text(loc.entryAttachmentShareActionLabel),
           onTap: () async {
             analytics.events.trackAttachmentAction('share');
@@ -1266,7 +1259,7 @@ class AttachmentBottomSheet extends StatelessWidget {
         ),
         if (!AuthPassPlatform.isWeb)
           ListTile(
-            leading: const Icon(Icons.save),
+            leading: const Icon(AppIcons.save),
             title: Text(loc.entryAttachmentSaveActionLabel),
             onTap: () async {
               analytics.events.trackAttachmentAction('saveToDevice');
@@ -1300,7 +1293,7 @@ class AttachmentBottomSheet extends StatelessWidget {
             },
           ),
         ListTile(
-          leading: const Icon(Icons.delete),
+          leading: const Icon(AppIcons.delete),
           title: Text(loc.entryAttachmentRemoveActionLabel),
           onTap: () async {
             analytics.events.trackAttachmentAction('remove');
@@ -1348,7 +1341,7 @@ class EntryMetaInfo extends StatelessWidget {
                 ? null
                 : [
                     Icon(
-                      Icons.edit,
+                      AppIcons.edit,
                       size: 16,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -1391,7 +1384,7 @@ class _AddFieldButtonState extends State<AddFieldButton> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     return LinkButton(
-      icon: const Icon(Icons.add_circle_outline),
+      icon: const Icon(AppIcons.addField),
       onPressed: () async {
         final rb = context.findRenderObject() as RenderBox;
         final overlay =
@@ -1637,7 +1630,9 @@ class _EntryFieldState extends State<EntryField>
       _keyboardRegistration?.dispose();
       final keyboardShortcutEvents = context.watch<KeyboardShortcutEvents>();
       _keyboardRegistration = keyboardShortcutEvents.registerActions({
-        GeneratePassword: CallbackAction(onInvoke: (_) => _generatePassword()),
+        GeneratePasswordIntent: CallbackAction(
+          onInvoke: (_) => _onGenerateShortcut(),
+        ),
       });
     }
   }
@@ -1668,7 +1663,7 @@ class _EntryFieldState extends State<EntryField>
       // Protected Tray settings can contain invalid UTF-8. Keep the bytes
       // out of Flutter diagnostics and leave the field untouched on Save.
       return ListTile(
-        leading: const Icon(Icons.error_outline),
+        leading: const Icon(AppIcons.error),
         title: Text(widget.fieldKey.key),
         subtitle: Text(loc.otpInvalidKeyTitle),
       );
@@ -1682,7 +1677,7 @@ class _EntryFieldState extends State<EntryField>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.lock),
+            const Icon(AppIcons.copy),
             const SizedBox(height: 4),
             Text(loc.swipeCopyField),
           ],
@@ -1719,7 +1714,7 @@ class _EntryFieldState extends State<EntryField>
                 child: AnimatedCrossFade(
                   duration: const Duration(milliseconds: 300),
                   firstChild: PopupMenuButton<EntryAction>(
-                    icon: const Icon(Icons.more_vert),
+                    icon: const Icon(AppIcons.more),
                     offset: const Offset(0, 32),
                     onSelected: _handleMenuEntrySelected,
                     itemBuilder: _buildMenuEntries,
@@ -1891,7 +1886,7 @@ class _EntryFieldState extends State<EntryField>
       PopupMenuItem(
         value: EntryAction.copy,
         child: ListTile(
-          leading: const Icon(Icons.content_copy),
+          leading: const Icon(AppIcons.copy),
           title: Text(loc.swipeCopyField),
         ),
       ),
@@ -1899,14 +1894,14 @@ class _EntryFieldState extends State<EntryField>
       PopupMenuItem(
         value: EntryAction.rename,
         child: ListTile(
-          leading: const Icon(Icons.edit),
+          leading: const Icon(AppIcons.edit),
           title: Text(loc.fieldRename),
         ),
       ),
       PopupMenuItem(
         value: EntryAction.passwordGenerator,
         child: ListTile(
-          leading: const FaIcon(FontAwesomeIcons.shuffle),
+          leading: const Icon(AppIcons.generate),
           title: Text(loc.generatePassword),
           //            subtitle: null,
         ),
@@ -1916,7 +1911,7 @@ class _EntryFieldState extends State<EntryField>
         value: EntryAction.protect,
         child: ListTile(
           leading: Icon(
-            _isProtected ? Icons.no_encryption : Icons.enhanced_encryption,
+            _isProtected ? AppIcons.unprotect : AppIcons.protect,
           ),
           title: Text(_isProtected ? loc.fieldUnprotect : loc.fieldProtect),
         ),
@@ -1924,7 +1919,7 @@ class _EntryFieldState extends State<EntryField>
       PopupMenuItem(
         value: EntryAction.delete,
         child: ListTile(
-          leading: const Icon(Icons.delete),
+          leading: const Icon(AppIcons.delete),
           title: Text(loc.deleteAction),
         ),
       ),
@@ -1932,7 +1927,7 @@ class _EntryFieldState extends State<EntryField>
         value: EntryAction.show,
         child: ListTile(
           //                    leading: Icon(Icons.present_to_all),
-          leading: const FaIcon(FontAwesomeIcons.qrcode),
+          leading: const Icon(AppIcons.qrCode),
           title: Text(loc.fieldPresent),
         ),
       ),
@@ -1940,36 +1935,7 @@ class _EntryFieldState extends State<EntryField>
   }
 
   @override
-  Future<void> openUrl() async {
-    context.events.trackEntryAction(EntryActionType.openUrl);
-    final url = _valueCurrent!;
-    final loc = AppLocalizations.of(context);
-    String? openError;
-    try {
-      var parsed = Uri.parse(url);
-      if (!parsed.hasScheme) {
-        parsed = Uri.parse('http://$url'); // NON-NLS
-      }
-      _logger.finer('Opening url $url ($parsed)');
-      if (await DialogUtils.openUrl(parsed.toString())) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(loc.launchedUrl(url))));
-      } else {
-        openError = loc.unableToLaunchUrlNoHandler;
-      }
-    } catch (e, stackTrace) {
-      openError = e.toString();
-      _logger.severe('Unable to open url.', e, stackTrace);
-    }
-    if (openError != null) {
-      await DialogUtils.showErrorDialog(
-        context,
-        loc.unableToLaunchUrlTitle,
-        loc.unableToLaunchUrlDescription(url, openError),
-      );
-    }
-  }
+  Future<void> openUrl() => openEntryUrl(context, _valueCurrent!);
 
   @override
   Future<void> generatePassword() => _generatePassword();
@@ -1979,7 +1945,10 @@ class _EntryFieldState extends State<EntryField>
     final appData = await Provider.of<AppDataBloc>(
       context,
       listen: false,
-    ).store.load();
+    ).load();
+    if (!mounted) {
+      return;
+    }
     final length = appData.passwordGeneratorLength ?? 16;
     _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
@@ -1989,14 +1958,24 @@ class _EntryFieldState extends State<EntryField>
     );
   }
 
+  /// Never replaces a password without asking.
+  Future<void> _onGenerateShortcut() async {
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    if (_valueCurrent?.isNotEmpty == true) {
+      await _launchPasswordGenerator();
+    } else {
+      await _generatePassword();
+    }
+  }
+
   Future<void> _launchPasswordGenerator() async {
     final password = await Navigator.of(
       context,
     ).push(PasswordGeneratorScreen.route(finishButton: FinishButtonStyle.done));
-    if (password != null) {
-      setState(() {
-        _generatedPassword(password);
-      });
+    if (password != null && mounted) {
+      _generatedPassword(password);
     }
   }
 
@@ -2083,6 +2062,7 @@ class _EntryFieldState extends State<EntryField>
   Widget _buildStringEntryFieldEditor() {
     return StringEntryFieldEditor(
       onSaved: (_) => _saveEdit(),
+      isProtected: _isProtected,
       fieldKey: widget.fieldKey,
       commonField: widget.commonField,
       controller: _controller,
@@ -2118,7 +2098,7 @@ class _EntryFieldState extends State<EntryField>
       PopupMenuItem(
         value: EntryAction.generateEmail,
         child: ListTile(
-          leading: const Icon(Icons.cloud),
+          leading: const Icon(AppIcons.cloud),
           title: Text(loc.fieldGenerateEmail),
           subtitle: const Text(Env.AuthPassCloud),
         ),
@@ -2130,10 +2110,7 @@ class _EntryFieldState extends State<EntryField>
 class _OtpEntryFieldState extends _EntryFieldState {
   Timer? _timer;
 
-  Totp? _currentOtp;
-
-  /// Without a code: whether the token is fine, but of an unsupported kind.
-  bool _unsupported = false;
+  late EntryCode _code;
 
   // Token changes are staged on the draft. There is no text editor.
   @override
@@ -2144,21 +2121,9 @@ class _OtpEntryFieldState extends _EntryFieldState {
       widget.entry.getString(widget.fieldKey)?.getText() ?? CharConstants.empty;
 
   Totp? _updateOtp() {
-    Totp? otp;
-    var unsupported = false;
-    try {
-      final auth = KdbxTotp.readField(widget.entry.getString, widget.fieldKey);
-      otp = Totp.at(auth, clock.now());
-    } on FormatException catch (e) {
-      // Clear any previously displayed code and show the localized error.
-      otp = null;
-      unsupported = e is UnsupportedTokenException;
-    }
-    setState(() {
-      _currentOtp = otp;
-      _unsupported = unsupported;
-    });
-    return otp;
+    final code = EntryCode.read(widget.entry.getString, widget.fieldKey);
+    setState(() => _code = code);
+    return code.totp;
   }
 
   @override
@@ -2193,14 +2158,9 @@ class _OtpEntryFieldState extends _EntryFieldState {
 
   @override
   Widget _buildEntryFieldEditor() {
-    final otp = _currentOtp;
+    final otp = _code.totp;
     if (otp == null) {
-      final loc = AppLocalizations.of(context);
-      return Text(
-        _unsupported
-            ? loc.otpUnsupportedTokenBody
-            : loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody),
-      );
+      return Text(_code.errorText(AppLocalizations.of(context)));
     }
     return OtpFieldEntryEditor(
       period: otp.period,
@@ -2241,7 +2201,7 @@ class _OtpEntryFieldState extends _EntryFieldState {
           PopupMenuItem(
             value: EntryAction.copyRawData,
             child: ListTile(
-              leading: const Icon(Icons.code),
+              leading: const Icon(AppIcons.code),
               title: Text(loc.otpCopySecretActionLabel),
             ),
           ),
@@ -2266,63 +2226,34 @@ class ObscuredEntryFieldEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = ThemeUtil.iconColor(Theme.of(context), null);
-    final theme = Theme.of(context);
     final loc = AppLocalizations.of(context);
-
+    final icon = commonField?.icon;
     return Stack(
       alignment: Alignment.centerRight,
       children: [
-        InputDecorator(
-          decoration: InputDecoration(
-            prefixIcon: commonField?.icon == null
-                ? null
-                : Icon(commonField!.icon),
-            labelText: commonField?.displayName ?? fieldKey.key,
-            filled: true,
-            labelStyle: TextStyle(color: color.withValues(alpha: 0.2)),
-          ),
-          child: Text(
-            nonNls('*') * 10,
-            style: TextStyle(color: color.withValues(alpha: 0.2)),
-          ),
-        ),
-        Positioned.fill(
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                sigmaX: 0.5,
-                sigmaY: 0.5,
+        Semantics(
+          button: true,
+          hint: loc.entryFieldProtected,
+          child: InkWell(
+            onTap: onPressed,
+            child: InputDecorator(
+              decoration: InputDecoration(
+                prefixIcon: icon == null ? null : Icon(icon),
+                labelText: commonField?.displayName ?? fieldKey.key,
+                filled: true,
               ),
-              child: LinkButton(
-                onPressed: onPressed,
-                child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.only(
-                    left: 24.0,
-                    right: 24.0,
-                    // bottom: 16,
-                  ),
-                  child: Text(
-                    loc.entryFieldProtected,
-                    style: TextStyle(
-                      color: theme.colorScheme.primary,
-                      shadows: [
-                        Shadow(
-                          color: theme.colorScheme.surfaceContainer,
-                          blurRadius: 5,
-                        ),
-                      ],
-                    ),
-                  ),
+              child: ExcludeSemantics(
+                child: Text(
+                  nonNls('\u2022') * 12,
+                  maxLines: 1,
+                  style: AuthPassTheme.monoStyle,
                 ),
               ),
             ),
           ),
         ),
         IconButton(
-          icon: const FaIcon(FontAwesomeIcons.eye),
-          color: color,
+          icon: const Icon(AppIcons.visible),
           tooltip: loc.entryFieldActionRevealField,
           onPressed: onShowPressed,
         ),
@@ -2334,6 +2265,7 @@ class ObscuredEntryFieldEditor extends StatelessWidget {
 class StringEntryFieldEditor extends StatelessWidget {
   const StringEntryFieldEditor({
     super.key,
+    required this.isProtected,
     required this.onSaved,
     required this.controller,
     required this.formFieldKey,
@@ -2347,6 +2279,7 @@ class StringEntryFieldEditor extends StatelessWidget {
   final FocusNode focusNode;
   final CommonField? commonField;
   final KdbxKey fieldKey;
+  final bool isProtected;
   final TextEditingController? controller;
   final FormFieldSetter<String> onSaved;
   final FieldDelegate delegate;
@@ -2363,6 +2296,9 @@ class StringEntryFieldEditor extends StatelessWidget {
           key: formFieldKey,
           maxLines: null,
           focusNode: focusNode,
+          style: isProtected
+              ? AuthPassTheme.monoStyle
+              : const TextStyle(fontFeatures: AuthPassTheme.exactCharacters),
           decoration: InputDecoration(
             filled: true,
             prefixIcon: commonField?.icon == null
@@ -2386,7 +2322,7 @@ class StringEntryFieldEditor extends StatelessWidget {
                 controller!.text.isEmpty) {
               return IconButton(
                 tooltip: '${loc.menuItemGeneratePassword} (cmd+g)', // NON-NLS
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(AppIcons.generate),
                 onPressed: delegate.generatePassword,
                 color: color,
               );
@@ -2395,7 +2331,7 @@ class StringEntryFieldEditor extends StatelessWidget {
                 controller!.text.isNotEmpty) {
               return IconButton(
                 tooltip: '${loc.actionOpenUrl} (shift+cmd+U)', // NON-NLS
-                icon: const Icon(Icons.open_in_new),
+                icon: const Icon(AppIcons.open),
                 onPressed: delegate.openUrl,
                 color: color,
               );

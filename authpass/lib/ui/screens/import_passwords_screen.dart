@@ -2,6 +2,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/import/csv_table.dart';
 import 'package:authpass/import/password_export.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/widgets/pick_file.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
@@ -168,14 +169,14 @@ class _Start extends StatelessWidget {
             ),
           ),
           _Note(
-            icon: Icons.lock_open_outlined,
+            icon: AppIcons.unprotect,
             text: loc.importPasswordsUnencrypted,
           ),
           if (error case final error?) ...[
             Semantics(
               liveRegion: true,
               child: _Note(
-                icon: Icons.error_outline,
+                icon: AppIcons.error,
                 text: error,
                 color: theme.colorScheme.error,
               ),
@@ -260,7 +261,7 @@ class _Review extends StatelessWidget {
                     const SizedBox(height: 16),
                     if (unreadableCodes > 0) ...[
                       _Note(
-                        icon: Icons.timer_off_outlined,
+                        icon: AppIcons.warning,
                         text: loc.importPasswordsUnreadableCodes(
                           unreadableCodes,
                         ),
@@ -268,7 +269,7 @@ class _Review extends StatelessWidget {
                       const SizedBox(height: 16),
                     ],
                     _Note(
-                      icon: Icons.info_outline,
+                      icon: AppIcons.info,
                       text: loc.importPasswordsNotInFile,
                     ),
                   ],

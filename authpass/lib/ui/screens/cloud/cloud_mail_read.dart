@@ -2,6 +2,7 @@ import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_viewmodel.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/async/retry_future_builder.dart';
@@ -17,7 +18,6 @@ import 'package:enough_mail/enough_mail.dart';
 import 'package:flinq/flinq.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_file/open_file.dart';
@@ -103,8 +103,8 @@ class _EmailReadScreenState extends State<EmailReadScreen> {
               if (hasText && hasHtml) ...[
                 IconButton(
                   icon: _forcePlainText
-                      ? const FaIcon(FontAwesomeIcons.html5)
-                      : const FaIcon(FontAwesomeIcons.textSlash),
+                      ? const Icon(AppIcons.html)
+                      : const Icon(AppIcons.code),
                   onPressed: () {
                     setState(() {
                       _forcePlainText = !_forcePlainText;
@@ -114,7 +114,7 @@ class _EmailReadScreenState extends State<EmailReadScreen> {
               ],
               if (attachments.isNotEmpty) ...[
                 PopupMenuButton<VoidCallback>(
-                  icon: const Icon(Icons.attach_file),
+                  icon: const Icon(AppIcons.attachment),
                   itemBuilder: (context) => attachments
                       .map(
                         (a) => PopupMenuItem(
@@ -132,7 +132,7 @@ class _EmailReadScreenState extends State<EmailReadScreen> {
                             _logger.fine('finished opening $result');
                           },
                           child: ListTile(
-                            leading: FaIcon(_iconFor(a)),
+                            leading: Icon(_iconFor(a)),
                             title: Text(a.fileName!),
                           ),
                         ),
@@ -143,7 +143,7 @@ class _EmailReadScreenState extends State<EmailReadScreen> {
               ],
               if (!_forwarded) ...[
                 IconButton(
-                  icon: const Icon(Icons.forward),
+                  icon: const Icon(AppIcons.forward),
                   onPressed: () async {
                     await widget.bloc.forwardMail(widget.emailMessage);
                     setState(() {
@@ -154,7 +154,7 @@ class _EmailReadScreenState extends State<EmailReadScreen> {
               ],
               Builder(
                 builder: (context) => IconButton(
-                  icon: const Icon(Icons.delete),
+                  icon: const Icon(AppIcons.delete),
                   onPressed: () async {
                     Navigator.of(context).pop();
                     await widget.bloc.deleteMail(widget.emailMessage);
@@ -175,11 +175,11 @@ class _EmailReadScreenState extends State<EmailReadScreen> {
     );
   }
 
-  FaIconData _iconFor(ContentInfo a) {
+  IconData _iconFor(ContentInfo a) {
     if (a.contentType!.mediaType.sub == MediaSubtype.applicationPdf) {
-      return FontAwesomeIcons.filePdf;
+      return AppIcons.filePdf;
     }
-    return FontAwesomeIcons.paperclip;
+    return AppIcons.attachment;
   }
 }
 
@@ -198,6 +198,7 @@ class EmailRead extends StatelessWidget {
   Widget build(BuildContext context) {
     final textStyle = Theme.of(context).textTheme.bodyLarge!.copyWith(
       fontFamily: AuthPassTheme.monoFontFamily,
+      fontFeatures: AuthPassTheme.exactCharacters,
       height: 1.4,
     );
     final loc = AppLocalizations.of(context);
@@ -246,7 +247,7 @@ class EmailRead extends StatelessWidget {
     );
     const iconSize = 56.0;
     Icon fallbackIcon(BuildContext context) => Icon(
-      Icons.email,
+      AppIcons.email,
       color: theme.iconColor(null),
       size: iconSize,
     );

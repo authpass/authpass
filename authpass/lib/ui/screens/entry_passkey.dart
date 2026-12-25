@@ -1,4 +1,5 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
@@ -40,6 +41,43 @@ class EntryPasskey {
   final String username;
 }
 
+/// Explains what [passkey] is and what it is for.
+Future<void> showPasskeyInfo(
+  BuildContext context,
+  EntryPasskey passkey,
+) => showDialog<void>(
+  context: context,
+  routeSettings: const RouteSettings(name: '/dialog/passkeyInfo'),
+  builder: (context) {
+    final loc = AppLocalizations.of(context);
+    final site = passkey.site;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(loc.entryPasskeyInfoTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          Text(loc.entryPasskeyInfoBody),
+          Text(
+            site == null
+                ? loc.entryPasskeyUnreadable
+                : loc.entryPasskeyInfoSite(site),
+          ),
+          Text(loc.entryPasskeyInfoAccounts),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).okButtonLabel),
+        ),
+      ],
+    );
+  },
+);
+
 /// Read-only row for the passkey of an entry.
 class EntryPasskeyRow extends StatelessWidget {
   const EntryPasskeyRow({
@@ -68,39 +106,6 @@ class EntryPasskeyRow extends StatelessWidget {
     }
   }
 
-  Future<void> _showInfo(BuildContext context) => showDialog<void>(
-    context: context,
-    routeSettings: const RouteSettings(name: '/dialog/passkeyInfo'),
-    builder: (context) {
-      final loc = AppLocalizations.of(context);
-      final site = passkey.site;
-      return AlertDialog(
-        scrollable: true,
-        title: Text(loc.entryPasskeyInfoTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            Text(loc.entryPasskeyInfoBody),
-            Text(
-              site == null
-                  ? loc.entryPasskeyUnreadable
-                  : loc.entryPasskeyInfoSite(site),
-            ),
-            Text(loc.entryPasskeyInfoAccounts),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(MaterialLocalizations.of(context).okButtonLabel),
-          ),
-        ],
-      );
-    },
-  );
-
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -116,8 +121,8 @@ class EntryPasskeyRow extends StatelessWidget {
                   InputDecorator(
                     decoration: InputDecoration(
                       filled: true,
-                      prefixIcon: const Icon(Icons.key),
-                      suffixIcon: const Icon(Icons.info_outline),
+                      prefixIcon: const Icon(AppIcons.passkey),
+                      suffixIcon: const Icon(AppIcons.info),
                       labelText: loc.entryPasskeyLabel,
                     ),
                     child: DefaultTextStyle.merge(
@@ -138,7 +143,9 @@ class EntryPasskeyRow extends StatelessWidget {
                   Positioned.fill(
                     child: Material(
                       type: MaterialType.transparency,
-                      child: InkWell(onTap: () => _showInfo(context)),
+                      child: InkWell(
+                        onTap: () => showPasskeyInfo(context, passkey),
+                      ),
                     ),
                   ),
                 ],
@@ -149,7 +156,7 @@ class EntryPasskeyRow extends StatelessWidget {
           SizedBox.square(
             dimension: 48,
             child: IconButton(
-              icon: const Icon(Icons.delete),
+              icon: const Icon(AppIcons.delete),
               tooltip: loc.entryPasskeyRemoveAction,
               onPressed: () => _confirmRemove(context),
             ),
