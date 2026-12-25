@@ -1,5 +1,6 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
 // Match the Material library used by AuthPassApp.
@@ -17,12 +18,16 @@ Future<void> saveChangedFiles(BuildContext context) async {
   final scaffold = ScaffoldMessenger.of(context);
   final kdbxBloc = context.read<KdbxBloc>();
   final savedFiles = <String>[];
+  final notices = <String>{};
   final errors = <(Object, StackTrace)>[];
   for (final entry in kdbxBloc.openedFiles.entries.toList()) {
     if (entry.key.supportsWrite && entry.value.kdbxFile.hasChangesToSave) {
       try {
         await kdbxBloc.saveFile(entry.value.kdbxFile);
         savedFiles.add(entry.key.displayName);
+        if (entry.key.saveNotice(loc) case final notice?) {
+          notices.add(notice);
+        }
       } catch (e, stackTrace) {
         _logger.warning('Error while saving database.', e, stackTrace);
         errors.add((e, stackTrace));
@@ -33,10 +38,13 @@ Future<void> saveChangedFiles(BuildContext context) async {
     scaffold.showSnackBar(
       SnackBar(
         content: Text(
-          loc.savedFiles(
-            savedFiles.length,
-            savedFiles.join(Nls.COMMA_SPACE),
-          ),
+          [
+            loc.savedFiles(
+              savedFiles.length,
+              savedFiles.join(Nls.COMMA_SPACE),
+            ),
+            ...notices,
+          ].join(CharConstants.newLine),
         ),
       ),
     );

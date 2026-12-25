@@ -60,6 +60,10 @@ abstract class FileSource {
   /// Returns null if this is not known.
   String? storageName(AppLocalizations loc) => null;
 
+  /// Tells where changes are saved if that is not the file the user knows.
+  /// Returns null if there is nothing to explain.
+  String? saveNotice(AppLocalizations loc) => null;
+
   /// The account which is used to access the storage. It is not necessarily the
   /// owner of the file, because files can be shared.
   ///

@@ -55,6 +55,9 @@ class _PromptSource extends Fake implements FileSource {
   String get displayPath => 'second.kdbx';
 
   @override
+  String? saveNotice(AppLocalizations loc) => null;
+
+  @override
   Future<void> contentPreCache() async {}
 }
 
