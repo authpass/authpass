@@ -23,6 +23,7 @@ Names in the first column follow Flutter's `ColorScheme` where one fits. Contras
 | `error` | `#B3261E` | `#FFB4AB` | 5.8 / 9.7 on panels |
 | `onError` | `#FFFFFF` | `#561E19` | 6.5 / 7.8 |
 | Success (own role) | `#1C6B43` | `#8ED8AE` | 5.7 / 9.9 on panels |
+| Text on success (own role) | `#FFFFFF` | `#0F3320` | 6.5 / 8.3 |
 | Warning text on its fill (own role) | `#7A4300` on `#FFEFD9` | `#F6BC78` on `#382A17` | 7.1 / 8.2 |
 | Search match, text on its fill (own role) | `#2B2200` on `#FFE08A` | `#FFF3C4` on `#6B5A12` | 12.2 / 6.1 |
 
@@ -46,12 +47,14 @@ Used by the logo, and by the entry view if the key design is built. Top is the u
 
 ## Notes for the app
 
-- `authpass/lib/theme.dart` sets only `primarySwatch`, which Material 3 ignores. Set a full `ColorScheme` with fixed values for light and dark. `ColorScheme.fromSeed` would shift these colors.
-- `AuthPassTheme.primaryColor` is also `linkColor` and one of `defaultFileColors`. Links should take `primary` from the theme. The file color must stay as it is, because it can be stored in people's settings.
-- Many screens read the old `theme.primaryColor`, for example `password_list.dart`, `password_list_drawer.dart`, `about.dart`, `onboarding.dart`, `link_button.dart` and `icon_selector.dart`. A new `ColorScheme` does not reach them all correctly by itself. Move them to `colorScheme.primary` and check each in dark mode, where the text on it is dark.
-- The browser windows build their own scheme with `seedColor` in `lib/browser/look.dart` and `lib/browser/chooser.dart`, and `lib/browser/desktop.dart` uses the constant directly. They should use the same fixed scheme.
-- Success, warning, search match and the three bands need a `ThemeExtension`.
+- The values are in `authpass/lib/theme.dart`: `authPassColorScheme` for the roles of Material, and the extension `AuthPassColors` for success, warning and search match. They are fixed, because `ColorScheme.fromSeed` would shift them. The app and the Chrome pages use the same ones, and `authpass/test/theme_test.dart` checks their contrast.
+- Roles which are not in the table above have derived values, for example the other container surfaces and `errorContainer`.
+- Take colors from `Theme.of(context).colorScheme`. Text on `primary` is `onPrimary`, which is dark in the dark theme.
+- `#626BC6` is `AuthPassTheme.logoColor` and also one of `defaultFileColors`. The file color must stay as it is, because it can be stored in people's settings.
+- The icons of the group list and of recent files, and the add button with several vaults, still have the color of the vault, because they have no other mark for it yet.
+- The two buttons of the first start have the light `primary` in both modes, because their pictures are pale.
+- The three bands are not in the code yet, because no screen uses them.
 - The app uses `material_ui` since [authpass/authpass#634](https://github.com/authpass/authpass/pull/634), so one theme can reach the app, the Chrome pages in `lib/browser/`, `flutter_speed_dial` and `badges`.
-- Packages that still use the old library get only the color scheme, text theme, visual density and platform, through `OldMaterialBridge`. Component themes and the `ThemeExtension` do not reach them. The bridge depends on a deprecated class, so replace or update these packages when a redesign step touches their screens: `percent_indicator` (entry), `filesystem_picker` (setup), `flutter_colorpicker` (settings). `flutter_linkify` (cloud mail) belongs to no step yet.
+- Packages that still use the old library get only the color scheme, text theme, visual density and platform, through `OldMaterialBridge`. Component themes do not reach them. The bridge depends on a deprecated class, so replace or update these packages when a redesign step touches their screens: `percent_indicator` (entry), `filesystem_picker` (setup), `flutter_colorpicker` (settings). `flutter_linkify` (cloud mail) belongs to no step yet.
 - High contrast mode is not defined yet.
 - The new app icon waits for a test of the logo. The roles above do not depend on it.

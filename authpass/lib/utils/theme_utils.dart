@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 class ThemeUtil {
   static Color iconColor(ThemeData theme, Color? fileColor) {
-    return fileColor ?? (theme.isDarkTheme ? Colors.white54 : Colors.black45);
+    return fileColor ?? theme.colorScheme.onSurfaceVariant;
   }
 }
 

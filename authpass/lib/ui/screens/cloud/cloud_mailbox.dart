@@ -173,7 +173,9 @@ class CloudMailboxList extends StatelessWidget {
               return ListTile(
                 leading: FaIcon(
                   vm.icon,
-                  color: mailbox.isDisabled ? Colors.black12 : null,
+                  color: mailbox.isDisabled
+                      ? Theme.of(context).disabledColor
+                      : null,
                 ),
                 title: Text(vm.label),
                 subtitle: Text(
@@ -374,7 +376,7 @@ class MailListTile extends StatelessWidget {
                     )
                   : FaIcon(
                       FontAwesomeIcons.envelope,
-                      color: theme.primaryColor,
+                      color: theme.colorScheme.primary,
                     ),
             ),
             const SizedBox(width: 16),
