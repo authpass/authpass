@@ -76,6 +76,7 @@ void main() {
       {'otp': '$_uri&Encoder=steam'},
       {'otp': 'otpauth://example/sample?secret=$_secret'},
       {'otp': 'otpauth:totp/sample?secret=$_secret'},
+      {'otp': '$_uri&encoder=unknown'},
       {'otp': '$_uri&algorithm=SHA1&algorithm=SHA256'},
       {'otp': '$_uri&algorithm=MD5'},
       {'otp': 'key=$_secret&encoding=Hex'},

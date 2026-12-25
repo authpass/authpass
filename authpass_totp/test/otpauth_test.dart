@@ -101,6 +101,8 @@ void main() {
       'otpauth://totp/hotp?secret=MZXW6',
       'otpauth://totp/a?secret=MZXW6&encoder=&counter=1&issuer=Steam',
       'key=MZXW6&type=&encoding=Base32&encoder=Totp',
+      'otpauth://totp/a?secret=MZXW6&Secret=&digits=6&Digits=&period=',
+      'key=MZXW6&KEY=&size=6&Size=&step=',
     ]) {
       expect(OtpAuth.parse(token).secret, ascii.encode('foo'), reason: token);
     }

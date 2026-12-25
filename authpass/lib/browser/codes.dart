@@ -23,7 +23,7 @@ OtpAuth? fillableToken(KdbxEntry entry) {
     // This refuses counter and Steam tokens.
     final token = KdbxTotp.readField(entry.getString, key);
     // Nobody uses a period of more than a day. Times overflow with huge ones.
-    return !_hasUnknownType(entry.getString(key)?.getText()) &&
+    return !_isDoubtful(entry.getString(key)?.getText()) &&
             token.digits >= 6 &&
             token.digits <= 10 &&
             token.period <= Duration.secondsPerDay
@@ -34,13 +34,18 @@ OtpAuth? fillableToken(KdbxEntry entry) {
   }
 }
 
-/// Whether a link doesn't say that its token is time-based. The app shows a
-/// code for it anyway, but that is no reason to give it to a website.
+/// Whether a link doesn't say that its token is time-based, or asks for a
+/// special way to write the codes. The app can show a code for it anyway, but
+/// that is no reason to give it to a website.
 @NonNls
-bool _hasUnknownType(String? saved) =>
-    saved != null &&
-    saved.startsWith('otpauth:') &&
-    Uri.parse(saved).host != 'totp';
+bool _isDoubtful(String? saved) {
+  if (saved == null || !saved.startsWith('otpauth:')) {
+    return false;
+  }
+  final uri = Uri.parse(saved);
+  return uri.host != 'totp' ||
+      uri.queryParameters.keys.any((it) => it.toLowerCase() == 'encoder');
+}
 
 /// How long to wait before filling a code, so that it doesn't expire before
 /// anybody can use it. Zero if the code at [now] is still good.

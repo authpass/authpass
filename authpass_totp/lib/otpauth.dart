@@ -118,11 +118,15 @@ final class OtpAuth({
   static final _base32Text = RegExp(r'^[A-Za-z2-7]+=*$');
 
   /// Every value of each parameter, by its name in lower case. Names are
-  /// sometimes typed by hand, and an ignored one leads to wrong codes.
+  /// sometimes typed by hand, and an ignored one leads to wrong codes. An
+  /// empty value counts as missing.
   static Map<String, List<String>> _parameters(Uri uri) {
     final params = <String, List<String>>{};
-    for (final MapEntry(:key, :value) in uri.queryParametersAll.entries) {
-      params.putIfAbsent(key.toLowerCase(), () => []).addAll(value);
+    for (final MapEntry(:key, value: values)
+        in uri.queryParametersAll.entries) {
+      for (final value in values.where((it) => it.isNotEmpty)) {
+        params.putIfAbsent(key.toLowerCase(), () => []).add(value);
+      }
     }
     return params;
   }
@@ -130,7 +134,7 @@ final class OtpAuth({
   /// Refuses a token which asks for anything but [supported].
   static void _expect(List<String>? values, String supported) {
     for (final value in values ?? const <String>[]) {
-      if (value.isNotEmpty && value.toLowerCase() != supported) {
+      if (value.toLowerCase() != supported) {
         throw const UnsupportedTokenException();
       }
     }
@@ -141,9 +145,7 @@ final class OtpAuth({
   static Algorithm _algorithm(List<String>? values) {
     final names = {
       for (final value in values ?? const <String>[]) ...{
-        if (value.isNotEmpty) ...{
-          value.toUpperCase().replaceAll(_algorithmNoise, ''),
-        },
+        value.toUpperCase().replaceAll(_algorithmNoise, ''),
       },
     };
     if (names.isEmpty) {
