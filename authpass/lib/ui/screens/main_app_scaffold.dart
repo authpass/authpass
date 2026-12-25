@@ -41,7 +41,7 @@ class MainAppScaffold extends StatelessWidget {
     _logger.finer('size.width: ${mediaQuery.size.width}');
     final Widget scaffold;
     if (mediaQuery.size.width >= Breakpoints.TABLET_WIDTH) {
-      scaffold = NestedPageTransitions(child: MainAppTabletScaffold());
+      scaffold = MainAppTabletScaffold();
     } else {
       scaffold = BackButtonNavigatorDelegate(
         observers: [
@@ -114,6 +114,7 @@ class FocusWorkaroundPageRoute<T> extends MaterialPageRoute<T> {
 
 class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey();
+  final GlobalKey<NavigatorState> _listNavigatorKey = GlobalKey();
   final _selectedEntry = ValueNotifier<KdbxEntry?>(null);
   Route<void>? _editorRoute;
   bool _confirmingDiscard = false;
@@ -166,11 +167,12 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final panes = Row(
       children: <Widget>[
         SizedBox(
           width: 384,
           child: Navigator(
+            key: _listNavigatorKey,
             onGenerateRoute: (settings) {
               assert(settings.name == Navigator.defaultRouteName);
               return MaterialPageRoute<void>(
@@ -205,6 +207,11 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
           ),
         ),
       ],
+    );
+    return NestedBackHandler(
+      // Whatever covers the list, like its drawer, closes before the entry.
+      navigators: [_listNavigatorKey, _navigatorKey],
+      child: NestedPageTransitions(sideBySide: true, child: panes),
     );
   }
 }
