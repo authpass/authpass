@@ -53,6 +53,7 @@ Future<void> pumpMainApp(
   WidgetTester tester,
   KdbxBloc bloc, {
   ThemeData? theme,
+  TextScaler? textScaler,
 }) async {
   await initializeDateFormatting('en');
   final cloud = _Cloud();
@@ -79,6 +80,10 @@ Future<void> pumpMainApp(
         theme: theme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+          child: child!,
+        ),
         home: MainAppScaffold(),
       ),
     ),
