@@ -476,6 +476,7 @@ class _SetupState extends State<Setup> {
             style: theme.textTheme.displayMedium?.copyWith(
               color: theme.colorScheme.onPrimaryContainer,
               fontFamily: AuthPassTheme.monoFontFamily,
+              fontFeatures: AuthPassTheme.exactCharacters,
               fontWeight: FontWeight.bold,
               letterSpacing: 4,
             ),

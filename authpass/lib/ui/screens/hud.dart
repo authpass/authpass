@@ -26,6 +26,7 @@ class FullScreenHud extends StatelessWidget {
                 style: const TextStyle(
                   color: Colors.white,
                   fontFamily: AuthPassTheme.monoFontFamily,
+                  fontFeatures: AuthPassTheme.exactCharacters,
                   fontWeight: FontWeight.bold,
                   fontSize: 24,
                 ),

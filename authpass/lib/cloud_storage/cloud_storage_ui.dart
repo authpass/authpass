@@ -297,6 +297,7 @@ class SearchResultListView extends StatelessWidget {
       return null;
     }
     return PopupMenuButton<VoidCallback>(
+      icon: const Icon(AppIcons.more),
       onSelected: (val) => val(),
       itemBuilder: (context) {
         return [

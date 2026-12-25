@@ -386,9 +386,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                         },
                         child: const Text(
                           _linuxAppArmorCommand,
-                          style: TextStyle(
-                            fontFamily: AuthPassTheme.monoFontFamily,
-                          ),
+                          style: AuthPassTheme.monoStyle,
                           maxLines: null,
                         ),
                       ),

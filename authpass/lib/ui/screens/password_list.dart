@@ -1006,6 +1006,7 @@ class _PasswordListContentState extends State<PasswordListContent>
             position: badges.BadgePosition.topEnd(top: 0, end: 3),
             child: PopupMenuButton<VoidCallback>(
               key: const ValueKey('appBarOverflowMenu'),
+              icon: const Icon(AppIcons.more),
               onSelected: (item) {
                 item();
               },
@@ -2082,6 +2083,7 @@ class PasswordEntryTile extends StatelessWidget {
                       style: theme.textTheme.bodyLarge!.copyWith(
                         fontSize: 12,
                         color: secondaryColor,
+                        fontFeatures: AuthPassTheme.exactCharacters,
                       ),
                     ),
                   ),

@@ -76,6 +76,8 @@ final defaultAuthPassShortcuts = [
     key: LogicalKeyboardKey.keyG,
     intent: GeneratePasswordIntent(),
     label: (loc) => loc.shortcutGeneratePassword,
+    // Holding the keys would fill the field and then open the generator.
+    includeRepeats: false,
   ),
   AuthPassShortcut.def(
     key: LogicalKeyboardKey.keyU,
@@ -124,10 +126,19 @@ class AuthPassShortcut {
     required LogicalKeyboardKey key,
     required Intent intent,
     required LabelProvider label,
+    bool includeRepeats = true,
   }) : this(
-         mac: SingleActivator(key, meta: true),
-         linux: SingleActivator(key, control: true),
-         windows: SingleActivator(key, control: true),
+         mac: SingleActivator(key, meta: true, includeRepeats: includeRepeats),
+         linux: SingleActivator(
+           key,
+           control: true,
+           includeRepeats: includeRepeats,
+         ),
+         windows: SingleActivator(
+           key,
+           control: true,
+           includeRepeats: includeRepeats,
+         ),
          intent: intent,
          label: label,
        );

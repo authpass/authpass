@@ -198,6 +198,7 @@ class EmailRead extends StatelessWidget {
   Widget build(BuildContext context) {
     final textStyle = Theme.of(context).textTheme.bodyLarge!.copyWith(
       fontFamily: AuthPassTheme.monoFontFamily,
+      fontFeatures: AuthPassTheme.exactCharacters,
       height: 1.4,
     );
     final loc = AppLocalizations.of(context);

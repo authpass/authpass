@@ -12,6 +12,17 @@ class AuthPassTheme {
   @NonNls
   static const monoFontFamily = 'JetBrainsMono';
 
+  /// Shows every character as it is. Both fonts would join some, for example
+  /// != to an unequal sign, and Inter turns the x of 0x1F into a times sign.
+  @NonNls
+  static const exactCharacters = [FontFeature.disable('calt')];
+
+  /// For passwords and codes.
+  static const monoStyle = TextStyle(
+    fontFamily: monoFontFamily,
+    fontFeatures: exactCharacters,
+  );
+
   /// The color of the logo. Text and controls take theirs from
   /// [authPassColorScheme], because this one has too little contrast for them.
   static const Color logoColor = Color(0xFF626bc6);

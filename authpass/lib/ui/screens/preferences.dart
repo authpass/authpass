@@ -715,6 +715,7 @@ class PreferencesOverflowMenuAction extends HookWidget {
       initialData: kdbxBloc.quickUnlockStorage.supportsBiometricKeystoreAlready,
     );
     return PopupMenuButton<VoidCallback>(
+      icon: const Icon(AppIcons.more),
       itemBuilder: (context) {
         return [
           if (supportsBiometricKeystore.data == true ||

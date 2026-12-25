@@ -180,6 +180,7 @@ class AppBarMenu {
     final openedFiles = Provider.of<OpenedKdbxFiles>(context);
     return PopupMenuButton<VoidCallback>(
       key: const ValueKey('appBarOverflowMenu'),
+      icon: const Icon(AppIcons.more),
       onSelected: (val) => val(),
       itemBuilder: (context) => [
         ...?(builder == null ? null : builder(context)),

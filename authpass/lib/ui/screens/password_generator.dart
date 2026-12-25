@@ -164,9 +164,7 @@ class _GeneratePasswordState extends State<GeneratePassword> {
                   ),
                   child: Text(
                     _password!,
-                    style: const TextStyle(
-                      fontFamily: AuthPassTheme.monoFontFamily,
-                    ),
+                    style: AuthPassTheme.monoStyle,
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),

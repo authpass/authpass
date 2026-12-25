@@ -476,10 +476,10 @@ class _ValueViewState extends State<_ValueView> {
                     TextSpan(
                       text: _textOf(value),
                       style: secret
-                          ? const TextStyle(
-                              fontFamily: AuthPassTheme.monoFontFamily,
-                            )
-                          : null,
+                          ? AuthPassTheme.monoStyle
+                          : const TextStyle(
+                              fontFeatures: AuthPassTheme.exactCharacters,
+                            ),
                     ),
                   ],
                 ],

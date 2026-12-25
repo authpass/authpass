@@ -258,6 +258,20 @@ void main() {
       expect(password.controller.text, isNotEmpty);
     });
 
+    testWidgets('fills it once while the keys are held', (tester) async {
+      await show(tester);
+      await tester.tap(find.text('Login One'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyG);
+      await tester.pumpAndSettle();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyG);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyG);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pumpAndSettle();
+      expect(find.byType(PasswordGeneratorScreen), findsNothing);
+    });
+
     testWidgets('never replaces a password without asking', (tester) async {
       await openAndPress(tester, password: 'keep me');
       expect(find.byType(PasswordGeneratorScreen), findsOneWidget);

@@ -1972,6 +1972,9 @@ class _EntryFieldState extends State<EntryField>
       context,
       listen: false,
     ).load();
+    if (!mounted) {
+      return;
+    }
     final length = appData.passwordGeneratorLength ?? 16;
     _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
@@ -1997,10 +2000,8 @@ class _EntryFieldState extends State<EntryField>
     final password = await Navigator.of(
       context,
     ).push(PasswordGeneratorScreen.route(finishButton: FinishButtonStyle.done));
-    if (password != null) {
-      setState(() {
-        _generatedPassword(password);
-      });
+    if (password != null && mounted) {
+      _generatedPassword(password);
     }
   }
 
@@ -2359,8 +2360,8 @@ class StringEntryFieldEditor extends StatelessWidget {
           maxLines: null,
           focusNode: focusNode,
           style: isProtected
-              ? const TextStyle(fontFamily: AuthPassTheme.monoFontFamily)
-              : null,
+              ? AuthPassTheme.monoStyle
+              : const TextStyle(fontFeatures: AuthPassTheme.exactCharacters),
           decoration: InputDecoration(
             filled: true,
             prefixIcon: commonField?.icon == null

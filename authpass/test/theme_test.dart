@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:authpass/browser/look.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -99,7 +102,13 @@ void main() {
         expect(theme.colorScheme, colors);
         expect(theme.primaryColor, colors.primary);
         expect(theme.textTheme.bodyMedium?.color, colors.onSurface);
-        expect(chromeTheme(brightness).colorScheme, colors);
+        final chrome = chromeTheme(brightness);
+        expect(chrome.colorScheme, colors);
+        expect(
+          chrome.textTheme.bodyMedium?.fontFamily,
+          AuthPassTheme.fontFamily,
+        );
+        expect(chrome.iconTheme, theme.iconTheme);
       });
 
       testWidgets('icons keep their color below the old library', (
@@ -146,6 +155,73 @@ void main() {
         expect(style.letterSpacing, 0);
       }
     }
+  });
+
+  testWidgets('no characters of a password are joined', (tester) async {
+    for (final family in [
+      AuthPassTheme.fontFamily,
+      AuthPassTheme.monoFontFamily,
+    ]) {
+      final manifest =
+          json.decode(await rootBundle.loadString('FontManifest.json')) as List;
+      final font = manifest.cast<Map<String, dynamic>>().firstWhere(
+        (font) => font['family'] == family,
+      );
+      final loader = FontLoader(family);
+      for (final file in (font['fonts'] as List).cast<Map<String, dynamic>>()) {
+        loader.addFont(rootBundle.load(file['asset'] as String));
+      }
+      await loader.load();
+    }
+
+    Future<Uint8List> draw(List<String> parts, TextStyle style) async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      var x = 10.0;
+      for (final part in parts) {
+        final text = TextPainter(
+          text: TextSpan(text: part, style: style),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        text.paint(canvas, Offset(x, 10));
+        x += text.width;
+        text.dispose();
+      }
+      final image = await recorder.endRecording().toImage(200, 80);
+      final data = (await image.toByteData())!;
+      image.dispose();
+      return data.buffer.asUint8List();
+    }
+
+    const base = TextStyle(fontSize: 40, color: Colors.black);
+    final mono = base.merge(AuthPassTheme.monoStyle);
+    final joined = mono.copyWith(fontFeatures: const []);
+    await tester.runAsync(() async {
+      // The font does join them, or this would test nothing.
+      expect(
+        await draw(['!='], joined),
+        isNot(await draw(['!', '='], joined)),
+      );
+      for (final text in ['!=', '->', '==', '&&', '//', '<=', '--', '|>']) {
+        expect(
+          await draw([text], mono),
+          await draw(text.split(''), mono),
+          reason: text,
+        );
+      }
+      final exact = base.copyWith(
+        fontFamily: AuthPassTheme.fontFamily,
+        fontFeatures: AuthPassTheme.exactCharacters,
+      );
+      final usual = exact.copyWith(fontFeatures: const []);
+      for (final text in ['0x1F', '->']) {
+        expect(
+          await draw([text], exact),
+          isNot(await draw([text], usual)),
+          reason: text,
+        );
+      }
+    });
   });
 
   testWidgets('the licenses of the fonts are listed', (tester) async {

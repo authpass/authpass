@@ -601,7 +601,7 @@ class _NewLoginState extends State<NewLogin> {
           key: const ValueKey('new-password'),
           controller: _password,
           obscureText: !_revealed,
-          style: const TextStyle(fontFamily: AuthPassTheme.monoFontFamily),
+          style: AuthPassTheme.monoStyle,
           autocorrect: false,
           enableSuggestions: false,
           onSubmitted: ready ? (_) => submit() : null,

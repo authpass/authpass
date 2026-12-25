@@ -36,7 +36,7 @@ class OtpFieldEntryEditor extends StatelessWidget {
           ),
           child: Text(
             otpCode,
-            style: const TextStyle(fontFamily: AuthPassTheme.monoFontFamily),
+            style: AuthPassTheme.monoStyle,
             textAlign: TextAlign.center,
           ),
         );

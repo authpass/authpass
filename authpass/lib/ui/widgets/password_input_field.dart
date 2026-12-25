@@ -84,7 +84,7 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
       autocorrect: false,
       autovalidateMode: widget.autovalidateMode,
       obscureText: _obscureText,
-      style: const TextStyle(fontFamily: AuthPassTheme.monoFontFamily),
+      style: AuthPassTheme.monoStyle,
       validator: widget.validator,
       onEditingComplete: widget.onEditingComplete,
       onChanged: (value) {
