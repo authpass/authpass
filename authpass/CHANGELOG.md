@@ -12,6 +12,7 @@ release notes. Untagged entries go everywhere.
 * [macos, windows] Chrome: see which databases Chrome may use, and add or remove them without pairing again. Not all of them have to be open.
 * [macos] Preferences: one AutoFill page for Safari, other apps and Chrome shows where each database is used, and why not.
 * [windows] Turn AutoFill on or off for each database.
+* See what is different between two databases, for example a backup, without changing either.
 
 ## 1.10.0
 

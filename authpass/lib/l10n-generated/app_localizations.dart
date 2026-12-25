@@ -2729,6 +2729,156 @@ abstract class AppLocalizations {
   /// **'The old values stay in the history of the entries.'**
   String get unfinishedSaveHistory;
 
+  /// Opens a choice of databases to compare the current one with
+  ///
+  /// In en, this message translates to:
+  /// **'Compare with another database'**
+  String get compareDatabasesAction;
+
+  /// Explains “Compare with another database”
+  ///
+  /// In en, this message translates to:
+  /// **'See what is different. Neither database is changed.'**
+  String get compareDatabasesActionSubtitle;
+
+  /// Title above a list of databases. The user chooses the one to compare with
+  ///
+  /// In en, this message translates to:
+  /// **'Compare “{name}” with'**
+  String compareDatabasesChoose(String name);
+
+  /// Heading above the databases which are open at the moment
+  ///
+  /// In en, this message translates to:
+  /// **'Open in AuthPass'**
+  String get compareDatabasesOpenFiles;
+
+  /// Opens the file picker of the system, to compare a database which is not open
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file…'**
+  String get compareDatabasesChooseFile;
+
+  /// Explains “Choose a file…”. The file is not added to the recently used ones
+  ///
+  /// In en, this message translates to:
+  /// **'Opened only for this comparison'**
+  String get compareDatabasesChooseFileSubtitle;
+
+  /// Shown while a database is decrypted to compare it
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the database…'**
+  String get compareDatabasesOpening;
+
+  /// Title of a dialog which asks for the master password of a database
+  ///
+  /// In en, this message translates to:
+  /// **'Password for {name}'**
+  String compareDatabasesPasswordTitle(String name);
+
+  /// Explains why a password is needed to compare a file with an open database
+  ///
+  /// In en, this message translates to:
+  /// **'The master password of “{name}” does not open this file. AuthPass uses what you enter only for this comparison and does not save it.'**
+  String compareDatabasesPasswordBody(String name);
+
+  /// Button which opens the file with the password and compares it
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get compareDatabasesCompare;
+
+  /// Title of the screen which lists what is different in two databases
+  ///
+  /// In en, this message translates to:
+  /// **'Compare databases'**
+  String get compareDatabasesTitle;
+
+  /// Label of the database which was changed earlier, next to its name
+  ///
+  /// In en, this message translates to:
+  /// **'Older'**
+  String get compareDatabasesOlder;
+
+  /// Label of the database which was changed later, next to its name
+  ///
+  /// In en, this message translates to:
+  /// **'Newer'**
+  String get compareDatabasesNewer;
+
+  /// Button which compares the two databases the other way round
+  ///
+  /// In en, this message translates to:
+  /// **'Swap older and newer'**
+  String get compareDatabasesSwap;
+
+  /// Date of the last change in a database
+  ///
+  /// In en, this message translates to:
+  /// **'Last change {date}'**
+  String compareDatabasesLastChange(String date);
+
+  /// How many differences two databases have. The list of them follows
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 difference} other{{count} differences}}'**
+  String compareDatabasesCount(int count);
+
+  /// Shown instead of a list of differences
+  ///
+  /// In en, this message translates to:
+  /// **'These databases have nothing in common'**
+  String get compareDatabasesNothingInCommonTitle;
+
+  /// Explains why two databases have nothing in common, although their entries can look the same
+  ///
+  /// In en, this message translates to:
+  /// **'They were probably created separately. AuthPass recognizes an entry by its internal ID, so it does not match entries which were typed in or imported twice.'**
+  String get compareDatabasesNothingInCommonBody;
+
+  /// Label of the number of entries in a database
+  ///
+  /// In en, this message translates to:
+  /// **'Entries in {name}'**
+  String compareDatabasesEntries(String name);
+
+  /// Result of a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'No differences'**
+  String get compareDatabasesNoDifferencesTitle;
+
+  /// Result of a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'Both databases have the same content.'**
+  String get compareDatabasesNoDifferencesBody;
+
+  /// Title of the error dialog if a database cannot be compared
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to compare the databases'**
+  String get compareDatabasesErrorTitle;
+
+  /// Body of the error dialog if a database cannot be compared
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen file may be damaged, or it may not be a KDBX database. No database was changed.'**
+  String get compareDatabasesErrorBody;
+
+  /// Follows the result of a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'The recycle bin and a few rarely used settings are not compared.'**
+  String get compareDatabasesNotCompared;
+
+  /// Follows the result of a comparison, if one of the databases is damaged in this way
+  ///
+  /// In en, this message translates to:
+  /// **'Some entries in {name} have the same internal ID. Only the first of them is compared.'**
+  String compareDatabasesDuplicates(String name);
+
   /// Heading in a comparison of two databases
   ///
   /// In en, this message translates to:
