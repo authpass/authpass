@@ -16,9 +16,9 @@ import 'package:authpass/ui/widgets/unfinished_save.dart';
 import 'package:authpass/ui/widgets/utils/back_button_navigator_delegate.dart';
 import 'package:authpass/ui/widgets/utils/nested_page_transitions.dart';
 import 'package:authpass/utils/constants.dart';
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 final _logger = Logger('main_app_scaffold');

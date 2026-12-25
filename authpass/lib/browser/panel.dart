@@ -90,7 +90,7 @@ class ChromePanel extends StatelessWidget {
       };
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        localizationsDelegates: chromeLocalizations,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: preferences?.locale,
         theme: chromeTheme(Brightness.light, density: density),

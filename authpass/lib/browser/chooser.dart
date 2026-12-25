@@ -11,10 +11,8 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
-// Match the Material and theme of the app this opens in.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'pairing.dart';

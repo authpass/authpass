@@ -5,9 +5,8 @@ import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/ui/widgets/unfinished_save_dialog.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 final _logger = Logger('unfinished_save');

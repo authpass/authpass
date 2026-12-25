@@ -5,8 +5,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/unfinished_save_screen.dart';
 import 'package:authpass/ui/widgets/kdbx_comparison_list.dart';
 import 'package:authpass/utils/format_utils.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Asks whether to restore the last changes. See [show].

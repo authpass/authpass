@@ -2,8 +2,8 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:collection/collection.dart' show IterableExtension;
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CommonField {
   CommonField({

@@ -1,13 +1,5 @@
-import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// The generated delegates only serve the Material library of the app. The one
-/// used here has its own, and can't build an app bar without them.
-const chromeLocalizations = <LocalizationsDelegate<dynamic>>[
-  AppLocalizations.delegate,
-  ...GlobalMaterialLocalizations.delegates,
-];
 
 /// The colors of the logo and of the AuthPass pages in Chrome.
 ThemeData chromeTheme(Brightness brightness, {VisualDensity? density}) {

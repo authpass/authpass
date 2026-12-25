@@ -21,14 +21,12 @@ import 'package:clock/clock.dart';
 // Only this has the setter for a fake file picker.
 // ignore: depend_on_referenced_packages
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
-// Keep the test host on the same Material library as AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 // The package only creates new files as KDBX 4.
 // ignore: implementation_imports
 import 'package:kdbx/src/kdbx_header.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:web/web.dart' as web;
 

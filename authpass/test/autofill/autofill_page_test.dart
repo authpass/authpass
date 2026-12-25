@@ -16,15 +16,13 @@ import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
-// Match the Material library of Preferences.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 // The package only creates new files as KDBX 4.
 // ignore: implementation_imports
 import 'package:kdbx/src/kdbx_header.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_ui/material_ui.dart' as ui;
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';

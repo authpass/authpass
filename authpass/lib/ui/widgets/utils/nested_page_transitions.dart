@@ -1,6 +1,4 @@
-// Match the Material library used by AuthPassApp and its navigator.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Goes around the nested navigators of a page, so that a Back swipe on Android
 /// does not reach their pages when something else has to be closed first.
