@@ -57,6 +57,18 @@ class _Files implements ChromeFiles {
   Database resolve(String name) => Database.personal;
 
   @override
+  Map<Database, ({Database database, DatabaseState state})> find(
+    Set<Database> scope,
+  ) => {
+    for (final db in scope) ...{
+      db: (database: db, state: DatabaseState.ready),
+    },
+  };
+
+  @override
+  Map<Database, DatabaseState> others(Set<Database> scope) => const {};
+
+  @override
   String identity(Set<Database> scope) => 'pin';
 
   @override

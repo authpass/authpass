@@ -7,6 +7,9 @@ release notes. Untagged entries go everywhere.
 ## 1.10.1
 
 * [macos, windows] Chrome: fill one-time codes too. Needs version 0.7.0 of the Chrome extension.
+* [macos, windows] Chrome: see which databases Chrome may use, and add or remove them without pairing again. Not all of them have to be open.
+* [macos] Preferences: one AutoFill page for Safari, other apps and Chrome shows where each database is used, and why not.
+* [windows] Turn AutoFill on or off for each database.
 
 ## 1.10.0
 

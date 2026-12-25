@@ -12,7 +12,9 @@ import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
+import 'package:authpass/ui/widgets/unfinished_save.dart';
 import 'package:authpass/ui/widgets/utils/back_button_navigator_delegate.dart';
+import 'package:authpass/ui/widgets/utils/nested_page_transitions.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
@@ -39,7 +41,7 @@ class MainAppScaffold extends StatelessWidget {
     _logger.finer('size.width: ${mediaQuery.size.width}');
     final Widget scaffold;
     if (mediaQuery.size.width >= Breakpoints.TABLET_WIDTH) {
-      scaffold = MainAppTabletScaffold();
+      scaffold = NestedPageTransitions(child: MainAppTabletScaffold());
     } else {
       scaffold = BackButtonNavigatorDelegate(
         observers: [
@@ -51,14 +53,18 @@ class MainAppScaffold extends StatelessWidget {
         ],
       );
     }
+    final content = KeyboardHandler(
+      systemWideShortcuts: systemWideShortcuts,
+      child: scaffold,
+    );
     // Unlocking a database lands here, which makes this the first route which
     // can hold a dialog about what opening it turned up - anything pushed
     // during the open goes away with the route stack this replaces.
     return DuplicateUuidWatcher(
-      child: KeyboardHandler(
-        systemWideShortcuts: systemWideShortcuts,
-        child: scaffold,
-      ),
+      // The autofill picker must not write. The app asks when it is opened.
+      child: AndroidPopupSession.isPicker
+          ? content
+          : UnfinishedSaveWatcher(child: content),
     );
   }
 }

@@ -95,19 +95,16 @@ class PasskeyUnlockActivity : MainActivity(), EngineKeeper, PasskeySaver {
             this, signal, engine.popupChannel(), passkey, unlockedNow = true,
             mayWrite = ::onlyWriter,
             undisturbed = ::onlyWriter,
-            saving = { saving = true },
+            saving = {
+                saving = true
+                // Closing the window would stop its engine in the middle of it.
+                ignoreBack()
+            },
             noVault = { missing("") },
         ).start()
     }
 
     private fun onlyWriter() = app.vaultVersion == version && app.passkeyWriter(this) === PasskeyWriter.Window
-
-    // Closing the window would stop its engine in the middle of saving.
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        @Suppress("DEPRECATION")
-        if (!saving) super.onBackPressed()
-    }
 
     private fun offer(engine: FlutterEngine, missing: (String?) -> Unit) {
         val request = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent)

@@ -169,6 +169,18 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     return client.credentials.username;
   }
 
+  /// The ID is only a path. The same one can lead to another file on another
+  /// server, and on some servers also for another user.
+  @override
+  Future<String> loadFileIdentity(Map<String, String?> fileInfo) async {
+    final client = await requireAuthenticatedClient();
+    final uri = _uriForEntity(
+      client,
+      CloudStorageEntity.fromSimpleFileInfo(fileInfo),
+    );
+    return json.encode([uri.toString(), client.credentials.username]);
+  }
+
   Uri _uriForEntity(WebDavClient client, CloudStorageEntity? entity) {
     final uri = Uri.parse(client.credentials.baseUrl);
     if (entity != null) {

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/settings.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -141,11 +144,12 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
     final databaseName = _file!.kdbxFile.body.meta.databaseName.get()!;
     final loc = AppLocalizations.of(context);
     final env = Provider.of<Env>(context);
-    // kdbx3 keeps no transformed key, so the autofill mirror has nothing to
-    // cache and the extension could never open the copy. See [AutofillMirror].
-    final android = AndroidPopupSession.isLauncher;
-    final canAutofill =
-        android || _file!.kdbxFile.header.version >= KdbxVersion.V4;
+    // Where the system asks AuthPass. Chrome asks the running app instead.
+    final system =
+        AuthPassPlatform.isIOS ||
+        _kdbxBloc.macAutofill != null ||
+        AndroidPopupSession.isLauncher;
+    final chrome = BrowserSettings.available(context);
     return ProgressOverlay(
       task: task,
       child: Center(
@@ -219,54 +223,12 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                     setState(() {});
                   },
                 ),
-                if (AuthPassPlatform.isIOS ||
-                    _kdbxBloc.macAutofill != null ||
-                    android) ...[
-                  SwitchListTile(
-                    secondary: const Icon(Icons.password),
-                    title: Text(loc.databaseAutofill),
-                    // Said outright for kdbx3, rather than leaving a switch
-                    // that is on and quietly offers nothing.
-                    subtitle: Text(
-                      android
-                          ? loc.androidAutofillVault
-                          : !canAutofill
-                          ? loc.databaseAutofillNeedsKdbx4
-                          : _file!.openedFile.autofillEnabledOrDefault
-                          ? loc.databaseAutofillCopyWarning
-                          : loc.databaseAutofillSubtitle,
-                    ),
-                    value:
-                        canAutofill &&
-                        _file!.openedFile.autofillEnabledOrDefault,
-                    onChanged: !canAutofill
-                        ? (task == null ? (_) => _upgradeToKdbx4() : null)
-                        : (enabled) async {
-                            try {
-                              _file = await _kdbxBloc.updateOpenedFile(
-                                _file!,
-                                (b) => b.autofillEnabled = enabled,
-                              );
-                            } on AutofillRevocationException {
-                              if (context.mounted) {
-                                await DialogUtils.showAutofillRevocationError(
-                                  context,
-                                );
-                              }
-                              return;
-                            }
-                            if (!context.mounted) {
-                              return;
-                            }
-                            setState(() {});
-                            if (enabled && AuthPassPlatform.isIOS) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(loc.databaseAutofillSystemHint),
-                                ),
-                              );
-                            }
-                          },
+                if (system || chrome) ...[
+                  // The AutoFill page has the same switch.
+                  StreamBuilder<void>(
+                    stream: _kdbxBloc.openedFilesChanged,
+                    builder: (context, _) =>
+                        _autofillSwitch(system: system, chrome: chrome),
                   ),
                 ],
                 ListTile(
@@ -366,6 +328,73 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         ),
       ),
     );
+  }
+
+  Widget _autofillSwitch({required bool system, required bool chrome}) {
+    final loc = AppLocalizations.of(context);
+    final file = _kdbxBloc.fileForFileSource(widget.fileSource) ?? _file!;
+    final enabled = file.openedFile.autofillEnabledOrDefault;
+    final android = AndroidPopupSession.isLauncher;
+    // kdbx3 keeps no transformed key, so the autofill mirror has nothing to
+    // cache and the extension could never open the copy. See [AutofillMirror].
+    final outdated =
+        system && !android && file.kdbxFile.header.version < KdbxVersion.V4;
+    final canAutofill = chrome || !outdated;
+    return SwitchListTile(
+      secondary: const Icon(Icons.password),
+      title: Text(loc.databaseAutofill),
+      // Said outright for kdbx3, rather than leaving a switch that is on and
+      // quietly offers nothing.
+      subtitle: Text(
+        android
+            ? loc.androidAutofillVault
+            : !system
+            ? loc.databaseAutofillChrome
+            : outdated
+            ? chrome
+                  ? loc.databaseAutofillOnlyChrome
+                  : loc.databaseAutofillNeedsKdbx4
+            : [
+                enabled
+                    ? loc.databaseAutofillCopyWarning
+                    : loc.databaseAutofillSubtitle,
+                if (chrome) ...[
+                  loc.databaseAutofillAlsoChrome,
+                ],
+              ].join('\n'), // NON-NLS
+      ),
+      value: canAutofill && enabled,
+      onChanged: !canAutofill
+          ? (task == null ? (_) => _upgradeToKdbx4() : null)
+          : (enabled) => unawaited(_setAutofill(file, enabled)),
+    );
+  }
+
+  Future<void> _setAutofill(KdbxOpenedFile file, bool enabled) async {
+    try {
+      _file = await _kdbxBloc.updateOpenedFile(
+        file,
+        (b) => b.autofillEnabled = enabled,
+      );
+    } on AutofillRevocationException {
+      if (mounted) {
+        await DialogUtils.showAutofillRevocationError(context);
+      }
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {});
+    if (enabled && AuthPassPlatform.isIOS) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).databaseAutofillSystemHint,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _upgradeToKdbx4() async {

@@ -13,7 +13,7 @@ import 'database.dart';
 import 'presence.dart';
 import 'sample_files.dart';
 
-export 'database.dart' show Database;
+export 'database.dart' show Database, DatabaseState;
 
 /// The extension that belongs to this app. Has to match its manifest.
 @NonNls
@@ -223,8 +223,34 @@ class Profile {
         'frequency': presence.frequency.name,
         'configured': presence.configured.toString(),
         'otherSites': otherSites.toString(),
+        'databases': ?_details(databases),
       }) ==
       true;
+
+  /// The names and locations, in the order of the scope. They only help people
+  /// and find a file again. Windows allows 4096 bytes for everything, so with
+  /// many databases the names are shortened or left out.
+  @NonNls
+  static String? _details(Set<Database> databases) {
+    for (final limit in const [120, 30, 0]) {
+      final details = jsonEncode([
+        for (final db in databases) ...[
+          {
+            if (db.named && limit > 0) ...{
+              'label': String.fromCharCodes(db.label.runes.take(limit)),
+            },
+            'location': ?db.location,
+          },
+        ],
+      ]);
+      // The record there quotes this text once more.
+      final size = utf8.encode(jsonEncode(details)).length;
+      if (size + 45 * databases.length < 3200) {
+        return details;
+      }
+    }
+    return null;
+  }
 }
 
 class Request {
@@ -307,7 +333,41 @@ class Demo extends ChangeNotifier {
   }
 
   List<Database> get available => _files.available;
-  String label(Database db) => _files.resolve(db.name).label;
+
+  /// The paired databases, and whether Chrome could use each of them now.
+  Map<Database, DatabaseState> get states => {
+    for (final MapEntry(key: db, value: found) in _find().entries) ...{
+      db: found.state,
+    },
+  };
+
+  /// The databases that are open, but not paired.
+  Map<Database, DatabaseState> get others =>
+      _files.others(profile?.scope ?? const {});
+
+  /// Those of [others] that could be added to the pairing now.
+  List<Database> get addable => [
+    for (final MapEntry(key: db, value: state) in others.entries) ...[
+      if (state == DatabaseState.ready) ...[db],
+    ],
+  ];
+
+  Map<Database, ({Database database, DatabaseState state})> _find() =>
+      _files.find(profile?.scope ?? const {});
+
+  Set<Database> get _usable => {
+    for (final MapEntry(key: db, value: state) in states.entries) ...{
+      if (state == DatabaseState.ready) ...{db},
+    },
+  };
+
+  /// The name of [db], see [DatabaseLabels.label].
+  String label(Database db) => _files.label(db, profile?.scope ?? const {});
+
+  /// [scope] with the names and locations that are known now.
+  Set<Database> _described(Set<Database> scope) => Set.unmodifiable({
+    for (final found in _files.find(scope).values) ...{found.database},
+  });
   final _watchers = <StreamSubscription<dynamic>>[];
   Map<Database, KdbxFile> _databases = const {};
   Map<Database, KdbxFile> get databases => _databases;
@@ -322,6 +382,7 @@ class Demo extends ChangeNotifier {
 
   void releaseSession() {
     busy = false;
+    _endIfMoreReady();
     notifyListeners();
   }
 
@@ -347,7 +408,20 @@ class Demo extends ChangeNotifier {
       if (!configured) {
         throw const FormatException();
       }
-      final scope = saved['scope']!.split(',').map(_files.resolve).toSet();
+      // Pairings made by AuthPass 1.10.0 or older have no names.
+      final ids = saved['scope']!.split(',');
+      final details = switch (saved['databases']) {
+        null => List.filled(ids.length, const <String, dynamic>{}),
+        final text => (jsonDecode(text) as List).cast<Map<String, dynamic>>(),
+      };
+      if (details.length != ids.length) {
+        throw const FormatException();
+      }
+      final scope = {
+        for (final (index, id) in ids.indexed) ...{
+          _saved(_files.resolve(id), details[index]),
+        },
+      };
       final frequency = Frequency.values.byName(saved['frequency']!);
       // Grants written before the site preference existed carry five
       // entries and keep the current default. Newer grants add a sixth.
@@ -357,8 +431,8 @@ class Demo extends ChangeNotifier {
         'false' => false,
         _ => throw const FormatException(),
       };
-      if ((saved.length != 5 && saved.length != 6) ||
-          (saved.length == 6) != saved.containsKey('otherSites') ||
+      final added = const ['otherSites', 'databases'].where(saved.containsKey);
+      if (saved.length != 5 + added.length ||
           saved['files'] != _files.identity(scope) ||
           saved['app']!.isEmpty ||
           saved['configured'] != 'true') {
@@ -371,6 +445,20 @@ class Demo extends ChangeNotifier {
     } on Object {
       storageError = true;
     }
+  }
+
+  @NonNls
+  static Database _saved(Database db, Map<String, dynamic> details) {
+    final label = details['label'] as String?;
+    final location = details['location'] as String?;
+    return label == null && location == null
+        ? db
+        : Database(
+            db.name,
+            label ?? db.label,
+            location: location,
+            named: label != null,
+          );
   }
 
   // Publish a complete selection only. A close, timeout or disconnect can
@@ -402,7 +490,11 @@ class Demo extends ChangeNotifier {
       opened.clear();
       _monitor = Timer.periodic(
         const Duration(seconds: 1),
-        (_) => checkFiles(),
+        (_) {
+          if (checkFiles()) {
+            _endIfMoreReady();
+          }
+        },
       );
       void invalidate() {
         if (before == generation) {
@@ -436,13 +528,27 @@ class Demo extends ChangeNotifier {
     }
   }
 
-  /// Whether every paired database is open and saved, so that Chrome access
-  /// can be unlocked.
-  bool get ready =>
-      profile != null && available.toSet().containsAll(profile!.scope);
+  /// Whether at least one paired database is open and saved, so that Chrome
+  /// access can be unlocked for it.
+  bool get ready => _usable.isNotEmpty;
 
   /// Whether [ready] held when the files last changed during a request.
   bool _wasReady = false;
+
+  /// An approval covers the databases that were ready at that time. When
+  /// another paired one becomes ready, ask again. That neither adds it
+  /// silently nor leaves people wondering why Chrome doesn't offer its logins.
+  void _endIfMoreReady() {
+    if (!locked &&
+        !busy &&
+        !writing &&
+        !opening &&
+        !saving &&
+        _pending == null &&
+        !databases.keys.toSet().containsAll(_usable)) {
+      lock();
+    }
+  }
 
   void filesChanged() {
     if (profile != null && (profile!.scope.isEmpty || opening)) {
@@ -450,10 +556,15 @@ class Demo extends ChangeNotifier {
       return;
     }
     if (!locked && !checkFiles()) {
+      if (locked) {
+        // Others can still be ready to unlock.
+        _filesReady(this.ready);
+      }
       return;
     }
-    // A request can wait until the person has opened the paired databases,
-    // whatever else changes meanwhile. Closing one of them ends it, and once
+    _endIfMoreReady();
+    // A request can wait until the person has opened a paired database,
+    // whatever else changes meanwhile. Closing the last one ends it, and once
     // approval starts, any change does.
     final ready = this.ready;
     if (locked &&
@@ -469,7 +580,10 @@ class Demo extends ChangeNotifier {
   /// a request: a person may still have to save before they can unlock.
   void contentsChanged() {
     // Open sessions watch their own files, and an approval opens them again.
+    _endIfMoreReady();
     if (!locked || opening || (profile?.presence.checking ?? false)) {
+      // The settings also show the state of the other databases.
+      notifyListeners();
       return;
     }
     _filesReady(ready);
@@ -549,8 +663,15 @@ class Demo extends ChangeNotifier {
         current.scope.isEmpty ||
         !locked ||
         opening ||
+        saving ||
         storageError ||
         !configured) {
+      return false;
+    }
+    // Another one can open while the person approves. That needs a new
+    // approval, so only these count.
+    final approved = _usable;
+    if (approved.isEmpty) {
       return false;
     }
     if (!await current.presence.unlock() ||
@@ -558,12 +679,18 @@ class Demo extends ChangeNotifier {
         generation != before) {
       return false;
     }
-    if (!await _open(current.scope) || generation != before) {
+    if (!await _open(approved) || generation != before) {
       // Unlike a cancelled presence prompt, retrying cannot fix a broken
       // bundle. Release Chrome's waiting request and clear the approval.
       if (generation == before && fileError) {
+        // The settings say why one isn't ready any more.
+        fileError = _usable.containsAll(approved);
         lock();
       }
+      return false;
+    }
+    await _keepDetails(current);
+    if (profile != current || generation != before) {
       return false;
     }
     _unlock?.complete(true);
@@ -572,6 +699,138 @@ class Demo extends ChangeNotifier {
     savedOnly = false;
     notifyListeners();
     return true;
+  }
+
+  /// Remembers new names and locations. Only right after an approval, since a
+  /// failed write ends the pairing on some systems.
+  Future<void> _keepDetails(Profile current) async {
+    ({String label, String? location, bool named}) details(Database db) =>
+        (label: db.label, location: db.location, named: db.named);
+    final now = _described(current.scope);
+    if (listEquals(
+      now.map(details).toList(),
+      current.scope.map(details).toList(),
+    )) {
+      return;
+    }
+    current._scope = now;
+    await _store(current);
+  }
+
+  /// Writes the settings of [current]. If that fails, access ends.
+  @NonNls
+  Future<void> _store(Profile current) async {
+    saving = true;
+    notifyListeners();
+    var stored = false;
+    try {
+      stored = await current.save(
+        'update',
+        current.scope,
+        _files,
+        otherSites: _otherSites,
+      );
+    } on Exception {
+      // The same as a failed write.
+    } finally {
+      saving = false;
+      if (!stored && current == profile) {
+        storageError = true;
+        lock();
+      }
+      notifyListeners();
+    }
+  }
+
+  /// Whether the paired databases can be changed. Also while access is locked,
+  /// even if Chrome waits, because that is when people need it.
+  bool get canChangeDatabases =>
+      profile?.scope.isNotEmpty == true &&
+      !saving &&
+      !storageError &&
+      !opening &&
+      !writing &&
+      !(profile?.presence.checking ?? false) &&
+      (locked || !busy);
+
+  /// Allows Chrome to use [db] as well, after an approval that names it. Does
+  /// not unlock access, but if it is unlocked already, this includes [db].
+  /// Returns whether it was added.
+  Future<bool> add(Database db) async {
+    final current = profile;
+    if (current == null ||
+        !configured ||
+        !canChangeDatabases ||
+        !addable.contains(db)) {
+      return false;
+    }
+    var before = generation;
+    saving = true;
+    notifyListeners();
+    try {
+      if (!await current.presence.add(label(db)) ||
+          profile != current ||
+          generation != before ||
+          !addable.contains(db)) {
+        return false;
+      }
+      // It can be in the scope already, with a location that no longer fits.
+      // A set would keep that one.
+      current._scope = _described({
+        ...{...current.scope}..remove(db),
+        db,
+      });
+      await _store(current);
+      if (profile != current || storageError) {
+        return false;
+      }
+      // Locking meanwhile ends the session, but the approval was given.
+      if (!locked && generation == before) {
+        final session = {...databases.keys, db};
+        _close();
+        before = generation;
+        if (!await _open(session) && generation == before) {
+          lock();
+        }
+      }
+    } finally {
+      saving = false;
+      _filesReady(ready);
+    }
+    return true;
+  }
+
+  /// Takes [db] away from Chrome at once. Without any database left there is
+  /// nothing to pair with, so removing the last one disconnects Chrome.
+  Future<void> remove(Database db) async {
+    final current = profile;
+    if (current == null || saving || !current.scope.contains(db)) {
+      return;
+    }
+    final left = {...current.scope}..remove(db);
+    if (left.isEmpty) {
+      return forget();
+    }
+    current._scope = Set.unmodifiable(left);
+    final session = {...databases.keys}..remove(db);
+    if (current.presence.checking || opening) {
+      lock();
+    } else if (session.length < databases.length) {
+      if (session.isEmpty || busy || writing || _pending != null) {
+        lock();
+      } else {
+        // Nothing new, so the approval stays valid for the others.
+        _close();
+        final before = generation;
+        if (!await _open(session) && generation == before) {
+          lock();
+        }
+      }
+    }
+    if (profile == current) {
+      await _store(current);
+      _filesReady(ready);
+    }
   }
 
   @NonNls
@@ -584,16 +843,7 @@ class Demo extends ChangeNotifier {
     notifyListeners();
     try {
       if (await current.presence.change(next) && current == profile) {
-        if (!await current.save(
-              'update',
-              current.scope,
-              _files,
-              otherSites: _otherSites,
-            ) &&
-            current == profile) {
-          storageError = true;
-          lock();
-        }
+        await _store(current);
       }
     } finally {
       saving = false;
@@ -611,23 +861,7 @@ class Demo extends ChangeNotifier {
     if (current != profile || _otherSites != value) {
       return;
     }
-    saving = true;
-    notifyListeners();
-    try {
-      if (!await current.save(
-            'update',
-            current.scope,
-            _files,
-            otherSites: _otherSites,
-          ) &&
-          current == profile) {
-        storageError = true;
-        lock();
-      }
-    } finally {
-      saving = false;
-      notifyListeners();
-    }
+    await _store(current);
   }
 
   Request? get pending => _pending;
@@ -723,11 +957,12 @@ class Demo extends ChangeNotifier {
     if (profile != attempt || !attempt._used.contains(attempt._challenge)) {
       return false;
     }
-    if (!await _open(attempt._selected) ||
+    final selected = _described(attempt._selected);
+    if (!await _open(selected) ||
         profile != attempt ||
         !await attempt.save(
           'remember',
-          attempt._selected,
+          selected,
           _files,
           otherSites: _otherSites,
         ) ||
@@ -737,7 +972,7 @@ class Demo extends ChangeNotifier {
     }
     _timeout?.cancel();
     attempt._challenge = null;
-    attempt._scope = attempt._selected;
+    attempt._scope = selected;
     notifyListeners();
     return true;
   }
