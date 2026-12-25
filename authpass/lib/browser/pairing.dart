@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:autofill_shared/human_autofill_matcher.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
+import 'codes.dart';
 import 'database.dart';
 import 'presence.dart';
 import 'sample_files.dart';
@@ -15,9 +17,13 @@ export 'database.dart' show Database;
 
 /// The extension that belongs to this app. Has to match its manifest.
 @NonNls
-const extensionVersion = '0.6.0';
+const extensionVersion = '0.7.0';
 @NonNls
 final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
+
+/// The steps that ask a person to choose something to fill.
+@NonNls
+const _fills = ['both', 'username', 'password', 'code'];
 
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
@@ -155,9 +161,7 @@ class Profile {
     // Control traffic always uses the pairing origin. Only a scoped,
     // signed fill can name a different destination.
     if (site is! String ||
-        (site != origin &&
-            (scope.isEmpty ||
-                !const ['both', 'username', 'password'].contains(step)))) {
+        (site != origin && (scope.isEmpty || !_fills.contains(step)))) {
       return null;
     }
     final nonce = data['nonce'];
@@ -172,12 +176,7 @@ class Profile {
       if (step != 'pair') {
         return null;
       }
-    } else if (!const [
-      'username',
-      'password',
-      'both',
-      'status',
-    ].contains(step)) {
+    } else if (step != 'status' && !_fills.contains(step)) {
       return null;
     }
     // A verified request denied by the current site preference must not
@@ -198,10 +197,14 @@ class Profile {
         'reply': jsonEncode(reply),
       });
 
-  List<KdbxEntry> candidates(Map<Database, KdbxFile> databases) => [
+  /// The logins a person can choose from, or the entries with a usable [code].
+  List<KdbxEntry> candidates(
+    Map<Database, KdbxFile> databases, {
+    bool code = false,
+  }) => [
     for (final db in scope) ...[
       if (databases[db] case final file?) ...[
-        ...searchableEntries(file.body.rootGroup),
+        ...searchableEntries(file.body.rootGroup, code: code),
       ],
     ],
   ];
@@ -231,8 +234,15 @@ class Request {
   final String step;
   final List<KdbxEntry> entries;
   final choice = Completer<KdbxEntry?>();
-  bool _cancelled = false;
-  bool get cancelled => _cancelled;
+  final _cancellation = Completer<void>();
+  bool get cancelled => _cancellation.isCompleted;
+
+  /// Chrome asks for a one-time code instead of a login.
+  bool get code => step == 'code'; // NON-NLS
+
+  /// The code is about to expire, so AuthPass waits to fill the next one.
+  bool get waiting => _waiting;
+  bool _waiting = false;
 
   /// The one login a person confirmed for this site although it is saved for
   /// a different one, or for none.
@@ -256,7 +266,9 @@ class Request {
   }
 
   void _cancel() {
-    _cancelled = true;
+    if (!cancelled) {
+      _cancellation.complete();
+    }
     if (!choice.isCompleted) {
       choice.complete(null);
     }
@@ -637,6 +649,23 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  /// Waits until the code of [entry] stays valid long enough to be used, or
+  /// until [request] is cancelled.
+  Future<void> waitForCode(Request request, KdbxEntry entry) async {
+    while (!request.cancelled) {
+      final delay = switch (fillableToken(entry)) {
+        null => Duration.zero,
+        final token => codeDelay(token, clock.now()),
+      };
+      if (delay == Duration.zero) {
+        return;
+      }
+      request._waiting = true;
+      notifyListeners();
+      await request._cancellation.future.timeout(delay, onTimeout: () {});
+    }
+  }
+
   /// The last pairing ended because nobody finished it in time.
   bool expired = false;
 
@@ -716,7 +745,9 @@ class Demo extends ChangeNotifier {
   bool allows(Profile session, KdbxEntry entry) =>
       profile == session &&
       checkFiles() &&
-      session.candidates(databases).any((item) => identical(item, entry)) &&
+      session
+          .candidates(databases, code: pending?.code ?? false)
+          .any((item) => identical(item, entry)) &&
       allowsSite(pending?.origin ?? origin) &&
       (identical(pending?.elsewhere, entry) ||
           matchingUrl(

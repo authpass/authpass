@@ -293,11 +293,13 @@ async function testWorker(manifest = readManifest()) {
   let added, removed, installed, received;
   const url = 'https://login.example.com:8444/path?test=true';
   const tab = { id: 8, active: true, url, status: 'complete' };
+  const host = { onDisconnect: event, postMessage() {}, disconnect() {} };
   const chrome = {
     action: { onClicked: event, setBadgeText: async () => {}, setTitle: async ({ title }) => { profile.title = title; } },
     tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [tab],
+      get: async () => tab,
       sendMessage: async (_, message) => { messages.push(message); } },
-    runtime: { onConnect: event, onStartup: event, getManifest: () => manifest,
+    runtime: { onConnect: event, onStartup: event, getManifest: () => manifest, connectNative: () => host,
       onInstalled: { addListener(callback) { installed = callback; } },
       onMessage: { addListener(callback) { received = callback; } },
       getURL: path => 'chrome-extension://id/' + path,
@@ -326,7 +328,8 @@ async function testWorker(manifest = readManifest()) {
     },
   };
   const worker = runInNewContext(common + '\n' + source +
-    '\n({siteFor, start, clicked, unanswered, fieldPattern, syncFields, fieldAllowed, reserve, active: () => pending})', {
+    '\n({siteFor, start, clicked, unanswered, fieldPattern, syncFields, fieldAllowed, reserve, connect, active: () => pending})', {
+    signedRequest: async () => ({}), openReply: async () => profile.answer,
     // An open request must not keep the test process waiting for its timeout.
     chrome, URL, importScripts() {}, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, profileStore: async () => profile.stored,
     pairingStatus: async () => {
@@ -337,6 +340,20 @@ async function testWorker(manifest = readManifest()) {
   return {
     ...worker, profile, scripts, injections, messages, tab, url,
     install: reason => installed({ reason }),
+    // What the page gets if AuthPass answers its request with this.
+    async answered(step, answer) {
+      let received, sent;
+      host.onMessage = { addListener(callback) { received = callback; } };
+      profile.stored = {};
+      profile.answer = answer;
+      const request = worker.reserve(tab);
+      Object.assign(request, { document: 'original', origin: 'https://login.example.com:8444',
+        page: { postMessage: message => { sent = message; }, disconnect() {} } });
+      await worker.connect(request, step);
+      await received({});
+      assert.equal(Boolean(worker.active()), Boolean(sent));
+      return sent;
+    },
     // Only the synchronous answers of the worker.
     ask: (message, url = 'chrome-extension://id/pair.html') => {
       let answer;
@@ -445,19 +462,19 @@ test('a page loses its button as soon as nothing allows it any more', async () =
 
 test('a page without a sign-in form opens the extension page', async () => {
   const { clicked, active, ask, profile, tab } = await testWorker();
-  assert.equal(ask('no-form'), false);
+  assert.equal(ask('notice'), null);
   profile.stored = {};
   await clicked(tab);
   assert.equal(profile.opened, 1);
   assert(!active());
   assert.match(profile.title, /No sign-in form/);
   // The page explains it once. No other page can ask.
-  assert.equal(ask('no-form', 'https://example.com/pair.html'), undefined);
-  assert.equal(ask('no-form'), true);
-  assert.equal(ask('no-form'), false);
+  assert.equal(ask('notice', 'https://example.com/pair.html'), undefined);
+  assert.equal(ask('notice'), 'no-form');
+  assert.equal(ask('notice'), null);
   // Nobody expects a form on a page Chrome keeps to itself.
   await clicked({ ...tab, url: 'chrome://newtab/' });
-  assert.equal(ask('no-form'), false);
+  assert.equal(ask('notice'), null);
 });
 
 test('an unanswered request opens the extension page unless AuthPass confirms the pairing', async () => {
@@ -475,6 +492,40 @@ test('an unanswered request opens the extension page unless AuthPass confirms th
   // A finished request must not open it again.
   await unanswered(request);
   assert.equal(profile.opened, 1);
+});
+
+test('an AuthPass that cannot fill codes asks for an update, but only for a code', async () => {
+  const { unanswered, reserve, ask, profile, tab } = await testWorker();
+  profile.stored = {};
+  async function refuse(step, status) {
+    profile.status = status;
+    await unanswered(Object.assign(reserve(tab), { step }));
+  }
+  // The answer of AuthPass 1.10.0.
+  const old = { paired: true, locked: false };
+  await refuse('both', old);
+  await refuse('code', { ...old, codes: true });
+  assert.equal(profile.opened, 0);
+  assert.match(profile.title, /did not fill/);
+  assert.equal(ask('notice'), null);
+  await refuse('code', old);
+  assert.equal(profile.opened, 1);
+  assert.match(profile.title, /Update AuthPass/);
+  assert.equal(ask('notice'), 'old-app');
+});
+
+test('only the answer to the request reaches the page, and a code only as digits', async () => {
+  const { answered } = await testWorker();
+  const login = { username: 'sam', password: 'demo' };
+  assert.deepEqual(await answered('both', login), login);
+  assert.deepEqual(await answered('code', { code: '012345' }), { code: '012345' });
+  for (const [step, answer] of [
+    ['code', {}], ['code', login], ['code', { code: 12345678 }], ['code', { code: '12345' }],
+    ['code', { code: 'otpauth://totp/x' }], ['code', { code: '012345', password: 'demo' }],
+    ['both', { code: '012345' }], ['password', { code: '012345' }],
+  ]) {
+    assert.equal(await answered(step, answer), undefined, step);
+  }
 });
 
 test('accept v1 discovery and fail closed on incompatible or malformed hosts', async () => {

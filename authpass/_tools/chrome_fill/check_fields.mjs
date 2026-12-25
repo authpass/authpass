@@ -1,0 +1,111 @@
+// Runs the extension's own field detection and filling in headless Chrome, on
+// made-up forms on a loopback page. Needs no AuthPass, pairing or extension.
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { withChrome } from '../s11/chrome.mjs';
+import { withSample } from './sample.mjs';
+
+const [chrome, scratch] = process.argv.slice(2);
+const root = await mkdtemp(join(resolve(scratch), 'fields-test-'));
+const source = await readFile(join(import.meta.dirname, '../../../browser_extensions/autofill/src/fields.js'), 'utf8');
+
+const boxes = '<input inputmode="numeric">'.repeat(6);
+const code = '<input id="code" autocomplete="one-time-code">';
+const login = '<form method="post"><input autocomplete="username"><input type="password"></form>';
+// What the extension should ask AuthPass for, or false.
+const pages = [
+  ['a marked field', '/code', '', 'code'],
+  ['a field beside a checkbox', '/code', `form.insertAdjacentHTML('beforeend', '<input type="checkbox">')`, 'code'],
+  ['a section and mixed case', '/code', `field.setAttribute('autocomplete', 'section-a One-Time-Code')`, 'code'],
+  ['a telephone keypad', '/code', `field.type = 'tel'; field.maxLength = 6`, 'code'],
+  ['a number field', '/code', `field.type = 'number'`, 'code'],
+  ['a field without a form', '/code', `form.outerHTML = '${code}'`, 'code'],
+  ['a user name on display', '/code', `form.insertAdjacentHTML('afterbegin', '<input readonly value="sam">')`, 'code'],
+  ['another form beside it', '/code', `document.body.insertAdjacentHTML('beforeend', '<form><input type="search"></form>')`, 'code'],
+  ['no marker', '/code', `field.removeAttribute('autocomplete')`, false],
+  ['a filled field', '/code', `field.value = '1'`, false],
+  ['a disabled field', '/code', `field.disabled = true`, false],
+  ['a hidden field', '/code', `field.style.display = 'none'`, false],
+  ['a masked field', '/code', `field.type = 'password'`, false],
+  ['a field for a single digit', '/code', `field.maxLength = 1`, false],
+  ['a box for each digit', '/digits', '', false],
+  ['boxes that are all marked', '/code', `form.innerHTML = '${code}'.repeat(6)`, false],
+  ['boxes with only the first marked', '/code',
+    `form.innerHTML = '${boxes}'; form.elements[0].autocomplete = 'one-time-code'`, false],
+  ['boxes that are enabled in turn', '/code', `form.innerHTML = '${boxes}';
+    form.elements[0].autocomplete = 'one-time-code'; [...form.elements].slice(1).forEach(f => f.disabled = true)`, false],
+  ['two code forms', '/code', `document.body.append(form.cloneNode(true))`, false],
+  ['a form that sends the code elsewhere', '/code', `form.action = 'https://other.example.com/'`, false],
+  ['a form that puts the code in the address', '/code', `form.method = 'get'`, false],
+  ['a login form with a code', '/', `form.insertAdjacentHTML('beforeend', '${code}')`, false],
+  ['a login form beside a code form', '/code', `document.body.insertAdjacentHTML('beforeend', '${login}')`, 'both'],
+  ['a login form', '/', '', 'both'],
+  ['a user name', '/username', '', 'username'],
+  ['a password', '/password', '', 'password'],
+];
+
+try {
+  await withSample(root, true, (origin, args) => withChrome(chrome, root, async (_, product, api) => {
+    const { targetInfos } = await api.send('Target.getTargets');
+    const page = await api.attach(targetInfos.find(t => t.type === 'page').targetId);
+    async function evaluate(expression) {
+      const { result, exceptionDetails } = await page('Runtime.evaluate', { expression, returnByValue: true });
+      assert(!exceptionDetails, exceptionDetails?.exception?.description);
+      return result.value;
+    }
+    let visits = 0;
+    async function visit(path, edit) {
+      const query = '?' + ++visits;
+      await page('Page.navigate', { url: origin + path + query });
+      for (let i = 0; ; i++) {
+        if (await evaluate(`location.search === '${query}' && document.readyState === 'complete' &&
+          typeof submissions === 'number'`)) break;
+        assert(i < 200, 'Missing page');
+        await delay(25);
+      }
+      await evaluate(source + `; var field = document.querySelector('#user_otp_attempt'); { ${edit} } true`);
+    }
+
+    for (const [name, path, edit, expected] of pages) {
+      await visit(path, edit);
+      assert.equal(await evaluate('inspectLogin() && inspectLogin().step'), expected, name);
+    }
+
+    // Stands in for the worker, which checked and decrypted the answer.
+    async function answer(reply, edit = '', before = '') {
+      await visit('/code', before);
+      return evaluate(`(() => {
+        let receive;
+        let confirmed = false;
+        const port = {
+          onDisconnect: { addListener() {} }, onMessage: { addListener(it) { receive = it; } },
+          postMessage(it) { confirmed = it; }, disconnect() {},
+        };
+        globalThis.chrome = { runtime: { connect: ({ name }) => { port.name = name; return port; } } };
+        bindLogin(inspectLogin(), true, () => {});
+        ${edit};
+        receive(${JSON.stringify(reply)});
+        const { value } = document.querySelector('#user_otp_attempt');
+        return [port.name, value, confirmed, inputs, changes, submissions].join();
+      })()`);
+    }
+    assert.equal(await answer({ code: '012345' }), 'field:code,012345,true,1,1,0');
+    assert.equal(await answer({ code: '012345' }, '', `field.type = 'number'`), 'field:code,012345,true,1,1,0');
+    const nothing = 'field:code,,false,0,0,0';
+    // Cut off at the end, it would never work.
+    assert.equal(await answer({ code: '01234567' }, '', 'field.maxLength = 6'), nothing);
+    assert.equal(await answer({ password: 'x' }), nothing);
+    assert.equal(await answer({ code: '012345', password: 'x' }), nothing);
+    for (const edit of [
+      `form.action = 'https://other.example.com/'`,
+      `field.autocomplete = 'username'; field.autocomplete = 'one-time-code'`,
+      `form.append(document.createElement('input'))`,
+      `field.replaceWith(field.cloneNode())`,
+    ]) assert.equal(await answer({ code: '012345' }, edit), nothing, edit);
+    console.log(product + ' found and filled only single code fields on ' + pages.length + ' pages');
+  }, { args }));
+} finally {
+  await rm(root, { recursive: true, force: true, maxRetries: 5 });
+}

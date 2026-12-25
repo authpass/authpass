@@ -204,8 +204,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chromeFinishing => 'Waiting for AuthPass to finish…';
 
   @override
+  String get chromeNextCode =>
+      'This code is about to expire. AuthPass fills in the next one in a few seconds.';
+
+  @override
   String get chromeNoLogins =>
       'No login is saved for this website. You can still choose another one.';
+
+  @override
+  String get chromeNoCodeHere =>
+      'No one-time code is saved for this website. You can still choose another one.';
+
+  @override
+  String get chromeNoCodes =>
+      'None of the logins you share with Chrome has a one-time code that AuthPass can fill in.';
 
   @override
   String get chromeSearch => 'Search all logins';
@@ -314,6 +326,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chromeFillPassword => 'Fill a password in Chrome';
 
   @override
+  String get chromeFillCode => 'Fill a one-time code in Chrome';
+
+  @override
   String chromeConfirmRelated(String username, String site) {
     return 'Use $username saved for $site here?';
   }
@@ -336,6 +351,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String chromeFillReason(String origin) {
     return 'fill a login on $origin';
+  }
+
+  @override
+  String chromeFillCodeReason(String origin) {
+    return 'fill a one-time code on $origin';
   }
 
   @override

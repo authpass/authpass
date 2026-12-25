@@ -466,11 +466,29 @@ abstract class AppLocalizations {
   /// **'Waiting for AuthPass to finish…'**
   String get chromeFinishing;
 
+  /// Chrome account chooser: shown after choosing a one-time code, while AuthPass waits for the next one. The person can still cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is about to expire. AuthPass fills in the next one in a few seconds.'**
+  String get chromeNextCode;
+
   /// Chrome account chooser: shown above the list of all logins when none is saved for the website
   ///
   /// In en, this message translates to:
   /// **'No login is saved for this website. You can still choose another one.'**
   String get chromeNoLogins;
+
+  /// Chrome account chooser: shown above the list of all logins with a one-time code when none of them is saved for the website
+  ///
+  /// In en, this message translates to:
+  /// **'No one-time code is saved for this website. You can still choose another one.'**
+  String get chromeNoCodeHere;
+
+  /// Chrome account chooser: shown above an empty list when a website asks for a one-time code
+  ///
+  /// In en, this message translates to:
+  /// **'None of the logins you share with Chrome has a one-time code that AuthPass can fill in.'**
+  String get chromeNoCodes;
 
   /// Chrome account chooser: last item below the logins saved for the website. Lists all logins this browser may use and starts a search.
   ///
@@ -652,6 +670,12 @@ abstract class AppLocalizations {
   /// **'Fill a password in Chrome'**
   String get chromeFillPassword;
 
+  /// Title above the address of the website that asks for a one-time code, also known as TOTP or 2FA code
+  ///
+  /// In en, this message translates to:
+  /// **'Fill a one-time code in Chrome'**
+  String get chromeFillCode;
+
   /// Chrome account chooser after a site requests a login for confirm related
   ///
   /// In en, this message translates to:
@@ -681,6 +705,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'fill a login on {origin}'**
   String chromeFillReason(String origin);
+
+  /// Device verification before filling a one-time code in Chrome, like chromeFillReason
+  ///
+  /// In en, this message translates to:
+  /// **'fill a one-time code on {origin}'**
+  String chromeFillCodeReason(String origin);
 
   /// Paired database label with a short local identifier for closed
   ///
