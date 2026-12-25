@@ -44,6 +44,9 @@ class MacPresence extends ChangeNotifier {
   bool _revoked = false;
   bool failed = false;
 
+  /// Whether the last check was for adding a database.
+  bool adding = false;
+
   Future<bool> pair(Frequency selected, String databases) async {
     if (_revoked || checking || !configured) {
       return false;
@@ -61,6 +64,14 @@ class MacPresence extends ChangeNotifier {
       return false;
     }
     return _check(browserStrings.chromeUnlockReason);
+  }
+
+  /// Approves one more database, which [database] names.
+  Future<bool> add(String database) async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    return _check(browserStrings.chromeAddReason(database), adding: true);
   }
 
   Future<bool> change(Frequency next) async {
@@ -108,9 +119,14 @@ class MacPresence extends ChangeNotifier {
     return milliseconds;
   }
 
-  Future<bool> _check(String reason, {bool reuse = false}) async {
+  Future<bool> _check(
+    String reason, {
+    bool reuse = false,
+    bool adding = false,
+  }) async {
     final operation = Object();
     _operation = operation;
+    this.adding = adding;
     failed = false;
     notifyListeners();
     try {

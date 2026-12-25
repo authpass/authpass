@@ -7,6 +7,7 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,6 +100,7 @@ Future<void> _serve(
   final panel = ChromePanel(
     demo,
     visible,
+    files: files,
     appData: preferences.cachedValue,
     appDataChanged: preferences.onValueChanged,
   );

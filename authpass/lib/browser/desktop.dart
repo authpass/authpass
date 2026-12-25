@@ -7,11 +7,20 @@ Widget attach(
 ) {
   final panel = ValueNotifier<Widget?>(null);
   final visible = PreviewVisibility(smoke);
-  unawaited(_run(bloc, navigator, panel, visible));
+  final failed = ValueNotifier(false);
+  unawaited(
+    _run(
+      bloc,
+      navigator,
+      panel,
+      visible,
+    ).whenComplete(() => failed.value = true),
+  );
   return ChromeWorkspace(
     app,
     panel,
     visible,
+    failed: failed,
     // Only the standalone test kits include the sample database pins.
     showPreviewSwitch: const bool.hasEnvironment('DEMO_FILES'), // NON-NLS
   );
@@ -100,6 +109,7 @@ class ChromeWorkspace extends StatelessWidget {
     this.panel,
     this.visible, {
     this.showPreviewSwitch = false,
+    this.failed,
     super.key,
   });
   final bool showPreviewSwitch;
@@ -107,18 +117,22 @@ class ChromeWorkspace extends StatelessWidget {
   final ValueNotifier<Widget?> panel;
   final PreviewVisibility visible;
 
+  /// Whether the bridge couldn't start, or stopped.
+  final ValueListenable<bool>? failed;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     localizationsDelegates: chromeLocalizations,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (_, _) => ListenableBuilder(
-      listenable: Listenable.merge([panel, visible]),
+      listenable: Listenable.merge([panel, visible, failed]),
       builder: (context, _) {
         final shown = visible.value && panel.value != null;
         final showSwitch = showPreviewSwitch && panel.value != null;
         return BrowserSettings(
           open: panel.value == null ? null : () => visible.value = true,
+          failed: failed?.value ?? false,
           child: CallbackShortcuts(
             bindings: {
               if (shown || showSwitch) ...{
@@ -157,7 +171,7 @@ class ChromeWorkspace extends StatelessWidget {
                         child: Text(
                           shown
                               ? AppLocalizations.of(context).chromeBack
-                              : AppLocalizations.of(context).chromeAutofill,
+                              : AppLocalizations.of(context).autofillPageTitle,
                         ),
                       ),
                     ),
