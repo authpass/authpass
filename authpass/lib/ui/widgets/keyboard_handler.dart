@@ -130,8 +130,8 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
 
   @override
   Widget build(BuildContext context) {
-    final s = defaultAuthPassShortcuts;
     final theme = Theme.of(context);
+    final s = shortcutsFor(theme.platform);
     final shortcuts = Map.fromEntries(
       s.map((e) => MapEntry(e.triggerForPlatform(theme.platform), e.intent)),
     );

@@ -1,0 +1,83 @@
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/deps.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/env/_base.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
+import 'package:authpass/utils/format_utils.dart';
+import 'package:diac_client/diac_client.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:rxdart/rxdart.dart';
+
+import 'test_util.dart';
+
+class _Events extends Fake implements AnalyticsEvents {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Analytics extends Fake implements Analytics {
+  @override
+  final AnalyticsEvents events = _Events();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
+  @override
+  final FeatureFlags featureFlags = FeatureFlags();
+
+  @override
+  final BehaviorSubject<CloudStatus?> cloudStatus =
+      BehaviorSubject<CloudStatus?>();
+}
+
+class _Deps extends Fake implements Deps {}
+
+/// There are no announcements.
+class _Diac extends Fake implements DiacBloc {
+  @override
+  Stream<Never> messageForLabel(String label) => const Stream.empty();
+}
+
+/// Shows the list and the entry of the files which are open in [bloc].
+Future<void> pumpMainApp(
+  WidgetTester tester,
+  KdbxBloc bloc, {
+  ThemeData? theme,
+}) async {
+  await initializeDateFormatting('en');
+  final cloud = _Cloud();
+  addTearDown(cloud.cloudStatus.close);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
+        Provider<Deps>.value(value: _Deps()),
+        Provider<Analytics>.value(value: _Analytics()),
+        Provider<AppData>.value(value: AppData()),
+        Provider<KdbxBloc>.value(value: bloc),
+        Provider<OpenedKdbxFiles>.value(value: bloc.openedFiles),
+        ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),
+        Provider.value(value: CommonFields(AppLocalizationsEn())),
+        Provider.value(value: FormatUtils(locale: 'en')),
+        Provider<DiacBloc>.value(value: _Diac()),
+      ],
+      child: MaterialApp(
+        theme: theme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MainAppScaffold(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
