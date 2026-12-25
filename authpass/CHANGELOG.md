@@ -16,6 +16,7 @@ release notes. Untagged entries go everywhere.
 * [android] Back asks before discarding an edit, and closes the group menu instead of the app.
 * [android, macos] If saving was interrupted and the file is damaged, AuthPass offers to restore the last save.
 * [android, ios, macos, linux, windows] The log file no longer contains names and locations of your databases, or website addresses. Log files from older versions are deleted.
+* Import passwords from Bitwarden, LastPass, 1Password, Chrome, Firefox, Apple Passwords, Proton Pass and other CSV files into a new vault. Thanks to 01000001x01001110x01010011x01001000 for the first version.
 
 ## 1.10.0
 
