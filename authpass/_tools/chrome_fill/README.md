@@ -502,8 +502,8 @@ scope choices stay in AuthPass.
 
 The [AutoFill page](../../lib/browser/page.dart) lists every open or paired
 database and why Chrome can't use it: closed, unsaved changes, signed out of
-its cloud storage or AutoFill turned off. The others work without it. On a Mac the same list says whether
-Safari and other apps can use a database, see
+its cloud storage or AutoFill turned off. The others work without it. On a Mac
+the same list says whether Safari and other apps can use a database, see
 [the Mac extension](../../../docs/autofill/macos.md#phases-1-and-2-as-built).
 Only the list and its switch are shared. Turning on AutoFill for the Mac gives
 Chrome nothing, and the switch never adds a database to a pairing. An
