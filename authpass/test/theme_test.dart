@@ -4,6 +4,7 @@ import 'package:authpass/browser/look.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -127,6 +128,34 @@ void main() {
       });
     });
   }
+
+  test('all text uses Inter with its own letter spacing', () {
+    for (final theme in [authPassLightTheme, authPassDarkTheme]) {
+      final texts = ThemeData.localize(
+        theme,
+        theme.typography.englishLike,
+      ).textTheme;
+      for (final style in [
+        texts.headlineSmall!,
+        texts.titleMedium!,
+        texts.bodyLarge!,
+        texts.bodySmall!,
+        texts.labelLarge!,
+      ]) {
+        expect(style.fontFamily, AuthPassTheme.fontFamily);
+        expect(style.letterSpacing, 0);
+      }
+    }
+  });
+
+  testWidgets('the licenses of the fonts are listed', (tester) async {
+    registerFontLicenses();
+    final licenses = (await tester.runAsync(LicenseRegistry.licenses.toList))!;
+    expect(
+      licenses.expand((license) => license.packages),
+      containsAll(['Inter', 'JetBrains Mono']),
+    );
+  });
 
   test('the colors people chose for their files are still offered', () {
     // The settings store the number, so a changed color would not be found.

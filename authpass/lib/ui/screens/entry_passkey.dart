@@ -1,4 +1,5 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
@@ -116,8 +117,8 @@ class EntryPasskeyRow extends StatelessWidget {
                   InputDecorator(
                     decoration: InputDecoration(
                       filled: true,
-                      prefixIcon: const Icon(Icons.key),
-                      suffixIcon: const Icon(Icons.info_outline),
+                      prefixIcon: const Icon(AppIcons.passkey),
+                      suffixIcon: const Icon(AppIcons.info),
                       labelText: loc.entryPasskeyLabel,
                     ),
                     child: DefaultTextStyle.merge(
@@ -149,7 +150,7 @@ class EntryPasskeyRow extends StatelessWidget {
           SizedBox.square(
             dimension: 48,
             child: IconButton(
-              icon: const Icon(Icons.delete),
+              icon: const Icon(AppIcons.delete),
               tooltip: loc.entryPasskeyRemoveAction,
               onPressed: () => _confirmRemove(context),
             ),

@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/slide_hide_widget.dart';
 import 'package:authpass/utils/constants.dart';
@@ -154,7 +156,7 @@ class _GeneratePasswordState extends State<GeneratePassword> {
                   decoration: InputDecoration(
                     border: const OutlineInputBorder(),
                     labelText: loc.generatorPassword,
-                    suffixIcon: const Icon(Icons.content_copy),
+                    suffixIcon: const Icon(AppIcons.copy),
                     // contentPadding: EdgeInsets.fromLTRB(12, 12, 12, 20),
                     // alignLabelWithHint: true,
                     hintMaxLines: 1,
@@ -162,6 +164,9 @@ class _GeneratePasswordState extends State<GeneratePassword> {
                   ),
                   child: Text(
                     _password!,
+                    style: const TextStyle(
+                      fontFamily: AuthPassTheme.monoFontFamily,
+                    ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),
@@ -278,7 +283,7 @@ class _GeneratePasswordState extends State<GeneratePassword> {
                         },
                         icon:
                             widget.doneButtonIcon ??
-                            const Icon(Icons.check_circle_outline),
+                            const Icon(AppIcons.checkCircle),
                         large: false,
                         child: Text(widget.doneButtonLabel),
                       ),

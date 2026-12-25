@@ -1,5 +1,6 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -41,7 +42,7 @@ class _AndroidTimeoutsState extends State<AndroidTimeouts> {
           _ => loc.timeoutMinutes(seconds ~/ 60),
         };
         return ListTile(
-          leading: Icon(inactivity ? Icons.lock_clock : Icons.timer_outlined),
+          leading: Icon(inactivity ? AppIcons.lockTimer : AppIcons.timer),
           title: Text(title),
           subtitle: Text(label(current)),
           onTap: () async {
@@ -59,8 +60,8 @@ class _AndroidTimeoutsState extends State<AndroidTimeouts> {
                       selected: current == option,
                       leading: Icon(
                         current == option
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
+                            ? AppIcons.selected
+                            : AppIcons.unselected,
                       ),
                       title: Text(label(option)),
                       onTap: () => Navigator.pop(context, option),

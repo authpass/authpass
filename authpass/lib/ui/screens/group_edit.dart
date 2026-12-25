@@ -1,6 +1,7 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/group_list.dart';
@@ -62,7 +63,7 @@ class _GroupEditScreenState extends State<GroupEditScreen>
               ? null
               : [
                   IconButton(
-                    icon: const Icon(Icons.save),
+                    icon: const Icon(AppIcons.save),
                     onPressed: saveCallback,
                   ),
                 ],
@@ -199,7 +200,7 @@ class _GroupEditState extends State<GroupEdit> {
               decoration: InputDecoration(
                 //        fillColor: const Color(0xfff0f0f0),
                 filled: true,
-                prefixIcon: const Icon(Icons.label),
+                prefixIcon: const Icon(AppIcons.field),
                 labelText: loc.editGroupGroupNameLabel,
               ),
               keyboardType: TextInputType.text,

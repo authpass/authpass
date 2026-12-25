@@ -3,11 +3,11 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_adapt.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:simple_form_field_validator/simple_form_field_validator.dart';
@@ -31,7 +31,7 @@ class CloudStorageAuthentication extends StatelessWidget {
     final theme = Theme.of(context);
     final provider = this.provider;
     final defaultLoginWidget = PrimaryButton(
-      icon: const FaIcon(FontAwesomeIcons.rightToBracket),
+      icon: const Icon(AppIcons.signIn),
       onPressed: () async {
         await _startLoginFlow(context);
       },
@@ -69,7 +69,7 @@ class CloudStorageAuthentication extends StatelessWidget {
                   provider: provider,
                 );
               },
-              icon: const Icon(Icons.qr_code_scanner),
+              icon: const Icon(AppIcons.qrCodeScan),
               label: Text(loc.authPassCloudOpenWithShareCodeTooltip),
             ),
           ] else ...[

@@ -1,4 +1,5 @@
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The colors of the logo and of the AuthPass pages in Chrome.
@@ -200,7 +201,7 @@ class Notice extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              icon ?? (error ? Icons.error_outline : Icons.info_outline),
+              icon ?? (error ? AppIcons.error : AppIcons.info),
               size: 20,
               color: foreground,
             ),

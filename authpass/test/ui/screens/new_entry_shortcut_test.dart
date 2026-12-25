@@ -1,5 +1,6 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
@@ -211,7 +212,7 @@ void main() {
       expect(names, findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.add), findsOneWidget);
+      expect(find.byIcon(AppIcons.add), findsOneWidget);
       await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyN);
       expect(names, findsNWidgets(2));
     });

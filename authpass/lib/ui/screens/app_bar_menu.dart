@@ -3,6 +3,7 @@ import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/about.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
@@ -13,7 +14,6 @@ import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/winsparkle_init_noop.dart'
     if (dart.library.io) 'package:authpass/utils/winsparkle_init.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -43,7 +43,7 @@ class AppBarMenu {
         },
         child: ListTile(
           key: const ValueKey('openPasswordGenerator'),
-          leading: const FaIcon(FontAwesomeIcons.shuffle),
+          leading: const Icon(AppIcons.generate),
           title: Text(loc.menuItemGeneratePassword),
         ),
       ),
@@ -53,7 +53,7 @@ class AppBarMenu {
           Navigator.of(context).push(PreferencesScreen.route());
         },
         child: ListTile(
-          leading: const FaIcon(FontAwesomeIcons.gears),
+          leading: const Icon(AppIcons.settings),
           title: Text(loc.menuItemPreferences),
         ),
       ),
@@ -97,7 +97,7 @@ class AppBarMenu {
           },
           child: ListTile(
             key: const ValueKey('openAnotherFile'),
-            leading: const FaIcon(FontAwesomeIcons.folderPlus),
+            leading: const Icon(AppIcons.openFile),
             title: Text(loc.menuItemOpenAnotherFile),
           ),
         ),
@@ -112,7 +112,7 @@ class AppBarMenu {
                   winSparkleCheckUpdate();
                 },
                 child: ListTile(
-                  leading: const Icon(Icons.update),
+                  leading: const Icon(AppIcons.update),
                   title: Text(loc.menuItemCheckForUpdates),
                 ),
               ),
@@ -124,7 +124,7 @@ class AppBarMenu {
             DialogUtils.sendLogs(context);
           },
           child: ListTile(
-            leading: const Icon(Icons.email),
+            leading: const Icon(AppIcons.email),
             title: Text(loc.menuItemSupport),
             subtitle: Text(loc.menuItemSupportSubtitle),
           ),
@@ -147,7 +147,7 @@ class AppBarMenu {
           await DialogUtils.openUrl(url);
         },
         child: ListTile(
-          leading: const Icon(Icons.support),
+          leading: const Icon(AppIcons.support),
           title: Text(loc.menuItemForum),
           subtitle: Text(loc.menuItemForumSubtitle),
         ),
@@ -161,7 +161,7 @@ class AppBarMenu {
           );
         },
         child: ListTile(
-          leading: const Icon(Icons.help),
+          leading: const Icon(AppIcons.help),
           title: Text(loc.menuItemHelp),
           subtitle: Text(loc.menuItemHelpSubtitle),
         ),

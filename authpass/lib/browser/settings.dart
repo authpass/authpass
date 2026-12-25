@@ -2,6 +2,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/stub.dart'
     if (dart.library.io) 'package:authpass/browser/panel.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -47,7 +48,7 @@ class AutofillSettingsTile extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final chrome = bridge?.open;
     return ListTile(
-      leading: const Icon(Icons.password),
+      leading: const Icon(AppIcons.autofill),
       title: Text(loc.autofillPageTitle),
       subtitle: Text(
         switch ((mac, chrome != null)) {
@@ -57,7 +58,7 @@ class AutofillSettingsTile extends StatelessWidget {
           (false, _) => loc.autofillPageChrome,
         },
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(AppIcons.chevronRight),
       enabled: mac || chrome != null,
       onTap:
           chrome ??

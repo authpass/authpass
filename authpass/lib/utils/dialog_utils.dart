@@ -4,6 +4,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -12,7 +13,6 @@ import 'package:authpass/utils/platform.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_email_sender/flutter_email_sender.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -466,7 +466,7 @@ class _SimplePromptDialogState extends State<SimplePromptDialog>
           children: <Widget>[
             IconButton(
               tooltip: loc.promptDialogPasteActionTooltip,
-              icon: const FaIcon(FontAwesomeIcons.paste),
+              icon: const Icon(AppIcons.paste),
               onPressed: () async {
                 _controller!.text =
                     await getClipboardText() ?? CharConstants.empty;
