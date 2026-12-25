@@ -202,6 +202,59 @@ void main() {
     return demo;
   }
 
+  /// A Mac where Chrome may use Personal and Work, but not Family.
+  Future<Demo> paired(WidgetTester tester, {bool on = true}) async {
+    bloc = _Bloc()..autofillIdentities.on = on;
+    final files = OpenFiles(bloc);
+    final demo = Demo(
+      'run',
+      'https://login.example.com',
+      files,
+      configured: true,
+    );
+    addTearDown(demo.dispose);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    await tester.runAsync(() async {
+      bloc
+        ..open('Personal')
+        ..open('Work');
+      for (final file in bloc.openedFiles.values.toList()) {
+        await file.kdbxFile.save();
+      }
+      final scope = files.available.toSet();
+      expect(scope, hasLength(2));
+      messenger.setMockMethodCallHandler(demoChannel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'restore' => {
+            'app': 'paired',
+            'scope': scope.map((db) => db.name).join(','),
+            'files': files.identity(scope),
+            'frequency': 'recent',
+            'configured': 'true',
+          },
+          'authenticate' => true,
+          'elapsed' => 0,
+          'hostStatus' => 'installed',
+          // The Keychain refuses to store anything.
+          'update' => false,
+          _ => null,
+        };
+      });
+      await demo.restore();
+      bloc.open('Family');
+      await bloc.openedFiles.values.last.kdbxFile.save();
+    });
+    files.watch(onFiles: demo.filesChanged, onContents: demo.contentsChanged);
+    expect(demo.profile!.scope, hasLength(2));
+    visible = PreviewVisibility(true);
+    addTearDown(visible.dispose);
+    await tester.pumpWidget(ChromePanel(demo, visible, files: files));
+    await tester.pumpAndSettle();
+    return demo;
+  }
+
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
@@ -222,6 +275,8 @@ void main() {
     );
     expect(find.text(safari('Ready')), findsOneWidget);
     expect(find.textContaining('Needs KDBX 4. Upgrade it'), findsOneWidget);
+    // Without Chrome, a switch for the old one would do nothing.
+    expect(find.byType(ui.Switch), findsNWidgets(2));
     expect(find.text(loc.autofillDatabaseOff), findsOneWidget);
     expect(find.text(loc.macAutofillOn), findsOneWidget);
     expect(find.textContaining('Chrome'), findsNothing);
@@ -257,6 +312,78 @@ void main() {
 
     await tap(tester, find.text(loc.macAutofillSystemSettings));
     expect(bloc.autofillIdentities.opened, 1);
+  });
+
+  testWidgets('Turning it on for the Mac adds nothing to a paired Chrome', (
+    tester,
+  ) async {
+    final demo = await paired(tester, on: false);
+    final scope = demo.profile!.scope;
+    await tap(tester, find.text(loc.macAutofillTurnOn));
+    expect(find.text(safari('Ready')), findsNWidgets(3));
+    expect(find.text('Chrome · Ready'), findsNWidgets(2));
+    expect(find.text('Chrome · Not allowed'), findsOneWidget);
+    expect(demo.profile!.scope, scope);
+    expect(demo.locked, isTrue);
+    expect(calls, isNot(contains('update')));
+    expect(calls, isNot(contains('authenticate')));
+  });
+
+  testWidgets('A locked AuthPass does not claim that Safari has nothing', (
+    tester,
+  ) async {
+    await paired(tester);
+    // Locking closes every file, but keeps the encrypted copies.
+    bloc._files.add(OpenedKdbxFiles({}));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not open in AuthPass'), findsNWidgets(2));
+    expect(find.textContaining('Safari and other apps ·'), findsNothing);
+  });
+
+  testWidgets('A closed database is off in Safari if everything is', (
+    tester,
+  ) async {
+    await paired(tester, on: false);
+    bloc._files.add(OpenedKdbxFiles({}));
+    await tester.pumpAndSettle();
+    expect(find.text(safari(loc.autofillSystemOff)), findsNWidgets(2));
+  });
+
+  testWidgets('A broken pairing is not called ready', (tester) async {
+    final demo = await paired(tester);
+    expect(find.text('Chrome · Ready'), findsNWidgets(2));
+    await demo.remove(demo.profile!.scope.last);
+    await tester.pumpAndSettle();
+    expect(demo.storageError, isTrue);
+    expect(find.text(loc.chromePairingUnavailable), findsOneWidget);
+    expect(find.textContaining('Chrome · '), findsNothing);
+    expect(find.text(loc.chromeRemoveDatabase), findsNothing);
+    expect(find.text(safari('Ready')), findsNWidgets(3));
+  });
+
+  testWidgets('A request from Chrome is in view, wherever the page was left', (
+    tester,
+  ) async {
+    final demo = await paired(tester);
+    await tester.ensureVisible(find.text(loc.chromeDisconnect));
+    await tester.pumpAndSettle();
+    visible.value = false;
+    await tester.pumpAndSettle();
+    unawaited(demo.requestUnlock());
+    visible.value = true;
+    await tester.pumpAndSettle();
+    expect(find.text(loc.chromeUnlock).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('says what a database needs before Chrome can be paired', (
+    tester,
+  ) async {
+    // It was never saved.
+    await show(tester, mac: false, chrome: true);
+    expect(find.text(loc.chromeDatabaseUnsaved), findsOneWidget);
+    await tap(tester, find.text('Personal · personal.kdbx'));
+    expect(find.text(loc.chromeTurnOnFirst), findsOneWidget);
+    expect(find.text(loc.chromeOpenFirst), findsNothing);
   });
 
   testWidgets('follows System Settings, but only while it is open', (
@@ -360,6 +487,7 @@ void main() {
           null => app,
           final works => BrowserSettings(
             open: works ? () => calls.add('open') : null,
+            failed: !works,
             child: app,
           ),
         },

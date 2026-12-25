@@ -9,10 +9,18 @@ import 'package:provider/provider.dart';
 
 /// Present only when the running app was built with a browser bridge.
 class BrowserSettings extends InheritedWidget {
-  const BrowserSettings({required this.open, required super.child, super.key});
+  const BrowserSettings({
+    required this.open,
+    required super.child,
+    this.failed = false,
+    super.key,
+  });
 
-  /// Opens the AutoFill page. Null if the bridge can't be used.
+  /// Opens the AutoFill page. Null until the bridge is ready.
   final VoidCallback? open;
+
+  /// Whether the bridge couldn't start, or stopped.
+  final bool failed;
 
   /// Whether Chrome can be connected here.
   static bool available(BuildContext context) =>
@@ -20,7 +28,8 @@ class BrowserSettings extends InheritedWidget {
       null;
 
   @override
-  bool updateShouldNotify(BrowserSettings oldWidget) => open != oldWidget.open;
+  bool updateShouldNotify(BrowserSettings oldWidget) =>
+      open != oldWidget.open || failed != oldWidget.failed;
 }
 
 /// Leads to everything about AutoFill on a computer.
@@ -45,8 +54,8 @@ class AutofillSettingsTile extends StatelessWidget {
         switch ((mac, chrome != null)) {
           (true, true) => loc.autofillPageMacChrome,
           (true, false) => loc.autofillPageMac,
-          (false, true) => loc.autofillPageChrome,
-          (false, false) => loc.chromeUnavailable,
+          (false, false) when bridge!.failed => loc.chromeUnavailable,
+          (false, _) => loc.autofillPageChrome,
         },
       ),
       trailing: const Icon(Icons.chevron_right),
@@ -56,7 +65,8 @@ class AutofillSettingsTile extends StatelessWidget {
           () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               settings: const RouteSettings(name: '/autofill'),
-              builder: (_) => autofillPanel(chromeFailed: bridge != null),
+              builder: (_) =>
+                  autofillPanel(chromeFailed: bridge?.failed ?? false),
             ),
           ),
     );

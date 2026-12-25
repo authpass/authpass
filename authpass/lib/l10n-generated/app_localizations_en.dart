@@ -99,6 +99,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chromeOpenFirst => 'Open a database in AuthPass first.';
 
   @override
+  String get chromeTurnOnFirst =>
+      'Turn AutoFill on for a database in the list first.';
+
+  @override
   String get chromePair => 'Pair Chrome';
 
   @override

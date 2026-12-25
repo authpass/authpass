@@ -379,7 +379,12 @@ class _SetupState extends State<Setup> {
                       ? loc.chromeHelloUnavailable
                       : loc.chromeTouchUnavailable
                 : demo.available.isEmpty
-                ? loc.chromeOpenFirst
+                ? switch (demo.others.values) {
+                    final open when open.contains(DatabaseState.unsaved) =>
+                      loc.chromeDatabaseUnsaved,
+                    final open when open.isNotEmpty => loc.chromeTurnOnFirst,
+                    _ => loc.chromeOpenFirst,
+                  }
                 : null,
             action: FilledButton(
               key: smokeKey('start'), // NON-NLS

@@ -46,8 +46,17 @@ class _DatabaseListState extends State<DatabaseList> {
     super.dispose();
   }
 
-  /// The databases Chrome may use.
-  Set<Database> get _scope => widget.demo?.profile?.scope ?? const {};
+  /// The databases Chrome may use. None while the pairing is broken, which
+  /// only a reset can change.
+  Set<Database> get _scope => switch (widget.demo) {
+    Demo(storageError: false, profile: final profile?) => profile.scope,
+    _ => const {},
+  };
+
+  /// Whether AutoFill could offer [file] anywhere. Safari and other apps need
+  /// KDBX 4. The settings of the database use the same rule.
+  bool _usable(KdbxOpenedFile file) =>
+      widget.demo != null || file.kdbxFile.header.version >= KdbxVersion.V4;
 
   Future<void> _switch(KdbxOpenedFile file, bool enabled) async {
     final uuid = file.openedFile.uuid;
@@ -209,7 +218,7 @@ class _DatabaseListState extends State<DatabaseList> {
       key: ValueKey((paired, db)),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (file == null) ...[
+        if (file == null || !_usable(file)) ...[
           Padding(padding: cardPadding.copyWith(bottom: 4), child: title),
         ] else ...[
           SwitchListTile(
@@ -242,16 +251,21 @@ class _DatabaseListState extends State<DatabaseList> {
     required Widget add,
   }) {
     final loc = AppLocalizations.of(context);
+    if (file != null && !_usable(file)) {
+      return [_Line(Icons.upgrade, _safari(loc.autofillNeedsKdbx4))];
+    }
     if (state == DatabaseState.disabled) {
       return [_Line(Icons.block, loc.autofillDatabaseOff, action: remove)];
     }
     final safari = widget.safari;
     return [
       if (safari != null) ...[
-        if (file == null) ...[
-          _Line(Icons.lock_outline, _safari(loc.autofillClosed)),
-        ] else if (!safari) ...[
+        if (!safari) ...[
           _Line(Icons.block, _safari(loc.autofillSystemOff)),
+        ] else if (file == null) ...[
+          // Say nothing. Safari can still fill from the encrypted copy after
+          // AuthPass was locked or restarted, but not after the database was
+          // closed. The pairing doesn't tell which copy belongs to it.
         ] else if (file.kdbxFile.header.version < KdbxVersion.V4) ...[
           _Line(Icons.upgrade, _safari(loc.autofillNeedsKdbx4)),
         ] else ...[

@@ -286,6 +286,12 @@ abstract class AppLocalizations {
   /// **'Open a database in AuthPass first.'**
   String get chromeOpenFirst;
 
+  /// Shown instead of chromeOpenFirst if databases are open, but AutoFill is turned off for all of them. The list is on the same page
+  ///
+  /// In en, this message translates to:
+  /// **'Turn AutoFill on for a database in the list first.'**
+  String get chromeTurnOnFirst;
+
   /// Chrome autofill setup in AuthPass preferences for pair
   ///
   /// In en, this message translates to:
@@ -352,7 +358,7 @@ abstract class AppLocalizations {
   /// **'When you turn a database off here, AutoFill doesn’t offer its entries anywhere.'**
   String get autofillDatabasesInfo;
 
-  /// Below the name of a database on the AutoFill page, for example “Chrome · Ready” or “Safari and other apps · Not open in AuthPass”
+  /// Below the name of a database on the AutoFill page, for example “Chrome · Not open in AuthPass” or “Safari and other apps · Ready”
   ///
   /// In en, this message translates to:
   /// **'{place} · {status}'**
@@ -382,7 +388,7 @@ abstract class AppLocalizations {
   /// **'Ready'**
   String get autofillReady;
 
-  /// Status of a database on the AutoFill page: its entries can’t be filled until it is opened in AuthPass
+  /// Status of a database on the AutoFill page: Chrome can’t use it until it is opened in AuthPass
   ///
   /// In en, this message translates to:
   /// **'Not open in AuthPass'**

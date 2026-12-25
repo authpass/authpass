@@ -127,21 +127,23 @@ void main() {
       var opened = openedFile(source, file: file);
       final bloc = MockKdbxBloc();
       when(bloc.fileForFileSource(any)).thenAnswer((_) => opened);
-      when(bloc.openedFilesChanged).thenAnswer(
-        (_) => BehaviorSubject.seeded(OpenedKdbxFiles({source: opened})).stream,
-      );
+      final files = BehaviorSubject.seeded(OpenedKdbxFiles({source: opened}));
+      addTearDown(files.close);
+      when(bloc.openedFilesChanged).thenAnswer((_) => files.stream);
       when(bloc.macAutofill).thenReturn(
         mac ? const MacAutofill(appGroup: 'group.test', container: '') : null,
       );
       when(bloc.updateOpenedFile(any, any)).thenAnswer((call) async {
         final [before as KdbxOpenedFile, update as OpenedFileUpdater] =
             call.positionalArguments;
-        return opened = KdbxOpenedFile(
+        opened = KdbxOpenedFile(
           fileSource: source,
           openedFile: before.openedFile.rebuild(update),
           kdbxFile: file,
           kdbxFileContent: before.kdbxFileContent,
         );
+        files.add(OpenedKdbxFiles({source: opened}));
+        return opened;
       });
       final app = MultiProvider(
         providers: [
@@ -178,6 +180,17 @@ void main() {
       await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
       expect(isOn(tester), !before);
+    });
+
+    testWidgets('follows the switch on the AutoFill page', (tester) async {
+      final bloc = await open(tester, mac: false, chrome: true);
+      expect(isOn(tester), isTrue);
+      await bloc.updateOpenedFile(
+        bloc.openedFilesChanged.value.values.single,
+        (b) => b.autofillEnabled = false,
+      );
+      await tester.pumpAndSettle();
+      expect(isOn(tester), isFalse);
     });
 
     testWidgets('says on a Mac that it includes Chrome', (tester) async {

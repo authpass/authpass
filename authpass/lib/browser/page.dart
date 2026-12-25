@@ -44,6 +44,14 @@ class AutofillPage extends StatefulWidget {
 class _AutofillPageState extends State<AutofillPage> {
   late final _mac = MacAutofillStatus(widget.files.bloc);
   late final AppLifecycleListener _lifecycle;
+  final _scroll = ScrollController();
+
+  /// What was on top of the page the last time.
+  ({bool requested, bool chrome, bool pairing}) _top = (
+    requested: false,
+    chrome: false,
+    pairing: false,
+  );
 
   @override
   void initState() {
@@ -58,6 +66,7 @@ class _AutofillPageState extends State<AutofillPage> {
   void dispose() {
     widget.visible.removeListener(_refresh);
     _lifecycle.dispose();
+    _scroll.dispose();
     _mac.dispose();
     super.dispose();
   }
@@ -98,7 +107,24 @@ class _AutofillPageState extends State<AutofillPage> {
             demo.expired);
     // Comparing the codes needs all the attention.
     final pairing = demo?.profile?.scope.isEmpty ?? false;
+    final before = _top;
+    _top = (
+      requested: demo?.requestedUnlock ?? false,
+      chrome: chromeFirst,
+      pairing: pairing,
+    );
+    if (_top.requested && !before.requested ||
+        chromeFirst && !before.chrome ||
+        pairing && !before.pairing) {
+      // The page stays built, and may still be where somebody left it.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.jumpTo(0);
+        }
+      });
+    }
     return SingleChildScrollView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       child: Align(
         alignment: Alignment.topCenter,

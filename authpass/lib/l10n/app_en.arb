@@ -100,6 +100,10 @@
   "@chromeOpenFirst": {
     "description": "Chrome autofill setup in AuthPass preferences for open first"
   },
+  "chromeTurnOnFirst": "Turn AutoFill on for a database in the list first.",
+  "@chromeTurnOnFirst": {
+    "description": "Shown instead of chromeOpenFirst if databases are open, but AutoFill is turned off for all of them. The list is on the same page"
+  },
   "chromePair": "Pair Chrome",
   "@chromePair": {
     "description": "Chrome autofill setup in AuthPass preferences for pair"
@@ -146,7 +150,7 @@
   },
   "autofillPlaceStatus": "{place} · {status}",
   "@autofillPlaceStatus": {
-    "description": "Below the name of a database on the AutoFill page, for example “Chrome · Ready” or “Safari and other apps · Not open in AuthPass”",
+    "description": "Below the name of a database on the AutoFill page, for example “Chrome · Not open in AuthPass” or “Safari and other apps · Ready”",
     "placeholders": {
       "place": {
         "type": "String"
@@ -174,7 +178,7 @@
   },
   "autofillClosed": "Not open in AuthPass",
   "@autofillClosed": {
-    "description": "Status of a database on the AutoFill page: its entries can’t be filled until it is opened in AuthPass"
+    "description": "Status of a database on the AutoFill page: Chrome can’t use it until it is opened in AuthPass"
   },
   "autofillDatabaseOff": "AutoFill is turned off for this database",
   "@autofillDatabaseOff": {
