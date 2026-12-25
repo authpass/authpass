@@ -5,6 +5,7 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -107,6 +108,7 @@ class _FakeKdbxOpenedFile extends Fake implements KdbxOpenedFile {
 class _FakeKdbxBloc extends Fake implements KdbxBloc {
   bool writable = true;
   int saves = 0;
+  StorageException? saveError;
   Object? revision;
   bool holding = false;
 
@@ -142,6 +144,9 @@ class _FakeKdbxBloc extends Fake implements KdbxBloc {
     Credentials? updateCredentials,
   }) async {
     saves++;
+    if (saveError case final error?) {
+      throw error;
+    }
     return FileContent(Uint8List(0));
   }
 }
@@ -1968,6 +1973,26 @@ void main() {
       await tester.pump();
       expect(tester.widget<OtpFieldEntryEditor>(token).period, 45);
       expect(tester.widget<OtpFieldEntryEditor>(token).otpCode, hasLength(8));
+    });
+
+    testWidgets('an edit survives a Save which fails, and can be saved again', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc()
+        ..saveError = StorageException.unknown('offline');
+      final entry = await pumpEntry(tester, bloc: bloc);
+      await type(tester, fieldNamed('Title'), 'changed title');
+      await save(tester);
+      expect(bloc.saves, 1);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryView), findsOneWidget);
+      expect(find.text('changed title'), findsOneWidget);
+      expect(textOf(entry, 'Title'), 'changed title');
+      bloc.saveError = null;
+      await save(tester);
+      expect(bloc.saves, 2);
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('guard read-only Save keeps the draft discardable', (

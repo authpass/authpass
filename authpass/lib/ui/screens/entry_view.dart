@@ -316,6 +316,7 @@ class _EntryViewState extends State<EntryView> {
     return KeyBand(
       position: position,
       onTap: canCopy ? () => _copy(key) : null,
+      onMenu: canCopy ? (position) => _showMenu(key, position) : null,
       tooltip: canCopy
           ? isPassword
                 ? _tooltip<CopyPasswordIntent>(loc.entryCopyValue(label))
@@ -344,81 +345,67 @@ class _EntryViewState extends State<EntryView> {
                   fontWeight: FontWeight.bold,
                 ),
               )
-            : Text(
-                text ?? loc.entryValueUnreadable,
-                style: TextStyle(
-                  // A mail address should fit in one line.
-                  fontSize: (text?.length ?? 0) > 22 ? 15 : 17,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: AuthPassTheme.exactCharacters,
-                ),
-              ),
-        canCopy: canCopy,
+            : _FittedText(text ?? loc.entryValueUnreadable),
       ),
     );
   }
 
-  Widget _bandText(
-    KdbxKey key,
-    String label,
-    Widget value, {
-    bool canCopy = true,
-  }) {
-    final text = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _bandLabel(key, label),
-        const SizedBox(height: 2),
-        value,
-      ],
+  Widget _bandText(KdbxKey key, String label, Widget value) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _bandLabel(key, label),
+      const SizedBox(height: 2),
+      value,
+    ],
+  );
+
+  KeyBand _codeBand(KdbxKey key) {
+    final canCopy = EntryCode.read(_entry.getString, key).totp != null;
+    return KeyBand(
+      position: KeyBandPosition.bottom,
+      onTap: canCopy ? () => _copy(key) : null,
+      onMenu: canCopy ? (position) => _showMenu(key, position) : null,
+      tooltip: canCopy
+          ? _tooltip<CopyTotpIntent>(
+              AppLocalizations.of(context).entryCopyValue(_label(key)),
+            )
+          : null,
+      child: _codeBandContent(key),
     );
-    return canCopy ? _withMenu(key, text) : text;
   }
 
-  KeyBand _codeBand(KdbxKey key) => KeyBand(
-    position: KeyBandPosition.bottom,
-    onTap: () => _copy(key),
-    tooltip: _tooltip<CopyTotpIntent>(
-      AppLocalizations.of(context).entryCopyValue(_label(key)),
-    ),
-    child: EntryCodeBuilder(
-      getString: _entry.getString,
-      fieldKey: key,
-      builder: (context, code) {
-        final loc = AppLocalizations.of(context);
-        final totp = code.totp;
-        if (totp == null) {
-          return _bandText(
-            key,
-            _label(key),
-            Text(code.errorText(loc)),
-            canCopy: false,
-          );
-        }
-        return Row(
-          children: [
-            Expanded(
-              child: _bandText(
-                key,
-                loc.entryCodeSeconds(totp.period - totp.elapsed),
-                _CodeText(
-                  code: totp.code,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    height: 1.2,
-                    fontWeight: FontWeight.bold,
-                  ),
+  Widget _codeBandContent(KdbxKey key) => EntryCodeBuilder(
+    getString: _entry.getString,
+    fieldKey: key,
+    builder: (context, code) {
+      final loc = AppLocalizations.of(context);
+      final totp = code.totp;
+      if (totp == null) {
+        return _bandText(key, _label(key), Text(code.errorText(loc)));
+      }
+      return Row(
+        children: [
+          Expanded(
+            child: _bandText(
+              key,
+              loc.entryCodeSeconds(totp.period - totp.elapsed),
+              _CodeText(
+                code: totp.code,
+                style: const TextStyle(
+                  fontSize: 22,
+                  height: 1.2,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),
-            _CodeRing(totp: totp),
-            const SizedBox(width: 12),
-            _copyIcon(key),
-          ],
-        );
-      },
-    ),
+          ),
+          _CodeRing(totp: totp),
+          const SizedBox(width: 12),
+          _copyIcon(key),
+        ],
+      );
+    },
   );
 
   KeyBand _websiteBand(KdbxKey key) {
@@ -427,6 +414,7 @@ class _EntryViewState extends State<EntryView> {
     return KeyBand(
       position: KeyBandPosition.bottom,
       onTap: () => openEntryUrl(context, url),
+      onMenu: (position) => _showMenu(key, position),
       tooltip: _tooltip<OpenUrlIntent>(loc.entryOpenWebsite),
       trailing: [
         IconButton(
@@ -799,6 +787,51 @@ class _Dots extends StatelessWidget {
     overflow: TextOverflow.clip,
     semanticsLabel: AppLocalizations.of(context).entryValueHidden,
     style: AuthPassTheme.monoStyle.copyWith(fontSize: size, height: 1.1),
+  );
+}
+
+/// As large as it fits in one line, so that a mail address does not break in
+/// the middle of a word. What is still too long gets more lines.
+class _FittedText extends StatelessWidget {
+  const _FittedText(this.text);
+
+  final String text;
+
+  static const _style = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+    fontFeatures: AuthPassTheme.exactCharacters,
+  );
+  static const _minSize = 13.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(_style),
+        ),
+        maxLines: 1,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      // A little less, because the width of letters is not exactly in
+      // proportion to their size.
+      final size =
+          _style.fontSize! * 0.99 * constraints.maxWidth / painter.width;
+      painter.dispose();
+      return Text(
+        text,
+        style: _style.copyWith(
+          fontSize: size >= _style.fontSize!
+              ? _style.fontSize
+              : size >= _minSize
+              ? size
+              : 15,
+        ),
+      );
+    },
   );
 }
 

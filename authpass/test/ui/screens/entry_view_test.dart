@@ -291,11 +291,38 @@ void main() {
         await open(tester, {...login, 'otp': ProtectedValue.fromString(value)});
         expect(find.text(message), findsOneWidget);
         expect(find.textContaining('PRIVATE'), findsNothing);
+        expect(
+          tester.widget<KeyBand>(band(KeyBandPosition.bottom)).onTap,
+          isNull,
+        );
         await tester.tap(band(KeyBandPosition.bottom));
         await press(tester, LogicalKeyboardKey.keyT);
         expect(copied, isEmpty);
       });
     }
+
+    testWidgets('makes a user name smaller before it breaks', (tester) async {
+      Future<(double, double)> size(String name) async {
+        await open(tester, {'UserName': PlainValue(name)});
+        final text = find.text(name);
+        final result = (
+          tester.widget<Text>(text).style!.fontSize!,
+          tester.getSize(text).height,
+        );
+        await tester.pumpWidget(const SizedBox());
+        return result;
+      }
+
+      // Each letter of the font in tests is as wide as it is high.
+      final (short, line) = await size('jane');
+      expect(short, 17);
+      final (fitted, height) = await size('jane.doe@mail.ex');
+      expect(fitted, inExclusiveRange(12.9, 17));
+      expect(height, lessThanOrEqualTo(line));
+      final (long, lines) = await size('jane.doe@mail.example.com' * 2);
+      expect(long, 15);
+      expect(lines, greaterThan(line * 1.5));
+    });
 
     testWidgets('names each band for a screen reader', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -542,7 +569,11 @@ void main() {
     tester,
   ) async {
     await open(tester, login);
-    await tester.tap(find.text('jane'), buttons: kSecondaryButton);
+    // Anywhere on the band.
+    await tester.tapAt(
+      tester.getRect(band(KeyBandPosition.top)).center,
+      buttons: kSecondaryButton,
+    );
     await tester.pumpAndSettle();
     expect(find.text(loc.entryCopyValue('User')), findsOneWidget);
     await tester.tap(find.text(loc.fieldPresent));

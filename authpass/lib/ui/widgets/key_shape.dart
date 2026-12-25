@@ -93,6 +93,7 @@ class KeyBand extends StatefulWidget {
     required this.child,
     this.trailing = const [],
     this.onTap,
+    this.onMenu,
     this.tooltip,
   });
 
@@ -100,6 +101,9 @@ class KeyBand extends StatefulWidget {
   final Widget child;
   final List<Widget> trailing;
   final VoidCallback? onTap;
+
+  /// Called with the place of a right click or a long press.
+  final ValueChanged<Offset>? onMenu;
   final String? tooltip;
 
   @override
@@ -157,6 +161,14 @@ class _KeyBandState extends State<KeyBand> {
         ),
       ),
     );
+    if (widget.onMenu case final onMenu?) {
+      band = GestureDetector(
+        excludeFromSemantics: true,
+        onSecondaryTapUp: (details) => onMenu(details.globalPosition),
+        onLongPressStart: (details) => onMenu(details.globalPosition),
+        child: band,
+      );
+    }
     if (widget.tooltip case final tooltip?) {
       band = Tooltip(
         message: tooltip,
