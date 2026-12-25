@@ -172,6 +172,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chromeDatabaseUnsaved => 'Save your changes in AuthPass first';
 
   @override
+  String get chromeDatabaseUnlocated =>
+      'Sign in to its cloud storage in AuthPass first';
+
+  @override
   String get chromeDatabaseNotAllowed => 'Not allowed';
 
   @override

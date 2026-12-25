@@ -412,6 +412,12 @@ abstract class AppLocalizations {
   /// **'Save your changes in AuthPass first'**
   String get chromeDatabaseUnsaved;
 
+  /// Status of a database on the AutoFill page: Chrome can’t use it, because AuthPass can’t check which file it is while signed out of the cloud storage
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to its cloud storage in AuthPass first'**
+  String get chromeDatabaseUnlocated;
+
   /// Status of a database on the AutoFill page: Chrome may not use it. The button “Add…” next to it changes that
   ///
   /// In en, this message translates to:

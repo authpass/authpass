@@ -321,6 +321,7 @@ void main() {
       file,
       cloud('a', provider: _Drive(), id: '1', name: '/private/vault.kdbx'),
     );
+    await settle();
     final label = demo.available.single.label;
     expect(label, startsWith('A name that goes on'));
     expect(label, endsWith('… · vault.kdbx · Google Drive'));
@@ -472,23 +473,105 @@ void main() {
       bloc.open(file, source());
       await settle();
       await settle();
-      expect(demo.states.values, [DatabaseState.closed]);
+      expect(demo.states.values, [DatabaseState.unlocated]);
       expect(demo.ready, isFalse);
-      // Adding it would store it without a location.
       expect(demo.others, isEmpty);
+      expect(files.available, isEmpty);
       prompts.clear();
       expect(await demo.unlock(), isFalse);
-      expect(await demo.add(files.available.single), isFalse);
+      expect(await demo.add(demo.states.keys.single), isFalse);
       expect(prompts, isEmpty);
 
-      bloc.shut(file);
+      // Signed in again, while the file stays open.
       helper.broken = false;
-      bloc.open(file, source());
+      files.locate();
       expect(demo.ready, isFalse);
       await settle();
-      await settle();
-      expect(demo.ready, isTrue);
+      expect(demo.states.values, [DatabaseState.ready]);
       expect(await demo.unlock(), isTrue);
+      // Nothing more to ask, so nothing ends the session.
+      files.locate();
+      await settle();
+      expect(demo.locked, isFalse);
+    });
+
+    test('is not replaced by one that nobody can check', () async {
+      final helper = _WebDavHelper();
+      final file = await vault('Work');
+      FileSource source(String uuid, WebDavProvider provider) =>
+          cloud(uuid, provider: provider, id: '/dav/v');
+      bloc.open(file, source('a', WebDavProvider(helper: helper)));
+      await settle();
+      await paired(demo.available);
+      expect(await demo.unlock(), isTrue);
+      bloc.shut(file);
+      // The same ID, signed out. And the paired one, chosen again.
+      final broken = _WebDavHelper()..broken = true;
+      bloc
+        ..open(
+          await vault('Other'),
+          source('a', WebDavProvider(helper: broken)),
+        )
+        ..open(file, source('b', WebDavProvider(helper: helper)));
+      await settle();
+      expect(demo.states.values, [DatabaseState.ready]);
+      expect(await demo.unlock(), isTrue);
+      expect(logins(), ['in Work']);
+    });
+
+    test('cannot be allowed before its place is known', () async {
+      final helper = _WebDavHelper()..broken = true;
+      final work = await vault('Work');
+      final source = cloud(
+        'a',
+        provider: WebDavProvider(helper: helper),
+        id: '/dav/v',
+      );
+      bloc.open(work, source);
+      await settle();
+      // Neither when pairing,
+      expect(demo.available, isEmpty);
+      bloc.open(await vault('Home'), local('b', 'home.kdbx'));
+      await paired(demo.available);
+      expect(demo.states, hasLength(1));
+      // nor later.
+      expect(demo.others.values, [DatabaseState.unlocated]);
+      expect(demo.addable, isEmpty);
+      expect(await demo.add(demo.others.keys.single), isFalse);
+      expect(prompts, isEmpty);
+      helper.broken = false;
+      files.locate();
+      await settle();
+      expect(await demo.add(demo.addable.single), isTrue);
+      expect(jsonDecode(stored!['databases']!), [
+        containsPair('location', isA<String>()),
+        containsPair('location', isA<String>()),
+      ]);
+    });
+
+    test('in an old pairing waits for its place, too', () async {
+      final helper = _WebDavHelper();
+      final file = await vault('Work');
+      FileSource source() => cloud(
+        'a',
+        provider: WebDavProvider(helper: helper),
+        id: '/dav/v',
+      );
+      bloc.open(file, source());
+      await settle();
+      final scope = demo.available;
+      bloc.shut(file);
+      helper.broken = true;
+      bloc.open(file, source());
+      await settle();
+      await paired([Database(scope.single.name, '')]);
+      expect(demo.states.values, [DatabaseState.unlocated]);
+      expect(await demo.unlock(), isFalse);
+      helper.broken = false;
+      files.locate();
+      await settle();
+      expect(await demo.unlock(), isTrue);
+      expect(stored!['databases'], contains('location'));
     });
 
     test('has its own name in the prompt on another WebDAV server', () async {
@@ -857,6 +940,7 @@ void main() {
     late KdbxFile home;
     late KdbxFile work;
     late KdbxFile family;
+    late PreviewVisibility visible;
 
     Finder button(String label) => find.bySemanticsLabel(label);
     bool enabled(WidgetTester tester, String label) => tester
@@ -889,7 +973,7 @@ void main() {
       });
       prompts.clear();
       expect(demo.locked, isTrue);
-      final visible = PreviewVisibility(true);
+      visible = PreviewVisibility(true);
       addTearDown(visible.dispose);
       await tester.pumpWidget(
         ChromePanel(demo, visible, files: files, appDataChanged: preferences),
@@ -945,6 +1029,42 @@ void main() {
         find.text('AutoFill is turned off for this vault'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('say when a database is signed out, and check again', (
+      tester,
+    ) async {
+      const signIn = 'Chrome · Sign in to its cloud storage in AuthPass first';
+      final helper = _WebDavHelper()..broken = true;
+      await show(tester);
+      await tester.runAsync(() async {
+        bloc
+          ..shut(family)
+          ..open(
+            family,
+            cloud(
+              '4',
+              provider: WebDavProvider(helper: helper),
+              id: '/dav/v',
+            ),
+          );
+        await settle();
+      });
+      await tester.pumpAndSettle();
+      expect(find.text(signIn), findsOneWidget);
+      expect(enabled(tester, 'Add Family · vault.kdbx · WebDAV'), isFalse);
+      // It can still be switched off.
+      expect(find.byType(ui.Switch), findsNWidgets(2));
+
+      // Signing in happens elsewhere in AuthPass.
+      visible.value = false;
+      await tester.pumpAndSettle();
+      helper.broken = false;
+      expect(find.text(signIn, skipOffstage: false), findsOneWidget);
+      visible.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text(signIn), findsNothing);
+      expect(enabled(tester, 'Add Family · vault.kdbx · WebDAV'), isTrue);
     });
 
     testWidgets('turn AutoFill on and off for a database', (tester) async {

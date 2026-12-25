@@ -383,6 +383,8 @@ class _SetupState extends State<Setup> {
                 ? switch (demo.others.values) {
                     final open when open.contains(DatabaseState.unsaved) =>
                       loc.chromeDatabaseUnsaved,
+                    final open when open.contains(DatabaseState.unlocated) =>
+                      loc.chromeDatabaseUnlocated,
                     final open when open.isNotEmpty => loc.chromeTurnOnFirst,
                     _ => loc.chromeOpenFirst,
                   }
