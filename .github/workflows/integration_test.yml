@@ -45,8 +45,9 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.suites), 'ios')
     runs-on: macos-latest
-    # It takes up to 35 minutes. A job which hangs blocks a runner for hours.
-    timeout-minutes: 60
+    # A job which hangs blocks a runner for hours. Good runs took up to 49
+    # minutes. Leave room for both test steps to try again.
+    timeout-minutes: 90
 
     strategy:
       matrix:
@@ -97,8 +98,11 @@ jobs:
     - name: Run iOS driver tests
       id: driver
       working-directory: authpass
+      # Good runs took up to 35 minutes.
+      timeout-minutes: 60
       # Driver screenshots require Impeller to be disabled.
-      run: ~/deps/flutter/bin/flutter drive --no-enable-impeller --target=test_driver/app.dart
+      # Tries again if Flutter hangs, see the integration tests below.
+      run: python3 ../.github/ci/ios_integration_test.py ~/deps/flutter/bin/flutter drive --no-enable-impeller --target=test_driver/app.dart
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() && steps.driver.outcome == 'success' }}
       with:
@@ -118,7 +122,8 @@ jobs:
     - name: Run iOS integration tests
       if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
       working-directory: authpass
-      timeout-minutes: 25
+      # Good runs took up to 15 minutes.
+      timeout-minutes: 35
       # Tries again if Flutter hangs before the first test. Call Flutter
       # directly again once https://github.com/flutter/flutter/issues/181771
       # is fixed in the version we use, see the script.
