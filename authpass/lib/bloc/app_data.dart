@@ -140,6 +140,11 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     if (sourceType != other.sourceType) {
       return false;
     }
+    if (sourceType == OpenedFilesSourceType.LocalWeb) {
+      // The browser hides where a chosen file is, and two files can have the
+      // same name. Each has its own copy in the browser.
+      return other.uuid == uuid;
+    }
     final uri = _documentUri(filePickerIdentifier);
     final otherUri = _documentUri(other.filePickerIdentifier);
     if (uri != null && otherUri != null) {
@@ -147,6 +152,14 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     }
     return other.sourcePath == sourcePath;
   }
+
+  /// Whether nothing is lost if [other] takes the place of this recent file,
+  /// because this one was chosen in the browser, but never saved there.
+  bool _isUnsavedWebFileLike(OpenedFile other) =>
+      sourceType == OpenedFilesSourceType.LocalWeb &&
+      other.sourceType == sourceType &&
+      other.sourcePath == sourcePath &&
+      !FileSourceWeb.isStored(uuid);
 
   static OpenedFile fromFileSource(
     FileSource fileSource,
@@ -166,7 +179,7 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
       } else if (fileSource is FileSourceWeb) {
         b
           ..sourceType = OpenedFilesSourceType.LocalWeb
-          ..sourcePath = dbName
+          ..sourcePath = fileSource.fileName ?? dbName
           ..name = dbName;
       } else if (fileSource is FileSourceUrl) {
         b
@@ -208,6 +221,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
         return FileSourceWeb(
           databaseName: name,
           uuid: uuid,
+          // The path of a database created here is only its name.
+          fileName: sourcePath == name ? null : sourcePath,
         );
       case OpenedFilesSourceType.Url:
         return FileSourceUrl(
@@ -420,7 +435,11 @@ class AppDataBloc {
     }
     _logger.finest('openedFile: $openedFile');
     // TODO remove potential old storages?
-    b.previousFiles.removeWhere((file) => file.isSameFileAs(openedFile));
+    b.previousFiles.removeWhere(
+      (file) =>
+          file.isSameFileAs(openedFile) ||
+          file._isUnsavedWebFileLike(openedFile),
+    );
     b.previousFiles.add(openedFile);
     return openedFile;
   });
