@@ -142,7 +142,8 @@ class PopupSelectionActivity : Activity() {
                 addView(Button(context).apply {
                     isAllCaps = false
                     minHeight = dp(48)
-                    background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
+                    background = RippleDrawable(
+                        ColorStateList.valueOf(getColor(R.color.popup_on_accent) and 0x33FFFFFF),
                         rounded(R.color.popup_accent, 28), null)
                     setTextColor(getColor(R.color.popup_on_accent))
                     setPadding(dp(18), dp(10), dp(18), dp(10))
