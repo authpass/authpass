@@ -198,7 +198,7 @@ void main() {
     });
 
     test('a row which ends too early', () {
-      final table = CsvTable.parse('a,b,c\n1,2\n\n3\n')..requireColumn(0);
+      final table = CsvTable.parse('a,b,c\n1,2\n \n3\n')..requireColumn(0);
       expect(
         () => table.requireColumn(1),
         throwsProblem(CsvProblem.malformed, line: 4),

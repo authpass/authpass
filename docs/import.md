@@ -59,5 +59,12 @@ Any other file needs a first line with English column names, one of them for
 the password. This works for Dashlane and NordPass, for example, but not for
 RoboForm, Enpass and Keeper, whose rows don't match their column names.
 
-Unknown columns become protected fields, also for the apps above. Only columns
-like the time of the last use are left out, see `ignored` in the code.
+Buttercup works, too. Its folders are rows of their own, which the entries refer
+to by an id.
+
+Unknown columns become protected fields, also for the apps above. Only technical
+ones are left out, for example the time of the last use, the icon or the kind of
+entry. They are in `ignored` in the code.
+
+A secret for one-time codes needs at least 10 bytes. Anything shorter is more
+likely a word such as `none`, and stays a protected field.

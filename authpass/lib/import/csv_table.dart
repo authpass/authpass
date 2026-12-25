@@ -65,11 +65,15 @@ class CsvTable {
   /// The [rows] as they are in the file.
   final List<_Record> _records;
 
+  /// Whether there is nothing but spaces and separators in a row.
+  static bool isBlank(List<String> values) =>
+      values.every((value) => value.trim().isEmpty);
+
   /// Throws a [CsvException] if a row ends before the column at [index]. It is
   /// most likely the next line of a note which was not quoted.
   void requireColumn(int index) {
     for (final record in _records) {
-      if (record.values.length <= index) {
+      if (record.values.length <= index && !isBlank(record.values)) {
         throw CsvException(CsvProblem.malformed, line: record.line);
       }
     }

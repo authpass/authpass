@@ -118,8 +118,7 @@ class _Reader {
     };
     final entries = [
       for (final row in table.rows) ...[
-        // Nothing but separators.
-        if (row.any((value) => value.isNotEmpty)) ...[
+        if (!CsvTable.isBlank(row)) ...[
           ?read(_Row(table.columns, columns, row)),
         ],
       ],
@@ -177,36 +176,35 @@ class _Reader {
       columns.length == names.length && columns.containsAll(names);
 
   @NonNls
-  ExportedEntry _bitwarden(_Row row) => _entry(
-    row,
-    title: row['name'],
-    username: row['login_username'],
-    password: row['login_password'],
-    addresses: _splitAddresses(row['login_uri']),
-    notes: row['notes'],
-    code: (name: 'login_totp', value: row['login_totp']),
+  ExportedEntry _bitwarden(_Row row) {
     // An organization has collections instead of folders. An entry can be in
     // several of them.
-    folder: [
-      if (row['archiveddate'].isNotEmpty) ...[
-        _archive,
+    final folder = row['folder'];
+    final collections = row['collections'].split(',');
+    return _entry(
+      row,
+      title: row['name'],
+      username: row['login_username'],
+      password: row['login_password'],
+      addresses: _splitAddresses(row['login_uri']),
+      notes: row['notes'],
+      code: (name: 'login_totp', value: row['login_totp']),
+      folder: [
+        if (row['archiveddate'].isNotEmpty) ...[
+          _archive,
+        ],
+        ..._path(folder.isEmpty ? collections.first : folder, '/'),
       ],
-      ..._path(
-        row['folder'].isNotEmpty
-            ? row['folder']
-            : row['collections'].split(',').first,
-        '/',
-      ),
-    ],
-    tags: [
-      if (row['favorite'] == '1') ...[
-        _favorite,
+      tags: [
+        if (row['favorite'] == '1') ...[
+          _favorite,
+        ],
+        ...collections.skip(folder.isEmpty ? 1 : 0),
       ],
-      ...row['collections'].split(',').skip(1),
-    ],
-    fields: _bitwardenFields(row['fields']),
-    ignored: const {'type', 'reprompt'},
-  );
+      fields: _bitwardenFields(row['fields']),
+      ignored: const {'type', 'reprompt'},
+    );
+  }
 
   /// One `name: value` per line, but a value can have several lines.
   @NonNls
@@ -440,7 +438,6 @@ class _Reader {
     'login_urls',
     'hostname',
     'domain',
-    'address',
     'link',
   ];
   @NonNls
@@ -481,14 +478,15 @@ class _Reader {
     final notes = _find(_notes);
     final code = _find(_codes);
     final folder = _find(_folders);
+    final groups = _buttercupGroups();
     return (row) {
-      if (row['type'] == 'folder' || row['!type'] == 'group') {
-        // NordPass and Buttercup have a row for each folder. The entries name
-        // their folder, too.
-        if (row.at(password).isEmpty) {
-          return null;
-        }
+      final type = row.peek('type');
+      if ((type == 'folder' || row.peek('!type') == 'group') &&
+          row.at(password).isEmpty) {
+        // NordPass and Buttercup have a row for each folder.
+        return null;
       }
+      final group = groups[row.peek('!group_id')];
       return _entry(
         row,
         title: row.at(title),
@@ -500,10 +498,64 @@ class _Reader {
           name: code == null ? '' : table.columns[code],
           value: row.at(code),
         ),
-        folder: _path(row.at(folder), '/'),
+        folder: group ?? _path(row.at(folder), '/'),
+        ignored: {
+          '!type',
+          if (group != null) ...{
+            '!group_id',
+            'id',
+          },
+          // NordPass has it for every login.
+          if (type == 'password') ...{
+            'type',
+          },
+        },
       );
     };
   }
+
+  /// The path of each folder by its id. Only the rows of the folders have their
+  /// names, and the id of the folder around them.
+  @NonNls
+  Map<String, List<String>> _buttercupGroups() {
+    final groups = {
+      for (final values in table.rows) ...{
+        if (_Row(table.columns, columns, values) case final row
+            when row['!type'] == 'group') ...{
+          row['!group_id']: (
+            name: row['!group_name'],
+            parent: row['!group_parent'],
+          ),
+        },
+      },
+    };
+
+    List<String> pathOf(String id) {
+      final path = <String>[];
+      // A damaged file could have a folder inside of itself.
+      final seen = <String>{};
+      var next = id;
+      while (seen.add(next)) {
+        final group = groups[next];
+        if (group == null) {
+          break;
+        }
+        path.insert(0, group.name);
+        next = group.parent;
+      }
+      return path;
+    }
+
+    return {
+      for (final id in groups.keys) ...{
+        id: pathOf(id),
+      },
+    };
+  }
+
+  /// In bytes. Real ones have at least 10, and anything shorter is more likely
+  /// a word such as `none`, which can be read as a secret, too.
+  static const _minSecretLength = 10;
 
   /// KeePassXC and others use this tag for it.
   @NonNls
@@ -597,8 +649,11 @@ class _Reader {
     }
     try {
       final secret = OtpAuth.fromInput(text).secret;
-      return text.startsWith('otpauth:')
-          ? text
+      if (text.startsWith('otpauth:')) {
+        return text;
+      }
+      return secret.length < _minSecretLength
+          ? null
           : OtpAuth(secret: secret, label: label).toUri().toString();
     } on FormatException {
       // Also for counters and the codes of Steam, which work differently.
@@ -654,6 +709,13 @@ class _Row {
   String operator [](String column) {
     final index = _columns.indexOf(column);
     return at(index < 0 ? null : index);
+  }
+
+  /// Like `[]`, but the value still counts as unread.
+  @NonNls
+  String peek(String column) {
+    final index = _columns.indexOf(column);
+    return index < 0 ? '' : _values[index];
   }
 
   @NonNls

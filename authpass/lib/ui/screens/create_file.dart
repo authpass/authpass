@@ -181,7 +181,8 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
                   const SizedBox(height: 16),
                   _ImportChoice(
                     import: _import,
-                    wasDropped: _wasImportDropped,
+                    // The vault which is being created still gets them.
+                    wasDropped: _wasImportDropped && task == null,
                     onChoose: task == null ? _chooseImport : null,
                     onRemove: task == null
                         ? () => setState(() => _import = null)

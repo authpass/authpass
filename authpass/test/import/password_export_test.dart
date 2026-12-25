@@ -90,6 +90,15 @@ void main() {
     );
   });
 
+  test('Bitwarden with a folder and collections', () {
+    final entry = read(
+      'folder,collections,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n'
+      'Mine,"Team,Ops",login,A,,,0,,ann,p,\n',
+    ).entries.single;
+    expect(entry.folder, ['Mine']);
+    expect(entry.tags, ['Team', 'Ops']);
+  });
+
   test('Bitwarden organization', () async {
     final file = await import(
       'collections,type,name,notes,fields,reprompt,archivedDate,login_uri,login_username,login_password,login_totp\r\n'
@@ -483,16 +492,68 @@ void main() {
     }
   });
 
-  test('rows of folders are no entries', () {
-    for (final (type, folder) in [('type', 'folder'), ('!type', 'group')]) {
-      final export = read(
-        '$type,name,username,password,folder\n'
-        '$folder,Work,,,\n'
-        'password,A,ann,p,Work\n',
-      );
-      expect(export.entries.single.title, 'A');
-      expect(export.entries.single.folder, ['Work']);
-    }
+  test('NordPass', () {
+    final entry = read(
+      'name,url,username,password,note,folder,type\n'
+      'Work,,,,,,folder\n'
+      'A,https://a.example,ann,p,n,Work,password\n',
+    ).entries.single;
+    expect(entry.title, 'A');
+    expect(entry.folder, ['Work']);
+    expect(entry.fields, isEmpty);
+  });
+
+  test('Buttercup', () {
+    final entries = read(
+      '!type,!group_id,!group_name,!group_parent,title,username,password,URL,id\n'
+      'group,g1,Work,0,,,,,\n'
+      'entry,g2,,,A,ann,p,https://a.example,e1\n'
+      'group,g2,Web/Mail,g1,,,,,\n'
+      'group,g3,Loop,g3,,,,,\n'
+      'entry,g3,,,B,bob,q,,e2\n'
+      'entry,gone,,,C,cat,r,,\n',
+    ).entries;
+    expect(entries.map((entry) => entry.folder), [
+      ['Work', 'Web/Mail'],
+      ['Loop'],
+      isEmpty,
+    ]);
+    expect(entries.map((entry) => entry.fields), [
+      isEmpty,
+      isEmpty,
+      [(name: '!group_id', value: 'gone')],
+    ]);
+  });
+
+  test('a type is kept', () {
+    final entry = read(
+      'Title,Type,Address,Username,Password\nA,Bank,1 Main St,ann,p\n',
+    ).entries.single;
+    expect(entry.addresses, isEmpty);
+    expect(entry.fields, [
+      (name: 'Type', value: 'Bank'),
+      (name: 'Address', value: '1 Main St'),
+    ]);
+  });
+
+  test('rows with nothing but spaces are skipped', () {
+    final export = read(
+      'name,url,username,password\nA,,ann,p\n \n,\n , ,,\n',
+    );
+    expect(export.entries.single.title, 'A');
+  });
+
+  test('a word is no one-time code', () {
+    final export = read(
+      'name,password,otp\nA,p,none\nB,p,22334455\nC,p,$seed\n',
+    );
+    expect(export.unreadableCodes, 2);
+    expect(export.entries.map((entry) => entry.oneTimeCode), [
+      isNull,
+      isNull,
+      contains(seed),
+    ]);
+    expect(export.entries.first.fields, [(name: 'otp', value: 'none')]);
   });
 
   test('Dashlane', () {

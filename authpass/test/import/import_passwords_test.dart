@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
 
@@ -54,6 +55,9 @@ class _Picker extends FileSelectorPlatform with MockPlatformInterfaceMixin {
 class _Bloc extends Fake implements KdbxBloc {
   KdbxFile? created;
 
+  /// Creating a file waits for it.
+  Future<void>? gate;
+
   @override
   Future<FileSource> createFile({
     required String password,
@@ -66,6 +70,7 @@ class _Bloc extends Fake implements KdbxBloc {
       Credentials(ProtectedValue.fromString(password)),
       databaseName,
     );
+    await gate;
     await fill?.call(file);
     created = file;
     return UpgradeFileSource(Uint8List(0));
@@ -76,7 +81,7 @@ void main() {
   final loc = AppLocalizationsEn();
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('a new vault is stored with everything in it', () async {
+  Future<(io.Directory, KdbxBloc)> setUpStorage() async {
     final tempDir = io.Directory.systemTemp.createTempSync('import_passwords');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -89,9 +94,32 @@ void main() {
       UpgradeFileSource(await createKdbx3Fixture()),
     );
     addTearDown(harness.bloc.dispose);
+    return (tempDir, harness.bloc);
+  }
+
+  test('nothing is stored if the import fails', () async {
+    final (tempDir, bloc) = await setUpStorage();
+    await expectLater(
+      bloc.createFile(
+        password: 'synthetic',
+        databaseName: 'Imported',
+        fill: (file) async => throw StateError('synthetic'),
+      ),
+      throwsStateError,
+    );
+    expect(
+      tempDir
+          .listSync(recursive: true)
+          .where((file) => file.path.contains('Imported')),
+      isEmpty,
+    );
+  });
+
+  test('a new vault is stored with everything in it', () async {
+    final (tempDir, bloc) = await setUpStorage();
     final export = PasswordExport.of(CsvTable.parse(_export));
 
-    await harness.bloc.createFile(
+    await bloc.createFile(
       password: 'synthetic',
       databaseName: 'Imported',
       fill: (file) => importIntoVault(export, file),
@@ -259,6 +287,28 @@ void main() {
         find.text(loc.importPasswordsPending(2, 'export.csv')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a lock does not stop a vault which is being created', (
+      tester,
+    ) async {
+      await show(tester);
+      await tap(tester, loc.importPasswordsChoose);
+      await tap(tester, loc.importPasswordsContinue);
+      final gate = Completer<void>();
+      bloc.gate = gate.future;
+      await tester.enterText(find.byType(PasswordInputField), 'synthetic');
+      await tester.tap(find.byType(PrimaryButton));
+      await tester.pump();
+      lock.reset(forFilePicker: false, hasVault: true);
+      await tester.pump();
+      gate.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(loc.importPasswordsDoneTitle), findsOneWidget);
+      expect(find.text(loc.importPasswordsDropped), findsNothing);
+      expect(bloc.created!.body.rootGroup.getAllEntries(), hasLength(2));
     });
 
     testWidgets('can still create an empty vault', (tester) async {
