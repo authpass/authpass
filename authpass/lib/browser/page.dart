@@ -74,6 +74,7 @@ class _AutofillPageState extends State<AutofillPage> {
   void _refresh() {
     if (widget.visible.value) {
       unawaited(_mac.refresh());
+      widget.files.locate();
     }
   }
 

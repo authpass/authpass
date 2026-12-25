@@ -4,8 +4,9 @@ import 'dart:typed_data';
 import 'package:kdbx/kdbx.dart';
 import 'package:pointycastle/digests/sha256.dart';
 
-/// Whether Chrome could use a paired database right now.
-enum DatabaseState { ready, closed, unsaved, disabled }
+/// Whether Chrome could use a paired database right now. One is [unlocated]
+/// while its cloud storage can't say which file it is.
+enum DatabaseState { ready, closed, unsaved, disabled, unlocated }
 
 class Database {
   const Database(this.name, this.label, {this.location, this.named = true});
