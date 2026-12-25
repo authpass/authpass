@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/path_utils.dart';
@@ -88,6 +89,9 @@ class FileSourceLocal extends FileSource {
   /// Google Drive up to three seconds to drop one.
   @visibleForTesting
   static Duration createdFileCheckDelay = const Duration(seconds: 5);
+
+  @visibleForTesting
+  static RecoveryCopies recoveryCopies = RecoveryCopies();
 
   FileInfo? _filePickerInfo;
 
@@ -262,6 +266,68 @@ class FileSourceLocal extends FileSource {
   }
 
   Future<void> _write(Uint8List bytes) async {
+    if (!_isOverwrittenInPlace) {
+      return _writeFile(bytes);
+    }
+    try {
+      // Reading can update the uri which identifies the document.
+      final previous = await _accessFile((f) => f.readAsBytes());
+      await recoveryCopies.keep(await _document(), bytes, previous: previous);
+    } catch (e, stackTrace) {
+      // Not saving at all would be worse than saving without a copy.
+      _logger.warning('Unable to keep a recovery copy.', e, stackTrace);
+    }
+    await _writeFile(bytes);
+    try {
+      await recoveryCopies.saved(
+        await _document(),
+        await _accessFile((f) => f.readAsBytes()),
+      );
+    } catch (e, stackTrace) {
+      _logger.warning('Keeping the recovery copy.', e, stackTrace);
+    }
+  }
+
+  /// Whether a save cannot replace this file as a whole.
+  ///
+  /// On iOS, the file picker does. See also [writeFileSafely].
+  bool get _isOverwrittenInPlace => filePickerIdentifier != null
+      ? !AuthPassPlatform.isIOS
+      : AuthPassPlatform.isMacOS && macOsSecureBookmark != null;
+
+  /// Identifies the file which a save overwrites in place.
+  Future<String> _document() async {
+    final identifier = filePickerInfo?.uri ?? filePickerIdentifier;
+    // The bookmark follows a file which is moved or renamed, [file] does not.
+    return identifier ?? await _accessFile((f) async => f.absolute.path);
+  }
+
+  @override
+  Future<RecoveryCopy?> findRecoveryCopy(Uint8List stored) async {
+    if (!_isOverwrittenInPlace) {
+      return null;
+    }
+    try {
+      return await recoveryCopies.find(await _document(), stored);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to read the recovery copy.', e, stackTrace);
+      return null;
+    }
+  }
+
+  @override
+  Future<void> wasOpened(Uint8List stored) async {
+    if (!_isOverwrittenInPlace) {
+      return;
+    }
+    try {
+      await recoveryCopies.opened(await _document(), stored);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to update the recovery copy.', e, stackTrace);
+    }
+  }
+
+  Future<void> _writeFile(Uint8List bytes) async {
     if (filePickerIdentifier != null) {
       _logger.finer('Writing into file with file picker.');
       final identifier = filePickerInfo?.identifier ?? filePickerIdentifier;

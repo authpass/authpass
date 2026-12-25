@@ -16,6 +16,7 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
+import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
@@ -88,6 +89,26 @@ class FileAlreadyOpenException extends KdbxException {
     };
     return 'FileAlreadyOpenException{$map}';
   }
+}
+
+/// The stored file cannot be read, but the version an interrupted save was
+/// about to store can. See [KdbxBloc.restoreInterruptedSave].
+class InterruptedSaveException extends KdbxException {
+  InterruptedSaveException({
+    required this.fileSource,
+    required this.stored,
+    required this.copy,
+  });
+
+  final FileSource fileSource;
+
+  /// What is stored right now, instead of the database.
+  final Uint8List stored;
+  final RecoveryCopy copy;
+
+  @NonNls
+  @override
+  String toString() => 'InterruptedSaveException{savedAt: ${copy.savedAt}}';
 }
 
 /// The entries sharing a uuid were folded together, but the file could not be
@@ -1281,6 +1302,51 @@ class KdbxBloc {
     }
   }
 
+  /// The copy of the interrupted save which left [stored], which could not be
+  /// read because of a [failure] of that type.
+  ///
+  /// Throws a [KdbxInvalidKeyException] if [credentials] are not the ones of
+  /// that save, as a damaged file cannot always tell.
+  Future<RecoveryCopy?> _usableRecoveryCopy(
+    FileSource file,
+    Credentials credentials,
+    Uint8List stored, {
+    required String failure,
+  }) async {
+    final copy = await file.findRecoveryCopy(stored);
+    if (copy == null ||
+        failure == (KdbxInvalidKeyException).toString() &&
+            ByteUtils.eq(copy.previous, stored)) {
+      // That save did not even start, so this is just the wrong password.
+      return null;
+    }
+    try {
+      (await kdbxFormat.read(copy.bytes, credentials)).dispose();
+      return copy;
+    } on KdbxInvalidKeyException {
+      rethrow;
+    } catch (e, stackTrace) {
+      _logger.warning('Cannot read the recovery copy.', e, stackTrace);
+      return null;
+    }
+  }
+
+  /// Stores the copy again which the save was about to store.
+  ///
+  /// Throws a [StorageConflictException] if the file is not the damaged one any
+  /// more.
+  Future<void> restoreInterruptedSave(
+    InterruptedSaveException interrupted,
+  ) async {
+    final source = interrupted.fileSource;
+    // Updates the cache too, so the next attempt opens what is there now.
+    final current = await source.content().last;
+    if (!ByteUtils.eq(current.content, interrupted.stored)) {
+      throw StorageConflictException('File has changed'); // NON-NLS
+    }
+    await source.contentWrite(interrupted.copy.bytes, metadata: null);
+  }
+
   /// Install the first snapshot. Subsequent yields use [_refreshFromOrigin].
   Future<KdbxOpenedFile?> _openFileContent(
     FileSource file,
@@ -1296,6 +1362,36 @@ class KdbxBloc {
     final kdbxReadFile = await readKdbxFile(kdbxFormat, readArgs);
     final kdbxReadFileException = kdbxReadFile.exception;
     if (kdbxReadFileException != null) {
+      final copy = await _usableRecoveryCopy(
+        file,
+        credentials,
+        fileContent.content,
+        failure: kdbxReadFile.exceptionType!,
+      );
+      if (epoch != _unlockEpoch) {
+        return null;
+      }
+      if (copy != null) {
+        // The file can have been read into the cache a while ago.
+        final current = await file.content().last;
+        if (epoch != _unlockEpoch) {
+          return null;
+        }
+        if (!ByteUtils.eq(current.content, fileContent.content)) {
+          return _openFileContent(
+            file,
+            credentials,
+            current,
+            addToQuickUnlock,
+            epoch,
+          );
+        }
+        throw InterruptedSaveException(
+          fileSource: file,
+          stored: fileContent.content,
+          copy: copy,
+        );
+      }
       final mapping = <Type, Exception Function()>{
         KdbxInvalidKeyException: () => KdbxInvalidKeyException(),
         KdbxCorruptedFileException: () => KdbxCorruptedFileException(''),
@@ -1307,6 +1403,7 @@ class KdbxBloc {
       throw kdbxReadFileException;
     }
     final kdbxFile = kdbxReadFile.file!;
+    await file.wasOpened(fileContent.content);
     if (epoch != _unlockEpoch) {
       kdbxFile.dispose();
       return null;
