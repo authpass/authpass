@@ -278,6 +278,13 @@ void main() {
           null,
         ),
         ('with large text', phone, 3.0, authPassLightTheme, null),
+        (
+          'with large text on a small phone',
+          const Size(320, 568),
+          3.0,
+          authPassLightTheme,
+          null,
+        ),
         ('with large text on a desktop', desktop, 3.0, authPassDarkTheme, null),
         ('in a low window', const Size(700, 320), 1.0, authPassDarkTheme, null),
         (

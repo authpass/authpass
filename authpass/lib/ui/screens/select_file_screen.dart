@@ -713,11 +713,16 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     _passwordFocus.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
       final message = _messageKey.currentContext;
-      if (message != null && message.mounted) {
-        Scrollable.ensureVisible(
-          message,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        );
+      if (message == null || !message.mounted) {
+        return;
+      }
+      // With large text, the message can also be above the button. The start
+      // comes last, because that is what to read if not all of it fits.
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(message, alignmentPolicy: policy);
       }
     });
   }

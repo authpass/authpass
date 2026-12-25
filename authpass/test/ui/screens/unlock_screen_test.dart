@@ -196,6 +196,13 @@ void main() {
       ('on a phone', const Size(400, 900), 1.0, authPassLightTheme, null),
       ('on a small phone', const Size(320, 568), 1.0, authPassDarkTheme, null),
       ('with large text', const Size(400, 900), 3.0, authPassLightTheme, null),
+      (
+        'with large text on a small phone',
+        const Size(320, 568),
+        3.0,
+        authPassLightTheme,
+        null,
+      ),
       ('on a desktop', const Size(1200, 900), 1.0, authPassDarkTheme, null),
       (
         'from right to left',
@@ -227,12 +234,17 @@ void main() {
         final eye = tester.getCenter(find.byType(IconButton).last);
         expect(eye.dx > key.center.dx, locale == null);
 
-        // The whole message is on the screen.
+        // The whole message is on the screen, or as much as there is space for.
         final message = tester.getRect(
           find.textContaining(RegExp('not the right password')),
         );
-        expect(message.bottom, lessThanOrEqualTo(size.height));
-        expect(message.top, greaterThanOrEqualTo(0));
+        final body = tester.getRect(find.byType(SingleChildScrollView));
+        expect(message.top, greaterThanOrEqualTo(body.top));
+        if (message.height > body.height) {
+          expect(message.top, body.top);
+        } else {
+          expect(message.bottom, lessThanOrEqualTo(body.bottom));
+        }
       });
     }
   });
