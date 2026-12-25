@@ -13,6 +13,8 @@ release notes. Untagged entries go everywhere.
 * [macos] Preferences: one AutoFill page for Safari, other apps and Chrome shows where each database is used, and why not.
 * [windows] Turn AutoFill on or off for each database.
 * See what is different between two databases, for example a backup, without changing either.
+* [android] Back asks before discarding an edit, and closes the group menu instead of the app.
+* [android, macos] If saving was interrupted and the file is damaged, AuthPass offers to restore the last save.
 
 ## 1.10.0
 
