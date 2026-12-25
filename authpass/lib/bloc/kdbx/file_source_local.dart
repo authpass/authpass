@@ -302,6 +302,20 @@ class FileSourceLocal extends FileSource {
   }
 
   @override
+  Future<DateTime?> lastSavedAt() async {
+    if (filePickerIdentifier != null) {
+      // Only a temporary copy can be read, which has another date.
+      return null;
+    }
+    try {
+      return await _accessFile((f) => f.lastModified());
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to read the date of the file.', e, stackTrace);
+      return null;
+    }
+  }
+
+  @override
   Future<RecoveryCopy?> findRecoveryCopy(Uint8List stored) async {
     if (!_isOverwrittenInPlace) {
       return null;

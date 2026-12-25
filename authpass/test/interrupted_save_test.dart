@@ -2,6 +2,7 @@ import 'dart:io' as io;
 
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
+import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -434,7 +435,29 @@ void main() {
         final (offeredFor, copy) = bloc.takeUnfinishedSave()!;
         expect(offeredFor, source);
         expect(bloc.takeUnfinishedSave(), isNull);
+        expect(copy.lastChangeInFile, lastChangeIn(file));
+        // The file picker does not tell.
+        expect(copy.fileSavedAt, isNull);
+        final old = await KdbxFormat().read(
+          before(),
+          kdbx3FixtureCredentials(),
+        );
+        addTearDown(old.dispose);
         await bloc.restoreUnfinishedSave(source, copy);
+
+        // What it said is what it did.
+        for (final changes in [
+          copy.changes!,
+          KdbxComparison.of(old, file),
+        ]) {
+          expect(changes.length, 1);
+          final change = changes.objects.single;
+          expect(change.kind, DifferenceKind.changed);
+          expect(change.label, 'Login');
+          expect(change.values.single.name, 'URL');
+          expect(change.values.single.before, isNull);
+          expect(change.values.single.after?.getText(), 'edited');
+        }
 
         expect(urlIn(file), 'edited');
         expect(file.isDirty, isFalse);
@@ -768,5 +791,10 @@ void main() {
     );
     await copies.keep(moved.absolute.path, kdbx4, previous: kdbx4);
     expect(await source.findRecoveryCopy(Uint8List(0)), isNotNull);
+    final savedAt = DateTime(2020, 1, 2, 3, 4, 5);
+    moved.setLastModifiedSync(savedAt);
+    expect(await source.lastSavedAt(), savedAt);
+    moved.deleteSync();
+    expect(await source.lastSavedAt(), isNull);
   }, skip: !io.Platform.isMacOS);
 }

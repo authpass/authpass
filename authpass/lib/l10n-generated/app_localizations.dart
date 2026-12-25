@@ -2483,6 +2483,216 @@ abstract class AppLocalizations {
   /// **'Don\'t restore'**
   String get unfinishedSaveDiscard;
 
+  /// Body of the dialog which offers to restore the last changes. The changes are listed below it
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass was interrupted while it was saving {fileName} on {date}. The file is fine, but {count, plural, =1{your last change is} other{your last {count} changes are}} not in it:'**
+  String unfinishedSaveChangesBody(String fileName, String date, int count);
+
+  /// Follows a list of the first few changes
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more'**
+  String unfinishedSaveMore(int count);
+
+  /// Follows the changes which are not in the database
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{If you do not restore it now, it is lost the next time you save.} other{If you do not restore them now, they are lost the next time you save.}}'**
+  String unfinishedSaveWarning(int count);
+
+  /// Button which shows all changes AuthPass can restore
+  ///
+  /// In en, this message translates to:
+  /// **'More info'**
+  String get unfinishedSaveMoreInfo;
+
+  /// First line of the screen which shows all changes AuthPass can restore
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{The file is fine. Only your last changes are not in it.} =1{The file is fine. Only your last change is not in it.} other{The file is fine. Only your last {count} changes are not in it.}}'**
+  String unfinishedSaveSummary(int count);
+
+  /// Label of the date on which the version in the file was saved
+  ///
+  /// In en, this message translates to:
+  /// **'File saved'**
+  String get unfinishedSaveFileDate;
+
+  /// Label of a date. Shown if it is not known when the file was saved
+  ///
+  /// In en, this message translates to:
+  /// **'Last change in the file'**
+  String get unfinishedSaveLastChange;
+
+  /// Label of the date on which AuthPass kept the version with the last changes
+  ///
+  /// In en, this message translates to:
+  /// **'Kept by AuthPass'**
+  String get unfinishedSaveKeptDate;
+
+  /// Hint for deciding whether to restore a changed password
+  ///
+  /// In en, this message translates to:
+  /// **'If you already changed a password on the website, you need the new one.'**
+  String get unfinishedSavePasswordHint;
+
+  /// Follows the changes which are restored
+  ///
+  /// In en, this message translates to:
+  /// **'Everything else in the file stays.'**
+  String get unfinishedSaveRest;
+
+  /// Follows the changes which are restored, if entries were changed
+  ///
+  /// In en, this message translates to:
+  /// **'The old values stay in the history of the entries.'**
+  String get unfinishedSaveHistory;
+
+  /// Heading in a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new entry} other{{count} new entries}}'**
+  String comparisonAddedEntries(int count);
+
+  /// Heading in a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 changed entry} other{{count} changed entries}}'**
+  String comparisonChangedEntries(int count);
+
+  /// Heading in a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 deleted entry} other{{count} deleted entries}}'**
+  String comparisonDeletedEntries(int count);
+
+  /// Heading in a comparison of two databases
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 moved entry} other{{count} moved entries}}'**
+  String comparisonMovedEntries(int count);
+
+  /// Heading in a comparison of two databases, for groups and settings
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 other change} other{{count} other changes}}'**
+  String comparisonOtherChanges(int count);
+
+  /// Says what happened to an entry
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get comparisonAddedEntry;
+
+  /// Says what happened to an entry
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted entry'**
+  String get comparisonDeletedEntry;
+
+  /// Says what happened to a group of entries
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get comparisonAddedGroup;
+
+  /// Says what happened to a group of entries
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted group'**
+  String get comparisonDeletedGroup;
+
+  /// Says what is different in an entry, a group or the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Changed: {fields}'**
+  String comparisonChanged(String fields);
+
+  /// Says that an entry or group was moved to another group
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {group}'**
+  String comparisonMovedTo(String group);
+
+  /// Name for the settings of the database in a list of changes
+  ///
+  /// In en, this message translates to:
+  /// **'Database settings'**
+  String get comparisonDatabase;
+
+  /// Label of the new value of a field, next to the old one
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get comparisonNew;
+
+  /// Label of the old value of a field, next to the new one
+  ///
+  /// In en, this message translates to:
+  /// **'Old'**
+  String get comparisonOld;
+
+  /// Kind of a change in an entry
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment'**
+  String get comparisonAttachment;
+
+  /// Kind of a change in a group or database
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get comparisonName;
+
+  /// Kind of a change in a group or database
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get comparisonNotes;
+
+  /// Kind of a change in an entry or group
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get comparisonTags;
+
+  /// Kind of a change in an entry or group
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get comparisonIcon;
+
+  /// Kind of a change in an entry or group
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date'**
+  String get comparisonExpiry;
+
+  /// Kind of a change in a database
+  ///
+  /// In en, this message translates to:
+  /// **'Default user name'**
+  String get comparisonDefaultUserName;
+
+  /// Kind of a change in an entry, whose current version is the same
+  ///
+  /// In en, this message translates to:
+  /// **'Older versions'**
+  String get comparisonHistory;
+
+  /// Kind of a change which is not described any further
+  ///
+  /// In en, this message translates to:
+  /// **'Other details'**
+  String get comparisonOther;
+
+  /// Hides a password again which was shown before
+  ///
+  /// In en, this message translates to:
+  /// **'Hide protected field'**
+  String get comparisonHideValue;
+
   /// Dialog action to continue to next step (e.g. credential screen when finished with master password)
   ///
   /// In en, this message translates to:

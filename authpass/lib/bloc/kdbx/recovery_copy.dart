@@ -209,6 +209,9 @@ class RecoveryCopies {
       _lock.synchronized(() => _removeCopiesOf(stored));
 
   /// Removes the [copy] of the [document], because it is not needed any more.
+  ///
+  /// Not if it was kept for another document. This one can be a duplicate of
+  /// that, which still needs it. Opening that one removes the copy.
   Future<void> forget(String document, RecoveryCopy copy) => _lock.synchronized(
     () => _removeCopiesOf(copy.bytes, name: _nameOf(document)),
   );
