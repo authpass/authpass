@@ -17,6 +17,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
+import 'package:clock/clock.dart';
 // Only this has the setter for a fake file picker.
 // ignore: depend_on_referenced_packages
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
@@ -135,6 +136,13 @@ void main() {
       expect((await renamed.content().last).content, bytes);
     });
 
+    test('is an error to open again if it was never saved', () async {
+      await expectLater(
+        FileSourceWeb(databaseName: 'Family', uuid: 'viewed').content().last,
+        throwsA(isA<LoadFileNotFoundException>()),
+      );
+    });
+
     test('is an error to save if the browser has no space', () async {
       final source = await FileSourceWeb.fromPickedFile(
         _picked(bytes),
@@ -156,9 +164,12 @@ void main() {
       await appDataBloc.update((b, _) => b.previousFiles.clear());
     });
 
-    Future<FileSourceWeb> open(String uuid) async {
+    Future<FileSourceWeb> open(
+      String uuid, {
+      String fileName = 'my-vault.kdbx',
+    }) async {
       final source = await FileSourceWeb.fromPickedFile(
-        _picked(bytes),
+        _picked(bytes, name: fileName),
         uuid: uuid,
       );
       await appDataBloc.openedFile(source, name: 'Family');
@@ -175,45 +186,53 @@ void main() {
       await open('second');
 
       final files = await recent();
-      expect(files.map((f) => f.uuid), ['second', 'first']);
-      final restored = files.last.toFileSource(_CloudStorage());
+      expect(files.map((f) => f.uuid), ['first']);
+      final restored = files.single.toFileSource(_CloudStorage());
       expect(restored.displayName, 'Family');
       expect(restored.displayPath, 'my-vault.kdbx');
       expect((await restored.content().last).content, edited);
     });
 
-    test('list a file which was never saved only once', () async {
-      await open('first');
-      await open('second');
+    test('do not list files which cannot be opened again', () async {
+      final kept = await open('kept');
+      await kept.contentWrite(edited, metadata: null);
+      for (var i = 0; i < 5; i++) {
+        await open('viewed$i', fileName: 'viewed$i.kdbx');
+      }
 
-      final files = await recent();
-      expect(files.map((f) => f.uuid), ['second']);
-      await expectLater(
-        files.single.toFileSource(_CloudStorage()).content().last,
-        throwsA(isA<LoadFileNotFoundException>()),
+      expect((await recent()).map((f) => f.uuid), ['kept']);
+    });
+
+    for (final otherTab in [false, true]) {
+      test('list an open file once it is saved after another one, '
+          'other tab: $otherTab', () async {
+        final first = await open('first');
+        if (otherTab) {
+          appDataBloc = AppDataBloc(_Env());
+        }
+        await open('second');
+        expect(await recent(), isEmpty);
+
+        await first.contentWrite(edited, metadata: null);
+
+        final restored = (await recent()).single.toFileSource(_CloudStorage());
+        expect(restored.uuid, 'first');
+        expect((await restored.content().last).content, edited);
+      });
+    }
+
+    test('forget only old files which were never saved', () async {
+      final stored = await open('stored');
+      await stored.contentWrite(edited, metadata: null);
+      await open('unsaved');
+
+      await withClock(
+        Clock.fixed(clock.now().add(const Duration(days: 31))),
+        () => open('new'),
       );
-    });
-
-    test('list an open file once it is saved after another one', () async {
-      final first = await open('first');
-      await open('second');
-      expect((await recent()).map((f) => f.uuid), ['second']);
-
-      await first.contentWrite(edited, metadata: null);
-
-      final files = await recent();
-      expect(files.map((f) => f.uuid), ['second', 'first']);
-      final restored = files.last.toFileSource(_CloudStorage());
-      expect((await restored.content().last).content, edited);
-    });
-
-    test('forget a file which was not saved before the restart', () async {
-      await open('first');
-      appDataBloc = AppDataBloc(_Env());
-      await open('second');
 
       final files = (await appDataBloc.load()).previousFiles;
-      expect(files.map((f) => f.uuid), ['second']);
+      expect(files.map((f) => f.uuid), ['stored', 'new']);
     });
   });
 

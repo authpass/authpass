@@ -3649,7 +3649,9 @@ class KdbxBloc {
   /// which were not saved yet.
   ///
   /// This is no save: nothing is written anywhere, and unsaved changes stay
-  /// unsaved.
+  /// unsaved. It still counts as a save attempt, see [_saveAttempted]: a
+  /// download of the file which is still running is not applied any more. The
+  /// next save or reload merges it.
   Future<Uint8List> copyToBytes(KdbxFile file) => _markedSave(file, () async {
     late final Uint8List copy;
     try {

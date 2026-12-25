@@ -153,13 +153,10 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     return other.sourcePath == sourcePath;
   }
 
-  /// Whether [other] was chosen in the browser with the same file name, while
-  /// this file was never saved there. Unless it is still open, there is nothing
-  /// to open again.
-  bool _isUnsavedWebFileLike(OpenedFile other) =>
+  /// Whether this was chosen in the browser, but never saved there. The browser
+  /// does not let us read the chosen file again, so it cannot be reopened.
+  bool get _isUnsavedWebFile =>
       sourceType == OpenedFilesSourceType.LocalWeb &&
-      other.sourceType == sourceType &&
-      other.sourcePath == sourcePath &&
       !FileSourceWeb.isStored(uuid);
 
   static OpenedFile fromFileSource(
@@ -269,19 +266,11 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   BuiltList<OpenedFile> get previousFiles;
 
-  /// The [previousFiles] to offer, the last one first.
+  /// The [previousFiles] which can be opened again, the last one first.
   ///
-  /// Choosing the same file in the browser again and again lists it only once.
-  /// The older ones appear as soon as they are saved.
-  Iterable<OpenedFile> get recentFiles sync* {
-    final newer = <OpenedFile>[];
-    for (final file in previousFiles.reversed) {
-      if (!newer.any(file._isUnsavedWebFileLike)) {
-        yield file;
-      }
-      newer.add(file);
-    }
-  }
+  /// A file chosen in the browser appears as soon as it is saved there.
+  Iterable<OpenedFile> get recentFiles =>
+      previousFiles.reversed.where((file) => !file._isUnsavedWebFile);
 
   int? get passwordGeneratorLength;
 
@@ -416,7 +405,9 @@ class AppDataBloc {
     }
   }
 
-  final _openedSinceStart = <String>{};
+  /// Every tab of the browser can have a file open with unsaved changes. It
+  /// needs its record to be found after it is saved.
+  static const _keepUnsavedWebFiles = Duration(days: 30);
 
   ///
   /// if [oldFile] is defined non-essential data (e.g. colorCode) is copied from it.
@@ -452,15 +443,13 @@ class AppDataBloc {
     }
     _logger.finest('openedFile: $openedFile');
     // TODO remove potential old storages?
+    final oldest = clock.now().subtract(_keepUnsavedWebFiles);
     b.previousFiles.removeWhere(
       (file) =>
           file.isSameFileAs(openedFile) ||
-          // One opened since the start can still be open with changes, and
-          // needs its record to be found after it is saved.
-          !_openedSinceStart.contains(file.uuid) &&
-              file._isUnsavedWebFileLike(openedFile),
+          (file.lastOpenedAt?.isBefore(oldest) ?? false) &&
+              file._isUnsavedWebFile,
     );
-    _openedSinceStart.add(openedFile.uuid);
     b.previousFiles.add(openedFile);
     return openedFile;
   });
