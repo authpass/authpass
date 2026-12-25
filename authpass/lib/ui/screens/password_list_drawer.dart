@@ -2,8 +2,8 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/utils/extension_methods.dart';
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class PasswordListDrawer extends StatefulWidget {

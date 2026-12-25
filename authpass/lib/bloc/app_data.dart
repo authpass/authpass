@@ -17,8 +17,8 @@ import 'package:built_value/standard_json_plugin.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/local.dart';
-import 'package:flutter/material.dart' show Color, Locale;
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart' show Color, Locale;
 import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 

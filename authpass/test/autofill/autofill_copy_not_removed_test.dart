@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/main.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('the message outlives the screen which closed the file', (

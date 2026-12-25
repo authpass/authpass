@@ -123,7 +123,7 @@ class ChromeWorkspace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    localizationsDelegates: chromeLocalizations,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (_, _) => ListenableBuilder(
       listenable: Listenable.merge([panel, visible, failed]),

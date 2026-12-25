@@ -13,10 +13,9 @@ import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:file_selector/file_selector.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 
