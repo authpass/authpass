@@ -74,6 +74,10 @@ void main() {
       {'otp': 'key=$_secret&Type=Hotp&counter=1'},
       {'otp': 'key=$_secret&type=hotp&type=totp&counter=1'},
       {'otp': '$_uri&Encoder=steam'},
+      // These don't say that the token is time-based.
+      {'otp': 'otpauth://sample?secret=$_secret'},
+      {'otp': 'otpauth:///sample?secret=$_secret'},
+      {'otp': 'otpauth://ocra/sample?secret=$_secret'},
     ]) {
       expect(fillableToken(entry(fields)), isNull, reason: '${fields.keys}');
     }

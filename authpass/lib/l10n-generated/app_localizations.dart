@@ -3890,6 +3890,12 @@ abstract class AppLocalizations {
   /// **'Given input is not a valid base32 TOTP code. Please verify your input.'**
   String get otpInvalidKeyBody;
 
+  /// Shown instead of a one-time code, and as a message when adding one, if the saved data asks for codes AuthPass can't create, for example counter-based (HOTP) or Steam codes.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can\'t create codes for this kind of one-time password. It supports time-based codes with SHA1, SHA256 or SHA512.'**
+  String get otpUnsupportedKind;
+
   /// No description provided for @otpUnsupportedMigrationTitle.
   ///
   /// In en, this message translates to:

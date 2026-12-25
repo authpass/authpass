@@ -1120,12 +1120,13 @@ class _EntryDetailsState extends State<EntryDetails> {
           return OtpAuth.parse(uris.first);
         }
         return OtpAuth.fromInput(totpCode);
-      } catch (_) {
+      } catch (e) {
         final loc = AppLocalizations.of(context);
+        final unsupported = e is UnsupportedTokenException;
         await DialogUtils.showSimpleAlertDialog(
           context,
-          loc.otpInvalidKeyTitle,
-          loc.otpInvalidKeyBody,
+          unsupported ? null : loc.otpInvalidKeyTitle,
+          unsupported ? loc.otpUnsupportedKind : loc.otpInvalidKeyBody,
           routeAppend: 'totpInvalidKey',
         );
         return await _askForTotpSecret(context);
@@ -2122,6 +2123,10 @@ class _OtpEntryFieldState extends _EntryFieldState {
 
   Totp? _currentOtp;
 
+  /// Without a [_currentOtp], whether the token is readable but asks for codes
+  /// which AuthPass can't create.
+  bool _isUnsupported = false;
+
   // Token changes are staged on the draft. There is no text editor.
   @override
   String? get _unsavedEdit => null;
@@ -2132,14 +2137,19 @@ class _OtpEntryFieldState extends _EntryFieldState {
 
   Totp? _updateOtp() {
     Totp? otp;
+    var isUnsupported = false;
     try {
       final auth = KdbxTotp.readField(widget.entry.getString, widget.fieldKey);
       otp = Totp.at(auth, clock.now());
-    } on FormatException {
+    } on FormatException catch (e) {
       // Clear any previously displayed code and show the localized error.
       otp = null;
+      isUnsupported = e is UnsupportedTokenException;
     }
-    setState(() => _currentOtp = otp);
+    setState(() {
+      _currentOtp = otp;
+      _isUnsupported = isUnsupported;
+    });
     return otp;
   }
 
@@ -2178,7 +2188,11 @@ class _OtpEntryFieldState extends _EntryFieldState {
     final otp = _currentOtp;
     if (otp == null) {
       final loc = AppLocalizations.of(context);
-      return Text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody));
+      return Text(
+        _isUnsupported
+            ? loc.otpUnsupportedKind
+            : loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody),
+      );
     }
     return OtpFieldEntryEditor(
       period: otp.period,

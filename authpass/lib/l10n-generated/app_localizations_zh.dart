@@ -2294,6 +2294,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get otpInvalidKeyBody => '此代码无效，请检查您的输入';
 
   @override
+  String get otpUnsupportedKind =>
+      'AuthPass can\'t create codes for this kind of one-time password. It supports time-based codes with SHA1, SHA256 or SHA512.';
+
+  @override
   String get otpUnsupportedMigrationTitle => 'Unsupported OTP Migration';
 
   @override

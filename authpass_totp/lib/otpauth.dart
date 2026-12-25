@@ -5,6 +5,12 @@ import 'package:otp/otp.dart' show Algorithm;
 
 export 'package:otp/otp.dart' show Algorithm;
 
+/// The token asks for codes that [OtpAuth] can't describe, for example counter
+/// based ones. Codes made from the time or with SHA1 instead would be wrong.
+final class const UnsupportedTokenException() extends FormatException {
+  this : super('Unsupported kind of one-time password');
+}
+
 /// Parameters for a time-based token. Treat [secret] and [toUri] as sensitive.
 final class OtpAuth({
   required final Uint8List secret,
@@ -36,10 +42,18 @@ final class OtpAuth({
       if (value.startsWith(_uriPrefix)) {
         final uri = Uri.parse(value);
         final params = uri.queryParameters;
+        final label = uri.pathSegments.firstOrNull ?? '';
+        // `otpauth:hotp/label` has no host. Any other host counts as TOTP,
+        // because somebody can have left out the type.
+        final type = uri.host.isEmpty ? label : uri.host;
+        if (_otherTypes.contains(type.toLowerCase()) ||
+            _values(uri, 'encoder').isNotEmpty) {
+          throw const UnsupportedTokenException();
+        }
         return OtpAuth(
-          label: uri.pathSegments.firstOrNull ?? '',
+          label: label,
           secret: _decode(params['secret']),
-          algorithm: _algorithms[params['algorithm']] ?? _defaultAlgorithm,
+          algorithm: _algorithm(uri, 'algorithm'),
           digits: _number(params['digits'], _defaultDigits),
           period: _number(params['period'], _defaultPeriod),
         );
@@ -47,8 +61,15 @@ final class OtpAuth({
       if (value.startsWith('key=') || value.contains('&key=')) {
         // KeeOTP stores a query string without the URI prefix.
         final params = Uri.splitQueryString(value);
+        final uri = Uri(query: value);
+        if (_values(uri, 'type').any((it) => it != 'totp') ||
+            _values(uri, 'encoding').any((it) => it != 'base32') ||
+            _values(uri, 'encoder').isNotEmpty) {
+          throw const UnsupportedTokenException();
+        }
         return OtpAuth(
           secret: _decode(params['key']),
+          algorithm: _algorithm(uri, 'otphashmode'),
           digits: _number(params['size'], _defaultDigits),
           period: _number(params['step'], _defaultPeriod),
         );
@@ -58,11 +79,18 @@ final class OtpAuth({
       final options = settings == null || settings.isEmpty
           ? const <String>[]
           : settings.split(';');
+      final digits = options.elementAtOrNull(1);
+      if (digits?.trim().toUpperCase() == 'S') {
+        // A Steam token, whose codes are not made of digits.
+        throw const UnsupportedTokenException();
+      }
       return OtpAuth(
         secret: secret,
         period: _number(options.firstOrNull, _defaultPeriod),
-        digits: _number(options.elementAtOrNull(1), _defaultDigits),
+        digits: _number(digits, _defaultDigits),
       );
+    } on UnsupportedTokenException {
+      rethrow;
     } on FormatException {
       // URI and integer parsing errors can include the original input.
       throw const FormatException('Invalid TOTP data');
@@ -78,8 +106,35 @@ final class OtpAuth({
   static const _defaultDigits = 6;
   static const _defaultPeriod = 30;
   static final _algorithms = Algorithm.values.asNameMap();
+  static const _otherTypes = {'hotp', 'steam', 'motp', 'yaotp'};
   static final _spaces = RegExp(r'\s+');
   static final _base32Text = RegExp(r'^[A-Za-z2-7]+=*$');
+  static final _algorithmExtras = RegExp('^HMAC|[-_ ]');
+
+  /// Every non-empty value of a parameter, in lower case. Apps and people
+  /// write names and values in different cases, or a parameter twice.
+  static Iterable<String> _values(Uri uri, String lowerCaseName) => uri
+      .queryParametersAll
+      .entries
+      .where((it) => it.key.toLowerCase() == lowerCaseName)
+      .expand((it) => it.value)
+      .where((it) => it.isNotEmpty)
+      .map((it) => it.toLowerCase());
+
+  /// Accepts spellings like `sha256`, `SHA-256` and `HmacSHA256`, but not two
+  /// different algorithms.
+  static Algorithm _algorithm(Uri uri, String lowerCaseName) {
+    final names = {
+      for (final name in _values(uri, lowerCaseName)) ...{
+        name.toUpperCase().replaceAll(_algorithmExtras, ''),
+      },
+    };
+    if (names.isEmpty) {
+      return _defaultAlgorithm;
+    }
+    return (names.length == 1 ? _algorithms[names.single] : null) ??
+        (throw const UnsupportedTokenException());
+  }
 
   static int _number(String? value, int fallback) =>
       value == null ? fallback : int.parse(value);
