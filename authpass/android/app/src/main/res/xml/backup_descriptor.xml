@@ -8,4 +8,8 @@
     <exclude
         domain="file"
         path="biometric_storage" />
+    <!-- Databases whose save was interrupted. They belong to a file on this device. -->
+    <exclude
+        domain="root"
+        path="app_flutter/interrupted-saves" />
 </full-backup-content>

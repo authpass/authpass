@@ -67,6 +67,7 @@ void main() {
       );
       expect(newEntryTitle, isNotNull);
       await takeScreenshot();
-    });
+      // Good runs on the iOS runners already take 20 of the default 30 seconds.
+    }, timeout: const Timeout(Duration(minutes: 2)));
   });
 }
