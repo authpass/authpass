@@ -40,6 +40,9 @@ void main() {
         'otpauth://totp/a?secret=MZXW6&algorithm=$name',
         'otpauth://totp/a?Secret=MZXW6&Algorithm=$name',
         'key=MZXW6&otpHashMode=$name',
+        // Naming it twice changes nothing.
+        'otpauth://totp/a?secret=MZXW6&algorithm=$name&Algorithm=$name',
+        'key=MZXW6&otpHashMode=$name&otpHashMode=${algorithm.name}',
       ]) {
         expect(OtpAuth.parse(token).algorithm, algorithm, reason: token);
       }
@@ -62,6 +65,9 @@ void main() {
       'otpauth://totp/PRIVATE?secret=MZXW6&Encoder=Steam&encoder=',
       'otpauth://totp/PRIVATE?secret=MZXW6&algorithm=MD5',
       'otpauth://totp/PRIVATE?secret=MZXW6&algorithm=PRIVATE',
+      'otpauth://totp/PRIVATE?secret=MZXW6&algorithm=SHA1&algorithm=SHA256',
+      'otpauth://totp/PRIVATE?secret=MZXW6&algorithm=SHA1&Algorithm=sha512',
+      'key=MZXW6&otpHashMode=Sha1&otpHashMode=Sha256',
       'key=MZXW6&type=Hotp&counter=1',
       'type=hotp&key=MZXW6',
       'key=MZXW6&type=hotp&type=totp',

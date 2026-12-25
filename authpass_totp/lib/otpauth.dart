@@ -59,7 +59,7 @@ final class OtpAuth({
         return OtpAuth(
           label: uri.pathSegments.firstOrNull ?? '',
           secret: _decode(params['secret']?.last),
-          algorithm: _algorithm(params['algorithm']?.last),
+          algorithm: _algorithm(params['algorithm']),
           digits: _number(params['digits']?.last, _defaultDigits),
           period: _number(params['period']?.last, _defaultPeriod),
         );
@@ -72,7 +72,7 @@ final class OtpAuth({
         _expect(params['encoding'], 'base32');
         return OtpAuth(
           secret: _decode(params['key']?.last),
-          algorithm: _algorithm(params['otphashmode']?.last),
+          algorithm: _algorithm(params['otphashmode']),
           digits: _number(params['size']?.last, _defaultDigits),
           period: _number(params['step']?.last, _defaultPeriod),
         );
@@ -136,12 +136,20 @@ final class OtpAuth({
     }
   }
 
-  /// Knows names such as `SHA256`, `Sha256` and `HMAC-SHA-256`.
-  static Algorithm _algorithm(String? name) {
-    if (name == null || name.isEmpty) {
+  /// Knows names such as `SHA256`, `Sha256` and `HMAC-SHA-256`, but refuses
+  /// two different algorithms.
+  static Algorithm _algorithm(List<String>? values) {
+    final names = {
+      for (final value in values ?? const <String>[]) ...{
+        if (value.isNotEmpty) ...{
+          value.toUpperCase().replaceAll(_algorithmNoise, ''),
+        },
+      },
+    };
+    if (names.isEmpty) {
       return _defaultAlgorithm;
     }
-    return _algorithms[name.toUpperCase().replaceAll(_algorithmNoise, '')] ??
+    return (names.length == 1 ? _algorithms[names.single] : null) ??
         (throw const UnsupportedTokenException());
   }
 
