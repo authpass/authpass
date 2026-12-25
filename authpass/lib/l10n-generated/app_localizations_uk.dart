@@ -2669,13 +2669,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get closeAndLockFile => 'Закрити/Заблокувати';
 
   @override
-  String get authPassHomeScreenTagline =>
-      'менеджер паролів, з відкритим кодом, доступний на всіх платформах.';
-
-  @override
-  String get addNewPasswordButtonLabel => 'Додати новий пароль';
-
-  @override
   String get unnamedEntryPlaceholder => '(Без назви)';
 
   @override
@@ -2880,6 +2873,12 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get shortcutCopyTotp => 'Копіювати TOTP';
+
+  @override
+  String get shortcutMoveUpDown => 'Move through the list';
+
+  @override
+  String get selectEntryPlaceholder => 'Select an entry to see it here.';
 
   @override
   String get shortcutMoveUp => 'Вибрати попередній пароль';

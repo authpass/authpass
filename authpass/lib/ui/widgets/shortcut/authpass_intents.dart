@@ -4,6 +4,8 @@ class SearchIntent extends Intent {
   const SearchIntent();
 }
 
+class NewEntryIntent extends Intent {}
+
 class CopyPasswordIntent extends Intent {}
 
 class CopyUsernameIntent extends Intent {}

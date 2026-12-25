@@ -80,10 +80,7 @@ class AssetConstants {
       'assets/images/safe-empty-v2.webp';
 
   @NonNls
-  static String logoWithText = 'assets/images/logo_with_text.png';
-
-  @NonNls
-  static String logoIcon = 'assets/images/logo_icon.png';
+  static const logoKey = 'assets/images/authpass-logo-fit-512w.webp';
 }
 
 class UrlConstants {

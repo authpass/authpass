@@ -2667,13 +2667,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get closeAndLockFile => 'Chiudi/Blocca';
 
   @override
-  String get authPassHomeScreenTagline =>
-      'password manager, open source, disponibile su tutte le piattaforme.';
-
-  @override
-  String get addNewPasswordButtonLabel => 'Aggiungi una nuova password';
-
-  @override
   String get unnamedEntryPlaceholder => '(Senza Nome)';
 
   @override
@@ -2884,6 +2877,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get shortcutCopyTotp => 'Copia TOTP';
+
+  @override
+  String get shortcutMoveUpDown => 'Move through the list';
+
+  @override
+  String get selectEntryPlaceholder => 'Select an entry to see it here.';
 
   @override
   String get shortcutMoveUp => 'Seleziona la password precedente';

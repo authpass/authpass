@@ -2668,13 +2668,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get closeAndLockFile => 'Sluiten/Vergrendelen';
 
   @override
-  String get authPassHomeScreenTagline =>
-      'wachtwoordmanager, open source, beschikbaar op alle platformen.';
-
-  @override
-  String get addNewPasswordButtonLabel => 'Nieuw wachtwoord toevoegen';
-
-  @override
   String get unnamedEntryPlaceholder => '(naamloos)';
 
   @override
@@ -2877,6 +2870,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get shortcutCopyTotp => 'TOTP kopiëren';
+
+  @override
+  String get shortcutMoveUpDown => 'Move through the list';
+
+  @override
+  String get selectEntryPlaceholder => 'Select an entry to see it here.';
 
   @override
   String get shortcutMoveUp => 'Selecteer vorig wachtwoord';

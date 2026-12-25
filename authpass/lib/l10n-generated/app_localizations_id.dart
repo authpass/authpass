@@ -2664,13 +2664,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get closeAndLockFile => 'Tutup/Kunci';
 
   @override
-  String get authPassHomeScreenTagline =>
-      'pengelola kata sandi, open source, tersedia di berbagai platform.';
-
-  @override
-  String get addNewPasswordButtonLabel => 'Tambah kata sandi baru';
-
-  @override
   String get unnamedEntryPlaceholder => '(belum dinamai)';
 
   @override
@@ -2873,6 +2866,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get shortcutCopyTotp => 'Copy TOTP';
+
+  @override
+  String get shortcutMoveUpDown => 'Move through the list';
+
+  @override
+  String get selectEntryPlaceholder => 'Select an entry to see it here.';
 
   @override
   String get shortcutMoveUp => 'Select the previous password';

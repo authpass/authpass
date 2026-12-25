@@ -3135,14 +3135,6 @@
   "@closeAndLockFile": {
     "description": ""
   },
-  "authPassHomeScreenTagline": "password manager, open source, available on all platforms.",
-  "@authPassHomeScreenTagline": {
-    "description": ""
-  },
-  "addNewPasswordButtonLabel": "Add new Password",
-  "@addNewPasswordButtonLabel": {
-    "description": ""
-  },
   "unnamedEntryPlaceholder": "(Unnamed)",
   "@unnamedEntryPlaceholder": {
     "description": "displayed instead of entry label, if entry has no name or it is blank."
@@ -3402,6 +3394,14 @@
   "shortcutCopyTotp": "Copy TOTP",
   "@shortcutCopyTotp": {
     "description": ""
+  },
+  "shortcutMoveUpDown": "Move through the list",
+  "@shortcutMoveUpDown": {
+    "description": "What the arrow keys up and down do. Shown next to these keys while no password is selected."
+  },
+  "selectEntryPlaceholder": "Select an entry to see it here.",
+  "@selectEntryPlaceholder": {
+    "description": "Shown on large screens in the empty space beside the list, while no password is selected."
   },
   "shortcutMoveUp": "Select the previous password",
   "@shortcutMoveUp": {

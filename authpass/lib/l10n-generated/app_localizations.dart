@@ -4430,18 +4430,6 @@ abstract class AppLocalizations {
   /// **'Close/Lock'**
   String get closeAndLockFile;
 
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'password manager, open source, available on all platforms.'**
-  String get authPassHomeScreenTagline;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Add new Password'**
-  String get addNewPasswordButtonLabel;
-
   /// displayed instead of entry label, if entry has no name or it is blank.
   ///
   /// In en, this message translates to:
@@ -4807,6 +4795,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy TOTP'**
   String get shortcutCopyTotp;
+
+  /// What the arrow keys up and down do. Shown next to these keys while no password is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Move through the list'**
+  String get shortcutMoveUpDown;
+
+  /// Shown on large screens in the empty space beside the list, while no password is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an entry to see it here.'**
+  String get selectEntryPlaceholder;
 
   ///
   ///
