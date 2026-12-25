@@ -228,6 +228,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.';
 
   @override
+  String get chromeSavedOnly =>
+      'The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.';
+
+  @override
   String chromeElsewhere(String username) {
     return '$username isn’t saved for this website. Compare the addresses and only continue if you trust this one.';
   }

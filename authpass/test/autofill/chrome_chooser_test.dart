@@ -909,6 +909,61 @@ void main() {
     });
   });
 
+  for (final saved in [true, false]) {
+    testWidgets(
+      'the settings tell that a new login was ${saved ? '' : 'not '}saved when '
+      'saving it ends the session',
+      (tester) async {
+        await open(tester);
+        demo.pending = null;
+        await tester.runAsync(() async {
+          Future<void> until(bool Function() ready) async {
+            for (var i = 0; i < 500 && !ready(); i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 2));
+            }
+            expect(ready(), isTrue);
+          }
+
+          files.newer = await file.save();
+          // That already ended the session.
+          await until(() => demo.locked);
+          expect(await demo.unlock(), isTrue);
+          files.rejectWrite = !saved;
+          final answer = ask('both', site: 'https://unknown.example.org');
+          await until(() => demo.pending != null);
+          expect(visible.value, isFalse);
+          await demo.createLogin(
+            demo.pending!,
+            Database.personal,
+            username: 'me',
+            password: 'pw',
+          );
+          expect(await answer, isNull);
+          expect(demo.locked, isTrue);
+          expect(demo.pending, isNull);
+          expect(demo.savedOnly, saved);
+          expect(demo.saveFailed, !saved);
+          // AuthPass stays in front with the settings, which show it.
+          expect(visible.value, isTrue);
+          expect(calls, isNot(contains('dismiss')));
+
+          expect(await demo.unlock(), isTrue);
+          expect(demo.savedOnly, isFalse);
+          expect(demo.saveFailed, isFalse);
+
+          // Locking without a save still goes back to Chrome.
+          visible.value = false;
+          final next = ask('both', site: origin);
+          await until(() => demo.pending != null);
+          demo.lock();
+          expect(await next, isNull);
+          expect(visible.value, isFalse);
+          expect(calls, contains('dismiss'));
+        });
+      },
+    );
+  }
+
   test('labels only ever show the saved host', () {
     for (final MapEntry(key: url, value: label) in {
       'login.example.com/?next=https://x.example&t=secret': 'login.example.com',

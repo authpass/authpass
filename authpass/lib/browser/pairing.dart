@@ -557,6 +557,7 @@ class Demo extends ChangeNotifier {
     _unlock?.complete(true);
     _unlock = null;
     saveFailed = false;
+    savedOnly = false;
     notifyListeners();
     return true;
   }
@@ -621,7 +622,8 @@ class Demo extends ChangeNotifier {
   set pending(Request? value) {
     // The finished request showed the failure. One that happened after a
     // fill, with no window open, stays until the next request has shown it.
-    if (value == null && _pending != null) {
+    // One that also ended the session stays until the next approval.
+    if (value == null && _pending != null && !locked) {
       saveFailed = false;
     }
     _pending = value;
@@ -734,6 +736,10 @@ class Demo extends ChangeNotifier {
   /// The last attempt to save a login or website did not work.
   bool saveFailed = false;
 
+  /// The last new login was saved, but could not be filled any more because
+  /// the session had ended.
+  bool savedOnly = false;
+
   bool canSave(KdbxFile file) => !locked && !writing && _files.canSave(file);
 
   /// Paired databases that can take a new login. One saved to a root that is
@@ -753,8 +759,9 @@ class Demo extends ChangeNotifier {
   /// the file. A new login is saved then, but not filled without an approval.
   Future<T?> _save<T extends Object>(
     KdbxFile? file,
-    Future<T?> Function(KdbxFile file) save,
-  ) async {
+    Future<T?> Function(KdbxFile file) save, {
+    bool fillAfterwards = false,
+  }) async {
     if (file == null || !canSave(file) || !checkFiles()) {
       saveFailed = true;
       notifyListeners();
@@ -768,6 +775,7 @@ class Demo extends ChangeNotifier {
     };
     final write = _write = Completer<void>();
     saveFailed = false;
+    savedOnly = false;
     T? result;
     try {
       result = await save(file);
@@ -785,6 +793,11 @@ class Demo extends ChangeNotifier {
           lock();
         }
       }
+      savedOnly =
+          fillAfterwards &&
+          result != null &&
+          before != generation &&
+          profile == session;
       notifyListeners();
       write.complete();
     }
@@ -818,6 +831,7 @@ class Demo extends ChangeNotifier {
         username: username,
         password: password,
       ),
+      fillAfterwards: true,
     );
   }
 
@@ -838,6 +852,7 @@ class Demo extends ChangeNotifier {
     _pending?._cancel();
     _pending = null;
     saveFailed = false;
+    savedOnly = false;
     saving = true;
     notifyListeners();
     storageError = await demoChannel.invokeMethod<bool>('forget') != true;
