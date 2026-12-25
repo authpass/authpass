@@ -24,7 +24,11 @@ const pages = [
   ['a field without a form', '/code', `form.outerHTML = '${code}'`, 'code'],
   ['a user name on display', '/code', `form.insertAdjacentHTML('afterbegin', '<input readonly value="sam">')`, 'code'],
   ['another form beside it', '/code', `document.body.insertAdjacentHTML('beforeend', '<form><input type="search"></form>')`, 'code'],
+  ['a field beside a menu', '/code', `form.insertAdjacentHTML('beforeend', '<select><option>English</select>')`, 'code'],
   ['no marker', '/code', `field.removeAttribute('autocomplete')`, false],
+  ['a marker only on a checkbox', '/code', `field.removeAttribute('autocomplete');
+    form.insertAdjacentHTML('beforeend', '<input type="checkbox" autocomplete="one-time-code">')`, false],
+  ['a field beside a text area', '/code', `form.insertAdjacentHTML('beforeend', '<textarea></textarea>')`, false],
   ['a filled field', '/code', `field.value = '1'`, false],
   ['a disabled field', '/code', `field.disabled = true`, false],
   ['a hidden field', '/code', `field.style.display = 'none'`, false],

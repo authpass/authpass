@@ -72,12 +72,14 @@ function inspectLogin(requested = false) {
     // Many pages have a box for each digit, and mark only the first or enable
     // them one by one. Never fill a part of those. An empty field that is
     // still disabled can be such a box, one with a value just shows something.
-    const [code, ...others] = [...document.querySelectorAll('input')].filter(field =>
+    const [code, ...others] = [...document.querySelectorAll('input, textarea')].filter(field =>
       field.form === form && visible(field) && (usable(field) || !field.value) &&
       !['checkbox', 'radio', 'submit', 'button', 'image', 'reset'].includes(field.type));
-    // Some sites use this marker to keep password managers away from other
-    // fields, so a masked one is not for a code.
-    if (!code || others.length || !usable(code) || !['text', 'tel', 'number'].includes(code.type) ||
+    // The marker can also be on a checkbox or button beside another field.
+    // Some sites use it to keep password managers away from other fields, so a
+    // masked one is not for a code.
+    if (!code || others.length || !token(code, 'one-time-code') || !usable(code) ||
+        !['text', 'tel', 'number'].includes(code.type) ||
         (code.maxLength >= 0 && code.maxLength < 6)) return;
     return { code, step: 'code' };
   }
@@ -187,7 +189,7 @@ function bindLogin(login, fromField, onEnd) {
           Boolean(password) !== (typeof answer.password === 'string') ||
           Boolean(code) !== (typeof answer.code === 'string') ||
           (code?.maxLength >= 0 && answer.code.length > code.maxLength)) return;
-      // Set both before dispatching any page code. Never submit.
+      // Set every field before dispatching any page code. Never submit.
       removeEventListener('input', edited, true);
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
       if (username) set.call(username, answer.username);

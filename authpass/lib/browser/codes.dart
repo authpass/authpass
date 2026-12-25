@@ -5,6 +5,7 @@ import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:authpass_totp/totp.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// Time to return to Chrome and sign in with a code after it is filled.
 const _margin = Duration(seconds: 5);
@@ -20,17 +21,29 @@ OtpAuth? fillableToken(KdbxEntry entry) {
     if (key == null) {
       return null;
     }
-    // The parser reads a token that counts its uses as one that uses the time.
-    final saved = entry.getString(key)?.getText() ?? CharConstants.empty;
-    final counts = Uri.tryParse(saved)?.host == 'hotp'; // NON-NLS
-    if (counts) {
-      return null;
-    }
     final token = KdbxTotp.readField(entry.getString, key);
-    return token.digits >= 6 && token.digits <= 10 ? token : null;
+    final saved = entry.getString(key)?.getText() ?? CharConstants.empty;
+    return _usesTime(saved) && token.digits >= 6 && token.digits <= 10
+        ? token
+        : null;
   } on FormatException {
     return null;
   }
+}
+
+/// Whether a readable token makes ordinary codes from the time. The parser
+/// ignores the type, and would read a counter or Steam token as such a one.
+@NonNls
+bool _usesTime(String saved) {
+  if (saved.startsWith('otpauth:')) {
+    final uri = Uri.parse(saved);
+    return uri.host == 'totp' && !uri.queryParameters.containsKey('encoder');
+  }
+  // KeeOTP saves a query string, everything else is a bare seed.
+  final type = saved.contains('key=')
+      ? Uri.splitQueryString(saved)['type']
+      : null;
+  return type == null || type.toLowerCase() == 'totp';
 }
 
 /// How long to wait before filling a code, so that it doesn't expire before

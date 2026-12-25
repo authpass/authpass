@@ -35,6 +35,8 @@ void main() {
     for (final fields in [
       {'otp': _uri},
       {'OTPAuth': _uri},
+      {'otp': 'key=$_secret'},
+      {'otp': 'key=$_secret&type=Totp&step=30&size=6'},
       {'TOTP Seed': _secret, 'TOTP Settings': '30;6'},
     ]) {
       expect(codeForFill(entry(fields), _at(59000)), '287082');
@@ -63,7 +65,11 @@ void main() {
       {'otp': '$_uri&digits=5'},
       {'otp': '$_uri&digits=5&encoder=steam'},
       {'TOTP Seed': _secret, 'TOTP Settings': '30;S'},
+      {'otp': '$_uri&encoder=steam'},
+      {'otp': 'otpauth://steam/sample?secret=$_secret'},
       {'otp': 'otpauth://hotp/sample?secret=$_secret&counter=1'},
+      {'otp': 'otpauth:hotp/sample?secret=$_secret&counter=1'},
+      {'otp': 'key=$_secret&type=Hotp&counter=1'},
     ]) {
       expect(fillableToken(entry(fields)), isNull, reason: '${fields.keys}');
     }
