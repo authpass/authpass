@@ -6,10 +6,8 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-// The dialog has to use the same Material library as AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart' show KdbxFile;
+import 'package:material_ui/material_ui.dart';
 
 enum Kdbx4UpgradeChoice {
   copyFirst,

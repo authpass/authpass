@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
-// import 'package:barcode_scan2/barcode_scan2.dart' as barcode;
-import 'package:flutter/material.dart';
 // import 'package:flutter_zxing/flutter_zxing.dart';
 import 'package:logging/logging.dart';
+// import 'package:barcode_scan2/barcode_scan2.dart' as barcode;
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart' as scanner;
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 

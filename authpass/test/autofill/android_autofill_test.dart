@@ -19,12 +19,10 @@ import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
-// Keep the test host on the same Material library as AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';

@@ -2,8 +2,8 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What the entry details show of a passkey. Never holds its key or ids.
 class EntryPasskey {

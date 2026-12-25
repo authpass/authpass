@@ -12,12 +12,11 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/compare_databases_screen.dart';
 import 'package:authpass/ui/widgets/compare_databases.dart';
 import 'package:authpass/utils/format_utils.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 

@@ -1,9 +1,8 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:autofill_service/autofill_service.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Android and Chrome have independent switches. Refresh both on return from
 /// Settings, even if Android reports cancellation or Chrome reports nothing.

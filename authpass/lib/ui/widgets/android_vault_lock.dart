@@ -4,10 +4,8 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
-// Match the Material library used by AuthPassApp and its navigator.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Covers the entire navigator, including pending dialogs and deep links.

@@ -15,6 +15,10 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # The Material and Cupertino libraries, which used to be part of Flutter.
+  # Never import package:flutter/material.dart or cupertino.dart.
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
 #  kdbx: ^2.4.1
 #  kdbx:
 #    path: ../deps/kdbx.dart
@@ -269,9 +273,9 @@ dependencies:
       url: https://github.com/authpass/window_manager.git
       ref: remove-web
 
+  cryptography: any
 dev_dependencies:
   # Windows Chrome demo only. The macOS demo uses CryptoKit.
-  cryptography: ^2.7.0
   integration_test:
     sdk: flutter
   flutter_test:
@@ -293,6 +297,8 @@ dev_dependencies:
   string_literal_finder: ^2.0.0-dev.2
   flutter_lints: ^6.0.0
 
+  yaml: any
+  file_selector_platform_interface: any
 dependency_overrides:
 #  ffi: ^2.0.0
   # enough_mail still has 0.17 pinned. remove this once enough_mail is updated.
