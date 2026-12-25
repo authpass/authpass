@@ -3,6 +3,7 @@ import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
@@ -181,9 +182,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
                   padding: const EdgeInsets.only(top: 8),
                   alignment: Alignment.centerRight,
                   child: task != null
-                      ? const CircularProgressIndicator(
-                          backgroundColor: Colors.red,
-                        )
+                      ? const CircularProgressIndicator()
                       : PrimaryButton(
                           large: false,
                           onPressed: _submitCallback(),
@@ -258,17 +257,7 @@ class PasswordStrengthDisplay extends ImplicitlyAnimatedWidget {
 
 class _PasswordStrengthDisplayState
     extends AnimatedWidgetBaseState<PasswordStrengthDisplay> {
-  static final _strengthColors = [
-    Colors.redAccent,
-    Colors.deepOrange,
-    Colors.orange,
-    Colors.yellow,
-    Colors.lightGreenAccent,
-  ];
-
   Tween<double?>? _scoreTween;
-  ColorTween? _colorTween;
-  ColorTween? _backgroundColorTween;
 
   @override
   void forEachTween(visitor) {
@@ -279,20 +268,19 @@ class _PasswordStrengthDisplayState
               (dynamic value) => Tween<double>(begin: value as double?),
             )
             as Tween<double?>?;
-    _colorTween =
-        visitor(
-              _colorTween,
-              _strengthColors[widget.strength?.score?.toInt() ?? 0],
-              (dynamic value) => ColorTween(begin: value as Color?),
-            )
-            as ColorTween?;
-    _backgroundColorTween =
-        visitor(
-              _backgroundColorTween,
-              widget.strength == null ? Colors.redAccent : Colors.grey,
-              (dynamic value) => ColorTween(begin: value as Color?),
-            )
-            as ColorTween?;
+  }
+
+  /// The color for [bars], the length of the bar from 0 to 5.
+  static Color _color(ColorScheme colors, double bars) {
+    final steps = [
+      colors.error,
+      colors.error,
+      colors.warning,
+      colors.success,
+      colors.success,
+    ];
+    final step = (bars - 1).clamp(0.0, 4.0);
+    return Color.lerp(steps[step.floor()], steps[step.ceil()], step % 1)!;
   }
 
   @override
@@ -300,6 +288,7 @@ class _PasswordStrengthDisplayState
     final strength = widget.strength;
     // final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final bars = _scoreTween!.evaluate(animation)!;
     final feedback =
         strength?.feedback.warning.takeUnlessBlank() ??
         // _strength?.feedback?.suggestions?.firstOrNull ??
@@ -310,11 +299,9 @@ class _PasswordStrengthDisplayState
       children: [
         if (strength != null) ...[
           LinearProgressIndicator(
-            value: _scoreTween!.evaluate(animation)! / 5.0,
-            valueColor: AlwaysStoppedAnimation(
-              _colorTween!.evaluate(animation),
-            ),
-            backgroundColor: _backgroundColorTween!.evaluate(animation),
+            value: bars / 5,
+            color: _color(theme.colorScheme, bars),
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
           ),
           const SizedBox(height: 4),
           Row(
@@ -340,11 +327,9 @@ class _PasswordStrengthDisplayState
           ),
         ] else ...[
           LinearProgressIndicator(
-            value: _scoreTween!.evaluate(animation)! / 5.0,
-            valueColor: AlwaysStoppedAnimation(
-              _colorTween!.evaluate(animation),
-            ),
-            backgroundColor: _backgroundColorTween!.evaluate(animation),
+            value: bars / 5,
+            color: _color(theme.colorScheme, bars),
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
           ),
           const SizedBox(height: 4),
           const Text(' '), // NON-NLS

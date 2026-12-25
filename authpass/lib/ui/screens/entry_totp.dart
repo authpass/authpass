@@ -27,8 +27,10 @@ class OtpFieldEntryEditor extends StatelessWidget {
               radius: 20.0,
               lineWidth: 4,
               percent: 1 - (elapsed / period.toDouble()),
-              backgroundColor: Colors.black12,
-              progressColor: Theme.of(context).primaryColor,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerHighest,
+              progressColor: Theme.of(context).colorScheme.primary,
             ),
           ),
           child: Text(

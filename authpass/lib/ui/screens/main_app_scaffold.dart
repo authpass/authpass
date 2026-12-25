@@ -280,7 +280,7 @@ class EmptyStateInitialRoute extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     return Scaffold(
       body: Ink(
-        color: Theme.of(context).cardColor,
+        color: Theme.of(context).colorScheme.surface,
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,

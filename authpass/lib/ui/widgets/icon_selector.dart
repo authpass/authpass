@@ -226,10 +226,15 @@ class IconSelectorIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Ink(
-      color: isSelected! ? theme.primaryColorLight : null,
+      color: isSelected! ? theme.colorScheme.primaryContainer : null,
       child: InkWell(
         onTap: onTap,
-        child: FaIcon(iconData, color: isSelected! ? null : theme.primaryColor),
+        child: FaIcon(
+          iconData,
+          color: isSelected!
+              ? theme.colorScheme.onPrimaryContainer
+              : theme.colorScheme.primary,
+        ),
       ),
     );
   }
@@ -254,7 +259,7 @@ class IconSelectorCustomIcon extends StatelessWidget {
     final iconSize = iconTheme.size;
 
     return Ink(
-      color: isSelected! ? theme.primaryColorLight : null,
+      color: isSelected! ? theme.colorScheme.primaryContainer : null,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -335,7 +340,7 @@ class IconSelectorFormField extends StatelessWidget {
                       predefined: (predefined) => CenteredIcon(
                         icon: PredefinedIcons.iconFor(predefined.icon).data,
                         size: iconSize,
-                        color: theme.primaryColor,
+                        color: theme.colorScheme.primary,
                       ),
                       custom: (custom) => Image.memory(
                         custom.custom.data,

@@ -584,7 +584,7 @@ class _AuthPassCloudLoadFileLaunchState
             ] else ...[
               Icon(
                 AuthPassIcons.AuthPassLogo,
-                color: Theme.of(context).primaryColor,
+                color: Theme.of(context).colorScheme.primary,
                 size: 64,
               ),
               const SizedBox(height: 16),
