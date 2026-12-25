@@ -14,8 +14,10 @@ import 'pictures.dart';
 import 'presence.dart';
 import 'smoke.dart';
 
+/// Connects Chrome and says when it has to ask. The databases it may use are
+/// in the list that Safari and other apps share with it.
 class Setup extends StatefulWidget {
-  Setup(this.demo, {required this.openDatabase, this.visible})
+  Setup(this.demo, {required this.openDatabase, required this.visible})
     : super(key: ObjectKey(demo.profile));
 
   final Demo demo;
@@ -24,7 +26,7 @@ class Setup extends StatefulWidget {
   final VoidCallback openDatabase;
 
   /// Whether these settings are on screen. They stay built while hidden.
-  final ValueListenable<bool>? visible;
+  final ValueListenable<bool> visible;
 
   @override
   State<Setup> createState() => _SetupState();
@@ -45,18 +47,18 @@ class _SetupState extends State<Setup> {
       selected.add(only);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkHost());
-    widget.visible?.addListener(_shown);
+    widget.visible.addListener(_shown);
   }
 
   @override
   void dispose() {
-    widget.visible?.removeListener(_shown);
+    widget.visible.removeListener(_shown);
     super.dispose();
   }
 
   // Another copy may have changed the registration since launch.
   void _shown() {
-    if (widget.visible!.value) {
+    if (widget.visible.value) {
       unawaited(_checkHost());
     }
   }
@@ -260,7 +262,7 @@ class _SetupState extends State<Setup> {
               ] else ...[
                 Hint(loc.chromeBetweenChecks),
               ],
-              if (presence.failed && paired) ...[
+              if (presence.failed && paired && !presence.adding) ...[
                 Notice(loc.chromeFailed, error: true),
               ],
             ],
@@ -377,7 +379,12 @@ class _SetupState extends State<Setup> {
                       ? loc.chromeHelloUnavailable
                       : loc.chromeTouchUnavailable
                 : demo.available.isEmpty
-                ? loc.chromeOpenFirst
+                ? switch (demo.others.values) {
+                    final open when open.contains(DatabaseState.unsaved) =>
+                      loc.chromeDatabaseUnsaved,
+                    final open when open.isNotEmpty => loc.chromeTurnOnFirst,
+                    _ => loc.chromeOpenFirst,
+                  }
                 : null,
             action: FilledButton(
               key: smokeKey('start'), // NON-NLS
@@ -413,9 +420,7 @@ class _SetupState extends State<Setup> {
       StateHeader(
         Icons.check,
         loc.chromePaired,
-        details: loc.chromeAllowed(
-          profile.scope.map(demo.label).join(', '), // NON-NLS
-        ),
+        details: loc.chromeUsing(demo.databases.length, profile.scope.length),
         action: OutlinedButton.icon(
           key: smokeKey('lock'), // NON-NLS
           onPressed: demo.lock,
@@ -424,6 +429,7 @@ class _SetupState extends State<Setup> {
         ),
       ),
       Text(loc.chromeField),
+      Hint(loc.chromeAfterStart),
       SettingsCard(
         children: [
           if (!smoke) ...[
@@ -574,58 +580,49 @@ class _SetupState extends State<Setup> {
     final demo = widget.demo;
     final loc = AppLocalizations.of(context);
     final profile = demo.profile;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 592),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        ..._notices(loc),
+        if (demo.storageError) ...[
+          StateHeader(
+            Icons.error_outline,
+            loc.chromePairingUnavailable,
+            details: Platform.isWindows
+                ? loc.chromeResetWindows
+                : loc.chromeResetMac,
+          ),
+          PageActions(
             children: [
-              ..._notices(loc),
-              if (demo.storageError) ...[
-                StateHeader(
-                  Icons.error_outline,
-                  loc.chromePairingUnavailable,
-                  details: Platform.isWindows
-                      ? loc.chromeResetWindows
-                      : loc.chromeResetMac,
-                ),
-                PageActions(
-                  children: [
-                    FilledButton(
-                      key: smokeKey('reset'), // NON-NLS
-                      onPressed: demo.saving ? null : demo.forget,
-                      child: Text(loc.chromeReset),
-                    ),
-                  ],
-                ),
-                // Also when resetting fails.
-                if (profile == null) ...[
-                  ..._unregister(loc),
-                ],
-              ] else if (profile == null && demo.saving) ...[
-                StateHeader(Icons.extension_outlined, loc.chromeDisconnecting),
-              ] else if (profile == null) ...[
-                ..._connect(loc),
-              ] else if (profile.scope.isEmpty) ...[
-                ..._pairing(loc, profile),
-              ] else if (demo.locked) ...[
-                _Unlock(
-                  demo,
-                  profile,
-                  openDatabase: widget.openDatabase,
-                  key: ValueKey(demo.generation),
-                ),
-              ] else ...[
-                ..._paired(loc, profile),
-              ],
+              FilledButton(
+                key: smokeKey('reset'), // NON-NLS
+                onPressed: demo.saving ? null : demo.forget,
+                child: Text(loc.chromeReset),
+              ),
             ],
           ),
-        ),
-      ),
+          // Also when resetting fails.
+          if (profile == null) ...[
+            ..._unregister(loc),
+          ],
+        ] else if (profile == null && demo.saving) ...[
+          StateHeader(Icons.extension_outlined, loc.chromeDisconnecting),
+        ] else if (profile == null) ...[
+          ..._connect(loc),
+        ] else if (profile.scope.isEmpty) ...[
+          ..._pairing(loc, profile),
+        ] else if (demo.locked) ...[
+          _Unlock(
+            demo,
+            profile,
+            openDatabase: widget.openDatabase,
+            key: ValueKey(demo.generation),
+          ),
+        ] else ...[
+          ..._paired(loc, profile),
+        ],
+      ],
     );
   }
 }
@@ -720,7 +717,7 @@ class _Disconnect extends StatelessWidget {
           onPressed: demo.forget,
           child: Text(loc.chromeDisconnect),
         ),
-        child: Hint(loc.chromeChangeScope),
+        child: Hint(loc.chromeDisconnectInfo),
       ),
     );
   }
@@ -740,12 +737,11 @@ class _Unlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = profile.scope;
     final loc = AppLocalizations.of(context);
     final presence = profile.presence;
-    final ready = demo.ready;
-    // A closed database has no name here.
-    final open = scope.where(demo.available.contains);
+    final states = demo.states.values;
+    final usable = states.where((state) => state == DatabaseState.ready).length;
+    final ready = usable > 0;
     return ListenableBuilder(
       listenable: presence,
       builder: (_, _) => Column(
@@ -756,13 +752,13 @@ class _Unlock extends StatelessWidget {
             Icons.lock_outline,
             loc.chromeLocked,
             key: smokeKey('locked'), // NON-NLS
-            details: open.isEmpty
-                ? null
-                : loc.chromePairedNames(
-                    open.map(demo.label).join(', '), // NON-NLS
-                  ),
+            details: !ready
+                ? loc.chromeOpenPaired(states.length)
+                : usable < states.length
+                ? loc.chromeUnlockSome(usable, states.length)
+                : null,
           ),
-          if (presence.failed) ...[
+          if (presence.failed && !presence.adding) ...[
             Notice(loc.chromeFailed, error: true),
           ],
           if (demo.requestedUnlock) ...[
@@ -774,9 +770,6 @@ class _Unlock extends StatelessWidget {
               strong: demo.unlockSite,
               key: smokeKey('requested'), // NON-NLS
             ),
-          ],
-          if (!ready) ...[
-            Text(loc.chromeOpenPaired),
           ],
           PageActions(
             children: [
@@ -808,6 +801,7 @@ class _Unlock extends StatelessWidget {
               ],
             ],
           ),
+          Hint(loc.chromeAfterStart),
           SettingsCard(children: [_Disconnect(demo)]),
         ],
       ),

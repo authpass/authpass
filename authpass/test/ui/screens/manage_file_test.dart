@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
@@ -9,6 +10,7 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/settings.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -19,6 +21,10 @@ import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+// The package only creates new files as KDBX 4.
+// ignore: implementation_imports
+import 'package:kdbx/src/kdbx_header.dart';
 import 'package:logging/logging.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
@@ -62,19 +68,20 @@ void main() {
     return (source, cloud);
   }
 
-  KdbxOpenedFile openedFile(FileSource source) => KdbxOpenedFile(
-    fileSource: source,
-    openedFile: OpenedFile(
-      (b) => b
-        ..lastOpenedAt = DateTime.utc(2026)
-        ..uuid = source.uuid
-        ..sourceType = OpenedFilesSourceType.CloudStorage
-        ..sourcePath = 'fixture'
-        ..name = 'fixture',
-    ),
-    kdbxFile: TestUtil().createFile(),
-    kdbxFileContent: FileContent(Uint8List(0)),
-  );
+  KdbxOpenedFile openedFile(FileSource source, {KdbxFile? file}) =>
+      KdbxOpenedFile(
+        fileSource: source,
+        openedFile: OpenedFile(
+          (b) => b
+            ..lastOpenedAt = DateTime.utc(2026)
+            ..uuid = source.uuid
+            ..sourceType = OpenedFilesSourceType.CloudStorage
+            ..sourcePath = 'fixture'
+            ..name = 'fixture',
+        ),
+        kdbxFile: file ?? TestUtil().createFile(),
+        kdbxFileContent: FileContent(Uint8List(0)),
+      );
 
   Future<void> show(WidgetTester tester, FileSource source) async {
     final bloc = MockKdbxBloc();
@@ -98,6 +105,126 @@ void main() {
     );
     await tester.pump();
   }
+
+  group('The AutoFill switch', () {
+    /// Shows the settings of a KDBX 3 or 4 database.
+    Future<MockKdbxBloc> open(
+      WidgetTester tester, {
+      required bool mac,
+      required bool chrome,
+      bool kdbx3 = false,
+    }) async {
+      final source = FileSourceLocal(
+        FileSourceLocal.localFile('/data/vault.kdbx'),
+        uuid: 'local',
+      );
+      final file = KdbxFormat().create(
+        Credentials(ProtectedValue.fromString('synthetic')),
+        'vault',
+        header: kdbx3 ? KdbxHeader.createV3() : null,
+      );
+      expect(file.header.version < KdbxVersion.V4, kdbx3);
+      var opened = openedFile(source, file: file);
+      final bloc = MockKdbxBloc();
+      when(bloc.fileForFileSource(any)).thenAnswer((_) => opened);
+      final files = BehaviorSubject.seeded(OpenedKdbxFiles({source: opened}));
+      addTearDown(files.close);
+      when(bloc.openedFilesChanged).thenAnswer((_) => files.stream);
+      when(bloc.macAutofill).thenReturn(
+        mac ? const MacAutofill(appGroup: 'group.test', container: '') : null,
+      );
+      when(bloc.updateOpenedFile(any, any)).thenAnswer((call) async {
+        final [before as KdbxOpenedFile, update as OpenedFileUpdater] =
+            call.positionalArguments;
+        opened = KdbxOpenedFile(
+          fileSource: source,
+          openedFile: before.openedFile.rebuild(update),
+          kdbxFile: file,
+          kdbxFileContent: before.kdbxFileContent,
+        );
+        files.add(OpenedKdbxFiles({source: opened}));
+        return opened;
+      });
+      final app = MultiProvider(
+        providers: [
+          Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
+          Provider<KdbxBloc>.value(value: bloc),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ManageFile(fileSource: source, onFileSourceChanged: (_) {}),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        BrowserSettings(open: chrome ? () {} : null, child: app),
+      );
+      await tester.pump();
+      return bloc;
+    }
+
+    bool isOn(WidgetTester tester) =>
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+
+    testWidgets('is missing where nothing fills', (tester) async {
+      await open(tester, mac: false, chrome: false);
+      expect(find.byType(SwitchListTile), findsNothing);
+    });
+
+    testWidgets('is there for Chrome alone, also with KDBX 3', (tester) async {
+      await open(tester, mac: false, chrome: true, kdbx3: true);
+      expect(find.text(loc.databaseAutofillChrome), findsOneWidget);
+      final before = isOn(tester);
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+      expect(isOn(tester), !before);
+    });
+
+    testWidgets('follows the switch on the AutoFill page', (tester) async {
+      final bloc = await open(tester, mac: false, chrome: true);
+      expect(isOn(tester), isTrue);
+      await bloc.updateOpenedFile(
+        bloc.openedFilesChanged.value.values.single,
+        (b) => b.autofillEnabled = false,
+      );
+      await tester.pumpAndSettle();
+      expect(isOn(tester), isFalse);
+    });
+
+    testWidgets('says on a Mac that it includes Chrome', (tester) async {
+      await open(tester, mac: true, chrome: true);
+      expect(
+        find.textContaining(loc.databaseAutofillAlsoChrome),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('does not mention Chrome without it', (tester) async {
+      await open(tester, mac: true, chrome: false);
+      expect(find.byType(SwitchListTile), findsOneWidget);
+      expect(find.textContaining('Chrome'), findsNothing);
+    });
+
+    testWidgets('works for Chrome before the upgrade a Mac needs', (
+      tester,
+    ) async {
+      await open(tester, mac: true, chrome: true, kdbx3: true);
+      expect(find.text(loc.databaseAutofillOnlyChrome), findsOneWidget);
+      final before = isOn(tester);
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+      expect(isOn(tester), !before);
+    });
+
+    testWidgets('offers only the upgrade without Chrome', (tester) async {
+      final bloc = await open(tester, mac: true, chrome: false, kdbx3: true);
+      expect(find.text(loc.databaseAutofillNeedsKdbx4), findsOneWidget);
+      expect(isOn(tester), isFalse);
+      verifyNever(bloc.updateOpenedFile(any, any));
+    });
+  });
 
   final accountLine = find.textContaining('Signed in');
 

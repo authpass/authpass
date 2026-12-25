@@ -13,6 +13,15 @@ import 'database.dart';
 abstract class ChromeFiles {
   List<Database> get available;
   Database resolve(String name);
+
+  /// What is known about each database in [scope] now, with its current name.
+  Map<Database, ({Database database, DatabaseState state})> find(
+    Set<Database> scope,
+  );
+
+  /// The open databases that are not in [scope], and whether Chrome could use
+  /// them.
+  Map<Database, DatabaseState> others(Set<Database> scope);
   String identity(Set<Database> scope);
   Future<KdbxFile?> open(Database db);
   bool current(Map<Database, KdbxFile> opened);
@@ -30,6 +39,23 @@ abstract class ChromeFiles {
     required String username,
     required String password,
   });
+}
+
+extension DatabaseLabels on ChromeFiles {
+  /// The name of [db], which is in [scope] or open. Databases that would look
+  /// the same here, such as a copy that is open next to the paired one, get an
+  /// identifier.
+  String label(Database db, Set<Database> scope) {
+    final found = find({...scope, db});
+    final own = found[db]!.database.label;
+    final same = {
+      for (final item in found.values) ...{item.database},
+      ...others(scope).keys,
+    }.where((other) => other.label == own);
+    return same.length > 1
+        ? '$own · ${db.name.substring(0, 6)}' // NON-NLS
+        : own;
+  }
 }
 
 // Each signed build pins the exact encrypted bytes of its two resources.
@@ -58,6 +84,23 @@ class SampleFiles implements ChromeFiles {
   @override
   Database resolve(String name) =>
       available.singleWhere((db) => db.name == name);
+
+  // The pinned files are always there. Opening one checks its contents.
+  @override
+  Map<Database, ({Database database, DatabaseState state})> find(
+    Set<Database> scope,
+  ) => {
+    for (final db in scope) ...{
+      db: (database: db, state: DatabaseState.ready),
+    },
+  };
+
+  @override
+  Map<Database, DatabaseState> others(Set<Database> scope) => {
+    for (final db in available) ...{
+      if (!scope.contains(db)) ...{db: DatabaseState.ready},
+    },
+  };
 
   @override
   void release(KdbxFile file) => file.dispose();
