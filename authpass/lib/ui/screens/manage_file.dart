@@ -75,9 +75,15 @@ class _ManageFileScreenState extends State<ManageFileScreen>
       ),
       body: ManageFile(
         fileSource: _currentFileSource!,
-        onFileSourceChanged: (fileSource) => setState(() {
-          _currentFileSource = fileSource;
-        }),
+        onFileSourceChanged: (fileSource) {
+          // The user can leave while the database is being saved.
+          if (!mounted) {
+            return;
+          }
+          setState(() {
+            _currentFileSource = fileSource;
+          });
+        },
       ),
     );
   }

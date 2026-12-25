@@ -3347,8 +3347,11 @@ class KdbxBloc {
     }),
   );
 
+  final _savingAsPickedFile = Set<KdbxFile>.identity();
+
   /// Lets [create] ask for a new file and write the database to it. Returns
-  /// null if the user canceled that.
+  /// null if the user canceled that, or if this is already running for the
+  /// database. Otherwise another file picker would open after the first.
   ///
   /// The database has to be the first and only thing written. Google Drive on
   /// Android drops a new file which is written again before it was uploaded.
@@ -3356,6 +3359,9 @@ class KdbxBloc {
     KdbxOpenedFile oldFile,
     Future<FileSource?> Function(Uint8List bytes) create,
   ) async {
+    if (!_savingAsPickedFile.add(oldFile.kdbxFile)) {
+      return null;
+    }
     try {
       final saved = await _saveAs(
         oldFile.kdbxFile,
@@ -3376,6 +3382,8 @@ class KdbxBloc {
       return saved;
     } on _SaveAsCanceled {
       return null;
+    } finally {
+      _savingAsPickedFile.remove(oldFile.kdbxFile);
     }
   }
 
