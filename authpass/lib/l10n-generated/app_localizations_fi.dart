@@ -2666,13 +2666,6 @@ class AppLocalizationsFi extends AppLocalizations {
   String get closeAndLockFile => 'Sulje/Lukitse';
 
   @override
-  String get authPassHomeScreenTagline =>
-      'salasanojen hallinta, avoin lähdekoodi, saatavilla kaikilla alustoilla.';
-
-  @override
-  String get addNewPasswordButtonLabel => 'Luo Uusi Salasana';
-
-  @override
   String get unnamedEntryPlaceholder => '(Nimetön)';
 
   @override
@@ -2856,6 +2849,12 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get shortcutCopyTotp => 'Kopioi TOTP';
+
+  @override
+  String get shortcutMoveUpDown => 'Move through the list';
+
+  @override
+  String get selectEntryPlaceholder => 'Select an entry to see it here.';
 
   @override
   String get shortcutMoveUp => 'Valitse edellinen salasana';

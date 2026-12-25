@@ -2,8 +2,6 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass/env/_base.dart';
-import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/main.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
@@ -11,11 +9,10 @@ import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
-import 'package:authpass/ui/widgets/primary_button.dart';
+import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/unfinished_save.dart';
 import 'package:authpass/ui/widgets/utils/back_button_navigator_delegate.dart';
 import 'package:authpass/ui/widgets/utils/nested_page_transitions.dart';
-import 'package:authpass/utils/constants.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -187,7 +184,14 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
 
   Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
     final openEntry = widget.openEntry;
-    if (openEntry.value == entry || _confirmingDiscard) {
+    if (openEntry.value == entry) {
+      return;
+    }
+    if (_confirmingDiscard) {
+      // A shortcut can still get here just before the question covers the app.
+      if (type == EntrySelectionType.activeOpen) {
+        context.read<KdbxBloc>().discardUntouchedNewEntry(entry);
+      }
       return;
     }
     // Replacing a route bypasses PopScope. Honor the editor's Back guard
@@ -249,12 +253,7 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
             onGenerateInitialRoutes: (navigator, initialRoute) => [
               MaterialPageRoute<void>(
                 settings: RouteSettings(name: initialRoute),
-                builder: (context) => EmptyStateInitialRoute(
-                  onCreate: () => _selectEntry(
-                    context.read<KdbxBloc>().createEntry(),
-                    EntrySelectionType.activeOpen,
-                  ),
-                ),
+                builder: (context) => const NoEntrySelected(),
               ),
               ?widget.openEntry.takeOver(),
             ],
@@ -266,53 +265,6 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
       // Whatever covers the list, like its drawer, closes before the entry.
       navigators: [_listNavigatorKey, _navigatorKey],
       child: NestedPageTransitions(sideBySide: true, child: panes),
-    );
-  }
-}
-
-class EmptyStateInitialRoute extends StatelessWidget {
-  const EmptyStateInitialRoute({super.key, required this.onCreate});
-
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    return Scaffold(
-      body: Ink(
-        color: Theme.of(context).colorScheme.surface,
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              ...Theme.of(context).brightness == Brightness.light
-                  ? [
-                      Image.asset(AssetConstants.logoWithText),
-                    ]
-                  : [
-                      const SizedBox(height: 64),
-                      Image.asset(AssetConstants.logoIcon),
-                      Text(
-                        Env.AuthPass,
-                        style: Theme.of(context).textTheme.displaySmall,
-                      ),
-                      Text(
-                        loc.authPassHomeScreenTagline,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 64),
-                    ],
-              // const Text('Select a password.'),
-              const SizedBox(height: 32),
-              PrimaryButton(
-                onPressed: onCreate,
-                child: Text(loc.addNewPasswordButtonLabel),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

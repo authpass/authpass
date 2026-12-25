@@ -130,8 +130,8 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
 
   @override
   Widget build(BuildContext context) {
-    final s = defaultAuthPassShortcuts;
     final theme = Theme.of(context);
+    final s = shortcutsFor(theme.platform);
     final shortcuts = Map.fromEntries(
       s.map((e) => MapEntry(e.triggerForPlatform(theme.platform), e.intent)),
     );
@@ -142,7 +142,7 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
           final descr = s
               .map(
                 (e) => [
-                  e.triggerForPlatform(theme.platform).debugDescribeKeys(),
+                  e.keysLabel(context),
                   e.label(loc),
                 ].join(CharConstants.colon + CharConstants.space),
               )
@@ -204,6 +204,7 @@ class KeyboardShortcutEvents with StreamSubscriberBase {
 
   void _removeActions(IntentActionRegistration registration) {
     registration._registeredActions.forEach(_intentActions.remove);
+    _intentActionsMap = Map.fromEntries(_intentActions);
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     _changeNotifier.notifyListeners();
   }
