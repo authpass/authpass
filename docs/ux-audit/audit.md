@@ -17,7 +17,7 @@ AuthPass has the features. The problems are in how the everyday path is presente
 2. **Navigation is hidden.** Groups are a checkbox filter in a drawer, and one overflow menu holds groups, settings, vaults, support and Lock.
 3. **Large screens show a stretched phone app.** Forms run the full width, groups stay in a drawer, and nothing uses the space.
 4. **There is no consistent identity.** Light mode shows stock Material purple instead of AuthPass indigo.
-5. **Four defects lose work or block use.** They should be fixed now, independent of any redesign. On phones, D1 and D4 were fixed after the audit in [authpass/authpass#624](https://github.com/authpass/authpass/pull/624). [authpass/authpass#632](https://github.com/authpass/authpass/pull/632) does the same for the tablet layout and keeps unsaved edits in D2, and [authpass/authpass#629](https://github.com/authpass/authpass/pull/629) fixes D3. Both were still open on 25 December 2026.
+5. **Four defects lose work or block use.** They should be fixed now, independent of any redesign. All four were fixed on 25 December 2026, after this audit: D1 and D4 in [authpass/authpass#624](https://github.com/authpass/authpass/pull/624) for phones and in [authpass/authpass#632](https://github.com/authpass/authpass/pull/632) for tablets, D2 also in [authpass/authpass#632](https://github.com/authpass/authpass/pull/632), and D3 in [authpass/authpass#629](https://github.com/authpass/authpass/pull/629). What is left of D2: the search text and pages such as Preferences still close when the layout changes.
 
 ## Defects to fix first
 
@@ -123,7 +123,7 @@ Severity: **high** hurts a daily task or many users, **medium** causes errors or
 
 ## Technical constraints for the redesign
 
-- Flutter 3.50 deprecates the built-in Material library. The app should move to `material_ui` before new components are built (guidelines, section 2).
+- Flutter 3.50 deprecates the built-in Material library. The app moved to `material_ui` on 25 December 2026 ([authpass/authpass#634](https://github.com/authpass/authpass/pull/634)).
 - Expressive navigation bars, wide rails and toolbars are not available in Flutter. Plan them as custom widgets.
 - One breakpoint exists today. The redesign needs several and must keep state across all of them (D2).
 - All text goes through `app_en.arb` and is translated, so layouts must allow for text about 35% longer.
