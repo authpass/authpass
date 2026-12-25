@@ -193,28 +193,13 @@ abstract class FileSource {
   @override
   int get hashCode => uuid.hashCode;
 
-  @NonNls
-  @protected
-  Map<String, String?> toDebugMap() => {
-    'type': runtimeType.toString(),
-    'uuid': uuid,
-    'databaseName': databaseName,
-    'displayPath': displayPath,
-  };
-
+  /// For the user. The log must not name the file, so use [toString] there.
   @NonNls
   String toStringDisplay() => '[$displayName]($displayPath)';
 
+  @NonNls
   @override
-  String toString() {
-    return toDebugMap().toString();
-  }
-
-  //  @override
-  //  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) {
-  //    return 'FileSource{type: $runtimeType, uuid: $uuid, '
-  //        'databaseName: $databaseName, displayPath: $displayPath}';
-  //  }
+  String toString() => '$typeDebug{uuid: $uuid}';
 }
 
 class FileSourceUrl extends FileSource {

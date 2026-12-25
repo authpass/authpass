@@ -175,16 +175,24 @@ class AutofillMirror {
         await _storeKey(revision, credentials);
         await _publishManifest(dir, next);
       } catch (e, stackTrace) {
-        _logger.warning('Unable to publish $name for autofill.', e, stackTrace);
+        _logger.warning(
+          'Unable to publish $fileUuid for autofill.',
+          e,
+          stackTrace,
+        );
         await _cleanVaults(dir, previous);
         return false;
       }
       await _removeLegacyEntry(dir, previous.byFileUuid(fileUuid));
       await _cleanVaults(dir, next);
-      _logger.fine('Mirrored $name (${bytes.length} bytes) for autofill.');
+      _logger.fine('Mirrored $fileUuid (${bytes.length} bytes) for autofill.');
       return true;
     } catch (e, stackTrace) {
-      _logger.warning('Unable to mirror $name for autofill.', e, stackTrace);
+      _logger.warning(
+        'Unable to mirror $fileUuid for autofill.',
+        e,
+        stackTrace,
+      );
       return false;
     }
   });

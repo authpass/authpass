@@ -86,8 +86,8 @@ class DialogUtils {
   }) async {
     if (_errorDialogShown) {
       _logger.warning(
-        'We already show an error dialog. do NOT show another one right away.'
-        '\ntitle $title\ncontent:$content',
+        'We already show an error dialog. do NOT show another one right away. '
+        '($routeAppend)',
       );
       return;
     }
@@ -360,7 +360,7 @@ class _SimpleAuthCodePromptDialogState
   }
 
   bool _handleUri(Uri uri) {
-    _logger.fine('Handling uri: $uri');
+    _logger.fine('Handling the uri of a sign-in.');
     final code = uri.queryParameters[nonNls('code')];
     if (code != null && code.isNotEmpty) {
       Navigator.of(context).pop(code);

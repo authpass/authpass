@@ -149,8 +149,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
     if (versionToken == null) {
       _logger.warning('response did not contain $etagHeader header.');
       throw StateError(
-        'Missing $etagHeader in response. got: ${response.headers} '
-        '(${response.status})',
+        'Missing $etagHeader in response. (${response.status})',
       );
     }
     final metadata = _FileMetadata(
