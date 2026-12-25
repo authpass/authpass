@@ -214,7 +214,10 @@ class RecoveryCopies {
   );
 
   /// Removes every copy which is exactly [bytes].
-  Future<void> _removeCopiesOf(Uint8List bytes, {String name = ''}) async {
+  Future<void> _removeCopiesOf(
+    Uint8List bytes, {
+    @NonNls String name = '',
+  }) async {
     for (final file in await _files()) {
       if (!file.basename.startsWith(name)) {
         continue;
