@@ -355,6 +355,63 @@ void main() {
     expect(closed, 0);
   }, variant: layouts);
 
+  /// Turns the device, which switches between the layouts.
+  Future<void> turn(WidgetTester tester) async {
+    tester.view.physicalSize = tester.view.physicalSize == phone
+        ? tablet
+        : phone;
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('turning the device keeps an edit', (tester) async {
+    await show(tester);
+    await openEntry(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Login'),
+      'Edited',
+    );
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 2; i++) {
+      await turn(tester);
+      expect(details, findsOneWidget);
+      expect(find.text('Edited'), findsOneWidget);
+
+      await back(tester);
+      expect(unsavedChanges, findsOneWidget);
+      await back(tester);
+      expect(unsavedChanges, findsNothing);
+    }
+    expect(closed, 0);
+  }, variant: layouts);
+
+  testWidgets('an edit can be discarded after turning the device', (
+    tester,
+  ) async {
+    await show(tester);
+    await openEntry(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Login'),
+      'Edited',
+    );
+    await tester.pumpAndSettle();
+    await back(tester);
+    expect(unsavedChanges, findsOneWidget);
+
+    await turn(tester);
+    await tester.tap(find.text(loc.unsavedChangesDiscardActionLabel));
+    await tester.pumpAndSettle();
+    expect(details, findsNothing);
+    expect(list, findsOneWidget);
+
+    // It does not come back.
+    await turn(tester);
+    expect(details, findsNothing);
+    await openEntry(tester);
+    expect(find.text('Edited'), findsNothing);
+    expect(closed, 0);
+  }, variant: layouts);
+
   for (final (name, button) in [
     ('filter', find.byTooltip(loc.filterButtonLabel)),
     ('overflow', find.byKey(const ValueKey('appBarOverflowMenu'))),

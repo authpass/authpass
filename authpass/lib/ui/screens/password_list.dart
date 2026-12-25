@@ -16,7 +16,6 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
-import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
@@ -141,19 +140,17 @@ class PasswordList extends StatelessWidget {
 
   static const routeSettings = RouteSettings(name: '/passwordList');
 
-  static Widget phonePasswordList(BuildContext context) {
-    return PasswordList(
+  static Route<void> route({
+    required void Function(BuildContext context, KdbxEntry entry) onOpen,
+  }) => MaterialPageRoute(
+    settings: routeSettings,
+    builder: (context) => PasswordList(
       onEntrySelected: (entry, type) {
         if (type == EntrySelectionType.activeOpen) {
-          Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
+          onOpen(context, entry);
         }
       },
-    );
-  }
-
-  static Route<void> route() => MaterialPageRoute(
-    settings: routeSettings,
-    builder: (context) => phonePasswordList(context),
+    ),
   );
 
   final KdbxEntry? selectedEntry;

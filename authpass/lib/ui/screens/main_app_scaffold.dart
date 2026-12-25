@@ -23,7 +23,7 @@ import 'package:provider/provider.dart';
 
 final _logger = Logger('main_app_scaffold');
 
-class MainAppScaffold extends StatelessWidget {
+class MainAppScaffold extends StatefulWidget {
   /// Where every way of unlocking a vault leads.
   static MaterialPageRoute<void> route() => AndroidPopupSession.isPasskey
       ? PasskeyUnlockScreen.route()
@@ -31,6 +31,66 @@ class MainAppScaffold extends StatelessWidget {
           settings: const RouteSettings(name: '/main'),
           builder: (context) => MainAppScaffold(),
         );
+
+  @override
+  State<MainAppScaffold> createState() => _MainAppScaffoldState();
+}
+
+/// The entry which is open in the phone or in the tablet layout.
+///
+/// Each layout has its own navigators, and turning the device or resizing the
+/// window replaces them. The editor has a global key, so that it moves to the
+/// new navigator together with its unsaved edit.
+class OpenEntry extends ValueNotifier<KdbxEntry?> {
+  OpenEntry() : super(null);
+
+  GlobalKey? _editorKey;
+
+  /// Where the editor currently is.
+  Route<void>? get route => _route;
+  Route<void>? _route;
+
+  /// Creates a route with a new editor for [entry].
+  Route<void> open(KdbxEntry entry) {
+    _editorKey = GlobalKey();
+    return _show(entry);
+  }
+
+  /// Creates a route which takes over the editor from another navigator.
+  Route<void>? takeOver() {
+    final entry = value;
+    return entry == null ? null : _show(entry);
+  }
+
+  Route<void> _show(KdbxEntry entry) {
+    final route = EntryDetailsScreen.route(entry: entry, key: _editorKey);
+    _route = route;
+    value = entry;
+    // Does not complete for a route which goes away with its navigator.
+    route.popped.then((_) {
+      if (_route == route) {
+        _route = null;
+        value = null;
+      }
+    });
+    return route;
+  }
+
+  @override
+  void dispose() {
+    _route = null;
+    super.dispose();
+  }
+}
+
+class _MainAppScaffoldState extends State<MainAppScaffold> {
+  final _openEntry = OpenEntry();
+
+  @override
+  void dispose() {
+    _openEntry.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +101,7 @@ class MainAppScaffold extends StatelessWidget {
     _logger.finer('size.width: ${mediaQuery.size.width}');
     final Widget scaffold;
     if (mediaQuery.size.width >= Breakpoints.TABLET_WIDTH) {
-      scaffold = MainAppTabletScaffold();
+      scaffold = MainAppTabletScaffold(openEntry: _openEntry);
     } else {
       scaffold = BackButtonNavigatorDelegate(
         observers: [
@@ -49,7 +109,11 @@ class MainAppScaffold extends StatelessWidget {
         ],
         onGenerateRoute: null,
         onGenerateInitialRoutes: (navigator, initialRoute) => [
-          PasswordList.route(),
+          PasswordList.route(
+            onOpen: (context, entry) =>
+                Navigator.of(context).push(_openEntry.open(entry)),
+          ),
+          ?_openEntry.takeOver(),
         ],
       );
     }
@@ -70,6 +134,10 @@ class MainAppScaffold extends StatelessWidget {
 }
 
 class MainAppTabletScaffold extends StatefulWidget {
+  const MainAppTabletScaffold({super.key, required this.openEntry});
+
+  final OpenEntry openEntry;
+
   @override
   _MainAppTabletScaffoldState createState() => _MainAppTabletScaffoldState();
 }
@@ -115,29 +183,22 @@ class FocusWorkaroundPageRoute<T> extends MaterialPageRoute<T> {
 class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey();
   final GlobalKey<NavigatorState> _listNavigatorKey = GlobalKey();
-  final _selectedEntry = ValueNotifier<KdbxEntry?>(null);
-  Route<void>? _editorRoute;
   bool _confirmingDiscard = false;
 
-  @override
-  void dispose() {
-    _selectedEntry.dispose();
-    super.dispose();
-  }
-
   Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
-    if (_selectedEntry.value == entry || _confirmingDiscard) {
+    final openEntry = widget.openEntry;
+    if (openEntry.value == entry || _confirmingDiscard) {
       return;
     }
     // Replacing a route bypasses PopScope. Honor the editor's Back guard
     // for both explicit selections and keyboard or filter highlights.
-    final previous = _editorRoute;
+    final previous = openEntry.route;
     if (previous != null &&
         previous.popDisposition == RoutePopDisposition.doNotPop) {
       _confirmingDiscard = true;
       try {
         final discard = await EntryDetailsScreen.confirmDiscard(context);
-        if (!mounted || previous != _editorRoute) {
+        if (!mounted || previous != openEntry.route) {
           return;
         }
         if (!discard) {
@@ -152,17 +213,10 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
       }
     }
 
-    final route = EntryDetailsScreen.route(entry: entry);
-    _editorRoute = route;
-    _selectedEntry.value = entry;
     await _navigatorKey.currentState!.pushAndRemoveUntil(
-      route,
+      openEntry.open(entry),
       (route) => route.isFirst,
     );
-    if (mounted && _editorRoute == route) {
-      _editorRoute = null;
-      _selectedEntry.value = null;
-    }
   }
 
   @override
@@ -178,7 +232,7 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
               return MaterialPageRoute<void>(
                 settings: settings,
                 builder: (context) => ValueListenableBuilder<KdbxEntry?>(
-                  valueListenable: _selectedEntry,
+                  valueListenable: widget.openEntry,
                   builder: (context, selected, _) => PasswordList(
                     selectedEntry: selected,
                     onEntrySelected: _selectEntry,
@@ -192,18 +246,18 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
           child: Navigator(
             key: _navigatorKey,
             requestFocus: false,
-            onGenerateRoute: (settings) {
-              assert(settings.name == Navigator.defaultRouteName);
-              return MaterialPageRoute<void>(
-                settings: settings,
+            onGenerateInitialRoutes: (navigator, initialRoute) => [
+              MaterialPageRoute<void>(
+                settings: RouteSettings(name: initialRoute),
                 builder: (context) => EmptyStateInitialRoute(
                   onCreate: () => _selectEntry(
                     context.read<KdbxBloc>().createEntry(),
                     EntrySelectionType.activeOpen,
                   ),
                 ),
-              );
-            },
+              ),
+              ?widget.openEntry.takeOver(),
+            ],
           ),
         ),
       ],
