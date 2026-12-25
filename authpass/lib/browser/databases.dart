@@ -289,6 +289,11 @@ class _DatabaseListState extends State<DatabaseList> {
             _chrome(loc.chromeDatabaseUnsaved),
             action: remove,
           ),
+          DatabaseState.unlocated => _Line(
+            Icons.cloud_off_outlined,
+            _chrome(loc.chromeDatabaseUnlocated),
+            action: remove,
+          ),
           _ => _Line(
             Icons.lock_outline,
             _chrome(
@@ -298,17 +303,23 @@ class _DatabaseListState extends State<DatabaseList> {
           ),
         },
       ] else if (_scope.isNotEmpty) ...[
-        _Line(
-          state == DatabaseState.unsaved
-              ? Icons.edit_outlined
-              : Icons.remove_circle_outline,
-          _chrome(
-            state == DatabaseState.unsaved
-                ? loc.chromeDatabaseUnsaved
-                : loc.chromeDatabaseNotAllowed,
+        switch (state) {
+          DatabaseState.unsaved => _Line(
+            Icons.edit_outlined,
+            _chrome(loc.chromeDatabaseUnsaved),
+            action: add,
           ),
-          action: add,
-        ),
+          DatabaseState.unlocated => _Line(
+            Icons.cloud_off_outlined,
+            _chrome(loc.chromeDatabaseUnlocated),
+            action: add,
+          ),
+          _ => _Line(
+            Icons.remove_circle_outline,
+            _chrome(loc.chromeDatabaseNotAllowed),
+            action: add,
+          ),
+        },
       ],
     ];
   }
