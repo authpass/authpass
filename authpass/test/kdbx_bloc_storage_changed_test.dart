@@ -11,6 +11,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -406,25 +407,49 @@ void main() {
         expect(delegate.merged, 0);
       });
 
-      test('keeps its website when another one is added', () async {
-        final file = await open(source);
-        final entry = other(file);
-        await vault.writeAsBytes(changed);
-        expect(await bloc.addAutofillWebsite(entry, site), isTrue);
-        final stored = await KdbxFormat().read(
-          await vault.readAsBytes(),
-          kdbx3FixtureCredentials(),
-        );
-        expect(
-          other(stored).getString(KdbxKeyCommon.URL)?.getText(),
-          'elsewhere',
-        );
-        expect(
-          other(stored).getString(KdbxKey('KP2A_URL'))?.getText(),
-          site,
-        );
-        expect(file.isDirty, isFalse);
-      });
+      for (final url in [site, 'androidapp://app.fixture.login']) {
+        Future<bool> add(KdbxEntry entry) => url == site
+            ? bloc.addAutofillWebsite(entry, url)
+            : bloc.addAutofillLink(entry, url);
+
+        test('takes $url for a login which is still the same', () async {
+          final file = await open(source);
+          final entry = file.body.rootGroup.getAllEntries().singleWhere(
+            (entry) => entry.label == 'Login',
+          );
+          await vault.writeAsBytes(changed);
+          expect(await add(entry), isTrue);
+          await expectStored(await vault.readAsBytes(), {'elsewhere'});
+          final stored = await KdbxFormat().read(
+            await vault.readAsBytes(),
+            kdbx3FixtureCredentials(),
+          );
+          expect(
+            stored.body.rootGroup
+                .getAllEntries()
+                .singleWhere((entry) => entry.label == 'Login')
+                .autofillUrls,
+            contains(url),
+          );
+          expect(file.isDirty, isFalse);
+          expect(delegate.merged, 0);
+        });
+
+        test('does not take $url for a login which changed', () async {
+          final file = await open(source);
+          final entry = other(file);
+          await vault.writeAsBytes(changed);
+          // It was confirmed for the login as it was before.
+          expect(await add(entry), isFalse);
+          expect(await vault.readAsBytes(), changed);
+          expect(entry.getString(KdbxKeyCommon.URL)?.getText(), 'elsewhere');
+          expect(file.isDirty, isFalse);
+          // Now it can be confirmed for the new version.
+          expect(await add(entry), isTrue);
+          expect(entry.getString(KdbxKeyCommon.URL)?.getText(), 'elsewhere');
+          expect(entry.autofillUrls, contains(url));
+        });
+      }
 
       test('can already have the website', () async {
         final file = await open(source);

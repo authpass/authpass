@@ -74,6 +74,9 @@ class _Files implements ChromeFiles {
   /// Holds a save back until it completes.
   Future<void>? gate;
 
+  /// Loads this version of the file before a new login is added to it.
+  Uint8List? newer;
+
   Future<bool> _save() async {
     try {
       await file.saveTo((bytes) async {
@@ -103,6 +106,9 @@ class _Files implements ChromeFiles {
     required String username,
     required String password,
   }) async {
+    if (newer case final bytes?) {
+      expect((await file.prepareRefresh(bytes)).apply(), isNotNull);
+    }
     final entry = add(file, username, url: origin, password: password);
     if (await _save()) {
       return entry;
@@ -741,6 +747,35 @@ void main() {
     expect(demo.saveFailed, isFalse);
     expect(file.isDirty, isTrue);
     expect(demo.locked, isTrue);
+  });
+
+  testWidgets('a save which loads a newer file ends the session', (
+    tester,
+  ) async {
+    final request = await open(tester, site: 'https://unknown.example.org');
+    final created = await tester.runAsync(() async {
+      files.newer = await file.save();
+      return demo.createLogin(
+        request,
+        Database.personal,
+        username: 'me',
+        password: 'pw',
+      );
+    });
+    // It is saved, but only filled after another approval.
+    expect(created, isNull);
+    expect(demo.saveFailed, isFalse);
+    expect(file.isDirty, isFalse);
+    expect(
+      file.body.rootGroup.getAllEntries().map(
+        (entry) => entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+      ),
+      contains('me'),
+    );
+    expect(demo.locked, isTrue);
+    expect(request.cancelled, isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(Chooser), findsNothing);
   });
 
   testWidgets('a background refresh withdraws an approval', (tester) async {
