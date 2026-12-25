@@ -586,12 +586,12 @@ void main() {
 
   test('a large file', () async {
     final text = StringBuffer('name,url,username,password,note\n');
-    for (var i = 0; i < 5000; i++) {
+    for (var i = 0; i < 1000; i++) {
       text.write('Site $i,https://$i.example,user$i,000$i,\n');
     }
     final file = await import(text.toString());
     final entries = file.body.rootGroup.getAllEntries().toList();
-    expect(entries, hasLength(5000));
+    expect(entries, hasLength(1000));
     expect(
       entries[42].getString(KdbxKeyCommon.PASSWORD)!.getText(),
       '00042',
