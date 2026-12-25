@@ -2833,6 +2833,25 @@ class AppLocalizationsDe extends AppLocalizations {
       'Master-Passwort erfolgreich gespeichert.';
 
   @override
+  String changeMasterPasswordSuccessKeyFile(String fileName) {
+    return 'Successfully saved master password. The database now opens with it and the key file $fileName.';
+  }
+
+  @override
+  String get changeMasterPasswordKeyFileTitle =>
+      'Does this database use a key file?';
+
+  @override
+  String get changeMasterPasswordKeyFileBody =>
+      'The database was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the database will open with the new password alone.';
+
+  @override
+  String get changeMasterPasswordNoKeyFile => 'No Key File';
+
+  @override
+  String get changeMasterPasswordChooseKeyFile => 'Choose Key File';
+
+  @override
   String changeMasterPasswordConfirmed(String fileName) {
     return 'The earlier change of the master password for $fileName was saved after all. Use the new password from now on.';
   }

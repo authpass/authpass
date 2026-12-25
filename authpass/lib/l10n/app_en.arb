@@ -3339,6 +3339,32 @@
   "@changeMasterPasswordSuccess": {
     "description": ""
   },
+  "changeMasterPasswordSuccessKeyFile": "Successfully saved master password. The database now opens with it and the key file {fileName}.",
+  "@changeMasterPasswordSuccessKeyFile": {
+    "description": "Shown after changing the master password, if the user had to choose the key file again.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "secret.keyx"
+      }
+    }
+  },
+  "changeMasterPasswordKeyFileTitle": "Does this database use a key file?",
+  "@changeMasterPasswordKeyFileTitle": {
+    "description": "Title of the question before changing the master password of a database opened with Quick Unlock."
+  },
+  "changeMasterPasswordKeyFileBody": "The database was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the database will open with the new password alone.",
+  "@changeMasterPasswordKeyFileBody": {
+    "description": "Question before changing the master password. Quick Unlock opens a database with a fingerprint or face. The buttons are 'Cancel', 'No Key File' and 'Choose Key File'."
+  },
+  "changeMasterPasswordNoKeyFile": "No Key File",
+  "@changeMasterPasswordNoKeyFile": {
+    "description": "Button to save the database with the new master password alone."
+  },
+  "changeMasterPasswordChooseKeyFile": "Choose Key File",
+  "@changeMasterPasswordChooseKeyFile": {
+    "description": "Button to choose the key file which the database already uses, so it stays necessary with the new master password."
+  },
   "changeMasterPasswordConfirmed": "The earlier change of the master password for {fileName} was saved after all. Use the new password from now on.",
   "@changeMasterPasswordConfirmed": {
     "description": "Shown if changing the master password first failed with an error, but the stored file turns out to have the new password. It can be a local file or one in a cloud storage.",
