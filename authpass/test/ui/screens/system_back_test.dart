@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -16,8 +18,8 @@ void main() {
   final loc = AppLocalizationsEn();
   final list = find.byType(PasswordList);
   final details = find.byType(EntryDetailsScreen);
+  final settings = find.byType(PreferencesScreen);
   final form = find.byType(EntryDetails);
-  final drawer = find.byType(Drawer);
   final unsavedChanges = find.text(loc.unsavedChangesWarningTitle);
 
   /// How often Back closed the app.
@@ -28,9 +30,11 @@ void main() {
 
   const phone = Size(400, 900);
 
-  /// A tablet shows the list and the entry side by side.
-  const tablet = Size(1200, 900);
-  final layouts = ValueVariant({phone, tablet});
+  /// A tablet shows the list and the entry side by side, a computer also the
+  /// groups.
+  const tablet = Size(1000, 900);
+  const computer = Size(1200, 900);
+  final layouts = ValueVariant({phone, tablet, computer});
 
   /// Shows the app with a vault which has one entry.
   Future<void> show(WidgetTester tester, {Size? size}) async {
@@ -117,10 +121,17 @@ void main() {
     expect(form, findsOneWidget);
   }
 
-  Future<void> openDrawer(WidgetTester tester) async {
-    await tester.tap(find.byType(DrawerButton));
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(find.text(loc.navSettings));
     await tester.pumpAndSettle();
-    expect(drawer, findsOneWidget);
+    expect(settings, findsOneWidget);
+    expect(list, findsNothing);
+  }
+
+  Future<void> search(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextField), 'nothing');
+    await tester.pumpAndSettle();
+    expect(find.text(loc.searchNoResults), findsOneWidget);
   }
 
   testWidgets('Back leaves an entry which was not edited', (tester) async {
@@ -193,36 +204,29 @@ void main() {
     expect(closed, 0);
   }, variant: layouts);
 
-  testWidgets('Back closes the open drawer', (tester) async {
-    await show(tester);
-    await openDrawer(tester);
+  for (final (name, goBack) in [('Back', back), ('a swipe', swipeBack)]) {
+    testWidgets('$name leads from the settings to the entries', (tester) async {
+      await show(tester);
+      await openSettings(tester);
 
-    await back(tester);
-    expect(closed, 0);
-    expect(drawer, findsNothing);
-    expect(list, findsOneWidget);
+      await goBack(tester);
+      expect(settings, findsNothing);
+      expect(list, findsOneWidget);
+      expect(closed, 0);
+      expect(handlesBack, isFalse);
+    }, variant: layouts);
 
-    await back(tester);
-    expect(closed, 1);
-  }, variant: layouts);
+    testWidgets('$name ends a search', (tester) async {
+      await show(tester);
+      await search(tester);
 
-  testWidgets('Back closes the app after the drawer was dragged shut', (
-    tester,
-  ) async {
-    await show(tester);
-    await openDrawer(tester);
-    // Slow enough that the drawer is past the middle before it is released.
-    await tester.timedDrag(
-      drawer,
-      const Offset(-250, 0),
-      const Duration(seconds: 1),
-    );
-    await tester.pumpAndSettle();
-    expect(drawer, findsNothing);
-
-    await back(tester);
-    expect(closed, 1);
-  }, variant: layouts);
+      await goBack(tester);
+      expect(find.text('nothing'), findsNothing);
+      expect(find.text('Login'), findsOneWidget);
+      expect(closed, 0);
+      expect(handlesBack, isFalse);
+    }, variant: layouts);
+  }
 
   testWidgets('a swipe leaves an entry', (tester) async {
     await show(tester);
@@ -255,16 +259,6 @@ void main() {
     expect(closed, 0);
   }, variant: layouts);
 
-  testWidgets('a swipe closes the open drawer', (tester) async {
-    await show(tester);
-    await openDrawer(tester);
-
-    await swipeBack(tester);
-    expect(drawer, findsNothing);
-    expect(closed, 0);
-    expect(handlesBack, isFalse);
-  }, variant: layouts);
-
   testWidgets('a swipe closes only the dialog over an entry', (tester) async {
     await show(tester);
     await openEntry(tester);
@@ -286,16 +280,33 @@ void main() {
   }, variant: layouts);
 
   for (final (name, goBack) in [('Back', back), ('a swipe', swipeBack)]) {
-    testWidgets('$name closes the drawer before the entry beside it', (
+    testWidgets('$name closes the entry beside a search first', (tester) async {
+      await show(tester, size: tablet);
+      await openEntry(tester);
+      await search(tester);
+
+      await goBack(tester);
+      expect(details, findsNothing);
+      expect(find.text('nothing'), findsOneWidget);
+      expect(handlesBack, isTrue);
+
+      await goBack(tester);
+      expect(find.text('nothing'), findsNothing);
+      expect(closed, 0);
+      expect(handlesBack, isFalse);
+    });
+
+    testWidgets('$name leaves the settings before the entry they hide', (
       tester,
     ) async {
       await show(tester, size: tablet);
       await openEntry(tester);
-      await openDrawer(tester);
+      await openSettings(tester);
 
       await goBack(tester);
-      expect(drawer, findsNothing);
+      expect(settings, findsNothing);
       expect(details, findsOneWidget);
+      expect(handlesBack, isTrue);
 
       await goBack(tester);
       expect(details, findsNothing);
@@ -380,21 +391,52 @@ void main() {
     expect(closed, 0);
   }, variant: layouts);
 
-  for (final (name, button) in [
-    ('filter', find.byTooltip(loc.filterButtonLabel)),
-    ('overflow', find.byKey(const ValueKey('appBarOverflowMenu'))),
-  ]) {
-    testWidgets('Back closes the $name menu', (tester) async {
-      await show(tester);
-      final menu = find.byWidgetPredicate((w) => w is PopupMenuEntry);
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(menu, findsWidgets);
+  testWidgets('turning the device keeps a search', (tester) async {
+    await show(tester);
+    await search(tester);
+    for (var i = 0; i < 2; i++) {
+      await turn(tester);
+      expect(find.text('nothing'), findsOneWidget);
+      expect(handlesBack, isTrue);
+    }
+    await back(tester);
+    expect(find.text('nothing'), findsNothing);
+    expect(closed, 0);
+    expect(handlesBack, isFalse);
+  }, variant: layouts);
 
-      await back(tester);
-      expect(menu, findsNothing);
-      expect(list, findsOneWidget);
-      expect(closed, 0);
-    }, variant: layouts);
-  }
+  testWidgets('a phone shows an edit which the settings hid on a tablet', (
+    tester,
+  ) async {
+    await show(tester, size: tablet);
+    await editEntry(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Login'),
+      'Edited',
+    );
+    await openSettings(tester);
+
+    await turn(tester);
+    expect(find.text('Edited'), findsOneWidget);
+    await back(tester);
+    await tester.tap(find.text(loc.unsavedChangesDiscardActionLabel));
+    await tester.pumpAndSettle();
+    await back(tester);
+    expect(list, findsOneWidget);
+    expect(settings, findsNothing);
+    expect(closed, 0);
+  });
+
+  final titles = ValueVariant({phone, tablet});
+  testWidgets('Back closes the list of vaults and groups', (tester) async {
+    await show(tester, size: titles.currentValue);
+    await tester.tap(find.byTooltip(loc.placesShow));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlacesList), findsOneWidget);
+
+    await back(tester);
+    expect(find.byType(PlacesList), findsNothing);
+    expect(list, findsOneWidget);
+    expect(closed, 0);
+  }, variant: titles);
 }

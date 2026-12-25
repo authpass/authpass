@@ -1237,9 +1237,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get searchButtonLabel => 'Recherche';
 
   @override
-  String get filterButtonLabel => 'Filtrer par groupe';
-
-  @override
   String get clear => 'Supprimer';
 
   @override
@@ -1366,9 +1363,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get noUsername => '(aucun nom d\'utilisateur)';
-
-  @override
-  String get filterCustomize => 'Personnaliser …';
 
   @override
   String get swipeCopyPassword => 'Copier le mot de passe';
@@ -2560,22 +2554,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get passwordFilterHideDeleted => 'Masquer les entrées supprimées';
-
-  @override
-  String get passwordFilterOnlyDeleted => 'Entrées supprimées';
-
-  @override
-  String passwordFilterPrefixForOneGroup(Object groupName) {
-    return 'Groupe: $groupName';
-  }
-
-  @override
-  String passwordFilterPrefixForMultipleGroups(Object groupCount) {
-    return 'Filtre personnalisé ($groupCount Groupes )';
-  }
-
-  @override
   String get menuItemAuthPassCloudAuthenticate =>
       'S\'authentifier avec AuthPass Cloud';
 
@@ -3054,4 +3032,90 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get duplicateEntriesRepairNotSavedMessage =>
       'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.';
+
+  @override
+  String get placeAllEntries => 'All entries';
+
+  @override
+  String get placeCodes => 'Codes';
+
+  @override
+  String get navEntries => 'Entries';
+
+  @override
+  String get navGenerator => 'Generator';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get navNew => 'New';
+
+  @override
+  String get newEntryAction => 'New entry';
+
+  @override
+  String get newEntryWhere => 'Where should the new entry go?';
+
+  @override
+  String get placesShow => 'Show vaults and groups';
+
+  @override
+  String get placesVaults => 'Vaults';
+
+  @override
+  String placesVaultDetails(String vaultName) {
+    return 'Details of $vaultName';
+  }
+
+  @override
+  String placesShowSubgroups(String groupName) {
+    return 'Show groups in $groupName';
+  }
+
+  @override
+  String placesHideSubgroups(String groupName) {
+    return 'Hide groups in $groupName';
+  }
+
+  @override
+  String placeEntryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: 'One entry',
+      zero: 'No entries',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeGroupEmpty => 'This group has no entries.';
+
+  @override
+  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
+
+  @override
+  String searchInPlace(String placeName) {
+    return 'Search in $placeName';
+  }
+
+  @override
+  String get searchEverywhere => 'Search all entries';
+
+  @override
+  String get searchNoResults => 'Nothing found.';
+
+  @override
+  String get searchClear => 'End search';
+
+  @override
+  String get lockAction => 'Lock';
+
+  @override
+  String get generatorDefaultSaved => 'New passwords now start like this one.';
+
+  @override
+  String get placesNewGroup => 'New group';
 }

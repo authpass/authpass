@@ -14,6 +14,7 @@ import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:simple_json_persistence/simple_json_persistence.dart';
 
 import 'kdbx3_fixture.dart';
 import 'test_util.dart';
@@ -118,8 +119,21 @@ class UpgradeFileSource extends FileSource {
   FileSource copyWithDatabaseName(String databaseName) => this;
 }
 
+class _FakeStore extends Fake
+    implements SimpleJsonPersistenceWithDefault<AppData> {
+  _FakeStore(this._bloc);
+
+  final FakeAppDataBloc _bloc;
+
+  @override
+  Stream<AppData> get onValueChangedAndLoad => Stream.value(_bloc.appData);
+}
+
 class FakeAppDataBloc extends Fake implements AppDataBloc {
   var appData = AppData();
+
+  @override
+  late final SimpleJsonPersistenceWithDefault<AppData> store = _FakeStore(this);
 
   @override
   Future<AppData> load() async => appData;
@@ -200,8 +214,15 @@ class RecordingMirror extends Fake implements AutofillMirror {
       AutofillManifest(entries: []);
 }
 
-/// Quick unlock is not used here, but must not be touched either.
-class UntouchedQuickUnlock extends Fake implements QuickUnlockStorage {}
+/// Quick unlock is not used here, but must not be touched either. The settings
+/// ask whether there is any.
+class UntouchedQuickUnlock extends Fake implements QuickUnlockStorage {
+  @override
+  bool get supportsBiometricKeystoreAlready => false;
+
+  @override
+  Future<bool> supportsBiometricKeyStore() async => false;
+}
 
 class UpgradeHarness {
   UpgradeHarness._(this.source, this.bloc, this.mirror);

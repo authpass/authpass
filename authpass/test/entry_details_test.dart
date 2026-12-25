@@ -13,6 +13,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
@@ -892,7 +893,15 @@ void main() {
                 : child,
           ),
           home: splitView
-              ? MainAppTabletScaffold(openEntry: openEntry)
+              ? ChangeNotifierProvider(
+                  create: (_) => AppNavigation(),
+                  child: MainAppTabletScaffold(
+                    openEntry: openEntry,
+                    listKey: GlobalKey(),
+                    layout: MainLayout.rail,
+                    hasNavigation: false,
+                  ),
+                )
               : Builder(
                   builder: (context) => TextButton(
                     onPressed: () => Navigator.of(context).push(
