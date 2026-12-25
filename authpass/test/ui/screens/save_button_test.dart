@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -39,7 +40,7 @@ class _Diac extends Fake implements DiacBloc {
 
 void main() {
   final credentials = kdbx3FixtureCredentials();
-  final save = find.byIcon(Icons.save);
+  final save = find.byIcon(AppIcons.save);
   final screens = <String, Widget Function()>{
     'password list': () =>
         PasswordList(selectedEntry: null, onEntrySelected: (_, _) {}),

@@ -14,6 +14,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
@@ -50,7 +51,6 @@ import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -213,7 +213,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
               ? null
               : [
                   IconButton(
-                    icon: const Icon(Icons.save),
+                    icon: const Icon(AppIcons.save),
                     onPressed: saveCallback,
                   ),
                 ],
@@ -248,7 +248,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     );
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.delete_forever),
+                    leading: const Icon(AppIcons.deleteForever),
                     title: Text(loc.deletePermanentlyAction),
                   ),
                 ),
@@ -273,7 +273,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     );
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.restore_from_trash),
+                    leading: const Icon(AppIcons.restore),
                     title: Text(loc.restoreFromRecycleBinAction),
                   ),
                 ),
@@ -320,7 +320,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                     );
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.delete),
+                    leading: const Icon(AppIcons.delete),
                     title: Text(loc.deleteAction),
                   ),
                 ),
@@ -337,7 +337,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                           );
                         },
                         child: ListTile(
-                          leading: const Icon(Icons.bug_report),
+                          leading: const Icon(AppIcons.bug),
                           title: Text(nonNls('Debug: Copy XML')),
                         ),
                       ),
@@ -926,8 +926,8 @@ class _EntryDetailsState extends State<EntryDetails> {
                     child: Row(
                       children: <Widget>[
                         info == null
-                            ? const Icon(Icons.attach_file)
-                            : const Icon(Icons.cloud),
+                            ? const Icon(AppIcons.attachment)
+                            : const Icon(AppIcons.cloud),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Column(
@@ -959,13 +959,13 @@ class _EntryDetailsState extends State<EntryDetails> {
                 );
               }),
               LinkButton(
-                icon: const Icon(Icons.attach_file),
+                icon: const Icon(AppIcons.attachment),
                 onPressed: attached ? _attachFile : null,
                 child: Text(loc.entryAddAttachment),
               ),
               const SizedBox(height: 16),
               PrimaryButton(
-                icon: const Icon(Icons.save),
+                icon: const Icon(AppIcons.save),
                 onPressed: widget.onSavedPressed,
                 child: Text(loc.saveButtonLabel),
               ),
@@ -1184,7 +1184,7 @@ class AttachmentBottomSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         ListTile(
-          leading: const Icon(Icons.open_in_new),
+          leading: const Icon(AppIcons.open),
           title: Text(loc.entryAttachmentOpenActionLabel),
           onTap: () async {
             analytics.events.trackAttachmentAction('open');
@@ -1208,7 +1208,7 @@ class AttachmentBottomSheet extends StatelessWidget {
           },
         ),
         ListTile(
-          leading: const Icon(Icons.share),
+          leading: const Icon(AppIcons.share),
           title: Text(loc.entryAttachmentShareActionLabel),
           onTap: () async {
             analytics.events.trackAttachmentAction('share');
@@ -1256,7 +1256,7 @@ class AttachmentBottomSheet extends StatelessWidget {
         ),
         if (!AuthPassPlatform.isWeb)
           ListTile(
-            leading: const Icon(Icons.save),
+            leading: const Icon(AppIcons.save),
             title: Text(loc.entryAttachmentSaveActionLabel),
             onTap: () async {
               analytics.events.trackAttachmentAction('saveToDevice');
@@ -1290,7 +1290,7 @@ class AttachmentBottomSheet extends StatelessWidget {
             },
           ),
         ListTile(
-          leading: const Icon(Icons.delete),
+          leading: const Icon(AppIcons.delete),
           title: Text(loc.entryAttachmentRemoveActionLabel),
           onTap: () async {
             analytics.events.trackAttachmentAction('remove');
@@ -1338,7 +1338,7 @@ class EntryMetaInfo extends StatelessWidget {
                 ? null
                 : [
                     Icon(
-                      Icons.edit,
+                      AppIcons.edit,
                       size: 16,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -1381,7 +1381,7 @@ class _AddFieldButtonState extends State<AddFieldButton> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     return LinkButton(
-      icon: const Icon(Icons.add_circle_outline),
+      icon: const Icon(AppIcons.addField),
       onPressed: () async {
         final rb = context.findRenderObject() as RenderBox;
         final overlay =
@@ -1627,7 +1627,9 @@ class _EntryFieldState extends State<EntryField>
       _keyboardRegistration?.dispose();
       final keyboardShortcutEvents = context.watch<KeyboardShortcutEvents>();
       _keyboardRegistration = keyboardShortcutEvents.registerActions({
-        GeneratePassword: CallbackAction(onInvoke: (_) => _generatePassword()),
+        GeneratePasswordIntent: CallbackAction(
+          onInvoke: (_) => _onGenerateShortcut(),
+        ),
       });
     }
   }
@@ -1658,7 +1660,7 @@ class _EntryFieldState extends State<EntryField>
       // Protected Tray settings can contain invalid UTF-8. Keep the bytes
       // out of Flutter diagnostics and leave the field untouched on Save.
       return ListTile(
-        leading: const Icon(Icons.error_outline),
+        leading: const Icon(AppIcons.error),
         title: Text(widget.fieldKey.key),
         subtitle: Text(loc.otpInvalidKeyTitle),
       );
@@ -1672,7 +1674,7 @@ class _EntryFieldState extends State<EntryField>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.lock),
+            const Icon(AppIcons.copy),
             const SizedBox(height: 4),
             Text(loc.swipeCopyField),
           ],
@@ -1709,7 +1711,7 @@ class _EntryFieldState extends State<EntryField>
                 child: AnimatedCrossFade(
                   duration: const Duration(milliseconds: 300),
                   firstChild: PopupMenuButton<EntryAction>(
-                    icon: const Icon(Icons.more_vert),
+                    icon: const Icon(AppIcons.more),
                     offset: const Offset(0, 32),
                     onSelected: _handleMenuEntrySelected,
                     itemBuilder: _buildMenuEntries,
@@ -1881,7 +1883,7 @@ class _EntryFieldState extends State<EntryField>
       PopupMenuItem(
         value: EntryAction.copy,
         child: ListTile(
-          leading: const Icon(Icons.content_copy),
+          leading: const Icon(AppIcons.copy),
           title: Text(loc.swipeCopyField),
         ),
       ),
@@ -1889,14 +1891,14 @@ class _EntryFieldState extends State<EntryField>
       PopupMenuItem(
         value: EntryAction.rename,
         child: ListTile(
-          leading: const Icon(Icons.edit),
+          leading: const Icon(AppIcons.edit),
           title: Text(loc.fieldRename),
         ),
       ),
       PopupMenuItem(
         value: EntryAction.passwordGenerator,
         child: ListTile(
-          leading: const FaIcon(FontAwesomeIcons.shuffle),
+          leading: const Icon(AppIcons.generate),
           title: Text(loc.generatePassword),
           //            subtitle: null,
         ),
@@ -1906,7 +1908,7 @@ class _EntryFieldState extends State<EntryField>
         value: EntryAction.protect,
         child: ListTile(
           leading: Icon(
-            _isProtected ? Icons.no_encryption : Icons.enhanced_encryption,
+            _isProtected ? AppIcons.unprotect : AppIcons.protect,
           ),
           title: Text(_isProtected ? loc.fieldUnprotect : loc.fieldProtect),
         ),
@@ -1914,7 +1916,7 @@ class _EntryFieldState extends State<EntryField>
       PopupMenuItem(
         value: EntryAction.delete,
         child: ListTile(
-          leading: const Icon(Icons.delete),
+          leading: const Icon(AppIcons.delete),
           title: Text(loc.deleteAction),
         ),
       ),
@@ -1922,7 +1924,7 @@ class _EntryFieldState extends State<EntryField>
         value: EntryAction.show,
         child: ListTile(
           //                    leading: Icon(Icons.present_to_all),
-          leading: const FaIcon(FontAwesomeIcons.qrcode),
+          leading: const Icon(AppIcons.qrCode),
           title: Text(loc.fieldPresent),
         ),
       ),
@@ -1969,7 +1971,10 @@ class _EntryFieldState extends State<EntryField>
     final appData = await Provider.of<AppDataBloc>(
       context,
       listen: false,
-    ).store.load();
+    ).load();
+    if (!mounted) {
+      return;
+    }
     final length = appData.passwordGeneratorLength ?? 16;
     _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
@@ -1979,14 +1984,24 @@ class _EntryFieldState extends State<EntryField>
     );
   }
 
+  /// Never replaces a password without asking.
+  Future<void> _onGenerateShortcut() async {
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    if (_valueCurrent?.isNotEmpty == true) {
+      await _launchPasswordGenerator();
+    } else {
+      await _generatePassword();
+    }
+  }
+
   Future<void> _launchPasswordGenerator() async {
     final password = await Navigator.of(
       context,
     ).push(PasswordGeneratorScreen.route(finishButton: FinishButtonStyle.done));
-    if (password != null) {
-      setState(() {
-        _generatedPassword(password);
-      });
+    if (password != null && mounted) {
+      _generatedPassword(password);
     }
   }
 
@@ -2073,6 +2088,7 @@ class _EntryFieldState extends State<EntryField>
   Widget _buildStringEntryFieldEditor() {
     return StringEntryFieldEditor(
       onSaved: (_) => _saveEdit(),
+      isProtected: _isProtected,
       fieldKey: widget.fieldKey,
       commonField: widget.commonField,
       controller: _controller,
@@ -2108,7 +2124,7 @@ class _EntryFieldState extends State<EntryField>
       PopupMenuItem(
         value: EntryAction.generateEmail,
         child: ListTile(
-          leading: const Icon(Icons.cloud),
+          leading: const Icon(AppIcons.cloud),
           title: Text(loc.fieldGenerateEmail),
           subtitle: const Text(Env.AuthPassCloud),
         ),
@@ -2219,7 +2235,7 @@ class _OtpEntryFieldState extends _EntryFieldState {
           PopupMenuItem(
             value: EntryAction.copyRawData,
             child: ListTile(
-              leading: const Icon(Icons.code),
+              leading: const Icon(AppIcons.code),
               title: Text(loc.otpCopySecretActionLabel),
             ),
           ),
@@ -2299,7 +2315,7 @@ class ObscuredEntryFieldEditor extends StatelessWidget {
           ),
         ),
         IconButton(
-          icon: const FaIcon(FontAwesomeIcons.eye),
+          icon: const Icon(AppIcons.visible),
           color: color,
           tooltip: loc.entryFieldActionRevealField,
           onPressed: onShowPressed,
@@ -2312,6 +2328,7 @@ class ObscuredEntryFieldEditor extends StatelessWidget {
 class StringEntryFieldEditor extends StatelessWidget {
   const StringEntryFieldEditor({
     super.key,
+    required this.isProtected,
     required this.onSaved,
     required this.controller,
     required this.formFieldKey,
@@ -2325,6 +2342,7 @@ class StringEntryFieldEditor extends StatelessWidget {
   final FocusNode focusNode;
   final CommonField? commonField;
   final KdbxKey fieldKey;
+  final bool isProtected;
   final TextEditingController? controller;
   final FormFieldSetter<String> onSaved;
   final FieldDelegate delegate;
@@ -2341,6 +2359,9 @@ class StringEntryFieldEditor extends StatelessWidget {
           key: formFieldKey,
           maxLines: null,
           focusNode: focusNode,
+          style: isProtected
+              ? AuthPassTheme.monoStyle
+              : const TextStyle(fontFeatures: AuthPassTheme.exactCharacters),
           decoration: InputDecoration(
             filled: true,
             prefixIcon: commonField?.icon == null
@@ -2364,7 +2385,7 @@ class StringEntryFieldEditor extends StatelessWidget {
                 controller!.text.isEmpty) {
               return IconButton(
                 tooltip: '${loc.menuItemGeneratePassword} (cmd+g)', // NON-NLS
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(AppIcons.generate),
                 onPressed: delegate.generatePassword,
                 color: color,
               );
@@ -2373,7 +2394,7 @@ class StringEntryFieldEditor extends StatelessWidget {
                 controller!.text.isNotEmpty) {
               return IconButton(
                 tooltip: '${loc.actionOpenUrl} (shift+cmd+U)', // NON-NLS
-                icon: const Icon(Icons.open_in_new),
+                icon: const Icon(AppIcons.open),
                 onPressed: delegate.openUrl,
                 color: color,
               );

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
@@ -257,7 +258,7 @@ class _SetupState extends State<Setup> {
                 Notice(
                   loc.chromeNeverWarning,
                   error: true,
-                  icon: Icons.warning_amber,
+                  icon: AppIcons.warning,
                 ),
               ] else ...[
                 Hint(loc.chromeBetweenChecks),
@@ -315,7 +316,7 @@ class _SetupState extends State<Setup> {
                   'https://authpass.app/docs/chrome-extension-manual/', // NON-NLS
                 ),
               ),
-              icon: const Icon(Icons.open_in_new),
+              icon: const Icon(AppIcons.open),
               label: Text(loc.chromeUpdateExtension),
             ),
           ],
@@ -354,7 +355,7 @@ class _SetupState extends State<Setup> {
     final demo = widget.demo;
     return [
       StateHeader(
-        Icons.extension_outlined,
+        AppIcons.extension,
         loc.chromeConnect,
         details: loc.chromeConnectInfo,
       ),
@@ -366,7 +367,7 @@ class _SetupState extends State<Setup> {
             details: loc.chromeAddExtensionInfo,
             action: OutlinedButton.icon(
               onPressed: () => unawaited(_openGuide()),
-              icon: const Icon(Icons.open_in_new),
+              icon: const Icon(AppIcons.open),
               label: Text(loc.chromeGetExtension),
             ),
           ),
@@ -418,13 +419,13 @@ class _SetupState extends State<Setup> {
     final theme = Theme.of(context);
     return [
       StateHeader(
-        Icons.check,
+        AppIcons.check,
         loc.chromePaired,
         details: loc.chromeUsing(demo.databases.length, profile.scope.length),
         action: OutlinedButton.icon(
           key: smokeKey('lock'), // NON-NLS
           onPressed: demo.lock,
-          icon: const Icon(Icons.lock_outline),
+          icon: const Icon(AppIcons.lock),
           label: Text(loc.chromeLock),
         ),
       ),
@@ -475,6 +476,7 @@ class _SetupState extends State<Setup> {
             style: theme.textTheme.displayMedium?.copyWith(
               color: theme.colorScheme.onPrimaryContainer,
               fontFamily: AuthPassTheme.monoFontFamily,
+              fontFeatures: AuthPassTheme.exactCharacters,
               fontWeight: FontWeight.bold,
               letterSpacing: 4,
             ),
@@ -530,17 +532,17 @@ class _SetupState extends State<Setup> {
   List<Widget> _pairing(AppLocalizations loc, Profile profile) => [
     if (profile.awaitingStorage) ...[
       StateHeader(
-        Icons.sync,
+        AppIcons.sync,
         loc.chromeWaitingForStorage,
         details: loc.chromeStorageHint,
       ),
     ] else if (profile.confirmed) ...[
-      StateHeader(Icons.lock_outline, loc.chromeConfirmPairing),
+      StateHeader(AppIcons.lock, loc.chromeConfirmPairing),
     ] else if (profile.comparing) ...[
       ..._compare(loc, profile),
     ] else ...[
       StateHeader(
-        Icons.extension_outlined,
+        AppIcons.extension,
         loc.chromeWaiting,
         details: loc.chromeCompareHint,
         key: smokeKey('waiting'), // NON-NLS
@@ -587,7 +589,7 @@ class _SetupState extends State<Setup> {
         ..._notices(loc),
         if (demo.storageError) ...[
           StateHeader(
-            Icons.error_outline,
+            AppIcons.error,
             loc.chromePairingUnavailable,
             details: Platform.isWindows
                 ? loc.chromeResetWindows
@@ -607,7 +609,7 @@ class _SetupState extends State<Setup> {
             ..._unregister(loc),
           ],
         ] else if (profile == null && demo.saving) ...[
-          StateHeader(Icons.extension_outlined, loc.chromeDisconnecting),
+          StateHeader(AppIcons.extension, loc.chromeDisconnecting),
         ] else if (profile == null) ...[
           ..._connect(loc),
         ] else if (profile.scope.isEmpty) ...[
@@ -749,7 +751,7 @@ class _Unlock extends StatelessWidget {
         spacing: 16,
         children: [
           StateHeader(
-            Icons.lock_outline,
+            AppIcons.lock,
             loc.chromeLocked,
             key: smokeKey('locked'), // NON-NLS
             details: !ready
@@ -766,7 +768,7 @@ class _Unlock extends StatelessWidget {
               ready
                   ? loc.chromeUnlockFor(demo.unlockSite!)
                   : loc.chromeOpenPairedFor(demo.unlockSite!),
-              icon: Icons.language,
+              icon: AppIcons.website,
               strong: demo.unlockSite,
               key: smokeKey('requested'), // NON-NLS
             ),

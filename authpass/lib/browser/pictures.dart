@@ -1,3 +1,4 @@
+import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -16,7 +17,7 @@ class FolderPicture extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.folder, size: 18, color: colors.outline),
+            Icon(AppIcons.folder, size: 18, color: colors.outline),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -58,7 +59,7 @@ class ComparePicture extends StatelessWidget {
           children: [
             const Expanded(child: _Line()),
             const SizedBox(width: 10),
-            Icon(Icons.extension_outlined, size: 18, color: colors.outline),
+            Icon(AppIcons.extension, size: 18, color: colors.outline),
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.all(3),
@@ -154,7 +155,7 @@ class _Target extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-        Icon(Icons.touch_app, size: 22, color: colors.primary),
+        Icon(AppIcons.tap, size: 22, color: colors.primary),
       ],
     );
   }

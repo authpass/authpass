@@ -9,6 +9,7 @@ import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
@@ -217,7 +218,7 @@ void main() {
       bloc.upgradeFailure = failure;
       await start(tester);
       await choose(tester, withoutCopy);
-      expect(find.text('Database not upgraded'), findsOneWidget);
+      expect(find.text('Vault not upgraded'), findsOneWidget);
       expect(find.textContaining(message), findsOneWidget);
       expect(success, findsNothing);
     });
@@ -228,7 +229,7 @@ void main() {
       app(ManageFile(fileSource: bloc.source, onFileSourceChanged: (_) {})),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.upgrade));
+    await tester.tap(find.byIcon(AppIcons.upgrade));
     await tester.pumpAndSettle();
     expect(question, findsOneWidget);
     expect(bloc.upgraded, isEmpty);

@@ -269,6 +269,7 @@ dependencies:
       ref: remove-web
   # AutoFill in Chrome on Windows. The Mac app uses CryptoKit.
   cryptography: ^2.7.0
+  material_symbols_icons: ^4.2960.0
 
 dev_dependencies:
   integration_test:
@@ -339,6 +340,8 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/images/
+    - assets/fonts/Inter-LICENSE.txt
+    - assets/fonts/jetbrains/LICENSE
   #  - images/a_dot_ham.jpeg
 
   fonts:

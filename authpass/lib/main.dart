@@ -24,6 +24,7 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/env/fdroid.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
@@ -161,6 +162,8 @@ Future<void> startApp(Env env) async {
   };
 
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicenses();
+  shrinkUnusedIconFonts();
   if (AuthPassPlatform.isAndroid) {
     await AndroidPopupSession.initialize();
   }

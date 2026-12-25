@@ -7,6 +7,7 @@ import 'package:authpass/browser/settings.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/compare_databases.dart';
@@ -164,7 +165,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
               children: <Widget>[
                 ListTile(
                   title: Text(databaseName),
-                  trailing: const Icon(Icons.edit),
+                  trailing: const Icon(AppIcons.edit),
                   onTap: () async {
                     final newName = await SimplePromptDialog(
                       title: loc.databaseRenameInputLabel,
@@ -240,7 +241,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                   ),
                   trailing: _file!.kdbxFile.header.version < KdbxVersion.V4
                       ? IconButton(
-                          icon: const Icon(Icons.upgrade),
+                          icon: const Icon(AppIcons.upgrade),
                           tooltip: loc.databaseKdbxUpgradeVersion(
                             KdbxVersion.V4,
                           ),
@@ -251,14 +252,14 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                 ListTile(
                   title: Text(loc.compareDatabasesAction),
                   subtitle: Text(loc.compareDatabasesActionSubtitle),
-                  trailing: const Icon(Icons.compare_arrows),
+                  trailing: const Icon(AppIcons.compare),
                   onTap: task == null ? _compare : null,
                 ),
                 OverflowBar(
                   // mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     TextButton.icon(
-                      icon: const Icon(Icons.refresh),
+                      icon: const Icon(AppIcons.refresh),
                       label: Text(loc.databaseReload),
                       onPressed: asyncTaskCallback((progress) async {
                         final appender = MemoryAppender()
@@ -297,7 +298,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.lock),
+                      icon: const Icon(AppIcons.lock),
                       label: Text(loc.changeMasterPasswordActionLabel),
                     ),
                     TextButton(
@@ -356,7 +357,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         system && !android && file.kdbxFile.header.version < KdbxVersion.V4;
     final canAutofill = chrome || !outdated;
     return SwitchListTile(
-      secondary: const Icon(Icons.password),
+      secondary: const Icon(AppIcons.autofill),
       title: Text(loc.databaseAutofill),
       // Said outright for kdbx3, rather than leaving a switch that is on and
       // quietly offers nothing.
