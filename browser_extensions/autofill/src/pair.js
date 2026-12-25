@@ -48,7 +48,7 @@ async function compare() {
   code.textContent = [...new Uint8Array(comparison, 0, 4)]
     .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase().replace(/....(?=.)/, '$& ');
   show('pairing', 'Pairing in progress', 'Check the code',
-    'Switch to AuthPass. If it shows the same code, choose your databases and confirm there. If not, choose Cancel there.');
+    'Switch to AuthPass. If it shows the same code, choose your vaults and confirm there. If not, choose Cancel there.');
   button.hidden = retry.hidden = true;
   const profile = { app, replies, signing: signing.privateKey };
   const proof = await signedRequest(profile, 'pair', DEMO_ORIGIN, crypto.randomUUID(), run);

@@ -1,6 +1,7 @@
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -121,7 +122,7 @@ class ChromePanel extends StatelessWidget {
         leading: IconButton(
           focusNode: visible.backFocus,
           tooltip: loc.chromeBack,
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(AppIcons.back),
           onPressed: () => visible.value = false,
         ),
         title: Text(

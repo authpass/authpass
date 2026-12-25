@@ -1,20 +1,21 @@
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/utils/authpassicons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 sealed class IconDataWrapperBase {
-  IconDataWrapperBase._();
-  factory IconDataWrapperBase.iconData(IconData iconData) =>
-      IconDataWrapper(iconData: iconData);
-  factory IconDataWrapperBase.faIconData(FaIconData faIconData) =>
-      FaIconDataWrapper(faIconData: faIconData);
+  const IconDataWrapperBase._();
+  const factory IconDataWrapperBase.iconData(IconData iconData) =
+      IconDataWrapper;
+  const factory IconDataWrapperBase.faIconData(FaIconData faIconData) =
+      FaIconDataWrapper;
 
   Widget widget({Color? color, double? size});
 }
 
 class IconDataWrapper extends IconDataWrapperBase {
-  IconDataWrapper({required this.iconData}) : super._();
+  const IconDataWrapper(this.iconData) : super._();
 
   final IconData iconData;
 
@@ -24,7 +25,7 @@ class IconDataWrapper extends IconDataWrapperBase {
 }
 
 class FaIconDataWrapper extends IconDataWrapperBase {
-  FaIconDataWrapper({required this.faIconData}) : super._();
+  const FaIconDataWrapper(this.faIconData) : super._();
 
   final FaIconData faIconData;
 
@@ -37,19 +38,19 @@ extension FileSourceIconUi on FileSourceIcon {
   IconDataWrapperBase get iconData {
     switch (this) {
       case FileSourceIcon.dropbox:
-        return .faIconData(FontAwesomeIcons.dropbox);
+        return const .faIconData(FontAwesomeIcons.dropbox);
       case FileSourceIcon.googleDrive:
-        return .faIconData(FontAwesomeIcons.googleDrive);
+        return const .faIconData(FontAwesomeIcons.googleDrive);
       case FileSourceIcon.webDav:
-        return .faIconData(FontAwesomeIcons.cloudArrowUp);
+        return const .iconData(AppIcons.cloud);
       case FileSourceIcon.oneDrive:
-        return .faIconData(FontAwesomeIcons.microsoft);
+        return const .faIconData(FontAwesomeIcons.microsoft);
       case FileSourceIcon.hdd:
-        return .faIconData(FontAwesomeIcons.hardDrive);
+        return const .iconData(AppIcons.localFile);
       case FileSourceIcon.externalLink:
-        return .faIconData(FontAwesomeIcons.upRightFromSquare);
+        return const .iconData(AppIcons.link);
       case FileSourceIcon.authPass:
-        return .iconData(AuthPassIcons.AuthPassLogo);
+        return const .iconData(AuthPassIcons.AuthPassLogo);
     }
     // throw StateError('Invalid icon: $this');
   }

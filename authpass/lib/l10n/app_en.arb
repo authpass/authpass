@@ -32,7 +32,7 @@
   "@chromeFailed": {
     "description": "Chrome autofill setup in AuthPass preferences for failed"
   },
-  "chromeReopen": "Reopen and save your paired databases in AuthPass before unlocking Chrome access.",
+  "chromeReopen": "Reopen and save your paired vaults in AuthPass before unlocking Chrome access.",
   "@chromeReopen": {
     "description": "Chrome autofill setup in AuthPass preferences for reopen"
   },
@@ -76,11 +76,11 @@
   "@chromePairStep": {
     "description": "Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”"
   },
-  "chromePairStepInfo": "Both show the same code. Compare it, then choose the databases Chrome may use.",
+  "chromePairStepInfo": "Both show the same code. Compare it, then choose the vaults Chrome may use.",
   "@chromePairStepInfo": {
     "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
   },
-  "chromeAfterStart": "Chrome asks the running AuthPass, so AuthPass and the database have to be open. You unlock Chrome access after each start.",
+  "chromeAfterStart": "Chrome asks the running AuthPass, so AuthPass and the vault have to be open. You unlock Chrome access after each start.",
   "@chromeAfterStart": {
     "description": "Note in the Chrome part of the AutoFill page. “After each start” means of AuthPass"
   },
@@ -96,11 +96,11 @@
   "@chromeTouchUnavailable": {
     "description": "Chrome autofill setup in AuthPass preferences for touch unavailable"
   },
-  "chromeOpenFirst": "Open a database in AuthPass first.",
+  "chromeOpenFirst": "Open a vault in AuthPass first.",
   "@chromeOpenFirst": {
     "description": "Chrome autofill setup in AuthPass preferences for open first"
   },
-  "chromeTurnOnFirst": "Turn AutoFill on for a database in the list first.",
+  "chromeTurnOnFirst": "Turn AutoFill on for a vault in the list first.",
   "@chromeTurnOnFirst": {
     "description": "Shown instead of chromeOpenFirst if databases are open, but AutoFill is turned off for all of them. The list is on the same page"
   },
@@ -120,7 +120,7 @@
   "@chromeField": {
     "description": "Chrome autofill setup in AuthPass preferences for field"
   },
-  "chromeDisconnectInfo": "After disconnecting, Chrome can’t use any database until you pair it again.",
+  "chromeDisconnectInfo": "After disconnecting, Chrome can’t use any vault until you pair it again.",
   "@chromeDisconnectInfo": {
     "description": "Next to the button “Disconnect Chrome”"
   },
@@ -140,11 +140,11 @@
   "@autofillPageChrome": {
     "description": "Explanation under the preference “AutoFill” on Windows"
   },
-  "autofillDatabases": "Databases",
+  "autofillDatabases": "Vaults",
   "@autofillDatabases": {
     "description": "Title of a list on the AutoFill page. Each open database has a switch that turns AutoFill on or off for it, and below its name the places where it is used"
   },
-  "autofillDatabasesInfo": "When you turn a database off here, AutoFill doesn’t offer its entries anywhere.",
+  "autofillDatabasesInfo": "When you turn a vault off here, AutoFill doesn’t offer its entries anywhere.",
   "@autofillDatabasesInfo": {
     "description": "Below the title “Databases” on the AutoFill page. Explains the switch next to each database"
   },
@@ -168,7 +168,7 @@
   "@autofillSystemOff": {
     "description": "Status of a database on the AutoFill page of a Mac: macOS does not use AuthPass for AutoFill. A button below the list turns it on"
   },
-  "autofillNeedsKdbx4": "Needs KDBX 4. Upgrade it in the settings of the database.",
+  "autofillNeedsKdbx4": "Needs KDBX 4. Upgrade it in the settings of the vault.",
   "@autofillNeedsKdbx4": {
     "description": "Status of a database on the AutoFill page of a Mac: it has the older format KDBX 3, which only works in Chrome"
   },
@@ -180,7 +180,7 @@
   "@autofillClosed": {
     "description": "Status of a database on the AutoFill page: Chrome can’t use it until it is opened in AuthPass"
   },
-  "autofillDatabaseOff": "AutoFill is turned off for this database",
+  "autofillDatabaseOff": "AutoFill is turned off for this vault",
   "@autofillDatabaseOff": {
     "description": "Status of a database on the AutoFill page. The switch next to its name turns it on"
   },
@@ -255,11 +255,11 @@
   "@chromeCompare": {
     "description": "Chrome autofill setup in AuthPass preferences for compare"
   },
-  "chromeSelectDatabases": "Choose the databases this profile may use.",
+  "chromeSelectDatabases": "Choose the vaults this profile may use.",
   "@chromeSelectDatabases": {
     "description": "Chrome autofill setup in AuthPass preferences for select databases"
   },
-  "chromeSelectOne": "Choose at least one database.",
+  "chromeSelectOne": "Choose at least one vault.",
   "@chromeSelectOne": {
     "description": "Shown while the button to confirm the pairing is disabled because no database is selected"
   },
@@ -319,7 +319,7 @@
   "@chromeLocked": {
     "description": "Chrome autofill setup in AuthPass preferences for locked"
   },
-  "chromeOpening": "Opening databases…",
+  "chromeOpening": "Opening vaults…",
   "@chromeOpening": {
     "description": "Chrome autofill setup in AuthPass preferences for opening"
   },
@@ -375,7 +375,7 @@
   "@chromeSaveTo": {
     "description": "Chrome account chooser: label of the list of databases to save the new login in"
   },
-  "chromeSaveFailed": "AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.",
+  "chromeSaveFailed": "AuthPass couldn’t save the last change. Check the vault for sync problems or unsaved edits.",
   "@chromeSaveFailed": {
     "description": "Chrome account chooser: shown after saving a new login or a remembered website failed"
   },
@@ -432,19 +432,19 @@
   "@chromeNever": {
     "description": "Device verification for a Chrome fill for never"
   },
-  "chromeNeverWarning": "Any program running as you could then read passwords from the databases this browser may fill from.",
+  "chromeNeverWarning": "Any program running as you could then read passwords from the vaults this browser may fill from.",
   "@chromeNeverWarning": {
     "description": "Device verification for a Chrome fill for never warning"
   },
-  "chromeUnlockReason": "unlock access to the paired databases for Chrome",
+  "chromeUnlockReason": "unlock access to the paired vaults for Chrome",
   "@chromeUnlockReason": {
     "description": "Device verification for a Chrome fill for unlock reason"
   },
-  "chromeDatabase": "Database",
+  "chromeDatabase": "Vault",
   "@chromeDatabase": {
     "description": "Device verification for a Chrome fill for database"
   },
-  "chromeUsing": "{total, plural, =1{Chrome can use its database.} other{Chrome can use {ready} of {total} databases.}}",
+  "chromeUsing": "{total, plural, =1{Chrome can use its vault.} other{Chrome can use {ready} of {total} vaults.}}",
   "@chromeUsing": {
     "description": "Below the title “Chrome paired”. The list of databases on the same page shows why Chrome can’t use the other databases",
     "placeholders": {
@@ -456,7 +456,7 @@
       }
     }
   },
-  "chromeUnlockSome": "{ready} of {total} databases can be unlocked.",
+  "chromeUnlockSome": "{ready} of {total} vaults can be unlocked.",
   "@chromeUnlockSome": {
     "description": "Below the title “Chrome access locked” if Chrome can’t use all of its databases now. The list of databases on the same page shows why. There are always at least two",
     "placeholders": {
@@ -477,7 +477,7 @@
       }
     }
   },
-  "chromeOpenPaired": "{total, plural, =1{Chrome can’t use its database right now. The list of databases shows why.} other{Chrome can’t use any of its databases right now. The list of databases shows why.}}",
+  "chromeOpenPaired": "{total, plural, =1{Chrome can’t use its vault right now. The list of vaults shows why.} other{Chrome can’t use any of its vaults right now. The list of vaults shows why.}}",
   "@chromeOpenPaired": {
     "description": "Shown instead of the unlock button. The list of databases on the same page shows for each one for example “Not open in AuthPass” or “Save your changes in AuthPass first”",
     "placeholders": {
@@ -495,7 +495,7 @@
       }
     }
   },
-  "chromeOpenDatabase": "Open database",
+  "chromeOpenDatabase": "Open vault",
   "@chromeOpenDatabase": {
     "description": "Button that leads to the databases in AuthPass"
   },
@@ -612,7 +612,7 @@
       }
     }
   },
-  "chromeClosed": "Closed database · {id}",
+  "chromeClosed": "Closed vault · {id}",
   "@chromeClosed": {
     "description": "Paired database label with a short local identifier for closed",
     "placeholders": {
@@ -745,23 +745,23 @@
   "@selectItem": {
     "description": "semantic label for checkboxes to select item."
   },
-  "selectKeepassFile": "AuthPass - Select KeePass File",
+  "selectKeepassFile": "AuthPass - Open Vault",
   "@selectKeepassFile": {
     "context": "appbar title - select file screen"
   },
-  "selectKeepassFileLabel": "Please select a KeePass (.kdbx) file.",
+  "selectKeepassFileLabel": "Open a vault (.kdbx file).",
   "@selectKeepassFileLabel": {
     "context": "select file screen, used as label."
   },
-  "createNewFile": "Create New File",
+  "createNewFile": "Create New Vault",
   "@createNewFile": {
     "description": "button on select file screen to create a new password database."
   },
-  "openLocalFile": "Open\nLocal File",
+  "openLocalFile": "Open\nLocal Vault",
   "@openLocalFile": {
     "context": "select file screen, big button open local file."
   },
-  "openFile": "Open File",
+  "openFile": "Open Vault",
   "@openFile": {
     "description": "Displayed as placeholder in password list when no file is open."
   },
@@ -769,7 +769,7 @@
   "@loadFromDropdownMenu": {
     "description": "label for dropdown menu which shows more cloud storage options."
   },
-  "quickUnlockingFiles": "Quick unlocking files …",
+  "quickUnlockingFiles": "Quick unlocking vaults …",
   "@quickUnlockingFiles": {
     "description": "Status shown while we are loading files and trying to unlock them."
   },
@@ -805,17 +805,17 @@
       }
     }
   },
-  "loadFromRemoteUrl": "Open kdbx from URL",
+  "loadFromRemoteUrl": "Open vault from URL",
   "@loadFromRemoteUrl": {
     "description": "Overflow menu option to load KeePass file from URL."
   },
-  "createNewKeepass": "New to KeePass?\nCreate New Password Database",
+  "createNewKeepass": "New to AuthPass?\nCreate a vault",
   "@createNewKeepass": {
     "description": "deprecated"
   },
-  "labelLastOpenFiles": "Last opened files:",
+  "labelLastOpenFiles": "Last opened vaults:",
   "@labelLastOpenFiles": {},
-  "noFilesHaveBeenOpenYet": "No files have been opened yet.",
+  "noFilesHaveBeenOpenYet": "No vaults have been opened yet.",
   "@noFilesHaveBeenOpenYet": {},
   "preferenceSelectLanguage": "Select Language",
   "@preferenceSelectLanguage": {},
@@ -835,7 +835,7 @@
   "@preferenceSystemDefault": {},
   "preferenceDefault": "Default",
   "@preferenceDefault": {},
-  "lockAllFiles": "Lock all open files",
+  "lockAllFiles": "Lock all open vaults",
   "@lockAllFiles": {},
   "idleLockTitle": "Lock AuthPass after inactivity",
   "@idleLockTitle": {"description": "Android preference for the idle time before locking open vaults."},
@@ -858,9 +858,9 @@
     "description": "Android auto-lock and autofill reuse time in minutes.",
     "placeholders": {"count": {"type": "int"}}
   },
-  "macAutofillOff": "Off. Needs Touch ID, and databases in the format KDBX 4.",
+  "macAutofillOff": "Off. Needs Touch ID, and vaults in the format KDBX 4.",
   "@macAutofillOff": {"description": "AutoFill page on a Mac, below autofillPlaceSafari, while macOS does not use AuthPass for AutoFill."},
-  "macAutofillOn": "On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open database until you close the database. Needs KDBX 4.",
+  "macAutofillOn": "On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open vault until you close the vault. Needs KDBX 4.",
   "@macAutofillOn": {"description": "AutoFill page on a Mac, below autofillPlaceSafari, while macOS uses AuthPass for AutoFill. The copies also stay when AuthPass is locked."},
   "macAutofillTurnOn": "Turn on",
   "@macAutofillTurnOn": {"description": "Button next to macAutofillOff. macOS then asks whether AuthPass may fill passwords."},
@@ -868,7 +868,7 @@
   "@macAutofillSystemSettings": {"description": "Button next to macAutofillOn. Opens the macOS app of that name, where AutoFill can be turned off. Use its name in your language."},
   "macAutofillReuseTitle": "Ask for Touch ID again after",
   "@macAutofillReuseTitle": {"description": "macOS preference. Its values are 'Ask every time' (reuseDisabled), 30 seconds, 1 minute and 5 minutes."},
-  "macAutofillReuseHelp": "The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.",
+  "macAutofillReuseHelp": "The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a vault or lock your Mac.",
   "@macAutofillReuseHelp": {"description": "Explains macAutofillReuseTitle, below its choices."},
   "macAutofillSafariHelp": "Safari may still ask for Touch ID itself. To change that, open System Settings › Touch ID & Password and look for “Use Touch ID for autofilling passwords”.",
   "@macAutofillSafariHelp": {"description": "Shown with macAutofillReuseHelp. Use the names macOS has for these settings in your language."},
@@ -928,23 +928,23 @@
   "@macAutofillWindowTouchIdSignInReason": {"description": "macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to sign in with a passkey.” Look at how other apps end that sentence in your language. Do not add a period."},
   "macAutofillWindowLockedTitle": "AuthPass is locked",
   "@macAutofillWindowLockedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowLocked."},
-  "macAutofillWindowLocked": "Use Touch ID to fill from your databases.",
+  "macAutofillWindowLocked": "Use Touch ID to fill from your vaults.",
   "@macAutofillWindowLocked": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowLockedTitle."},
   "macAutofillWindowNotPreparedTitle": "Almost ready",
   "@macAutofillWindowNotPreparedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNotPrepared."},
-  "macAutofillWindowNotPrepared": "You turned on AutoFill, but AuthPass has not prepared your databases for it yet. Open AuthPass, unlock your database if it is locked, then try again here.",
+  "macAutofillWindowNotPrepared": "You turned on AutoFill, but AuthPass has not prepared your vaults for it yet. Open AuthPass, unlock your vault if it is locked, then try again here.",
   "@macAutofillWindowNotPrepared": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNotPreparedTitle. Shown if AuthPass was not used since the user turned it on in System Settings."},
   "macAutofillWindowNoDatabasesTitle": "Open AuthPass to use AutoFill",
   "@macAutofillWindowNoDatabasesTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNoDatabases."},
-  "macAutofillWindowNoDatabases": "Unlock your database in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the database in AuthPass. AutoFill has to be on, and a database older than KDBX 4 has to be upgraded.",
+  "macAutofillWindowNoDatabases": "Unlock your vault in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the vault in AuthPass. AutoFill has to be on, and a vault older than KDBX 4 has to be upgraded.",
   "@macAutofillWindowNoDatabases": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNoDatabasesTitle. KDBX is the name of the file format."},
-  "macAutofillWindowOutdatedKeysTitle": "Open your database in AuthPass",
+  "macAutofillWindowOutdatedKeysTitle": "Open your vault in AuthPass",
   "@macAutofillWindowOutdatedKeysTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowOutdatedKeys."},
   "macAutofillWindowOutdatedKeys": "It has to be opened there once before AutoFill can use it again.",
   "@macAutofillWindowOutdatedKeys": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowOutdatedKeysTitle."},
-  "macAutofillWindowChangedTitle": "Your databases have changed",
+  "macAutofillWindowChangedTitle": "Your vaults have changed",
   "@macAutofillWindowChangedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowChanged."},
-  "macAutofillWindowChanged": "AuthPass was locked, or a database was saved or closed. Unlock to continue.",
+  "macAutofillWindowChanged": "AuthPass was locked, or a vault was saved or closed. Unlock to continue.",
   "@macAutofillWindowChanged": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowChangedTitle."},
   "macAutofillWindowTouchIdMissingTitle": "AutoFill needs Touch ID",
   "@macAutofillWindowTouchIdMissingTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdMissing."},
@@ -952,7 +952,7 @@
   "@macAutofillWindowTouchIdMissing": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdMissingTitle."},
   "macAutofillWindowTouchIdNotSetUpTitle": "Touch ID is not set up",
   "@macAutofillWindowTouchIdNotSetUpTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdNotSetUp."},
-  "macAutofillWindowTouchIdNotSetUp": "Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again.",
+  "macAutofillWindowTouchIdNotSetUp": "Add a fingerprint in System Settings › Touch ID & Password, then open your vault in AuthPass again.",
   "@macAutofillWindowTouchIdNotSetUp": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdNotSetUpTitle. Use the names macOS has for these settings in your language."},
   "macAutofillWindowTouchIdLockedTitle": "Touch ID is locked",
   "@macAutofillWindowTouchIdLockedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdLocked."},
@@ -999,13 +999,13 @@
   "@macAutofillWindowSavingPasskey": {"description": "macOS AutoFill window, shown over Safari and other apps. Shown while AuthPass saves the database with the new passkey."},
   "macAutofillWindowTouchIdCreateReason": "create a passkey",
   "@macAutofillWindowTouchIdCreateReason": {"description": "macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to create a passkey.” Look at how other apps end that sentence in your language. Do not add a period."},
-  "macAutofillWindowUnlockForPasskeyTitle": "Unlock your database in AuthPass",
+  "macAutofillWindowUnlockForPasskeyTitle": "Unlock your vault in AuthPass",
   "@macAutofillWindowUnlockForPasskeyTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowUnlockForPasskey."},
   "macAutofillWindowUnlockForPasskey": "AuthPass saves the new passkey there. This window continues by itself.",
   "@macAutofillWindowUnlockForPasskey": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowUnlockForPasskeyTitle. The window stays open while the user unlocks the database in the AuthPass app."},
-  "macAutofillWindowCannotStorePasskeyTitle": "No open database can store the passkey",
+  "macAutofillWindowCannotStorePasskeyTitle": "No open vault can store the passkey",
   "@macAutofillWindowCannotStorePasskeyTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowCannotStorePasskey."},
-  "macAutofillWindowCannotStorePasskey": "A database can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.",
+  "macAutofillWindowCannotStorePasskey": "A vault can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.",
   "@macAutofillWindowCannotStorePasskey": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowCannotStorePasskeyTitle. KDBX is the name of the file format."},
   "macAutofillWindowPasskeyNotAcceptedTitle": "This website needs another kind of passkey",
   "@macAutofillWindowPasskeyNotAcceptedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyNotAccepted."},
@@ -1013,11 +1013,11 @@
   "@macAutofillWindowPasskeyNotAccepted": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyNotAcceptedTitle."},
   "macAutofillWindowPasskeyExistsTitle": "You already have this passkey",
   "@macAutofillWindowPasskeyExistsTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyExists."},
-  "macAutofillWindowPasskeyExists": "Your database has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.",
+  "macAutofillWindowPasskeyExists": "Your vault has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.",
   "@macAutofillWindowPasskeyExists": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyExistsTitle."},
   "macAutofillWindowPasskeyNotSavedTitle": "The passkey was not saved",
   "@macAutofillWindowPasskeyNotSavedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyNotSaved."},
-  "macAutofillWindowPasskeyNotSaved": "AuthPass could not save your database. Check there that it is open and can be saved, then try again.",
+  "macAutofillWindowPasskeyNotSaved": "AuthPass could not save your vault. Check there that it is open and can be saved, then try again.",
   "@macAutofillWindowPasskeyNotSaved": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyNotSavedTitle."},
   "macAutofillWindowPasskeyFailedTitle": "Something went wrong with the passkey",
   "@macAutofillWindowPasskeyFailedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message when creating a passkey or signing in with one failed. Explained by macAutofillWindowPasskeyFailed."},
@@ -1055,9 +1055,9 @@
   "@androidAutofillPreviews": {"description": "Opt in to account previews in Android’s autofill dropdown."},
   "androidAutofillPreviewsHelp": "Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.",
   "@androidAutofillPreviewsHelp": {"description": "Explains what Android can display while an unlocked vault is available."},
-  "androidAutofillVault": "Include this database in Android autofill suggestions and Search AuthPass.",
+  "androidAutofillVault": "Include this vault in Android autofill suggestions and Search AuthPass.",
   "@androidAutofillVault": {"description": "Per-database Android autofill switch. Applies to suggestions and manual search."},
-  "autofillExcludedVault": "Autofill is off for this database. Open it in AuthPass to change that setting.",
+  "autofillExcludedVault": "Autofill is off for this vault. Open it in AuthPass to change that setting.",
   "@autofillExcludedVault": {"description": "An Android autofill picker tried to open a database the user excluded."},
   "androidAutofillSetup": "Set up autofill",
   "@androidAutofillSetup": {"description": "Opens Android autofill preferences from the password list banner."},
@@ -1157,7 +1157,7 @@
   "@menuItemGeneratePassword": {},
   "menuItemPreferences": "Preferences",
   "@menuItemPreferences": {},
-  "menuItemOpenAnotherFile": "Open another File",
+  "menuItemOpenAnotherFile": "Open another vault",
   "@menuItemOpenAnotherFile": {},
   "menuItemCheckForUpdates": "Check for updates",
   "@menuItemCheckForUpdates": {},
@@ -1240,7 +1240,7 @@
       }
     }
   },
-  "savedFiles": "{numFiles, plural, =1 {One file saved: {files}} other {{numFiles} files saved: {files}}}",
+  "savedFiles": "{numFiles, plural, =1 {One vault saved: {files}} other {{numFiles} vaults saved: {files}}}",
   "@savedFiles": {
     "description": "Message displayed when files were saved. (One or more).",
     "context": "Password list",
@@ -1259,7 +1259,7 @@
   "@manageGroups": {
     "description": ""
   },
-  "lockFiles": "Lock Files",
+  "lockFiles": "Lock Vaults",
   "@lockFiles": {
     "description": "Close all files and return to start screen."
   },
@@ -1363,7 +1363,7 @@
   "@passkeys": {
     "description": "Title for signing in with passkeys stored in AuthPass, in Android settings and on the unlock screen."
   },
-  "passkeyNotFound": "No passkey for {site} in the open databases.",
+  "passkeyNotFound": "No passkey for {site} in the open vaults.",
   "@passkeyNotFound": {
     "description": "Shown after unlocking a database for an Android passkey sign-in if it has no matching passkey. A button to open another file follows.",
     "placeholders": {
@@ -1389,11 +1389,11 @@
   "@passkeyChooseDatabase": {
     "description": "Title of an Android dialog that lists the open databases when a website or app wants to create a passkey. The user taps the database that should store it."
   },
-  "passkeyNoDatabase": "None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.",
+  "passkeyNoDatabase": "None of the open vaults can store a new passkey. A vault can’t if it is read-only, is excluded from autofill or has unsaved changes.",
   "@passkeyNoDatabase": {
     "description": "Android message when a website or app wants to create a passkey, but no open database can store it."
   },
-  "passkeyExists": "Your database already has a passkey for this account.",
+  "passkeyExists": "Your vault already has a passkey for this account.",
   "@passkeyExists": {
     "description": "Android message when a website or app wants to create a passkey for an account that already has one in the open databases."
   },
@@ -1405,15 +1405,15 @@
   "@passkeySlow": {
     "description": "Android message while saving a new passkey takes unusually long, for example with a slow connection."
   },
-  "passkeyBusy": "Open AuthPass and unlock your database there, then try again.",
+  "passkeyBusy": "Open AuthPass and unlock your vault there, then try again.",
   "@passkeyBusy": {
     "description": "Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked."
   },
-  "androidPasskeysOn": "Android can sign in with passkeys from your databases and save new ones.",
+  "androidPasskeysOn": "Android can sign in with passkeys from your vaults and save new ones.",
   "@androidPasskeysOn": {
     "description": "Status in Android autofill settings when AuthPass is turned on as a passkey provider."
   },
-  "androidPasskeysOff": "Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your databases.",
+  "androidPasskeysOff": "Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.",
   "@androidPasskeysOff": {
     "description": "Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting."
   },
@@ -1475,7 +1475,7 @@
       "fieldName": {}
     }
   },
-  "emptyPasswordVaultPlaceholder": "You do not have any password in your database yet.",
+  "emptyPasswordVaultPlaceholder": "You do not have any passwords yet.",
   "@emptyPasswordVaultPlaceholder": {
     "description": "Placeholder text shown when a user opens an empty password file."
   },
@@ -1487,16 +1487,16 @@
   "@loading": {
     "description": "generic loading indicator displayed during network request (e.g. when loading file list from cloud storage)"
   },
-  "loadingFile": "Loading file …",
+  "loadingFile": "Opening vault …",
   "@loadingFile": {
     "description": "credential screen while unlocking file."
   },
-  "internalFile": "Internal file",
+  "internalFile": "Vault in AuthPass",
   "@internalFile": {
     "description": "Choose a file previously created in AuthPass app sandbox",
     "context": "open file picker: internal file vs. file picker"
   },
-  "internalFileSubtitle": "Database previously created with AuthPass",
+  "internalFileSubtitle": "Created with AuthPass and stored inside the app",
   "@internalFileSubtitle": {
     "description": "Choose a file previously created in AuthPass app sandbox",
     "context": "open file picker: internal file vs. file picker"
@@ -1554,23 +1554,23 @@
   "@addNewPassword": {
     "description": "Tooltip for adding new password button (floating action button)"
   },
-  "errorOpenFileInvalidFileStructureTitle": "Tried to open invalid file type",
+  "errorOpenFileInvalidFileStructureTitle": "Not a vault",
   "@errorOpenFileInvalidFileStructureTitle": {
     "description": "Title of error dialog when trying to open an invalid/unsupported file type"
   },
-  "errorOpenFileInvalidFileStructureBody": "The file ({fileName}) does not appear to be a valid KDBX file. Please either choose a valid KDBX file or create a new password database.",
+  "errorOpenFileInvalidFileStructureBody": "The file ({fileName}) does not appear to be a valid KDBX file. Please either choose a valid KDBX file or create a new vault.",
   "@errorOpenFileInvalidFileStructureBody": {
     "description": "Body of error dialog when trying to open an invalid/unsupported file type",
     "placeholders": {
       "fileName": {}
     }
   },
-  "errorOpenFileAlreadyOpenTitle": "File already open",
+  "errorOpenFileAlreadyOpenTitle": "Vault already open",
   "@errorOpenFileAlreadyOpenTitle": {
     "description": "Trying to open a database from a second file source which is already open.",
     "context": "credential screen"
   },
-  "errorOpenFileAlreadyOpenBody": "The selected database {databaseName} is already open from {openFileSource} (Tried to open from {newFileSource})",
+  "errorOpenFileAlreadyOpenBody": "The selected vault {databaseName} is already open from {openFileSource} (Tried to open from {newFileSource})",
   "@errorOpenFileAlreadyOpenBody": {
     "description": "Trying to open a database from a second file source which is already open.",
     "context": "credential screen",
@@ -1604,7 +1604,7 @@
   "@cancel": {
     "description": "button label for cancelling an action."
   },
-  "errorLoadFileFromSourceTitle": "Error while opening file.",
+  "errorLoadFileFromSourceTitle": "Error while opening vault.",
   "@errorLoadFileFromSourceTitle": {
     "description": "error title when user selects a file which can't be downloaded."
   },
@@ -1616,12 +1616,12 @@
       "error": {}
     }
   },
-  "errorUnlockFileTitle": "Unable to open File",
+  "errorUnlockFileTitle": "Unable to open vault",
   "@errorUnlockFileTitle": {
     "description": "generic error when opening a file (dialog title)",
     "context": "credential screen"
   },
-  "errorUnlockFileBody": "Unknown error while trying to open file. {error}",
+  "errorUnlockFileBody": "Unknown error while trying to open the vault. {error}",
   "@errorUnlockFileBody": {
     "description": "generic error when opening a file (description)",
     "context": "credential screen",
@@ -1758,11 +1758,11 @@
   "@unfinishedSaveHistory": {
     "description": "Follows the changes which are restored, if entries were changed"
   },
-  "compareDatabasesAction": "Compare with another database",
+  "compareDatabasesAction": "Compare with another vault",
   "@compareDatabasesAction": {
     "description": "Opens a choice of databases to compare the current one with"
   },
-  "compareDatabasesActionSubtitle": "See what is different. Neither database is changed.",
+  "compareDatabasesActionSubtitle": "See what is different. Neither vault is changed.",
   "@compareDatabasesActionSubtitle": {
     "description": "Explains “Compare with another database”"
   },
@@ -1789,7 +1789,7 @@
   "@compareDatabasesChooseFileSubtitle": {
     "description": "Explains “Choose a file…”. The file is not added to the recently used ones"
   },
-  "compareDatabasesOpening": "Opening the database…",
+  "compareDatabasesOpening": "Opening the vault…",
   "@compareDatabasesOpening": {
     "description": "Shown while a database is decrypted to compare it"
   },
@@ -1819,7 +1819,7 @@
   "@compareDatabasesCompare": {
     "description": "Button which opens the file with the password and compares it"
   },
-  "compareDatabasesTitle": "Compare databases",
+  "compareDatabasesTitle": "Compare vaults",
   "@compareDatabasesTitle": {
     "description": "Title of the screen which lists what is different in two databases"
   },
@@ -1854,7 +1854,7 @@
       }
     }
   },
-  "compareDatabasesNothingInCommonTitle": "These databases have nothing in common",
+  "compareDatabasesNothingInCommonTitle": "These vaults have nothing in common",
   "@compareDatabasesNothingInCommonTitle": {
     "description": "Shown instead of a list of differences"
   },
@@ -1877,15 +1877,15 @@
   "@compareDatabasesNoDifferencesTitle": {
     "description": "Result of a comparison of two databases"
   },
-  "compareDatabasesNoDifferencesBody": "Both databases have the same content.",
+  "compareDatabasesNoDifferencesBody": "Both vaults have the same content.",
   "@compareDatabasesNoDifferencesBody": {
     "description": "Result of a comparison of two databases"
   },
-  "compareDatabasesErrorTitle": "Unable to compare the databases",
+  "compareDatabasesErrorTitle": "Unable to compare the vaults",
   "@compareDatabasesErrorTitle": {
     "description": "Title of the error dialog if a database cannot be compared"
   },
-  "compareDatabasesErrorBody": "The chosen file may be damaged, or it may not be a KDBX database. No database was changed.",
+  "compareDatabasesErrorBody": "The chosen file may be damaged, or it may not be a KDBX file. No vault was changed.",
   "@compareDatabasesErrorBody": {
     "description": "Body of the error dialog if a database cannot be compared"
   },
@@ -1985,7 +1985,7 @@
       }
     }
   },
-  "comparisonDatabase": "Database settings",
+  "comparisonDatabase": "Vault settings",
   "@comparisonDatabase": {
     "description": "Name for the settings of the database in a list of changes"
   },
@@ -2116,7 +2116,7 @@
       "dateTime": {}
     }
   },
-  "masterPasswordDescription": "The master password is used to securely encrypt your password database. Make sure to remember it, it can not be restored.",
+  "masterPasswordDescription": "The master password is used to securely encrypt your vault. Make sure to remember it, it can not be restored.",
   "@masterPasswordDescription": {
     "description": ""
   },
@@ -2196,7 +2196,7 @@
   "@webDavAuthPassword": {
     "description": ""
   },
-  "mergeSuccessDialogTitle": "Successfully merged password database",
+  "mergeSuccessDialogTitle": "Successfully merged vault",
   "@mergeSuccessDialogTitle": {
     "description": ""
   },
@@ -2286,11 +2286,11 @@
   "@clearQuickUnlockSubtitle": {
     "description": ""
   },
-  "unlock": "Unlock Files",
+  "unlock": "Unlock Vaults",
   "@unlock": {
     "description": ""
   },
-  "closePasswordFiles": "close password files",
+  "closePasswordFiles": "close vaults",
   "@closePasswordFiles": {
     "description": "delete quick unlock (passwords stored in biometric storage)"
   },
@@ -2332,15 +2332,15 @@
   "@enableAutofillDebugSubtitle": {
     "description": "only visible in debug build. Preference to enable Auto-Fill Debugging."
   },
-  "createPasswordDatabase": "Create Password Database",
+  "createPasswordDatabase": "Create Vault",
   "@createPasswordDatabase": {
     "description": ""
   },
-  "nameNewPasswordDatabase": "Name of your new Database",
+  "nameNewPasswordDatabase": "Name of your new vault",
   "@nameNewPasswordDatabase": {
     "description": "creating new kdbx file, prompt"
   },
-  "validatorNameMissing": "Please enter a name for your new database.",
+  "validatorNameMissing": "Please enter a name for your new vault.",
   "@validatorNameMissing": {
     "description": "Error message when no password database name is given."
   },
@@ -2356,7 +2356,7 @@
   "@masterPasswordMissingCreate": {
     "description": "Text displayed when master password is empty while creating new password database"
   },
-  "createDatabaseAction": "Create Database",
+  "createDatabaseAction": "Create Vault",
   "@createDatabaseAction": {
     "description": "Label for button to create new database"
   },
@@ -2364,7 +2364,7 @@
   "@databaseExistsError": {
     "description": "dialog title for error message when creating a new database with a name which already exists."
   },
-  "databaseExistsErrorDescription": "Error while trying to create database {filePath}. File already exists. Please choose another name.",
+  "databaseExistsErrorDescription": "Error while trying to create vault {filePath}. File already exists. Please choose another name.",
   "@databaseExistsErrorDescription": {
     "description": "dialog body for error message when creating a new database with a name which already exists.",
     "placeholders": {
@@ -2400,7 +2400,7 @@
       }
     }
   },
-  "entryInfoFile": "File:",
+  "entryInfoFile": "Vault:",
   "@entryInfoFile": {
     "description": ""
   },
@@ -2445,11 +2445,11 @@
   "@entryAddAttachment": {
     "description": ""
   },
-  "entryAttachmentSizeWarning": "Attached files will be embedded in password file. This can significantly increase time required to open/save passwords.",
+  "entryAttachmentSizeWarning": "Attached files will be embedded in your vault. This can significantly increase the time required to open and save it.",
   "@entryAttachmentSizeWarning": {
     "description": ""
   },
-  "iconPngSizeWarning": "Custom icons will be embedded in password file. This can significantly increase time required to open/save passwords.",
+  "iconPngSizeWarning": "Custom icons will be embedded in your vault. This can significantly increase the time required to open and save it.",
   "@iconPngSizeWarning": {
     "description": "Warning shown when user selects a large png file as custom icon."
   },
@@ -2720,7 +2720,7 @@
       }
     }
   },
-  "databaseDoesNotSupportSaving": "Sorry this database does not support saving. Please open a local database file. Or use \"Save As\".",
+  "databaseDoesNotSupportSaving": "Sorry, this vault does not support saving. Please open a vault from a local file. Or use \"Save As\".",
   "@databaseDoesNotSupportSaving": {
     "description": "keepass files loaded through a URL can't be saved."
   },
@@ -2837,7 +2837,7 @@
   "@entryPasskeyInfoTitle": {
     "description": "Title of a dialog that explains passkeys. It opens when the user taps the passkey in the entry details."
   },
-  "entryPasskeyInfoBody": "A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.",
+  "entryPasskeyInfoBody": "A passkey lets you sign in without a password. Your vault keeps its private key. The website only has the matching public key, which nobody can use to sign in.",
   "@entryPasskeyInfoBody": {
     "description": "First paragraph of the dialog that explains passkeys in the entry details."
   },
@@ -2962,7 +2962,7 @@
   "@clearColor": {
     "description": "Action to remove a selected color and reset to default."
   },
-  "databaseRenameInputLabel": "Enter database name",
+  "databaseRenameInputLabel": "Enter vault name",
   "@databaseRenameInputLabel": {
     "description": ""
   },
@@ -2996,7 +2996,7 @@
   "@databaseColor": {
     "description": ""
   },
-  "databaseColorChoose": "Select a color to distinguish between files.",
+  "databaseColorChoose": "Select a color to distinguish between vaults.",
   "@databaseColorChoose": {
     "description": ""
   },
@@ -3004,11 +3004,11 @@
   "@databaseAutofill": {
     "description": "Switch on the database screen, enabling this database for AutoFill on iPhone, iPad and Mac, and in Chrome."
   },
-  "databaseAutofillSubtitle": "Offer this database's entries when apps and websites ask for a password.",
+  "databaseAutofillSubtitle": "Offer this vault's entries when apps and websites ask for a password.",
   "@databaseAutofillSubtitle": {
     "description": "Explains what enabling AutoFill for a database does."
   },
-  "databaseAutofillCopyWarning": "An encrypted copy of this database is kept for AutoFill until you switch it off, or close the database.",
+  "databaseAutofillCopyWarning": "An encrypted copy of this vault is kept for AutoFill until you switch it off, or close the vault.",
   "@databaseAutofillCopyWarning": {
     "description": "Shown when AutoFill is on for a database, so it is clear a second copy of the file exists and what removes it."
   },
@@ -3016,11 +3016,11 @@
   "@databaseAutofillCopyNotRemoved": {
     "description": "Shown briefly after a database was closed or saved to another place. That worked, but the copy described in databaseAutofillCopyWarning is still there."
   },
-  "databaseAutofillNeedsKdbx4": "AutoFill needs KDBX 4. Upgrade this database below to use it.",
+  "databaseAutofillNeedsKdbx4": "AutoFill needs KDBX 4. Upgrade this vault below to use it.",
   "@databaseAutofillNeedsKdbx4": {
     "description": "Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension."
   },
-  "databaseAutofillChrome": "Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.",
+  "databaseAutofillChrome": "Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.",
   "@databaseAutofillChrome": {
     "description": "Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle"
   },
@@ -3028,7 +3028,7 @@
   "@databaseAutofillAlsoChrome": {
     "description": "Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle"
   },
-  "databaseAutofillOnlyChrome": "Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.",
+  "databaseAutofillOnlyChrome": "Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.",
   "@databaseAutofillOnlyChrome": {
     "description": "Explains the AutoFill switch of a kdbx3 database on a Mac, where Chrome can use it, but Safari and other apps can’t"
   },
@@ -3051,7 +3051,7 @@
   "@kdbx4UpgradeDialogTitle": {
     "description": "Title of the dialog shown before a database is converted from the file format KDBX 3 to KDBX 4."
   },
-  "kdbx4UpgradeDialogMessage": "AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.",
+  "kdbx4UpgradeDialogMessage": "AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this vault must support KDBX 4.",
   "@kdbx4UpgradeDialogMessage": {
     "description": "Explains what the upgrade of a database to KDBX 4 means for the user."
   },
@@ -3081,35 +3081,35 @@
       }
     }
   },
-  "kdbx4UpgradeFailedTitle": "Database not upgraded",
+  "kdbx4UpgradeFailedTitle": "Vault not upgraded",
   "@kdbx4UpgradeFailedTitle": {
     "description": "Title of the dialog shown if a database was not upgraded to KDBX 4. The message below it explains why."
   },
-  "kdbx4UpgradeReadOnly": "AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.",
+  "kdbx4UpgradeReadOnly": "AuthPass cannot save to this file. Save the vault in another place first, then upgrade it there.",
   "@kdbx4UpgradeReadOnly": {
     "description": "Reason why a database was not upgraded to KDBX 4: it was opened from a place AuthPass cannot write to."
   },
-  "kdbx4UpgradeUnsavedChanges": "This database has unsaved changes. Save them first, then upgrade.",
+  "kdbx4UpgradeUnsavedChanges": "This vault has unsaved changes. Save them first, then upgrade.",
   "@kdbx4UpgradeUnsavedChanges": {
     "description": "Reason why a database was not upgraded to KDBX 4: the user edited it and did not save yet."
   },
-  "kdbx4UpgradeDuplicateEntries": "This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.",
+  "kdbx4UpgradeDuplicateEntries": "This vault contains duplicate entries. Close it, open it again and repair it first, then upgrade.",
   "@kdbx4UpgradeDuplicateEntries": {
     "description": "Reason why a database was not upgraded to KDBX 4: see duplicateEntriesDialogMessage. AuthPass offers the repair when the database is opened."
   },
-  "kdbx4UpgradeUnavailable": "AuthPass could not load the current version of this database. Check your connection and try again.",
+  "kdbx4UpgradeUnavailable": "AuthPass could not load the current version of this vault. Check your connection and try again.",
   "@kdbx4UpgradeUnavailable": {
     "description": "Reason why a database was not upgraded to KDBX 4: the file could not be loaded from where it is stored, for example without an internet connection."
   },
-  "kdbx4UpgradeAlreadyUpgraded": "This database already uses KDBX 4. AuthPass has opened the current version.",
+  "kdbx4UpgradeAlreadyUpgraded": "This vault already uses KDBX 4. AuthPass has opened the current version.",
   "@kdbx4UpgradeAlreadyUpgraded": {
     "description": "Reason why a database was not upgraded to KDBX 4: it already was, probably on another device."
   },
-  "kdbx4UpgradeChanged": "The database was changed or saved in the meantime. Nothing was upgraded. Please try again.",
+  "kdbx4UpgradeChanged": "The vault was changed or saved in the meantime. Nothing was upgraded. Please try again.",
   "@kdbx4UpgradeChanged": {
     "description": "Reason why a database was not upgraded to KDBX 4: it changed here or on another device while the upgrade was running."
   },
-  "kdbx4UpgradeCheckFailed": "AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.",
+  "kdbx4UpgradeCheckFailed": "AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your vault is unchanged and you can keep using it.",
   "@kdbx4UpgradeCheckFailed": {
     "description": "Reason why a database was not upgraded to KDBX 4: the automatic check found a difference or could not read the upgraded file."
   },
@@ -3117,11 +3117,11 @@
   "@kdbx4UpgradeNotSaved": {
     "description": "Reason why a database was not upgraded to KDBX 4: writing the file failed, for example without an internet connection."
   },
-  "kdbx4UpgradeCopyFailed": "The copy could not be saved, so the database was not upgraded.",
+  "kdbx4UpgradeCopyFailed": "The copy could not be saved, so the vault was not upgraded.",
   "@kdbx4UpgradeCopyFailed": {
     "description": "Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but that failed."
   },
-  "kdbx4UpgradeCopySameFile": "This is the database itself. Choose another name or folder for the copy.",
+  "kdbx4UpgradeCopySameFile": "This is the vault itself. Choose another name or folder for the copy.",
   "@kdbx4UpgradeCopySameFile": {
     "description": "Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but chose the open file. The upgrade would overwrite that copy."
   },
@@ -3167,7 +3167,7 @@
   "@editGroupGroupNameLabel": {
     "description": ""
   },
-  "files": "Files",
+  "files": "Vaults",
   "@files": {
     "description": ""
   },
@@ -3206,7 +3206,7 @@
   "@shareFileActionLabel": {
     "description": ""
   },
-  "shareTokenListEmptyScreenPlaceholder": "File not shared yet.",
+  "shareTokenListEmptyScreenPlaceholder": "Vault not shared yet.",
   "@shareTokenListEmptyScreenPlaceholder": {
     "description": ""
   },
@@ -3222,7 +3222,7 @@
   "@shareTokenReadOnly": {
     "description": "Share code only allows reading."
   },
-  "shareCreateTokenDialogTitle": "Share file",
+  "shareCreateTokenDialogTitle": "Share vault",
   "@shareCreateTokenDialogTitle": {
     "description": ""
   },
@@ -3250,11 +3250,11 @@
   "@shareCreateTokenSuccess": {
     "description": "snackbar when share code was created successfully."
   },
-  "sharePresentDialogTitle": "Share file with secret share code",
+  "sharePresentDialogTitle": "Share vault with secret share code",
   "@sharePresentDialogTitle": {
     "description": ""
   },
-  "sharePresentDialogHelp": "Using the following share code users can access the password file. They will need the password and/or key file to open it.",
+  "sharePresentDialogHelp": "Using the following share code users can access the vault. They will need the password and/or key file to open it.",
   "@sharePresentDialogHelp": {
     "description": ""
   },
@@ -3303,11 +3303,11 @@
   "@shareCodeOpen": {
     "description": ""
   },
-  "shareCodeOpenScreenTitle": "Loading file with share code",
+  "shareCodeOpenScreenTitle": "Loading vault with share code",
   "@shareCodeOpenScreenTitle": {
     "description": ""
   },
-  "shareCodeLoadingProgress": "Loading file …",
+  "shareCodeLoadingProgress": "Loading vault …",
   "@shareCodeLoadingProgress": {
     "description": ""
   },
@@ -3315,11 +3315,11 @@
   "@shareCodeOpenFileButtonLabel": {
     "description": ""
   },
-  "shareCodeOpenInstallAppCaption": "Want to open this file with one of our native Apps instead?",
+  "shareCodeOpenInstallAppCaption": "Want to open this vault with one of our native Apps instead?",
   "@shareCodeOpenInstallAppCaption": {
     "description": ""
   },
-  "shareCodeOpenAnotherAppCaption": "Want to open this file on another device?",
+  "shareCodeOpenAnotherAppCaption": "Want to open this vault on another device?",
   "@shareCodeOpenAnotherAppCaption": {
     "description": ""
   },
@@ -3343,7 +3343,7 @@
   "@changeMasterPasswordSuccess": {
     "description": ""
   },
-  "changeMasterPasswordSuccessKeyFile": "Successfully saved master password. The database now opens with it and the key file {fileName}.",
+  "changeMasterPasswordSuccessKeyFile": "Successfully saved master password. The vault now opens with it and the key file {fileName}.",
   "@changeMasterPasswordSuccessKeyFile": {
     "description": "Shown after changing the master password, if the user had to choose the key file again.",
     "placeholders": {
@@ -3353,11 +3353,11 @@
       }
     }
   },
-  "changeMasterPasswordKeyFileTitle": "Does this database use a key file?",
+  "changeMasterPasswordKeyFileTitle": "Does this vault use a key file?",
   "@changeMasterPasswordKeyFileTitle": {
     "description": "Title of the question before changing the master password of a database opened with Quick Unlock."
   },
-  "changeMasterPasswordKeyFileBody": "The database was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the database will open with the new password alone.",
+  "changeMasterPasswordKeyFileBody": "The vault was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the vault will open with the new password alone.",
   "@changeMasterPasswordKeyFileBody": {
     "description": "Question before changing the master password. Quick Unlock opens a database with a fingerprint or face. The buttons are 'Cancel', 'No Key File' and 'Choose Key File'."
   },
@@ -3462,7 +3462,7 @@
   "@duplicateEntriesDialogTitle": {
     "description": "Title of the dialog which offers to repair a database containing entries which share an id."
   },
-  "duplicateEntriesDialogMessage": "{fileName} contains {numEntries, plural, =1 {an entry which exists more than once: two or more copies of it share the same internal id} other {{numEntries} entries which exist more than once: several copies share the same internal id}}.\n\nYour passwords are all there, but synchronising this database will not work correctly until it is repaired. Repairing keeps the most recently changed copy of each entry and moves the others into its history.",
+  "duplicateEntriesDialogMessage": "{fileName} contains {numEntries, plural, =1 {an entry which exists more than once: two or more copies of it share the same internal id} other {{numEntries} entries which exist more than once: several copies share the same internal id}}.\n\nYour passwords are all there, but synchronising this vault will not work correctly until it is repaired. Repairing keeps the most recently changed copy of each entry and moves the others into its history.",
   "@duplicateEntriesDialogMessage": {
     "description": "Explains the duplicate entries and what repairing them does. Deliberately does not say what caused them: any program which wrote this database could have, and we cannot tell which one did.",
     "placeholders": {
@@ -3484,7 +3484,7 @@
   "@duplicateEntriesRepairLaterAction": {
     "description": "Dismiss button of the duplicate entries dialog."
   },
-  "duplicateEntriesRepairedMessage": "{numEntries, plural, =1 {One entry was repaired} other {{numEntries} entries were repaired}} and the database was saved.",
+  "duplicateEntriesRepairedMessage": "{numEntries, plural, =1 {One entry was repaired} other {{numEntries} entries were repaired}} and the vault was saved.",
   "@duplicateEntriesRepairedMessage": {
     "description": "Shown after the duplicate entries were repaired and the database saved.",
     "placeholders": {
@@ -3494,11 +3494,11 @@
       }
     }
   },
-  "duplicateEntriesRepairFailedMessage": "The duplicate entries could not be repaired, and the database was not saved.",
+  "duplicateEntriesRepairFailedMessage": "The duplicate entries could not be repaired, and the vault was not saved.",
   "@duplicateEntriesRepairFailedMessage": {
     "description": "Shown when repairing the duplicate entries failed, and nothing was changed."
   },
-  "duplicateEntriesRepairNotSavedMessage": "The duplicate entries were merged, but the database could not be saved. The repair is still there and will be included the next time the database is saved.",
+  "duplicateEntriesRepairNotSavedMessage": "The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.",
   "@duplicateEntriesRepairNotSavedMessage": {
     "description": "Shown when the duplicate entries were repaired but saving the database afterwards failed. Deliberately different from duplicateEntriesRepairFailedMessage: the repair did happen, so telling the user it failed would send them looking for duplicates which are no longer there."
   }

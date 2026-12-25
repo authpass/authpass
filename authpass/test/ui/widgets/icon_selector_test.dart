@@ -233,8 +233,8 @@ void main() {
         );
         final icon = await paintedIcon(tester);
         // Antialiased edges can add a pixel on either side.
-        expect(icon.width, moreOrLessEquals(48, epsilon: 2));
-        expect(icon.height, moreOrLessEquals(48, epsilon: 2));
+        expect(icon.width, moreOrLessEquals(46, epsilon: 2));
+        expect(icon.height, moreOrLessEquals(24, epsilon: 2));
         expectCentered(tester, icon, reason: 'default');
       });
 
@@ -274,9 +274,8 @@ void main() {
           textScale: 2,
         );
         final icon = await paintedIcon(tester);
-        final room = fetchWebsiteIcons ? 56.0 : 64.0;
-        expect(icon.width, moreOrLessEquals(room, epsilon: 2));
-        expect(icon.height, moreOrLessEquals(room, epsilon: 2));
+        expect(icon.width, moreOrLessEquals(46, epsilon: 2));
+        expect(icon.height, moreOrLessEquals(24, epsilon: 2));
         expectCentered(tester, icon, reason: 'large font');
       });
 

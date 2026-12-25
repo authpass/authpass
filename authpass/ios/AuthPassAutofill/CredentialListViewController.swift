@@ -67,7 +67,7 @@ final class CredentialListViewController: UITableViewController {
         attempt.finish(.unavailable)
         // Either nothing is enabled for autofill, or every cached key went
         // stale. Both are fixed in the app, not here.
-        return show(message: "Open AuthPass and enable AutoFill for a database.")
+        return show(message: "Open AuthPass and enable AutoFill for a vault.")
       }
 
       let identifiers = serviceIdentifiers.map { $0.identifier }
@@ -101,11 +101,11 @@ final class CredentialListViewController: UITableViewController {
         + "on this device.")
     } catch AutofillVaultStore.StoreError.mirrorChanging {
       attempt.finish(.unavailable)
-      show(message: "AuthPass is updating your databases. Try again.")
+      show(message: "AuthPass is updating your vaults. Try again.")
     } catch {
       attempt.finish(.failed)
       logger.error("AutoFill lookup failed")
-      show(message: "AuthPass could not read your databases.")
+      show(message: "AuthPass could not read your vaults.")
     }
   }
 

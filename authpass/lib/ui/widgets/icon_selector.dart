@@ -1,7 +1,8 @@
 import 'dart:async';
 
+import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:authpass/ui/widgets/centered_icon.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -10,7 +11,6 @@ import 'package:authpass/utils/predefined_icons.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
@@ -116,7 +116,7 @@ class _IconSelectorState extends State<IconSelector> {
             onTap: () {
               _readFile();
             },
-            child: const FaIcon(FontAwesomeIcons.plus),
+            child: const Icon(AppIcons.add),
           ),
           ..._kdbxFile!.body.meta.customIcons.values.map(
             (value) => IconSelectorCustomIcon(
@@ -218,7 +218,7 @@ class IconSelectorIcon extends StatelessWidget {
     this.onTap,
   });
 
-  final FaIconData? iconData;
+  final IconDataWrapperBase? iconData;
   final bool? isSelected;
   final VoidCallback? onTap;
 
@@ -229,8 +229,7 @@ class IconSelectorIcon extends StatelessWidget {
       color: isSelected! ? theme.colorScheme.primaryContainer : null,
       child: InkWell(
         onTap: onTap,
-        child: FaIcon(
-          iconData,
+        child: iconData!.widget(
           color: isSelected!
               ? theme.colorScheme.onPrimaryContainer
               : theme.colorScheme.primary,
@@ -337,11 +336,11 @@ class IconSelectorFormField extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: value.map(
-                      predefined: (predefined) => CenteredIcon(
-                        icon: PredefinedIcons.iconFor(predefined.icon).data,
-                        size: iconSize,
-                        color: theme.colorScheme.primary,
-                      ),
+                      predefined: (predefined) =>
+                          PredefinedIcons.iconFor(predefined.icon).widget(
+                            size: iconSize,
+                            color: theme.colorScheme.primary,
+                          ),
                       custom: (custom) => Image.memory(
                         custom.custom.data,
                         width: iconSize,
