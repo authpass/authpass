@@ -7,7 +7,7 @@ native host. The extension has its own version and distribution. The
 [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#test-instructions-tab)
 covers a regular install. Use only synthetic logins during testing.
 
-Open **Preferences → Chrome autofill** or use **Ctrl+Shift+Y** on Windows
+Open **Preferences → AutoFill** or use **Ctrl+Shift+Y** on Windows
 or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
 or share databases. **Pair Chrome** first registers the helper for the
 current OS user if needed. Opening the settings only reads the registration.
@@ -109,7 +109,7 @@ anything, start AuthPass or enable remote debugging.
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
-   `sample-work`. Choose **Preferences → Chrome autofill → Pair Chrome**.
+   `sample-work`. Choose **Preferences → AutoFill → Pair Chrome**.
    Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. The kit remembers the folder until you
@@ -225,7 +225,7 @@ ID and leaves remote debugging off.
 
 1. In AuthPass, open `personal.kdbx` and `work.kdbx` from the adjacent
    `Resources` directory using `sample-personal` and `sample-work`.
-2. Select **Preferences → Chrome autofill → Pair Chrome**. This also registers
+2. Select **Preferences → AutoFill → Pair Chrome**. This also registers
    the helper for all Chrome profiles of the test user. Compare codes
    in the extension and the app. Select only **Personal** and confirm with
    Windows Hello. The preview blocks pairing if Hello is unavailable.
@@ -236,7 +236,7 @@ ID and leaves remote debugging off.
 4. Restart `authpass.exe` from the same directory while Chrome stays open.
    Request a login while locked, then reopen the original vault, from Recent
    or with the file picker. A copy in another folder must not count.
-   Return to **Chrome autofill** and require a fresh Hello check
+   Return to **AutoFill** and require a fresh Hello check
    to unlock the waiting request. **Lock Chrome access** leaves the app's own open
    files alone. **Disconnect Chrome** revokes the grant. Disconnect and
    choose **Remove registration** before removing the extension.
@@ -489,8 +489,13 @@ The [Runner](../../lib/browser/pairing.dart) selects entries only from the allow
 checks membership again before release. Database names, account lists and
 scope choices stay in AuthPass.
 
-The settings list every paired database and why Chrome can't use it: closed,
-unsaved changes or AutoFill turned off. The others work without it. An
+The [AutoFill page](../../lib/browser/page.dart) lists every open or paired
+database and why Chrome can't use it: closed, unsaved changes or AutoFill
+turned off. The others work without it. On a Mac the same list says whether
+Safari and other apps can use a database, see
+[the Mac extension](../../../docs/autofill/macos.md#phases-1-and-2-as-built).
+Only the list and its switch are shared. Turning on AutoFill for the Mac gives
+Chrome nothing, and the switch never adds a database to a pairing. An
 approval covers only the paired databases that were ready at that moment.
 When another one becomes ready, access locks and asks again. During a request
 this waits until the request ends.
@@ -511,7 +516,9 @@ Names and locations are stored with the grant, never full paths. Pairings
 from AuthPass 1.10.0 and older have none. They keep working and get them with
 the next unlock. AuthPass 1.10.0 can't read a pairing with names, so going
 back to it needs a reset. On Windows the whole record has to fit into 4096
-bytes. With many databases, names are shortened or left out.
+bytes. With many databases, names are shortened, then left out. With about 30 or
+more, locations are left out, too. A database chosen again then has to be added
+again.
 
 Each signed request includes the run, Runner public key, origin, step and
 a single-use nonce. The bridge can see this metadata. The encrypted reply
