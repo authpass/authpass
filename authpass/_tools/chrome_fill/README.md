@@ -153,8 +153,8 @@ anything, start AuthPass or enable remote debugging.
    seconds, AuthPass says that it waits for the next one. **Separate digits**
    should stay empty.
 6. Click **Lock Chrome access** or quit and reopen just the app. After
-   restarting, reopen at least one paired file and return to **Chrome
-   autofill**. The others say **Not open in AuthPass** there.
+   restarting, reopen at least one paired file and return to
+   **AutoFill**. The others say **Not open in AuthPass** there.
    Click **Check connection** in the extension. Expect **Ready to fill** and that AuthPass will ask to unlock first.
    To restart Chrome alone, quit the test browser and run the same
    `node` command again. Leave AuthPass running. No new pairing is needed.
