@@ -57,7 +57,11 @@ class SaveFileAsDialogButton extends StatelessWidget {
           title: loc.saveAs,
           file: file,
           onSave: (fileFuture) {
-            Navigator.of(context).pop();
+            // The user can close the sheet before the file picker opens.
+            if (context.mounted &&
+                (ModalRoute.of(context)?.isCurrent ?? false)) {
+              Navigator.of(context).pop();
+            }
             onSave?.call(fileFuture);
           },
           icon: const FaIcon(FontAwesomeIcons.hardDrive),
