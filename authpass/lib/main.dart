@@ -89,7 +89,10 @@ Future<void> startApp(Env env) async {
   initIsolate(fromMain: true);
   _setTargetPlatformForDesktop();
   // The log file would leave out what is in quotes, which Windows adds.
-  final osVersion = AuthPassPlatform.operatingSystemVersion.replaceAll('"', '');
+  final osVersion = AuthPassPlatform.operatingSystemVersion.replaceAll(
+    nonNls('"'),
+    CharConstants.empty,
+  );
   _logger.info(
     'Initialized logger. '
     '(${AuthPassPlatform.operatingSystem}, $osVersion) ${startupStopwatch.elapsedMilliseconds}',
