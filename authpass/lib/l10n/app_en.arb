@@ -192,6 +192,10 @@
   "@chromeDatabaseUnsaved": {
     "description": "Status of a database on the AutoFill page: Chrome can’t use it while it has unsaved changes"
   },
+  "chromeDatabaseUnlocated": "Sign in to its cloud storage in AuthPass first",
+  "@chromeDatabaseUnlocated": {
+    "description": "Status of a database on the AutoFill page: Chrome can’t use it, because AuthPass can’t check which file it is while signed out of the cloud storage"
+  },
   "chromeDatabaseNotAllowed": "Not allowed",
   "@chromeDatabaseNotAllowed": {
     "description": "Status of a database on the AutoFill page: Chrome may not use it. The button “Add…” next to it changes that"
@@ -2727,6 +2731,14 @@
   "otpInvalidKeyBody": "Given input is not a valid base32 TOTP code. Please verify your input.",
   "@otpInvalidKeyBody": {
     "description": ""
+  },
+  "otpUnsupportedTokenTitle": "Token not supported",
+  "@otpUnsupportedTokenTitle": {
+    "description": "Title of the dialog after somebody enters or scans the key for one-time codes (2FA). Explained by otpUnsupportedTokenBody."
+  },
+  "otpUnsupportedTokenBody": "AuthPass can't create codes for this token. It supports time-based codes with SHA1, SHA256 or SHA512, but not counter-based (HOTP) or Steam codes.",
+  "@otpUnsupportedTokenBody": {
+    "description": "Shown in place of the one-time code (2FA) of an entry, and in the dialog otpUnsupportedTokenTitle. The token itself is fine, but AuthPass would show wrong codes. Keep SHA1, SHA256, SHA512, HOTP and Steam as they are."
   },
   "otpUnsupportedMigrationTitle": "Unsupported OTP Migration",
   "otpUnsupportedMigrationBody": "We currently only support single item migrations. Got {uriCount}",

@@ -20,6 +20,7 @@ abstract final class AppIcons {
   static const IconData chevronRight = Symbols.chevron_right_rounded;
   static const IconData close = Symbols.close_rounded;
   static const IconData cloud = Symbols.cloud_rounded;
+  static const IconData cloudOff = Symbols.cloud_off_rounded;
   static const IconData code = Symbols.code_rounded;
   static const IconData compare = Symbols.compare_arrows_rounded;
   static const IconData computer = Symbols.computer_rounded;

@@ -81,7 +81,7 @@ See the [disposable Windows VM guide](authpass/_tools/windows/vm/README.md) for 
 
 Keep parsing and URI serialization in `authpass_totp/lib/otpauth.dart`. Generate the code and elapsed seconds from the same explicit instant with `Totp.at` in `lib/totp.dart`. Both files must stay independent of Flutter and KDBX. Only `lib/kdbx_totp.dart` knows the entry keys. Keep timers, localized errors, QR migration, editing and clipboard actions in the app.
 
-Use `KdbxTotp.readField` for each displayed field. For a single token, select by presence in the order `otp`, `OTPAuth`, `TOTP Seed`. An empty field counts as missing. An invalid preferred field must never fall through to a different token. Read `TOTP Settings` only for bare seeds. Never include seeds, provisioning URIs, generated codes or input-bearing exceptions in logs or error messages. Use synthetic fixtures and fixed times for tests.
+Use `KdbxTotp.readField` for each displayed field. For a single token, select by presence in the order `otp`, `OTPAuth`, `TOTP Seed`. An empty field counts as missing. An invalid preferred field must never fall through to a different token. A token whose codes AuthPass can't make, such as a counter-based one, throws `UnsupportedTokenException`. Never ignore a setting that changes the codes. Read `TOTP Settings` only for bare seeds. Never include seeds, provisioning URIs, generated codes or input-bearing exceptions in logs or error messages. Use synthetic fixtures and fixed times for tests.
 
 The remaining architecture sections use paths relative to `authpass/`.
 

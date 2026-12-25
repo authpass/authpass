@@ -172,6 +172,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get chromeDatabaseUnsaved => 'Save your changes in AuthPass first';
 
   @override
+  String get chromeDatabaseUnlocated =>
+      'Sign in to its cloud storage in AuthPass first';
+
+  @override
   String get chromeDatabaseNotAllowed => 'Not allowed';
 
   @override
@@ -2320,6 +2324,13 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get otpInvalidKeyBody =>
       'Given input is not a valid base32 TOTP code. Please verify your input.';
+
+  @override
+  String get otpUnsupportedTokenTitle => 'Token not supported';
+
+  @override
+  String get otpUnsupportedTokenBody =>
+      'AuthPass can\'t create codes for this token. It supports time-based codes with SHA1, SHA256 or SHA512, but not counter-based (HOTP) or Steam codes.';
 
   @override
   String get otpUnsupportedMigrationTitle => 'Unsupported OTP Migration';
