@@ -6,6 +6,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/compare_databases.dart';
 import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -285,6 +286,12 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                         )
                       : null,
                 ),
+                ListTile(
+                  title: Text(loc.compareDatabasesAction),
+                  subtitle: Text(loc.compareDatabasesActionSubtitle),
+                  trailing: const Icon(Icons.compare_arrows),
+                  onTap: task == null ? _compare : null,
+                ),
                 OverflowBar(
                   // mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
@@ -367,6 +374,14 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       ),
     );
   }
+
+  Future<void> _compare() => compareWithAnotherDatabase(
+    context,
+    kdbxBloc: _kdbxBloc,
+    file: _file!,
+    runWithProgress: (task, label) =>
+        asyncRunTask((progress) => task(), label: label),
+  );
 
   Future<void> _upgradeToKdbx4() async {
     await offerKdbx4Upgrade(

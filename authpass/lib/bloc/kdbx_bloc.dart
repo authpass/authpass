@@ -874,6 +874,51 @@ class KdbxBloc {
         _pendingForms[file]?.isNotEmpty == true,
   );
 
+  /// Decrypts [bytes] only to compare them with the [open] file, whose master
+  /// password they often have. Throws [KdbxInvalidKeyException] if not.
+  ///
+  /// The result is not one of the [openedFiles], and nothing about it is
+  /// stored. The caller has to dispose it, and must drop it once the files are
+  /// locked. Null if they were locked in the meantime.
+  Future<KdbxFile?> readForComparison(
+    Uint8List bytes, {
+    required KdbxFile open,
+  }) => _readForComparison(bytes, [open.credentials]);
+
+  /// Like [readForComparison], for a password typed in by the user.
+  Future<KdbxFile?> readForComparisonWithPassword(
+    Uint8List bytes, {
+    required String password,
+    Uint8List? keyFile,
+  }) => _readForComparison(bytes, _passwordAttempts(password, keyFile));
+
+  Future<KdbxFile?> _readForComparison(
+    Uint8List bytes,
+    List<Credentials> attempts,
+  ) async {
+    final epoch = _unlockEpoch;
+    for (final credentials in attempts) {
+      final KdbxFile file;
+      try {
+        file = await kdbxFormat.read(bytes, credentials);
+      } on KdbxInvalidKeyException {
+        if (epoch != _unlockEpoch) {
+          return null;
+        }
+        if (credentials == attempts.last) {
+          rethrow;
+        }
+        continue;
+      }
+      if (epoch != _unlockEpoch) {
+        file.dispose();
+        return null;
+      }
+      return file;
+    }
+    throw StateError('No credentials.'); // NON-NLS
+  }
+
   /// Reauthenticate a retained editor without reading or overwriting storage.
   bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) {
     if (_openedFileFor(file) == null) {
