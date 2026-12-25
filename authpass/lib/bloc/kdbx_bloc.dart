@@ -16,7 +16,10 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
+import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
+import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
@@ -88,6 +91,30 @@ class FileAlreadyOpenException extends KdbxException {
     };
     return 'FileAlreadyOpenException{$map}';
   }
+}
+
+/// The entered credentials cannot open the stored file, but the version an
+/// interrupted save was about to store. See [KdbxBloc.restoreInterruptedSave].
+class InterruptedSaveException extends KdbxException {
+  InterruptedSaveException({
+    required this.fileSource,
+    required this.stored,
+    required this.copy,
+  });
+
+  final FileSource fileSource;
+
+  /// What is stored right now, instead of the database.
+  final Uint8List stored;
+  final RecoveryCopy copy;
+
+  /// Whether the save did not store anything. If only the credentials are
+  /// wrong, it was about to change them.
+  bool get storedNothing => ByteUtils.eq(copy.previous, stored);
+
+  @NonNls
+  @override
+  String toString() => 'InterruptedSaveException{savedAt: ${copy.savedAt}}';
 }
 
 /// The entries sharing a uuid were folded together, but the file could not be
@@ -559,6 +586,7 @@ class KdbxBloc {
   void dispose() {
     _openedFiles.close();
     _duplicateUuidsPendingChanged.close();
+    _unfinishedSavesChanged.close();
     //    super.dispose();
   }
 
@@ -1286,6 +1314,47 @@ class KdbxBloc {
     }
   }
 
+  /// The copy of the interrupted save which left [stored], which could not be
+  /// read.
+  ///
+  /// Throws a [KdbxInvalidKeyException] if [credentials] are not the ones of
+  /// that save, as a damaged file cannot always tell.
+  Future<RecoveryCopy?> _usableRecoveryCopy(
+    FileSource file,
+    Credentials credentials,
+    Uint8List stored,
+  ) async {
+    final copy = await file.findRecoveryCopy(stored);
+    if (copy == null) {
+      return null;
+    }
+    try {
+      (await kdbxFormat.read(copy.bytes, credentials)).dispose();
+      return copy;
+    } on KdbxInvalidKeyException {
+      rethrow;
+    } catch (e, stackTrace) {
+      _logger.warning('Cannot read the recovery copy.', e, stackTrace);
+      return null;
+    }
+  }
+
+  /// Stores the copy again which the save was about to store.
+  ///
+  /// Throws a [StorageConflictException] if the file is not the damaged one any
+  /// more.
+  Future<void> restoreInterruptedSave(
+    InterruptedSaveException interrupted,
+  ) async {
+    final source = interrupted.fileSource;
+    // Updates the cache too, so the next attempt opens what is there now.
+    final current = await source.content().last;
+    if (!ByteUtils.eq(current.content, interrupted.stored)) {
+      throw StorageConflictException('File has changed'); // NON-NLS
+    }
+    await source.contentWrite(interrupted.copy.bytes, metadata: null);
+  }
+
   /// Install the first snapshot. Subsequent yields use [_refreshFromOrigin].
   Future<KdbxOpenedFile?> _openFileContent(
     FileSource file,
@@ -1301,6 +1370,35 @@ class KdbxBloc {
     final kdbxReadFile = await readKdbxFile(kdbxFormat, readArgs);
     final kdbxReadFileException = kdbxReadFile.exception;
     if (kdbxReadFileException != null) {
+      final copy = await _usableRecoveryCopy(
+        file,
+        credentials,
+        fileContent.content,
+      );
+      if (epoch != _unlockEpoch) {
+        return null;
+      }
+      if (copy != null) {
+        // The file can have been read into the cache a while ago.
+        final current = await file.content().last;
+        if (epoch != _unlockEpoch) {
+          return null;
+        }
+        if (!ByteUtils.eq(current.content, fileContent.content)) {
+          return _openFileContent(
+            file,
+            credentials,
+            current,
+            addToQuickUnlock,
+            epoch,
+          );
+        }
+        throw InterruptedSaveException(
+          fileSource: file,
+          stored: fileContent.content,
+          copy: copy,
+        );
+      }
       final mapping = <Type, Exception Function()>{
         KdbxInvalidKeyException: () => KdbxInvalidKeyException(),
         KdbxCorruptedFileException: () => KdbxCorruptedFileException(''),
@@ -1312,6 +1410,12 @@ class KdbxBloc {
       throw kdbxReadFileException;
     }
     final kdbxFile = kdbxReadFile.file!;
+    final unfinishedSave = await _findUnfinishedSave(
+      file,
+      kdbxFile,
+      fileContent.content,
+    );
+    await file.wasOpened(fileContent.content);
     if (epoch != _unlockEpoch) {
       kdbxFile.dispose();
       return null;
@@ -1409,8 +1513,184 @@ class KdbxBloc {
       // not either of those succeeded, and a file which is open has to be
       // asked about.
       _reportDuplicateUuids(file, kdbxFile.duplicateUuidsOnOpen);
+      if (unfinishedSave != null && _openedFileFor(kdbxFile) != null) {
+        _unfinishedSaves[file] = unfinishedSave;
+        _unfinishedSavesChanged.add(null);
+      }
     }
     return kdbxOpenedFile;
+  }
+
+  /// Saves which were interrupted before they changed the open file, and which
+  /// still have to be put to the user.
+  ///
+  /// Only queued, for the same reason as [_duplicateUuidsPending]. Keeps the
+  /// copy itself, as a save can happen before the user is asked.
+  final _unfinishedSaves = <FileSource, UnfinishedSave>{};
+
+  /// Copies the user does not want, which the next save of the file removes.
+  /// A save must not remove one the user was never asked about.
+  final _declinedSaves = <FileSource, RecoveryCopy>{};
+
+  /// Copies whose changes were merged into the open file, which the next save
+  /// of it removes. For this instance only: a file which is opened again does
+  /// not have the changes if they were not saved.
+  final _mergedSaves = Expando<RecoveryCopy>();
+
+  final _unfinishedSavesChanged = StreamController<void>.broadcast();
+
+  Stream<void> get unfinishedSavesChanged => _unfinishedSavesChanged.stream;
+
+  /// The interrupted save which is newer than the opened [file], which is
+  /// intact and was read from [stored].
+  Future<UnfinishedSave?> _findUnfinishedSave(
+    FileSource source,
+    KdbxFile file,
+    Uint8List stored,
+  ) async {
+    if (file.duplicateUuidsOnOpen.isNotEmpty) {
+      // They have to be repaired before anything is merged. The copies are
+      // still there when the repaired file is opened.
+      return null;
+    }
+    for (final copy in await source.findUnfinishedSaves(stored)) {
+      if (ByteUtils.eq(copy.bytes, stored)) {
+        continue;
+      }
+      try {
+        final save = await _compareWithCopy(source, file, stored, copy);
+        if (save != null) {
+          return save;
+        }
+        // What was opened can come from the cache, and storage can have been
+        // damaged since then.
+        final current = await source.content(updateCache: false).last;
+        if (ByteUtils.eq(current.content, stored)) {
+          await source.forgetRecoveryCopy(copy);
+        }
+      } catch (e, stackTrace) {
+        // It can have another master password.
+        _logger.warning('Cannot offer the unfinished save.', e, stackTrace);
+      }
+    }
+    return null;
+  }
+
+  /// Null if the [copy] has no changes which are missing in the [file]. Throws
+  /// if it cannot be read.
+  Future<UnfinishedSave?> _compareWithCopy(
+    FileSource source,
+    KdbxFile file,
+    Uint8List stored,
+    RecoveryCopy copy,
+  ) async {
+    final unfinished = await kdbxFormat.read(copy.bytes, file.credentials);
+    try {
+      if (unfinished.duplicateUuidsOnOpen.isNotEmpty) {
+        throw StateError('The copy has duplicate entries.'); // NON-NLS
+      }
+      // The comparison changes it, so this must not be the open file.
+      final base = await kdbxFormat.read(stored, file.credentials);
+      try {
+        if (!hasChangesMissingIn(base, unfinished)) {
+          return null;
+        }
+        return UnfinishedSave(
+          copy,
+          // Does the same to another instance of the file as
+          // [restoreUnfinishedSave]. It is not always merged by looking for
+          // changes.
+          changes: _tryToTell(() {
+            base.merge(unfinished);
+            return KdbxComparison.of(file, base);
+          }),
+          fileSavedAt: await source.lastSavedAt(),
+          lastChangeInFile: _tryToTell(() => lastChangeIn(file)),
+        );
+      } finally {
+        base.dispose();
+      }
+    } finally {
+      unfinished.dispose();
+    }
+  }
+
+  /// For what is only shown. The changes have to be offered even without it.
+  T? _tryToTell<T>(T? Function() find) {
+    try {
+      return find();
+    } catch (e, stackTrace) {
+      _logger.warning('Cannot tell the changes.', e, stackTrace);
+      return null;
+    }
+  }
+
+  /// The next save to ask the user about, taken off the queue. Hand it back
+  /// with [returnUnfinishedSave] if the question did not reach the user.
+  (FileSource, UnfinishedSave)? takeUnfinishedSave() {
+    if (_unfinishedSaves.isEmpty) {
+      return null;
+    }
+    final source = _unfinishedSaves.keys.first;
+    return (source, _unfinishedSaves.remove(source)!);
+  }
+
+  /// Does nothing for a file which was closed since. Opening it finds the copy
+  /// again.
+  void returnUnfinishedSave(FileSource source, UnfinishedSave save) {
+    if (!_isOpen(source)) {
+      return;
+    }
+    _unfinishedSaves[source] = save;
+    _unfinishedSavesChanged.add(null);
+  }
+
+  /// The user does not want the changes of the [save]. Its copy is still there
+  /// until the file is saved, and offered again if it is opened before that.
+  void declineUnfinishedSave(FileSource source, UnfinishedSave save) {
+    if (_isOpen(source)) {
+      _declinedSaves[source] = save.copy;
+    }
+  }
+
+  /// Merges what the interrupted save was about to store into the open file,
+  /// like a version from another device, and saves it.
+  ///
+  /// If this fails, the copy is still there. The user is asked again, unless
+  /// only saving failed: then the open file has the changes, so there is
+  /// nothing left to decline.
+  Future<void> restoreUnfinishedSave(
+    FileSource source,
+    UnfinishedSave save,
+  ) async {
+    final file = fileForFileSource(source)?.kdbxFile;
+    if (file == null) {
+      throw StateError('The file is not open any more.'); // NON-NLS
+    }
+    try {
+      await _mergeUnfinishedSave(file, save.copy);
+    } catch (_) {
+      returnUnfinishedSave(source, save);
+      rethrow;
+    }
+    await saveFile(file);
+  }
+
+  Future<void> _mergeUnfinishedSave(KdbxFile file, RecoveryCopy copy) async {
+    final unfinished = await kdbxFormat.read(copy.bytes, file.credentials);
+    try {
+      _markSaveAttempted(file);
+      await file.saveLock.synchronized(() {
+        // Throws if it was closed in the meantime.
+        fileForKdbxFile(file);
+        _checkPendingForms(file);
+        mergeStoredFile(file, unfinished);
+        _mergedSaves[file] = copy;
+        _invalidateEditors(file);
+      });
+    } finally {
+      unfinished.dispose();
+    }
   }
 
   /// File sources which were found to contain several live entries sharing a
@@ -2275,6 +2555,8 @@ class KdbxBloc {
         _newEntries.removeWhere((_, created) => identical(created.file, file));
         _duplicateUuidsPending.remove(current.fileSource);
         _duplicateUuidsAnswered.remove(current.fileSource);
+        _unfinishedSaves.remove(current.fileSource);
+        _declinedSaves.remove(current.fileSource);
         await _publishAutofillIdentities();
         if (!revoked) {
           await _reportAutofillCopiesLeft({uuid});
@@ -2308,6 +2590,8 @@ class KdbxBloc {
     _newEntries.clear();
     _duplicateUuidsPending.clear();
     _duplicateUuidsAnswered.clear();
+    _unfinishedSaves.clear();
+    _declinedSaves.clear();
     _openedFilesQuickUnlock.clear();
     if (clearQuickUnlock) {
       final closed = {
@@ -2526,9 +2810,6 @@ class KdbxBloc {
       entry.binaryEntries.isEmpty &&
       entry.stringEntries.every((e) => e.value?.getText()?.isEmpty ?? true);
 
-  @NonNls
-  static const _customDataSaveCount = 'codeux.design.authpass.save';
-
   /// Wrapper around [file.save()], which adds a bit of meta data
   /// before storing it, unless [stampSettings] is false.
   Future<T> _saveFileToBytes<T>(
@@ -2542,11 +2823,11 @@ class KdbxBloc {
         file.body.meta.generator.set(nonNls('AuthPass (save)'));
       }
       final String saveCounter =
-          file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
+          file.body.meta.customData[saveCountKey] ?? nonNls('0');
       final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
       // Counting saves is no reason to turn a KDBX 4.0 file into 4.1.
       file.body.meta.customData.setKeepingVersion(
-        _customDataSaveCount,
+        saveCountKey,
         newCounter.toString(),
       );
     }
@@ -2992,6 +3273,13 @@ class KdbxBloc {
         // Keep this inside saveTo's lock so the next save uses this revision.
         _recordAcceptedContent(current, saved);
         _possibleCredentials[file] = null;
+        if (_mergedSaves[file] case final copy?) {
+          _mergedSaves[file] = null;
+          await fileSource.forgetRecoveryCopy(copy);
+        }
+      }
+      if (_declinedSaves.remove(fileSource) case final copy?) {
+        await fileSource.forgetRecoveryCopy(copy);
       }
       return saved;
     }
@@ -3335,6 +3623,11 @@ class KdbxBloc {
     if (_duplicateUuidsAnswered.remove(oldSource)) {
       _duplicateUuidsAnswered.add(output);
     }
+    if (_unfinishedSaves.remove(oldSource) case final save?) {
+      _unfinishedSaves[output] = save;
+    }
+    // Belongs to the old file, which was not saved.
+    _declinedSaves.remove(oldSource);
     return newFile;
   }
 
