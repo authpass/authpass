@@ -61,7 +61,8 @@ class FileSourceCloudStorage extends FileSource {
   @override
   String location(AppLocalizations loc) {
     final names = displayPath
-        .split('/')
+        // On Windows, the paths of WebDAV have backslashes.
+        .split(RegExp(r'[/\\]'))
         .where((name) => name.isNotEmpty)
         .toList();
     var folder = names.length < 2 ? null : names[names.length - 2];

@@ -111,6 +111,7 @@ void main() {
     for (final (file, expected) in [
       ('/Private/vault.kdbx', 'Dropbox, Private folder'),
       ('/vault.kdbx', 'Dropbox'),
+      (r'/Files\Private\vault.kdbx', 'Dropbox, Private folder'),
       ('/drive/root:/My%20Files/vault.kdbx', 'Dropbox, My Files folder'),
       ('/drive/root:/vault.kdbx', 'Dropbox'),
       // Not the encoding of any text.
