@@ -288,6 +288,9 @@ class _SetupState extends State<Setup> {
       if (demo.saveFailed) ...[
         Notice(loc.chromeSaveFailed, error: true),
       ],
+      if (demo.savedOnly) ...[
+        Notice(loc.chromeSavedOnly),
+      ],
       // Without the database, the state already says what to do.
       if (demo.fileError && (profile == null || demo.ready)) ...[
         Notice(loc.chromeReopen, error: true),

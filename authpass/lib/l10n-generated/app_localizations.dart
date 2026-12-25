@@ -508,6 +508,12 @@ abstract class AppLocalizations {
   /// **'AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.'**
   String get chromeSaveFailed;
 
+  /// Chrome autofill setup in AuthPass preferences: shown if a new login was saved, but the database also changed on another device. Chrome access is locked then and needs another approval.
+  ///
+  /// In en, this message translates to:
+  /// **'The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.'**
+  String get chromeSavedOnly;
+
   /// Chrome account chooser: warning before filling a login that is saved for a different website or for none
   ///
   /// In en, this message translates to:
