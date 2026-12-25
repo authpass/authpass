@@ -2720,11 +2720,14 @@ class KdbxBloc {
 
   /// Creates a new file in the application document directory by the given name.
   /// Throws a [FileExistsException] if a file of the same name already exists.
+  /// With [fill], the file already has content when it is stored for the first
+  /// time.
   Future<FileSource> createFile({
     required String password,
     required String databaseName,
     bool openAfterCreate = false,
     CloudStorageSaveTarget? target,
+    void Function(KdbxFile file)? fill,
   }) async {
     final epoch = _unlockEpoch;
     assert(!(databaseName.endsWith(AppConstants.kdbxExtension)));
@@ -2734,6 +2737,7 @@ class KdbxBloc {
       databaseName,
       generator: Env.AuthPass,
     );
+    fill?.call(kdbxFile);
     final bytes = await _saveFileToBytes<Uint8List>(
       kdbxFile,
       (bytes) async => bytes,
