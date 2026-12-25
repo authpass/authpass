@@ -199,7 +199,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(details, findsOneWidget);
     });
+
+    testWidgets('asks again after a search closed the question', (
+      tester,
+    ) async {
+      final harness = await show(tester, secondFile: true);
+      final names = find.text(harness.source.displayName);
+      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyN);
+      expect(names, findsNWidgets(2));
+      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyF);
+      expect(names, findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.add), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyN);
+      expect(names, findsNWidgets(2));
+    });
+
+    testWidgets('closes the drawer', (tester) async {
+      final harness = await show(tester);
+      await tester.tap(find.byType(DrawerButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyN);
+      expect(find.byType(Drawer), findsNothing);
+      expect(details, findsOneWidget);
+      expect(count(harness), 2);
+    });
   });
+
+  for (final (platform, lines) in [
+    (TargetPlatform.windows, ['Ctrl+N: Add New Password', '?: Keyboard']),
+    (TargetPlatform.macOS, ['⌘N: Add New Password', '⌃N: Select the next']),
+  ]) {
+    testWidgets('the help names the keys on ${platform.name}', (tester) async {
+      await show(tester, platform: platform);
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '?');
+      await tester.pumpAndSettle();
+      expect(find.text(loc.shortcutHelpTitle), findsOneWidget);
+      for (final line in lines) {
+        expect(find.textContaining(line), findsOneWidget, reason: line);
+      }
+    });
+  }
 
   testWidgets('Ctrl+N still moves through the list on a Mac', (tester) async {
     final harness = await show(tester, platform: TargetPlatform.macOS);

@@ -151,15 +151,9 @@ class _ShortcutHints extends StatelessWidget {
   (String, String)? _hint<T extends Intent>(BuildContext context) {
     final platform = Theme.of(context).platform;
     for (final shortcut in shortcutsFor(platform, isWeb: isWeb)) {
-      final trigger = shortcut.triggerForPlatform(platform);
-      if (shortcut.intent is T && trigger is SingleActivator) {
-        final key = trigger.trigger.keyLabel;
+      if (shortcut.intent is T) {
         return (
-          trigger.meta
-              ? nonNls('⌘$key')
-              : nonNls(
-                  '${MaterialLocalizations.of(context).keyboardKeyControl}+$key',
-                ),
+          shortcut.keysLabel(context),
           shortcut.label(AppLocalizations.of(context)),
         );
       }

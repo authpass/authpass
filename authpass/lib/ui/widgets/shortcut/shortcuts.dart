@@ -3,7 +3,8 @@ import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 typedef LabelProvider = String Function(AppLocalizations loc);
 
@@ -152,6 +153,34 @@ class AuthPassShortcut {
   final LabelProvider label;
   final bool Function(TargetPlatform platform, {required bool isWeb})
   isAvailable;
+
+  /// The keys as people know them, like ⌘F or Ctrl+F.
+  ///
+  /// [ShortcutActivator.debugDescribeKeys] is empty in a release.
+  String keysLabel(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    final trigger = triggerForPlatform(platform);
+    if (trigger is CharacterActivator) {
+      return trigger.character;
+    }
+    if (trigger is! SingleActivator) {
+      return trigger.debugDescribeKeys();
+    }
+    final key = trigger.trigger.keyLabel;
+    if (trigger.meta) {
+      return nonNls('⌘$key');
+    }
+    if (trigger.control) {
+      final isApple =
+          platform == TargetPlatform.macOS || platform == TargetPlatform.iOS;
+      return isApple
+          ? nonNls('⌃$key')
+          : nonNls(
+              '${MaterialLocalizations.of(context).keyboardKeyControl}+$key',
+            );
+    }
+    return key;
+  }
 
   ShortcutActivator triggerForPlatform(TargetPlatform platform) {
     switch (platform) {

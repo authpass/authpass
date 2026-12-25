@@ -457,10 +457,9 @@ class _PasswordListContentState extends State<PasswordListContent>
   final _filterTextEditingController = TextEditingController();
   late final FocusNode _filterFocusNode =
       widget.picker?.searchFocus ?? FocusNode();
-  bool _speedDialOpen = false;
 
-  /// Opens the menu of the add button, which asks for the database.
-  final _openSpeedDial = ValueNotifier(false);
+  /// Asks [_AddEntryMenu] to open.
+  final _addMenuRequests = _AddMenuRequests();
   final ValueNotifier<GroupFilter> _groupFilterNotifier = ValueNotifier(
     GroupFilter.defaultGroupFilter,
   );
@@ -887,7 +886,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     WidgetsBinding.instance.removeObserver(this);
     _groupFilterNotifier.removeListener(_updateAllEntries);
     _groupFilterNotifier.dispose();
-    _openSpeedDial.dispose();
+    _addMenuRequests.dispose();
     _actionsRegistration?.dispose();
     super.dispose();
   }
@@ -1407,7 +1406,6 @@ class _PasswordListContentState extends State<PasswordListContent>
       );
     }
 
-    final theme = Theme.of(context);
     final kdbxBloc = Provider.of<KdbxBloc>(context);
     final loc = AppLocalizations.of(context);
     return Actions(
@@ -1506,34 +1504,13 @@ class _PasswordListContentState extends State<PasswordListContent>
                 onPressed: _createEntry,
                 child: const Icon(Icons.add),
               )
-            : SpeedDial(
-                openCloseDial: _openSpeedDial,
-                tooltip: _speedDialOpen
-                    ? CharConstants.empty
-                    : loc.addNewPassword,
-                onOpen: () => setState(() => _speedDialOpen = true),
-                onClose: () => setState(() => _speedDialOpen = false),
-                overlayColor: theme.colorScheme.surface,
-                children: kdbxBloc.openedFiles.values
-                    .map(
-                      (file) => SpeedDialChild(
-                        label: file.fileSource.displayName,
-                        child: file.fileSource.displayIcon.iconData.widget(),
-                        labelBackgroundColor:
-                            theme.colorScheme.surfaceContainerHigh,
-                        backgroundColor: file.openedFile.colorCode == null
-                            ? null
-                            : Color(file.openedFile.colorCode!),
-                        onTap: () {
-                          final entry = kdbxBloc.createEntry(
-                            file: file.kdbxFile,
-                          );
-                          _selectEntry(entry, EntrySelectionType.activeOpen);
-                        },
-                      ),
-                    )
-                    .toList(),
-                child: Icon(_speedDialOpen ? Icons.close : Icons.add),
+            : _AddEntryMenu(
+                files: kdbxBloc.openedFiles.values,
+                requests: _addMenuRequests,
+                onSelected: (file) => _selectEntry(
+                  kdbxBloc.createEntry(file: file.kdbxFile),
+                  EntrySelectionType.activeOpen,
+                ),
               ),
       ),
     );
@@ -1554,11 +1531,16 @@ class _PasswordListContentState extends State<PasswordListContent>
 
   /// Does what the add button does, also while a search hides it.
   void _addEntry() {
+    final route = ModalRoute.of(context);
     if (widget.isAutofillSelector ||
         widget.picker != null ||
         // On a phone the open entry covers the list.
-        ModalRoute.of(context)?.isCurrent == false) {
+        route?.isCurrent == false) {
       return;
+    }
+    if (route?.willHandlePopInternally == true) {
+      // Closes the drawer.
+      Navigator.of(context).pop();
     }
     if (_knowsWhereToAdd || _allEntries!.isEmpty) {
       _createEntry();
@@ -1568,7 +1550,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     // The button comes back with the next frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _openSpeedDial.value = true;
+        _addMenuRequests.open();
       }
     });
   }
@@ -1660,6 +1642,77 @@ class _PasswordListContentState extends State<PasswordListContent>
         ),
       ];
     }
+  }
+}
+
+class _AddMenuRequests extends ChangeNotifier {
+  void open() => notifyListeners();
+}
+
+/// The add button while several databases are open. Asks for one of them.
+///
+/// Whether it is open is kept here, so that a search which removes the button
+/// also closes the menu.
+class _AddEntryMenu extends StatefulWidget {
+  const _AddEntryMenu({
+    required this.files,
+    required this.requests,
+    required this.onSelected,
+  });
+
+  final Iterable<KdbxOpenedFile> files;
+  final _AddMenuRequests requests;
+  final void Function(KdbxOpenedFile file) onSelected;
+
+  @override
+  State<_AddEntryMenu> createState() => _AddEntryMenuState();
+}
+
+class _AddEntryMenuState extends State<_AddEntryMenu> {
+  final _isOpen = ValueNotifier(false);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.requests.addListener(_open);
+  }
+
+  @override
+  void dispose() {
+    widget.requests.removeListener(_open);
+    _isOpen.dispose();
+    super.dispose();
+  }
+
+  void _open() => _isOpen.value = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ValueListenableBuilder(
+      valueListenable: _isOpen,
+      builder: (context, isOpen, _) => SpeedDial(
+        openCloseDial: _isOpen,
+        tooltip: isOpen
+            ? CharConstants.empty
+            : AppLocalizations.of(context).addNewPassword,
+        overlayColor: colors.surface,
+        children: widget.files
+            .map(
+              (file) => SpeedDialChild(
+                label: file.fileSource.displayName,
+                child: file.fileSource.displayIcon.iconData.widget(),
+                labelBackgroundColor: colors.surfaceContainerHigh,
+                backgroundColor: file.openedFile.colorCode == null
+                    ? null
+                    : Color(file.openedFile.colorCode!),
+                onTap: () => widget.onSelected(file),
+              ),
+            )
+            .toList(),
+        child: Icon(isOpen ? Icons.close : Icons.add),
+      ),
+    );
   }
 }
 
