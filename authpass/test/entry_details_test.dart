@@ -816,6 +816,8 @@ void main() {
       }
       file.body.rootGroup.addEntry(entry);
       final kdbxBloc = bloc ?? _FakeKdbxBloc();
+      final openEntry = OpenEntry();
+      addTearDown(openEntry.dispose);
       // Exercise the real split-view selection callback without loading
       // the full vault list and its platform services.
       if (!splitView) {
@@ -843,7 +845,7 @@ void main() {
                 : child,
           ),
           home: splitView
-              ? MainAppTabletScaffold()
+              ? MainAppTabletScaffold(openEntry: openEntry)
               : Builder(
                   builder: (context) => TextButton(
                     onPressed: () => Navigator.of(context).push(
