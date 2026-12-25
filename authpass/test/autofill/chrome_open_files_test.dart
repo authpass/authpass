@@ -38,10 +38,11 @@ class _Bloc extends Fake implements KdbxBloc {
   Future<void> publish(
     KdbxFile file, {
     String uuid = 'source',
+    String path = 'sample.kdbx',
     bool enabled = true,
   }) async {
     final source = FileSourceLocal(
-      FileSourceLocal.localFile('sample.kdbx'),
+      FileSourceLocal.localFile(path),
       uuid: uuid,
     );
     final content = FileContent(await file.save());
@@ -118,8 +119,11 @@ void main() {
     await bloc.publish(original);
     final grant = files.available.single;
     expect(await files.open(grant), same(original));
-    await bloc.publish(original, uuid: 'other');
+    await bloc.publish(original, uuid: 'other', path: 'copies/sample.kdbx');
     expect(await files.open(grant), isNull);
+    // Choosing the same file again only gives it another ID.
+    await bloc.publish(original, uuid: 'other');
+    expect(await files.open(grant), same(original));
     await bloc.publish(sample());
     expect(grant.label, 'Same name · sample.kdbx');
     expect(files.available.single.label, grant.label);
@@ -172,6 +176,9 @@ void main() {
             return true;
           case 'elapsed':
             return 0;
+          case 'update':
+            // The pairing had no name for the database yet.
+            return true;
           default:
             fail('Unexpected method');
         }

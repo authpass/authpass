@@ -339,6 +339,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String chromeAddReason(String name) {
+    return 'let Chrome also use $name';
+  }
+
+  @override
   String chromeClosed(String id) {
     return 'Closed database · $id';
   }

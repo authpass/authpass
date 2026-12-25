@@ -63,6 +63,14 @@ class MacPresence extends ChangeNotifier {
     return _check(browserStrings.chromeUnlockReason);
   }
 
+  /// Approves one more database, which [database] names.
+  Future<bool> add(String database) async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    return _check(browserStrings.chromeAddReason(database));
+  }
+
   Future<bool> change(Frequency next) async {
     if (_revoked || checking || !configured) {
       return false;

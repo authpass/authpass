@@ -682,6 +682,12 @@ abstract class AppLocalizations {
   /// **'fill a login on {origin}'**
   String chromeFillReason(String origin);
 
+  /// Reason in the Touch ID or Windows Hello prompt before one more database is added to the pairing. On Mac it follows 'AuthPass is trying to'.
+  ///
+  /// In en, this message translates to:
+  /// **'let Chrome also use {name}'**
+  String chromeAddReason(String name);
+
   /// Paired database label with a short local identifier for closed
   ///
   /// In en, this message translates to:

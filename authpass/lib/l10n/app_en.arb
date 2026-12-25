@@ -420,6 +420,15 @@
       }
     }
   },
+  "chromeAddReason": "let Chrome also use {name}",
+  "@chromeAddReason": {
+    "description": "Reason in the Touch ID or Windows Hello prompt before one more database is added to the pairing. On Mac it follows 'AuthPass is trying to'.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "chromeClosed": "Closed database · {id}",
   "@chromeClosed": {
     "description": "Paired database label with a short local identifier for closed",

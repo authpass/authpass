@@ -1,0 +1,722 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/open_files.dart';
+import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/presence.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
+import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
+import 'package:file/file.dart';
+import 'package:file/memory.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:rxdart/rxdart.dart';
+
+import '../util/kdbx3_fixture.dart';
+import '../util/kdbx4_upgrade_util.dart';
+import '../util/test_util.dart';
+
+const origin = 'https://login.example.com';
+
+class _Bloc extends Fake implements KdbxBloc {
+  final _files = BehaviorSubject.seeded(OpenedKdbxFiles({}), sync: true);
+
+  @override
+  OpenedKdbxFiles get openedFiles => _files.value;
+
+  @override
+  ValueStream<OpenedKdbxFiles> get openedFilesChanged => _files.stream;
+
+  void open(
+    KdbxFile file,
+    FileSource source, {
+    bool autofill = true,
+  }) => _files.add(
+    OpenedKdbxFiles(
+      Map.fromEntries([
+        ...openedFiles.entries.where((entry) => entry.key != source),
+        MapEntry(
+          source,
+          KdbxOpenedFile(
+            fileSource: source,
+            openedFile: OpenedFile.fromFileSource(
+              source,
+              'Name',
+              (b) => b.autofillEnabled = autofill,
+            ),
+            kdbxFile: file,
+            kdbxFileContent: FileContent(Uint8List(0)),
+          ),
+        ),
+      ]),
+    ),
+  );
+
+  void shut(KdbxFile file) => _files.add(
+    OpenedKdbxFiles(
+      Map.fromEntries(
+        openedFiles.entries.where((entry) => entry.value.kdbxFile != file),
+      ),
+    ),
+  );
+}
+
+/// Like Google Drive, whose IDs belong to one file whatever its name is.
+class _Drive extends Fake implements CloudStorageProvider {
+  @override
+  String get id => 'drive';
+
+  @override
+  String get displayName => 'Google Drive';
+
+  @override
+  Future<String> loadFileIdentity(Map<String, String?> fileInfo) async =>
+      fileInfo['id']!;
+}
+
+class _WebDavHelper extends CloudStorageHelperMock {
+  String server = 'https://one.example.com/dav/';
+  String username = 'synthetic';
+
+  @override
+  Future<String?> loadCredentials(String cloudStorageId) async => json.encode(
+    UserNamePasswordCredentials(
+      baseUrl: server,
+      username: username,
+      password: 'synthetic',
+    ),
+  );
+}
+
+FileSource local(String uuid, String path) =>
+    FileSourceLocal(FileSourceLocal.localFile(path), uuid: uuid);
+
+FileSource cloud(
+  String uuid, {
+  required CloudStorageProvider provider,
+  required String id,
+  String name = 'vault.kdbx',
+}) => FileSourceCloudStorage(
+  provider: provider,
+  fileInfo: {'id': id, 'name': name, 'path': '/private/folder/$name'},
+  uuid: uuid,
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  late _Bloc bloc;
+  late Demo demo;
+
+  /// What Keychain or the registry would hold. Null needs a reset.
+  Map<String, String>? stored;
+  late bool writable;
+  late List<String> prompts;
+  late Future<bool> Function() authenticate;
+
+  Demo start() {
+    final files = OpenFiles(bloc);
+    final demo = Demo('run', origin, files, configured: true);
+    addTearDown(demo.dispose);
+    files.watch(onFiles: demo.filesChanged, onContents: demo.contentsChanged);
+    return demo;
+  }
+
+  setUp(() {
+    bloc = _Bloc();
+    stored = {};
+    writable = true;
+    prompts = [];
+    authenticate = () async => true;
+    messenger.setMockMethodCallHandler(demoChannel, (call) async {
+      switch (call.method) {
+        case 'restore':
+          return stored;
+        case 'update':
+          stored = writable
+              ? (call.arguments as Map).cast<String, String>()
+              : null;
+          return writable;
+        case 'forget':
+          stored = {};
+          return true;
+        case 'authenticate':
+          prompts.add(call.arguments as String);
+          return authenticate();
+        case 'cancelAuthentication':
+          return null;
+        case 'elapsed':
+          return 0;
+        default:
+          fail('Unexpected ${call.method}');
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
+    demo = start();
+  });
+
+  Future<KdbxFile> vault(String name) async {
+    final file = KdbxFormat().create(
+      Credentials(ProtectedValue.fromString('synthetic')),
+      name,
+    );
+    final root = file.body.rootGroup;
+    root.addEntry(
+      KdbxEntry.create(file, root)
+        ..setString(KdbxKeyCommon.USER_NAME, PlainValue('in $name'))
+        ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('demo'))
+        ..setString(KdbxKeyCommon.URL, PlainValue(origin)),
+    );
+    await file.save();
+    addTearDown(file.dispose);
+    return file;
+  }
+
+  /// The pairing as AuthPass 1.10.0 saved it, which has no names.
+  Future<void> paired(Iterable<Database> databases) async {
+    final scope = databases.toSet();
+    stored = {
+      'app': 'paired',
+      'scope': scope.map((db) => db.name).join(','),
+      'files': OpenFiles(bloc).identity(scope),
+      'frequency': 'recent',
+      'configured': 'true',
+      'otherSites': 'true',
+    };
+    await demo.restore();
+    expect(demo.storageError, isFalse);
+  }
+
+  Future<void> restart() async {
+    demo = start();
+    await demo.restore();
+  }
+
+  Iterable<String> labels() => demo.states.keys.map(demo.label);
+  Iterable<String?> logins() => demo.profile!
+      .candidates(demo.databases)
+      .map((entry) => entry.getString(KdbxKeyCommon.USER_NAME)?.getText());
+
+  // Announcements about changed contents arrive a moment later.
+  Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+  group('An old pairing', () {
+    test('gets its names once it was unlocked, and keeps them', () async {
+      final file = await vault('Personal');
+      bloc.open(file, local('a', '/private/folder/personal.kdbx'));
+      await paired(demo.available);
+      bloc.shut(file);
+      expect(labels().single, startsWith('Closed database · '));
+      expect(demo.states.values, [DatabaseState.closed]);
+      expect(demo.ready, isFalse);
+      bloc.open(file, local('a', '/private/folder/personal.kdbx'));
+      expect(labels(), ['Personal · personal.kdbx']);
+      // Nothing is written before somebody approves.
+      expect(stored, isNot(contains('databases')));
+      expect(await demo.unlock(), isTrue);
+      expect(stored, contains('databases'));
+      expect(jsonEncode(stored), isNot(contains('folder')));
+
+      bloc.shut(file);
+      await restart();
+      expect(demo.storageError, isFalse);
+      expect(labels(), ['Personal · personal.kdbx']);
+      expect(demo.states.values, [DatabaseState.closed]);
+    });
+
+    test('works without the website setting, too', () async {
+      bloc.open(await vault('Personal'), local('a', 'personal.kdbx'));
+      final db = demo.available.single;
+      stored = {
+        'app': 'paired',
+        'scope': db.name,
+        'files': OpenFiles(bloc).identity({db}),
+        'frequency': 'every',
+        'configured': 'true',
+      };
+      await demo.restore();
+      expect(demo.storageError, isFalse);
+      expect(await demo.unlock(), isTrue);
+    });
+
+    test('is refused with details for other databases', () async {
+      bloc.open(await vault('Personal'), local('a', 'personal.kdbx'));
+      final scope = demo.available;
+      await paired(scope);
+      for (final details in ['[]', '[{},{}]', 'text']) {
+        stored = {...stored!, 'databases': details};
+        final other = start();
+        await other.restore();
+        expect(other.storageError, isTrue, reason: details);
+        expect(other.profile, isNull);
+      }
+    });
+  });
+
+  test('names never contain paths, line breaks or endless text', () async {
+    final file = await vault('A\nname\u202e  that${' goes on' * 20}');
+    bloc.open(
+      file,
+      cloud('a', provider: _Drive(), id: '1', name: '/private/vault.kdbx'),
+    );
+    final label = demo.available.single.label;
+    expect(label, startsWith('A name that goes on'));
+    expect(label, endsWith('… · vault.kdbx · Google Drive'));
+    expect(label.length, lessThan(80));
+  });
+
+  test('many long names stay within what Windows can store', () async {
+    final scope = <Database>[];
+    for (var i = 0; i < 40; i++) {
+      final file = await vault('$i${'"密碼' * 20}');
+      bloc.open(file, local('$i', '/private/$i${'庫' * 60}.kdbx'));
+      if (![0, 1, 9, 19, 39].contains(i)) {
+        continue;
+      }
+      scope
+        ..clear()
+        ..addAll(demo.available);
+      demo = start();
+      await paired(scope);
+      expect(await demo.unlock(), isTrue);
+      final record = jsonEncode({
+        'grant': {...stored!, 'app': base64Encode(List.filled(32, 0))},
+        'signing': base64Encode(List.filled(32, 0)),
+        'replies': base64Encode(List.filled(32, 0)),
+        'simulated': false,
+      });
+      expect(utf8.encode(record).length, lessThan(4096), reason: '${i + 1}');
+      await restart();
+      expect(demo.storageError, isFalse);
+      expect(demo.states, hasLength(i + 1));
+    }
+  });
+
+  group('The same file', () {
+    test('is recognized when it is chosen from the cloud again', () async {
+      final drive = _Drive();
+      final file = await vault('Work');
+      bloc.open(file, cloud('a', provider: drive, id: '1'));
+      await settle();
+      await paired(demo.available);
+      expect(await demo.unlock(), isTrue);
+      bloc.shut(file);
+      // Renaming it there does not matter either.
+      bloc.open(file, cloud('b', provider: drive, id: '1', name: 'new.kdbx'));
+      await settle();
+      expect(demo.states.values, [DatabaseState.ready]);
+      expect(demo.addable, isEmpty);
+      expect(await demo.unlock(), isTrue);
+      expect(logins(), ['in Work']);
+      await restart();
+      await settle();
+      expect(demo.ready, isTrue);
+      expect(labels(), ['Work · new.kdbx · Google Drive']);
+    });
+
+    test('is not mistaken for a copy next to it', () async {
+      final drive = _Drive();
+      final file = await vault('Work');
+      bloc.open(file, cloud('a', provider: drive, id: '1'));
+      await settle();
+      await paired(demo.available);
+      expect(await demo.unlock(), isTrue);
+      bloc.shut(file);
+      for (final copy in [
+        cloud('b', provider: drive, id: '2'),
+        local('c', 'vault.kdbx'),
+      ]) {
+        bloc.open(file, copy);
+        await settle();
+        expect(demo.states.values, [DatabaseState.closed]);
+        expect(demo.ready, isFalse);
+        prompts.clear();
+        expect(await demo.unlock(), isFalse);
+        expect(prompts, isEmpty);
+        expect(logins(), isEmpty);
+        // Somebody can still add it, and can tell it from the paired one.
+        expect(demo.addable, hasLength(1));
+        expect(
+          {...labels(), demo.label(demo.addable.single)},
+          hasLength(2),
+        );
+        bloc.shut(file);
+      }
+    });
+
+    test('is another one on another WebDAV server or account', () async {
+      final helper = _WebDavHelper();
+      Future<FileSource> source(String uuid) async => cloud(
+        uuid,
+        provider: WebDavProvider(helper: helper),
+        id: '/dav/v',
+      );
+      final file = await vault('Work');
+      bloc.open(file, await source('a'));
+      await settle();
+      await settle();
+      await paired(demo.available);
+      expect(await demo.unlock(), isTrue);
+      expect(stored!['databases'], contains('location'));
+      expect(jsonEncode(stored), isNot(contains('example.com')));
+
+      Future<bool> matches(String uuid) async {
+        bloc.shut(file);
+        bloc.open(file, await source(uuid));
+        await settle();
+        await settle();
+        return demo.ready;
+      }
+
+      expect(await matches('b'), isTrue);
+      helper.username = 'another';
+      expect(await matches('b'), isFalse);
+      // Also with the entry in the last opened files that was paired.
+      expect(await matches('a'), isFalse);
+      helper.username = 'synthetic';
+      helper.server = 'https://two.example.com/dav/';
+      expect(await matches('b'), isFalse);
+      expect(await matches('a'), isFalse);
+      helper.server = 'https://one.example.com/dav/';
+      expect(await matches('a'), isTrue);
+    });
+
+    test('counts once when it is open twice', () async {
+      final file = await vault('Work');
+      final other = await vault('Other');
+      bloc.open(file, local('a', 'work.kdbx'));
+      await paired(demo.available);
+      expect(await demo.unlock(), isTrue);
+      bloc
+        ..open(file, local('b', 'work.kdbx'))
+        ..open(other, local('c', 'other.kdbx'));
+      expect(demo.states.values, [DatabaseState.ready]);
+      expect(demo.addable.map(demo.label), ['Other · other.kdbx']);
+    });
+  });
+
+  group('Two paired databases', () {
+    late KdbxFile first;
+    late KdbxFile second;
+
+    setUp(() async {
+      first = await vault('First');
+      second = await vault('Second');
+      bloc
+        ..open(first, local('1', 'first.kdbx'))
+        ..open(second, local('2', 'second.kdbx'));
+      await paired(demo.available);
+    });
+
+    test('are used without the one that is closed', () async {
+      bloc.shut(second);
+      expect(demo.states.values, [DatabaseState.ready, DatabaseState.closed]);
+      expect(await demo.unlock(), isTrue);
+      expect(logins(), ['in First']);
+      expect(
+        demo.allows(demo.profile!, second.body.rootGroup.entries.first),
+        isFalse,
+      );
+    });
+
+    test('need a new approval when the other one opens', () async {
+      bloc.shut(second);
+      expect(await demo.unlock(), isTrue);
+      bloc.open(second, local('2', 'second.kdbx'));
+      expect(demo.locked, isTrue);
+      expect(demo.fileError, isFalse);
+      expect(prompts, hasLength(1));
+      expect(await demo.unlock(), isTrue);
+      expect(prompts, hasLength(2));
+      expect(logins(), ['in First', 'in Second']);
+    });
+
+    test('need it also when the other one was saved', () async {
+      second.body.rootGroup.name.set('Edited');
+      await settle();
+      expect(demo.states.values, [DatabaseState.ready, DatabaseState.unsaved]);
+      expect(await demo.unlock(), isTrue);
+      expect(logins(), ['in First']);
+      await second.save();
+      await settle();
+      expect(demo.locked, isTrue);
+    });
+
+    test('finish a request before the other one counts', () async {
+      bloc.shut(second);
+      expect(await demo.unlock(), isTrue);
+      final request = Request(
+        origin,
+        'both',
+        demo.profile!.candidates(demo.databases),
+      );
+      demo
+        ..busy = true
+        ..pending = request;
+      bloc.open(second, local('2', 'second.kdbx'));
+      expect(request.cancelled, isFalse);
+      expect(logins(), ['in First']);
+      expect(demo.allows(demo.profile!, request.entries.single), isTrue);
+      expect(
+        demo.allows(demo.profile!, second.body.rootGroup.entries.first),
+        isFalse,
+      );
+      demo
+        ..pending = null
+        ..releaseSession();
+      expect(demo.locked, isTrue);
+    });
+
+    test('do not add one that is saved during the approval', () async {
+      second.body.rootGroup.name.set('Edited');
+      await settle();
+      authenticate = () async {
+        await second.save();
+        await settle();
+        return true;
+      };
+      await demo.unlock();
+      expect(logins(), isNot(contains('in Second')));
+    });
+
+    test('end access when one closes, and the rest can be unlocked', () async {
+      expect(await demo.unlock(), isTrue);
+      bloc.shut(second);
+      expect(demo.locked, isTrue);
+      expect(demo.ready, isTrue);
+      // There is nothing to reopen or save.
+      expect(demo.fileError, isFalse);
+      expect(await demo.unlock(), isTrue);
+      expect(logins(), ['in First']);
+    });
+
+    test('keep a request waiting until none is left', () async {
+      final waiting = demo.requestUnlock();
+      bloc.shut(first);
+      expect(demo.requestedUnlock, isTrue);
+      bloc.shut(second);
+      expect(await waiting, isFalse);
+    });
+
+    test('lose one at once without a prompt', () async {
+      expect(await demo.unlock(), isTrue);
+      prompts.clear();
+      final [one, two] = demo.states.keys.toList();
+      final removal = demo.remove(two);
+      expect(
+        demo.allows(demo.profile!, second.body.rootGroup.entries.first),
+        isFalse,
+      );
+      await removal;
+      expect(prompts, isEmpty);
+      expect(demo.locked, isFalse);
+      expect(logins(), ['in First']);
+      expect(stored!['scope'], one.name);
+      await restart();
+      expect(demo.states.keys, [one]);
+      expect(demo.addable, [two]);
+    });
+
+    test('cancel a request when one of them is removed', () async {
+      expect(await demo.unlock(), isTrue);
+      final request = Request(origin, 'both', []);
+      demo
+        ..busy = true
+        ..pending = request;
+      await demo.remove(demo.states.keys.last);
+      expect(request.cancelled, isTrue);
+      expect(demo.locked, isTrue);
+      expect(demo.states, hasLength(1));
+    });
+
+    test('disconnect when the last one is removed', () async {
+      await demo.remove(demo.states.keys.first);
+      expect(demo.profile, isNotNull);
+      await demo.remove(demo.states.keys.first);
+      expect(demo.profile, isNull);
+      expect(stored, isEmpty);
+    });
+
+    test('are gone if a change cannot be stored', () async {
+      expect(await demo.unlock(), isTrue);
+      writable = false;
+      await demo.remove(demo.states.keys.last);
+      expect(demo.storageError, isTrue);
+      expect(demo.locked, isTrue);
+      await restart();
+      expect(demo.storageError, isTrue);
+    });
+  });
+
+  group('Another database', () {
+    late KdbxFile file;
+    late KdbxFile other;
+
+    setUp(() async {
+      file = await vault('Paired');
+      other = await vault('Other');
+      bloc.open(file, local('1', 'paired.kdbx'));
+      await paired(demo.available);
+    });
+
+    test('can be added while the paired one is closed', () async {
+      bloc
+        ..shut(file)
+        ..open(other, local('2', 'other.kdbx'));
+      expect(demo.locked, isTrue);
+      expect(await demo.add(demo.addable.single), isTrue);
+      expect(prompts.single, 'let Chrome also use Other · other.kdbx');
+      expect(demo.states.values, [DatabaseState.closed, DatabaseState.ready]);
+      // The approval was not for unlocking.
+      expect(demo.locked, isTrue);
+      await restart();
+      expect(demo.states, hasLength(2));
+      expect(labels().last, 'Other · other.kdbx');
+      expect(await demo.unlock(), isTrue);
+      expect(logins(), ['in Other']);
+    });
+
+    test('is added to a session that is unlocked', () async {
+      expect(await demo.unlock(), isTrue);
+      bloc.open(other, local('2', 'other.kdbx'));
+      // One that isn't paired changes nothing.
+      expect(demo.locked, isFalse);
+      prompts.clear();
+      expect(await demo.add(demo.addable.single), isTrue);
+      expect(prompts, hasLength(1));
+      expect(demo.locked, isFalse);
+      expect(logins(), ['in Paired', 'in Other']);
+    });
+
+    test('is added while Chrome waits', () async {
+      bloc
+        ..shut(file)
+        ..open(other, local('2', 'other.kdbx'));
+      final waiting = demo.requestUnlock();
+      demo.busy = true;
+      expect(demo.canChangeDatabases, isTrue);
+      expect(await demo.add(demo.addable.single), isTrue);
+      expect(demo.requestedUnlock, isTrue);
+      expect(await demo.unlock(), isTrue);
+      expect(await waiting, isTrue);
+    });
+
+    test('is not added without an approval', () async {
+      bloc.open(other, local('2', 'other.kdbx'));
+      final db = demo.addable.single;
+      final before = {...?stored};
+      authenticate = () async => false;
+      expect(await demo.add(db), isFalse);
+      // It has to stay open meanwhile.
+      authenticate = () async {
+        bloc.shut(other);
+        return true;
+      };
+      expect(await demo.add(db), isFalse);
+      expect(demo.states, hasLength(1));
+      expect(stored, before);
+      expect(demo.saving, isFalse);
+      // Nor one that isn't open.
+      authenticate = () async => true;
+      expect(await demo.add(db), isFalse);
+    });
+
+    test('is not added when that cannot be stored', () async {
+      bloc.open(other, local('2', 'other.kdbx'));
+      writable = false;
+      expect(await demo.add(demo.addable.single), isFalse);
+      expect(demo.storageError, isTrue);
+      expect(demo.locked, isTrue);
+    });
+
+    test('says why it is not ready', () async {
+      bloc.open(file, local('1', 'paired.kdbx'), autofill: false);
+      expect(demo.states.values, [DatabaseState.disabled]);
+      expect(demo.ready, isFalse);
+      bloc.open(file, local('1', 'paired.kdbx'));
+      expect(demo.states.values, [DatabaseState.ready]);
+      // Settings are real changes, unlike the save counter.
+      file.body.meta.databaseName.set('Renamed');
+      await settle();
+      expect(demo.states.values, [DatabaseState.unsaved]);
+    });
+  });
+
+  group('A failed save', () {
+    late KdbxBloc real;
+    late KdbxFile file;
+    late bool full;
+    late File path;
+
+    setUp(() async {
+      full = false;
+      final fs = MemoryFileSystem.test(
+        opHandle: (path, operation) {
+          if (full &&
+              (operation == FileSystemOp.copy ||
+                  operation == FileSystemOp.write)) {
+            throw const FileSystemException('Disk full');
+          }
+        },
+      );
+      final bytes = await createKdbx3Fixture();
+      path = fs.currentDirectory.childFile('vault.kdbx');
+      await path.writeAsBytes(bytes);
+      final harness = await UpgradeHarness.create(UpgradeFileSource(bytes));
+      real = harness.bloc;
+      final source = FileSourceLocal(path, uuid: 'local');
+      await real.openFile(source, kdbx3FixtureCredentials()).last;
+      file = real.fileForFileSource(source)!.kdbxFile;
+      await real.saveFile(file);
+      expect(OpenFiles(real).available, hasLength(1));
+      full = true;
+    });
+
+    test('does not block Chrome when there is nothing to save', () async {
+      await expectLater(real.saveFile(file), throwsA(isA<Exception>()));
+      // AuthPass offers no save button now.
+      expect(file.isDirty, isTrue);
+      expect(file.hasChangesToSave, isFalse);
+      final files = OpenFiles(real);
+      final db = files.available.single;
+      expect(await files.open(db), same(file));
+      expect(files.current({db: file}), isTrue);
+    });
+
+    test('still blocks Chrome with an edit or a new password', () async {
+      final files = OpenFiles(real);
+      final db = files.available.single;
+      Future<void> blocks(Future<void> save) async {
+        await expectLater(save, throwsA(isA<Exception>()));
+        expect(files.available, isEmpty);
+        expect(files.find({db})[db]!.state, DatabaseState.unsaved);
+        full = false;
+        await real.saveFile(file);
+        full = true;
+        expect(files.available, [db]);
+      }
+
+      file.body.rootGroup.getAllEntries().first.setString(
+        KdbxKeyCommon.USER_NAME,
+        PlainValue('edited'),
+      );
+      await blocks(real.saveFile(file));
+      await blocks(
+        real.saveFile(
+          file,
+          updateCredentials: Credentials(ProtectedValue.fromString('new')),
+        ),
+      );
+    });
+  });
+}
