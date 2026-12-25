@@ -11,11 +11,12 @@ release notes. Untagged entries go everywhere.
 * [macos] AutoFill: fill passwords in Safari and other apps. Needs Touch ID and macOS 14 or later.
 * [macos] Create and use passkeys in Safari and other apps. Needs Touch ID. Creating them needs macOS 15 or later.
 * [android] Locks after 5 idle minutes or when the screen turns off. Android 12 or later.
-* [android, ios, macos, linux, windows] Turn off usage statistics in Preferences. Reports exclude vault contents, filenames and error messages.
+* Fix saves that could overwrite changes made elsewhere in local and WebDAV files.
+* Upgrading to KDBX 4 offers a copy first and checks the result.
+* [android] Fix files lost when using Save As with Google Drive.
+* [android, ios, macos, linux, windows] Turn off usage statistics in Preferences.
 * [web] Remove analytics from the web vault.
-* Open the vault even if Quick Unlock cannot save its password.
-* [android] Quick Unlock works on more devices.
-* Scrollbars can be dragged again. [#553](https://github.com/authpass/authpass/issues/553)
+* Scrollbars can be dragged again.
 
 ## 1.9.14
 
