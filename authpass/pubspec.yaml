@@ -272,10 +272,10 @@ dependencies:
     git:
       url: https://github.com/authpass/window_manager.git
       ref: remove-web
+  # AutoFill in Chrome on Windows. The Mac app uses CryptoKit.
+  cryptography: ^2.7.0
 
-  cryptography: any
 dev_dependencies:
-  # Windows Chrome demo only. The macOS demo uses CryptoKit.
   integration_test:
     sdk: flutter
   flutter_test:
@@ -296,9 +296,9 @@ dev_dependencies:
   msix: ^3.6.2
   string_literal_finder: ^2.0.0-dev.2
   flutter_lints: ^6.0.0
+  yaml: ^3.1.0
+  file_selector_platform_interface: ^2.7.0
 
-  yaml: any
-  file_selector_platform_interface: any
 dependency_overrides:
 #  ffi: ^2.0.0
   # enough_mail still has 0.17 pinned. remove this once enough_mail is updated.

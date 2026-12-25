@@ -22,9 +22,10 @@ void main() {
     ),
   );
 
-  testWidgets('the file picker opens', (tester) async {
+  testWidgets('the file picker lists files', (tester) async {
     final directory = Directory.systemTemp.createTempSync('authpass_picker');
     addTearDown(() => directory.deleteSync(recursive: true));
+    File('${directory.path}/example.kdbx').createSync();
     await show(
       tester,
       Builder(
@@ -41,9 +42,16 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    final file = find.text('example.kdbx');
+    // The picker reads the directory with real file access, in several steps.
+    for (var i = 0; i < 50 && file.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(tester.takeException(), isNull);
-    expect(find.byType(FilesystemPicker), findsOneWidget);
+    expect(file, findsOneWidget);
   });
 
   testWidgets('the countdown of a code is readable in the dark theme', (
