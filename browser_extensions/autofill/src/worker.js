@@ -1,4 +1,4 @@
-importScripts('site.js', 'profile.js');
+importScripts('site.js', 'fields.js', 'profile.js');
 
 let pending;
 let nextFieldPrompt = 0;
@@ -19,20 +19,49 @@ async function unanswered(request) {
   if (pending !== request) return;
   finish(request, '!', 'AuthPass did not fill this page. Open AuthPass, then try again');
   try {
-    const { codes } = await pairingStatus(await profileStore());
-    if (request.step !== 'code' || codes === true || pending) return;
-    // AuthPass 1.10.0 fills logins, but refuses to answer this step.
-    notice = 'old-app';
-    chrome.action.setTitle({ tabId: request.tab.id, title: 'Update AuthPass to fill one-time codes' }).catch(() => {});
+    const { codes, frames } = await pairingStatus(await profileStore());
+    if (pending) return;
+    // AuthPass 1.10.0 fills logins, but refuses to answer these requests.
+    if (request.step === 'code' && codes !== true) notice = 'old-app';
+    else if (request.chain?.length > 1 && frames !== true) notice = 'old-app-frame';
+    else return;
+    chrome.action.setTitle({ tabId: request.tab.id, title: 'Update AuthPass to fill this page' }).catch(() => {});
   } catch {
     if (pending) return;
   }
   await chrome.runtime.openOptionsPage();
 }
 
+function ready(tab) {
+  return Boolean(tab?.active && !tab.incognito && !tab.pendingUrl && tab.status === 'complete');
+}
+
+// Chrome tells the address of a tab only with access to its top page.
 function siteFor(tab) {
-  if (!tab?.active || tab.incognito || tab.pendingUrl || tab.status !== 'complete') return;
-  return eligibleOrigin(tab.url);
+  if (ready(tab)) return eligibleOrigin(tab.url);
+}
+
+function framesIn(tab) {
+  return chrome.webNavigation.getAllFrames({ tabId: tab.id });
+}
+
+// The document in a frame, then those of the pages above it, up to the top
+// one. All of it comes from Chrome. Nothing if they can't be the same site,
+// which AuthPass checks again with its list of shared hosts.
+function chainOf(frames, frameId) {
+  const host = origin => new URL(origin).hostname;
+  const chain = [];
+  for (let id = frameId; id >= 0;) {
+    const frame = frames?.find(it => it.frameId === id);
+    const origin = eligibleOrigin(frame?.url);
+    if (!origin || !frame.documentId || frame.documentLifecycle !== 'active' ||
+        frame.frameType === 'fenced_frame' || chain.length > 4 ||
+        (chain.length && !maybeSameSite(host(origin), host(chain[0].origin)))) return;
+    chain.push({ frameId: id, documentId: frame.documentId, url: frame.url, origin });
+    id = frame.parentFrameId;
+  }
+  // Another page can be kept ready in the same tab, with its own top frame.
+  if (chain.at(-1)?.frameId === 0) return chain;
 }
 
 // Chrome owns the list of grants. Never persist URLs from browsing or
@@ -51,7 +80,7 @@ function syncFields() {
     // The local test kit's manifest already covers its sample page.
     const script = {
       id: scriptId, matches, excludeMatches: [DEMO_PATTERN], runAt: 'document_end',
-      allFrames: false, js: FIELD_SCRIPTS,
+      allFrames: true, js: FIELD_SCRIPTS,
     };
     if (existing) await chrome.scripting.updateContentScripts([script]);
     else await chrome.scripting.registerContentScripts([script]);
@@ -87,13 +116,15 @@ chrome.permissions.onRemoved.addListener(async ({ origins }) => {
   if (!origins?.length) return;
   const sync = syncFields();
   const request = pending;
-  if (request?.field && !await fieldAllowed(request.origin)) finish(request);
-  // Unregistering cannot remove scripts already loaded. Notify the top
-  // frames by tab ID even when Chrome no longer exposes the tab's URL.
+  // The toolbar needs such a grant for an embedded page too.
+  if ((request?.field || request?.chain?.length > 1) &&
+      !await fieldAllowed(request.origin ?? request.chain[0].origin)) finish(request);
+  // Unregistering cannot remove scripts already loaded. Notify all frames
+  // by tab ID even when Chrome no longer exposes the tab's URL.
   // A page can keep its button through another grant.
   const matches = await fieldMatches();
   for (const { id } of await chrome.tabs.query({})) {
-    chrome.tabs.sendMessage(id, { matches }, { frameId: 0 }).catch(() => {});
+    chrome.tabs.sendMessage(id, { matches }).catch(() => {});
   }
   await sync;
 });
@@ -110,44 +141,71 @@ function reserve(tab) {
   return request;
 }
 
-async function currentDocument(tab) {
-  const frame = await chrome.webNavigation.getFrame({ tabId: tab.id, frameId: 0 });
-  if (frame?.documentLifecycle === 'active' && frame.url === tab.url) return frame.documentId;
+// Looks for a form in this document, and starts to fill it if bind is set.
+// Pin the execution to that document and never inject into a replacement.
+async function formIn(tab, { documentId, url }, bind) {
+  const target = { tabId: tab.id, documentIds: [documentId] };
+  await chrome.scripting.executeScript({ target, files: ['fields.js'] });
+  const [{ result }] = await chrome.scripting.executeScript({
+    target,
+    args: [url, bind],
+    func: (expected, bind) => {
+      if (location.href !== expected) return false;
+      const login = inspectLogin();
+      if (login && bind) bindLogin(login, false, () => {});
+      return Boolean(login);
+    },
+  });
+  return result;
 }
 
-// Returns false if the page has no sign-in form to fill.
+// Returns why there is nothing to fill, as a notice for the extension page.
 async function start(tab) {
   if (pending || !eligible(tab)) return;
   const request = reserve(tab);
   try {
-    request.document = await currentDocument(tab);
-    if (pending !== request || !request.document) return finish(request);
-    // activeTab belongs to this user action. Pin both executions to the
-    // original document and never inject into a replacement or a subframe.
-    const target = { tabId: tab.id, documentIds: [request.document] };
-    await chrome.scripting.executeScript({ target, files: ['fields.js'] });
+    const frames = await framesIn(tab);
+    const page = chainOf(frames, 0);
+    if (pending !== request || page?.[0].url !== tab.url) return finish(request);
+    // activeTab belongs to this user action. It covers the origin of the top
+    // page, and nothing that is embedded from elsewhere.
+    request.chain = page;
+    if (await formIn(tab, page[0], true) || pending !== request) return;
+
+    const hosts = new Set();
+    const forms = [];
+    await Promise.all(frames.filter(it => it.frameId !== 0).map(async ({ frameId }) => {
+      const chain = chainOf(frames, frameId);
+      if (!chain) return;
+      const [{ origin }] = chain;
+      if (origin !== page[0].origin && !await fieldAllowed(origin)) {
+        if (fieldPattern(origin)) hosts.add(new URL(origin).hostname);
+      } else if (await formIn(tab, chain[0], false).catch(() => false)) {
+        forms.push(chain);
+      }
+    }));
     if (pending !== request) return;
-    const [{ result: accepted }] = await chrome.scripting.executeScript({
-      target,
-      args: [tab.url],
-      func: expected => {
-        if (window !== top || location.href !== expected) return false;
-        const login = inspectLogin();
-        if (!login) return false;
-        bindLogin(login, false, () => {});
-        return true;
-      },
-    });
-    if (!accepted) {
-      finish(request, '!', 'No sign-in form or code field that AuthPass can fill on this page');
-      return false;
+    // Don't guess between several.
+    if (forms.length === 1) {
+      [request.chain] = forms;
+      if (await formIn(tab, request.chain[0], true) || pending !== request) return;
     }
+    if (!forms.length && hosts.size) {
+      const [{ result }] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, documentIds: [page[0].documentId] }, func: () => unusableHosts(),
+      });
+      if (pending !== request) return;
+      result.forEach(host => hosts.delete(host));
+    }
+    finish(request, '!', 'No sign-in form or code field that AuthPass can fill on this page');
+    // Never ask for a whole list. A page can embed as many as it likes.
+    return !forms.length && hosts.size && hosts.size <= 3 ? { hosts: [...hosts].sort() } : 'no-form';
   } catch {
     finish(request);
   }
 }
-// Why nothing was filled, until the extension page has explained it: 'no-form'
-// or 'old-app'.
+// Why nothing was filled, until the extension page has explained it: 'no-form',
+// 'old-app', 'old-app-frame' or the hosts of embedded pages it can't look at.
 let notice = null;
 
 // Without a pairing or a form there is nothing to fill. Show the connection
@@ -155,8 +213,9 @@ let notice = null;
 async function clicked(tab) {
   notice = null;
   if (eligible(tab) && await profileStore().catch(() => {})) {
-    if (await start(tab) !== false) return;
-    notice = 'no-form';
+    const reason = await start(tab);
+    if (!reason) return;
+    notice = reason;
   }
   await chrome.runtime.openOptionsPage();
 }
@@ -166,9 +225,9 @@ chrome.runtime.onConnect.addListener(async page => {
   const sender = page.sender;
   const field = page.name.startsWith('field:');
   const step = field ? page.name.slice(6) : page.name;
-  if (!sender.tab || !eligible(sender.tab) ||
-      sender.frameId !== 0 || !sender.documentId || sender.documentLifecycle !== 'active' ||
-      sender.origin !== siteFor(sender.tab) || sender.url !== sender.tab.url ||
+  // A sandboxed frame has the address of its site, but not its origin.
+  if (!ready(sender.tab) || !sender.documentId || sender.documentLifecycle !== 'active' ||
+      !sender.origin || sender.origin !== eligibleOrigin(sender.url) ||
       !['both', 'username', 'password', 'code'].includes(step)) {
     page.disconnect();
     return;
@@ -177,8 +236,8 @@ chrome.runtime.onConnect.addListener(async page => {
     // A click can ask for the chooser. Only the app can approve a fill.
     if (pending || Date.now() < nextFieldPrompt) return page.disconnect();
     nextFieldPrompt = Date.now() + 1500;
-  } else if (!pending || pending.page || pending.tab.id !== sender.tab.id || pending.tab.url !== sender.url ||
-      pending.document !== sender.documentId) {
+  } else if (!pending || pending.page || pending.tab.id !== sender.tab.id ||
+      pending.chain?.[0].documentId !== sender.documentId) {
     return page.disconnect();
   }
   const request = field ? reserve(sender.tab) : pending;
@@ -191,9 +250,11 @@ chrome.runtime.onConnect.addListener(async page => {
   try {
     if (field) {
       if (!await fieldAllowed(sender.origin)) return finish(request);
-      request.document = await currentDocument(sender.tab);
+      request.chain = chainOf(await framesIn(sender.tab), sender.frameId);
     }
-    if (pending !== request || request.document !== sender.documentId) return finish(request);
+    const own = request.chain?.[0];
+    if (pending !== request || own?.documentId !== sender.documentId ||
+        own.url !== sender.url || own.origin !== sender.origin) return finish(request);
     await connect(request, step);
   } catch {
     await unanswered(request);
@@ -204,7 +265,9 @@ async function connect(request, step) {
   const { page } = request;
   const profile = await profileStore();
   if (!profile) return unanswered(request);
-  const signed = await signedRequest(profile, step, request.origin);
+  const above = request.chain.slice(1).map(({ origin }) => origin);
+  const signed = await signedRequest(profile, step, request.origin, undefined, undefined,
+    above.length ? above : undefined);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
@@ -218,10 +281,11 @@ async function connect(request, step) {
       const answer = await openReply(profile, signed, reply);
       if (request.field && !await fieldAllowed(request.origin)) return finish(request);
       const current = await chrome.tabs.get(request.tab.id);
-      const document = await currentDocument(current);
+      // The same documents at the same addresses, from the form to the top.
+      const chain = chainOf(await framesIn(current), request.chain[0].frameId);
       const expected = step === 'both' ? ['username', 'password'] : [step];
-      if (pending !== request || document !== request.document ||
-          siteFor(current) !== request.origin || current.url !== request.tab.url ||
+      if (pending !== request || !ready(current) ||
+          JSON.stringify(chain) !== JSON.stringify(request.chain) ||
           Object.keys(answer).length !== expected.length ||
           !expected.every(key => typeof answer[key] === 'string') ||
           (step === 'code' && !/^\d{6,10}$/.test(answer.code))) return finish(request);
@@ -234,7 +298,8 @@ async function connect(request, step) {
 }
 
 chrome.webNavigation.onBeforeNavigate.addListener(({ tabId, frameId }) => {
-  if (frameId === 0 && pending?.tab.id === tabId) finish(pending);
+  if (pending?.tab.id === tabId &&
+      (frameId === 0 || pending.chain?.some(it => it.frameId === frameId))) finish(pending);
 });
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (pending?.tab.id === id && (change.status === 'loading' || change.url)) finish(pending);

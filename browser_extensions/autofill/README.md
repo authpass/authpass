@@ -102,6 +102,19 @@ site. No login is requested.
 Chrome, without AuthPass or a pairing, run
 `node authpass/_tools/chrome_fill/check_fields.mjs "$chrome" "$out"`.
 
+If the username is already there and the password is empty, only the password
+is filled. The extension never changes that username and never overwrites a
+password. The request ends if the username changes. AuthPass isn't told the
+username, so choose the login that belongs to it.
+
+A form can also be in a page embedded in others, if all of them belong to the
+same site and use https. See the
+[rule for embedded forms](../../docs/agent-access/autofill-and-save.md#embedded-sign-in-forms).
+To try the real extension on such pages in headless Chrome, again without
+AuthPass, run
+`node authpass/_tools/chrome_fill/check_frames.mjs "$chrome" "$out"`. The
+decision about shared hosts is in AuthPass and has its tests there.
+
 A one-time code goes only into a field with `autocomplete="one-time-code"`
 that is the only field to type into in its form. A login form on the same page
 comes first. The extension declines a separate box for each digit and doesn't
@@ -147,7 +160,12 @@ bridge protocol together. The build never uploads or publishes anything.
   on a step it doesn't know. Newer versions add `codes: true` to the status
   reply, so without it the extension asks for an update of the app. Older
   extensions ignore that key and never ask for a code. Logins work in every
-  combination. Announce any further step in the status reply in the same way,
+  combination.
+- **Embedded pages** (extension 0.7.0) add the origins of the pages above to the
+  signed request, as `above`. AuthPass 1.10.0 refuses a request with a key it
+  doesn't know. Newer versions add `frames: true` to the status reply. Other
+  requests stay as they were.
+- **Anything further** needs an announcement in the status reply in the same way,
   never in the discovery reply, which older extensions check strictly.
 - **Recovery** uses a higher extension version containing the last working
   code. Recheck permissions, privacy disclosures and screenshots for each

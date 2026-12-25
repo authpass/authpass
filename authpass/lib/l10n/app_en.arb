@@ -511,6 +511,16 @@
   "@chromeFillCode": {
     "description": "Title above the address of the website that asks for a one-time code, also known as TOTP or 2FA code"
   },
+  "chromeFillEmbedded": "Embedded in {page}",
+  "@chromeFillEmbedded": {
+    "description": "Below the address of the website that asks for a login, if its form is part of another page",
+    "placeholders": {
+      "page": {
+        "type": "String",
+        "example": "https://www.example.com"
+      }
+    }
+  },
   "chromeConfirmRelated": "Use {username} saved for {site} here?",
   "@chromeConfirmRelated": {
     "description": "Chrome account chooser after a site requests a login for confirm related",
@@ -520,6 +530,24 @@
       },
       "site": {
         "type": "String"
+      }
+    }
+  },
+  "chromeConfirmEmbedded": "{username} is saved for {site}, but {host} will get it. Only continue if you trust {host}.",
+  "@chromeConfirmEmbedded": {
+    "description": "Chrome account chooser: question before filling a login into a form that a page embeds from another address of the same website. {site} is the address the login is saved for, {host} the address of the form.",
+    "placeholders": {
+      "username": {
+        "type": "String",
+        "example": "sam"
+      },
+      "site": {
+        "type": "String",
+        "example": "www.example.com"
+      },
+      "host": {
+        "type": "String",
+        "example": "help.example.com"
       }
     }
   },

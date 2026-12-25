@@ -146,7 +146,7 @@ class Profile {
     }
     final data = jsonDecode(body);
     if (data is! Map<String, dynamic> ||
-        data.length != (data.containsKey('manual') ? 6 : 5) ||
+        data.length != 5 + ['manual', 'above'].where(data.containsKey).length ||
         data['run'] != run ||
         data['app'] != app) {
       return null;
@@ -162,6 +162,10 @@ class Profile {
     // signed fill can name a different destination.
     if (site is! String ||
         (site != origin && (scope.isEmpty || !_fills.contains(step)))) {
+      return null;
+    }
+    if (data.containsKey('above') &&
+        (!_fills.contains(step) || !_sameSite(site, data['above']))) {
       return null;
     }
     final nonce = data['nonce'];
@@ -187,6 +191,23 @@ class Profile {
       return null;
     }
     return step as String;
+  }
+
+  /// Whether every page [above] an embedded one belongs to the same site. Two
+  /// customers of a shared host don't, and only the public suffix list tells.
+  static bool _sameSite(String site, Object? above) {
+    final domain = HumanAutofillMatcher(frameOrigin: site).registrableDomain;
+    return domain != null &&
+        above is List &&
+        above.isNotEmpty &&
+        above.length <= 4 &&
+        above.every(
+          (page) =>
+              page is String &&
+              HumanAutofillMatcher(frameOrigin: page).registrableDomain ==
+                  domain &&
+              Uri.parse(page).origin == page,
+        );
   }
 
   @NonNls
@@ -254,9 +275,12 @@ class Profile {
 }
 
 class Request {
-  Request(this.origin, this.step, this.entries);
+  Request(this.origin, this.step, this.entries, {this.top});
 
   final String origin;
+
+  /// The page in the address bar, if it embeds the one that asks.
+  final String? top;
   final String step;
   final List<KdbxEntry> entries;
   final choice = Completer<KdbxEntry?>();

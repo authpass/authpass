@@ -808,7 +808,11 @@ void main() {
   });
 
   var count = 0;
-  Future<Map<String, dynamic>?> ask(String step, {String? site}) async {
+  Future<Map<String, dynamic>?> ask(
+    String step, {
+    String? site,
+    List<String>? above,
+  }) async {
     final input = StreamController<List<int>>();
     Map<String, dynamic>? answer;
     final body = jsonEncode({
@@ -817,6 +821,7 @@ void main() {
       'origin': site ?? demo.origin,
       'step': step,
       'nonce': '${count++}'.padLeft(36, '0'),
+      'above': ?above,
     });
     input.add(Frame.encode({'body': body, 'signature': 'valid'}));
     await handle(
@@ -837,6 +842,53 @@ void main() {
     await input.close();
     return answer;
   }
+
+  testWidgets('an embedded page is matched by its own address', (tester) async {
+    await open(tester);
+    Map<String, dynamic>? answer;
+    Future<Request> request(List<String> above) async {
+      demo.pending = null;
+      await tester.pumpAndSettle();
+      answer = null;
+      unawaited(
+        ask('both', site: origin, above: above).then((it) => answer = it),
+      );
+      await settle(tester, () => demo.pending != null);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      return demo.pending!;
+    }
+
+    // The login saved for the page around it still counts as another host.
+    const top = 'https://www.example.com';
+    await request(['https://middle.example.com', top]);
+    expect(find.text(origin), findsOneWidget);
+    expect(find.text(loc.chromeFillEmbedded(top)), findsOneWidget);
+    expect(rows(tester), ['match@example.com', 'related@example.com']);
+    await tester.tap(find.text('match@example.com'));
+    await settle(tester, () => answer != null);
+    expect(answer!['username'], 'match@example.com');
+
+    // Chrome shows the address of the page around it, so name the receiver.
+    final host = Uri.parse(origin).host;
+    final receiver = find.textContaining('$host will get it');
+    final related = await request([top]);
+    await tester.tap(find.text('related@example.com'));
+    await tester.pumpAndSettle();
+    expect(receiver, findsOneWidget);
+    expect(answer, isNull);
+    demo.cancel(related);
+    await settle(tester, () => answer != null);
+
+    final same = await request([origin]);
+    expect(find.text(origin), findsOneWidget);
+    expect(find.text(loc.chromeFillEmbedded(origin)), findsNothing);
+    await tester.tap(find.text('related@example.com'));
+    await tester.pumpAndSettle();
+    expect(receiver, findsNothing);
+    demo.cancel(same);
+    await settle(tester, () => answer != null);
+  });
 
   testWidgets('an unanswered request closes after five minutes', (
     tester,
@@ -1022,6 +1074,7 @@ void main() {
         'paired': true,
         'locked': false,
         'codes': true,
+        'frames': true,
       });
       // The next step waits for the save instead of being dropped.
       final second = ask('both', site: origin);

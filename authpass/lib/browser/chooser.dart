@@ -69,6 +69,10 @@ class _ChooserState extends State<Chooser> {
   Request get _request => widget.request;
   late final _matcher = HumanAutofillMatcher(frameOrigin: _request.origin);
 
+  /// The page in Chrome's address bar, if the form comes from another address.
+  String? get _embeddedIn =>
+      _request.top == _request.origin ? null : _request.top;
+
   @override
   void initState() {
     super.initState();
@@ -174,7 +178,17 @@ class _ChooserState extends State<Chooser> {
     final related = _quality(entry) != null;
     final sites = savedSites(entry).take(3).join('\n');
     return [
-      if (related) ...[
+      if (related && _embeddedIn != null) ...[
+        // Somebody else can run the host of an embedded page, such as a help
+        // desk. Say who gets the login, because Chrome shows another address.
+        Text(
+          loc.chromeConfirmEmbedded(
+            name,
+            _site(entry),
+            siteLabel(_request.origin) ?? _request.origin,
+          ),
+        ),
+      ] else if (related) ...[
         Text(loc.chromeConfirmRelated(name, _site(entry))),
       ] else ...[
         Text(loc.chromeElsewhere(name)),
@@ -279,6 +293,9 @@ class _ChooserState extends State<Chooser> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (_embeddedIn case final top?) ...[
+          Text(loc.chromeFillEmbedded(top)),
+        ],
         if (listing && _picker.matches.isEmpty) ...[
           const SizedBox(height: 4),
           Text(switch (_request) {

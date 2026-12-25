@@ -11,11 +11,44 @@ function usernameHint(field) {
     login.test(value.replace(/[-_.\[\]]/g, '')));
 }
 
+// An embedded page has to belong to the same site as every page above it. This
+// only skips what can't qualify. AuthPass decides, as it knows all shared
+// hosts and country domains, where this knows just the common ones.
+function maybeSameSite(one, other) {
+  const end = host => host.split('.').slice(
+    /(?:^|\.)(?:ac|co|com|edu|gov|ne|net|or|org)\.[a-z]{2}$/.test(host) ? -3 : -2).join('.');
+  return end(one) === end(other);
+}
+
+function embeddable() {
+  return [...location.ancestorOrigins].every(origin => {
+    const above = URL.parse(origin);
+    return above?.protocol === 'https:' && maybeSameSite(above.hostname, location.hostname);
+  });
+}
+
+// Hosts that this page embeds only where AuthPass fills nothing: in frames that
+// are hidden, tiny or sandboxed without an origin. Many sites check a session
+// that way. This is only a hint from the page, so that nobody is asked for
+// access in vain. It never decides what is filled.
+function unusableHosts() {
+  const usable = new Map();
+  for (const frame of document.querySelectorAll('iframe')) {
+    const host = URL.parse(frame.src)?.hostname;
+    usable.set(host, usable.get(host) || (frame.clientWidth >= 120 && frame.clientHeight >= 28 &&
+      frame.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+      (!frame.hasAttribute('sandbox') || frame.sandbox.contains('allow-same-origin'))));
+  }
+  return [...usable].filter(([host, it]) => host && !it).map(([host]) => host);
+}
+
 function inspectLogin(requested = false) {
   // Chrome also hides a page while another window covers it, as AuthPass
   // does during a request. Only starting one needs a visible page.
-  if (window !== top || location.protocol !== 'https:' || window.origin !== location.origin ||
+  if (!embeddable() || location.protocol !== 'https:' || window.origin !== location.origin ||
       (document.hidden && !requested) || document.prerendering) return false;
+  // Nobody can see a form in a tiny frame.
+  if (window !== top && (innerWidth < 120 || innerHeight < 28)) return false;
   const url = location.href;
   const visible = field => field.isConnected &&
     !field.closest('[inert]') && field.offsetWidth && field.offsetHeight &&
@@ -85,7 +118,18 @@ function inspectLogin(requested = false) {
   }
 
   // A login on the same page comes first.
-  const found = candidates.length ? findLogin() : findCode();
+  let found = candidates.length ? findLogin() : findCode();
+  // Many sites fill in or remember the user name and only want the password.
+  // Leave that name alone, but keep an eye on it: it decides the account.
+  if (found?.password && found.username?.value) {
+    const { username: known, password } = found;
+    // Chrome may have filled in the password that belongs to this name. It
+    // hides that until somebody uses the page, so the field only looks empty.
+    if (password.matches(':autofill')) return false;
+    found = { known, name: known.value, password, step: 'password' };
+  }
+  // Until somebody uses the page, a whole login that Chrome filled in looks
+  // empty too. Whoever clicks AuthPass there wants its login instead.
   if (!found || loginFields(found).some(field => field.value)) return false;
   const [{ form }] = loginFields(found);
 
@@ -114,6 +158,7 @@ function inspectLogin(requested = false) {
   return { ...found, form, url, original };
 }
 
+// The fields to fill.
 function loginFields({ username, password, code }) {
   return [username, password, code].filter(Boolean);
 }
@@ -121,8 +166,8 @@ function loginFields({ username, password, code }) {
 // Preserve the original binding even if a page reverts changes before the
 // observer runs. A matching final snapshot alone cannot detect those edits.
 function watchLogin(login) {
-  const { username, password, code, form, url, original } = login;
-  const bound = [...loginFields(login), form, ...original.map(r => r.button)].filter(Boolean);
+  const { username, password, code, known, name, form, url, original } = login;
+  const bound = [...loginFields(login), known, form, ...original.map(r => r.button)].filter(Boolean);
   const containsBound = parent => bound.some(node => Node.prototype.contains.call(parent, node));
   const sensitive = new Set([
     'id', 'name', 'type', 'autocomplete', 'value', 'readonly', 'disabled', 'hidden', 'inert',
@@ -149,6 +194,7 @@ function watchLogin(login) {
     const current = inspectLogin(true);
     return current && current.url === url && current.form === form &&
       current.username === username && current.password === password && current.code === code &&
+      current.known === known && current.name === name &&
       current.original.length === original.length &&
       current.original.every(({ button, method, url }, i) =>
         button === original[i].button && method === original[i].method && url === original[i].url);
@@ -165,7 +211,7 @@ function bindLogin(login, fromField, onEnd) {
     if (!stillBound(records)) cancel();
   });
   function edited(event) {
-    if (fields.includes(event.target)) cancel();
+    if (event.target === login.known || fields.includes(event.target)) cancel();
   }
   function cancel() {
     if (!active) return;

@@ -48,6 +48,18 @@ const pages = [
   ['a login form', '/', '', 'both'],
   ['a user name', '/username', '', 'username'],
   ['a password', '/password', '', 'password'],
+  ['a password beside a filled user name', '/', `form.elements[0].value = 'sam'`, 'password'],
+  ['a password beside a filled name without a marker', '/dynamic', `form.elements[0].value = 'sam'`, 'password'],
+  ['a filled user name alone', '/username', `form.elements[0].value = 'sam'`, false],
+  ['a filled password', '/', `form.elements[1].value = 'x'`, false],
+  // Stand in for fields that Chrome filled in, but still hides.
+  ['a password that Chrome filled in beside a name', '/', `form.elements[0].value = 'sam';
+    form.elements[1].matches = it => it === ':autofill'`, false],
+  ['a login that Chrome filled in', '/', `for (const field of [...form.elements].slice(0, 2)) {
+    const { matches } = field;
+    field.matches = it => it === ':autofill' || matches.call(field, it);
+  }`, 'both'],
+  ['a filled user name and password', '/', `form.elements[0].value = 'sam'; form.elements[1].value = 'x'`, false],
 ];
 
 try {
@@ -78,8 +90,8 @@ try {
     }
 
     // Stands in for the worker, which checked and decrypted the answer.
-    async function answer(reply, edit = '', before = '') {
-      await visit('/code', before);
+    async function fill(path, reply, edit = '', before = '') {
+      await visit(path, before);
       return evaluate(`(() => {
         let receive;
         let confirmed = false;
@@ -88,13 +100,14 @@ try {
           postMessage(it) { confirmed = it; }, disconnect() {},
         };
         globalThis.chrome = { runtime: { connect: ({ name }) => { port.name = name; return port; } } };
+        const shown = [...document.querySelectorAll('input:not([type=hidden])')];
         bindLogin(inspectLogin(), true, () => {});
         ${edit};
         receive(${JSON.stringify(reply)});
-        const { value } = document.querySelector('#user_otp_attempt');
-        return [port.name, value, confirmed, inputs, changes, submissions].join();
+        return [port.name, ...shown.map(f => f.value), confirmed, inputs, changes, submissions].join();
       })()`);
     }
+    const answer = (...args) => fill('/code', ...args);
     assert.equal(await answer({ code: '012345' }), 'field:code,012345,true,1,1,0');
     assert.equal(await answer({ code: '012345' }, '', `field.type = 'number'`), 'field:code,012345,true,1,1,0');
     const nothing = 'field:code,,false,0,0,0';
@@ -108,7 +121,19 @@ try {
       `form.append(document.createElement('input'))`,
       `field.replaceWith(field.cloneNode())`,
     ]) assert.equal(await answer({ code: '012345' }, edit), nothing, edit);
-    console.log(product + ' found and filled only single code fields on ' + pages.length + ' pages');
+    const remember = (reply, edit) => fill('/', reply, edit, `form.elements[0].value = 'sam'`);
+    assert.equal(await remember({ password: 'x' }), 'field:password,sam,x,true,1,1,0');
+    assert.equal(await remember({ username: 'eve', password: 'x' }), 'field:password,sam,,false,0,0,0');
+    assert.equal(await remember({ password: 'x' }, `form.elements[1].value = 'typed'`),
+      'field:password,sam,typed,false,0,0,0');
+    // With and without telling anyone.
+    for (const event of ['', `; form.elements[0].dispatchEvent(new Event('input'))`]) {
+      assert.equal(await remember({ password: 'x' }, `form.elements[0].value = 'eve'` + event),
+        'field:password,eve,,false,0,0,0');
+      assert.equal(await remember({ password: 'x' }, `form.elements[0].value = ''` + event),
+        'field:password,,,false,0,0,0');
+    }
+    console.log(product + ' found and filled the right fields on ' + pages.length + ' pages');
   }, { args }));
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 5 });

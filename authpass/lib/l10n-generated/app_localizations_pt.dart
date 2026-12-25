@@ -426,8 +426,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get chromeFillCode => 'Fill a one-time code in Chrome';
 
   @override
+  String chromeFillEmbedded(String page) {
+    return 'Embedded in $page';
+  }
+
+  @override
   String chromeConfirmRelated(String username, String site) {
     return 'Use $username saved for $site here?';
+  }
+
+  @override
+  String chromeConfirmEmbedded(String username, String site, String host) {
+    return '$username is saved for $site, but $host will get it. Only continue if you trust $host.';
   }
 
   @override

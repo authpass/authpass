@@ -289,12 +289,18 @@ Future<void> handle(
       paired = true;
       reply = {'paired': true};
     } else if (step == 'status') {
-      // AuthPass 1.10.0 can't fill codes. The extension asks to update it if
-      // this is missing.
-      reply = {'paired': true, 'locked': demo.locked, 'codes': true};
+      // AuthPass 1.10.0 can't fill codes or embedded pages. The extension asks
+      // to update it if these are missing.
+      reply = {
+        'paired': true,
+        'locked': demo.locked,
+        'codes': true,
+        'frames': true,
+      };
     } else {
-      final site =
-          (jsonDecode(body) as Map<String, dynamic>)['origin'] as String;
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final site = data['origin'] as String;
+      final above = data['above'] as List<dynamic>?;
       if (demo.locked) {
         waiting = asked = true;
         final unlocked = demo.requestUnlock(site);
@@ -318,6 +324,7 @@ Future<void> handle(
         site,
         step,
         profile.candidates(demo.databases, code: step == 'code'),
+        top: above?.last as String?,
       );
       active = request;
       asked = true;

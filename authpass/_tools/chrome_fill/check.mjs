@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
+import { embedding } from './sample.mjs';
 
 export async function until(label, probe) {
   for (let attempt = 0; attempt < (process.platform === 'win32' ? 400 : 120); attempt++) {
@@ -225,12 +226,16 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
       '[...document.querySelectorAll("input:not([type=hidden])")].every(f => !f.value)'), 'Unexpected field change');
   }
 
-  async function prompt() {
+  async function chooser() {
     await until('native host connection', () => worker('Boolean(pending?.host)'));
     await until('AuthPass chooser', async () => {
       assert(await worker('Boolean(pending?.host)'), 'Request ended before the chooser appeared');
       return screen() === 'prompt';
     });
+  }
+
+  async function prompt() {
+    await chooser();
     await untouched();
   }
 
@@ -468,10 +473,24 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await empty();
   await begin('/dynamic', 'form.appendChild(document.createElement("input")).type = "email"');
   await empty();
-  await begin('/dynamic', 'form.elements[0].value = "existing"');
-  await finished();
-  assert(await site('form.elements[0].value === "existing" && !form.elements[1].value && inputs === 0'));
   console.log('Limited inferred usernames to a single matching field beside a password');
+
+  // The site already knows the user name. Fill only the password, and only
+  // while that name stays the same.
+  for (const path of ['/', '/dynamic']) {
+    await begin(path, 'form.elements[0].value = "existing"');
+    await chooser();
+    driver.write('personal@example.com\n');
+    await finished();
+    assert(await site('form.elements[0].value === "existing" && form.elements[1].value === "demo-personal"' +
+      ' && inputs === 1 && changes === 1'));
+  }
+  await begin('/', 'form.elements[0].value = "existing"');
+  await chooser();
+  await site('form.elements[0].value = "another"; form.elements[0].dispatchEvent(new Event("input")); true');
+  await finished();
+  assert(await site('form.elements[0].value === "another" && !form.elements[1].value && inputs === 0'));
+  console.log('Filled only the password beside a user name, until that name changed');
 
   await begin('/');
   await prompt();
@@ -577,9 +596,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await click('document.querySelector("input")');
   assert(await site('!' + icon), 'Unsafe form offered a field button');
 
-  await begin('/', 'form.querySelector("input").value = "existing"');
+  await begin('/', 'form.elements[1].value = "existing"');
   await finished();
-  assert(await site('form.querySelector("input").value === "existing" && inputs === 0'));
+  assert(await site('!form.elements[0].value && form.elements[1].value === "existing" && inputs === 0'));
 
   for (const edit of [
     'form.method = "get"',
@@ -663,6 +682,49 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await empty();
   }
   console.log('Declined separate digits, codes beside other fields and unsafe code forms');
+
+  // A sign-in form in a frame, below another host of the same site.
+  const outer = 'https://accounts.example.com';
+  await page('Page.navigate', { url: outer + embedding({ src: origin + '/' }) });
+  const inFrame = func => worker(`(async () => {
+    const [{ id }] = await chrome.tabs.query({ active: true });
+    const frame = (await framesIn({ id })).find(it => it.url === ${JSON.stringify(origin + '/')});
+    if (!frame) return;
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: id, documentIds: [frame.documentId] }, func: ${func} });
+    return result;
+  })()`);
+  await until('embedded form', () => inFrame(() => document.readyState === 'complete' && document.forms.length));
+  await until('embedding page', () => worker('chrome.tabs.query({ active: true }).then(([tab]) => ready(tab))'));
+  await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+  for (const place of [
+    () => { const { x, y } = document.querySelector('input').getBoundingClientRect(); return { x: x + 20, y: y + 10 }; },
+    () => {
+      const rect = document.querySelector('button[aria-label]')?.getBoundingClientRect();
+      return rect && { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    },
+  ]) {
+    const { x, y } = await until('embedded target', () => inFrame(place));
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      // The frame has a border of two pixels.
+      await page('Input.dispatchMouseEvent', { type, x: x + 2, y: y + 2, button: 'left', clickCount: 1 });
+    }
+  }
+  await chooser();
+  driver.write('personal@example.com\n');
+  await until('end of embedded request', () => worker('!pending'));
+  await until('chooser dismissal', () => screen() === 'idle');
+  assert(await inFrame(() => [...document.querySelectorAll('input')].map(f => f.value).join() ===
+    'personal@example.com,demo-personal'), 'Embedded form not filled');
+  // The extension would not even send these. AuthPass has the last word.
+  for (const above of [['https://www.example.org'], [outer, 'https://www.example.org'], ['http://www.example.com'], []]) {
+    assert(await worker(`profileStore().then(async profile => {
+      const request = await signedRequest(profile, 'both', DEMO_ORIGIN, undefined, undefined, ${JSON.stringify(above)});
+      return chrome.runtime.sendNativeMessage('app.authpass.demo', request).then(() => false, () => true);
+    })`), 'Accepted a form inside ' + above);
+    assert.equal(screen(), 'idle');
+  }
+  console.log('Filled an embedded form of the same site, and AuthPass refused other sites around it');
 
   // Chrome hides a page that AuthPass covers completely. Simulate it, as
   // window sizes and positions differ between machines.

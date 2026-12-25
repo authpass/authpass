@@ -72,10 +72,12 @@ const manualVersion = Promise.resolve(chrome.management?.getSelf()).then(
   self => self?.installType === 'development' ? chrome.runtime.getManifest().version : undefined,
   () => undefined);
 
-async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run) {
+// The origins above an embedded page go along only if there are any. AuthPass
+// 1.10.0 and earlier refuse such a request.
+async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run, above) {
   const body = JSON.stringify({
     run: run ?? await discoverRun(), app: profile.app, origin, step, nonce,
-    manual: await manualVersion,
+    manual: await manualVersion, above,
   });
   const signature = await crypto.subtle.sign('Ed25519', profile.signing, bytes(body));
   return { body, signature: encode(signature) };

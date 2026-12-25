@@ -814,11 +814,23 @@ abstract class AppLocalizations {
   /// **'Fill a one-time code in Chrome'**
   String get chromeFillCode;
 
+  /// Below the address of the website that asks for a login, if its form is part of another page
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded in {page}'**
+  String chromeFillEmbedded(String page);
+
   /// Chrome account chooser after a site requests a login for confirm related
   ///
   /// In en, this message translates to:
   /// **'Use {username} saved for {site} here?'**
   String chromeConfirmRelated(String username, String site);
+
+  /// Chrome account chooser: question before filling a login into a form that a page embeds from another address of the same website. {site} is the address the login is saved for, {host} the address of the form.
+  ///
+  /// In en, this message translates to:
+  /// **'{username} is saved for {site}, but {host} will get it. Only continue if you trust {host}.'**
+  String chromeConfirmEmbedded(String username, String site, String host);
 
   /// Device verification for a Chrome fill for pair reason
   ///

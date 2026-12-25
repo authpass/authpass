@@ -411,6 +411,7 @@ The launcher rejects a mismatch between the requested mode and build.
 bash _tools/chrome_fill/build.sh "$out/smoke" --smoke
 node ../browser_extensions/autofill/chrome/extension_test.mjs "$out"
 node _tools/chrome_fill/check_fields.mjs "$chrome" "$out"
+node _tools/chrome_fill/check_frames.mjs "$chrome" "$out"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
 AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
@@ -608,8 +609,10 @@ Only one demo Runner can own the listener at a time.
   The compact icon on other sites leaves room for password visibility
   controls. Unusual layouts can still overlap the icon. Use the toolbar
   for those forms.
-- The extension checks Chrome's top-level origin, document ID, lifecycle
-  and active tab. It holds the original fields and submission controls
+- The extension checks the origin, document ID and lifecycle that Chrome
+  reports, and the active tab. For an embedded page, it does so for every
+  page above it too, and AuthPass checks that all belong to
+  [the same site](../../../docs/agent-access/autofill-and-save.md#embedded-sign-in-forms). It holds the original fields and submission controls
   across the choice. It checks them again after DOM updates and immediately
   before writing. Unrelated updates can continue. Detaching a bound element,
   editing a bound input, changing the destination, hiding the page,
@@ -628,8 +631,9 @@ Only one demo Runner can own the listener at a time.
   one. Cancelling, locking or leaving the page ends the wait. The token's key
   never crosses the socket.
 - Only the requested fields of one chosen entry cross the socket. The demo
-  skips nonempty fields and refuses ambiguous forms, explicit GET and
-  cross-origin actions. It has no iframe or shadow-root support, popup
+  never changes nonempty fields and refuses ambiguous forms, explicit GET and
+  cross-origin actions. Beside a filled username, it asks only for the
+  password. It has no shadow-root support, popup
   account list, clipboard, submission or multi-page approval.
 - This is a local Developer ID build with synthetic accounts. Between
   checks, a process controlling the paired profile and desktop could
