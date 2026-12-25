@@ -23,6 +23,9 @@ class _Source extends Fake implements FileSource {
   String get displayPath => 'synthetic.kdbx';
 
   @override
+  String? saveNotice(AppLocalizations loc) => null;
+
+  @override
   Future<void> contentPreCache() async {}
 }
 
