@@ -9,15 +9,19 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/open_files.dart';
 import 'package:authpass/browser/pairing.dart';
+import 'package:authpass/browser/panel.dart';
 import 'package:authpass/browser/presence.dart';
+import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show FocusManager, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart' as ui;
 import 'package:rxdart/rxdart.dart';
 
 import '../util/kdbx3_fixture.dart';
@@ -157,6 +161,8 @@ void main() {
           return null;
         case 'elapsed':
           return 0;
+        case 'hostStatus':
+          return 'installed';
         default:
           fail('Unexpected ${call.method}');
       }
@@ -649,6 +655,190 @@ void main() {
       file.body.meta.databaseName.set('Renamed');
       await settle();
       expect(demo.states.values, [DatabaseState.unsaved]);
+    });
+  });
+
+  group('The settings', () {
+    late KdbxFile home;
+    late KdbxFile work;
+    late KdbxFile family;
+
+    Finder button(String label) => find.bySemanticsLabel(label);
+    bool enabled(WidgetTester tester, String label) => tester
+        .widget<ui.ButtonStyleButton>(
+          find.ancestor(
+            of: button(label),
+            matching: find.bySubtype<ui.ButtonStyleButton>(),
+          ),
+        )
+        .enabled;
+
+    /// Personal and Work are paired. Work is closed, Family is open.
+    Future<void> show(
+      WidgetTester tester, {
+      Stream<AppData>? preferences,
+    }) async {
+      await tester.runAsync(() async {
+        home = await vault('Personal');
+        work = await vault('Work');
+        family = await vault('Family');
+        bloc
+          ..open(home, local('1', 'personal.kdbx'))
+          ..open(work, local('2', 'work.kdbx'));
+        await paired(demo.available);
+        // Remembers the names.
+        expect(await demo.unlock(), isTrue);
+        bloc
+          ..shut(work)
+          ..open(family, local('3', 'family.kdbx'));
+      });
+      prompts.clear();
+      expect(demo.locked, isTrue);
+      final visible = PreviewVisibility(true);
+      addTearDown(visible.dispose);
+      await tester.pumpWidget(
+        ChromePanel(demo, visible, appDataChanged: preferences),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('name each database and say why it is not used', (
+      tester,
+    ) async {
+      await show(tester);
+      expect(find.text('Personal · personal.kdbx'), findsOneWidget);
+      expect(find.text('Work · work.kdbx'), findsOneWidget);
+      expect(find.text('Not open in AuthPass'), findsOneWidget);
+      expect(find.text('Family · family.kdbx'), findsOneWidget);
+      expect(
+        find.text('1 of 2 databases can be unlocked.'),
+        findsOneWidget,
+      );
+      expect(enabled(tester, 'Add Family · family.kdbx'), isTrue);
+      // Only the paired one.
+      expect(find.text('Ready'), findsOneWidget);
+
+      await tap(tester, find.text('Unlock'));
+      expect(find.text('Chrome can use 1 of 2 databases.'), findsOneWidget);
+      expect(find.text('Not open in AuthPass'), findsOneWidget);
+      // Also of databases that the unlocked session doesn't watch.
+      family.body.meta.databaseName.set('Renamed');
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+      expect(demo.locked, isFalse);
+      expect(
+        find.text('Save your changes in AuthPass first'),
+        findsOneWidget,
+      );
+      expect(enabled(tester, 'Add Renamed · family.kdbx'), isFalse);
+
+      bloc.open(home, local('1', 'personal.kdbx'), autofill: false);
+      await tester.pumpAndSettle();
+      expect(demo.locked, isTrue);
+      expect(find.text('Unlock'), findsNothing);
+      expect(find.textContaining('any of its databases'), findsOneWidget);
+      expect(
+        find.text('AutoFill is turned off in the settings of this database'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('add and remove with the keyboard', (tester) async {
+      await show(tester);
+      Future<void> press(String label) async {
+        for (var i = 0; i < 20; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          final focused = FocusManager.instance.primaryFocus?.context;
+          if (focused != null &&
+              find
+                  .descendant(
+                    of: find.byElementPredicate((e) => e == focused),
+                    matching: find.byWidgetPredicate(
+                      (widget) =>
+                          widget is Text && widget.semanticsLabel == label,
+                    ),
+                  )
+                  .evaluate()
+                  .isNotEmpty) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+            await tester.pumpAndSettle();
+            return;
+          }
+        }
+        fail('Tab never reaches $label');
+      }
+
+      await press('Add Family · family.kdbx');
+      expect(prompts, ['let Chrome also use Family · family.kdbx']);
+      expect(demo.states, hasLength(3));
+      expect(find.text('Also open in AuthPass'), findsNothing);
+      await press('Remove Work · work.kdbx');
+      // Without a question or an approval.
+      expect(demo.states.keys.map(demo.label), [
+        'Personal · personal.kdbx',
+        'Family · family.kdbx',
+      ]);
+      expect(prompts, hasLength(1));
+    });
+
+    testWidgets('ask before removing the last one', (tester) async {
+      await show(tester);
+      await tap(tester, button('Remove Work · work.kdbx'));
+      expect(find.text('Disconnect Chrome?'), findsNothing);
+      await tap(tester, button('Remove Personal · personal.kdbx'));
+      expect(find.text('Disconnect Chrome?'), findsOneWidget);
+      await tap(tester, find.text('Cancel'));
+      expect(demo.states, hasLength(1));
+      await tap(tester, button('Remove Personal · personal.kdbx'));
+      await tap(
+        tester,
+        find.widgetWithText(ui.FilledButton, 'Disconnect Chrome'),
+      );
+      expect(demo.profile, isNull);
+      expect(stored, isEmpty);
+      expect(find.text('Connect a Chrome profile'), findsOneWidget);
+    });
+
+    testWidgets('say once that adding was not approved', (tester) async {
+      await show(tester);
+      final failed = find.text('Authentication failed or was cancelled.');
+      authenticate = () async => false;
+      await tap(tester, button('Add Family · family.kdbx'));
+      expect(failed, findsOneWidget);
+      authenticate = () async => true;
+      await tap(tester, find.text('Unlock'));
+      expect(failed, findsNothing);
+      authenticate = () async => false;
+      await tap(tester, button('Add Family · family.kdbx'));
+      expect(failed, findsOneWidget);
+      expect(demo.locked, isFalse);
+      expect(demo.states, hasLength(2));
+    });
+
+    testWidgets('fit a narrow window with large text', (tester) async {
+      tester.view.physicalSize = const Size(360, 500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final preferences = StreamController<AppData>();
+      addTearDown(preferences.close);
+      preferences.add(AppData((b) => b.themeFontSizeFactor = 2));
+      // An overflow fails the test.
+      await show(tester, preferences: preferences.stream);
+      await tap(tester, button('Add Family · family.kdbx'));
+      await tap(tester, find.text('Unlock'));
+      expect(demo.locked, isFalse);
+      await tap(tester, button('Remove Work · work.kdbx'));
+      await tap(tester, button('Remove Family · family.kdbx'));
+      await tap(tester, button('Remove Personal · personal.kdbx'));
+      expect(find.text('Disconnect Chrome?'), findsOneWidget);
     });
   });
 

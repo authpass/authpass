@@ -181,22 +181,21 @@ class OpenFiles implements ChromeFiles {
   }
 
   @override
-  List<Database> others(Set<Database> scope) {
+  Map<Database, DatabaseState> others(Set<Database> scope) {
     final used = _match(scope).values.toList();
-    return [
-      for (final (:database, :state, :file, cloud: _) in _open) ...[
-        if (state == DatabaseState.ready &&
-            // Also not a second time, when the same file is open twice.
-            !used.any(
-              (item) =>
-                  identical(item.file, file) ||
-                  database.location != null &&
-                      item.database.location == database.location,
-            )) ...[
-          database,
-        ],
-      ],
-    ];
+    return {
+      for (final (:database, :state, :file, cloud: _) in _open) ...{
+        // Also not a second time, when the same file is open twice.
+        if (!used.any(
+          (item) =>
+              identical(item.file, file) ||
+              database.location != null &&
+                  item.database.location == database.location,
+        )) ...{
+          database: state,
+        },
+      },
+    };
   }
 
   /// Reports when files open or close, and separately when one is edited or
@@ -262,7 +261,13 @@ class OpenFiles implements ChromeFiles {
   // distinction. Otherwise it is only noise next to the pairing code.
   @override
   List<Database> get available {
-    final ready = others(const {});
+    final ready = [
+      for (final MapEntry(key: db, value: state) in others(
+        const {},
+      ).entries) ...[
+        if (state == DatabaseState.ready) ...[db],
+      ],
+    ];
     return [
       for (final db in ready) ...[
         if (ready.where((other) => other.label == db.label).length > 1) ...[

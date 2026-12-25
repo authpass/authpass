@@ -116,9 +116,76 @@
   "@chromeField": {
     "description": "Chrome autofill setup in AuthPass preferences for field"
   },
-  "chromeChangeScope": "To change access, disconnect and pair again.",
-  "@chromeChangeScope": {
-    "description": "Chrome autofill setup in AuthPass preferences for change scope"
+  "chromeDisconnectInfo": "After disconnecting, Chrome can’t use any database until you pair it again.",
+  "@chromeDisconnectInfo": {
+    "description": "Next to the button “Disconnect Chrome”"
+  },
+  "chromeDatabases": "Databases Chrome may use",
+  "@chromeDatabases": {
+    "description": "Title of a list in the Chrome autofill settings. Each database has a status below its name and a button “Remove”"
+  },
+  "chromeOtherDatabases": "Also open in AuthPass",
+  "@chromeOtherDatabases": {
+    "description": "Title above the databases that are open in AuthPass, but which Chrome may not use. Each has a button “Add…”"
+  },
+  "chromeDatabaseReady": "Ready",
+  "@chromeDatabaseReady": {
+    "description": "Status of a database in the Chrome autofill settings: Chrome can use it once Chrome access is unlocked"
+  },
+  "chromeDatabaseClosed": "Not open in AuthPass",
+  "@chromeDatabaseClosed": {
+    "description": "Status of a database in the Chrome autofill settings: Chrome can’t use it until it is opened in AuthPass"
+  },
+  "chromeDatabaseNameless": "Not open in AuthPass. You’ll see its name once it’s open.",
+  "@chromeDatabaseNameless": {
+    "description": "Status of a database in the Chrome autofill settings. It was paired with an older AuthPass, which did not remember the name"
+  },
+  "chromeDatabaseUnsaved": "Save your changes in AuthPass first",
+  "@chromeDatabaseUnsaved": {
+    "description": "Status of a database in the Chrome autofill settings: Chrome can’t use it while it has unsaved changes"
+  },
+  "chromeDatabaseDisabled": "AutoFill is turned off in the settings of this database",
+  "@chromeDatabaseDisabled": {
+    "description": "Status of a database in the Chrome autofill settings. The setting is called “AutoFill”, see databaseAutofill"
+  },
+  "chromeRemoveDatabase": "Remove",
+  "@chromeRemoveDatabase": {
+    "description": "Button next to a database: Chrome may not use it any more. The database itself stays as it is"
+  },
+  "chromeRemoveDatabaseNamed": "Remove {name}",
+  "@chromeRemoveDatabaseNamed": {
+    "description": "What screen readers say for the button “Remove” next to a database",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeAddDatabase": "Add…",
+  "@chromeAddDatabase": {
+    "description": "Button next to a database that is open: Chrome may use it, too. Asks for Touch ID or Windows Hello first"
+  },
+  "chromeAddDatabaseNamed": "Add {name}",
+  "@chromeAddDatabaseNamed": {
+    "description": "What screen readers say for the button “Add…” next to a database",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeRemoveLastTitle": "Disconnect Chrome?",
+  "@chromeRemoveLastTitle": {
+    "description": "Title of the question before removing the only database Chrome may use"
+  },
+  "chromeRemoveLastDetails": "Chrome may use only “{name}”. If you remove it, AuthPass disconnects Chrome. To use Chrome again, you have to pair it again.",
+  "@chromeRemoveLastDetails": {
+    "description": "Question before removing the only database Chrome may use. The buttons are “Cancel” and “Disconnect Chrome”",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "chromeWaitingForStorage": "Waiting for Chrome to save the pairing",
   "@chromeWaitingForStorage": {
@@ -313,21 +380,27 @@
   "@chromeDatabase": {
     "description": "Device verification for a Chrome fill for database"
   },
-  "chromeAllowed": "Allowed databases · {names}",
-  "@chromeAllowed": {
-    "description": "Chrome autofill setup in AuthPass preferences for allowed",
+  "chromeUsing": "{total, plural, =1{Chrome can use the database below.} other{Chrome can use {ready} of {total} databases.}}",
+  "@chromeUsing": {
+    "description": "Below the title “Chrome paired”. A list below it shows why Chrome can’t use the other databases",
     "placeholders": {
-      "names": {
-        "type": "String"
+      "ready": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
       }
     }
   },
-  "chromePairedNames": "Paired with Chrome · {names}",
-  "@chromePairedNames": {
-    "description": "Chrome autofill setup in AuthPass preferences for paired names",
+  "chromeUnlockSome": "{ready} of {total} databases can be unlocked.",
+  "@chromeUnlockSome": {
+    "description": "Below the title “Chrome access locked” if Chrome can’t use all of its databases now. A list below it shows why. There are always at least two",
     "placeholders": {
-      "names": {
-        "type": "String"
+      "ready": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
       }
     }
   },
@@ -340,9 +413,14 @@
       }
     }
   },
-  "chromeOpenPaired": "Open the database you paired from your last opened files. If it’s already open, save your changes.",
+  "chromeOpenPaired": "{total, plural, =1{Chrome can’t use its database right now. Below you see why.} other{Chrome can’t use any of its databases right now. Below you see why.}}",
   "@chromeOpenPaired": {
-    "description": "Shown instead of the unlock button while a database paired with Chrome is closed or has unsaved changes"
+    "description": "Shown instead of the unlock button. The list below it shows for each database for example “Not open in AuthPass” or “Save your changes in AuthPass first”",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
   },
   "chromeOpenPairedFor": "Chrome is waiting for a login for {origin}. You’ll continue here afterwards.",
   "@chromeOpenPairedFor": {

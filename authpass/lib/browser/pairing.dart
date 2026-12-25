@@ -329,8 +329,16 @@ class Demo extends ChangeNotifier {
     },
   };
 
-  /// Open databases that could be added to the pairing.
-  List<Database> get addable => _files.others(profile?.scope ?? const {});
+  /// The databases that are open, but not paired.
+  Map<Database, DatabaseState> get others =>
+      _files.others(profile?.scope ?? const {});
+
+  /// Those of [others] that could be added to the pairing now.
+  List<Database> get addable => [
+    for (final MapEntry(key: db, value: state) in others.entries) ...[
+      if (state == DatabaseState.ready) ...[db],
+    ],
+  ];
 
   Map<Database, ({Database database, DatabaseState state})> _find() =>
       _files.find(profile?.scope ?? const {});
@@ -349,7 +357,7 @@ class Demo extends ChangeNotifier {
     final own = found[db]!.database.label;
     final same = {
       for (final item in found.values) ...{item.database},
-      ..._files.others(scope),
+      ..._files.others(scope).keys,
     }.where((other) => other.label == own);
     return same.length > 1
         ? '$own · ${db.name.substring(0, 6)}' // NON-NLS
@@ -574,6 +582,8 @@ class Demo extends ChangeNotifier {
     // Open sessions watch their own files, and an approval opens them again.
     _endIfMoreReady();
     if (!locked || opening || (profile?.presence.checking ?? false)) {
+      // The settings also show the state of the other databases.
+      notifyListeners();
       return;
     }
     _filesReady(ready);

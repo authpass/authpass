@@ -113,8 +113,55 @@ class AppLocalizationsDe extends AppLocalizations {
       'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.';
 
   @override
-  String get chromeChangeScope =>
-      'To change access, disconnect and pair again.';
+  String get chromeDisconnectInfo =>
+      'After disconnecting, Chrome can’t use any database until you pair it again.';
+
+  @override
+  String get chromeDatabases => 'Databases Chrome may use';
+
+  @override
+  String get chromeOtherDatabases => 'Also open in AuthPass';
+
+  @override
+  String get chromeDatabaseReady => 'Ready';
+
+  @override
+  String get chromeDatabaseClosed => 'Not open in AuthPass';
+
+  @override
+  String get chromeDatabaseNameless =>
+      'Not open in AuthPass. You’ll see its name once it’s open.';
+
+  @override
+  String get chromeDatabaseUnsaved => 'Save your changes in AuthPass first';
+
+  @override
+  String get chromeDatabaseDisabled =>
+      'AutoFill is turned off in the settings of this database';
+
+  @override
+  String get chromeRemoveDatabase => 'Remove';
+
+  @override
+  String chromeRemoveDatabaseNamed(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get chromeAddDatabase => 'Add…';
+
+  @override
+  String chromeAddDatabaseNamed(String name) {
+    return 'Add $name';
+  }
+
+  @override
+  String get chromeRemoveLastTitle => 'Disconnect Chrome?';
+
+  @override
+  String chromeRemoveLastDetails(String name) {
+    return 'Chrome may use only “$name”. If you remove it, AuthPass disconnects Chrome. To use Chrome again, you have to pair it again.';
+  }
 
   @override
   String get chromeWaitingForStorage =>
@@ -278,13 +325,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chromeDatabase => 'Database';
 
   @override
-  String chromeAllowed(String names) {
-    return 'Allowed databases · $names';
+  String chromeUsing(int ready, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'Chrome can use $ready of $total databases.',
+      one: 'Chrome can use the database below.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String chromePairedNames(String names) {
-    return 'Paired with Chrome · $names';
+  String chromeUnlockSome(int ready, int total) {
+    return '$ready of $total databases can be unlocked.';
   }
 
   @override
@@ -293,8 +346,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get chromeOpenPaired =>
-      'Open the database you paired from your last opened files. If it’s already open, save your changes.';
+  String chromeOpenPaired(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other:
+          'Chrome can’t use any of its databases right now. Below you see why.',
+      one: 'Chrome can’t use its database right now. Below you see why.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chromeOpenPairedFor(String origin) {

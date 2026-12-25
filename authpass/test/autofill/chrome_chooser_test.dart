@@ -65,7 +65,7 @@ class _Files implements ChromeFiles {
   };
 
   @override
-  List<Database> others(Set<Database> scope) => const [];
+  Map<Database, DatabaseState> others(Set<Database> scope) => const {};
 
   @override
   String identity(Set<Database> scope) => 'pin';

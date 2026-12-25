@@ -19,8 +19,9 @@ abstract class ChromeFiles {
     Set<Database> scope,
   );
 
-  /// The open databases that are ready, but not in [scope].
-  List<Database> others(Set<Database> scope);
+  /// The open databases that are not in [scope], and whether Chrome could use
+  /// them.
+  Map<Database, DatabaseState> others(Set<Database> scope);
   String identity(Set<Database> scope);
   Future<KdbxFile?> open(Database db);
   bool current(Map<Database, KdbxFile> opened);
@@ -78,11 +79,11 @@ class SampleFiles implements ChromeFiles {
   };
 
   @override
-  List<Database> others(Set<Database> scope) => [
-    for (final db in available) ...[
-      if (!scope.contains(db)) ...[db],
-    ],
-  ];
+  Map<Database, DatabaseState> others(Set<Database> scope) => {
+    for (final db in available) ...{
+      if (!scope.contains(db)) ...{db: DatabaseState.ready},
+    },
+  };
 
   @override
   void release(KdbxFile file) => file.dispose();

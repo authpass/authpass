@@ -4,6 +4,10 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
+## 1.10.1
+
+* [macos, windows] Chrome: see which databases Chrome may use, and add or remove them without pairing again. Not all of them have to be open.
+
 ## 1.10.0
 
 * [android] AutoFill: pick a login right at the login field. Android 12 or later.
