@@ -17,7 +17,7 @@ AuthPass has the features. The problems are in how the everyday path is presente
 2. **Navigation is hidden.** Groups are a checkbox filter in a drawer, and one overflow menu holds groups, settings, vaults, support and Lock.
 3. **Large screens show a stretched phone app.** Forms run the full width, groups stay in a drawer, and nothing uses the space.
 4. **There is no consistent identity.** Light mode shows stock Material purple instead of AuthPass indigo.
-5. **Four defects lose work or block use.** They should be fixed now, independent of any redesign. D1 and D4 were fixed after the audit in [authpass/authpass#624](https://github.com/authpass/authpass/pull/624).
+5. **Four defects lose work or block use.** They should be fixed now, independent of any redesign. On phones, D1 and D4 were fixed after the audit in [authpass/authpass#624](https://github.com/authpass/authpass/pull/624). [authpass/authpass#632](https://github.com/authpass/authpass/pull/632) does the same for the tablet layout and keeps unsaved edits in D2, and [authpass/authpass#629](https://github.com/authpass/authpass/pull/629) fixes D3. Both were still open on 25 December 2026.
 
 ## Defects to fix first
 
