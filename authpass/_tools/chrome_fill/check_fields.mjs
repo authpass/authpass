@@ -52,9 +52,13 @@ const pages = [
   ['a password beside a filled name without a marker', '/dynamic', `form.elements[0].value = 'sam'`, 'password'],
   ['a filled user name alone', '/username', `form.elements[0].value = 'sam'`, false],
   ['a filled password', '/', `form.elements[1].value = 'x'`, false],
-  // Stands in for a password that Chrome filled in, but still hides.
-  ['a password that Chrome filled in', '/', `form.elements[0].value = 'sam';
+  // Stand in for fields that Chrome filled in, but still hides.
+  ['a password that Chrome filled in beside a name', '/', `form.elements[0].value = 'sam';
     form.elements[1].matches = it => it === ':autofill'`, false],
+  ['a login that Chrome filled in', '/', `for (const field of [...form.elements].slice(0, 2)) {
+    const { matches } = field;
+    field.matches = it => it === ':autofill' || matches.call(field, it);
+  }`, 'both'],
   ['a filled user name and password', '/', `form.elements[0].value = 'sam'; form.elements[1].value = 'x'`, false],
 ];
 

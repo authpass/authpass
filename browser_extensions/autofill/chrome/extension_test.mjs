@@ -586,7 +586,7 @@ test('an embedded page counts only below pages that could be of the same site', 
 });
 
 test('the toolbar fills the only embedded form, and asks for access to its host', async () => {
-  const { clicked, active, ask, grant, frames, injections, profile, tab } = await testWorker();
+  const { clicked, active, ask, grant, revoke, frames, injections, profile, tab } = await testWorker();
   profile.stored = {};
   embed(frames, 'https://accounts.example.com/a', 'https://accounts.example.com/b');
   frames[2].parentFrameId = 0;
@@ -607,6 +607,9 @@ test('the toolbar fills the only embedded form, and asks for access to its host'
   // Only one of them gets to fill anything.
   assert.deepEqual(injections.filter(({ args }) => args?.[1]).map(({ target }) => target.documentIds[0]),
     ['original', 'embedded1']);
+  // The form hasn't connected yet when Chrome withdraws the access.
+  await revoke('https://accounts.example.com/*');
+  assert(!active());
   for (const form of [[], ['embedded1', 'embedded2']]) {
     const other = await testWorker();
     other.profile.stored = {};

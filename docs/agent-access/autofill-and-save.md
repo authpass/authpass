@@ -158,9 +158,9 @@ fill:
   before anything is filled.
 - The toolbar looks at the top page first, then at the frames. It fills only if
   exactly one of the frames it can read has a form. A frame with
-  `display: none` or a tiny one doesn't count. A frame that the page above makes
-  transparent or moves out of view still does, because the document in the frame
-  can't tell.
+  `display: none` or a tiny one doesn't count. A frame that the page above hides
+  in another way or moves out of view still does, because the document in the
+  frame can't tell.
 
 **Access.** A click in the toolbar gives the extension access to the origin of
 the top page only, checked in Chrome 159. A frame from another host needs the
@@ -197,9 +197,13 @@ A form with a user name that is already filled in gets only the password. The
 extension never changes that name, and ends the request if it changes. It does
 **not** tell AuthPass the name. That would send page content to the app for the
 first time, for little: the person sees the user names in the chooser, and a
-wrong choice puts a password of this site into the form of this site. A password
-that Chrome filled in counts as filled, even while Chrome still hides it from
-the extension.
+wrong choice puts a password of this site into the form of this site.
+
+Chrome hides a login that it filled in itself until somebody uses the page,
+checked in Chrome 159. Until then, both fields look empty, and a click in the
+toolbar replaces the whole login, as it did before. A hidden password beside a
+name that the site filled in counts as filled, because it may belong to that
+name.
 
 ### Matching for people
 

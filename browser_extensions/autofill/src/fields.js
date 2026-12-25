@@ -123,11 +123,14 @@ function inspectLogin(requested = false) {
   // Leave that name alone, but keep an eye on it: it decides the account.
   if (found?.password && found.username?.value) {
     const { username: known, password } = found;
+    // Chrome may have filled in the password that belongs to this name. It
+    // hides that until somebody uses the page, so the field only looks empty.
+    if (password.matches(':autofill')) return false;
     found = { known, name: known.value, password, step: 'password' };
   }
-  // Chrome can fill in a saved password when the page opens, but keeps it from
-  // scripts until somebody uses the page. Such a field only looks empty.
-  if (!found || loginFields(found).some(field => field.value || field.matches(':autofill'))) return false;
+  // Until somebody uses the page, a whole login that Chrome filled in looks
+  // empty too. Whoever clicks AuthPass there wants its login instead.
+  if (!found || loginFields(found).some(field => field.value)) return false;
   const [{ form }] = loginFields(found);
 
   // Stay narrower than P23 until there is UI for risky destinations.
