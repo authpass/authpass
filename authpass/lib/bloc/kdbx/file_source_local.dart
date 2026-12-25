@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/path_utils.dart';
@@ -89,6 +90,9 @@ class FileSourceLocal extends FileSource {
   @visibleForTesting
   static Duration createdFileCheckDelay = const Duration(seconds: 5);
 
+  @visibleForTesting
+  static RecoveryCopies recoveryCopies = const RecoveryCopies();
+
   FileInfo? _filePickerInfo;
 
   FileInfo? get filePickerInfo {
@@ -123,7 +127,12 @@ class FileSourceLocal extends FileSource {
 
   @override
   Stream<FileContent> load() async* {
-    yield await _accessFile((f) async => FileContent(await f.readAsBytes()));
+    final content = await _accessFile(
+      (f) async => FileContent(await f.readAsBytes()),
+    );
+    // The app can also be killed when everything was stored already.
+    await _removeStoredCopy(content.content);
+    yield content;
   }
 
   Future<T> _accessFile<T>(Future<T> Function(File file) cb) async {
@@ -262,6 +271,69 @@ class FileSourceLocal extends FileSource {
   }
 
   Future<void> _write(Uint8List bytes) async {
+    final document = _overwrittenInPlace;
+    if (document == null) {
+      return _writeFile(bytes);
+    }
+    try {
+      await recoveryCopies.keep(document, bytes);
+    } catch (e, stackTrace) {
+      // Not saving at all would be worse than saving without a copy.
+      _logger.warning('Unable to keep a recovery copy.', e, stackTrace);
+    }
+    await _writeFile(bytes);
+    try {
+      await _removeStoredCopy(await _accessFile((f) => f.readAsBytes()));
+    } catch (e, stackTrace) {
+      _logger.warning('Keeping the recovery copy.', e, stackTrace);
+    }
+  }
+
+  /// Identifies this file if a save has to overwrite it in place, null if it is
+  /// replaced as a whole.
+  ///
+  /// On iOS, the file picker replaces the file. See also [writeFileSafely].
+  String? get _overwrittenInPlace {
+    if (filePickerIdentifier != null) {
+      return AuthPassPlatform.isIOS
+          ? null
+          : filePickerInfo?.uri ?? filePickerIdentifier;
+    }
+    return AuthPassPlatform.isMacOS && macOsSecureBookmark != null
+        ? file.absolute.path
+        : null;
+  }
+
+  /// Removes the recovery copy if it is exactly what storage has, which was
+  /// just read as [stored].
+  Future<void> _removeStoredCopy(Uint8List stored) async {
+    final document = _overwrittenInPlace;
+    final copy = await findRecoveryCopy();
+    if (document == null || copy == null || !ByteUtils.eq(copy.bytes, stored)) {
+      return;
+    }
+    try {
+      await recoveryCopies.remove(document);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to remove the recovery copy.', e, stackTrace);
+    }
+  }
+
+  @override
+  Future<RecoveryCopy?> findRecoveryCopy() async {
+    final document = _overwrittenInPlace;
+    if (document == null) {
+      return null;
+    }
+    try {
+      return await recoveryCopies.find(document);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to read the recovery copy.', e, stackTrace);
+      return null;
+    }
+  }
+
+  Future<void> _writeFile(Uint8List bytes) async {
     if (filePickerIdentifier != null) {
       _logger.finer('Writing into file with file picker.');
       final identifier = filePickerInfo?.identifier ?? filePickerIdentifier;
