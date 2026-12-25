@@ -229,6 +229,13 @@ async function topOnly({ worker, tab, id, visit, start }) {
   await visit(inside(top, { src: accounts + '/' }, { src: other + '/' }));
   assert.deepEqual(await start(), { hosts: ['accounts.example.com'] });
   assert.deepEqual(await worker('asked'), []);
+  for (const attributes of [{ width: 1, height: 1 }, { style: 'display:none' }, { style: 'visibility:hidden' },
+    { sandbox: 'allow-scripts' }]) {
+    await visit(page(top, accounts + '/', attributes));
+    assert.equal(await start(), 'no-form', JSON.stringify(attributes));
+  }
+  await visit(inside(top, { src: accounts + '/', width: 1, height: 1 }, { src: accounts + '/' }));
+  assert.deepEqual(await start(), { hosts: ['accounts.example.com'] });
   await visit(page(top, top + '/'));
   await start();
   await until('same origin', () => worker('asked.length'));

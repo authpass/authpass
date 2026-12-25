@@ -27,6 +27,21 @@ function embeddable() {
   });
 }
 
+// Hosts that this page embeds only where AuthPass fills nothing: in frames that
+// are hidden, tiny or sandboxed without an origin. Many sites check a session
+// that way. This is only a hint from the page, so that nobody is asked for
+// access in vain. It never decides what is filled.
+function unusableHosts() {
+  const usable = new Map();
+  for (const frame of document.querySelectorAll('iframe')) {
+    const host = URL.parse(frame.src)?.hostname;
+    usable.set(host, usable.get(host) || (frame.clientWidth >= 120 && frame.clientHeight >= 28 &&
+      frame.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+      (!frame.hasAttribute('sandbox') || frame.sandbox.contains('allow-same-origin'))));
+  }
+  return [...usable].filter(([host, it]) => host && !it).map(([host]) => host);
+}
+
 function inspectLogin(requested = false) {
   // Chrome also hides a page while another window covers it, as AuthPass
   // does during a request. Only starting one needs a visible page.
@@ -110,7 +125,9 @@ function inspectLogin(requested = false) {
     const { username: known, password } = found;
     found = { known, name: known.value, password, step: 'password' };
   }
-  if (!found || loginFields(found).some(field => field.value)) return false;
+  // Chrome can fill in a saved password when the page opens, but keeps it from
+  // scripts until somebody uses the page. Such a field only looks empty.
+  if (!found || loginFields(found).some(field => field.value || field.matches(':autofill'))) return false;
   const [{ form }] = loginFields(found);
 
   // Stay narrower than P23 until there is UI for risky destinations.

@@ -60,7 +60,8 @@ function chainOf(frames, frameId) {
     chain.push({ frameId: id, documentId: frame.documentId, url: frame.url, origin });
     id = frame.parentFrameId;
   }
-  return chain;
+  // Another page can be kept ready in the same tab, with its own top frame.
+  if (chain.at(-1)?.frameId === 0) return chain;
 }
 
 // Chrome owns the list of grants. Never persist URLs from browsing or
@@ -116,7 +117,8 @@ chrome.permissions.onRemoved.addListener(async ({ origins }) => {
   const sync = syncFields();
   const request = pending;
   // The toolbar needs such a grant for an embedded page too.
-  if ((request?.field || request?.chain?.length > 1) && !await fieldAllowed(request.origin)) finish(request);
+  if ((request?.field || request?.chain?.length > 1) &&
+      !await fieldAllowed(request.origin ?? request.chain[0].origin)) finish(request);
   // Unregistering cannot remove scripts already loaded. Notify all frames
   // by tab ID even when Chrome no longer exposes the tab's URL.
   // A page can keep its button through another grant.
@@ -188,8 +190,16 @@ async function start(tab) {
       [request.chain] = forms;
       if (await formIn(tab, request.chain[0], true) || pending !== request) return;
     }
+    if (!forms.length && hosts.size) {
+      const [{ result }] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, documentIds: [page[0].documentId] }, func: () => unusableHosts(),
+      });
+      if (pending !== request) return;
+      result.forEach(host => hosts.delete(host));
+    }
     finish(request, '!', 'No sign-in form or code field that AuthPass can fill on this page');
-    return !forms.length && hosts.size ? { hosts: [...hosts].sort() } : 'no-form';
+    // Never ask for a whole list. A page can embed as many as it likes.
+    return !forms.length && hosts.size && hosts.size <= 3 ? { hosts: [...hosts].sort() } : 'no-form';
   } catch {
     finish(request);
   }

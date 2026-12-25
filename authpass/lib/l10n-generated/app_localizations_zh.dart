@@ -339,6 +339,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String chromeConfirmEmbedded(String username, String site, String host) {
+    return '$username is saved for $site, but $host will get it. Only continue if you trust $host.';
+  }
+
+  @override
   String chromePairReason(String names, String frequency) {
     return 'pair Chrome with $names. Ask before filling: $frequency.';
   }

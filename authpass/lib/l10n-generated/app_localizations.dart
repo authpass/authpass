@@ -688,6 +688,12 @@ abstract class AppLocalizations {
   /// **'Use {username} saved for {site} here?'**
   String chromeConfirmRelated(String username, String site);
 
+  /// Chrome account chooser: question before filling a login into a form that a page embeds from another address of the same website. {site} is the address the login is saved for, {host} the address of the form.
+  ///
+  /// In en, this message translates to:
+  /// **'{username} is saved for {site}, but {host} will get it. Only continue if you trust {host}.'**
+  String chromeConfirmEmbedded(String username, String site, String host);
+
   /// Device verification for a Chrome fill for pair reason
   ///
   /// In en, this message translates to:

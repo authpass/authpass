@@ -52,6 +52,9 @@ const pages = [
   ['a password beside a filled name without a marker', '/dynamic', `form.elements[0].value = 'sam'`, 'password'],
   ['a filled user name alone', '/username', `form.elements[0].value = 'sam'`, false],
   ['a filled password', '/', `form.elements[1].value = 'x'`, false],
+  // Stands in for a password that Chrome filled in, but still hides.
+  ['a password that Chrome filled in', '/', `form.elements[0].value = 'sam';
+    form.elements[1].matches = it => it === ':autofill'`, false],
   ['a filled user name and password', '/', `form.elements[0].value = 'sam'; form.elements[1].value = 'x'`, false],
 ];
 

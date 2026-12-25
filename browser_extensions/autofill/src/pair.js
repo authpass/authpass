@@ -92,8 +92,8 @@ async function explain() {
   } else if (notice?.hosts) {
     const hosts = notice.hosts.join(', ');
     show('connected', 'Connected to AuthPass', 'Look for the sign-in form in an embedded page?',
-      'AuthPass found no empty sign-in form on the page itself, but it embeds pages from ' + hosts +
-      '. AuthPass can look there only if you allow it in Chrome.');
+      'AuthPass found no empty sign-in form on the page itself. If the password is already filled in, clear it and click AuthPass again. The page also embeds ' + hosts +
+      '. To look there, AuthPass needs access in Chrome. Its button then appears in login fields there, too.');
     link.hidden = true;
     embedded.hidden = false;
     embedded.onclick = async () => {
@@ -257,7 +257,7 @@ async function changeSite(pattern, add) {
     if (pattern === ALL_SITES) {
       siteStatus.textContent = add ? 'On for all websites. Reload open sign-in pages to see the button.'
         : 'Off for all websites. You can still use the toolbar.';
-    } else {
+    } else if (!Array.isArray(pattern)) {
       siteInput.value = '';
       siteStatus.textContent = add ? 'Site added. Reload its sign-in page to see the button.'
         : 'Site removed. You can still use the toolbar.';

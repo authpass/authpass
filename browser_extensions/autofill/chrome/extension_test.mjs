@@ -328,6 +328,7 @@ async function testWorker(manifest = readManifest()) {
       unregisterContentScripts: async ({ ids }) => scripts.delete(ids[0]),
       async executeScript(args) {
         injections.push(args);
+        if (!args.files && !args.args) return [{ result: profile.unusable ?? [] }];
         const [id] = args.target.documentIds;
         return [{ result: profile.form === true || Boolean(profile.form?.includes(id)) }];
       },
@@ -575,6 +576,10 @@ test('an embedded page counts only below pages that could be of the same site', 
     Object.assign(frames[1], change);
     assert.equal(chainOf(frames, 1), undefined);
   }
+  // The top of another page in the same tab.
+  chain('https://accounts.example.com/');
+  frames[1].parentFrameId = -1;
+  assert.equal(chainOf(frames, 1), undefined);
   frames[0].url = 'https://shop.example.co.uk/';
   assert(chain('https://accounts.example.co.uk/'));
   assert.equal(chain('https://ads.other.co.uk/'), undefined);
@@ -612,6 +617,23 @@ test('the toolbar fills the only embedded form, and asks for access to its host'
     assert(!other.active());
     assert.equal(other.ask('notice'), 'no-form');
   }
+});
+
+test('the toolbar asks for access to few hosts, and only if a form could be there', async () => {
+  async function noticeFor(hosts, unusable) {
+    const { clicked, ask, frames, profile, tab } = await testWorker();
+    Object.assign(profile, { stored: {}, form: [], unusable });
+    embed(frames, ...hosts.map(host => 'https://' + host + '/'));
+    for (const frame of frames.slice(1)) frame.parentFrameId = 0;
+    await clicked(tab);
+    const notice = ask('notice');
+    return notice?.hosts ? [...notice.hosts] : notice;
+  }
+  const three = ['a.example.com', 'b.example.com', 'c.example.com'];
+  assert.deepEqual(await noticeFor(three), three);
+  assert.deepEqual(await noticeFor(three, ['b.example.com']), ['a.example.com', 'c.example.com']);
+  assert.equal(await noticeFor(three, three), 'no-form');
+  assert.equal(await noticeFor([...three, 'd.example.com']), 'no-form');
 });
 
 test('a request from an embedded page names the pages above it and ends with any of them', async () => {

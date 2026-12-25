@@ -407,6 +407,24 @@
       }
     }
   },
+  "chromeConfirmEmbedded": "{username} is saved for {site}, but {host} will get it. Only continue if you trust {host}.",
+  "@chromeConfirmEmbedded": {
+    "description": "Chrome account chooser: question before filling a login into a form that a page embeds from another address of the same website. {site} is the address the login is saved for, {host} the address of the form.",
+    "placeholders": {
+      "username": {
+        "type": "String",
+        "example": "sam"
+      },
+      "site": {
+        "type": "String",
+        "example": "www.example.com"
+      },
+      "host": {
+        "type": "String",
+        "example": "help.example.com"
+      }
+    }
+  },
   "chromePairReason": "pair Chrome with {names}. Ask before filling: {frequency}.",
   "@chromePairReason": {
     "description": "Device verification for a Chrome fill for pair reason",

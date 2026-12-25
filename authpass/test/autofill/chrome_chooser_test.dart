@@ -857,9 +857,23 @@ void main() {
     await settle(tester, () => answer != null);
     expect(answer!['username'], 'match@example.com');
 
+    // Chrome shows the address of the page around it, so name the receiver.
+    final host = Uri.parse(origin).host;
+    final receiver = find.textContaining('$host will get it');
+    final related = await request([top]);
+    await tester.tap(find.text('related@example.com'));
+    await tester.pumpAndSettle();
+    expect(receiver, findsOneWidget);
+    expect(answer, isNull);
+    demo.cancel(related);
+    await settle(tester, () => answer != null);
+
     final same = await request([origin]);
     expect(find.text(origin), findsOneWidget);
     expect(find.text(loc.chromeFillEmbedded(origin)), findsNothing);
+    await tester.tap(find.text('related@example.com'));
+    await tester.pumpAndSettle();
+    expect(receiver, findsNothing);
     demo.cancel(same);
     await settle(tester, () => answer != null);
   });
