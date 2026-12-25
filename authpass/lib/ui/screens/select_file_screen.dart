@@ -711,7 +711,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
             DialogUtils.showErrorDialog(
               context,
               loc.errorLoadFileFromSourceTitle,
-              loc.errorLoadFileFromSourceBody(source, error),
+              loc.errorLoadFileFromSourceBody(source.displayPath, error),
             );
             return Future<dynamic>.error(error, stackTrace);
           });

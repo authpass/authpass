@@ -158,7 +158,8 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
       ),
     };
     return Shortcuts.manager(
-      manager: LoggingShortcutManager(shortcuts: shortcuts),
+      // Never log its events. They include what somebody types in a field.
+      manager: ShortcutManager(shortcuts: shortcuts),
       child: Provider<KeyboardShortcutEvents>.value(
         value: _keyboardShortcutEvents,
         child: Actions(
@@ -221,25 +222,6 @@ class IntentActionRegistration {
 
   void dispose() {
     _registrar._removeActions(this);
-  }
-}
-
-/// A ShortcutManager that logs all keys that it handles.
-class LoggingShortcutManager extends ShortcutManager {
-  LoggingShortcutManager({required super.shortcuts});
-
-  @override
-  KeyEventResult handleKeypress(
-    BuildContext context,
-    KeyEvent event, {
-    LogicalKeySet? keysPressed,
-  }) {
-    final KeyEventResult result = super.handleKeypress(context, event);
-    _logger.info('handleKeyPress($event, $keysPressed) result: $result');
-    // if (result == KeyEventResult.handled) {
-    //   _logger.fine('Handled shortcut $event in $context');
-    // }
-    return result;
   }
 }
 

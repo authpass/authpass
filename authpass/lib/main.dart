@@ -418,7 +418,8 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
       _logger.fine('Register FilePickerWritable listeners.');
       return FilePickerWritable().init()
         ..registerUriHandler((uri) {
-          _logger.fine('we have received uri: $uri');
+          // It can contain the code of a cloud storage sign-in.
+          _logger.fine('we have received a uri');
           return false;
         })
         ..registerFileOpenHandler((fileInfo, file) async {
@@ -429,7 +430,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
               _logger.finest('No navigator yet. waiting. $i');
               await Future<void>.delayed(const Duration(milliseconds: 100));
               if (i++ > 100) {
-                _logger.warning('Giving up $fileInfo');
+                _logger.warning('Giving up on the file to open.');
                 return;
               }
             }

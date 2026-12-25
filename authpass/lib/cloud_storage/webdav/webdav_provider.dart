@@ -152,7 +152,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     await _expectSuccessResponse(headResponse);
     final etag = headResponse.headers[HttpHeaders.etagHeader];
     if (etag == null) {
-      _logger.warning('No etag in HEAD response ${headResponse.headers}');
+      _logger.warning('No etag in HEAD response.');
     }
     return etag;
   }
@@ -363,9 +363,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
 
   Future<void> _expectSuccessResponse(StreamedResponse response) async {
     if (response.statusCode == 401) {
-      _logger.severe(
-        'Authentication error. ${response.statusCode} ${response.headers}',
-      );
+      _logger.severe('Authentication error. ${response.statusCode}');
       throw AuthenticationException(
         'Provided credentials were invalid. (Server Response ${response.statusCode}',
       );
@@ -383,9 +381,9 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
       //      }
       _logger.severe(
         'Error during call to webdav endpoint. '
-        '${response.statusCode} ${response.reasonPhrase} (${response.headers})',
+        '${response.request?.method} '
+        '${response.statusCode} ${response.reasonPhrase}',
       );
-      _logger.severe('webdav request to: ${response.request!.url}');
       throw StorageException.unknown(
         'Error during request. (${response.statusCode} ${response.reasonPhrase})',
         errorBody: [response.headers.toString(), body].join('\n'),
