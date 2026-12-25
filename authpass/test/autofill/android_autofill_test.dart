@@ -1066,6 +1066,8 @@ void main() {
       'androidapp://app.example.reader',
     ).removeString(KdbxKeyCommon.USER_NAME);
     await picker(tester);
+    // Copying a password would go around the confirmation.
+    expect(find.byIcon(AppIcons.copy), findsNothing);
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(

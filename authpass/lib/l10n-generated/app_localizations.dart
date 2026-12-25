@@ -2425,6 +2425,12 @@ abstract class AppLocalizations {
   /// **'Copied username to clipboard.'**
   String get doneCopiedUsername;
 
+  /// snackbar confirmation that a one-time code (2FA) was copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied code to clipboard.'**
+  String get doneCopiedCode;
+
   ///
   ///
   /// In en, this message translates to:
@@ -3496,6 +3502,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Strength: {score} of 4'**
   String passwordScore(Object score);
+
+  /// Title of the form which changes an entry. Also the name of its shortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit entry'**
+  String get entryEditTitle;
+
+  /// Title of the form for an entry which was just added.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get entryNewTitle;
+
+  /// Replaces the name of a value for a moment after it was copied, for example instead of Password. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get entryCopied;
+
+  /// Tooltip and name of a button which copies a value of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy {fieldName}'**
+  String entryCopyValue(String fieldName);
+
+  /// Text on the button which copies the password. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get entryCopyAction;
+
+  /// Tooltip of the button which shows a hidden value of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {fieldName}'**
+  String entryShowValue(String fieldName);
+
+  /// Tooltip of the button which hides a shown value of an entry again.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide {fieldName}'**
+  String entryHideValue(String fieldName);
+
+  /// What a screen reader says for the dots in place of a password.
+  ///
+  /// In en, this message translates to:
+  /// **'hidden'**
+  String get entryValueHidden;
+
+  /// In place of the user name or the password of an entry which has none.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get entryValueNone;
+
+  /// In place of a value of an entry which can’t be decoded.
+  ///
+  /// In en, this message translates to:
+  /// **'This value is damaged and can’t be shown.'**
+  String get entryValueUnreadable;
+
+  /// Name of the one-time code (2FA) of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get entryCode;
+
+  /// Name of the one-time code (2FA) of an entry, and for how many seconds it is still valid.
+  ///
+  /// In en, this message translates to:
+  /// **'Code, {seconds} s'**
+  String entryCodeSeconds(int seconds);
+
+  /// Tooltip of the button which opens the website of an entry in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open website'**
+  String get entryOpenWebsite;
+
+  /// Heading above the files which are attached to an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get entryAttachments;
+
+  /// Label before the name of the vault which an entry is in.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get entryVault;
+
+  /// Label before the date and time of the last change of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get entryChanged;
+
+  /// Menu item which lets the user pick another group for an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to group'**
+  String get entryMoveToGroup;
 
   ///
   ///

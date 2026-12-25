@@ -311,6 +311,7 @@ void main() {
     expect(rows(tester), ['match@example.com', 'related@example.com']);
     // Copying a password would go around the confirmation in AuthPass.
     expect(find.byType(Dismissible), findsNothing);
+    expect(find.byIcon(AppIcons.copy), findsNothing);
     // Nothing is highlighted yet, so a stray Return picks nothing.
     await enter(tester);
     expect(request.choice.isCompleted, isFalse);

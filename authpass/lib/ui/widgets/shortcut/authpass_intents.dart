@@ -6,6 +6,8 @@ class SearchIntent extends Intent {
 
 class NewEntryIntent extends Intent {}
 
+class EditEntryIntent extends Intent {}
+
 class CopyPasswordIntent extends Intent {}
 
 class CopyUsernameIntent extends Intent {}
