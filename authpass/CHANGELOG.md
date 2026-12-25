@@ -15,6 +15,7 @@ release notes. Untagged entries go everywhere.
 * [linux, macos, windows] Ctrl+C (⌘C on a Mac) in an entry copies the selected text, if there is some, and otherwise the password.
 * One-time codes: say so when AuthPass does not support a token, for example a counter-based one, instead of showing wrong codes.
 * One-time codes: fix wrong codes for some tokens with SHA256 or SHA512, for example from KeeOTP.
+* [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 
 ## 1.10.1
 
