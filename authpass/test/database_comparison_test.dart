@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/database_comparison.dart';
