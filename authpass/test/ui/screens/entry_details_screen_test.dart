@@ -228,6 +228,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a counter token shows a message instead of a wrong code', (
+    tester,
+  ) async {
+    await showEntry(tester, {
+      'otp': ProtectedValue.fromString(
+        'otpauth://hotp/sample?secret=MZXW6&counter=1',
+      ),
+    });
+    expect(find.byType(OtpFieldEntryEditor), findsNothing);
+    expect(find.text(AppLocalizationsEn().otpUnsupportedKind), findsOneWidget);
+    // Stops the timer of the code.
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final name in ['OTPAuth', 'otpauth', 'TOTP Seed']) {
     testWidgets('$name cannot be added as a custom field', (tester) async {
       await showEntry(tester, {});
