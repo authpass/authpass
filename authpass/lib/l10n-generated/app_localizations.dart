@@ -4730,6 +4730,36 @@ abstract class AppLocalizations {
   /// **'Successfully saved master password.'**
   String get changeMasterPasswordSuccess;
 
+  /// Shown after changing the master password, if the user had to choose the key file again.
+  ///
+  /// In en, this message translates to:
+  /// **'Successfully saved master password. The database now opens with it and the key file {fileName}.'**
+  String changeMasterPasswordSuccessKeyFile(String fileName);
+
+  /// Title of the question before changing the master password of a database opened with Quick Unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Does this database use a key file?'**
+  String get changeMasterPasswordKeyFileTitle;
+
+  /// Question before changing the master password. Quick Unlock opens a database with a fingerprint or face. The buttons are 'Cancel', 'No Key File' and 'Choose Key File'.
+  ///
+  /// In en, this message translates to:
+  /// **'The database was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the database will open with the new password alone.'**
+  String get changeMasterPasswordKeyFileBody;
+
+  /// Button to save the database with the new master password alone.
+  ///
+  /// In en, this message translates to:
+  /// **'No Key File'**
+  String get changeMasterPasswordNoKeyFile;
+
+  /// Button to choose the key file which the database already uses, so it stays necessary with the new master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Key File'**
+  String get changeMasterPasswordChooseKeyFile;
+
   /// Shown if changing the master password first failed with an error, but the stored file turns out to have the new password. It can be a local file or one in a cloud storage.
   ///
   /// In en, this message translates to:
