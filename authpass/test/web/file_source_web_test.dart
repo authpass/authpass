@@ -166,7 +166,7 @@ void main() {
     }
 
     Future<List<OpenedFile>> recent() async =>
-        (await appDataBloc.load()).previousFiles.toList();
+        (await appDataBloc.load()).recentFiles.toList();
 
     test('keep the edited copy when the file is chosen again', () async {
       final first = await open('first');
@@ -175,8 +175,8 @@ void main() {
       await open('second');
 
       final files = await recent();
-      expect(files.map((f) => f.uuid), ['first', 'second']);
-      final restored = files.first.toFileSource(_CloudStorage());
+      expect(files.map((f) => f.uuid), ['second', 'first']);
+      final restored = files.last.toFileSource(_CloudStorage());
       expect(restored.displayName, 'Family');
       expect(restored.displayPath, 'my-vault.kdbx');
       expect((await restored.content().last).content, edited);
@@ -192,6 +192,28 @@ void main() {
         files.single.toFileSource(_CloudStorage()).content().last,
         throwsA(isA<LoadFileNotFoundException>()),
       );
+    });
+
+    test('list an open file once it is saved after another one', () async {
+      final first = await open('first');
+      await open('second');
+      expect((await recent()).map((f) => f.uuid), ['second']);
+
+      await first.contentWrite(edited, metadata: null);
+
+      final files = await recent();
+      expect(files.map((f) => f.uuid), ['second', 'first']);
+      final restored = files.last.toFileSource(_CloudStorage());
+      expect((await restored.content().last).content, edited);
+    });
+
+    test('forget a file which was not saved before the restart', () async {
+      await open('first');
+      appDataBloc = AppDataBloc(_Env());
+      await open('second');
+
+      final files = (await appDataBloc.load()).previousFiles;
+      expect(files.map((f) => f.uuid), ['second']);
     });
   });
 

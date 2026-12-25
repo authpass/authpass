@@ -487,7 +487,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                       ...ListTile.divideTiles(
                         context: context,
                         tiles:
-                            appData.previousFiles.reversed
+                            appData.recentFiles
                                 .where(
                                   (file) =>
                                       !AndroidPopupSession.isAutofill ||

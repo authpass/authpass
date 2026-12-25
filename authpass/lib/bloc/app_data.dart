@@ -153,8 +153,9 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     return other.sourcePath == sourcePath;
   }
 
-  /// Whether nothing is lost if [other] takes the place of this recent file,
-  /// because this one was chosen in the browser, but never saved there.
+  /// Whether [other] was chosen in the browser with the same file name, while
+  /// this file was never saved there. Unless it is still open, there is nothing
+  /// to open again.
   bool _isUnsavedWebFileLike(OpenedFile other) =>
       sourceType == OpenedFilesSourceType.LocalWeb &&
       other.sourceType == sourceType &&
@@ -267,6 +268,20 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   static const manualUserTypeAdmin = 'admin'; // NON-NLS
 
   BuiltList<OpenedFile> get previousFiles;
+
+  /// The [previousFiles] to offer, the last one first.
+  ///
+  /// Choosing the same file in the browser again and again lists it only once.
+  /// The older ones appear as soon as they are saved.
+  Iterable<OpenedFile> get recentFiles sync* {
+    final newer = <OpenedFile>[];
+    for (final file in previousFiles.reversed) {
+      if (!newer.any(file._isUnsavedWebFileLike)) {
+        yield file;
+      }
+      newer.add(file);
+    }
+  }
 
   int? get passwordGeneratorLength;
 
@@ -401,6 +416,8 @@ class AppDataBloc {
     }
   }
 
+  final _openedSinceStart = <String>{};
+
   ///
   /// if [oldFile] is defined non-essential data (e.g. colorCode) is copied from it.
   Future<OpenedFile> openedFile(
@@ -438,8 +455,12 @@ class AppDataBloc {
     b.previousFiles.removeWhere(
       (file) =>
           file.isSameFileAs(openedFile) ||
-          file._isUnsavedWebFileLike(openedFile),
+          // One opened since the start can still be open with changes, and
+          // needs its record to be found after it is saved.
+          !_openedSinceStart.contains(file.uuid) &&
+              file._isUnsavedWebFileLike(openedFile),
     );
+    _openedSinceStart.add(openedFile.uuid);
     b.previousFiles.add(openedFile);
     return openedFile;
   });
