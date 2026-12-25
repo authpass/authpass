@@ -2481,6 +2481,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get databaseStorageDevice => 'This device';
 
   @override
+  String get fileSavedInBrowserOnly =>
+      'AuthPass saves changes in this browser only, not in a file on your device.';
+
+  @override
   String get databaseStorageUrl => 'Web address';
 
   @override

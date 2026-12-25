@@ -146,6 +146,11 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     if (sourceType != other.sourceType) {
       return false;
     }
+    if (sourceType == OpenedFilesSourceType.LocalWeb) {
+      // The browser hides where a chosen file is, and two files can have the
+      // same name. Each has its own copy in the browser.
+      return other.uuid == uuid;
+    }
     final uri = _documentUri(filePickerIdentifier);
     final otherUri = _documentUri(other.filePickerIdentifier);
     if (uri != null && otherUri != null) {
@@ -153,6 +158,12 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     }
     return other.sourcePath == sourcePath;
   }
+
+  /// Whether this was chosen in the browser, but never saved there. The browser
+  /// does not let us read the chosen file again, so it cannot be reopened.
+  bool get _isUnsavedWebFile =>
+      sourceType == OpenedFilesSourceType.LocalWeb &&
+      !FileSourceWeb.isStored(uuid);
 
   static OpenedFile fromFileSource(
     FileSource fileSource,
@@ -172,7 +183,7 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
       } else if (fileSource is FileSourceWeb) {
         b
           ..sourceType = OpenedFilesSourceType.LocalWeb
-          ..sourcePath = dbName
+          ..sourcePath = fileSource.fileName ?? dbName
           ..name = dbName;
       } else if (fileSource is FileSourceUrl) {
         b
@@ -214,6 +225,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
         return FileSourceWeb(
           databaseName: name,
           uuid: uuid,
+          // The path of a database created here is only its name.
+          fileName: sourcePath == name ? null : sourcePath,
         );
       case OpenedFilesSourceType.Url:
         return FileSourceUrl(
@@ -258,6 +271,13 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   static const manualUserTypeAdmin = 'admin'; // NON-NLS
 
   BuiltList<OpenedFile> get previousFiles;
+
+  /// The [previousFiles] which can be opened again, the last one first.
+  ///
+  /// A file chosen in the browser appears as soon as it is saved there. Until
+  /// then [previousFiles] keeps its record, because it can still be open.
+  Iterable<OpenedFile> get recentFiles =>
+      previousFiles.reversed.where((file) => !file._isUnsavedWebFile);
 
   int? get passwordGeneratorLength;
 
