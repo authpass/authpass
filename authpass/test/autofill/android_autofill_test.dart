@@ -475,6 +475,36 @@ void main() {
       expect(find.text('Second vault'), findsNothing);
     });
 
+    testWidgets('Back still goes to Flutter after resuming a draft', (
+      tester,
+    ) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      var handlesBack = false;
+      const platform = SystemChannels.platform;
+      messenger.setMockMethodCallHandler(platform, (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          handlesBack = call.arguments as bool;
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(files.value),
+        const PopScope(canPop: false, child: Scaffold(body: Text('Editor'))),
+      );
+      await tester.pumpAndSettle();
+      expect(handlesBack, isTrue);
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      await tester.enterText(find.byType(TextFormField), 'synthetic');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editor'), findsOneWidget);
+      expect(handlesBack, isTrue);
+    });
+
     testWidgets('a merge dialog can open after resuming a draft', (
       tester,
     ) async {

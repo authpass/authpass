@@ -14,7 +14,7 @@ separately. Create a test database and save a login for
 `https://web.authpass.app/autofill-test.html` with username
 `sam@example.invalid` and a made-up password. Keep the database open.
 
-Open **Preferences → Chrome autofill**. Choose
+Open **Preferences → AutoFill**. Choose
 **Pair Chrome** in AuthPass and **Compare codes** in the extension options.
 If the codes match, select only the test database and approve with Windows Hello.
 The extension then asks whether to show AuthPass in login fields on all
@@ -52,7 +52,7 @@ folder. Keep the app, launcher and extension together.
 4. Open `personal.kdbx` with `sample-personal` and `work.kdbx` with
    `sample-work` in AuthPass. On Mac they are in `samples`. On Windows
    they are in `App/AuthPass/Resources`.
-5. Open **Preferences → Chrome autofill** and choose **Pair Chrome**. On
+5. Open **Preferences → AutoFill** and choose **Pair Chrome**. On
    Mac, choose **Test profile** the first time and select `demo-profile/NativeMessagingHosts`.
    On Windows this registers the helper for all Chrome profiles under
    your Windows account. Use a test user.
@@ -77,7 +77,7 @@ AuthPass first. Otherwise AuthPass keeps using the test profile's folder.
 
 1. Keep the extracted folder in a stable location. Open the beta app and a
    sample database. Load the `extension` folder in regular Chrome as in step 3.
-2. In **Preferences → Chrome autofill → Pair Chrome**, choose
+2. In **Preferences → AutoFill → Pair Chrome**, choose
    **Google Chrome**. Press Shift-Command-G in the picker and enter
    `~/Library/Application Support/Google/Chrome`. Select `NativeMessagingHosts`,
    creating that folder there if necessary. Registration covers all regular

@@ -47,13 +47,13 @@ try {
     Start-Sleep -Seconds 1
     Capture app
     if ([Desktop]::GetForegroundWindow() -ne $window) { throw 'AuthPass lost focus' }
-    # Use the visible Chrome autofill button on the maximized test desktop.
+    # Use the visible AutoFill button on the maximized test desktop.
     # A synthetic shortcut can be ignored before Flutter receives focus.
     Click $window ([int]($screen.Width / 2)) 43
     Start-Sleep -Seconds 2
     Capture hello
     if ((Get-FileHash "$out\app.png").Hash -eq (Get-FileHash "$out\hello.png").Hash) {
-        throw 'Chrome autofill panel did not open'
+        throw 'AutoFill page did not open'
     }
     if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo') {
         throw 'Unexpected automatic host registration'

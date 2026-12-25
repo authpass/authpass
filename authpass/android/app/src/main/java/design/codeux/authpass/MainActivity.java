@@ -34,6 +34,7 @@ public class MainActivity extends FlutterFragmentActivity {
         }
     }
 
+    // Only called before Android 13. LauncherLock has a callback for the others.
     @Override
     public void onBackPressed() {
         if (getApplication() instanceof EngineObserver &&
