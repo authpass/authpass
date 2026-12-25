@@ -1,7 +1,11 @@
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/stub.dart'
+    if (dart.library.io) 'package:authpass/browser/panel.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 // Match the enclosing PreferencesScreen's Material and theme.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 /// Present only when the running app was built with a browser bridge.
 class BrowserSettings extends InheritedWidget {
@@ -19,26 +23,42 @@ class BrowserSettings extends InheritedWidget {
   bool updateShouldNotify(BrowserSettings oldWidget) => open != oldWidget.open;
 }
 
+/// Leads to everything about AutoFill on a computer.
 class AutofillSettingsTile extends StatelessWidget {
   const AutofillSettingsTile({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final settings = context
+    final bridge = context
         .dependOnInheritedWidgetOfExactType<BrowserSettings>();
-    if (settings == null) {
+    // Set on a Mac that can fill in Safari and other apps.
+    final mac = context.watch<KdbxBloc>().macAutofill != null;
+    if (bridge == null && !mac) {
       return const SizedBox.shrink();
     }
     final loc = AppLocalizations.of(context);
+    final chrome = bridge?.open;
     return ListTile(
       leading: const Icon(Icons.password),
       title: Text(loc.autofillPageTitle),
       subtitle: Text(
-        settings.open == null ? loc.chromeUnavailable : loc.autofillPageChrome,
+        switch ((mac, chrome != null)) {
+          (true, true) => loc.autofillPageMacChrome,
+          (true, false) => loc.autofillPageMac,
+          (false, true) => loc.autofillPageChrome,
+          (false, false) => loc.chromeUnavailable,
+        },
       ),
       trailing: const Icon(Icons.chevron_right),
-      enabled: settings.open != null,
-      onTap: settings.open,
+      enabled: mac || chrome != null,
+      onTap:
+          chrome ??
+          () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/autofill'),
+              builder: (_) => autofillPanel(chromeFailed: bridge != null),
+            ),
+          ),
     );
   }
 }

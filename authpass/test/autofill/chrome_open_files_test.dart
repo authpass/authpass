@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -23,10 +24,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart' as ui;
+import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
 class _Bloc extends Fake implements KdbxBloc {
   final _files = BehaviorSubject.seeded(OpenedKdbxFiles({}));
+
+  @override
+  MacAutofill? get macAutofill => null;
+
+  @override
+  Future<void> refreshAutofill() async {}
 
   @override
   OpenedKdbxFiles get openedFiles => _files.value;
@@ -236,8 +244,11 @@ void main() {
   );
 
   testWidgets('Preferences exposes only an attached bridge', (tester) async {
-    const app = Scaffold(body: AutofillSettingsTile());
-    await tester.pumpWidget(const MaterialApp(home: app));
+    final app = Provider<KdbxBloc>.value(
+      value: _Bloc(),
+      child: const Scaffold(body: AutofillSettingsTile()),
+    );
+    await tester.pumpWidget(MaterialApp(home: app));
     expect(find.byType(ListTile), findsNothing);
     final panel = ValueNotifier<Widget?>(null);
     final visible = PreviewVisibility(false);
@@ -503,6 +514,7 @@ void main() {
       expect(visible.value, isFalse);
       // Also while locked.
       expect(demo.locked, isTrue);
+      await tester.ensureVisible(find.text('Disconnect Chrome'));
       await tester.tap(find.text('Disconnect Chrome'));
       expect(calls, contains('forget'));
     });

@@ -2,19 +2,31 @@ import 'dart:async';
 
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'look.dart';
 import 'open_files.dart';
 import 'pairing.dart';
+import 'sample_files.dart';
 
 /// Every open database and every one paired with Chrome. Shows where AutoFill
 /// offers its logins, and what is missing where it doesn't.
 class DatabaseList extends StatefulWidget {
-  const DatabaseList(this.files, {required this.demo, super.key});
+  const DatabaseList(
+    this.files, {
+    required this.demo,
+    required this.safari,
+    super.key,
+  });
 
   final OpenFiles files;
-  final Demo demo;
+
+  /// Null where Chrome can't be connected.
+  final Demo? demo;
+
+  /// Whether macOS offers logins from AuthPass. Null where it can't.
+  final bool? safari;
 
   @override
   State<DatabaseList> createState() => _DatabaseListState();
@@ -33,6 +45,9 @@ class _DatabaseListState extends State<DatabaseList> {
     _settling?.cancel();
     super.dispose();
   }
+
+  /// The databases Chrome may use.
+  Set<Database> get _scope => widget.demo?.profile?.scope ?? const {};
 
   Future<void> _switch(KdbxOpenedFile file, bool enabled) async {
     final uuid = file.openedFile.uuid;
@@ -70,11 +85,10 @@ class _DatabaseListState extends State<DatabaseList> {
     }
   }
 
-  Future<void> _remove(Database db) async {
+  Future<void> _remove(Demo demo, Database db) async {
     if (_settling?.isActive ?? false) {
       return;
     }
-    final demo = widget.demo;
     final profile = demo.profile;
     if (profile?.scope.length == 1) {
       final loc = AppLocalizations.of(context);
@@ -107,22 +121,24 @@ class _DatabaseListState extends State<DatabaseList> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     // Nothing can be added while an approval is open.
-    listenable: Listenable.merge([widget.demo.profile?.presence]),
+    listenable: Listenable.merge([widget.demo?.profile?.presence]),
     builder: (context, _) => _list(context),
   );
 
   Widget _list(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final demo = widget.demo;
-    final scope = demo.profile?.scope ?? const <Database>{};
-    final opened = widget.files.opened(scope);
+    final files = widget.files;
+    final presence = widget.demo?.profile?.presence;
+    final opened = files.opened(_scope);
     final rows = [
-      for (final MapEntry(key: db, value: state) in demo.states.entries) ...[
-        _row(db, state, opened[db], paired: true),
+      for (final MapEntry(key: db, value: found)
+          in files.find(_scope).entries) ...[
+        _row(db, found.state, opened[db], paired: true),
       ],
-      for (final MapEntry(key: db, value: state) in demo.others.entries) ...[
-        _row(db, state, widget.files.opened({db})[db], paired: false),
+      for (final MapEntry(key: db, value: state)
+          in files.others(_scope).entries) ...[
+        _row(db, state, files.opened({db})[db], paired: false),
       ],
     ];
     if (rows.isEmpty) {
@@ -143,8 +159,7 @@ class _DatabaseListState extends State<DatabaseList> {
                 ),
               ),
               Hint(loc.autofillDatabasesInfo),
-              if (demo.profile?.presence case final presence?
-                  when presence.failed && presence.adding) ...[
+              if (presence != null && presence.failed && presence.adding) ...[
                 const SizedBox(height: 12),
                 Notice(loc.chromeFailed, error: true),
               ],
@@ -165,9 +180,11 @@ class _DatabaseListState extends State<DatabaseList> {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final demo = widget.demo;
-    final name = demo.label(db);
+    final name = widget.files.label(db, _scope);
     final remove = TextButton(
-      onPressed: demo.saving ? null : () => unawaited(_remove(db)),
+      onPressed: demo == null || demo.saving
+          ? null
+          : () => unawaited(_remove(demo, db)),
       child: Text(
         loc.chromeRemoveDatabase,
         semanticsLabel: loc.chromeRemoveDatabaseNamed(name),
@@ -175,7 +192,8 @@ class _DatabaseListState extends State<DatabaseList> {
     );
     final add = OutlinedButton(
       onPressed:
-          state == DatabaseState.ready &&
+          demo != null &&
+              state == DatabaseState.ready &&
               demo.configured &&
               demo.canChangeDatabases
           ? () => unawaited(demo.add(db))
@@ -201,52 +219,89 @@ class _DatabaseListState extends State<DatabaseList> {
             onChanged: (enabled) => unawaited(_switch(file, enabled)),
           ),
         ],
-        for (final line in [
-          if (state == DatabaseState.disabled) ...[
-            _Line(
-              Icons.block,
-              loc.autofillDatabaseOff,
-              action: paired ? remove : null,
-            ),
-          ] else if (paired) ...[
-            switch (state) {
-              DatabaseState.ready => _Line(
-                Icons.check_circle_outline,
-                _chrome(loc.autofillReady),
-                good: true,
-                action: remove,
-              ),
-              DatabaseState.unsaved => _Line(
-                Icons.edit_outlined,
-                _chrome(loc.chromeDatabaseUnsaved),
-                action: remove,
-              ),
-              _ => _Line(
-                Icons.lock_outline,
-                _chrome(
-                  db.named ? loc.autofillClosed : loc.chromeDatabaseNameless,
-                ),
-                action: remove,
-              ),
-            },
-          ] else if (demo.profile?.scope.isNotEmpty ?? false) ...[
-            _Line(
-              state == DatabaseState.unsaved
-                  ? Icons.edit_outlined
-                  : Icons.remove_circle_outline,
-              _chrome(
-                state == DatabaseState.unsaved
-                    ? loc.chromeDatabaseUnsaved
-                    : loc.chromeDatabaseNotAllowed,
-              ),
-              action: add,
-            ),
-          ],
-        ]) ...[
+        for (final line in _lines(
+          db,
+          state,
+          file,
+          remove: paired ? remove : null,
+          add: add,
+        )) ...[
           Padding(padding: padding.copyWith(bottom: 12), child: line),
         ],
       ],
     );
+  }
+
+  /// One line for each place that fills. [remove] is null if Chrome may not
+  /// use [db].
+  List<Widget> _lines(
+    Database db,
+    DatabaseState state,
+    KdbxOpenedFile? file, {
+    required Widget? remove,
+    required Widget add,
+  }) {
+    final loc = AppLocalizations.of(context);
+    if (state == DatabaseState.disabled) {
+      return [_Line(Icons.block, loc.autofillDatabaseOff, action: remove)];
+    }
+    final safari = widget.safari;
+    return [
+      if (safari != null) ...[
+        if (file == null) ...[
+          _Line(Icons.lock_outline, _safari(loc.autofillClosed)),
+        ] else if (!safari) ...[
+          _Line(Icons.block, _safari(loc.autofillSystemOff)),
+        ] else if (file.kdbxFile.header.version < KdbxVersion.V4) ...[
+          _Line(Icons.upgrade, _safari(loc.autofillNeedsKdbx4)),
+        ] else ...[
+          _Line(
+            Icons.check_circle_outline,
+            _safari(loc.autofillReady),
+            good: true,
+          ),
+        ],
+      ],
+      if (remove != null) ...[
+        switch (state) {
+          DatabaseState.ready => _Line(
+            Icons.check_circle_outline,
+            _chrome(loc.autofillReady),
+            good: true,
+            action: remove,
+          ),
+          DatabaseState.unsaved => _Line(
+            Icons.edit_outlined,
+            _chrome(loc.chromeDatabaseUnsaved),
+            action: remove,
+          ),
+          _ => _Line(
+            Icons.lock_outline,
+            _chrome(
+              db.named ? loc.autofillClosed : loc.chromeDatabaseNameless,
+            ),
+            action: remove,
+          ),
+        },
+      ] else if (_scope.isNotEmpty) ...[
+        _Line(
+          state == DatabaseState.unsaved
+              ? Icons.edit_outlined
+              : Icons.remove_circle_outline,
+          _chrome(
+            state == DatabaseState.unsaved
+                ? loc.chromeDatabaseUnsaved
+                : loc.chromeDatabaseNotAllowed,
+          ),
+          action: add,
+        ),
+      ],
+    ];
+  }
+
+  String _safari(String status) {
+    final loc = AppLocalizations.of(context);
+    return loc.autofillPlaceStatus(loc.autofillPlaceSafari, status);
   }
 
   String _chrome(String status) => AppLocalizations.of(

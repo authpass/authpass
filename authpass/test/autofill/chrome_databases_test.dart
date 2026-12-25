@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -32,6 +33,12 @@ const origin = 'https://login.example.com';
 
 class _Bloc extends Fake implements KdbxBloc {
   final _files = BehaviorSubject.seeded(OpenedKdbxFiles({}), sync: true);
+
+  @override
+  MacAutofill? get macAutofill => null;
+
+  @override
+  Future<void> refreshAutofill() async {}
 
   @override
   OpenedKdbxFiles get openedFiles => _files.value;

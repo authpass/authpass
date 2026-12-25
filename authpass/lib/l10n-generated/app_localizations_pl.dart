@@ -82,7 +82,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get chromeAfterStart =>
-      'AuthPass asks you to unlock Chrome access after each start.';
+      'Chrome asks the running AuthPass, so AuthPass and the database have to be open. You unlock Chrome access after each start.';
 
   @override
   String get chromeGetExtension => 'Get the extension';
@@ -120,6 +120,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get autofillPageTitle => 'AutoFill';
 
   @override
+  String get autofillPageMac => 'Fill logins in Safari and other apps.';
+
+  @override
+  String get autofillPageMacChrome =>
+      'Fill logins in Safari, other apps and Chrome.';
+
+  @override
   String get autofillPageChrome => 'Fill logins in Chrome.';
 
   @override
@@ -133,6 +140,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String autofillPlaceStatus(String place, String status) {
     return '$place · $status';
   }
+
+  @override
+  String get autofillPlaceSafari => 'Safari and other apps';
+
+  @override
+  String get autofillSystemOff => 'Turned off, see below';
+
+  @override
+  String get autofillNeedsKdbx4 =>
+      'Needs KDBX 4. Upgrade it in the settings of the database.';
 
   @override
   String get autofillReady => 'Ready';
@@ -648,14 +665,18 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get macAutofillTitle => 'AutoFill in Safari and other apps';
-
-  @override
-  String get macAutofillOff => 'Off. Click to turn it on. Needs Touch ID.';
+  String get macAutofillOff =>
+      'Off. Needs Touch ID, and databases in the format KDBX 4.';
 
   @override
   String get macAutofillOn =>
-      'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.';
+      'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open database until you close the database. Needs KDBX 4.';
+
+  @override
+  String get macAutofillTurnOn => 'Turn on';
+
+  @override
+  String get macAutofillSystemSettings => 'System Settings';
 
   @override
   String get macAutofillReuseTitle => 'Ask for Touch ID again after';

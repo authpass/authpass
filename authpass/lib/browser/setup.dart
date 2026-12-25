@@ -17,7 +17,7 @@ import 'smoke.dart';
 /// Connects Chrome and says when it has to ask. The databases it may use are
 /// in the list that Safari and other apps share with it.
 class Setup extends StatefulWidget {
-  Setup(this.demo, {required this.openDatabase, this.visible})
+  Setup(this.demo, {required this.openDatabase, required this.visible})
     : super(key: ObjectKey(demo.profile));
 
   final Demo demo;
@@ -26,7 +26,7 @@ class Setup extends StatefulWidget {
   final VoidCallback openDatabase;
 
   /// Whether these settings are on screen. They stay built while hidden.
-  final ValueListenable<bool>? visible;
+  final ValueListenable<bool> visible;
 
   @override
   State<Setup> createState() => _SetupState();
@@ -47,18 +47,18 @@ class _SetupState extends State<Setup> {
       selected.add(only);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkHost());
-    widget.visible?.addListener(_shown);
+    widget.visible.addListener(_shown);
   }
 
   @override
   void dispose() {
-    widget.visible?.removeListener(_shown);
+    widget.visible.removeListener(_shown);
     super.dispose();
   }
 
   // Another copy may have changed the registration since launch.
   void _shown() {
-    if (widget.visible!.value) {
+    if (widget.visible.value) {
       unawaited(_checkHost());
     }
   }
@@ -424,6 +424,7 @@ class _SetupState extends State<Setup> {
         ),
       ),
       Text(loc.chromeField),
+      Hint(loc.chromeAfterStart),
       SettingsCard(
         children: [
           if (!smoke) ...[
@@ -795,6 +796,7 @@ class _Unlock extends StatelessWidget {
               ],
             ],
           ),
+          Hint(loc.chromeAfterStart),
           SettingsCard(children: [_Disconnect(demo)]),
         ],
       ),

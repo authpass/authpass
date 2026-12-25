@@ -12,7 +12,6 @@ import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
-import 'package:authpass/ui/widgets/mac_autofill_settings.dart';
 import 'package:authpass/utils/authpassicons.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -224,7 +223,6 @@ class _PreferencesBodyState extends State<PreferencesBody>
     return Column(
       children: <Widget>[
         const AutofillSettingsTile(),
-        const MacAutofillSettings(),
         if (AndroidPopupSession.isLauncher) ...[
           const AndroidAutofillSettings(),
           const AndroidTimeouts(),

@@ -256,10 +256,10 @@ abstract class AppLocalizations {
   /// **'Both show the same code. Compare it, then choose the databases Chrome may use.'**
   String get chromePairStepInfo;
 
-  /// Note below the two steps to connect Chrome. After each start of AuthPass
+  /// Note in the Chrome part of the AutoFill page. “After each start” means of AuthPass
   ///
   /// In en, this message translates to:
-  /// **'AuthPass asks you to unlock Chrome access after each start.'**
+  /// **'Chrome asks the running AuthPass, so AuthPass and the database have to be open. You unlock Chrome access after each start.'**
   String get chromeAfterStart;
 
   /// Link that opens the setup page for the AuthPass extension in Chrome
@@ -322,6 +322,18 @@ abstract class AppLocalizations {
   /// **'AutoFill'**
   String get autofillPageTitle;
 
+  /// Explanation under the preference “AutoFill” on a Mac that can’t connect Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in Safari and other apps.'**
+  String get autofillPageMac;
+
+  /// Explanation under the preference “AutoFill” on a Mac
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in Safari, other apps and Chrome.'**
+  String get autofillPageMacChrome;
+
   /// Explanation under the preference “AutoFill” on Windows
   ///
   /// In en, this message translates to:
@@ -345,6 +357,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{place} · {status}'**
   String autofillPlaceStatus(String place, String status);
+
+  /// Title on the AutoFill page of a Mac, next to another one for Chrome. Also {place} in autofillPlaceStatus
+  ///
+  /// In en, this message translates to:
+  /// **'Safari and other apps'**
+  String get autofillPlaceSafari;
+
+  /// Status of a database on the AutoFill page of a Mac: macOS does not use AuthPass for AutoFill. A button below the list turns it on
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off, see below'**
+  String get autofillSystemOff;
+
+  /// Status of a database on the AutoFill page of a Mac: it has the older format KDBX 3, which only works in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Needs KDBX 4. Upgrade it in the settings of the database.'**
+  String get autofillNeedsKdbx4;
 
   /// Status of a database on the AutoFill page: its entries can be filled there
   ///
@@ -1198,23 +1228,29 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
   String timeoutMinutes(int count);
 
-  /// macOS preference which opens the System Settings page for password AutoFill.
+  /// AutoFill page on a Mac, below autofillPlaceSafari, while macOS does not use AuthPass for AutoFill.
   ///
   /// In en, this message translates to:
-  /// **'AutoFill in Safari and other apps'**
-  String get macAutofillTitle;
-
-  /// Shown below macAutofillTitle while macOS does not use AuthPass for AutoFill.
-  ///
-  /// In en, this message translates to:
-  /// **'Off. Click to turn it on. Needs Touch ID.'**
+  /// **'Off. Needs Touch ID, and databases in the format KDBX 4.'**
   String get macAutofillOff;
 
-  /// Shown below macAutofillTitle while macOS uses AuthPass for AutoFill.
+  /// AutoFill page on a Mac, below autofillPlaceSafari, while macOS uses AuthPass for AutoFill. The copies also stay when AuthPass is locked.
   ///
   /// In en, this message translates to:
-  /// **'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.'**
+  /// **'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open database until you close the database. Needs KDBX 4.'**
   String get macAutofillOn;
+
+  /// Button next to macAutofillOff. macOS then asks whether AuthPass may fill passwords.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get macAutofillTurnOn;
+
+  /// Button next to macAutofillOn. Opens the macOS app of that name, where AutoFill can be turned off. Use its name in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'System Settings'**
+  String get macAutofillSystemSettings;
 
   /// macOS preference. Its values are 'Ask every time' (reuseDisabled), 30 seconds, 1 minute and 5 minutes.
   ///
@@ -1222,7 +1258,7 @@ abstract class AppLocalizations {
   /// **'Ask for Touch ID again after'**
   String get macAutofillReuseTitle;
 
-  /// Explains macAutofillReuseTitle in the dialog with its choices.
+  /// Explains macAutofillReuseTitle, below its choices.
   ///
   /// In en, this message translates to:
   /// **'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.'**

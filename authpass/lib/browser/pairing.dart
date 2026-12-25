@@ -349,20 +349,8 @@ class Demo extends ChangeNotifier {
     },
   };
 
-  /// The name of [db]. Databases that would look the same here, such as a
-  /// copy that is open next to the paired one, get an identifier.
-  String label(Database db) {
-    final scope = profile?.scope ?? const {};
-    final found = _files.find({...scope, db});
-    final own = found[db]!.database.label;
-    final same = {
-      for (final item in found.values) ...{item.database},
-      ..._files.others(scope).keys,
-    }.where((other) => other.label == own);
-    return same.length > 1
-        ? '$own · ${db.name.substring(0, 6)}' // NON-NLS
-        : own;
-  }
+  /// The name of [db], see [DatabaseLabels.label].
+  String label(Database db) => _files.label(db, profile?.scope ?? const {});
 
   /// [scope] with the names and locations that are known now.
   Set<Database> _described(Set<Database> scope) => Set.unmodifiable({

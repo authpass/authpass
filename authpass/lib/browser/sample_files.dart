@@ -41,6 +41,23 @@ abstract class ChromeFiles {
   });
 }
 
+extension DatabaseLabels on ChromeFiles {
+  /// The name of [db], which is in [scope] or open. Databases that would look
+  /// the same here, such as a copy that is open next to the paired one, get an
+  /// identifier.
+  String label(Database db, Set<Database> scope) {
+    final found = find({...scope, db});
+    final own = found[db]!.database.label;
+    final same = {
+      for (final item in found.values) ...{item.database},
+      ...others(scope).keys,
+    }.where((other) => other.label == own);
+    return same.length > 1
+        ? '$own · ${db.name.substring(0, 6)}' // NON-NLS
+        : own;
+  }
+}
+
 // Each signed build pins the exact encrypted bytes of its two resources.
 // Neither the launcher nor the browser supplies a path or a digest.
 class SampleFiles implements ChromeFiles {
