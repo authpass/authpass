@@ -85,7 +85,13 @@ function inspectLogin(requested = false) {
   }
 
   // A login on the same page comes first.
-  const found = candidates.length ? findLogin() : findCode();
+  let found = candidates.length ? findLogin() : findCode();
+  // Many sites fill in or remember the user name and only want the password.
+  // Leave that name alone, but keep an eye on it: it decides the account.
+  if (found?.password && found.username?.value) {
+    const { username: known, password } = found;
+    found = { known, name: known.value, password, step: 'password' };
+  }
   if (!found || loginFields(found).some(field => field.value)) return false;
   const [{ form }] = loginFields(found);
 
@@ -114,6 +120,7 @@ function inspectLogin(requested = false) {
   return { ...found, form, url, original };
 }
 
+// The fields to fill.
 function loginFields({ username, password, code }) {
   return [username, password, code].filter(Boolean);
 }
@@ -121,8 +128,8 @@ function loginFields({ username, password, code }) {
 // Preserve the original binding even if a page reverts changes before the
 // observer runs. A matching final snapshot alone cannot detect those edits.
 function watchLogin(login) {
-  const { username, password, code, form, url, original } = login;
-  const bound = [...loginFields(login), form, ...original.map(r => r.button)].filter(Boolean);
+  const { username, password, code, known, name, form, url, original } = login;
+  const bound = [...loginFields(login), known, form, ...original.map(r => r.button)].filter(Boolean);
   const containsBound = parent => bound.some(node => Node.prototype.contains.call(parent, node));
   const sensitive = new Set([
     'id', 'name', 'type', 'autocomplete', 'value', 'readonly', 'disabled', 'hidden', 'inert',
@@ -149,6 +156,7 @@ function watchLogin(login) {
     const current = inspectLogin(true);
     return current && current.url === url && current.form === form &&
       current.username === username && current.password === password && current.code === code &&
+      current.known === known && current.name === name &&
       current.original.length === original.length &&
       current.original.every(({ button, method, url }, i) =>
         button === original[i].button && method === original[i].method && url === original[i].url);
@@ -165,7 +173,7 @@ function bindLogin(login, fromField, onEnd) {
     if (!stillBound(records)) cancel();
   });
   function edited(event) {
-    if (fields.includes(event.target)) cancel();
+    if (event.target === login.known || fields.includes(event.target)) cancel();
   }
   function cancel() {
     if (!active) return;

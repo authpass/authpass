@@ -225,12 +225,16 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
       '[...document.querySelectorAll("input:not([type=hidden])")].every(f => !f.value)'), 'Unexpected field change');
   }
 
-  async function prompt() {
+  async function chooser() {
     await until('native host connection', () => worker('Boolean(pending?.host)'));
     await until('AuthPass chooser', async () => {
       assert(await worker('Boolean(pending?.host)'), 'Request ended before the chooser appeared');
       return screen() === 'prompt';
     });
+  }
+
+  async function prompt() {
+    await chooser();
     await untouched();
   }
 
@@ -468,10 +472,24 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await empty();
   await begin('/dynamic', 'form.appendChild(document.createElement("input")).type = "email"');
   await empty();
-  await begin('/dynamic', 'form.elements[0].value = "existing"');
-  await finished();
-  assert(await site('form.elements[0].value === "existing" && !form.elements[1].value && inputs === 0'));
   console.log('Limited inferred usernames to a single matching field beside a password');
+
+  // The site already knows the user name. Fill only the password, and only
+  // while that name stays the same.
+  for (const path of ['/', '/dynamic']) {
+    await begin(path, 'form.elements[0].value = "existing"');
+    await chooser();
+    driver.write('personal@example.com\n');
+    await finished();
+    assert(await site('form.elements[0].value === "existing" && form.elements[1].value === "demo-personal"' +
+      ' && inputs === 1 && changes === 1'));
+  }
+  await begin('/', 'form.elements[0].value = "existing"');
+  await chooser();
+  await site('form.elements[0].value = "another"; form.elements[0].dispatchEvent(new Event("input")); true');
+  await finished();
+  assert(await site('form.elements[0].value === "another" && !form.elements[1].value && inputs === 0'));
+  console.log('Filled only the password beside a user name, until that name changed');
 
   await begin('/');
   await prompt();
@@ -577,9 +595,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await click('document.querySelector("input")');
   assert(await site('!' + icon), 'Unsafe form offered a field button');
 
-  await begin('/', 'form.querySelector("input").value = "existing"');
+  await begin('/', 'form.elements[1].value = "existing"');
   await finished();
-  assert(await site('form.querySelector("input").value === "existing" && inputs === 0'));
+  assert(await site('!form.elements[0].value && form.elements[1].value === "existing" && inputs === 0'));
 
   for (const edit of [
     'form.method = "get"',

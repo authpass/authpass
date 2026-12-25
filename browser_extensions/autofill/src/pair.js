@@ -78,7 +78,7 @@ async function explain() {
   const notice = await chrome.runtime.sendMessage('notice').catch(() => {});
   if (notice === 'no-form') {
     show('connected', 'Connected to AuthPass', 'No empty sign-in form found',
-      'If a username, password or code is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet, such as those with a separate box for each digit of a code.');
+      'If the password or code is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet, such as those with a separate box for each digit of a code.');
   } else if (notice === 'old-app') {
     show('connected', 'Connected to AuthPass', 'Update AuthPass to fill one-time codes',
       'Your version of the AuthPass app can only fill usernames and passwords. After the update, click AuthPass on the page again.');

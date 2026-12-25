@@ -102,6 +102,11 @@ site. No login is requested.
 Chrome, without AuthPass or a pairing, run
 `node authpass/_tools/chrome_fill/check_fields.mjs "$chrome" "$out"`.
 
+If the username is already there and the password is empty, only the password
+is filled. The extension never changes that username and never overwrites a
+password. The request ends if the username changes. AuthPass isn't told the
+username, so choose the login that belongs to it.
+
 A one-time code goes only into a field with `autocomplete="one-time-code"`
 that is the only field to type into in its form. A login form on the same page
 comes first. The extension declines a separate box for each digit and doesn't
