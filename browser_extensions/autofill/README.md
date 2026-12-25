@@ -96,6 +96,17 @@ another port, a subdomain, and removal on an open page and after reloading.
 It then checks all websites, and that turning them off keeps the single
 site. No login is requested.
 
+## Which fields it fills
+
+[fields.js](src/fields.js) decides. To try it on many small forms in headless
+Chrome, without AuthPass or a pairing, run
+`node authpass/_tools/chrome_fill/check_fields.mjs "$chrome" "$out"`.
+
+A one-time code goes only into a field with `autocomplete="one-time-code"`
+that is the only field to type into in its form. A login form on the same page
+comes first. The extension declines a separate box for each digit and doesn't
+guess at fields without the marker.
+
 The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
 uses synthetic KDBX files. It exercises separate approvals for consecutive
 username and password steps, delayed form rendering and pages that combine
@@ -131,6 +142,13 @@ bridge protocol together. The build never uploads or publishes anything.
   extension protects people and 0.5.2 cannot pair with the new app.
   Connections that are already paired keep working in both directions,
   because later requests did not change.
+- **One-time codes** (extension 0.7.0) use a new request step, `code`. The app
+  answers with the current code only. AuthPass 1.10.0 closes the connection
+  on a step it doesn't know. Newer versions add `codes: true` to the status
+  reply, so without it the extension asks for an update of the app. Older
+  extensions ignore that key and never ask for a code. Logins work in every
+  combination. Announce any further step in the status reply in the same way,
+  never in the discovery reply, which older extensions check strictly.
 - **Recovery** uses a higher extension version containing the last working
   code. Recheck permissions, privacy disclosures and screenshots for each
   release. Keep the same origin and database checks on rollback.

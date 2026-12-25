@@ -25,6 +25,7 @@ Future<Map<Database, String>> generateSamples(Directory directory) async {
         KdbxGroup group,
         String name, {
         String host = 'login.example.com',
+        String? code,
       }) {
         final entry = KdbxEntry.create(file, group)
           ..setString(KdbxKeyCommon.URL, PlainValue('$host:8443'))
@@ -33,17 +34,31 @@ Future<Map<Database, String>> generateSamples(Directory directory) async {
             KdbxKeyCommon.PASSWORD,
             ProtectedValue.fromString('demo-$name'),
           );
+        if (code != null) {
+          // The public test seed of RFC 6238.
+          entry.setString(
+            KdbxKey('otp'),
+            ProtectedValue.fromString(
+              'otpauth://totp/sample?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&$code',
+            ),
+          );
+        }
         group.addEntry(entry);
       }
 
       if (db == Database.personal) {
-        account(logins, 'personal');
+        account(logins, 'personal', code: 'digits=6&period=30');
         account(root, 'elsewhere', host: 'unrelated.test');
         final trash = file.getRecycleBinOrCreate();
         account(file.createGroup(parent: trash, name: 'Old'), 'deleted');
       } else {
         account(sites, 'shared', host: 'accounts.example.com');
-        account(logins, 'work', host: 'http://login.example.com');
+        account(
+          logins,
+          'work',
+          host: 'http://login.example.com',
+          code: 'digits=8&period=15',
+        );
         final hidden = file.createGroup(parent: root, name: 'Hidden');
         hidden.enableSearching.set(false);
         account(file.createGroup(parent: hidden, name: 'Nested'), 'hidden');

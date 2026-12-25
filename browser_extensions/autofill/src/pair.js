@@ -71,13 +71,18 @@ function connected(locked = false) {
   link.hidden = false;
 }
 
-// The toolbar opens this page if it found nothing to fill. The worker keeps
-// that until this page can show it.
-async function explainNoForm() {
-  if (state.dataset.state === 'connected' && everywhere.hidden &&
-      await chrome.runtime.sendMessage('no-form').catch(() => {}) === true) {
+// The worker opens this page if it could not fill anything. It keeps the
+// reason until this page can show it.
+async function explain() {
+  if (state.dataset.state !== 'connected' || !everywhere.hidden) return;
+  const notice = await chrome.runtime.sendMessage('notice').catch(() => {});
+  if (notice === 'no-form') {
     show('connected', 'Connected to AuthPass', 'No empty sign-in form found',
-      'If a username or password is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet.');
+      'If a username, password or code is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet, such as those with a separate box for each digit of a code.');
+  } else if (notice === 'old-app') {
+    show('connected', 'Connected to AuthPass', 'Update AuthPass to fill one-time codes',
+      'Your version of the AuthPass app can only fill usernames and passwords. After the update, click AuthPass on the page again.');
+    get.hidden = false;
   }
 }
 
@@ -123,7 +128,7 @@ async function restore() {
         const { locked } = await pairingStatus(profile, run);
         await sitesShown;
         connected(locked);
-        return await explainNoForm();
+        return await explain();
       } catch {
         // A stored key can outlive a disconnected or reset pairing.
         show('attention', 'Connection unconfirmed', 'Check your pairing',
@@ -177,7 +182,7 @@ retry.onclick = restore;
 // return, unless the page already offers to pair.
 addEventListener('focus', () => {
   void showPin();
-  void explainNoForm();
+  void explain();
   if (state.dataset.state === 'attention' && button.hidden && !retry.disabled) void restore();
 });
 chrome.commands.getAll().then(commands => {

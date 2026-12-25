@@ -19,10 +19,15 @@ async function unanswered(request) {
   if (pending !== request) return;
   finish(request, '!', 'AuthPass did not fill this page. Open AuthPass, then try again');
   try {
-    await pairingStatus(await profileStore());
+    const { codes } = await pairingStatus(await profileStore());
+    if (request.step !== 'code' || codes === true || pending) return;
+    // AuthPass 1.10.0 fills logins, but refuses to answer this step.
+    notice = 'old-app';
+    chrome.action.setTitle({ tabId: request.tab.id, title: 'Update AuthPass to fill one-time codes' }).catch(() => {});
   } catch {
-    if (!pending) await chrome.runtime.openOptionsPage();
+    if (pending) return;
   }
+  await chrome.runtime.openOptionsPage();
 }
 
 function siteFor(tab) {
@@ -64,9 +69,9 @@ chrome.runtime.onStartup.addListener(syncFields);
 chrome.permissions.onAdded.addListener(syncFields);
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.url !== chrome.runtime.getURL('pair.html')) return;
-  if (message === 'no-form') {
-    reply(noForm);
-    noForm = false;
+  if (message === 'notice') {
+    reply(notice);
+    notice = null;
     return;
   }
   if (message !== 'sync-fields') return;
@@ -134,23 +139,24 @@ async function start(tab) {
       },
     });
     if (!accepted) {
-      finish(request, '!', 'No sign-in form that AuthPass can fill on this page');
+      finish(request, '!', 'No sign-in form or code field that AuthPass can fill on this page');
       return false;
     }
   } catch {
     finish(request);
   }
 }
-// Whether the extension page still has to explain why nothing was filled.
-let noForm = false;
+// Why nothing was filled, until the extension page has explained it: 'no-form'
+// or 'old-app'.
+let notice = null;
 
 // Without a pairing or a form there is nothing to fill. Show the connection
 // and what to do next instead.
 async function clicked(tab) {
-  noForm = false;
+  notice = null;
   if (eligible(tab) && await profileStore().catch(() => {})) {
     if (await start(tab) !== false) return;
-    noForm = true;
+    notice = 'no-form';
   }
   await chrome.runtime.openOptionsPage();
 }
@@ -163,7 +169,7 @@ chrome.runtime.onConnect.addListener(async page => {
   if (!sender.tab || !eligible(sender.tab) ||
       sender.frameId !== 0 || !sender.documentId || sender.documentLifecycle !== 'active' ||
       sender.origin !== siteFor(sender.tab) || sender.url !== sender.tab.url ||
-      !['both', 'username', 'password'].includes(step)) {
+      !['both', 'username', 'password', 'code'].includes(step)) {
     page.disconnect();
     return;
   }
@@ -177,6 +183,7 @@ chrome.runtime.onConnect.addListener(async page => {
   }
   const request = field ? reserve(sender.tab) : pending;
   request.field = field;
+  request.step = step;
   request.origin = sender.origin;
   request.page = page;
   page.onDisconnect.addListener(() => finish(request));
@@ -216,7 +223,8 @@ async function connect(request, step) {
       if (pending !== request || document !== request.document ||
           siteFor(current) !== request.origin || current.url !== request.tab.url ||
           Object.keys(answer).length !== expected.length ||
-          !expected.every(key => typeof answer[key] === 'string')) return finish(request);
+          !expected.every(key => typeof answer[key] === 'string') ||
+          (step === 'code' && !/^\d{6,10}$/.test(answer.code))) return finish(request);
       page.postMessage(answer);
     } catch {
       finish(request);

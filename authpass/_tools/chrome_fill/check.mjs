@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
@@ -10,6 +11,15 @@ export async function until(label, probe) {
     await delay(50);
   }
   throw Error('Timeout waiting for ' + label);
+}
+
+// The code of a sample login, see generate.dart. An earlier one has steps < 0.
+function sampleCode(period, digits, steps = 0) {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / period) + steps));
+  const hash = createHmac('sha1', '12345678901234567890').update(counter).digest();
+  const number = hash.readUInt32BE(hash.at(-1) & 15) & 0x7fffffff;
+  return String(number % 10 ** digits).padStart(digits, '0');
 }
 
 // Inspect booleans only. Do not copy field values or page errors into logs.
@@ -212,7 +222,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
 
   async function untouched() {
     assert(await site('inputs === 0 && changes === 0 && submissions === 0 && ' +
-      '[...document.querySelectorAll("input")].every(f => !f.value)'), 'Unexpected field change');
+      '[...document.querySelectorAll("input:not([type=hidden])")].every(f => !f.value)'), 'Unexpected field change');
   }
 
   async function prompt() {
@@ -591,6 +601,68 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await begin('/', 'form.elements[1].autocomplete = "cc-csc"');
   await empty();
   console.log('Rejected unsafe and ambiguous forms and masked checkout fields');
+
+  const codeInput = 'document.querySelector("#user_otp_attempt")';
+  // Whether the page got one of these codes, and nothing else changed.
+  const filledCode = (...codes) => site(`${JSON.stringify(codes)}.includes(${codeInput}.value) &&
+    inputs === 1 && changes === 1 && submissions === 0 && form.elements[0].value === 'sample'`);
+  await visit('/code');
+  await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+  await click(codeInput);
+  assert(await site(icon + '?.title === "Choose a one-time code in AuthPass"'), 'Missing code button');
+  await click(icon);
+  await prompt();
+  driver.write('personal@example.com\n');
+  await finished();
+  // Never the last seconds of a code, so at most one change since the fill.
+  assert(await filledCode(sampleCode(30, 6), sampleCode(30, 6, -1)), 'Not the current code');
+  await begin('/code');
+  await prompt();
+  driver.write('cancel\n');
+  await empty();
+  await begin('/code');
+  await prompt();
+  driver.write('simulate expire\nsimulate deny\npersonal@example.com\n');
+  await empty();
+  console.log('Filled a one-time code from the field and nothing after Cancel and a denied check');
+
+  // The sample code of this login changes every 15 seconds. Choose it when it
+  // is about to expire.
+  async function chooseLate() {
+    await begin('/code');
+    await prompt();
+    // Early in the last five seconds, so that the next code is not due before
+    // the check below.
+    await delay((15000 + 10600 - Date.now() % 15000) % 15000);
+    const old = sampleCode(15, 8);
+    driver.write('work@example.com\n');
+    // The driver waits before it clicks.
+    await delay(1000);
+    assert(await worker('Boolean(pending?.host && !pending.answered)'), 'Filled an expiring code');
+    await untouched();
+    return old;
+  }
+  const old = await chooseLate();
+  await finished();
+  assert(!await filledCode(old) && await filledCode(sampleCode(15, 8)), 'Did not wait for the next code');
+  await chooseLate();
+  driver.write('cancel\n');
+  await empty();
+  await chooseLate();
+  await site(codeInput + '.disabled = true; true');
+  await empty();
+  console.log('Waited for the next code, and stopped waiting on Cancel and a changed page');
+
+  for (const [path, edit] of [
+    ['/digits', ''],
+    ['/code', 'form.appendChild(document.createElement("input")).type = "password"'],
+    ['/code', codeInput + '.type = "password"'],
+    ['/code', 'form.action = "https://other.example.com/"'],
+  ]) {
+    await begin(path, edit);
+    await empty();
+  }
+  console.log('Declined separate digits, codes beside other fields and unsafe code forms');
 
   // Chrome hides a page that AuthPass covers completely. Simulate it, as
   // window sizes and positions differ between machines.
