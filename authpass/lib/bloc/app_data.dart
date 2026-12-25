@@ -268,7 +268,8 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   /// The [previousFiles] which can be opened again, the last one first.
   ///
-  /// A file chosen in the browser appears as soon as it is saved there.
+  /// A file chosen in the browser appears as soon as it is saved there. Until
+  /// then [previousFiles] keeps its record, because it can still be open.
   Iterable<OpenedFile> get recentFiles =>
       previousFiles.reversed.where((file) => !file._isUnsavedWebFile);
 
@@ -405,10 +406,6 @@ class AppDataBloc {
     }
   }
 
-  /// Every tab of the browser can have a file open with unsaved changes. It
-  /// needs its record to be found after it is saved.
-  static const _keepUnsavedWebFiles = Duration(days: 30);
-
   ///
   /// if [oldFile] is defined non-essential data (e.g. colorCode) is copied from it.
   Future<OpenedFile> openedFile(
@@ -443,13 +440,7 @@ class AppDataBloc {
     }
     _logger.finest('openedFile: $openedFile');
     // TODO remove potential old storages?
-    final oldest = clock.now().subtract(_keepUnsavedWebFiles);
-    b.previousFiles.removeWhere(
-      (file) =>
-          file.isSameFileAs(openedFile) ||
-          (file.lastOpenedAt?.isBefore(oldest) ?? false) &&
-              file._isUnsavedWebFile,
-    );
+    b.previousFiles.removeWhere((file) => file.isSameFileAs(openedFile));
     b.previousFiles.add(openedFile);
     return openedFile;
   });

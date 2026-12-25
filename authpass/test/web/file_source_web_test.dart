@@ -203,36 +203,19 @@ void main() {
       expect((await recent()).map((f) => f.uuid), ['kept']);
     });
 
-    for (final otherTab in [false, true]) {
-      test('list an open file once it is saved after another one, '
-          'other tab: $otherTab', () async {
-        final first = await open('first');
-        if (otherTab) {
-          appDataBloc = AppDataBloc(_Env());
-        }
-        await open('second');
-        expect(await recent(), isEmpty);
-
-        await first.contentWrite(edited, metadata: null);
-
-        final restored = (await recent()).single.toFileSource(_CloudStorage());
-        expect(restored.uuid, 'first');
-        expect((await restored.content().last).content, edited);
-      });
-    }
-
-    test('forget only old files which were never saved', () async {
-      final stored = await open('stored');
-      await stored.contentWrite(edited, metadata: null);
-      await open('unsaved');
-
+    test('list an open file once it is saved, however late', () async {
+      final first = await open('first');
       await withClock(
-        Clock.fixed(clock.now().add(const Duration(days: 31))),
-        () => open('new'),
+        Clock.fixed(clock.now().add(const Duration(days: 365))),
+        () => open('second'),
       );
+      expect(await recent(), isEmpty);
 
-      final files = (await appDataBloc.load()).previousFiles;
-      expect(files.map((f) => f.uuid), ['stored', 'new']);
+      await first.contentWrite(edited, metadata: null);
+
+      final restored = (await recent()).single.toFileSource(_CloudStorage());
+      expect(restored.uuid, 'first');
+      expect((await restored.content().last).content, edited);
     });
   });
 
