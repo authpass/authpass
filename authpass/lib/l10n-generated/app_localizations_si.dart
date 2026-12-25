@@ -1049,10 +1049,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'Fill logins in other apps with AuthPass.';
 
   @override
-  String get dismissAutofillSuggestionBannerButton => 'DISMISS';
+  String get dismissAutofillSuggestionBannerButton => 'Dismiss';
 
   @override
-  String get enableAutofillSuggestionBannerButton => 'ENABLE!';
+  String get enableAutofillSuggestionBannerButton => 'Turn on';
 
   @override
   String get preferenceAutoFillDescription =>
@@ -1230,9 +1230,6 @@ class AppLocalizationsSi extends AppLocalizations {
   String get searchButtonLabel => 'සොයන්න';
 
   @override
-  String get filterButtonLabel => 'සමූහය අනුව පෙරන්න';
-
-  @override
   String get clear => 'හිස් කරන්න';
 
   @override
@@ -1358,9 +1355,6 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get noUsername => '(පරිශීලක නාමයක් නැත)';
-
-  @override
-  String get filterCustomize => 'රිසිකරණය …';
 
   @override
   String get swipeCopyPassword => 'මුරපදය පිටපත්';
@@ -2246,11 +2240,11 @@ class AppLocalizationsSi extends AppLocalizations {
   String get backupButton => 'මේඝයට සුරකින්න';
 
   @override
-  String get dismissBackupButton => 'DISMISS';
+  String get dismissBackupButton => 'Dismiss';
 
   @override
   String backupWarningMessage(Object databasename) {
-    return 'Your passwords in $databasename are only saved locally!';
+    return '$databasename is only on this device.';
   }
 
   @override
@@ -2530,22 +2524,6 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String errorDuringNetworkCall(Object errorMessage) {
     return 'Error during api call. $errorMessage';
-  }
-
-  @override
-  String get passwordFilterHideDeleted => 'Hide Deleted Entries';
-
-  @override
-  String get passwordFilterOnlyDeleted => 'Deleted Entries';
-
-  @override
-  String passwordFilterPrefixForOneGroup(Object groupName) {
-    return 'Group: $groupName';
-  }
-
-  @override
-  String passwordFilterPrefixForMultipleGroups(Object groupCount) {
-    return 'Custom Filter ($groupCount Groups)';
   }
 
   @override
@@ -3018,4 +2996,90 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get duplicateEntriesRepairNotSavedMessage =>
       'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.';
+
+  @override
+  String get placeAllEntries => 'All entries';
+
+  @override
+  String get placeCodes => 'Codes';
+
+  @override
+  String get navEntries => 'Entries';
+
+  @override
+  String get navGenerator => 'Generator';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get navNew => 'New';
+
+  @override
+  String get newEntryAction => 'New entry';
+
+  @override
+  String get newEntryWhere => 'Where should the new entry go?';
+
+  @override
+  String get placesShow => 'Show vaults and groups';
+
+  @override
+  String get placesVaults => 'Vaults';
+
+  @override
+  String placesVaultDetails(String vaultName) {
+    return 'Details of $vaultName';
+  }
+
+  @override
+  String placesShowSubgroups(String groupName) {
+    return 'Show groups in $groupName';
+  }
+
+  @override
+  String placesHideSubgroups(String groupName) {
+    return 'Hide groups in $groupName';
+  }
+
+  @override
+  String placeEntryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: 'One entry',
+      zero: 'No entries',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeGroupEmpty => 'This group has no entries.';
+
+  @override
+  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
+
+  @override
+  String searchInPlace(String placeName) {
+    return 'Search in $placeName';
+  }
+
+  @override
+  String get searchEverywhere => 'Search all entries';
+
+  @override
+  String get searchNoResults => 'Nothing found.';
+
+  @override
+  String get searchClear => 'End search';
+
+  @override
+  String get lockAction => 'Lock';
+
+  @override
+  String get generatorDefaultSaved => 'New passwords now start like this one.';
+
+  @override
+  String get placesNewGroup => 'New group';
 }

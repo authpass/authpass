@@ -5,8 +5,13 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/navigation/places_list.dart';
+import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/about.dart';
+import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
@@ -46,9 +51,81 @@ class PreferencesScreen extends StatelessWidget {
         maybePrimary: true,
         builder: (context, scrollController) => SingleChildScrollView(
           controller: scrollController,
-          child: PreferencesBody(),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: Breakpoints.maxTextWidth,
+              ),
+              child: Column(
+                children: [
+                  PreferencesBody(),
+                  const _VaultsAndHelp(),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// What is not a setting, but has no other place in the main navigation.
+class _VaultsAndHelp extends StatelessWidget {
+  const _VaultsAndHelp();
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final vaults = context.watch<OpenedKdbxFiles>().values;
+    final cloud = cloudAction(context);
+    return Column(
+      children: [
+        if (vaults.isNotEmpty) ...[
+          const Divider(),
+          for (final vault in vaults) ...[
+            ListTile(
+              leading: VaultMark(vault: vault),
+              title: Text(
+                loc.placesVaultDetails(vault.fileSource.displayName),
+              ),
+              onTap: () => openVaultDetails(context, vault.fileSource),
+            ),
+          ],
+          ListTile(
+            leading: const Icon(AppIcons.openFile),
+            title: Text(loc.menuItemOpenAnotherFile),
+            onTap: () => openAnotherVault(context),
+          ),
+          if (cloud != null) ...[
+            ListTile(
+              leading: CloudBadge(child: Icon(cloud.icon)),
+              title: Text(cloud.title),
+              onTap: cloud.onSelected,
+            ),
+          ],
+        ],
+        const Divider(),
+        for (final action in AppBarMenu.helpActions(context)) ...[
+          ListTile(
+            leading: Icon(action.icon),
+            title: Text(action.title),
+            subtitle: action.subtitle == null ? null : Text(action.subtitle!),
+            onTap: action.onSelected,
+          ),
+        ],
+        ListTile(
+          leading: const ImageIcon(AssetImage('assets/images/logo_icon.png')),
+          title: Text(loc.menuItemAbout),
+          onTap: () {
+            context.read<Analytics>().events.trackActionPressed(
+              action: 'about',
+            );
+            AuthPassAboutDialog.openDialog(context);
+          },
+        ),
+        const SizedBox(height: 16),
+      ],
     );
   }
 }
@@ -309,11 +386,13 @@ class _PreferencesBodyState extends State<PreferencesBody>
             AppIcons.theme,
           ),
           title: Text(loc.preferenceTheme),
-          trailing: appData.theme == null
-              ? Text(loc.preferenceSystemDefault)
-              : appData.theme == AppDataTheme.light
-              ? Text(loc.preferenceThemeLight)
-              : Text(loc.preferenceThemeDark),
+          trailing: _CurrentValue(
+            appData.theme == null
+                ? loc.preferenceSystemDefault
+                : appData.theme == AppDataTheme.light
+                ? loc.preferenceThemeLight
+                : loc.preferenceThemeDark,
+          ),
           onTap: () async {
             final newTheme = await _appDataBloc.updateNextTheme();
             _analytics.events.trackPreferences(
@@ -375,7 +454,9 @@ class _PreferencesBodyState extends State<PreferencesBody>
         ListTile(
           leading: const Icon(AppIcons.language),
           title: Text(loc.preferenceLanguage),
-          trailing: Text(locales[appData.localeOverride]!.nativeName),
+          trailing: _CurrentValue(
+            locales[appData.localeOverride]!.nativeName,
+          ),
           onTap: () async {
             final result = await showDialog<LocaleInfo>(
               context: context,
@@ -567,6 +648,20 @@ class SelectLanguageDialog extends StatelessWidget {
   }
 }
 
+/// What a setting is set to, at the end of its row.
+class _CurrentValue extends StatelessWidget {
+  const _CurrentValue(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    // With large text, this would leave no room for the name of the setting.
+    constraints: const BoxConstraints(maxWidth: 120),
+    child: Text(text, textAlign: TextAlign.end),
+  );
+}
+
 class ValueSelectorTile extends StatelessWidget {
   const ValueSelectorTile({
     super.key,
@@ -609,7 +704,7 @@ class ValueSelectorTile extends StatelessWidget {
                   child: title!,
                 ),
               ),
-              Text(
+              _CurrentValue(
                 value == null
                     ? loc.preferenceDefault
                     : value!.toStringAsFixed(2),
@@ -711,7 +806,11 @@ class PreferencesOverflowMenuAction extends HookWidget {
     final loc = AppLocalizations.of(context);
     final kdbxBloc = context.read<KdbxBloc>();
     final supportsBiometricKeystore = useFuture(
-      kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore(),
+      // Once, because every answer builds this again.
+      useMemoized(
+        kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore,
+        [kdbxBloc],
+      ),
       initialData: kdbxBloc.quickUnlockStorage.supportsBiometricKeystoreAlready,
     );
     return PopupMenuButton<VoidCallback>(
