@@ -26,15 +26,87 @@ void main() {
     expect(auth.toString(), isNot(contains('MZXW6')));
   });
 
-  test('URI defaults, including unknown algorithm, ignore Tray settings', () {
-    final auth = OtpAuth.parse(
-      'otpauth://totp?secret=MZXW6&algorithm=unknown',
-      readSettings: () => fail('Unexpected settings read'),
+  test('URI defaults ignore Tray settings', () {
+    for (final algorithm in ['', '&algorithm=']) {
+      final auth = OtpAuth.parse(
+        'otpauth://totp?secret=MZXW6$algorithm',
+        readSettings: () => fail('Unexpected settings read'),
+      );
+      expect(auth.label, isEmpty);
+      expect(auth.algorithm, Algorithm.SHA1);
+      expect(auth.digits, 6);
+      expect(auth.period, 30);
+    }
+  });
+
+  test('reads the algorithm in the spellings of other apps', () {
+    for (final MapEntry(key: name, value: algorithm) in {
+      'sha1': Algorithm.SHA1,
+      'SHA-1': Algorithm.SHA1,
+      'HmacSHA1': Algorithm.SHA1,
+      'sha256': Algorithm.SHA256,
+      'Sha256': Algorithm.SHA256,
+      'SHA-256': Algorithm.SHA256,
+      'HmacSHA256': Algorithm.SHA256,
+      'HMAC-SHA-512': Algorithm.SHA512,
+      'sha_512': Algorithm.SHA512,
+    }.entries) {
+      for (final token in [
+        'otpauth://totp/sample?secret=MZXW6&algorithm=$name',
+        'otpauth://totp/sample?secret=MZXW6&Algorithm=$name',
+        'key=MZXW6&otpHashMode=$name',
+        'otphashmode=$name&key=MZXW6',
+      ]) {
+        expect(OtpAuth.parse(token).algorithm, algorithm, reason: token);
+      }
+    }
+  });
+
+  test('refuses tokens whose codes would be wrong', () {
+    for (final token in [
+      'otpauth://totp/sample?secret=MZXW6&algorithm=MD5',
+      'otpauth://totp/sample?secret=MZXW6&algorithm=SHA224',
+      'otpauth://totp/sample?secret=MZXW6&encoder=steam',
+      'otpauth://totp/sample?secret=MZXW6&Encoder=steam',
+      'otpauth://hotp/sample?secret=MZXW6&counter=1',
+      'otpauth://HOTP/sample?secret=MZXW6&counter=1',
+      'otpauth:hotp/sample?secret=MZXW6&counter=1',
+      'otpauth://steam/sample?secret=MZXW6',
+      'key=MZXW6&otpHashMode=Md5',
+      'key=MZXW6&type=Hotp&counter=1',
+      'type=hotp&key=MZXW6&counter=1',
+      'key=MZXW6&Type=Hotp&counter=1',
+      'key=MZXW6&type=hotp&type=totp&counter=1',
+      'key=MZXW6&type=Steam',
+      'key=MZXW6&encoding=Hex',
+      'key=MZXW6&encoder=steam',
+    ]) {
+      expect(
+        () => OtpAuth.parse(token),
+        throwsA(isA<UnsupportedTokenException>()),
+        reason: token,
+      );
+    }
+    expect(
+      () => OtpAuth.fromInput('otpauth://hotp/sample?secret=MZXW6&counter=1'),
+      throwsA(isA<UnsupportedTokenException>()),
     );
-    expect(auth.label, isEmpty);
-    expect(auth.algorithm, Algorithm.SHA1);
-    expect(auth.digits, 6);
-    expect(auth.period, 30);
+    expect(
+      () => OtpAuth.parse('MZXW6', readSettings: () => '30;S'),
+      throwsA(isA<UnsupportedTokenException>()),
+    );
+  });
+
+  test('a missing type still counts as time-based', () {
+    for (final token in [
+      'otpauth://sample?secret=MZXW6',
+      'otpauth:///sample?secret=MZXW6',
+      'otpauth:totp/sample?secret=MZXW6',
+      'otpauth://TOTP/sample?secret=MZXW6',
+      'key=MZXW6&type=&encoding=Base32',
+    ]) {
+      expect(OtpAuth.parse(token).period, 30, reason: token);
+    }
   });
 
   test('KeeOTP accepts unpadded keys and optional step and size', () {

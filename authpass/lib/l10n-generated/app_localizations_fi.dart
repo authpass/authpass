@@ -2329,6 +2329,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Annettu syöte ei ole kelvollinen base32 TOTP koodi. Tarkista syötteesi.';
 
   @override
+  String get otpUnsupportedKind =>
+      'AuthPass can\'t create codes for this kind of one-time password. It supports time-based codes with SHA1, SHA256 or SHA512.';
+
+  @override
   String get otpUnsupportedMigrationTitle => 'Unsupported OTP Migration';
 
   @override

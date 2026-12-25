@@ -2327,6 +2327,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die angegebene Eingabe ist kein gültiger Base32 TOTP-Code. Bitte überprüfen Sie Ihre Eingabe.';
 
   @override
+  String get otpUnsupportedKind =>
+      'AuthPass can\'t create codes for this kind of one-time password. It supports time-based codes with SHA1, SHA256 or SHA512.';
+
+  @override
   String get otpUnsupportedMigrationTitle => 'Nicht unterstützt';
 
   @override
