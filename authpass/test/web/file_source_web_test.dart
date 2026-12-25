@@ -104,7 +104,8 @@ void main() {
 
       expect(source.displayName, 'my-vault');
       expect(source.displayPath, 'my-vault.kdbx');
-      expect(source.toString(), contains('my-vault.kdbx'));
+      // The log contains this.
+      expect(source.toString(), isNot(contains('my-vault')));
       expect((await source.content().last).content, bytes);
     });
 
