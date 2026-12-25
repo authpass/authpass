@@ -22,6 +22,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
@@ -44,7 +45,6 @@ import 'package:file_selector/file_selector.dart';
 import 'package:filesystem_picker/filesystem_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:macos_secure_bookmarks/macos_secure_bookmarks.dart';
@@ -99,7 +99,7 @@ class SelectFileScreen extends StatelessWidget {
                       );
                     },
                     child: ListTile(
-                      leading: const FaIcon(FontAwesomeIcons.route),
+                      leading: const Icon(AppIcons.tour),
                       title: Text(loc.onboardingBackToOnboarding),
                       subtitle: Text(loc.onboardingBackToOnboardingSubtitle),
                     ),
@@ -118,7 +118,7 @@ class SelectFileScreen extends StatelessWidget {
                     },
                     child: ListTile(
                       key: const ValueKey('downloadFromUrl'),
-                      leading: const FaIcon(FontAwesomeIcons.fileCode),
+                      leading: const Icon(AppIcons.link),
                       title: Text(loc.loadFromRemoteUrl),
                     ),
                   ),
@@ -370,7 +370,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                         ),
                       ),
                       LinkButton(
-                        icon: const Icon(Icons.content_copy),
+                        icon: const Icon(AppIcons.copy),
                         onPressed: () async {
                           await Clipboard.setData(
                             const ClipboardData(text: _linuxAppArmorCommand),
@@ -386,9 +386,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                         },
                         child: const Text(
                           _linuxAppArmorCommand,
-                          style: TextStyle(
-                            fontFamily: AuthPassTheme.monoFontFamily,
-                          ),
+                          style: AuthPassTheme.monoStyle,
                           maxLines: null,
                         ),
                       ),
@@ -436,7 +434,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                         PopupMenuItem<Object>(
                           value: _openLocalMarker,
                           child: ListTile(
-                            leading: const FaIcon(FontAwesomeIcons.hardDrive),
+                            leading: const Icon(AppIcons.localFile),
                             title: Text(loc.openLocalFile),
                           ),
                         ),
@@ -451,14 +449,14 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                         ),
                       ],
                       child: SelectFileActionContent(
-                        icon: .faIconData(FontAwesomeIcons.folderOpen),
+                        icon: .iconData(AppIcons.openFile),
                         label: loc.loadFromDropdownMenu,
                       ),
                       // icon: const FaIcon(FontAwesomeIcons.folderOpen),
                     ),
                   ),
                   SelectFileAction(
-                    icon: .iconData(Icons.create_new_folder),
+                    icon: .iconData(AppIcons.add),
                     label: loc.createNewFile,
                     secondary: true,
                     onPressed: () {
@@ -521,7 +519,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                                               SimpleDialogOption(
                                                 child: ListTile(
                                                   leading: const Icon(
-                                                    Icons.remove_circle_outline,
+                                                    AppIcons.remove,
                                                   ),
                                                   title: Text(
                                                     loc.removerecentfile,
@@ -767,7 +765,7 @@ class OpenFileBottomSheet extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const FaIcon(FontAwesomeIcons.hardDrive),
+            leading: const Icon(AppIcons.localFile),
             title: Text(loc.filePicker),
             subtitle: Text(loc.filePickerSubtitle),
             onTap: () async {
@@ -844,7 +842,7 @@ class OpenedFileTile extends StatelessWidget {
             ),
             IconButton(
               onPressed: onLongPressed,
-              icon: const Icon(Icons.more_vert),
+              icon: const Icon(AppIcons.more),
             ),
           ],
         ),
@@ -1008,7 +1006,7 @@ class _SelectUrlDialogState extends State<SelectUrlDialog> {
           validator: _parseUrl(loc),
           onSaved: _parseUrl(loc),
           decoration: InputDecoration(
-            icon: const Icon(Icons.cloud_download),
+            icon: const Icon(AppIcons.download),
             labelText: loc.loadFromUrlEnterUrl,
             hintText: nonNls('https://'),
           ),
@@ -1243,10 +1241,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                 padding: const EdgeInsets.only(right: 32, left: 32),
                 child: TextButton.icon(
                   //                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: FaIcon(
-                    _keyFile == null
-                        ? FontAwesomeIcons.folderOpen
-                        : FontAwesomeIcons.penToSquare,
+                  icon: Icon(
+                    _keyFile == null ? AppIcons.openFile : AppIcons.edit,
                   ),
                   label: Text(
                     _keyFile == null

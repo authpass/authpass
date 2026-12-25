@@ -1,4 +1,5 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
 
@@ -35,6 +36,7 @@ class OtpFieldEntryEditor extends StatelessWidget {
           ),
           child: Text(
             otpCode,
+            style: AuthPassTheme.monoStyle,
             textAlign: TextAlign.center,
           ),
         );

@@ -187,7 +187,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for reopen
   ///
   /// In en, this message translates to:
-  /// **'Reopen and save your paired databases in AuthPass before unlocking Chrome access.'**
+  /// **'Reopen and save your paired vaults in AuthPass before unlocking Chrome access.'**
   String get chromeReopen;
 
   /// Chrome autofill setup in AuthPass preferences for pairing unavailable
@@ -253,13 +253,13 @@ abstract class AppLocalizations {
   /// Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass
   ///
   /// In en, this message translates to:
-  /// **'Both show the same code. Compare it, then choose the databases Chrome may use.'**
+  /// **'Both show the same code. Compare it, then choose the vaults Chrome may use.'**
   String get chromePairStepInfo;
 
   /// Note in the Chrome part of the AutoFill page. “After each start” means of AuthPass
   ///
   /// In en, this message translates to:
-  /// **'Chrome asks the running AuthPass, so AuthPass and the database have to be open. You unlock Chrome access after each start.'**
+  /// **'Chrome asks the running AuthPass, so AuthPass and the vault have to be open. You unlock Chrome access after each start.'**
   String get chromeAfterStart;
 
   /// Link that opens the setup page for the AuthPass extension in Chrome
@@ -283,13 +283,13 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for open first
   ///
   /// In en, this message translates to:
-  /// **'Open a database in AuthPass first.'**
+  /// **'Open a vault in AuthPass first.'**
   String get chromeOpenFirst;
 
   /// Shown instead of chromeOpenFirst if databases are open, but AutoFill is turned off for all of them. The list is on the same page
   ///
   /// In en, this message translates to:
-  /// **'Turn AutoFill on for a database in the list first.'**
+  /// **'Turn AutoFill on for a vault in the list first.'**
   String get chromeTurnOnFirst;
 
   /// Chrome autofill setup in AuthPass preferences for pair
@@ -319,7 +319,7 @@ abstract class AppLocalizations {
   /// Next to the button “Disconnect Chrome”
   ///
   /// In en, this message translates to:
-  /// **'After disconnecting, Chrome can’t use any database until you pair it again.'**
+  /// **'After disconnecting, Chrome can’t use any vault until you pair it again.'**
   String get chromeDisconnectInfo;
 
   /// Desktop preference, and the title of the page it opens. The page is about filling in Chrome, and on a Mac also in Safari and other apps
@@ -349,13 +349,13 @@ abstract class AppLocalizations {
   /// Title of a list on the AutoFill page. Each open database has a switch that turns AutoFill on or off for it, and below its name the places where it is used
   ///
   /// In en, this message translates to:
-  /// **'Databases'**
+  /// **'Vaults'**
   String get autofillDatabases;
 
   /// Below the title “Databases” on the AutoFill page. Explains the switch next to each database
   ///
   /// In en, this message translates to:
-  /// **'When you turn a database off here, AutoFill doesn’t offer its entries anywhere.'**
+  /// **'When you turn a vault off here, AutoFill doesn’t offer its entries anywhere.'**
   String get autofillDatabasesInfo;
 
   /// Below the name of a database on the AutoFill page, for example “Chrome · Not open in AuthPass” or “Safari and other apps · Ready”
@@ -379,7 +379,7 @@ abstract class AppLocalizations {
   /// Status of a database on the AutoFill page of a Mac: it has the older format KDBX 3, which only works in Chrome
   ///
   /// In en, this message translates to:
-  /// **'Needs KDBX 4. Upgrade it in the settings of the database.'**
+  /// **'Needs KDBX 4. Upgrade it in the settings of the vault.'**
   String get autofillNeedsKdbx4;
 
   /// Status of a database on the AutoFill page: its entries can be filled there
@@ -397,7 +397,7 @@ abstract class AppLocalizations {
   /// Status of a database on the AutoFill page. The switch next to its name turns it on
   ///
   /// In en, this message translates to:
-  /// **'AutoFill is turned off for this database'**
+  /// **'AutoFill is turned off for this vault'**
   String get autofillDatabaseOff;
 
   /// Status of a database on the AutoFill page. It was paired with an older AuthPass, which did not remember the name
@@ -487,13 +487,13 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for select databases
   ///
   /// In en, this message translates to:
-  /// **'Choose the databases this profile may use.'**
+  /// **'Choose the vaults this profile may use.'**
   String get chromeSelectDatabases;
 
   /// Shown while the button to confirm the pairing is disabled because no database is selected
   ///
   /// In en, this message translates to:
-  /// **'Choose at least one database.'**
+  /// **'Choose at least one vault.'**
   String get chromeSelectOne;
 
   /// Chrome autofill setup in AuthPass preferences for codes match
@@ -583,7 +583,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for opening
   ///
   /// In en, this message translates to:
-  /// **'Opening databases…'**
+  /// **'Opening vaults…'**
   String get chromeOpening;
 
   /// Chrome autofill setup in AuthPass preferences for unlock
@@ -667,7 +667,7 @@ abstract class AppLocalizations {
   /// Chrome account chooser: shown after saving a new login or a remembered website failed
   ///
   /// In en, this message translates to:
-  /// **'AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.'**
+  /// **'AuthPass couldn’t save the last change. Check the vault for sync problems or unsaved edits.'**
   String get chromeSaveFailed;
 
   /// Chrome autofill setup in AuthPass preferences: shown if a new login was saved, but the database also changed on another device. Chrome access is locked then and needs another approval.
@@ -745,31 +745,31 @@ abstract class AppLocalizations {
   /// Device verification for a Chrome fill for never warning
   ///
   /// In en, this message translates to:
-  /// **'Any program running as you could then read passwords from the databases this browser may fill from.'**
+  /// **'Any program running as you could then read passwords from the vaults this browser may fill from.'**
   String get chromeNeverWarning;
 
   /// Device verification for a Chrome fill for unlock reason
   ///
   /// In en, this message translates to:
-  /// **'unlock access to the paired databases for Chrome'**
+  /// **'unlock access to the paired vaults for Chrome'**
   String get chromeUnlockReason;
 
   /// Device verification for a Chrome fill for database
   ///
   /// In en, this message translates to:
-  /// **'Database'**
+  /// **'Vault'**
   String get chromeDatabase;
 
   /// Below the title “Chrome paired”. The list of databases on the same page shows why Chrome can’t use the other databases
   ///
   /// In en, this message translates to:
-  /// **'{total, plural, =1{Chrome can use its database.} other{Chrome can use {ready} of {total} databases.}}'**
+  /// **'{total, plural, =1{Chrome can use its vault.} other{Chrome can use {ready} of {total} vaults.}}'**
   String chromeUsing(int ready, int total);
 
   /// Below the title “Chrome access locked” if Chrome can’t use all of its databases now. The list of databases on the same page shows why. There are always at least two
   ///
   /// In en, this message translates to:
-  /// **'{ready} of {total} databases can be unlocked.'**
+  /// **'{ready} of {total} vaults can be unlocked.'**
   String chromeUnlockSome(int ready, int total);
 
   /// Chrome autofill setup in AuthPass preferences for unlock for
@@ -781,7 +781,7 @@ abstract class AppLocalizations {
   /// Shown instead of the unlock button. The list of databases on the same page shows for each one for example “Not open in AuthPass” or “Save your changes in AuthPass first”
   ///
   /// In en, this message translates to:
-  /// **'{total, plural, =1{Chrome can’t use its database right now. The list of databases shows why.} other{Chrome can’t use any of its databases right now. The list of databases shows why.}}'**
+  /// **'{total, plural, =1{Chrome can’t use its vault right now. The list of vaults shows why.} other{Chrome can’t use any of its vaults right now. The list of vaults shows why.}}'**
   String chromeOpenPaired(int total);
 
   /// Shown while a database paired with Chrome is closed and a website asks for a login
@@ -793,7 +793,7 @@ abstract class AppLocalizations {
   /// Button that leads to the databases in AuthPass
   ///
   /// In en, this message translates to:
-  /// **'Open database'**
+  /// **'Open vault'**
   String get chromeOpenDatabase;
 
   /// Title above the address of the website that asks for a username and password
@@ -877,7 +877,7 @@ abstract class AppLocalizations {
   /// Paired database label with a short local identifier for closed
   ///
   /// In en, this message translates to:
-  /// **'Closed database · {id}'**
+  /// **'Closed vault · {id}'**
   String chromeClosed(String id);
 
   /// Saved site access for the paired Chrome profile
@@ -1081,31 +1081,31 @@ abstract class AppLocalizations {
   /// No description provided for @selectKeepassFile.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass - Select KeePass File'**
+  /// **'AuthPass - Open Vault'**
   String get selectKeepassFile;
 
   /// No description provided for @selectKeepassFileLabel.
   ///
   /// In en, this message translates to:
-  /// **'Please select a KeePass (.kdbx) file.'**
+  /// **'Open a vault (.kdbx file).'**
   String get selectKeepassFileLabel;
 
   /// button on select file screen to create a new password database.
   ///
   /// In en, this message translates to:
-  /// **'Create New File'**
+  /// **'Create New Vault'**
   String get createNewFile;
 
   /// No description provided for @openLocalFile.
   ///
   /// In en, this message translates to:
-  /// **'Open\nLocal File'**
+  /// **'Open\nLocal Vault'**
   String get openLocalFile;
 
   /// Displayed as placeholder in password list when no file is open.
   ///
   /// In en, this message translates to:
-  /// **'Open File'**
+  /// **'Open Vault'**
   String get openFile;
 
   /// label for dropdown menu which shows more cloud storage options.
@@ -1117,7 +1117,7 @@ abstract class AppLocalizations {
   /// Status shown while we are loading files and trying to unlock them.
   ///
   /// In en, this message translates to:
-  /// **'Quick unlocking files …'**
+  /// **'Quick unlocking vaults …'**
   String get quickUnlockingFiles;
 
   /// The vault opened, but the user cancelled saving its credentials. An earlier Quick Unlock enrollment may still work.
@@ -1147,25 +1147,25 @@ abstract class AppLocalizations {
   /// Overflow menu option to load KeePass file from URL.
   ///
   /// In en, this message translates to:
-  /// **'Open kdbx from URL'**
+  /// **'Open vault from URL'**
   String get loadFromRemoteUrl;
 
   /// deprecated
   ///
   /// In en, this message translates to:
-  /// **'New to KeePass?\nCreate New Password Database'**
+  /// **'New to AuthPass?\nCreate a vault'**
   String get createNewKeepass;
 
   /// No description provided for @labelLastOpenFiles.
   ///
   /// In en, this message translates to:
-  /// **'Last opened files:'**
+  /// **'Last opened vaults:'**
   String get labelLastOpenFiles;
 
   /// No description provided for @noFilesHaveBeenOpenYet.
   ///
   /// In en, this message translates to:
-  /// **'No files have been opened yet.'**
+  /// **'No vaults have been opened yet.'**
   String get noFilesHaveBeenOpenYet;
 
   /// No description provided for @preferenceSelectLanguage.
@@ -1225,7 +1225,7 @@ abstract class AppLocalizations {
   /// No description provided for @lockAllFiles.
   ///
   /// In en, this message translates to:
-  /// **'Lock all open files'**
+  /// **'Lock all open vaults'**
   String get lockAllFiles;
 
   /// Android preference for the idle time before locking open vaults.
@@ -1285,13 +1285,13 @@ abstract class AppLocalizations {
   /// AutoFill page on a Mac, below autofillPlaceSafari, while macOS does not use AuthPass for AutoFill.
   ///
   /// In en, this message translates to:
-  /// **'Off. Needs Touch ID, and databases in the format KDBX 4.'**
+  /// **'Off. Needs Touch ID, and vaults in the format KDBX 4.'**
   String get macAutofillOff;
 
   /// AutoFill page on a Mac, below autofillPlaceSafari, while macOS uses AuthPass for AutoFill. The copies also stay when AuthPass is locked.
   ///
   /// In en, this message translates to:
-  /// **'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open database until you close the database. Needs KDBX 4.'**
+  /// **'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open vault until you close the vault. Needs KDBX 4.'**
   String get macAutofillOn;
 
   /// Button next to macAutofillOff. macOS then asks whether AuthPass may fill passwords.
@@ -1315,7 +1315,7 @@ abstract class AppLocalizations {
   /// Explains macAutofillReuseTitle, below its choices.
   ///
   /// In en, this message translates to:
-  /// **'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.'**
+  /// **'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a vault or lock your Mac.'**
   String get macAutofillReuseHelp;
 
   /// Shown with macAutofillReuseHelp. Use the names macOS has for these settings in your language.
@@ -1459,7 +1459,7 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowLockedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Use Touch ID to fill from your databases.'**
+  /// **'Use Touch ID to fill from your vaults.'**
   String get macAutofillWindowLocked;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNotPrepared.
@@ -1471,7 +1471,7 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNotPreparedTitle. Shown if AuthPass was not used since the user turned it on in System Settings.
   ///
   /// In en, this message translates to:
-  /// **'You turned on AutoFill, but AuthPass has not prepared your databases for it yet. Open AuthPass, unlock your database if it is locked, then try again here.'**
+  /// **'You turned on AutoFill, but AuthPass has not prepared your vaults for it yet. Open AuthPass, unlock your vault if it is locked, then try again here.'**
   String get macAutofillWindowNotPrepared;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowNoDatabases.
@@ -1483,13 +1483,13 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowNoDatabasesTitle. KDBX is the name of the file format.
   ///
   /// In en, this message translates to:
-  /// **'Unlock your database in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the database in AuthPass. AutoFill has to be on, and a database older than KDBX 4 has to be upgraded.'**
+  /// **'Unlock your vault in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the vault in AuthPass. AutoFill has to be on, and a vault older than KDBX 4 has to be upgraded.'**
   String get macAutofillWindowNoDatabases;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowOutdatedKeys.
   ///
   /// In en, this message translates to:
-  /// **'Open your database in AuthPass'**
+  /// **'Open your vault in AuthPass'**
   String get macAutofillWindowOutdatedKeysTitle;
 
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowOutdatedKeysTitle.
@@ -1501,13 +1501,13 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowChanged.
   ///
   /// In en, this message translates to:
-  /// **'Your databases have changed'**
+  /// **'Your vaults have changed'**
   String get macAutofillWindowChangedTitle;
 
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowChangedTitle.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass was locked, or a database was saved or closed. Unlock to continue.'**
+  /// **'AuthPass was locked, or a vault was saved or closed. Unlock to continue.'**
   String get macAutofillWindowChanged;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdMissing.
@@ -1531,7 +1531,7 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowTouchIdNotSetUpTitle. Use the names macOS has for these settings in your language.
   ///
   /// In en, this message translates to:
-  /// **'Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again.'**
+  /// **'Add a fingerprint in System Settings › Touch ID & Password, then open your vault in AuthPass again.'**
   String get macAutofillWindowTouchIdNotSetUp;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowTouchIdLocked.
@@ -1663,7 +1663,7 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowUnlockForPasskey.
   ///
   /// In en, this message translates to:
-  /// **'Unlock your database in AuthPass'**
+  /// **'Unlock your vault in AuthPass'**
   String get macAutofillWindowUnlockForPasskeyTitle;
 
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowUnlockForPasskeyTitle. The window stays open while the user unlocks the database in the AuthPass app.
@@ -1675,13 +1675,13 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowCannotStorePasskey.
   ///
   /// In en, this message translates to:
-  /// **'No open database can store the passkey'**
+  /// **'No open vault can store the passkey'**
   String get macAutofillWindowCannotStorePasskeyTitle;
 
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowCannotStorePasskeyTitle. KDBX is the name of the file format.
   ///
   /// In en, this message translates to:
-  /// **'A database can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.'**
+  /// **'A vault can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.'**
   String get macAutofillWindowCannotStorePasskey;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyNotAccepted.
@@ -1705,7 +1705,7 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyExistsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your database has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.'**
+  /// **'Your vault has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.'**
   String get macAutofillWindowPasskeyExists;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowPasskeyNotSaved.
@@ -1717,7 +1717,7 @@ abstract class AppLocalizations {
   /// macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowPasskeyNotSavedTitle.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass could not save your database. Check there that it is open and can be saved, then try again.'**
+  /// **'AuthPass could not save your vault. Check there that it is open and can be saved, then try again.'**
   String get macAutofillWindowPasskeyNotSaved;
 
   /// macOS AutoFill window, shown over Safari and other apps. Title of a message when creating a passkey or signing in with one failed. Explained by macAutofillWindowPasskeyFailed.
@@ -1831,13 +1831,13 @@ abstract class AppLocalizations {
   /// Per-database Android autofill switch. Applies to suggestions and manual search.
   ///
   /// In en, this message translates to:
-  /// **'Include this database in Android autofill suggestions and Search AuthPass.'**
+  /// **'Include this vault in Android autofill suggestions and Search AuthPass.'**
   String get androidAutofillVault;
 
   /// An Android autofill picker tried to open a database the user excluded.
   ///
   /// In en, this message translates to:
-  /// **'Autofill is off for this database. Open it in AuthPass to change that setting.'**
+  /// **'Autofill is off for this vault. Open it in AuthPass to change that setting.'**
   String get autofillExcludedVault;
 
   /// Opens Android autofill preferences from the password list banner.
@@ -1990,7 +1990,7 @@ abstract class AppLocalizations {
   /// No description provided for @menuItemOpenAnotherFile.
   ///
   /// In en, this message translates to:
-  /// **'Open another File'**
+  /// **'Open another vault'**
   String get menuItemOpenAnotherFile;
 
   /// No description provided for @menuItemCheckForUpdates.
@@ -2128,7 +2128,7 @@ abstract class AppLocalizations {
   /// Message displayed when files were saved. (One or more).
   ///
   /// In en, this message translates to:
-  /// **'{numFiles, plural, =1 {One file saved: {files}} other {{numFiles} files saved: {files}}}'**
+  /// **'{numFiles, plural, =1 {One vault saved: {files}} other {{numFiles} vaults saved: {files}}}'**
   String savedFiles(int numFiles, Object files);
 
   ///
@@ -2140,7 +2140,7 @@ abstract class AppLocalizations {
   /// Close all files and return to start screen.
   ///
   /// In en, this message translates to:
-  /// **'Lock Files'**
+  /// **'Lock Vaults'**
   String get lockFiles;
 
   /// Placeholder in the password list search box
@@ -2296,7 +2296,7 @@ abstract class AppLocalizations {
   /// Shown after unlocking a database for an Android passkey sign-in if it has no matching passkey. A button to open another file follows.
   ///
   /// In en, this message translates to:
-  /// **'No passkey for {site} in the open databases.'**
+  /// **'No passkey for {site} in the open vaults.'**
   String passkeyNotFound(String site);
 
   /// Android message when signing in with a passkey or creating one is refused because the requesting app is an unknown browser or is not listed by the website.
@@ -2326,13 +2326,13 @@ abstract class AppLocalizations {
   /// Android message when a website or app wants to create a passkey, but no open database can store it.
   ///
   /// In en, this message translates to:
-  /// **'None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.'**
+  /// **'None of the open vaults can store a new passkey. A vault can’t if it is read-only, is excluded from autofill or has unsaved changes.'**
   String get passkeyNoDatabase;
 
   /// Android message when a website or app wants to create a passkey for an account that already has one in the open databases.
   ///
   /// In en, this message translates to:
-  /// **'Your database already has a passkey for this account.'**
+  /// **'Your vault already has a passkey for this account.'**
   String get passkeyExists;
 
   /// Android message when creating a passkey failed because the database could not be saved, for example without an internet connection.
@@ -2350,19 +2350,19 @@ abstract class AppLocalizations {
   /// Android message when a passkey cannot be created because the AuthPass app itself holds the database but is locked.
   ///
   /// In en, this message translates to:
-  /// **'Open AuthPass and unlock your database there, then try again.'**
+  /// **'Open AuthPass and unlock your vault there, then try again.'**
   String get passkeyBusy;
 
   /// Status in Android autofill settings when AuthPass is turned on as a passkey provider.
   ///
   /// In en, this message translates to:
-  /// **'Android can sign in with passkeys from your databases and save new ones.'**
+  /// **'Android can sign in with passkeys from your vaults and save new ones.'**
   String get androidPasskeysOn;
 
   /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
   ///
   /// In en, this message translates to:
-  /// **'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your databases.'**
+  /// **'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.'**
   String get androidPasskeysOff;
 
   /// Snackbar text when copying text to clipboard.
@@ -2446,7 +2446,7 @@ abstract class AppLocalizations {
   /// Placeholder text shown when a user opens an empty password file.
   ///
   /// In en, this message translates to:
-  /// **'You do not have any password in your database yet.'**
+  /// **'You do not have any passwords yet.'**
   String get emptyPasswordVaultPlaceholder;
 
   /// Button shown under placeholder text when password database is empty
@@ -2464,19 +2464,19 @@ abstract class AppLocalizations {
   /// credential screen while unlocking file.
   ///
   /// In en, this message translates to:
-  /// **'Loading file …'**
+  /// **'Opening vault …'**
   String get loadingFile;
 
   /// Choose a file previously created in AuthPass app sandbox
   ///
   /// In en, this message translates to:
-  /// **'Internal file'**
+  /// **'Vault in AuthPass'**
   String get internalFile;
 
   /// Choose a file previously created in AuthPass app sandbox
   ///
   /// In en, this message translates to:
-  /// **'Database previously created with AuthPass'**
+  /// **'Created with AuthPass and stored inside the app'**
   String get internalFileSubtitle;
 
   /// Choose a file with the system's file picker. (ios/android)
@@ -2548,25 +2548,25 @@ abstract class AppLocalizations {
   /// Title of error dialog when trying to open an invalid/unsupported file type
   ///
   /// In en, this message translates to:
-  /// **'Tried to open invalid file type'**
+  /// **'Not a vault'**
   String get errorOpenFileInvalidFileStructureTitle;
 
   /// Body of error dialog when trying to open an invalid/unsupported file type
   ///
   /// In en, this message translates to:
-  /// **'The file ({fileName}) does not appear to be a valid KDBX file. Please either choose a valid KDBX file or create a new password database.'**
+  /// **'The file ({fileName}) does not appear to be a valid KDBX file. Please either choose a valid KDBX file or create a new vault.'**
   String errorOpenFileInvalidFileStructureBody(Object fileName);
 
   /// Trying to open a database from a second file source which is already open.
   ///
   /// In en, this message translates to:
-  /// **'File already open'**
+  /// **'Vault already open'**
   String get errorOpenFileAlreadyOpenTitle;
 
   /// Trying to open a database from a second file source which is already open.
   ///
   /// In en, this message translates to:
-  /// **'The selected database {databaseName} is already open from {openFileSource} (Tried to open from {newFileSource})'**
+  /// **'The selected vault {databaseName} is already open from {openFileSource} (Tried to open from {newFileSource})'**
   String errorOpenFileAlreadyOpenBody(
     Object databaseName,
     Object openFileSource,
@@ -2612,7 +2612,7 @@ abstract class AppLocalizations {
   /// error title when user selects a file which can't be downloaded.
   ///
   /// In en, this message translates to:
-  /// **'Error while opening file.'**
+  /// **'Error while opening vault.'**
   String get errorLoadFileFromSourceTitle;
 
   /// error body when user selects a file which can't be downloaded.
@@ -2624,13 +2624,13 @@ abstract class AppLocalizations {
   /// generic error when opening a file (dialog title)
   ///
   /// In en, this message translates to:
-  /// **'Unable to open File'**
+  /// **'Unable to open vault'**
   String get errorUnlockFileTitle;
 
   /// generic error when opening a file (description)
   ///
   /// In en, this message translates to:
-  /// **'Unknown error while trying to open file. {error}'**
+  /// **'Unknown error while trying to open the vault. {error}'**
   String errorUnlockFileBody(Object error);
 
   /// Title of the dialog shown when a database cannot be opened, but AuthPass still has the version which was being saved when it was interrupted
@@ -2738,13 +2738,13 @@ abstract class AppLocalizations {
   /// Opens a choice of databases to compare the current one with
   ///
   /// In en, this message translates to:
-  /// **'Compare with another database'**
+  /// **'Compare with another vault'**
   String get compareDatabasesAction;
 
   /// Explains “Compare with another database”
   ///
   /// In en, this message translates to:
-  /// **'See what is different. Neither database is changed.'**
+  /// **'See what is different. Neither vault is changed.'**
   String get compareDatabasesActionSubtitle;
 
   /// Title above a list of databases. The user chooses the one to compare with
@@ -2774,7 +2774,7 @@ abstract class AppLocalizations {
   /// Shown while a database is decrypted to compare it
   ///
   /// In en, this message translates to:
-  /// **'Opening the database…'**
+  /// **'Opening the vault…'**
   String get compareDatabasesOpening;
 
   /// Title of a dialog which asks for the master password of a database
@@ -2798,7 +2798,7 @@ abstract class AppLocalizations {
   /// Title of the screen which lists what is different in two databases
   ///
   /// In en, this message translates to:
-  /// **'Compare databases'**
+  /// **'Compare vaults'**
   String get compareDatabasesTitle;
 
   /// Label of the database which was changed earlier, next to its name
@@ -2834,7 +2834,7 @@ abstract class AppLocalizations {
   /// Shown instead of a list of differences
   ///
   /// In en, this message translates to:
-  /// **'These databases have nothing in common'**
+  /// **'These vaults have nothing in common'**
   String get compareDatabasesNothingInCommonTitle;
 
   /// Explains why two databases have nothing in common, although their entries can look the same
@@ -2858,19 +2858,19 @@ abstract class AppLocalizations {
   /// Result of a comparison of two databases
   ///
   /// In en, this message translates to:
-  /// **'Both databases have the same content.'**
+  /// **'Both vaults have the same content.'**
   String get compareDatabasesNoDifferencesBody;
 
   /// Title of the error dialog if a database cannot be compared
   ///
   /// In en, this message translates to:
-  /// **'Unable to compare the databases'**
+  /// **'Unable to compare the vaults'**
   String get compareDatabasesErrorTitle;
 
   /// Body of the error dialog if a database cannot be compared
   ///
   /// In en, this message translates to:
-  /// **'The chosen file may be damaged, or it may not be a KDBX database. No database was changed.'**
+  /// **'The chosen file may be damaged, or it may not be a KDBX file. No vault was changed.'**
   String get compareDatabasesErrorBody;
 
   /// Follows the result of a comparison of two databases
@@ -2954,7 +2954,7 @@ abstract class AppLocalizations {
   /// Name for the settings of the database in a list of changes
   ///
   /// In en, this message translates to:
-  /// **'Database settings'**
+  /// **'Vault settings'**
   String get comparisonDatabase;
 
   /// Label of the new value of a field, next to the old one
@@ -3128,7 +3128,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'The master password is used to securely encrypt your password database. Make sure to remember it, it can not be restored.'**
+  /// **'The master password is used to securely encrypt your vault. Make sure to remember it, it can not be restored.'**
   String get masterPasswordDescription;
 
   ///
@@ -3248,7 +3248,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Successfully merged password database'**
+  /// **'Successfully merged vault'**
   String get mergeSuccessDialogTitle;
 
   ///
@@ -3368,13 +3368,13 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Unlock Files'**
+  /// **'Unlock Vaults'**
   String get unlock;
 
   /// delete quick unlock (passwords stored in biometric storage)
   ///
   /// In en, this message translates to:
-  /// **'close password files'**
+  /// **'close vaults'**
   String get closePasswordFiles;
 
   ///
@@ -3422,19 +3422,19 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Create Password Database'**
+  /// **'Create Vault'**
   String get createPasswordDatabase;
 
   /// creating new kdbx file, prompt
   ///
   /// In en, this message translates to:
-  /// **'Name of your new Database'**
+  /// **'Name of your new vault'**
   String get nameNewPasswordDatabase;
 
   /// Error message when no password database name is given.
   ///
   /// In en, this message translates to:
-  /// **'Please enter a name for your new database.'**
+  /// **'Please enter a name for your new vault.'**
   String get validatorNameMissing;
 
   /// DEPRECATED FOR NOW help text for master password when creating new password database
@@ -3458,7 +3458,7 @@ abstract class AppLocalizations {
   /// Label for button to create new database
   ///
   /// In en, this message translates to:
-  /// **'Create Database'**
+  /// **'Create Vault'**
   String get createDatabaseAction;
 
   /// dialog title for error message when creating a new database with a name which already exists.
@@ -3470,7 +3470,7 @@ abstract class AppLocalizations {
   /// dialog body for error message when creating a new database with a name which already exists.
   ///
   /// In en, this message translates to:
-  /// **'Error while trying to create database {filePath}. File already exists. Please choose another name.'**
+  /// **'Error while trying to create vault {filePath}. File already exists. Please choose another name.'**
   String databaseExistsErrorDescription(Object filePath);
 
   /// Default database name when creating a new database file. (WITHOUT .kdbx extension)
@@ -3500,7 +3500,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'File:'**
+  /// **'Vault:'**
   String get entryInfoFile;
 
   ///
@@ -3542,13 +3542,13 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Attached files will be embedded in password file. This can significantly increase time required to open/save passwords.'**
+  /// **'Attached files will be embedded in your vault. This can significantly increase the time required to open and save it.'**
   String get entryAttachmentSizeWarning;
 
   /// Warning shown when user selects a large png file as custom icon.
   ///
   /// In en, this message translates to:
-  /// **'Custom icons will be embedded in password file. This can significantly increase time required to open/save passwords.'**
+  /// **'Custom icons will be embedded in your vault. This can significantly increase the time required to open and save it.'**
   String get iconPngSizeWarning;
 
   /// Error when user selects an unsupported file as custom icon.
@@ -3881,7 +3881,7 @@ abstract class AppLocalizations {
   /// keepass files loaded through a URL can't be saved.
   ///
   /// In en, this message translates to:
-  /// **'Sorry this database does not support saving. Please open a local database file. Or use \"Save As\".'**
+  /// **'Sorry, this vault does not support saving. Please open a vault from a local file. Or use \"Save As\".'**
   String get databaseDoesNotSupportSaving;
 
   /// dialog title for an invalid key of a one time password (OTP/TOTP)
@@ -4049,7 +4049,7 @@ abstract class AppLocalizations {
   /// First paragraph of the dialog that explains passkeys in the entry details.
   ///
   /// In en, this message translates to:
-  /// **'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.'**
+  /// **'A passkey lets you sign in without a password. Your vault keeps its private key. The website only has the matching public key, which nobody can use to sign in.'**
   String get entryPasskeyInfoBody;
 
   /// Second paragraph of the dialog that explains passkeys in the entry details. Website and user name are the regular entry fields.
@@ -4205,7 +4205,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Enter database name'**
+  /// **'Enter vault name'**
   String get databaseRenameInputLabel;
 
   ///
@@ -4247,7 +4247,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Select a color to distinguish between files.'**
+  /// **'Select a color to distinguish between vaults.'**
   String get databaseColorChoose;
 
   /// Switch on the database screen, enabling this database for AutoFill on iPhone, iPad and Mac, and in Chrome.
@@ -4259,13 +4259,13 @@ abstract class AppLocalizations {
   /// Explains what enabling AutoFill for a database does.
   ///
   /// In en, this message translates to:
-  /// **'Offer this database\'s entries when apps and websites ask for a password.'**
+  /// **'Offer this vault\'s entries when apps and websites ask for a password.'**
   String get databaseAutofillSubtitle;
 
   /// Shown when AutoFill is on for a database, so it is clear a second copy of the file exists and what removes it.
   ///
   /// In en, this message translates to:
-  /// **'An encrypted copy of this database is kept for AutoFill until you switch it off, or close the database.'**
+  /// **'An encrypted copy of this vault is kept for AutoFill until you switch it off, or close the vault.'**
   String get databaseAutofillCopyWarning;
 
   /// Shown briefly after a database was closed or saved to another place. That worked, but the copy described in databaseAutofillCopyWarning is still there.
@@ -4277,13 +4277,13 @@ abstract class AppLocalizations {
   /// Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension.
   ///
   /// In en, this message translates to:
-  /// **'AutoFill needs KDBX 4. Upgrade this database below to use it.'**
+  /// **'AutoFill needs KDBX 4. Upgrade this vault below to use it.'**
   String get databaseAutofillNeedsKdbx4;
 
   /// Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle
   ///
   /// In en, this message translates to:
-  /// **'Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.'**
+  /// **'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.'**
   String get databaseAutofillChrome;
 
   /// Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle
@@ -4295,7 +4295,7 @@ abstract class AppLocalizations {
   /// Explains the AutoFill switch of a kdbx3 database on a Mac, where Chrome can use it, but Safari and other apps can’t
   ///
   /// In en, this message translates to:
-  /// **'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.'**
+  /// **'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.'**
   String get databaseAutofillOnlyChrome;
 
   /// Reminder that iOS needs AuthPass enabled as a credential provider as well.
@@ -4325,7 +4325,7 @@ abstract class AppLocalizations {
   /// Explains what the upgrade of a database to KDBX 4 means for the user.
   ///
   /// In en, this message translates to:
-  /// **'AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.'**
+  /// **'AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this vault must support KDBX 4.'**
   String get kdbx4UpgradeDialogMessage;
 
   /// Recommended button in the KDBX 4 upgrade dialog. The user chooses where to save a copy of the current file, then the upgrade starts.
@@ -4361,49 +4361,49 @@ abstract class AppLocalizations {
   /// Title of the dialog shown if a database was not upgraded to KDBX 4. The message below it explains why.
   ///
   /// In en, this message translates to:
-  /// **'Database not upgraded'**
+  /// **'Vault not upgraded'**
   String get kdbx4UpgradeFailedTitle;
 
   /// Reason why a database was not upgraded to KDBX 4: it was opened from a place AuthPass cannot write to.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.'**
+  /// **'AuthPass cannot save to this file. Save the vault in another place first, then upgrade it there.'**
   String get kdbx4UpgradeReadOnly;
 
   /// Reason why a database was not upgraded to KDBX 4: the user edited it and did not save yet.
   ///
   /// In en, this message translates to:
-  /// **'This database has unsaved changes. Save them first, then upgrade.'**
+  /// **'This vault has unsaved changes. Save them first, then upgrade.'**
   String get kdbx4UpgradeUnsavedChanges;
 
   /// Reason why a database was not upgraded to KDBX 4: see duplicateEntriesDialogMessage. AuthPass offers the repair when the database is opened.
   ///
   /// In en, this message translates to:
-  /// **'This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.'**
+  /// **'This vault contains duplicate entries. Close it, open it again and repair it first, then upgrade.'**
   String get kdbx4UpgradeDuplicateEntries;
 
   /// Reason why a database was not upgraded to KDBX 4: the file could not be loaded from where it is stored, for example without an internet connection.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass could not load the current version of this database. Check your connection and try again.'**
+  /// **'AuthPass could not load the current version of this vault. Check your connection and try again.'**
   String get kdbx4UpgradeUnavailable;
 
   /// Reason why a database was not upgraded to KDBX 4: it already was, probably on another device.
   ///
   /// In en, this message translates to:
-  /// **'This database already uses KDBX 4. AuthPass has opened the current version.'**
+  /// **'This vault already uses KDBX 4. AuthPass has opened the current version.'**
   String get kdbx4UpgradeAlreadyUpgraded;
 
   /// Reason why a database was not upgraded to KDBX 4: it changed here or on another device while the upgrade was running.
   ///
   /// In en, this message translates to:
-  /// **'The database was changed or saved in the meantime. Nothing was upgraded. Please try again.'**
+  /// **'The vault was changed or saved in the meantime. Nothing was upgraded. Please try again.'**
   String get kdbx4UpgradeChanged;
 
   /// Reason why a database was not upgraded to KDBX 4: the automatic check found a difference or could not read the upgraded file.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.'**
+  /// **'AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your vault is unchanged and you can keep using it.'**
   String get kdbx4UpgradeCheckFailed;
 
   /// Reason why a database was not upgraded to KDBX 4: writing the file failed, for example without an internet connection.
@@ -4415,13 +4415,13 @@ abstract class AppLocalizations {
   /// Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but that failed.
   ///
   /// In en, this message translates to:
-  /// **'The copy could not be saved, so the database was not upgraded.'**
+  /// **'The copy could not be saved, so the vault was not upgraded.'**
   String get kdbx4UpgradeCopyFailed;
 
   /// Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but chose the open file. The upgrade would overwrite that copy.
   ///
   /// In en, this message translates to:
-  /// **'This is the database itself. Choose another name or folder for the copy.'**
+  /// **'This is the vault itself. Choose another name or folder for the copy.'**
   String get kdbx4UpgradeCopySameFile;
 
   ///
@@ -4481,7 +4481,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Files'**
+  /// **'Vaults'**
   String get files;
 
   ///
@@ -4535,7 +4535,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'File not shared yet.'**
+  /// **'Vault not shared yet.'**
   String get shareTokenListEmptyScreenPlaceholder;
 
   /// User did not specify a description for a given share code.
@@ -4559,7 +4559,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Share file'**
+  /// **'Share vault'**
   String get shareCreateTokenDialogTitle;
 
   /// switch between read only and read/write
@@ -4601,13 +4601,13 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Share file with secret share code'**
+  /// **'Share vault with secret share code'**
   String get sharePresentDialogTitle;
 
   ///
   ///
   /// In en, this message translates to:
-  /// **'Using the following share code users can access the password file. They will need the password and/or key file to open it.'**
+  /// **'Using the following share code users can access the vault. They will need the password and/or key file to open it.'**
   String get sharePresentDialogHelp;
 
   ///
@@ -4679,13 +4679,13 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Loading file with share code'**
+  /// **'Loading vault with share code'**
   String get shareCodeOpenScreenTitle;
 
   ///
   ///
   /// In en, this message translates to:
-  /// **'Loading file …'**
+  /// **'Loading vault …'**
   String get shareCodeLoadingProgress;
 
   ///
@@ -4697,13 +4697,13 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Want to open this file with one of our native Apps instead?'**
+  /// **'Want to open this vault with one of our native Apps instead?'**
   String get shareCodeOpenInstallAppCaption;
 
   ///
   ///
   /// In en, this message translates to:
-  /// **'Want to open this file on another device?'**
+  /// **'Want to open this vault on another device?'**
   String get shareCodeOpenAnotherAppCaption;
 
   ///
@@ -4739,19 +4739,19 @@ abstract class AppLocalizations {
   /// Shown after changing the master password, if the user had to choose the key file again.
   ///
   /// In en, this message translates to:
-  /// **'Successfully saved master password. The database now opens with it and the key file {fileName}.'**
+  /// **'Successfully saved master password. The vault now opens with it and the key file {fileName}.'**
   String changeMasterPasswordSuccessKeyFile(String fileName);
 
   /// Title of the question before changing the master password of a database opened with Quick Unlock.
   ///
   /// In en, this message translates to:
-  /// **'Does this database use a key file?'**
+  /// **'Does this vault use a key file?'**
   String get changeMasterPasswordKeyFileTitle;
 
   /// Question before changing the master password. Quick Unlock opens a database with a fingerprint or face. The buttons are 'Cancel', 'No Key File' and 'Choose Key File'.
   ///
   /// In en, this message translates to:
-  /// **'The database was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the database will open with the new password alone.'**
+  /// **'The vault was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the vault will open with the new password alone.'**
   String get changeMasterPasswordKeyFileBody;
 
   /// Button to save the database with the new master password alone.
@@ -4907,7 +4907,7 @@ abstract class AppLocalizations {
   /// Explains the duplicate entries and what repairing them does. Deliberately does not say what caused them: any program which wrote this database could have, and we cannot tell which one did.
   ///
   /// In en, this message translates to:
-  /// **'{fileName} contains {numEntries, plural, =1 {an entry which exists more than once: two or more copies of it share the same internal id} other {{numEntries} entries which exist more than once: several copies share the same internal id}}.\n\nYour passwords are all there, but synchronising this database will not work correctly until it is repaired. Repairing keeps the most recently changed copy of each entry and moves the others into its history.'**
+  /// **'{fileName} contains {numEntries, plural, =1 {an entry which exists more than once: two or more copies of it share the same internal id} other {{numEntries} entries which exist more than once: several copies share the same internal id}}.\n\nYour passwords are all there, but synchronising this vault will not work correctly until it is repaired. Repairing keeps the most recently changed copy of each entry and moves the others into its history.'**
   String duplicateEntriesDialogMessage(String fileName, int numEntries);
 
   /// Confirm button of the duplicate entries dialog.
@@ -4925,19 +4925,19 @@ abstract class AppLocalizations {
   /// Shown after the duplicate entries were repaired and the database saved.
   ///
   /// In en, this message translates to:
-  /// **'{numEntries, plural, =1 {One entry was repaired} other {{numEntries} entries were repaired}} and the database was saved.'**
+  /// **'{numEntries, plural, =1 {One entry was repaired} other {{numEntries} entries were repaired}} and the vault was saved.'**
   String duplicateEntriesRepairedMessage(int numEntries);
 
   /// Shown when repairing the duplicate entries failed, and nothing was changed.
   ///
   /// In en, this message translates to:
-  /// **'The duplicate entries could not be repaired, and the database was not saved.'**
+  /// **'The duplicate entries could not be repaired, and the vault was not saved.'**
   String get duplicateEntriesRepairFailedMessage;
 
   /// Shown when the duplicate entries were repaired but saving the database afterwards failed. Deliberately different from duplicateEntriesRepairFailedMessage: the repair did happen, so telling the user it failed would send them looking for duplicates which are no longer there.
   ///
   /// In en, this message translates to:
-  /// **'The duplicate entries were merged, but the database could not be saved. The repair is still there and will be included the next time the database is saved.'**
+  /// **'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.'**
   String get duplicateEntriesRepairNotSavedMessage;
 }
 

@@ -1,15 +1,27 @@
-import 'package:authpass/utils/platform.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
-final _logger = Logger('theme');
-
 class AuthPassTheme {
   @NonNls
+  static const fontFamily = 'Inter';
+
+  /// For passwords and codes, where l, 1, O and 0 must not look alike.
+  @NonNls
   static const monoFontFamily = 'JetBrainsMono';
+
+  /// Shows every character as it is. Both fonts would join some, for example
+  /// != to an unequal sign, and Inter turns the x of 0x1F into a times sign.
+  @NonNls
+  static const exactCharacters = [FontFeature.disable('calt')];
+
+  /// For passwords and codes.
+  static const monoStyle = TextStyle(
+    fontFamily: monoFontFamily,
+    fontFeatures: exactCharacters,
+  );
 
   /// The color of the logo. Text and controls take theirs from
   /// [authPassColorScheme], because this one has too little contrast for them.
@@ -153,73 +165,31 @@ ThemeData _customize(ThemeData base) {
   );
 }
 
-bool _addedInterLicense = false;
-
-Typography _getTypography(ColorScheme colors) {
-  if (defaultTargetPlatform == TargetPlatform.macOS &&
-      // macos 10.15 -> darwin 19.0
-      // https://en.wikipedia.org/wiki/MacOS_Mojave#Release_history
-      // https://en.wikipedia.org/wiki/MacOS_Catalina#Release_history
-      !_isDarwinVersion(minimumMajor: 19, minimumMinor: 0)) {
-    if (!_addedInterLicense) {
-      LicenseRegistry.addLicense(() async* {
-        final license = await rootBundle.loadString(
-          nonNls('assets/fonts/Inter-LICENSE.txt'),
-        );
-        yield LicenseEntryWithLineBreaks([nonNls('fonts_inter')], license);
-      });
-      _addedInterLicense = true;
+/// Lists the licenses of the fonts on the license page.
+void registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final (name, path) in nonNls([
+      ('Inter', 'assets/fonts/Inter-LICENSE.txt'),
+      ('JetBrains Mono', 'assets/fonts/jetbrains/LICENSE'),
+    ])) {
+      yield LicenseEntryWithLineBreaks(
+        [name],
+        await rootBundle.loadString(path),
+      );
     }
-    // As in Typography.material2021.
-    final isDark = colors.brightness == Brightness.dark;
-    final black = isDark ? colors.surface : colors.onSurface;
-    final white = isDark ? colors.onSurface : colors.surface;
-    return Typography.material2018(
-      platform: defaultTargetPlatform,
-      black: Typography.blackCupertino.apply(
-        fontFamily: nonNls('Inter'),
-        displayColor: black,
-        bodyColor: black,
-      ),
-      white: Typography.whiteCupertino.apply(
-        fontFamily: nonNls('Inter'),
-        displayColor: white,
-        bodyColor: white,
-      ),
-    );
-  } else {
-    _logger.info(
-      'using default theme $defaultTargetPlatform -- ${AuthPassPlatform.operatingSystemVersion}',
-    );
-    return Typography.material2021(
-      platform: defaultTargetPlatform,
-      colorScheme: colors,
-    );
-  }
+  });
 }
 
-final macOsVersionPattern = RegExp(r'Darwin (\d+)\.(\d+)');
-
-bool _isDarwinVersion({required int minimumMajor, required int minimumMinor}) {
-  final match = macOsVersionPattern.firstMatch(
-    AuthPassPlatform.operatingSystemVersion,
+/// The sizes of Material 3. Their letter spacing is made for Roboto, Inter has
+/// its own.
+Typography _typography(ColorScheme colors) {
+  final base = Typography.material2021(
+    platform: defaultTargetPlatform,
+    colorScheme: colors,
   );
-  if (match == null) {
-    _logger.severe(
-      'Unable to parse mac os version ${AuthPassPlatform.operatingSystemVersion}',
-    );
-    return false;
-  }
-  final major = int.parse(match.group(1)!);
-  final minor = int.parse(match.group(2)!);
-  _logger.info(
-    'Parsed ${AuthPassPlatform.operatingSystemVersion} as $major.$minor',
+  return base.copyWith(
+    englishLike: base.englishLike.apply(letterSpacingFactor: 0),
   );
-  _logger.finest(
-    'Parsed ${AuthPassPlatform.operatingSystemVersion} as $major.$minor',
-  );
-  return major > minimumMajor ||
-      (major == minimumMajor && minor >= minimumMinor);
 }
 
 ThemeData _createTheme(Brightness brightness) {
@@ -229,9 +199,24 @@ ThemeData _createTheme(Brightness brightness) {
       colorScheme: colors,
       // The default of the dark theme is the background.
       primaryColor: colors.primary,
-      typography: _getTypography(colors),
+      typography: _typography(colors),
+      fontFamily: AuthPassTheme.fontFamily,
       useMaterial3: true,
-      iconTheme: IconThemeData(color: colors.onSurfaceVariant),
+      iconTheme: IconThemeData(
+        color: colors.onSurfaceVariant,
+        // The strokes are drawn for this size. The default is 48.
+        opticalSize: 24,
+      ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) => Icon(
+          switch (Theme.of(context).platform) {
+            TargetPlatform.iOS || TargetPlatform.macOS => AppIcons.backApple,
+            _ => AppIcons.back,
+          },
+        ),
+        closeButtonIconBuilder: (_) => const Icon(AppIcons.close),
+        drawerButtonIconBuilder: (_) => const Icon(AppIcons.menu),
+      ),
       inputDecorationTheme: InputDecorationThemeData(
         fillColor: colors.surfaceContainer,
       ),

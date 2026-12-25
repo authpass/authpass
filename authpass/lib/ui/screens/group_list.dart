@@ -5,6 +5,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
@@ -16,7 +17,6 @@ import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/predefined_icons.dart';
 import 'package:authpass/utils/theme_utils.dart';
 import 'package:collection/collection.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,9 +35,7 @@ class GroupViewModel {
   bool get isRoot => group.parent == null;
 
   IconDataWrapperBase get icon => group.icon.get() != null
-      ? FaIconDataWrapper(
-          faIconData: PredefinedIcons.iconForGroup(group.icon.get()!),
-        )
+      ? PredefinedIcons.iconFor(group.icon.get()!)
       : kdbxBloc.fileForKdbxFile(file).fileSource.displayIcon.iconData;
 
   String? get nameOrNull =>
@@ -76,7 +74,7 @@ class GroupList extends StatelessWidget {
             ? null
             : <Widget>[
                 IconButton(
-                  icon: const FaIcon(FontAwesomeIcons.folderPlus),
+                  icon: const Icon(AppIcons.newFolder),
                   onPressed: () async {
                     final newName = await SimplePromptDialog(
                       title: loc.newGroupDialogTitle,
@@ -131,7 +129,7 @@ class GroupList extends StatelessWidget {
                             context,
                           ).pop(GroupListLongPressAction.filter),
                           child: ListTile(
-                            leading: const FaIcon(FontAwesomeIcons.filter),
+                            leading: const Icon(AppIcons.filter),
                             title: Text(loc.groupActionShowPasswords),
                           ),
                         ),
@@ -140,7 +138,7 @@ class GroupList extends StatelessWidget {
                             context,
                           ).pop(GroupListLongPressAction.delete),
                           child: ListTile(
-                            leading: const Icon(Icons.delete),
+                            leading: const Icon(AppIcons.delete),
                             title: Text(loc.groupActionDelete),
                           ),
                         ),
@@ -215,7 +213,7 @@ class _GroupViewModel {
   bool get isRoot => group.parent == null;
 
   IconDataWrapperBase get icon => group.icon.get() != null
-      ? .faIconData(PredefinedIcons.iconForGroup(group.icon.get()!))
+      ? PredefinedIcons.iconFor(group.icon.get()!)
       : file.fileSource.displayIcon.iconData;
 
   String? get nameOrNull =>
@@ -487,7 +485,7 @@ class _GroupListFlatContentState extends State<GroupListFlatContent> {
       appBar: AppBar(
         leading: IconButton(
           icon: Icon(
-            Icons.close,
+            AppIcons.close,
             semanticLabel: loc.close,
           ),
           tooltip: loc.close,
@@ -507,7 +505,7 @@ class _GroupListFlatContentState extends State<GroupListFlatContent> {
                   Builder(
                     builder: (context) => IconButton(
                       icon: Icon(
-                        Icons.save,
+                        AppIcons.save,
                         semanticLabel: loc.saveButtonLabel,
                       ),
                       tooltip: loc.saveButtonLabel,
@@ -519,7 +517,7 @@ class _GroupListFlatContentState extends State<GroupListFlatContent> {
               ? [
                   IconButton(
                     icon: Icon(
-                      Icons.check,
+                      AppIcons.check,
                       semanticLabel: loc.selectItem,
                     ),
                     onPressed: () {
@@ -642,7 +640,7 @@ class GroupListFlatList extends StatelessWidget {
                         onPressed: () =>
                             Navigator.of(context).pop(GroupAction.create),
                         child: ListTile(
-                          leading: const Icon(Icons.create_new_folder),
+                          leading: const Icon(AppIcons.newFolder),
                           title: Text(loc.createSubgroup),
                         ),
                       ),
@@ -651,7 +649,7 @@ class GroupListFlatList extends StatelessWidget {
                       onPressed: () =>
                           Navigator.of(context).pop(GroupAction.edit),
                       child: ListTile(
-                        leading: const FaIcon(FontAwesomeIcons.penToSquare),
+                        leading: const Icon(AppIcons.edit),
                         title: Text(loc.editAction),
                       ),
                     ),
@@ -662,7 +660,7 @@ class GroupListFlatList extends StatelessWidget {
                         onPressed: () =>
                             Navigator.of(context).pop(GroupAction.delete),
                         child: ListTile(
-                          leading: const Icon(Icons.delete),
+                          leading: const Icon(AppIcons.delete),
                           title: Text(loc.deleteAction),
                         ),
                       ),
@@ -673,7 +671,7 @@ class GroupListFlatList extends StatelessWidget {
                           context,
                         ).pop(GroupAction.deletePermanently),
                         child: ListTile(
-                          leading: const Icon(Icons.delete_forever),
+                          leading: const Icon(AppIcons.deleteForever),
                           title: Text(loc.deletePermanentlyAction),
                         ),
                       ),
@@ -973,7 +971,7 @@ class GroupListTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton(
-              icon: const Icon(Icons.more_vert),
+              icon: const Icon(AppIcons.more),
               onPressed: onLongPress,
             ),
           ],

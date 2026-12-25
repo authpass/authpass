@@ -7,6 +7,7 @@ import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
@@ -14,7 +15,6 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -76,7 +76,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                 if (widget.provider is AuthPassCloudProvider) ...[
                   IconButton(
                     tooltip: loc.authPassCloudOpenWithShareCodeTooltip,
-                    icon: const Icon(Icons.qr_code),
+                    icon: const Icon(AppIcons.qrCode),
                     onPressed: () {
                       ShareCodeInputDialog.show(
                         context,
@@ -102,7 +102,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.add),
+                    icon: const Icon(AppIcons.add),
                   ),
                 ],
                 IconButton(
@@ -111,7 +111,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                     widget.provider.logout();
                     setState(() {});
                   },
-                  icon: const FaIcon(FontAwesomeIcons.rightFromBracket),
+                  icon: const Icon(AppIcons.signOut),
                 ),
               ],
       ),
@@ -134,7 +134,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                 );
               },
               tooltip: loc.createNewFile,
-              child: const Icon(Icons.add),
+              child: const Icon(AppIcons.add),
             )
           : null,
       body: widget.provider.isAuthenticated != true
@@ -203,7 +203,7 @@ class _CloudStorageSearchState extends State<CloudStorageSearch>
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.search),
+                    icon: const Icon(AppIcons.search),
                     onPressed: () => _search(),
                   ),
                 ],
@@ -273,10 +273,10 @@ class SearchResultListView extends StatelessWidget {
         }
         final entity = response.results[itemId]!;
         return ListTile(
-          leading: FaIcon(
+          leading: Icon(
             entity.type == CloudStorageEntityType.file
-                ? FontAwesomeIcons.file
-                : FontAwesomeIcons.folder,
+                ? AppIcons.file
+                : AppIcons.folder,
           ),
           title: Text(entity.name!),
           trailing: _createMenu(loc, entity),
@@ -297,6 +297,7 @@ class SearchResultListView extends StatelessWidget {
       return null;
     }
     return PopupMenuButton<VoidCallback>(
+      icon: const Icon(AppIcons.more),
       onSelected: (val) => val(),
       itemBuilder: (context) {
         return [
@@ -307,7 +308,7 @@ class SearchResultListView extends StatelessWidget {
               );
             },
             child: ListTile(
-              leading: const Icon(Icons.share),
+              leading: const Icon(AppIcons.share),
               title: Text(loc.authPassCloudShareFileActionLabel),
             ),
           ),
@@ -318,7 +319,7 @@ class SearchResultListView extends StatelessWidget {
               context.showSnackBar(loc.successfullyDeletedFileCloudStorage);
             },
             child: ListTile(
-              leading: const Icon(Icons.delete_forever),
+              leading: const Icon(AppIcons.deleteForever),
               title: Text(loc.deleteAction),
             ),
           ),
@@ -419,14 +420,14 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
                   _folderBreadcrumbs.clear();
                   _listFolder();
                 },
-                icon: const FaIcon(FontAwesomeIcons.folderOpen),
+                icon: const Icon(AppIcons.openFile),
                 label: const Text(CharConstants.slash),
               ),
               ..._folderBreadcrumbs.expand(
                 (f) => [
                   const Text(CharConstants.chevronRight),
                   TextButton.icon(
-                    icon: const FaIcon(FontAwesomeIcons.folderOpen),
+                    icon: const Icon(AppIcons.openFile),
                     label: Text(f.name!),
                     onPressed: () {
                       _folderBreadcrumbs.removeRange(
@@ -487,7 +488,7 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
                   ),
                   const SizedBox(width: 8),
                   LinkButton(
-                    icon: const FaIcon(FontAwesomeIcons.floppyDisk),
+                    icon: const Icon(AppIcons.save),
                     onPressed: () {
                       Navigator.of(context).pop(
                         CloudStorageSelectorSaveResult(

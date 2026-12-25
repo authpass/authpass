@@ -64,6 +64,7 @@ Future<void> pumpMainApp(
         Provider<Deps>.value(value: _Deps()),
         Provider<Analytics>.value(value: _Analytics()),
         Provider<AppData>.value(value: AppData()),
+        Provider<AppDataBloc>.value(value: bloc.appDataBloc),
         Provider<KdbxBloc>.value(value: bloc),
         Provider<OpenedKdbxFiles>.value(value: bloc.openedFiles),
         ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),

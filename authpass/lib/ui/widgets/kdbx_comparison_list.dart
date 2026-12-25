@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -221,17 +221,17 @@ class _SectionHeader extends StatelessWidget {
     }
     return ListTile(
       leading: Icon(switch (section) {
-        _Section.added => Icons.add,
-        _Section.changed => Icons.edit,
-        _Section.deleted => Icons.delete,
-        _Section.moved => Icons.folder,
-        _Section.other => Icons.settings,
+        _Section.added => AppIcons.add,
+        _Section.changed => AppIcons.edit,
+        _Section.deleted => AppIcons.delete,
+        _Section.moved => AppIcons.folder,
+        _Section.other => AppIcons.settings,
       }),
       title: Text(title),
       subtitle: isOpen
           ? null
           : Text(names, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Icon(isOpen ? Icons.expand_less : Icons.expand_more),
+      trailing: Icon(isOpen ? AppIcons.expandLess : AppIcons.expandMore),
       onTap: onPressed,
     );
   }
@@ -287,7 +287,7 @@ class _DifferenceTile extends StatelessWidget {
               Theme.of(context),
               _iconSize,
             ),
-            _ => const Icon(Icons.folder, size: _iconSize),
+            _ => const Icon(AppIcons.folder, size: _iconSize),
           },
         ),
       ),
@@ -315,7 +315,7 @@ class _SettingsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     return _ValuesTile(
-      leading: const Icon(Icons.settings, size: _DifferenceTile._iconSize),
+      leading: const Icon(AppIcons.settings, size: _DifferenceTile._iconSize),
       title: loc.comparisonDatabase,
       subtitle: loc.comparisonChanged(
         loc.comparisonValueNames(settings, context.watch<CommonFields>()),
@@ -444,8 +444,8 @@ class _ValueViewState extends State<_ValueView> {
             ),
             if (secret) ...[
               IconButton(
-                icon: FaIcon(
-                  _revealed ? FontAwesomeIcons.eyeSlash : FontAwesomeIcons.eye,
+                icon: Icon(
+                  _revealed ? AppIcons.hidden : AppIcons.visible,
                   size: 20,
                 ),
                 tooltip: _revealed
@@ -476,10 +476,10 @@ class _ValueViewState extends State<_ValueView> {
                     TextSpan(
                       text: _textOf(value),
                       style: secret
-                          ? const TextStyle(
-                              fontFamily: AuthPassTheme.monoFontFamily,
-                            )
-                          : null,
+                          ? AuthPassTheme.monoStyle
+                          : const TextStyle(
+                              fontFeatures: AuthPassTheme.exactCharacters,
+                            ),
                     ),
                   ],
                 ],

@@ -1,6 +1,8 @@
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/cloud/cloud_mail_read.dart';
 import 'package:authpass/ui/widgets/async/retry_future_builder.dart';
@@ -10,7 +12,6 @@ import 'package:authpass/utils/predefined_icons.dart';
 import 'package:authpass/utils/theme_utils.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -35,7 +36,7 @@ class CloudMailboxScreen extends StatelessWidget {
       body: CloudMailboxList(bloc: bloc),
       floatingActionButton: Builder(
         builder: (context) => FloatingActionButton.extended(
-          icon: const Icon(Icons.add),
+          icon: const Icon(AppIcons.add),
           label: Text(loc.mailboxCreateButtonLabel),
           onPressed: () async {
             final result = await (SimplePromptDialog(
@@ -99,11 +100,11 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
           tabs: [
             Tab(
               text: loc.mailTabBarTitleMailbox,
-              icon: const FaIcon(FontAwesomeIcons.boxOpen),
+              icon: const Icon(AppIcons.mailbox),
             ),
             Tab(
               text: loc.mailTabBarTitleMail,
-              icon: const FaIcon(FontAwesomeIcons.envelopesBulk),
+              icon: const Icon(AppIcons.mailboxes),
             ),
           ],
         ),
@@ -126,7 +127,7 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
                   await bloc.createMailbox(label: result);
                 }
               },
-              icon: const Icon(Icons.add),
+              icon: const Icon(AppIcons.add),
               label: Text(loc.mailboxCreateButtonLabel),
             )
           : null,
@@ -171,8 +172,7 @@ class CloudMailboxList extends StatelessWidget {
                 mailbox,
               );
               return ListTile(
-                leading: FaIcon(
-                  vm.icon,
+                leading: vm.icon.widget(
                   color: mailbox.isDisabled
                       ? Theme.of(context).disabledColor
                       : null,
@@ -203,7 +203,7 @@ class CloudMailboxList extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         ListTile(
-                          leading: const Icon(Icons.delete),
+                          leading: const Icon(AppIcons.delete),
                           title: Text(loc.deleteAction),
                           onTap: () async {
                             Navigator.of(context).pop();
@@ -212,8 +212,8 @@ class CloudMailboxList extends StatelessWidget {
                         ),
                         mailbox.isDisabled
                             ? ListTile(
-                                leading: const FaIcon(
-                                  FontAwesomeIcons.volumeHigh,
+                                leading: const Icon(
+                                  AppIcons.unmute,
                                 ),
                                 title: Text(loc.mailboxEnableLabel),
                                 subtitle: Text(loc.mailboxEnableHint),
@@ -226,8 +226,8 @@ class CloudMailboxList extends StatelessWidget {
                                 },
                               )
                             : ListTile(
-                                leading: const FaIcon(
-                                  FontAwesomeIcons.volumeXmark,
+                                leading: const Icon(
+                                  AppIcons.mute,
                                 ),
                                 title: Text(loc.mailboxDisableLabel),
                                 subtitle: Text(loc.mailboxDisableHint),
@@ -279,10 +279,13 @@ class CloudMailboxList extends StatelessWidget {
         );
       }
     } else if (mailbox.label.isNotEmpty == true) {
-      return MailboxViewModel(FontAwesomeIcons.boxOpen, mailbox.label);
+      return MailboxViewModel(
+        const .iconData(AppIcons.mailbox),
+        mailbox.label,
+      );
     }
     return MailboxViewModel(
-      FontAwesomeIcons.boxOpen,
+      const .iconData(AppIcons.mailbox),
       loc.mailboxLabelPrefixCreatedAt(
         formatUtils.formatDateFull(mailbox.createdAt),
       ),
@@ -293,7 +296,7 @@ class CloudMailboxList extends StatelessWidget {
 class MailboxViewModel {
   MailboxViewModel(this.icon, this.label);
 
-  final FaIconData icon;
+  final IconDataWrapperBase icon;
   final String label;
 }
 
@@ -370,12 +373,12 @@ class MailListTile extends StatelessWidget {
               alignment: Alignment.centerLeft,
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: message.isRead
-                  ? FaIcon(
-                      FontAwesomeIcons.envelopeOpen,
+                  ? Icon(
+                      AppIcons.emailRead,
                       color: ThemeUtil.iconColor(theme, null),
                     )
-                  : FaIcon(
-                      FontAwesomeIcons.envelope,
+                  : Icon(
+                      AppIcons.email,
                       color: theme.colorScheme.primary,
                     ),
             ),

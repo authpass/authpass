@@ -1,7 +1,8 @@
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The colors of the logo and of the AuthPass pages in Chrome.
+/// The look of the app, for the AuthPass pages in Chrome.
 ThemeData chromeTheme(Brightness brightness, {VisualDensity? density}) {
   final colors = authPassColorScheme(brightness);
   // Flutter only tints a focused button, which is hard to see. Draw a ring
@@ -12,9 +13,11 @@ ThemeData chromeTheme(Brightness brightness, {VisualDensity? density}) {
       (states) => states.contains(WidgetState.focused) ? ring : null,
     ),
   );
-  return ThemeData(
-    colorScheme: colors,
-    useMaterial3: true,
+  final theme = switch (brightness) {
+    Brightness.light => authPassLightTheme,
+    Brightness.dark => authPassDarkTheme,
+  };
+  return theme.copyWith(
     // Desktop defaults make every control flat and small.
     visualDensity: density ?? VisualDensity.standard,
     filledButtonTheme: FilledButtonThemeData(style: focused),
@@ -200,7 +203,7 @@ class Notice extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              icon ?? (error ? Icons.error_outline : Icons.info_outline),
+              icon ?? (error ? AppIcons.error : AppIcons.info),
               size: 20,
               color: foreground,
             ),

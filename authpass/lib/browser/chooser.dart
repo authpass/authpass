@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/constants.dart';
@@ -296,7 +298,7 @@ class _ChooserState extends State<Chooser> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.error_outline, size: 20, color: colors.error),
+              Icon(AppIcons.error, size: 20, color: colors.error),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -316,7 +318,7 @@ class _ChooserState extends State<Chooser> {
           backgroundColor: colors.primaryContainer,
           foregroundColor: colors.onPrimaryContainer,
           // Not a padlock, which would promise that the website is safe.
-          child: const Icon(Icons.language),
+          child: const Icon(AppIcons.website),
         ),
         // In line with the search field and the logins below.
         const SizedBox(width: 16),
@@ -332,7 +334,7 @@ class _ChooserState extends State<Chooser> {
         if (listing && !_request.code && widget.demo.writable.isNotEmpty) ...[
           OutlinedButton.icon(
             onPressed: () => setState(() => _creating = true),
-            icon: const Icon(Icons.add),
+            icon: const Icon(AppIcons.add),
             label: Text(loc.chromeNewLogin),
           ),
         ],
@@ -599,6 +601,7 @@ class _NewLoginState extends State<NewLogin> {
           key: const ValueKey('new-password'),
           controller: _password,
           obscureText: !_revealed,
+          style: AuthPassTheme.monoStyle,
           autocorrect: false,
           enableSuggestions: false,
           onSubmitted: ready ? (_) => submit() : null,
@@ -611,13 +614,13 @@ class _NewLoginState extends State<NewLogin> {
                 IconButton(
                   tooltip: loc.passwordPlainText,
                   isSelected: _revealed,
-                  icon: const Icon(Icons.visibility_outlined),
-                  selectedIcon: const Icon(Icons.visibility_off_outlined),
+                  icon: const Icon(AppIcons.visible),
+                  selectedIcon: const Icon(AppIcons.hidden),
                   onPressed: () => setState(() => _revealed = !_revealed),
                 ),
                 IconButton(
                   tooltip: loc.generatePassword,
-                  icon: const Icon(Icons.casino_outlined),
+                  icon: const Icon(AppIcons.generate),
                   onPressed: _generate,
                 ),
               ],

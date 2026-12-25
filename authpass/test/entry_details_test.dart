@@ -9,6 +9,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
@@ -657,7 +658,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('other')));
       await tester.pump();
       expect(find.byType(ObscuredEntryFieldEditor), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(AppIcons.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text(AppLocalizationsEn().fieldUnprotect));
       await tester.pumpAndSettle();
@@ -679,7 +680,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField), 'P');
       await tester.tap(find.byKey(const ValueKey('other')));
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(AppIcons.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text(AppLocalizationsEn().fieldUnprotect));
       await tester.pumpAndSettle();
@@ -688,7 +689,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.enterText(find.byType(TextFormField), 'Q');
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(AppIcons.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text(AppLocalizationsEn().fieldProtect));
       await tester.pumpAndSettle();
@@ -697,7 +698,7 @@ void main() {
     });
 
     Future<void> menu(WidgetTester tester, String label) async {
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(AppIcons.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
@@ -790,7 +791,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AppBar),
-          matching: find.byIcon(Icons.save),
+          matching: find.byIcon(AppIcons.save),
         ),
       );
       await tester.pumpAndSettle();
@@ -1233,7 +1234,7 @@ void main() {
 
     Future<void> menu(WidgetTester tester, Finder field, String label) async {
       await tester.tap(
-        find.descendant(of: field, matching: find.byIcon(Icons.more_vert)),
+        find.descendant(of: field, matching: find.byIcon(AppIcons.more)),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));

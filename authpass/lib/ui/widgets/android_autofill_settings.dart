@@ -1,5 +1,6 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -102,7 +103,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       children: [
         if (_enabled case final enabled?) ...[
           SwitchListTile(
-            secondary: const Icon(Icons.password),
+            secondary: const Icon(AppIcons.autofill),
             title: Text(loc.androidAutofillTitle),
             subtitle: Text(
               enabled ? loc.androidAutofillOn : loc.androidAutofillOff,
@@ -112,23 +113,23 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
           ),
         ] else ...[
           ListTile(
-            leading: const Icon(Icons.refresh),
+            leading: const Icon(AppIcons.refresh),
             title: Text(loc.androidAutofillUnknown),
             onTap: _refresh,
           ),
         ],
         if (_browsers.isEmpty) ...[
           ListTile(
-            leading: const Icon(Icons.language),
+            leading: const Icon(AppIcons.website),
             title: const Text('Chrome'), // NON-NLS
             subtitle: Text(loc.androidAutofillBrowserUnknown),
-            trailing: const Icon(Icons.refresh),
+            trailing: const Icon(AppIcons.refresh),
             onTap: _refresh,
           ),
         ],
         for (final browser in _browsers) ...[
           ListTile(
-            leading: const Icon(Icons.language),
+            leading: const Icon(AppIcons.website),
             title: Text(
               browser.thirdPartyModeEnabled
                   ? browser.label
@@ -139,7 +140,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
                   ? loc.androidAutofillBrowserOn
                   : loc.browserAutofillThirdPartyModeSubtitle(browser.label),
             ),
-            trailing: const Icon(Icons.open_in_new),
+            trailing: const Icon(AppIcons.open),
             onTap: () async {
               if (!await _service.openBrowserAutofillSettings(
                 browser.packageName,
@@ -151,12 +152,12 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
         ],
         if (_passkeys case final enabled?) ...[
           ListTile(
-            leading: const Icon(Icons.key),
+            leading: const Icon(AppIcons.key),
             title: Text(loc.passkeys),
             subtitle: Text(
               enabled ? loc.androidPasskeysOn : loc.androidPasskeysOff,
             ),
-            trailing: const Icon(Icons.open_in_new),
+            trailing: const Icon(AppIcons.open),
             onTap: () async {
               if (!await AndroidPopupSession.openPasskeySettings()) {
                 _settingsFailed();
@@ -165,7 +166,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
           ),
         ],
         SwitchListTile(
-          secondary: const Icon(Icons.badge_outlined),
+          secondary: const Icon(AppIcons.identity),
           title: Text(loc.androidAutofillPreviews),
           subtitle: Text(loc.androidAutofillPreviewsHelp),
           value: _previews == true,
