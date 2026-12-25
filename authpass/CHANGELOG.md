@@ -4,6 +4,10 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
+## 1.10.1
+
+* [macos, windows] Chrome: fill one-time codes too. Needs version 0.7.0 of the Chrome extension.
+
 ## 1.10.0
 
 * [android] AutoFill: pick a login right at the login field. Android 12 or later.
