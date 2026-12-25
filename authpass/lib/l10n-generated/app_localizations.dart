@@ -5047,6 +5047,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.'**
   String get duplicateEntriesRepairNotSavedMessage;
+
+  /// Menu item, and button on the page to create a new vault. Opens the page “Import passwords”
+  ///
+  /// In en, this message translates to:
+  /// **'Import passwords from another app'**
+  String get importPasswordsAction;
+
+  /// Title of the page which reads the exported file of another password manager or browser
+  ///
+  /// In en, this message translates to:
+  /// **'Import passwords'**
+  String get importPasswordsTitle;
+
+  /// First text on the page “Import passwords”
+  ///
+  /// In en, this message translates to:
+  /// **'Export your passwords from your old password manager or browser as a CSV file. Then choose that file here.'**
+  String get importPasswordsIntro;
+
+  /// On the page “Import passwords”. Keep the names of the columns in English
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass knows the files of {names}. Any other CSV file works too, if its first line names the columns in English, for example title, username, password, url and notes.'**
+  String importPasswordsSources(String names);
+
+  /// Warning on the page “Import passwords”
+  ///
+  /// In en, this message translates to:
+  /// **'The CSV file is not encrypted. Anyone who gets it can read your passwords, so delete it right after the import.'**
+  String get importPasswordsUnencrypted;
+
+  /// Button which opens the file picker of the system
+  ///
+  /// In en, this message translates to:
+  /// **'Choose CSV file…'**
+  String get importPasswordsChoose;
+
+  /// Button which opens the file picker of the system again, if it was the wrong file
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file…'**
+  String get importPasswordsChooseOther;
+
+  /// Button below the list of what is in the file. Goes on to the name and master password of the new vault
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get importPasswordsContinue;
+
+  /// Title above the list of what is in the file. An entry is a login or a note
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry found} other{{count} entries found}}'**
+  String importPasswordsFound(int count);
+
+  /// Below “12 entries found”, how many of them also have a one-time code (TOTP)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 with a one-time code} other{{count} with one-time codes}}'**
+  String importPasswordsCodes(int count);
+
+  /// Above the list of what is in the file. For example, the codes of Steam work differently
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{AuthPass can’t use 1 of the one-time codes. It is kept as a protected field of its entry.} other{AuthPass can’t use {count} of the one-time codes. They are kept as protected fields of their entries.}}'**
+  String importPasswordsUnreadableCodes(int count);
+
+  /// Above the list of what is in the file
+  ///
+  /// In en, this message translates to:
+  /// **'A CSV file never has everything. For example, passkeys and attachments are missing. Check what is missing before you delete anything in your old app.'**
+  String get importPasswordsNotInFile;
+
+  /// The chosen file is not a text file, or has an unknown encoding. UTF-8 is the name of an encoding
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a CSV file AuthPass can read. If you saved it again in a spreadsheet, choose CSV with UTF-8 there.'**
+  String get importPasswordsErrorNotText;
+
+  /// The chosen file has no rows
+  ///
+  /// In en, this message translates to:
+  /// **'There are no passwords in this file.'**
+  String get importPasswordsErrorEmpty;
+
+  /// The chosen CSV file is damaged. Nothing was imported
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t read the row which starts in line {line}. A quotation mark or separator there is wrong, so passwords could be cut off. Correct the row or export the file again.'**
+  String importPasswordsErrorLine(int line);
+
+  /// The chosen CSV file has no column AuthPass knows as the one with the passwords. Keep “password” in English
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass doesn’t know the columns of this file. Its first line has to name them in English, and one of them has to be “password”.'**
+  String get importPasswordsErrorColumns;
+
+  /// Opening the chosen file failed
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be read.'**
+  String get importPasswordsErrorRead;
+
+  /// On the page to create a new vault, after choosing a file to import
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}} from “{file}” will be in the new vault.'**
+  String importPasswordsPending(int count, String file);
+
+  /// Tooltip of the button next to “12 entries from … will be in the new vault”. The vault will be empty then
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t import'**
+  String get importPasswordsRemove;
+
+  /// On the page to create a new vault, after the app was locked
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass was locked and dropped the passwords to import. Choose the file again.'**
+  String get importPasswordsDropped;
+
+  /// Title of a dialog after the import
+  ///
+  /// In en, this message translates to:
+  /// **'Now delete the CSV file'**
+  String get importPasswordsDoneTitle;
+
+  /// Text of a dialog after the import
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry is} other{{count} entries are}} in your new vault. “{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.'**
+  String importPasswordsDoneBody(int count, String file);
 }
 
 class _AppLocalizationsDelegate

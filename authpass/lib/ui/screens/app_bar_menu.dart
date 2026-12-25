@@ -5,6 +5,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/about.dart';
+import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/preferences.dart';
@@ -102,6 +103,17 @@ class AppBarMenu {
           ),
         ),
       ],
+      PopupMenuItem(
+        value: () {
+          analytics.events.trackActionPressed(action: 'importPasswords');
+          importIntoNewVault(context);
+        },
+        child: ListTile(
+          key: const ValueKey('importPasswords'),
+          leading: const Icon(AppIcons.import),
+          title: Text(loc.importPasswordsAction),
+        ),
+      ),
       if (secondaryBuilder != null) ...secondaryBuilder(context),
       const PopupMenuDivider(),
       ...?!AuthPassPlatform.isWindowsWinAutoUpdate

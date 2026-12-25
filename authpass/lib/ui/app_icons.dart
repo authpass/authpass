@@ -49,6 +49,7 @@ abstract final class AppIcons {
   static const IconData hidden = Symbols.visibility_off_rounded;
   static const IconData html = Symbols.html_rounded;
   static const IconData identity = Symbols.badge_rounded;
+  static const IconData import = Symbols.input_rounded;
   static const IconData info = Symbols.info_rounded;
   static const IconData key = Symbols.key_rounded;
   static const IconData language = Symbols.translate_rounded;
