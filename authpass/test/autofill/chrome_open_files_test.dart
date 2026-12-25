@@ -338,6 +338,27 @@ void main() {
       expect(register, findsNothing);
     });
 
+    testWidgets('tells what became of a new login until the next approval', (
+      tester,
+    ) async {
+      final (demo, _, _) = await restore(tester, {'hostStatus': 'installed'});
+      final saved = find.textContaining('The new login is saved');
+      final failed = find.textContaining('couldn’t save the last change');
+      expect(saved, findsNothing);
+      expect(failed, findsNothing);
+      demo.savedOnly = true;
+      demo.lock();
+      await tester.pumpAndSettle();
+      expect(saved, findsOneWidget);
+      expect(failed, findsNothing);
+      demo.savedOnly = false;
+      demo.saveFailed = true;
+      demo.lock();
+      await tester.pumpAndSettle();
+      expect(saved, findsNothing);
+      expect(failed, findsOneWidget);
+    });
+
     testWidgets('leads to a closed database and continues once it is open', (
       tester,
     ) async {

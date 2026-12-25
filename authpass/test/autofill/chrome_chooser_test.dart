@@ -909,6 +909,105 @@ void main() {
     });
   });
 
+  for (final saved in [true, false]) {
+    testWidgets(
+      'the settings tell that a new login was ${saved ? '' : 'not '}saved when '
+      'saving it ends the session',
+      (tester) async {
+        await open(tester);
+        demo.pending = null;
+        await tester.runAsync(() async {
+          Future<void> until(bool Function() ready) async {
+            for (var i = 0; i < 500 && !ready(); i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 2));
+            }
+            expect(ready(), isTrue);
+          }
+
+          files.newer = await file.save();
+          // That already ended the session.
+          await until(() => demo.locked);
+          expect(await demo.unlock(), isTrue);
+          files.rejectWrite = !saved;
+          final answer = ask('both', site: 'https://unknown.example.org');
+          await until(() => demo.pending != null);
+          expect(visible.value, isFalse);
+          await demo.createLogin(
+            demo.pending!,
+            Database.personal,
+            username: 'me',
+            password: 'pw',
+          );
+          expect(await answer, isNull);
+          expect(demo.locked, isTrue);
+          expect(demo.pending, isNull);
+          expect(demo.savedOnly, saved);
+          expect(demo.saveFailed, !saved);
+          // AuthPass stays in front with the settings, which show it.
+          expect(visible.value, isTrue);
+          expect(calls, isNot(contains('dismiss')));
+
+          // The next request takes it away and gives back the vault.
+          final next = ask('both', site: origin);
+          await until(() => demo.requestedUnlock);
+          expect(visible.value, isTrue);
+          expect(await demo.unlock(), isTrue);
+          expect(demo.savedOnly, isFalse);
+          expect(demo.saveFailed, isFalse);
+          await until(() => demo.pending != null);
+          demo.pending!.choose(match);
+          expect(await next, {
+            'username': 'match@example.com',
+            'password': 'demo',
+          });
+          await until(() => calls.contains('dismiss'));
+          expect(visible.value, isFalse);
+
+          // Locking without a save still goes back to Chrome. Settings which
+          // the person opened again stay open.
+          calls.clear();
+          visible.tell();
+          visible.toggle();
+          visible.toggle();
+          final last = ask('both', site: origin);
+          await until(() => demo.pending != null);
+          expect(visible.value, isFalse);
+          demo.lock();
+          expect(await last, isNull);
+          await until(() => calls.contains('dismiss'));
+          expect(visible.value, isTrue);
+        });
+      },
+    );
+  }
+
+  testWidgets('a message keeps settings open which already were', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    visible.restore();
+    await tester.runAsync(() async {
+      Future<void> until(bool Function() ready) async {
+        for (var i = 0; i < 500 && !ready(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(ready(), isTrue);
+      }
+
+      visible
+        ..value = true
+        ..tell();
+      final answer = ask('both', site: origin);
+      await until(() => demo.pending != null);
+      expect(visible.value, isFalse);
+      demo.pending!.choose(match);
+      expect(await answer, isNotNull);
+      await until(() => calls.contains('dismiss'));
+      expect(visible.value, isTrue);
+    });
+  });
+
   test('labels only ever show the saved host', () {
     for (final MapEntry(key: url, value: label) in {
       'login.example.com/?next=https://x.example&t=secret': 'login.example.com',

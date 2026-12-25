@@ -248,6 +248,10 @@
   "@chromeSaveFailed": {
     "description": "Chrome account chooser: shown after saving a new login or a remembered website failed"
   },
+  "chromeSavedOnly": "The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.",
+  "@chromeSavedOnly": {
+    "description": "Chrome autofill setup in AuthPass preferences: shown if a new login was saved, but the database also changed on another device. Chrome access is locked then and needs another approval."
+  },
   "chromeElsewhere": "{username} isn’t saved for this website. Compare the addresses and only continue if you trust this one.",
   "@chromeElsewhere": {
     "description": "Chrome account chooser: warning before filling a login that is saved for a different website or for none",
