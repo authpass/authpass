@@ -14,6 +14,7 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
+import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 // Keep the test host on the same Material library as AuthPassApp.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
+import 'package:rxdart/rxdart.dart';
 
 import '../../util/test_util.dart';
 import '../../util/test_util.mocks.dart';
@@ -60,21 +62,23 @@ void main() {
     return (source, cloud);
   }
 
+  KdbxOpenedFile openedFile(FileSource source) => KdbxOpenedFile(
+    fileSource: source,
+    openedFile: OpenedFile(
+      (b) => b
+        ..lastOpenedAt = DateTime.utc(2026)
+        ..uuid = source.uuid
+        ..sourceType = OpenedFilesSourceType.CloudStorage
+        ..sourcePath = 'fixture'
+        ..name = 'fixture',
+    ),
+    kdbxFile: TestUtil().createFile(),
+    kdbxFileContent: FileContent(Uint8List(0)),
+  );
+
   Future<void> show(WidgetTester tester, FileSource source) async {
     final bloc = MockKdbxBloc();
-    final opened = KdbxOpenedFile(
-      fileSource: source,
-      openedFile: OpenedFile(
-        (b) => b
-          ..lastOpenedAt = DateTime.utc(2026)
-          ..uuid = source.uuid
-          ..sourceType = OpenedFilesSourceType.CloudStorage
-          ..sourcePath = 'fixture'
-          ..name = 'fixture',
-      ),
-      kdbxFile: TestUtil().createFile(),
-      kdbxFileContent: FileContent(Uint8List(0)),
-    );
+    final opened = openedFile(source);
     when(bloc.fileForFileSource(any)).thenReturn(opened);
     when(bloc.macAutofill).thenReturn(null);
     await tester.pumpWidget(
@@ -155,6 +159,54 @@ void main() {
         everyElement(isNot(contains(_email))),
       ),
     );
+  });
+
+  testWidgets('a save can finish after the screen was left', (tester) async {
+    final source = FileSourceLocal(
+      FileSourceLocal.localFile('/data/vault.kdbx'),
+      uuid: 'local',
+    );
+    final bloc = MockKdbxBloc();
+    final opened = openedFile(source);
+    final openedFiles = BehaviorSubject<OpenedKdbxFiles>();
+    addTearDown(openedFiles.close);
+    when(bloc.macAutofill).thenReturn(null);
+    when(bloc.openedFilesChanged).thenAnswer((_) => openedFiles.stream);
+    when(bloc.fileForFileSource(any)).thenReturn(opened);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
+          Provider<KdbxBloc>.value(value: bloc),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  Navigator.of(context).push(ManageFileScreen.route(source)),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final button = tester.widget<SaveFileAsDialogButton>(
+      find.byType(SaveFileAsDialogButton),
+    );
+    final saving = Completer<KdbxOpenedFile>();
+    button.onSave!(saving.future);
+    await tester.pump();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ManageFileScreen), findsNothing);
+
+    saving.complete(opened);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   test('names the storage of URLs and picked files', () {

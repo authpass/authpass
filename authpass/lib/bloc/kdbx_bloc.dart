@@ -415,6 +415,11 @@ class OpenFileResult {
   final Stopwatch? loadStopwatch;
 }
 
+/// The user closed the file picker without choosing a file.
+class _SaveAsCanceled implements Exception {
+  const _SaveAsCanceled();
+}
+
 abstract class KdbxBlocDelegate {
   void conflictMerged(FileSource fileSource, KdbxFile file, MergeContext merge);
 
@@ -3318,6 +3323,46 @@ class KdbxBloc {
       return (entity, lastContent);
     }),
   );
+
+  final _savingAsPickedFile = Set<KdbxFile>.identity();
+
+  /// Lets [create] ask for a new file and write the database to it. Returns
+  /// null if the user canceled that, or if this is already running for the
+  /// database. Otherwise another file picker would open after the first.
+  ///
+  /// The database has to be the first and only thing written. Google Drive on
+  /// Android drops a new file which is written again before it was uploaded.
+  Future<KdbxOpenedFile?> saveAsPickedFile(
+    KdbxOpenedFile oldFile,
+    Future<FileSource?> Function(Uint8List bytes) create,
+  ) async {
+    if (!_savingAsPickedFile.add(oldFile.kdbxFile)) {
+      return null;
+    }
+    try {
+      final saved = await _saveAs(
+        oldFile.kdbxFile,
+        () => _saveFileToBytes(
+          oldFile.kdbxFile,
+          (bytes) async {
+            final output = await create(bytes);
+            if (output == null) {
+              throw const _SaveAsCanceled();
+            }
+            return (output, output.lastContent!);
+          },
+          // Canceling must not leave a changed file behind.
+          stampSettings: false,
+        ),
+      );
+      analytics.events.trackSave();
+      return saved;
+    } on _SaveAsCanceled {
+      return null;
+    } finally {
+      _savingAsPickedFile.remove(oldFile.kdbxFile);
+    }
+  }
 
   Future<FileSource> saveLocally(FileSource? source) async {
     final file = _openedFiles.value[source];
