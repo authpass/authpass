@@ -76,6 +76,7 @@ void main() {
   late KdbxFile picked;
   late AndroidCredentialLock lock;
   var pickedFiles = 0;
+  Object? pickError;
 
   KdbxOpenedFile opened(String name, KdbxFile file) {
     final source = FileSourceLocal(
@@ -110,6 +111,7 @@ void main() {
     picked = await format.read(stored, kdbx3FixtureCredentials());
     lock = AndroidCredentialLock();
     pickedFiles = 0;
+    pickError = null;
     bloc = _Bloc()
       ..show([open])
       ..read = (() async => picked)
@@ -149,6 +151,9 @@ void main() {
                   runWithProgress: (task, label) => task(),
                   pickFile: (context) async {
                     pickedFiles++;
+                    if (pickError case final error?) {
+                      throw error;
+                    }
                     return (name: 'backup.kdbx', bytes: bytes);
                   },
                 ),
@@ -312,6 +317,52 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
     });
 
+    testWidgets('reports a key file which cannot be read', (tester) async {
+      await compare(tester);
+      pickError = Exception('synthetic path');
+      await tester.tap(find.text(loc.useKeyFile));
+      await tester.pumpAndSettle();
+      expect(screen, findsNothing);
+      expect(find.text(loc.compareDatabasesErrorTitle), findsOneWidget);
+      expect(find.textContaining('synthetic'), findsNothing);
+      // Only one error dialog can be open at a time, also across tests.
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('can be tried again after something covered it', (
+      tester,
+    ) async {
+      final reading = Completer<KdbxFile?>();
+      await compare(tester);
+      bloc.readWithPassword = () => reading.future;
+      await tester.tap(find.text(loc.compareDatabasesCompare));
+      await tester.pump();
+      unawaited(
+        navigator.currentState!.push<void>(
+          DialogRoute(
+            context: navigator.currentContext!,
+            builder: (_) => const Text('above'),
+          ),
+        ),
+      );
+      await tester.pump();
+      reading.complete(picked);
+      await tester.pump();
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(screen, findsNothing);
+
+      bloc.readWithPassword = () async =>
+          format.read(stored, kdbx3FixtureCredentials());
+      await tester.runAsync(() async {
+        await tester.tap(find.text(loc.compareDatabasesCompare));
+        await pumpEventQueue(times: 200);
+      });
+      await tester.pumpAndSettle();
+      expect(screen, findsOneWidget);
+    });
+
     testWidgets('reports a file which cannot be read', (tester) async {
       await compare(tester);
       bloc.readWithPassword = () async =>
@@ -330,6 +381,9 @@ void main() {
         expect(logged.join('\n'), isNot(contains(secret)));
       }
       expect(logged, isNotEmpty);
+      // Only one error dialog can be open at a time, also across tests.
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
     });
   });
 

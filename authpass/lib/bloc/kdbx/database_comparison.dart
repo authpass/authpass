@@ -29,10 +29,13 @@ class ComparedDatabase {
   late final DateTime? lastChange = lastChangeIn(file);
 
   /// Without what is in the recycle bin.
-  late final int entryCount = file.body.rootGroup
-      .getAllEntries()
-      .where((entry) => !entry.isInRecycleBin())
-      .length;
+  late final int entryCount = () {
+    final bin = recycleBinIn(file);
+    return file.body.rootGroup
+        .getAllEntries()
+        .where((entry) => bin == null || !entry.isInGroup(bin))
+        .length;
+  }();
 
   /// Only the first of several entries with the same uuid is compared.
   late final bool hasDuplicates = () {

@@ -9,6 +9,7 @@ import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:logging/logging.dart';
 
 import 'util/kdbx3_fixture.dart';
 import 'util/test_util.dart';
@@ -131,6 +132,19 @@ void main() {
       first.file.deleteEntry(entryIn(first, 'Other'));
       expect(first.entryCount, 1);
       expect(second.entryCount, 2);
+    });
+
+    test('logs nothing about a recycle bin which does not exist', () async {
+      for (final database in [first, second]) {
+        database.file.body.meta.recycleBinUUID.set(KdbxUuid.random());
+      }
+      final logged = <LogRecord>[];
+      final log = Logger.root.onRecord.listen(logged.add);
+      addTearDown(log.cancel);
+      final comparison = DatabaseComparison.of(first, second);
+      expect(comparison.differences.isEmpty, isTrue);
+      expect(first.entryCount, 2);
+      expect(logged, isEmpty);
     });
 
     test('changes neither of them', () {

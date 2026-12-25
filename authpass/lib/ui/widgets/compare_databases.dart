@@ -339,7 +339,15 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   }
 
   Future<void> _chooseKeyFile() async {
-    final keyFile = await widget.pickFile(context);
+    final PickedFile? keyFile;
+    try {
+      keyFile = await widget.pickFile(context);
+    } catch (e) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop<_ReadResult>((file: null, error: e));
+      }
+      return;
+    }
     if (!mounted) {
       return;
     }
@@ -371,10 +379,13 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     } catch (e) {
       error = e;
     }
-    if (!mounted ||
-        attempt != _attempt ||
-        ModalRoute.of(context)?.isCurrent != true) {
+    if (!mounted || attempt != _attempt) {
       file?.dispose();
+      return;
+    }
+    if (ModalRoute.of(context)?.isCurrent != true) {
+      file?.dispose();
+      setState(() => _isReading = false);
       return;
     }
     if (error is! KdbxInvalidKeyException) {
