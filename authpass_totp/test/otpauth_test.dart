@@ -66,6 +66,7 @@ void main() {
     for (final token in [
       'otpauth://totp/sample?secret=MZXW6&algorithm=MD5',
       'otpauth://totp/sample?secret=MZXW6&algorithm=SHA224',
+      'otpauth://totp/sample?secret=MZXW6&algorithm=SHA256&Algorithm=SHA1',
       'otpauth://totp/sample?secret=MZXW6&encoder=steam',
       'otpauth://totp/sample?secret=MZXW6&Encoder=steam',
       'otpauth://hotp/sample?secret=MZXW6&counter=1',

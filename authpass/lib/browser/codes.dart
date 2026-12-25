@@ -4,6 +4,7 @@ import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:authpass_totp/totp.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// Time to return to Chrome and sign in with a code after it is filled.
 const _margin = Duration(seconds: 5);
@@ -16,9 +17,13 @@ const _margin = Duration(seconds: 5);
 /// not made of digits.
 OtpAuth? fillableToken(KdbxEntry entry) {
   try {
-    final token = KdbxTotp.read(entry);
+    final key = KdbxTotp.preferredField(entry.getString);
+    if (key == null) {
+      return null;
+    }
+    final token = KdbxTotp.readField(entry.getString, key);
     // Nobody uses a period of more than a day. Times overflow with huge ones.
-    return token != null &&
+    return !_hasUnknownType(entry.getString(key)?.getText()) &&
             token.digits >= 6 &&
             token.digits <= 10 &&
             token.period <= Duration.secondsPerDay
@@ -28,6 +33,14 @@ OtpAuth? fillableToken(KdbxEntry entry) {
     return null;
   }
 }
+
+/// Whether a link doesn't say that its token is time-based. The parser shows a
+/// code for it anyway, but that is no reason to give it to a website.
+@NonNls
+bool _hasUnknownType(String? saved) =>
+    saved != null &&
+    saved.startsWith('otpauth:') &&
+    Uri.parse(saved).host != 'totp';
 
 /// How long to wait before filling a code, so that it doesn't expire before
 /// anybody can use it. Zero if the code at [now] is still good.

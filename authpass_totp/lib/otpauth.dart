@@ -121,13 +121,18 @@ final class OtpAuth({
       .where((it) => it.isNotEmpty)
       .map((it) => it.toLowerCase());
 
-  /// Accepts spellings like `sha256`, `SHA-256` and `HmacSHA256`.
+  /// Accepts spellings like `sha256`, `SHA-256` and `HmacSHA256`, but not two
+  /// different algorithms.
   static Algorithm _algorithm(Uri uri, String lowerCaseName) {
-    final name = _values(uri, lowerCaseName).lastOrNull;
-    if (name == null) {
+    final names = {
+      for (final name in _values(uri, lowerCaseName)) ...{
+        name.toUpperCase().replaceAll(_algorithmExtras, ''),
+      },
+    };
+    if (names.isEmpty) {
       return _defaultAlgorithm;
     }
-    return _algorithms[name.toUpperCase().replaceAll(_algorithmExtras, '')] ??
+    return (names.length == 1 ? _algorithms[names.single] : null) ??
         (throw const UnsupportedTokenException());
   }
 
