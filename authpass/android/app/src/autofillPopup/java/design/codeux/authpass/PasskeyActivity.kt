@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
@@ -70,6 +71,11 @@ internal fun Activity.returnPasskey(json: String) {
 internal fun Activity.explain(message: Int) =
     Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
 
+/** Until the activity is gone. This wins over the callback of Flutter. */
+@RequiresApi(34)
+internal fun Activity.ignoreBack() =
+    onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) {}
+
 /** Signs in with a chosen passkey if its vault is still open, or creates one in
  * a vault that is open in the app. */
 @RequiresApi(34)
@@ -113,6 +119,8 @@ class PasskeyActivity : Activity(), PasskeySaver {
             undisturbed = { true },
             saving = {
                 saving = true
+                // The vault is saved either way. The site should learn of it.
+                ignoreBack()
                 // Uploading can take a while, and nothing else is on screen.
                 setContentView(FrameLayout(this).apply {
                     addView(ProgressBar(context), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
@@ -123,13 +131,6 @@ class PasskeyActivity : Activity(), PasskeySaver {
                 finish()
             },
         ).start()
-    }
-
-    // The vault is saved either way. The site should learn of it.
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        @Suppress("DEPRECATION")
-        if (!saving) super.onBackPressed()
     }
 
     private fun begin(tries: Int = 0) {

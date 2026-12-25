@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -63,21 +65,33 @@ void main() {
   final drawer = find.byType(Drawer);
   final unsavedChanges = find.text(loc.unsavedChangesWarningTitle);
 
-  /// How often Android was told to close the app.
+  /// How often Back closed the app.
   late int closed;
 
+  /// Whether Flutter told Android that it wants the next Back.
+  late bool handlesBack;
+
   /// Shows the app on a phone, with a vault which has one entry.
-  Future<void> show(WidgetTester tester) async {
+  Future<void> show(
+    WidgetTester tester, {
+    Size size = const Size(400, 900),
+  }) async {
     await initializeDateFormatting('en');
-    tester.view.physicalSize = const Size(400, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     closed = 0;
+    handlesBack = false;
+    // Flutter tells Android nothing before the app is in front.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'SystemNavigator.pop') {
-        closed++;
+      switch (call.method) {
+        case 'SystemNavigator.pop':
+          closed++;
+        case 'SystemNavigator.setFrameworkHandlesBack':
+          handlesBack = call.arguments as bool;
       }
       return null;
     });
@@ -120,8 +134,39 @@ void main() {
     expect(list, findsOneWidget);
   }
 
+  /// Like Android 13 and later, which close the app without asking Flutter
+  /// unless that said before that it wants Back.
   Future<void> back(WidgetTester tester) async {
+    if (!handlesBack) {
+      closed++;
+      return;
+    }
     await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
+  /// Back by a swipe from the edge. Unlike the button, this goes to the pages
+  /// first.
+  Future<void> swipeBack(WidgetTester tester) async {
+    if (!handlesBack) {
+      closed++;
+      return;
+    }
+    for (final call in [
+      const MethodCall('startBackGesture', {
+        'touchOffset': [5.0, 300.0],
+        'progress': 0.0,
+        'swipeEdge': 0,
+      }),
+      const MethodCall('commitBackGesture'),
+    ]) {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.backGesture.name,
+        SystemChannels.backGesture.codec.encodeMethodCall(call),
+        (_) {},
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 
@@ -207,6 +252,90 @@ void main() {
 
     await back(tester);
     expect(closed, 1);
+  });
+
+  testWidgets('a swipe leaves an entry', (tester) async {
+    await show(tester);
+    await openEntry(tester);
+
+    await swipeBack(tester);
+    expect(details, findsNothing);
+    expect(list, findsOneWidget);
+    expect(closed, 0);
+    // Android can show the home screen behind the next swipe.
+    expect(handlesBack, isFalse);
+  });
+
+  testWidgets('a swipe asks before it discards an edit', (tester) async {
+    await show(tester);
+    await openEntry(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Login'),
+      'Edited',
+    );
+    await tester.pumpAndSettle();
+
+    await swipeBack(tester);
+    expect(unsavedChanges, findsOneWidget);
+
+    // The dialog also covers the page, which must not lose the edit.
+    await swipeBack(tester);
+    expect(unsavedChanges, findsNothing);
+    expect(find.text('Edited'), findsOneWidget);
+    expect(closed, 0);
+  });
+
+  testWidgets('a swipe closes the open drawer', (tester) async {
+    await show(tester);
+    await openDrawer(tester);
+
+    await swipeBack(tester);
+    expect(drawer, findsNothing);
+    expect(closed, 0);
+    expect(handlesBack, isFalse);
+  });
+
+  for (final (name, size) in [
+    ('phone', const Size(400, 900)),
+    ('tablet', const Size(1200, 900)),
+  ]) {
+    testWidgets('a swipe closes only the dialog over an entry on a $name', (
+      tester,
+    ) async {
+      await show(tester, size: size);
+      await openEntry(tester);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(details),
+          builder: (_) => const AlertDialog(title: Text('Dialog')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await swipeBack(tester);
+      expect(find.text('Dialog'), findsNothing);
+      expect(details, findsOneWidget);
+      expect(closed, 0);
+    });
+  }
+
+  testWidgets('a swipe closes only the page over an entry', (tester) async {
+    await show(tester);
+    await openEntry(tester);
+    unawaited(
+      Navigator.of(tester.element(details), rootNavigator: true).push(
+        MaterialPageRoute<void>(builder: (_) => const Text('Page')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await swipeBack(tester);
+    expect(find.text('Page'), findsNothing);
+    expect(details, findsOneWidget);
+
+    await swipeBack(tester);
+    expect(details, findsNothing);
+    expect(closed, 0);
   });
 
   for (final (name, button) in [
