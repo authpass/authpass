@@ -2629,12 +2629,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get closeAndLockFile => '关闭/锁定';
 
   @override
-  String get authPassHomeScreenTagline => '密码管理器，开放源代码，可在所有平台上使用。';
-
-  @override
-  String get addNewPasswordButtonLabel => '添加新的密码';
-
-  @override
   String get unnamedEntryPlaceholder => '(未命名)';
 
   @override
@@ -2808,6 +2802,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shortcutCopyTotp => '复制TOTP码';
+
+  @override
+  String get shortcutMoveUpDown => 'Move through the list';
+
+  @override
+  String get selectEntryPlaceholder => 'Select an entry to see it here.';
 
   @override
   String get shortcutMoveUp => '选择上一个密码';

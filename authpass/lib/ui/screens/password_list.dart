@@ -458,6 +458,9 @@ class _PasswordListContentState extends State<PasswordListContent>
   late final FocusNode _filterFocusNode =
       widget.picker?.searchFocus ?? FocusNode();
   bool _speedDialOpen = false;
+
+  /// Opens the menu of the add button, which asks for the database.
+  final _openSpeedDial = ValueNotifier(false);
   final ValueNotifier<GroupFilter> _groupFilterNotifier = ValueNotifier(
     GroupFilter.defaultGroupFilter,
   );
@@ -752,6 +755,7 @@ class _PasswordListContentState extends State<PasswordListContent>
           });
         }),
       ),
+      NewEntryIntent: CallbackAction(onInvoke: (intent) => _addEntry()),
       MoveUpIntent: CallbackAction(onInvoke: (intent) => _selectNextEntry(-1)),
       MoveDownIntent: CallbackAction(onInvoke: (intent) => _selectNextEntry(1)),
       // CancelSearchFilterIntent:
@@ -883,6 +887,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     WidgetsBinding.instance.removeObserver(this);
     _groupFilterNotifier.removeListener(_updateAllEntries);
     _groupFilterNotifier.dispose();
+    _openSpeedDial.dispose();
     _actionsRegistration?.dispose();
     super.dispose();
   }
@@ -1436,15 +1441,7 @@ class _PasswordListContentState extends State<PasswordListContent>
           child: _allEntries!.isEmpty && !widget.isAutofillSelector && !picking
               ? NoPasswordsEmptyView(
                   listPrefix: listPrefix,
-                  onPrimaryButtonPressed: () {
-                    final kdbxBloc = Provider.of<KdbxBloc>(
-                      context,
-                      listen: false,
-                    );
-                    final entry = kdbxBloc.createEntry();
-                    //                Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
-                    _selectEntry(entry, EntrySelectionType.activeOpen);
-                  },
+                  onPrimaryButtonPressed: _createEntry,
                 )
               : AuthPassScrollbar(
                   maybePrimary: true,
@@ -1503,26 +1500,14 @@ class _PasswordListContentState extends State<PasswordListContent>
                 widget.isAutofillSelector ||
                 picking
             ? null
-            : kdbxBloc.openedFiles.length == 1 ||
-                  _groupFilter.groups.length == 1
+            : _knowsWhereToAdd
             ? FloatingActionButton(
                 tooltip: loc.addNewPassword,
-                onPressed: () {
-                  final group = _groupFilter.groups.isEmpty
-                      ? null
-                      : _groupFilter.groups.first.group;
-                  if (group?.isRemovedByMerge == true) {
-                    return;
-                  }
-                  final entry = kdbxBloc.createEntry(
-                    file: group?.file,
-                    group: group,
-                  );
-                  _selectEntry(entry, EntrySelectionType.activeOpen);
-                },
+                onPressed: _createEntry,
                 child: const Icon(Icons.add),
               )
             : SpeedDial(
+                openCloseDial: _openSpeedDial,
                 tooltip: _speedDialOpen
                     ? CharConstants.empty
                     : loc.addNewPassword,
@@ -1552,6 +1537,40 @@ class _PasswordListContentState extends State<PasswordListContent>
               ),
       ),
     );
+  }
+
+  bool get _knowsWhereToAdd =>
+      widget.kdbxBloc.openedFiles.length == 1 ||
+      _groupFilter.groups.length == 1;
+
+  void _createEntry() {
+    final group = _groupFilter.groups.firstOrNull?.group;
+    if (group?.isRemovedByMerge == true) {
+      return;
+    }
+    final entry = widget.kdbxBloc.createEntry(file: group?.file, group: group);
+    _selectEntry(entry, EntrySelectionType.activeOpen);
+  }
+
+  /// Does what the add button does, also while a search hides it.
+  void _addEntry() {
+    if (widget.isAutofillSelector ||
+        widget.picker != null ||
+        // On a phone the open entry covers the list.
+        ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    if (_knowsWhereToAdd || _allEntries!.isEmpty) {
+      _createEntry();
+      return;
+    }
+    _cancelFilter();
+    // The button comes back with the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _openSpeedDial.value = true;
+      }
+    });
   }
 
   void _createGroupFilter(AppLocalizations loc, Set<KdbxGroup> groupFilter) {
