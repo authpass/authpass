@@ -117,16 +117,31 @@ class AppLocalizationsHe extends AppLocalizations {
       'After disconnecting, Chrome can’t use any database until you pair it again.';
 
   @override
-  String get chromeDatabases => 'Databases Chrome may use';
+  String get autofillPageTitle => 'AutoFill';
 
   @override
-  String get chromeOtherDatabases => 'Also open in AuthPass';
+  String get autofillPageChrome => 'Fill logins in Chrome.';
 
   @override
-  String get chromeDatabaseReady => 'Ready';
+  String get autofillDatabases => 'Databases';
 
   @override
-  String get chromeDatabaseClosed => 'Not open in AuthPass';
+  String get autofillDatabasesInfo =>
+      'When you turn a database off here, AutoFill doesn’t offer its entries anywhere.';
+
+  @override
+  String autofillPlaceStatus(String place, String status) {
+    return '$place · $status';
+  }
+
+  @override
+  String get autofillReady => 'Ready';
+
+  @override
+  String get autofillClosed => 'Not open in AuthPass';
+
+  @override
+  String get autofillDatabaseOff => 'AutoFill is turned off for this database';
 
   @override
   String get chromeDatabaseNameless =>
@@ -136,8 +151,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get chromeDatabaseUnsaved => 'Save your changes in AuthPass first';
 
   @override
-  String get chromeDatabaseDisabled =>
-      'AutoFill is turned off in the settings of this database';
+  String get chromeDatabaseNotAllowed => 'Not allowed';
 
   @override
   String get chromeRemoveDatabase => 'Remove';
@@ -330,7 +344,7 @@ class AppLocalizationsHe extends AppLocalizations {
       total,
       locale: localeName,
       other: 'Chrome can use $ready of $total databases.',
-      one: 'Chrome can use the database below.',
+      one: 'Chrome can use its database.',
     );
     return '$_temp0';
   }
@@ -351,8 +365,9 @@ class AppLocalizationsHe extends AppLocalizations {
       total,
       locale: localeName,
       other:
-          'Chrome can’t use any of its databases right now. Below you see why.',
-      one: 'Chrome can’t use its database right now. Below you see why.',
+          'Chrome can’t use any of its databases right now. The list of databases shows why.',
+      one:
+          'Chrome can’t use its database right now. The list of databases shows why.',
     );
     return '$_temp0';
   }
@@ -430,13 +445,6 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get chromeRepairDetailsMac =>
       'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?';
-
-  @override
-  String get chromeAutofill => 'Chrome autofill';
-
-  @override
-  String get chromeManage =>
-      'Connect Chrome and choose which open databases it can use.';
 
   @override
   String get chromeUnavailable =>
@@ -2186,6 +2194,18 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get databaseAutofillNeedsKdbx4 =>
       'AutoFill needs KDBX 4. Upgrade this database below to use it.';
+
+  @override
+  String get databaseAutofillChrome =>
+      'Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+
+  @override
+  String get databaseAutofillAlsoChrome =>
+      'This switch also applies to Chrome.';
+
+  @override
+  String get databaseAutofillOnlyChrome =>
+      'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.';
 
   @override
   String get databaseAutofillSystemHint =>

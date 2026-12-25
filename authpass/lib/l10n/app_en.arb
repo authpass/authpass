@@ -120,33 +120,57 @@
   "@chromeDisconnectInfo": {
     "description": "Next to the button “Disconnect Chrome”"
   },
-  "chromeDatabases": "Databases Chrome may use",
-  "@chromeDatabases": {
-    "description": "Title of a list in the Chrome autofill settings. Each database has a status below its name and a button “Remove”"
+  "autofillPageTitle": "AutoFill",
+  "@autofillPageTitle": {
+    "description": "Desktop preference, and the title of the page it opens. The page is about filling in Chrome, and on a Mac also in Safari and other apps"
   },
-  "chromeOtherDatabases": "Also open in AuthPass",
-  "@chromeOtherDatabases": {
-    "description": "Title above the databases that are open in AuthPass, but which Chrome may not use. Each has a button “Add…”"
+  "autofillPageChrome": "Fill logins in Chrome.",
+  "@autofillPageChrome": {
+    "description": "Explanation under the preference “AutoFill” on Windows"
   },
-  "chromeDatabaseReady": "Ready",
-  "@chromeDatabaseReady": {
-    "description": "Status of a database in the Chrome autofill settings: Chrome can use it once Chrome access is unlocked"
+  "autofillDatabases": "Databases",
+  "@autofillDatabases": {
+    "description": "Title of a list on the AutoFill page. Each open database has a switch that turns AutoFill on or off for it, and below its name the places where it is used"
   },
-  "chromeDatabaseClosed": "Not open in AuthPass",
-  "@chromeDatabaseClosed": {
-    "description": "Status of a database in the Chrome autofill settings: Chrome can’t use it until it is opened in AuthPass"
+  "autofillDatabasesInfo": "When you turn a database off here, AutoFill doesn’t offer its entries anywhere.",
+  "@autofillDatabasesInfo": {
+    "description": "Below the title “Databases” on the AutoFill page. Explains the switch next to each database"
+  },
+  "autofillPlaceStatus": "{place} · {status}",
+  "@autofillPlaceStatus": {
+    "description": "Below the name of a database on the AutoFill page, for example “Chrome · Ready” or “Safari and other apps · Not open in AuthPass”",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillReady": "Ready",
+  "@autofillReady": {
+    "description": "Status of a database on the AutoFill page: its entries can be filled there"
+  },
+  "autofillClosed": "Not open in AuthPass",
+  "@autofillClosed": {
+    "description": "Status of a database on the AutoFill page: its entries can’t be filled until it is opened in AuthPass"
+  },
+  "autofillDatabaseOff": "AutoFill is turned off for this database",
+  "@autofillDatabaseOff": {
+    "description": "Status of a database on the AutoFill page. The switch next to its name turns it on"
   },
   "chromeDatabaseNameless": "Not open in AuthPass. You’ll see its name once it’s open.",
   "@chromeDatabaseNameless": {
-    "description": "Status of a database in the Chrome autofill settings. It was paired with an older AuthPass, which did not remember the name"
+    "description": "Status of a database on the AutoFill page. It was paired with an older AuthPass, which did not remember the name"
   },
   "chromeDatabaseUnsaved": "Save your changes in AuthPass first",
   "@chromeDatabaseUnsaved": {
-    "description": "Status of a database in the Chrome autofill settings: Chrome can’t use it while it has unsaved changes"
+    "description": "Status of a database on the AutoFill page: Chrome can’t use it while it has unsaved changes"
   },
-  "chromeDatabaseDisabled": "AutoFill is turned off in the settings of this database",
-  "@chromeDatabaseDisabled": {
-    "description": "Status of a database in the Chrome autofill settings. The setting is called “AutoFill”, see databaseAutofill"
+  "chromeDatabaseNotAllowed": "Not allowed",
+  "@chromeDatabaseNotAllowed": {
+    "description": "Status of a database on the AutoFill page: Chrome may not use it. The button “Add…” next to it changes that"
   },
   "chromeRemoveDatabase": "Remove",
   "@chromeRemoveDatabase": {
@@ -380,9 +404,9 @@
   "@chromeDatabase": {
     "description": "Device verification for a Chrome fill for database"
   },
-  "chromeUsing": "{total, plural, =1{Chrome can use the database below.} other{Chrome can use {ready} of {total} databases.}}",
+  "chromeUsing": "{total, plural, =1{Chrome can use its database.} other{Chrome can use {ready} of {total} databases.}}",
   "@chromeUsing": {
-    "description": "Below the title “Chrome paired”. A list below it shows why Chrome can’t use the other databases",
+    "description": "Below the title “Chrome paired”. The list of databases on the same page shows why Chrome can’t use the other databases",
     "placeholders": {
       "ready": {
         "type": "int"
@@ -394,7 +418,7 @@
   },
   "chromeUnlockSome": "{ready} of {total} databases can be unlocked.",
   "@chromeUnlockSome": {
-    "description": "Below the title “Chrome access locked” if Chrome can’t use all of its databases now. A list below it shows why. There are always at least two",
+    "description": "Below the title “Chrome access locked” if Chrome can’t use all of its databases now. The list of databases on the same page shows why. There are always at least two",
     "placeholders": {
       "ready": {
         "type": "int"
@@ -413,9 +437,9 @@
       }
     }
   },
-  "chromeOpenPaired": "{total, plural, =1{Chrome can’t use its database right now. Below you see why.} other{Chrome can’t use any of its databases right now. Below you see why.}}",
+  "chromeOpenPaired": "{total, plural, =1{Chrome can’t use its database right now. The list of databases shows why.} other{Chrome can’t use any of its databases right now. The list of databases shows why.}}",
   "@chromeOpenPaired": {
-    "description": "Shown instead of the unlock button. The list below it shows for each database for example “Not open in AuthPass” or “Save your changes in AuthPass first”",
+    "description": "Shown instead of the unlock button. The list of databases on the same page shows for each one for example “Not open in AuthPass” or “Save your changes in AuthPass first”",
     "placeholders": {
       "total": {
         "type": "int"
@@ -539,14 +563,6 @@
   "chromeRepairDetailsMac": "Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?",
   "@chromeRepairDetailsMac": {
     "description": "Ask before replacing the native messaging helper of another AuthPass copy on macOS"
-  },
-  "chromeAutofill": "Chrome autofill",
-  "@chromeAutofill": {
-    "description": "Desktop preference that opens Chrome autofill settings"
-  },
-  "chromeManage": "Connect Chrome and choose which open databases it can use.",
-  "@chromeManage": {
-    "description": "Explanation under the Chrome autofill preference"
   },
   "chromeUnavailable": "Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.",
   "@chromeUnavailable": {
@@ -2539,7 +2555,7 @@
   },
   "databaseAutofill": "AutoFill",
   "@databaseAutofill": {
-    "description": "Switch on the database screen, enabling this database for iOS AutoFill."
+    "description": "Switch on the database screen, enabling this database for AutoFill on iPhone, iPad and Mac, and in Chrome."
   },
   "databaseAutofillSubtitle": "Offer this database's entries when apps and websites ask for a password.",
   "@databaseAutofillSubtitle": {
@@ -2556,6 +2572,18 @@
   "databaseAutofillNeedsKdbx4": "AutoFill needs KDBX 4. Upgrade this database below to use it.",
   "@databaseAutofillNeedsKdbx4": {
     "description": "Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension."
+  },
+  "databaseAutofillChrome": "Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.",
+  "@databaseAutofillChrome": {
+    "description": "Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle"
+  },
+  "databaseAutofillAlsoChrome": "This switch also applies to Chrome.",
+  "@databaseAutofillAlsoChrome": {
+    "description": "Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle"
+  },
+  "databaseAutofillOnlyChrome": "Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.",
+  "@databaseAutofillOnlyChrome": {
+    "description": "Explains the AutoFill switch of a kdbx3 database on a Mac, where Chrome can use it, but Safari and other apps can’t"
   },
   "databaseAutofillSystemHint": "Also turn AuthPass on in Settings › General › AutoFill & Passwords.",
   "@databaseAutofillSystemHint": {

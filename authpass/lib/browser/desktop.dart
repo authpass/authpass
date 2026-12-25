@@ -157,7 +157,7 @@ class ChromeWorkspace extends StatelessWidget {
                         child: Text(
                           shown
                               ? AppLocalizations.of(context).chromeBack
-                              : AppLocalizations.of(context).chromeAutofill,
+                              : AppLocalizations.of(context).autofillPageTitle,
                         ),
                       ),
                     ),

@@ -223,7 +223,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
     );
     return Column(
       children: <Widget>[
-        const ChromeSettingsTile(),
+        const AutofillSettingsTile(),
         const MacAutofillSettings(),
         if (AndroidPopupSession.isLauncher) ...[
           const AndroidAutofillSettings(),

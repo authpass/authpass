@@ -99,6 +99,7 @@ Future<void> _serve(
   final panel = ChromePanel(
     demo,
     visible,
+    files: files,
     appData: preferences.cachedValue,
     appDataChanged: preferences.onValueChanged,
   );

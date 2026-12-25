@@ -3,17 +3,19 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'look.dart';
+import 'open_files.dart';
+import 'page.dart';
 import 'pairing.dart';
 import 'request_screen.dart';
-import 'setup.dart';
 import 'smoke.dart';
 
-/// The Chrome settings. They are next to AuthPass, not inside of it, so they
-/// have to apply its preferences themselves.
+/// The window of the AutoFill settings. It is next to AuthPass, not inside of
+/// it, so it has to apply the preferences itself.
 class ChromePanel extends StatelessWidget {
   const ChromePanel(
     this.demo,
     this.visible, {
+    required this.files,
     this.appData,
     this.appDataChanged,
     super.key,
@@ -21,6 +23,7 @@ class ChromePanel extends StatelessWidget {
 
   final Demo demo;
   final PreviewVisibility visible;
+  final OpenFiles files;
   final AppData? appData;
   final Stream<AppData>? appDataChanged;
 
@@ -73,16 +76,14 @@ class ChromePanel extends StatelessWidget {
         title: Text(
           smoke
               ? 'AuthPass  ·  Simulated authentication' // NON-NLS
-              : loc.chromeAutofill,
+              : loc.autofillPageTitle,
         ),
       ),
-      body: ListenableBuilder(
-        listenable: demo,
-        builder: (_, _) => Setup(
-          demo,
-          openDatabase: () => visible.value = false,
-          visible: visible,
-        ),
+      body: AutofillPage(
+        files,
+        demo: demo,
+        openDatabase: () => visible.value = false,
+        visible: visible,
       ),
     );
   }

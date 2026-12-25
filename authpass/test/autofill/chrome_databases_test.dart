@@ -64,6 +64,26 @@ class _Bloc extends Fake implements KdbxBloc {
     ),
   );
 
+  /// Turning AutoFill off fails, because its copy could not be removed.
+  bool stuck = false;
+
+  @override
+  Future<KdbxOpenedFile> updateOpenedFile(
+    KdbxOpenedFile file,
+    void Function(OpenedFileBuilder b) updater,
+  ) async {
+    if (stuck) {
+      throw const AutofillRevocationException();
+    }
+    final updated = file.openedFile.rebuild(updater);
+    open(
+      file.kdbxFile,
+      file.fileSource,
+      autofill: updated.autofillEnabledOrDefault,
+    );
+    return openedFiles[file.fileSource]!;
+  }
+
   void shut(KdbxFile file) => _files.add(
     OpenedKdbxFiles(
       Map.fromEntries(
@@ -120,6 +140,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   late _Bloc bloc;
+  late OpenFiles files;
   late Demo demo;
 
   /// What Keychain or the registry would hold. Null needs a reset.
@@ -129,7 +150,7 @@ void main() {
   late Future<bool> Function() authenticate;
 
   Demo start() {
-    final files = OpenFiles(bloc);
+    files = OpenFiles(bloc);
     final demo = Demo('run', origin, files, configured: true);
     addTearDown(demo.dispose);
     files.watch(onFiles: demo.filesChanged, onContents: demo.contentsChanged);
@@ -757,7 +778,7 @@ void main() {
       final visible = PreviewVisibility(true);
       addTearDown(visible.dispose);
       await tester.pumpWidget(
-        ChromePanel(demo, visible, appDataChanged: preferences),
+        ChromePanel(demo, visible, files: files, appDataChanged: preferences),
       );
       await tester.pumpAndSettle();
     }
@@ -775,26 +796,28 @@ void main() {
       await show(tester);
       expect(find.text('Personal · personal.kdbx'), findsOneWidget);
       expect(find.text('Work · work.kdbx'), findsOneWidget);
-      expect(find.text('Not open in AuthPass'), findsOneWidget);
+      expect(find.text('Chrome · Not open in AuthPass'), findsOneWidget);
       expect(find.text('Family · family.kdbx'), findsOneWidget);
+      expect(find.text('Chrome · Not allowed'), findsOneWidget);
       expect(
         find.text('1 of 2 databases can be unlocked.'),
         findsOneWidget,
       );
       expect(enabled(tester, 'Add Family · family.kdbx'), isTrue);
-      // Only the paired one.
-      expect(find.text('Ready'), findsOneWidget);
+      expect(find.text('Chrome · Ready'), findsOneWidget);
+      // Only the open ones can be switched.
+      expect(find.byType(ui.Switch), findsNWidgets(2));
 
       await tap(tester, find.text('Unlock'));
       expect(find.text('Chrome can use 1 of 2 databases.'), findsOneWidget);
-      expect(find.text('Not open in AuthPass'), findsOneWidget);
+      expect(find.text('Chrome · Not open in AuthPass'), findsOneWidget);
       // Also of databases that the unlocked session doesn't watch.
       family.body.meta.databaseName.set('Renamed');
       await tester.runAsync(settle);
       await tester.pumpAndSettle();
       expect(demo.locked, isFalse);
       expect(
-        find.text('Save your changes in AuthPass first'),
+        find.text('Chrome · Save your changes in AuthPass first'),
         findsOneWidget,
       );
       expect(enabled(tester, 'Add Renamed · family.kdbx'), isFalse);
@@ -805,9 +828,70 @@ void main() {
       expect(find.text('Unlock'), findsNothing);
       expect(find.textContaining('any of its databases'), findsOneWidget);
       expect(
-        find.text('AutoFill is turned off in the settings of this database'),
+        find.text('AutoFill is turned off for this database'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('turn AutoFill on and off for a database', (tester) async {
+      await show(tester);
+      await tap(tester, find.text('Unlock'));
+      expect(demo.locked, isFalse);
+      final personal = button('Personal · personal.kdbx');
+      expect(
+        tester.getSemantics(personal),
+        isSemantics(hasToggledState: true, isToggled: true),
+      );
+      await tap(tester, personal);
+      expect(demo.locked, isTrue);
+      expect(demo.states.values.first, DatabaseState.disabled);
+      expect(
+        find.text('AutoFill is turned off for this database'),
+        findsOneWidget,
+      );
+      // It stays paired, and turning it on again asks for nothing.
+      await tap(tester, personal);
+      expect(demo.states.values.first, DatabaseState.ready);
+      expect(demo.locked, isTrue);
+      expect(prompts, hasLength(1));
+
+      // Chrome gets nothing it was not allowed to use.
+      final other = button('Family · family.kdbx');
+      await tap(tester, other);
+      await tap(tester, other);
+      expect(demo.states, hasLength(2));
+
+      bloc.stuck = true;
+      await tap(tester, personal);
+      expect(find.byType(ui.AlertDialog), findsOneWidget);
+      await tap(tester, find.text('OK'));
+      expect(demo.states.values.first, DatabaseState.ready);
+    });
+
+    testWidgets('list the databases before Chrome is paired', (tester) async {
+      await show(tester);
+      await demo.forget();
+      await tester.pumpAndSettle();
+      expect(find.text('Family · family.kdbx'), findsOneWidget);
+      expect(find.byType(ui.Switch), findsNWidgets(2));
+      expect(find.textContaining('Chrome · '), findsNothing);
+      expect(find.text('Add…'), findsNothing);
+      expect(find.text('Connect a Chrome profile'), findsOneWidget);
+      // There is nothing to list.
+      bloc
+        ..shut(home)
+        ..shut(family);
+      await tester.pumpAndSettle();
+      expect(find.text('Databases'), findsNothing);
+    });
+
+    testWidgets('come second while Chrome waits', (tester) async {
+      await show(tester);
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Databases'), lessThan(top('Chrome access locked')));
+      unawaited(demo.requestUnlock());
+      await tester.pumpAndSettle();
+      expect(top('Databases'), greaterThan(top('Chrome access locked')));
     });
 
     testWidgets('add and remove with the keyboard', (tester) async {
@@ -839,7 +923,7 @@ void main() {
       await press('Add Family · family.kdbx');
       expect(prompts, ['let Chrome also use Family · family.kdbx']);
       expect(demo.states, hasLength(3));
-      expect(find.text('Also open in AuthPass'), findsNothing);
+      expect(find.text('Add…'), findsNothing);
       await press('Remove Work · work.kdbx');
       // Without a question or an approval.
       expect(demo.states.keys.map(demo.label), [
@@ -853,6 +937,10 @@ void main() {
       await show(tester);
       await tap(tester, button('Remove Work · work.kdbx'));
       expect(find.text('Disconnect Chrome?'), findsNothing);
+      // The second half of a double-click hits the next row.
+      await tap(tester, button('Remove Personal · personal.kdbx'));
+      expect(find.text('Disconnect Chrome?'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
       await tap(tester, button('Remove Personal · personal.kdbx'));
       expect(find.text('Disconnect Chrome?'), findsOneWidget);
       await tap(tester, find.text('Cancel'));
@@ -896,7 +984,9 @@ void main() {
       await tap(tester, find.text('Unlock'));
       expect(demo.locked, isFalse);
       await tap(tester, button('Remove Work · work.kdbx'));
+      await tester.pump(const Duration(milliseconds: 500));
       await tap(tester, button('Remove Family · family.kdbx'));
+      await tester.pump(const Duration(milliseconds: 500));
       await tap(tester, button('Remove Personal · personal.kdbx'));
       expect(find.text('Disconnect Chrome?'), findsOneWidget);
     });

@@ -316,47 +316,71 @@ abstract class AppLocalizations {
   /// **'After disconnecting, Chrome can’t use any database until you pair it again.'**
   String get chromeDisconnectInfo;
 
-  /// Title of a list in the Chrome autofill settings. Each database has a status below its name and a button “Remove”
+  /// Desktop preference, and the title of the page it opens. The page is about filling in Chrome, and on a Mac also in Safari and other apps
   ///
   /// In en, this message translates to:
-  /// **'Databases Chrome may use'**
-  String get chromeDatabases;
+  /// **'AutoFill'**
+  String get autofillPageTitle;
 
-  /// Title above the databases that are open in AuthPass, but which Chrome may not use. Each has a button “Add…”
+  /// Explanation under the preference “AutoFill” on Windows
   ///
   /// In en, this message translates to:
-  /// **'Also open in AuthPass'**
-  String get chromeOtherDatabases;
+  /// **'Fill logins in Chrome.'**
+  String get autofillPageChrome;
 
-  /// Status of a database in the Chrome autofill settings: Chrome can use it once Chrome access is unlocked
+  /// Title of a list on the AutoFill page. Each open database has a switch that turns AutoFill on or off for it, and below its name the places where it is used
+  ///
+  /// In en, this message translates to:
+  /// **'Databases'**
+  String get autofillDatabases;
+
+  /// Below the title “Databases” on the AutoFill page. Explains the switch next to each database
+  ///
+  /// In en, this message translates to:
+  /// **'When you turn a database off here, AutoFill doesn’t offer its entries anywhere.'**
+  String get autofillDatabasesInfo;
+
+  /// Below the name of a database on the AutoFill page, for example “Chrome · Ready” or “Safari and other apps · Not open in AuthPass”
+  ///
+  /// In en, this message translates to:
+  /// **'{place} · {status}'**
+  String autofillPlaceStatus(String place, String status);
+
+  /// Status of a database on the AutoFill page: its entries can be filled there
   ///
   /// In en, this message translates to:
   /// **'Ready'**
-  String get chromeDatabaseReady;
+  String get autofillReady;
 
-  /// Status of a database in the Chrome autofill settings: Chrome can’t use it until it is opened in AuthPass
+  /// Status of a database on the AutoFill page: its entries can’t be filled until it is opened in AuthPass
   ///
   /// In en, this message translates to:
   /// **'Not open in AuthPass'**
-  String get chromeDatabaseClosed;
+  String get autofillClosed;
 
-  /// Status of a database in the Chrome autofill settings. It was paired with an older AuthPass, which did not remember the name
+  /// Status of a database on the AutoFill page. The switch next to its name turns it on
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill is turned off for this database'**
+  String get autofillDatabaseOff;
+
+  /// Status of a database on the AutoFill page. It was paired with an older AuthPass, which did not remember the name
   ///
   /// In en, this message translates to:
   /// **'Not open in AuthPass. You’ll see its name once it’s open.'**
   String get chromeDatabaseNameless;
 
-  /// Status of a database in the Chrome autofill settings: Chrome can’t use it while it has unsaved changes
+  /// Status of a database on the AutoFill page: Chrome can’t use it while it has unsaved changes
   ///
   /// In en, this message translates to:
   /// **'Save your changes in AuthPass first'**
   String get chromeDatabaseUnsaved;
 
-  /// Status of a database in the Chrome autofill settings. The setting is called “AutoFill”, see databaseAutofill
+  /// Status of a database on the AutoFill page: Chrome may not use it. The button “Add…” next to it changes that
   ///
   /// In en, this message translates to:
-  /// **'AutoFill is turned off in the settings of this database'**
-  String get chromeDatabaseDisabled;
+  /// **'Not allowed'**
+  String get chromeDatabaseNotAllowed;
 
   /// Button next to a database: Chrome may not use it any more. The database itself stays as it is
   ///
@@ -676,13 +700,13 @@ abstract class AppLocalizations {
   /// **'Database'**
   String get chromeDatabase;
 
-  /// Below the title “Chrome paired”. A list below it shows why Chrome can’t use the other databases
+  /// Below the title “Chrome paired”. The list of databases on the same page shows why Chrome can’t use the other databases
   ///
   /// In en, this message translates to:
-  /// **'{total, plural, =1{Chrome can use the database below.} other{Chrome can use {ready} of {total} databases.}}'**
+  /// **'{total, plural, =1{Chrome can use its database.} other{Chrome can use {ready} of {total} databases.}}'**
   String chromeUsing(int ready, int total);
 
-  /// Below the title “Chrome access locked” if Chrome can’t use all of its databases now. A list below it shows why. There are always at least two
+  /// Below the title “Chrome access locked” if Chrome can’t use all of its databases now. The list of databases on the same page shows why. There are always at least two
   ///
   /// In en, this message translates to:
   /// **'{ready} of {total} databases can be unlocked.'**
@@ -694,10 +718,10 @@ abstract class AppLocalizations {
   /// **'Unlock to choose a login for {origin}'**
   String chromeUnlockFor(String origin);
 
-  /// Shown instead of the unlock button. The list below it shows for each database for example “Not open in AuthPass” or “Save your changes in AuthPass first”
+  /// Shown instead of the unlock button. The list of databases on the same page shows for each one for example “Not open in AuthPass” or “Save your changes in AuthPass first”
   ///
   /// In en, this message translates to:
-  /// **'{total, plural, =1{Chrome can’t use its database right now. Below you see why.} other{Chrome can’t use any of its databases right now. Below you see why.}}'**
+  /// **'{total, plural, =1{Chrome can’t use its database right now. The list of databases shows why.} other{Chrome can’t use any of its databases right now. The list of databases shows why.}}'**
   String chromeOpenPaired(int total);
 
   /// Shown while a database paired with Chrome is closed and a website asks for a login
@@ -807,18 +831,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?'**
   String get chromeRepairDetailsMac;
-
-  /// Desktop preference that opens Chrome autofill settings
-  ///
-  /// In en, this message translates to:
-  /// **'Chrome autofill'**
-  String get chromeAutofill;
-
-  /// Explanation under the Chrome autofill preference
-  ///
-  /// In en, this message translates to:
-  /// **'Connect Chrome and choose which open databases it can use.'**
-  String get chromeManage;
 
   /// Displayed when the local Chrome bridge cannot start or stops
   ///
@@ -3770,7 +3782,7 @@ abstract class AppLocalizations {
   /// **'Select a color to distinguish between files.'**
   String get databaseColorChoose;
 
-  /// Switch on the database screen, enabling this database for iOS AutoFill.
+  /// Switch on the database screen, enabling this database for AutoFill on iPhone, iPad and Mac, and in Chrome.
   ///
   /// In en, this message translates to:
   /// **'AutoFill'**
@@ -3799,6 +3811,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AutoFill needs KDBX 4. Upgrade this database below to use it.'**
   String get databaseAutofillNeedsKdbx4;
+
+  /// Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.'**
+  String get databaseAutofillChrome;
+
+  /// Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle
+  ///
+  /// In en, this message translates to:
+  /// **'This switch also applies to Chrome.'**
+  String get databaseAutofillAlsoChrome;
+
+  /// Explains the AutoFill switch of a kdbx3 database on a Mac, where Chrome can use it, but Safari and other apps can’t
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.'**
+  String get databaseAutofillOnlyChrome;
 
   /// Reminder that iOS needs AuthPass enabled as a credential provider as well.
   ///

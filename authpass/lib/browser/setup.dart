@@ -14,6 +14,8 @@ import 'pictures.dart';
 import 'presence.dart';
 import 'smoke.dart';
 
+/// Connects Chrome and says when it has to ask. The databases it may use are
+/// in the list that Safari and other apps share with it.
 class Setup extends StatefulWidget {
   Setup(this.demo, {required this.openDatabase, this.visible})
     : super(key: ObjectKey(demo.profile));
@@ -36,10 +38,6 @@ class _SetupState extends State<Setup> {
   String? installation;
   bool installationFailed = false;
   String? hostStatus;
-
-  /// Whether the last approval was for adding a database, to show next to it
-  /// that it failed.
-  bool adding = false;
 
   @override
   void initState() {
@@ -249,7 +247,6 @@ class _SetupState extends State<Setup> {
                     ? null
                     : (choice) {
                         if (paired) {
-                          adding = false;
                           unawaited(widget.demo.changeFrequency(choice.single));
                         } else {
                           setState(() => frequency = choice.single);
@@ -265,7 +262,7 @@ class _SetupState extends State<Setup> {
               ] else ...[
                 Hint(loc.chromeBetweenChecks),
               ],
-              if (presence.failed && paired && !adding) ...[
+              if (presence.failed && paired && !presence.adding) ...[
                 Notice(loc.chromeFailed, error: true),
               ],
             ],
@@ -411,11 +408,6 @@ class _SetupState extends State<Setup> {
     ],
   ];
 
-  void _add(Database db) {
-    adding = true;
-    unawaited(widget.demo.add(db));
-  }
-
   List<Widget> _paired(AppLocalizations loc, Profile profile) {
     final demo = widget.demo;
     final theme = Theme.of(context);
@@ -432,10 +424,6 @@ class _SetupState extends State<Setup> {
         ),
       ),
       Text(loc.chromeField),
-      if (profile.presence.failed && adding) ...[
-        Notice(loc.chromeFailed, error: true),
-      ],
-      _Databases(demo, onAdd: _add),
       SettingsCard(
         children: [
           if (!smoke) ...[
@@ -586,59 +574,49 @@ class _SetupState extends State<Setup> {
     final demo = widget.demo;
     final loc = AppLocalizations.of(context);
     final profile = demo.profile;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 592),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        ..._notices(loc),
+        if (demo.storageError) ...[
+          StateHeader(
+            Icons.error_outline,
+            loc.chromePairingUnavailable,
+            details: Platform.isWindows
+                ? loc.chromeResetWindows
+                : loc.chromeResetMac,
+          ),
+          PageActions(
             children: [
-              ..._notices(loc),
-              if (demo.storageError) ...[
-                StateHeader(
-                  Icons.error_outline,
-                  loc.chromePairingUnavailable,
-                  details: Platform.isWindows
-                      ? loc.chromeResetWindows
-                      : loc.chromeResetMac,
-                ),
-                PageActions(
-                  children: [
-                    FilledButton(
-                      key: smokeKey('reset'), // NON-NLS
-                      onPressed: demo.saving ? null : demo.forget,
-                      child: Text(loc.chromeReset),
-                    ),
-                  ],
-                ),
-                // Also when resetting fails.
-                if (profile == null) ...[
-                  ..._unregister(loc),
-                ],
-              ] else if (profile == null && demo.saving) ...[
-                StateHeader(Icons.extension_outlined, loc.chromeDisconnecting),
-              ] else if (profile == null) ...[
-                ..._connect(loc),
-              ] else if (profile.scope.isEmpty) ...[
-                ..._pairing(loc, profile),
-              ] else if (demo.locked) ...[
-                _Unlock(
-                  demo,
-                  profile,
-                  openDatabase: widget.openDatabase,
-                  onAdd: _add,
-                  key: ValueKey(demo.generation),
-                ),
-              ] else ...[
-                ..._paired(loc, profile),
-              ],
+              FilledButton(
+                key: smokeKey('reset'), // NON-NLS
+                onPressed: demo.saving ? null : demo.forget,
+                child: Text(loc.chromeReset),
+              ),
             ],
           ),
-        ),
-      ),
+          // Also when resetting fails.
+          if (profile == null) ...[
+            ..._unregister(loc),
+          ],
+        ] else if (profile == null && demo.saving) ...[
+          StateHeader(Icons.extension_outlined, loc.chromeDisconnecting),
+        ] else if (profile == null) ...[
+          ..._connect(loc),
+        ] else if (profile.scope.isEmpty) ...[
+          ..._pairing(loc, profile),
+        ] else if (demo.locked) ...[
+          _Unlock(
+            demo,
+            profile,
+            openDatabase: widget.openDatabase,
+            key: ValueKey(demo.generation),
+          ),
+        ] else ...[
+          ..._paired(loc, profile),
+        ],
+      ],
     );
   }
 }
@@ -739,184 +717,17 @@ class _Disconnect extends StatelessWidget {
   }
 }
 
-/// The databases Chrome may use, whether it can use them now, and those it
-/// could use as well.
-class _Databases extends StatelessWidget {
-  const _Databases(this.demo, {required this.onAdd});
-
-  final Demo demo;
-  final ValueSetter<Database> onAdd;
-
-  Future<void> _remove(BuildContext context, Database db) async {
-    final profile = demo.profile;
-    if (profile?.scope.length == 1) {
-      final loc = AppLocalizations.of(context);
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          title: Text(loc.chromeRemoveLastTitle),
-          content: Text(loc.chromeRemoveLastDetails(demo.label(db))),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(loc.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(loc.chromeDisconnect),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || demo.profile != profile) {
-        return;
-      }
-    }
-    await demo.remove(db);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    final others = demo.others;
-    return SettingsCard(
-      children: [
-        _title(context, loc.chromeDatabases),
-        for (final MapEntry(key: db, value: state) in demo.states.entries) ...[
-          _DatabaseRow(
-            demo.label(db),
-            state,
-            named: db.named,
-            action: TextButton(
-              onPressed: demo.saving
-                  ? null
-                  : () => unawaited(_remove(context, db)),
-              child: Text(
-                loc.chromeRemoveDatabase,
-                semanticsLabel: loc.chromeRemoveDatabaseNamed(demo.label(db)),
-              ),
-            ),
-          ),
-        ],
-        if (others.isNotEmpty) ...[
-          _title(context, loc.chromeOtherDatabases),
-          for (final MapEntry(key: db, value: state) in others.entries) ...[
-            _DatabaseRow(
-              demo.label(db),
-              // “Ready” would sound as if Chrome could use it already.
-              state == DatabaseState.ready ? null : state,
-              action: OutlinedButton(
-                onPressed:
-                    state == DatabaseState.ready &&
-                        demo.configured &&
-                        demo.canChangeDatabases
-                    ? () => onAdd(db)
-                    : null,
-                child: Text(
-                  loc.chromeAddDatabase,
-                  semanticsLabel: loc.chromeAddDatabaseNamed(demo.label(db)),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ],
-    );
-  }
-
-  Widget _title(BuildContext context, String text) => Padding(
-    padding: cardPadding,
-    child: Semantics(
-      header: true,
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-    ),
-  );
-}
-
-class _DatabaseRow extends StatelessWidget {
-  const _DatabaseRow(
-    this.label,
-    this.state, {
-    required this.action,
-    this.named = true,
-  });
-
-  final String label;
-
-  /// Null if there is nothing to say about it.
-  final DatabaseState? state;
-  final Widget action;
-
-  /// Whether [label] is the name of the database.
-  final bool named;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final status = switch (state) {
-      null => null,
-      DatabaseState.ready => (
-        Icons.check_circle_outline,
-        loc.chromeDatabaseReady,
-      ),
-      DatabaseState.closed => (
-        Icons.lock_outline,
-        named ? loc.chromeDatabaseClosed : loc.chromeDatabaseNameless,
-      ),
-      DatabaseState.unsaved => (
-        Icons.edit_outlined,
-        loc.chromeDatabaseUnsaved,
-      ),
-      DatabaseState.disabled => (Icons.block, loc.chromeDatabaseDisabled),
-    };
-    return Padding(
-      padding: cardPadding,
-      child: Beside(
-        action: action,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 4,
-          children: [
-            Text(label, style: theme.textTheme.bodyLarge),
-            if (status case (final icon, final text)) ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Icon(
-                    icon,
-                    size: 20,
-                    applyTextScaling: true,
-                    color: state == DatabaseState.ready
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  Expanded(child: Hint(text)),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Unlock extends StatelessWidget {
   const _Unlock(
     this.demo,
     this.profile, {
     required this.openDatabase,
-    required this.onAdd,
     super.key,
   });
 
   final Demo demo;
   final Profile profile;
   final VoidCallback openDatabase;
-  final ValueSetter<Database> onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -941,7 +752,7 @@ class _Unlock extends StatelessWidget {
                 ? loc.chromeUnlockSome(usable, states.length)
                 : null,
           ),
-          if (presence.failed) ...[
+          if (presence.failed && !presence.adding) ...[
             Notice(loc.chromeFailed, error: true),
           ],
           if (demo.requestedUnlock) ...[
@@ -984,7 +795,6 @@ class _Unlock extends StatelessWidget {
               ],
             ],
           ),
-          _Databases(demo, onAdd: onAdd),
           SettingsCard(children: [_Disconnect(demo)]),
         ],
       ),
