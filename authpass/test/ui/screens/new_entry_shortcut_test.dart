@@ -1,7 +1,9 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
@@ -226,6 +228,46 @@ void main() {
       expect(find.byType(Drawer), findsNothing);
       expect(details, findsOneWidget);
       expect(count(harness), 2);
+    });
+  });
+
+  group('the shortcut for a password', () {
+    Future<void> openAndPress(WidgetTester tester, {String? password}) async {
+      final harness = await show(tester);
+      if (password != null) {
+        harness.file.body.rootGroup.getAllEntries().single.setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString(password),
+        );
+      }
+      await tester.tap(find.text('Login One'));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyG);
+    }
+
+    testWidgets('fills an empty field', (tester) async {
+      await openAndPress(tester);
+      expect(find.byType(PasswordGeneratorScreen), findsNothing);
+      final password = tester
+          .widgetList<EditableText>(
+            find.descendant(of: details, matching: find.byType(EditableText)),
+          )
+          .singleWhere(
+            (field) => field.style.fontFamily == AuthPassTheme.monoFontFamily,
+          );
+      expect(password.controller.text, isNotEmpty);
+    });
+
+    testWidgets('never replaces a password without asking', (tester) async {
+      await openAndPress(tester, password: 'keep me');
+      expect(find.byType(PasswordGeneratorScreen), findsOneWidget);
+      // Not a second generator on top.
+      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyG);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(PasswordGeneratorScreen), findsNothing);
+      expect(details, findsOneWidget);
+      expect(find.text(loc.entryFieldProtected), findsOneWidget);
     });
   });
 

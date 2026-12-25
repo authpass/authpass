@@ -1627,7 +1627,9 @@ class _EntryFieldState extends State<EntryField>
       _keyboardRegistration?.dispose();
       final keyboardShortcutEvents = context.watch<KeyboardShortcutEvents>();
       _keyboardRegistration = keyboardShortcutEvents.registerActions({
-        GeneratePassword: CallbackAction(onInvoke: (_) => _generatePassword()),
+        GeneratePasswordIntent: CallbackAction(
+          onInvoke: (_) => _onGenerateShortcut(),
+        ),
       });
     }
   }
@@ -1969,7 +1971,7 @@ class _EntryFieldState extends State<EntryField>
     final appData = await Provider.of<AppDataBloc>(
       context,
       listen: false,
-    ).store.load();
+    ).load();
     final length = appData.passwordGeneratorLength ?? 16;
     _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
@@ -1977,6 +1979,18 @@ class _EntryFieldState extends State<EntryField>
         length,
       ),
     );
+  }
+
+  /// Never replaces a password without asking.
+  Future<void> _onGenerateShortcut() async {
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    if (_valueCurrent?.isNotEmpty == true) {
+      await _launchPasswordGenerator();
+    } else {
+      await _generatePassword();
+    }
   }
 
   Future<void> _launchPasswordGenerator() async {
