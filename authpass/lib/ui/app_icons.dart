@@ -14,6 +14,7 @@ abstract final class AppIcons {
   static const IconData autofillOff = Symbols.block_rounded;
   static const IconData back = Symbols.arrow_back_rounded;
   static const IconData backApple = Symbols.arrow_back_ios_new_rounded;
+  static const IconData biometric = Symbols.fingerprint_rounded;
   static const IconData bug = Symbols.bug_report_rounded;
   static const IconData check = Symbols.check_rounded;
   static const IconData checkCircle = Symbols.check_circle_rounded;

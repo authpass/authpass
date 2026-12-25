@@ -585,23 +585,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get selectItem => 'Selecionar';
 
   @override
-  String get selectKeepassFile => 'AuthPass - Selecionar arquivo KeePass';
-
-  @override
-  String get selectKeepassFileLabel =>
-      'Por favor, selecione um arquivo KeePass (.kdbx)';
-
-  @override
   String get createNewFile => 'Criar novo arquivo';
 
   @override
-  String get openLocalFile => 'Abrir\nArquivo Local';
-
-  @override
   String get openFile => 'Abrir arquivo';
-
-  @override
-  String get loadFromDropdownMenu => 'Carregar de …';
 
   @override
   String get quickUnlockingFiles => 'Desbloqueio rápido de arquivos …';
@@ -619,19 +606,8 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String loadFrom(String cloudStorageName) {
-    return 'Carregar de $cloudStorageName';
-  }
-
-  @override
-  String get loadFromRemoteUrl => 'Abrir kdbx de URL';
-
-  @override
   String get createNewKeepass =>
       'Novo no KeePass?\nCriar nova base de dados de senhas';
-
-  @override
-  String get labelLastOpenFiles => 'Últimos arquivos abertos:';
 
   @override
   String get noFilesHaveBeenOpenYet => 'Nenhum arquivo foi aberto ainda.';
@@ -1427,12 +1403,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get filePickerSubtitle => 'Abrir arquivo a partir do dispositivo.';
 
   @override
-  String get credentialsAppBarTitle => 'Credenciais';
-
-  @override
-  String get credentialLabel => 'Digite a senha para:';
-
-  @override
   String get masterPasswordInputLabel => 'Palavra-passe';
 
   @override
@@ -1443,10 +1413,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get useKeyFile => 'Usar o arquivo chave';
-
-  @override
-  String get saveMasterPasswordBiometric =>
-      'Salvar senha com armazenamento de chave biométrica?';
 
   @override
   String get close => 'Fechar';
@@ -2051,9 +2017,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Mostra camadas de informações para cada campo de entrada';
 
   @override
-  String get createPasswordDatabase => 'Criar banco de dados de senha';
-
-  @override
   String get nameNewPasswordDatabase => 'Nome do seu novo banco de dados';
 
   @override
@@ -2071,9 +2034,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Please enter a secure, rememberable password.';
 
   @override
-  String get createDatabaseAction => 'Create Vault';
-
-  @override
   String get databaseExistsError => 'File Exists';
 
   @override
@@ -2082,7 +2042,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get databaseCreateDefaultName => 'PersonalPasswords';
+  String get databaseCreateDefaultName => 'Personal';
 
   @override
   String get preferenceDynamicLoadIcons => 'Dynamically load Icons';
@@ -2090,11 +2050,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName) {
     return 'Will make http requests with the value in $urlFieldName field to load website icons.';
-  }
-
-  @override
-  String passwordScore(Object score) {
-    return 'Strength: $score of 4';
   }
 
   @override
@@ -2234,18 +2189,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get onboardingBackToOnboardingSubtitle =>
       'Relive the first run experience 😅️';
-
-  @override
-  String get onboardingHeadline => 'Let\'s make your Passwords Secure!';
-
-  @override
-  String get onboardingQuestion => 'Have you used a password manager before?';
-
-  @override
-  String get onboardingYesOpenPasswords => 'Yes, open my passwords';
-
-  @override
-  String get onboardingNoCreate => 'I\'m all new! Get me started.';
 
   @override
   String get backupButton => 'SAVE TO CLOUD';
@@ -3023,6 +2966,192 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get duplicateEntriesRepairNotSavedMessage =>
       'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.';
+
+  @override
+  String get setupHeadline => 'Your passwords, in one file you own.';
+
+  @override
+  String get setupLead =>
+      'AuthPass keeps your logins in an encrypted vault. No account needed.';
+
+  @override
+  String get setupCreate => 'Create a vault';
+
+  @override
+  String get setupCreateHint =>
+      'You are new to password managers, or starting over.';
+
+  @override
+  String get setupOpen => 'Open an existing vault';
+
+  @override
+  String get setupOpenHint =>
+      'It is on this device or in the cloud. KeePass files (.kdbx) work too.';
+
+  @override
+  String get recentVaultsTitle => 'Your vaults';
+
+  @override
+  String recentVaultDetails(String name) {
+    return 'About $name';
+  }
+
+  @override
+  String get openVaultTitle => 'Where is your vault?';
+
+  @override
+  String get openVaultDeviceHint => 'Pick a .kdbx file';
+
+  @override
+  String get openVaultWebDav => 'WebDAV or Nextcloud';
+
+  @override
+  String get openVaultWebDavHint => 'Your own server';
+
+  @override
+  String get openVaultCloudHint => 'Hosted by the AuthPass project';
+
+  @override
+  String get openVaultUrlHint =>
+      'Opens a vault from a link. Changes cannot be saved there.';
+
+  @override
+  String vaultLocationFolder(String storage, String folder) {
+    return '$storage, $folder folder';
+  }
+
+  @override
+  String get vaultLocationDownloads => 'This device, Downloads folder';
+
+  @override
+  String get vaultLocationApp => 'This device, in AuthPass';
+
+  @override
+  String get vaultLocationFilesApp => 'In the Files app';
+
+  @override
+  String get vaultLocationBrowser => 'This browser';
+
+  @override
+  String get vaultLocationOther => 'From another app';
+
+  @override
+  String vaultLocationUrl(String host) {
+    return 'Web address, $host';
+  }
+
+  @override
+  String vaultOpenedToday(String location) {
+    return '$location, last opened today';
+  }
+
+  @override
+  String vaultOpenedYesterday(String location) {
+    return '$location, last opened yesterday';
+  }
+
+  @override
+  String vaultOpenedOn(String location, String date) {
+    return '$location, last opened $date';
+  }
+
+  @override
+  String get createVaultName => 'Name';
+
+  @override
+  String get createVaultRepeat => 'Repeat it';
+
+  @override
+  String get createVaultRepeatSemantics => 'Repeat the master password';
+
+  @override
+  String get createVaultMismatch => 'The two passwords are not the same.';
+
+  @override
+  String get createVaultWarning =>
+      'Nobody can reset this password, not even us. Write it down and keep it somewhere safe.';
+
+  @override
+  String get createVaultAction => 'Create vault';
+
+  @override
+  String get masterPasswordLabel => 'Master password';
+
+  @override
+  String get passwordStrengthHint => 'At least 12 characters';
+
+  @override
+  String get passwordStrengthWeak => 'Weak';
+
+  @override
+  String get passwordStrengthFair => 'Fair';
+
+  @override
+  String get passwordStrengthGood => 'Good';
+
+  @override
+  String get passwordStrengthStrong => 'Strong';
+
+  @override
+  String get weakPasswordTitle => 'Use a weak password?';
+
+  @override
+  String get weakPasswordBody =>
+      'Somebody who gets hold of your vault could guess it. Several random words are stronger, and easy to remember.';
+
+  @override
+  String get weakPasswordChange => 'Choose another';
+
+  @override
+  String get weakPasswordUse => 'Use it anyway';
+
+  @override
+  String get unlockVaultAction => 'Unlock';
+
+  @override
+  String get unlockWrongPassword =>
+      'That is not the right password. Nothing was cleared, check it and try again.';
+
+  @override
+  String get unlockWrongPasswordOrKeyFile =>
+      'The password or the key file is not right. Nothing was cleared, check both and try again.';
+
+  @override
+  String get unlockOtherVault => 'Choose another vault';
+
+  @override
+  String get keyFileLabel => 'Key file';
+
+  @override
+  String get keyFileNone => 'None, tap to add';
+
+  @override
+  String get keyFileRemove => 'Remove the key file';
+
+  @override
+  String get quickUnlockTitle => 'Type it less often';
+
+  @override
+  String get quickUnlockBiometric => 'Unlock with fingerprint or face';
+
+  @override
+  String get quickUnlockTouchId => 'Unlock with Touch ID';
+
+  @override
+  String get quickUnlockComputer => 'Unlock without the master password';
+
+  @override
+  String get quickUnlockHint => 'Your master password still works.';
+
+  @override
+  String get quickUnlockComputerHint =>
+      'This computer keeps it safe. Your master password still works.';
+
+  @override
+  String get quickUnlockNotNow => 'Not now';
+
+  @override
+  String get lockedTitle => 'AuthPass is locked';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -3096,23 +3225,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get selectItem => 'Selecione';
 
   @override
-  String get selectKeepassFile => 'AuthPass - Selecionar Arquivo do KeePass';
-
-  @override
-  String get selectKeepassFileLabel =>
-      'Selecione um arquivo do KeePass (.kdbx).';
-
-  @override
   String get createNewFile => 'Criar Novo Arquivo';
 
   @override
-  String get openLocalFile => 'Abrir\nArquivo Local';
-
-  @override
   String get openFile => 'Abrir Arquivo';
-
-  @override
-  String get loadFromDropdownMenu => 'Carregar a partir de…';
 
   @override
   String get quickUnlockingFiles => 'Desbloqueio rápido de arquivos…';
@@ -3123,19 +3239,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String loadFrom(String cloudStorageName) {
-    return 'Carregar de $cloudStorageName';
-  }
-
-  @override
-  String get loadFromRemoteUrl => 'Abrir kdbx da URL';
-
-  @override
   String get createNewKeepass =>
       'Novo no KeePass?\nCriar Novo Banco de Dados de Senhas';
-
-  @override
-  String get labelLastOpenFiles => 'Últimos arquivos abertos:';
 
   @override
   String get noFilesHaveBeenOpenYet => 'Nenhum arquivo foi aberto ainda.';
@@ -3450,12 +3555,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get filePickerSubtitle => 'Abrir arquivo a partir do dispositivo.';
 
   @override
-  String get credentialsAppBarTitle => 'Credenciais';
-
-  @override
-  String get credentialLabel => 'Digite a senha para:';
-
-  @override
   String get masterPasswordInputLabel => 'Senha';
 
   @override
@@ -3466,10 +3565,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get useKeyFile => 'Usar Arquivo Chave';
-
-  @override
-  String get saveMasterPasswordBiometric =>
-      'Salvar Senha com armazenamento de chave biométrica?';
 
   @override
   String get close => 'Fechar';
@@ -3749,9 +3844,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Mostra camadas de informações para cada campo de entrada';
 
   @override
-  String get createPasswordDatabase => 'Criar Banco de Dados de Senhas';
-
-  @override
   String get nameNewPasswordDatabase => 'Nome do seu novo Banco de Dados';
 
   @override
@@ -3770,9 +3862,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Por favor, digite uma senha segura e fácil de ser lembrada.';
 
   @override
-  String get createDatabaseAction => 'Criar Banco de Dados';
-
-  @override
   String get databaseExistsError => 'O Arquivo Existe';
 
   @override
@@ -3789,11 +3878,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName) {
     return 'Irá fazer solicitações http com o valor no campo $urlFieldName para carregar ícones de site.';
-  }
-
-  @override
-  String passwordScore(Object score) {
-    return 'Força: $score de 4';
   }
 
   @override
@@ -3873,19 +3957,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get onboardingBackToOnboardingSubtitle =>
       'Reviva a primeira experiência de execução 😅';
-
-  @override
-  String get onboardingHeadline => 'Vamos tornar suas Senhas Seguras!';
-
-  @override
-  String get onboardingQuestion =>
-      'Você já usou um gerenciador de senhas antes?';
-
-  @override
-  String get onboardingYesOpenPasswords => 'Sim, abrir minhas senhas';
-
-  @override
-  String get onboardingNoCreate => 'Sou novo! Vou começar.';
 
   @override
   String get backupButton => 'SALVAR NA NUVEM';
