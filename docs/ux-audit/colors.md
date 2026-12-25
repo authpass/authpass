@@ -51,6 +51,7 @@ Used by the logo, and by the entry view if the key design is built. Top is the u
 - Many screens read the old `theme.primaryColor`, for example `password_list.dart`, `password_list_drawer.dart`, `about.dart`, `onboarding.dart`, `link_button.dart` and `icon_selector.dart`. A new `ColorScheme` does not reach them all correctly by itself. Move them to `colorScheme.primary` and check each in dark mode, where the text on it is dark.
 - The browser windows build their own scheme with `seedColor` in `lib/browser/look.dart` and `lib/browser/chooser.dart`, and `lib/browser/desktop.dart` uses the constant directly. They should use the same fixed scheme.
 - Success, warning, search match and the three bands need a `ThemeExtension`.
-- Move to `material_ui` first, see [guidelines.md](guidelines.md) section 2.
+- Move to `material_ui` first, in a pull request of its own without visual changes, see [guidelines.md](guidelines.md) section 2. Until then `flutter_speed_dial` and `badges` ignore the theme, because they already use the new library, and `lib/browser/look.dart` cannot share a `ThemeData` with `lib/theme.dart`.
+- After the move, packages that still use the old library get only the color scheme, text theme, visual density and platform, through `MaterialUiCompatibilityBridge`. Component themes and the `ThemeExtension` do not reach them. The bridge is itself deprecated, so replace or update these packages when a redesign step touches their screens: `percent_indicator` (entry), `filesystem_picker` (setup), `flutter_colorpicker` (settings). `flutter_linkify` (cloud mail) belongs to no step yet.
 - High contrast mode is not defined yet.
 - The new app icon waits for a test of the logo. The roles above do not depend on it.
