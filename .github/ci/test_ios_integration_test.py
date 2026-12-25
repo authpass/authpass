@@ -9,11 +9,11 @@ import unittest
 from ios_integration_test import run
 
 
-# Stands in for `flutter test`. Each run takes the next step of the plan.
+# Stands in for Flutter. Each run takes the next step of the plan.
 FAKE = '''
 import os, subprocess, sys, time
-folder, *plan = sys.argv[1:-1]
-report = sys.argv[-1].split("json:")[1]
+kind, folder, *plan = sys.argv[1:]
+report = plan.pop().split("json:")[1] if kind == "test" else os.devnull
 runs = os.path.join(folder, "runs")
 with open(runs, "a") as f:
     f.write("x")
@@ -28,6 +28,8 @@ if step == "hangs":
     with open(os.path.join(folder, "child"), "w") as f:
         f.write(str(child.pid))
     time.sleep(60)
+if kind == "drive":
+    print("VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1/", flush=True)
 with open(report, "a") as f:
     f.write('{"group":{"id":2},"type":"group"}\\n')
 if step == "slow":
@@ -38,13 +40,13 @@ sys.exit(1 if step == "tests fail" else 0)
 
 
 class IosIntegrationTest(unittest.TestCase):
-    def start(self, *plan):
+    def start(self, *plan, kind="test"):
         with tempfile.TemporaryDirectory() as folder:
             resets = []
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
-                code = run([sys.executable, "-c", FAKE, folder, *plan],
-                           lambda: resets.append(1), start_seconds=1)
+                code = run([sys.executable, "-c", FAKE, kind, folder, *plan],
+                           kind, lambda: resets.append(1), start_seconds=1)
             runs = os.path.getsize(os.path.join(folder, "runs"))
             child = os.path.join(folder, "child")
             if os.path.exists(child):
@@ -83,6 +85,11 @@ class IosIntegrationTest(unittest.TestCase):
         code, runs, output = self.start("hangs", "hangs")
         self.assertEqual((1, 2), (code, runs))
         self.assertIn("::error::", output)
+
+    def test_drive(self):
+        code, runs, output = self.start("hangs", "slow", kind="drive")
+        self.assertEqual((0, 2), (code, runs))
+        self.assertIn("The iOS tests started", output)
 
 
 if __name__ == "__main__":
