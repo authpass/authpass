@@ -15,6 +15,7 @@ release notes. Untagged entries go everywhere.
 * See what is different between two databases, for example a backup, without changing either.
 * [android] Back asks before discarding an edit, and closes the group menu instead of the app.
 * [android, macos] If saving was interrupted and the file is damaged, AuthPass offers to restore the last save.
+* [android, ios, macos, linux, windows] The log file no longer contains names and locations of your databases, or website addresses. Log files from older versions are deleted.
 
 ## 1.10.0
 

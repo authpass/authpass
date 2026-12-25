@@ -116,7 +116,7 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     if (response.statusCode >= 300 || response.statusCode < 200) {
       _logger.severe(
         'Error during call to onedrive endpoint. '
-        '${response.statusCode} ${response.reasonPhrase} (${response.body})',
+        '${response.statusCode} ${response.reasonPhrase}',
       );
       throw Exception(
         'Error during request. (${response.statusCode} ${response.reasonPhrase})',
