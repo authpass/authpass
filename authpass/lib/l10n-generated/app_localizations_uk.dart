@@ -1381,6 +1381,9 @@ class AppLocalizationsUk extends AppLocalizations {
       'Ім\'я користувача було скопійовано до буфера обміну.';
 
   @override
+  String get doneCopiedCode => 'Copied code to clipboard.';
+
+  @override
   String get doneCopiedField => 'Скопійовано.';
 
   @override
@@ -2093,6 +2096,66 @@ class AppLocalizationsUk extends AppLocalizations {
   String passwordScore(Object score) {
     return 'Міцність: $score з 4';
   }
+
+  @override
+  String get entryEditTitle => 'Edit entry';
+
+  @override
+  String get entryNewTitle => 'New entry';
+
+  @override
+  String get entryCopied => 'Copied';
+
+  @override
+  String entryCopyValue(String fieldName) {
+    return 'Copy $fieldName';
+  }
+
+  @override
+  String get entryCopyAction => 'Copy';
+
+  @override
+  String entryShowValue(String fieldName) {
+    return 'Show $fieldName';
+  }
+
+  @override
+  String entryHideValue(String fieldName) {
+    return 'Hide $fieldName';
+  }
+
+  @override
+  String get entryValueHidden => 'hidden';
+
+  @override
+  String get entryValueNone => 'None';
+
+  @override
+  String get entryValueUnreadable =>
+      'This value is damaged and can’t be shown.';
+
+  @override
+  String get entryCode => 'Code';
+
+  @override
+  String entryCodeSeconds(int seconds) {
+    return 'Code, $seconds s';
+  }
+
+  @override
+  String get entryOpenWebsite => 'Open website';
+
+  @override
+  String get entryAttachments => 'Attachments';
+
+  @override
+  String get entryVault => 'Vault';
+
+  @override
+  String get entryChanged => 'Changed';
+
+  @override
+  String get entryMoveToGroup => 'Move to group';
 
   @override
   String get entryInfoFile => 'Файл:';

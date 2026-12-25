@@ -36,6 +36,12 @@ final defaultAuthPassShortcuts = [
     isAvailable: (_, {required isWeb}) => !isWeb,
   ),
   AuthPassShortcut.def(
+    key: LogicalKeyboardKey.keyE,
+    intent: EditEntryIntent(),
+    label: (loc) => loc.entryEditTitle,
+    includeRepeats: false,
+  ),
+  AuthPassShortcut.def(
     key: LogicalKeyboardKey.keyB,
     intent: CopyUsernameIntent(),
     label: (loc) => loc.shortcutCopyUsername,
@@ -164,6 +170,19 @@ class AuthPassShortcut {
   final LabelProvider label;
   final bool Function(TargetPlatform platform, {required bool isWeb})
   isAvailable;
+
+  /// The keys for an intent, or null where people have no keyboard.
+  static String? keysFor<T extends Intent>(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    return switch (platform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => null,
+      _ => shortcutsFor(
+        platform,
+      ).where((it) => it.intent is T).firstOrNull?.keysLabel(context),
+    };
+  }
 
   /// The keys as people know them, like ⌘F or Ctrl+F.
   ///

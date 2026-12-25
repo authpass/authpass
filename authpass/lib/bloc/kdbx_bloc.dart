@@ -2814,6 +2814,9 @@ class KdbxBloc {
   /// [discardUntouchedNewEntry].
   final _newEntries = HashMap<KdbxEntry, _NewEntry>.identity();
 
+  /// Whether [entry] was just created and is open for the first time.
+  bool isNewEntry(KdbxEntry entry) => _newEntries.containsKey(entry);
+
   /// Removes [entry] again, if it was created by [createEntry] and nothing was
   /// entered since: it is still blank, was never saved and was not moved.
   /// Meant to be called once the user is done with the entry, so that pressing

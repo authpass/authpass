@@ -41,6 +41,43 @@ class EntryPasskey {
   final String username;
 }
 
+/// Explains what [passkey] is and what it is for.
+Future<void> showPasskeyInfo(
+  BuildContext context,
+  EntryPasskey passkey,
+) => showDialog<void>(
+  context: context,
+  routeSettings: const RouteSettings(name: '/dialog/passkeyInfo'),
+  builder: (context) {
+    final loc = AppLocalizations.of(context);
+    final site = passkey.site;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(loc.entryPasskeyInfoTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          Text(loc.entryPasskeyInfoBody),
+          Text(
+            site == null
+                ? loc.entryPasskeyUnreadable
+                : loc.entryPasskeyInfoSite(site),
+          ),
+          Text(loc.entryPasskeyInfoAccounts),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).okButtonLabel),
+        ),
+      ],
+    );
+  },
+);
+
 /// Read-only row for the passkey of an entry.
 class EntryPasskeyRow extends StatelessWidget {
   const EntryPasskeyRow({
@@ -68,39 +105,6 @@ class EntryPasskeyRow extends StatelessWidget {
       onRemove();
     }
   }
-
-  Future<void> _showInfo(BuildContext context) => showDialog<void>(
-    context: context,
-    routeSettings: const RouteSettings(name: '/dialog/passkeyInfo'),
-    builder: (context) {
-      final loc = AppLocalizations.of(context);
-      final site = passkey.site;
-      return AlertDialog(
-        scrollable: true,
-        title: Text(loc.entryPasskeyInfoTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            Text(loc.entryPasskeyInfoBody),
-            Text(
-              site == null
-                  ? loc.entryPasskeyUnreadable
-                  : loc.entryPasskeyInfoSite(site),
-            ),
-            Text(loc.entryPasskeyInfoAccounts),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(MaterialLocalizations.of(context).okButtonLabel),
-          ),
-        ],
-      );
-    },
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +143,9 @@ class EntryPasskeyRow extends StatelessWidget {
                   Positioned.fill(
                     child: Material(
                       type: MaterialType.transparency,
-                      child: InkWell(onTap: () => _showInfo(context)),
+                      child: InkWell(
+                        onTap: () => showPasskeyInfo(context, passkey),
+                      ),
                     ),
                   ),
                 ],

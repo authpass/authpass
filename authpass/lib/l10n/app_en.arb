@@ -1453,6 +1453,10 @@
   "@doneCopiedUsername": {
     "description": "snackbar confirmation that username was copied."
   },
+  "doneCopiedCode": "Copied code to clipboard.",
+  "@doneCopiedCode": {
+    "description": "snackbar confirmation that a one-time code (2FA) was copied."
+  },
   "doneCopiedField": "Copied.",
   "@doneCopiedField": {
     "description": ""
@@ -2395,6 +2399,98 @@
         "example": "3"
       }
     }
+  },
+  "entryEditTitle": "Edit entry",
+  "@entryEditTitle": {
+    "description": "Title of the form which changes an entry. Also the name of its shortcut."
+  },
+  "entryNewTitle": "New entry",
+  "@entryNewTitle": {
+    "description": "Title of the form for an entry which was just added."
+  },
+  "entryCopied": "Copied",
+  "@entryCopied": {
+    "description": "Replaces the name of a value for a moment after it was copied, for example instead of Password. Keep it short."
+  },
+  "entryCopyValue": "Copy {fieldName}",
+  "@entryCopyValue": {
+    "description": "Tooltip and name of a button which copies a value of an entry.",
+    "placeholders": {
+      "fieldName": {
+        "type": "String",
+        "example": "Password"
+      }
+    }
+  },
+  "entryCopyAction": "Copy",
+  "@entryCopyAction": {
+    "description": "Text on the button which copies the password. Keep it short."
+  },
+  "entryShowValue": "Show {fieldName}",
+  "@entryShowValue": {
+    "description": "Tooltip of the button which shows a hidden value of an entry.",
+    "placeholders": {
+      "fieldName": {
+        "type": "String",
+        "example": "Password"
+      }
+    }
+  },
+  "entryHideValue": "Hide {fieldName}",
+  "@entryHideValue": {
+    "description": "Tooltip of the button which hides a shown value of an entry again.",
+    "placeholders": {
+      "fieldName": {
+        "type": "String",
+        "example": "Password"
+      }
+    }
+  },
+  "entryValueHidden": "hidden",
+  "@entryValueHidden": {
+    "description": "What a screen reader says for the dots in place of a password."
+  },
+  "entryValueNone": "None",
+  "@entryValueNone": {
+    "description": "In place of the user name or the password of an entry which has none."
+  },
+  "entryValueUnreadable": "This value is damaged and can’t be shown.",
+  "@entryValueUnreadable": {
+    "description": "In place of a value of an entry which can’t be decoded."
+  },
+  "entryCode": "Code",
+  "@entryCode": {
+    "description": "Name of the one-time code (2FA) of an entry."
+  },
+  "entryCodeSeconds": "Code, {seconds} s",
+  "@entryCodeSeconds": {
+    "description": "Name of the one-time code (2FA) of an entry, and for how many seconds it is still valid.",
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "entryOpenWebsite": "Open website",
+  "@entryOpenWebsite": {
+    "description": "Tooltip of the button which opens the website of an entry in the browser."
+  },
+  "entryAttachments": "Attachments",
+  "@entryAttachments": {
+    "description": "Heading above the files which are attached to an entry."
+  },
+  "entryVault": "Vault",
+  "@entryVault": {
+    "description": "Label before the name of the vault which an entry is in."
+  },
+  "entryChanged": "Changed",
+  "@entryChanged": {
+    "description": "Label before the date and time of the last change of an entry."
+  },
+  "entryMoveToGroup": "Move to group",
+  "@entryMoveToGroup": {
+    "description": "Menu item which lets the user pick another group for an entry."
   },
   "entryInfoFile": "Vault:",
   "@entryInfoFile": {

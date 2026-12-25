@@ -18,6 +18,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
+import 'package:authpass/ui/screens/entry_code.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
@@ -43,6 +44,7 @@ import 'package:badges/badges.dart' as badges;
 import 'package:built_collection/built_collection.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 // import 'package:collection/collection.dart' show IterableExtension;
+import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:diac_client/diac_client.dart';
 import 'package:flinq/flinq.dart';
 import 'package:flutter/rendering.dart';
@@ -1446,6 +1448,12 @@ class _PasswordListContentState extends State<PasswordListContent>
                   maybePrimary: true,
                   builder: (context, scrollController) => ListView.builder(
                     controller: _scrollController = scrollController,
+                    padding: EdgeInsets.only(
+                      // Otherwise the add button covers those of the last row.
+                      bottom:
+                          MediaQuery.paddingOf(context).bottom +
+                          (picking ? 0 : 88),
+                    ),
                     itemCount: entries!.length + (showAll ? 2 : 1),
                     itemBuilder: (context, index) {
                       // handle [listPrefix]
@@ -1488,6 +1496,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                         selectedEntry: widget.selectedEntry,
                         onEntrySelected: _selectEntry,
                         canCopy: !picking,
+                        showCopyButtons: !picking && !widget.isAutofillSelector,
                       );
                     },
                   ),
@@ -1738,6 +1747,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     required String? filterQuery,
     required this.onEntrySelected,
     this.canCopy = true,
+    this.showCopyButtons = true,
   }) : _filterQuery = filterQuery;
 
   final EntryViewModel entry;
@@ -1748,6 +1758,8 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
 
   /// Whether swiping copies the password or username.
   final bool canCopy;
+
+  final bool showCopyButtons;
 
   @override
   Widget build(BuildContext context) {
@@ -1785,6 +1797,12 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
             //                      Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
             onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
           },
+          trailing: showCopyButtons
+              ? (hovered) => _copyButtons(
+                  context,
+                  showUsername: hovered || entry.entry == selectedEntry,
+                )
+              : null,
         ),
       ),
     );
@@ -1848,6 +1866,63 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
         child: row,
       ),
     );
+  }
+
+  List<Widget> _copyButtons(
+    BuildContext context, {
+    required bool showUsername,
+  }) {
+    final loc = AppLocalizations.of(context);
+    final commonFields = Provider.of<CommonFields>(context);
+    final getString = entry.entry.getString;
+    return [
+      if (showUsername &&
+          !getString(commonFields.userName.key).isNullOrEmpty()) ...[
+        IconButton(
+          icon: const Icon(AppIcons.user),
+          tooltip: loc.swipeCopyUsername,
+          onPressed: () => _copyUsername(
+            context,
+            commonFields,
+            loc,
+            analyticsAction: 'button',
+          ),
+        ),
+      ],
+      if (KdbxTotp.preferredField(getString) case final key?) ...[
+        IconButton(
+          icon: const Icon(AppIcons.timer),
+          tooltip: loc.entryCopyValue(loc.entryCode),
+          onPressed: () => _copyCode(context, key),
+        ),
+      ],
+      if (!getString(commonFields.password.key).isNullOrEmpty()) ...[
+        IconButton(
+          icon: const Icon(AppIcons.copy),
+          tooltip: loc.swipeCopyPassword,
+          onPressed: () => _copyPassword(
+            context,
+            commonFields,
+            loc,
+            analyticsAction: 'button',
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Future<void> _copyCode(BuildContext context, KdbxKey key) async {
+    final loc = AppLocalizations.of(context);
+    final code = EntryCode.read(entry.entry.getString, key);
+    final totp = code.totp;
+    if (totp == null) {
+      context.showSnackBar(code.errorText(loc));
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: totp.code));
+    if (context.mounted) {
+      context.showSnackBar(loc.doneCopiedCode);
+    }
   }
 
   Future<void> _copyUsername(
@@ -1996,19 +2071,33 @@ class UnsupportedWrite extends StatelessWidget {
   }
 }
 
-class PasswordEntryTile extends StatelessWidget {
+class PasswordEntryTile extends StatefulWidget {
   const PasswordEntryTile({
     super.key,
     required this.vm,
     required this.isSelected,
     required this.filterQuery,
     this.onTap,
+    this.trailing,
   });
 
   final EntryViewModel vm;
   final bool isSelected;
   final String? filterQuery;
   final VoidCallback? onTap;
+
+  /// The buttons of the row, which can depend on whether the mouse is over it.
+  final List<Widget> Function(bool hovered)? trailing;
+
+  @override
+  State<PasswordEntryTile> createState() => _PasswordEntryTileState();
+}
+
+class _PasswordEntryTileState extends State<PasswordEntryTile> {
+  bool _hovered = false;
+
+  EntryViewModel get vm => widget.vm;
+  bool get isSelected => widget.isSelected;
 
   Widget _defaultIcon(Color? fgColor, ThemeData theme, double size) =>
       EntryIcon.defaultIcon(vm, fgColor, theme, size);
@@ -2039,7 +2128,8 @@ class PasswordEntryTile extends StatelessWidget {
     );
 
     return InkWell(
-      onTap: onTap,
+      onTap: widget.onTap,
+      onHover: (hovered) => setState(() => _hovered = hovered),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
@@ -2119,6 +2209,7 @@ class PasswordEntryTile extends StatelessWidget {
               ),
             ),
           ),
+          ...?widget.trailing?.call(_hovered),
         ],
       ),
     );
@@ -2128,7 +2219,7 @@ class PasswordEntryTile extends StatelessWidget {
     if (text == null) {
       return null;
     }
-    final filterQuery = this.filterQuery;
+    final filterQuery = widget.filterQuery;
     if (filterQuery == null || filterQuery.isEmpty) {
       return TextSpan(text: text);
     }
