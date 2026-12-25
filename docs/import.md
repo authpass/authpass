@@ -1,0 +1,50 @@
+# Importing passwords from CSV files
+
+A CSV export of another password manager or a browser can be imported into a
+new vault. The code is in `authpass/lib/import/`:
+
+- `csv_table.dart` reads the file. It never trims or converts a value, and
+  refuses a damaged file with the number of the line instead of guessing.
+- `password_export.dart` recognizes the app by its columns and turns the rows
+  into entries.
+- `import_into_vault.dart` puts the entries into a `KdbxFile`, before it is
+  saved for the first time.
+
+Never log a value of the file, and never put one into an error message. The
+review page shows titles, usernames and folders only. Use made-up data in
+tests.
+
+## Known formats
+
+The columns come from the source code of the app where it is public, otherwise
+from the importers of other apps or from documentation. LastPass, 1Password and
+Apple Passwords were not checked with a real export yet (December 2026).
+
+| App | Columns |
+| --- | --- |
+| [Bitwarden](https://github.com/bitwarden/clients/blob/main/libs/tools/export-vault-core/src/services/base-vault-export.service.ts) | folder, favorite, type, name, notes, fields, reprompt, archivedDate, login_uri, login_username, login_password, login_totp |
+| LastPass | url, username, password, totp, extra, name, grouping, fav |
+| [1Password](https://support.1password.com/export/) | Title, Url, Username, Password, OTPAuth, Favorite, Archived, Tags, Notes |
+| [Chrome](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/password_manager/core/browser/export/password_csv_writer.cc) | name, url, username, password, note |
+| [Firefox](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/passwordmgr/LoginExport.sys.mjs) | url, username, password, httpRealm, formActionOrigin, guid, timeCreated, timeLastUsed, timePasswordChanged |
+| Apple Passwords | Title, URL, Username, Password, Notes, OTPAuth |
+| [Proton Pass](https://github.com/ProtonMail/WebClients/blob/main/packages/pass/lib/export/csv.ts) | type, name, url, autofillUrls, email, username, password, note, totp, createTime, modifyTime, vault |
+| [KeePassXC](https://github.com/keepassxreboot/keepassxc/blob/develop/src/format/CsvExporter.cpp) | Group, Title, Username, Password, URL, Notes, TOTP, Icon, Last Modified, Created |
+
+## Details
+
+- Bitwarden organization exports have `collections` instead of `folder` and
+  `favorite`. Several addresses are joined with commas. Custom fields are
+  `name: value` lines.
+- LastPass marks a secure note with the address `http://sn`, and nests folders
+  with a backslash. Some of its files end lines with CR CR LF.
+- Chrome writes one row for each address of a login. Logins of Android apps
+  have an `android://` address, which becomes `androidapp://`.
+- Firefox has no titles. The rows of `chrome://FirefoxAccounts` are keys of the
+  browser and are skipped.
+- Proton Pass has its addresses as JSON in `autofillUrls`.
+- A one-time code which AuthPass can't generate, for example of Steam, stays a
+  protected field.
+
+Any other file needs a first line with English column names, one of them for
+the password. Unknown columns become protected fields.
