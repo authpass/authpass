@@ -102,7 +102,7 @@ class CloudStorageAuthentication extends StatelessWidget {
             >) {
           final promptData = prompt.data;
           final uri = promptData.openUri;
-          _logger.fine('Launching authentication url $uri');
+          _logger.fine('Launching authentication url');
 
           if (!forceNoOpenUrl) {
             if (!await DialogUtils.openUrl(uri)) {

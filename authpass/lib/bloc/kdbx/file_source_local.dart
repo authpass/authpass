@@ -112,17 +112,22 @@ class FileSourceLocal extends FileSource {
   @override
   String get typeDebug => '$runtimeType:$typeDebugFilePicker';
 
+  /// Never throws, because the log uses it.
   @NonNls
   String get typeDebugFilePicker {
-    final uri = filePickerInfo?.uri;
-    if (uri == null) {
-      return macOsSecureBookmark != null ? 'macos' : 'internal';
+    try {
+      final uri = filePickerInfo?.uri;
+      if (uri == null) {
+        return macOsSecureBookmark != null ? 'macos' : 'internal';
+      }
+      if (AuthPassPlatform.isIOS && uri.contains('CloudDocs')) {
+        return 'icloud';
+      }
+      final parsed = Uri.parse(uri);
+      return '${parsed.scheme}:${parsed.host}';
+    } catch (_) {
+      return 'unreadable';
     }
-    if (AuthPassPlatform.isIOS && uri.contains('CloudDocs')) {
-      return 'icloud';
-    }
-    final parsed = Uri.parse(uri);
-    return '${parsed.scheme}:${parsed.host}';
   }
 
   @override
@@ -140,9 +145,7 @@ class FileSourceLocal extends FileSource {
         reader: (fileInfo, file) async {
           _logger.finest('Got uri: ${fileInfo.uri}');
           if (fileInfo.identifier != identifier) {
-            _logger.severe(
-              'Identifier changed. panic. $fileInfo vs $identifier',
-            );
+            _logger.severe('Identifier changed. panic. $this');
           }
           return await cb(fileSystem.file(file.path));
         },
@@ -155,7 +158,7 @@ class FileSourceLocal extends FileSource {
       if (resolved != file) {
         _logger.warning(
           'Stored secure bookmark resolves to a different file than'
-          ' we originally opened. $resolved vs. $file',
+          ' we originally opened. $this',
         );
       }
       final access = await SecureBookmarks()
@@ -462,14 +465,6 @@ class FileSourceLocal extends FileSource {
     filePickerIdentifier: filePickerIdentifier,
     createdAt: _createdAt,
   ).._lastWrite = _lastWrite;
-
-  @NonNls
-  @override
-  Map<String, String?> toDebugMap() => {
-    ...super.toDebugMap(),
-    'filePickerIdentifier': filePickerIdentifier,
-    'local': macOsSecureBookmark != null ? 'macOsSecureBookmark' : 'internal',
-  };
 }
 
 class _LastWrite {

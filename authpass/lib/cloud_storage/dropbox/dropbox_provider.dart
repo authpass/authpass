@@ -242,12 +242,11 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
             jsonBody[_apiResponseErrorSummary].toString(),
           );
         }
-        _logger.severe('got a json response?! ${response.body}');
+        _logger.severe('got a json response?!');
         _logger.info('Got content type: $contentType');
       }
     }
     // we store the whole metadata, but just make sure it is a correct json.
-    _logger.info('headers: ${response.headers}');
     final apiResultJson =
         response.headers[_HEADER_DOWNLOAD_METADATA.toLowerCase()];
     if (apiResultJson == null) {

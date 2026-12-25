@@ -18,8 +18,9 @@ function Find-Buttons($image) {
 }
 
 Phase 'Launching AuthPass'
-$log = "$dir\data\Temp\logs\app.log.txt"
-if ($revision) { $log = "$dir\data\Temp\development\logs\app.log.txt" }
+# authpass.log.txt, or app.log.txt in 1.10.0 and older.
+$log = "$dir\data\Temp\logs\*.log.txt"
+if ($revision) { $log = "$dir\data\Temp\development\logs\*.log.txt" }
 $app = Start-Process $exe -WorkingDirectory (Split-Path $exe) -PassThru
 try {
     $deadline = (Get-Date).AddSeconds(60)

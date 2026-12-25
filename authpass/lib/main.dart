@@ -89,12 +89,18 @@ Future<void> startApp(Env env) async {
 
   initIsolate(fromMain: true);
   _setTargetPlatformForDesktop();
+  // The log file would leave out what is in quotes, which Windows adds.
+  final osVersion = AuthPassPlatform.operatingSystemVersion.replaceAll(
+    nonNls('"'),
+    CharConstants.empty,
+  );
   _logger.info(
     'Initialized logger. '
-    '(${AuthPassPlatform.operatingSystem}, ${AuthPassPlatform.operatingSystemVersion}) ${startupStopwatch.elapsedMilliseconds}',
+    '(${AuthPassPlatform.operatingSystem}, $osVersion) ${startupStopwatch.elapsedMilliseconds}',
   );
   if (!AuthPassPlatform.isWeb) {
-    _logger.info('${AuthPassPlatform.debugInfo()}');
+    // The locations can contain the name of the user.
+    _logger.fine('${AuthPassPlatform.debugInfo()}');
     unawaited(
       Future<dynamic>.delayed(const Duration(seconds: 10)).then((
         dynamic value,
@@ -421,7 +427,8 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
       _logger.fine('Register FilePickerWritable listeners.');
       return FilePickerWritable().init()
         ..registerUriHandler((uri) {
-          _logger.fine('we have received uri: $uri');
+          // It can contain the code of a cloud storage sign-in.
+          _logger.fine('we have received a uri');
           return false;
         })
         ..registerFileOpenHandler((fileInfo, file) async {
@@ -432,7 +439,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
               _logger.finest('No navigator yet. waiting. $i');
               await Future<void>.delayed(const Duration(milliseconds: 100));
               if (i++ > 100) {
-                _logger.warning('Giving up $fileInfo');
+                _logger.warning('Giving up on the file to open.');
                 return;
               }
             }

@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/private_log_file.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
@@ -18,20 +19,15 @@ class LoggingUtils {
 
   static final _instance = LoggingUtils._();
 
-  late final AsyncInitializingLogHandler<RotatingFileAppender>?
+  late final AsyncInitializingLogHandler<PrivateLogFileAppender>?
   _rotatingFileLogger = AuthPassPlatform.isWeb
       ? null
-      : AsyncInitializingLogHandler<RotatingFileAppender>(
+      : AsyncInitializingLogHandler<PrivateLogFileAppender>(
           builder: () async {
             await PathUtils.waitForRunAppFinished;
             final logsDir = await PathUtils().getLogDirectory();
-            final appLogFile = logsDir.childFile(nonNls('app.log.txt'));
-            await appLogFile.parent.create(recursive: true);
-            _logger.fine('Logging into $appLogFile');
-            return RotatingFileAppender(
-              rotateAtSizeBytes: 10 * 1024 * 1024,
-              baseFilePath: appLogFile.path,
-            );
+            _logger.fine('Logging into $logsDir');
+            return PrivateLogFileAppender.open(logsDir);
           },
         );
 
@@ -139,12 +135,12 @@ extension on AndroidBuildVersion {
 extension on IosDeviceInfo {
   @NonNls
   Map<String, dynamic> importantInfo() => <String, dynamic>{
-    'name': name,
     'model': model,
     'systemName': systemName,
     'systemVersion': systemVersion,
     'localizedModel': localizedModel,
-    'utsname': data['utsname'],
+    // The rest of utsname can contain the name of the device.
+    'machine': utsname.machine,
   };
 }
 
@@ -175,7 +171,6 @@ extension on MacOsDeviceInfo {
   Map<String, dynamic> importantInfo() => <String, dynamic>{
     'arch': arch,
     'model': model,
-    'hostName': hostName,
     'osRelease': osRelease,
   };
 }
