@@ -20,6 +20,30 @@ import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/main_app_util.dart';
 import '../../util/passkey_fixture.dart';
 
+/// Like Android, which enlarges small text more than large text.
+class _UnevenScaler extends TextScaler {
+  const _UnevenScaler();
+
+  @override
+  double scale(double fontSize) =>
+      fontSize <= 13 ? fontSize * 1.3 : 13 * 1.3 + (fontSize - 13) * 0.6;
+
+  @override
+  double get textScaleFactor => 1.3;
+}
+
+/// Whether the first letter of [text] is drawn further left than the last one.
+bool _startsLeft(WidgetTester tester, String text) {
+  final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+  double left(int index) => paragraph
+      .getBoxesForSelection(
+        TextSelection(baseOffset: index, extentOffset: index + 1),
+      )
+      .single
+      .left;
+  return left(0) < left(text.length - 1);
+}
+
 void main() {
   final loc = AppLocalizationsEn();
   final view = find.byType(EntryView);
@@ -62,6 +86,7 @@ void main() {
     Map<String, StringValue> fields, {
     Size size = phone,
     TargetPlatform platform = TargetPlatform.windows,
+    TextScaler? textScaler,
     void Function(KdbxEntry entry)? prepare,
   }) async {
     tester.view.physicalSize = size;
@@ -86,6 +111,7 @@ void main() {
       tester,
       harness.bloc,
       theme: ThemeData(platform: platform),
+      textScaler: textScaler,
     );
     return harness;
   }
@@ -105,6 +131,7 @@ void main() {
     Map<String, StringValue> fields, {
     Size size = phone,
     TargetPlatform platform = TargetPlatform.windows,
+    TextScaler? textScaler,
     void Function(KdbxEntry entry)? prepare,
   }) async {
     final harness = await show(
@@ -112,6 +139,7 @@ void main() {
       fields,
       size: size,
       platform: platform,
+      textScaler: textScaler,
       prepare: prepare,
     );
     await select(tester, 'Login');
@@ -218,16 +246,32 @@ void main() {
         ),
       );
       await tester.pump();
-      final password = tester.renderObject<RenderParagraph>(
-        find.text('abc123!'),
+      expect(_startsLeft(tester, 'abc123!'), isTrue);
+    });
+
+    testWidgets('shows all values in the order in which they are typed', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('he')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await open(tester, {
+        'UserName': PlainValue('admin!'),
+        'URL': PlainValue('https://example.com/a!'),
+        'Pin hint': PlainValue('blue.'),
+        'Hebrew': PlainValue('עדי!'),
+      });
+      expect(Directionality.of(tester.element(view)), TextDirection.rtl);
+      expect(_startsLeft(tester, 'admin!'), isTrue);
+      expect(_startsLeft(tester, 'example.com/a!'), isTrue);
+      expect(_startsLeft(tester, 'blue.'), isTrue);
+      expect(_startsLeft(tester, 'עדי!'), isFalse);
+      // They stay on the side of their labels.
+      expect(
+        tester.getRect(find.text('admin!')).right,
+        moreOrLessEquals(
+          tester.getRect(find.text('User')).right,
+        ),
       );
-      double left(int index) => password
-          .getBoxesForSelection(
-            TextSelection(baseOffset: index, extentOffset: index + 1),
-          )
-          .single
-          .left;
-      expect(left(0), lessThan(left(6)));
     });
 
     testWidgets('has nothing to copy without a user name and a password', (
@@ -324,6 +368,23 @@ void main() {
       expect(lines, greaterThan(line * 1.5));
     });
 
+    testWidgets('also fits a user name if small text grows more', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        {'UserName': PlainValue('jane@mail.exa')},
+        textScaler: const _UnevenScaler(),
+      );
+      final text = find.text('jane@mail.exa');
+      final size = tester.widget<Text>(text).style!.fontSize!;
+      expect(size, inExclusiveRange(12.9, 17));
+      expect(
+        tester.getSize(text).height,
+        lessThan(const _UnevenScaler().scale(size) * 2),
+      );
+    });
+
     testWidgets('names each band for a screen reader', (tester) async {
       final semantics = tester.ensureSemantics();
       await open(tester, login);
@@ -346,6 +407,7 @@ void main() {
       ('large text', phone, 2.0),
       ('a small screen', const Size(310, 700), 1.0),
       ('both', const Size(310, 700), 2.0),
+      ('the largest text on a small screen', const Size(320, 700), 3.0),
     ]) {
       testWidgets('is a plain block with $name', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -357,6 +419,10 @@ void main() {
             'otp': ProtectedValue.fromString(token),
           }, size: size);
           final show = find.byTooltip(loc.entryShowValue('Password'));
+          // The word makes room for the value.
+          if (scale == 3) {
+            expect(find.text(loc.entryCopyAction), findsNothing);
+          }
           await tester.ensureVisible(show);
           await tester.tap(show);
           await tester.pump();
@@ -579,6 +645,25 @@ void main() {
     await tester.tap(find.text(loc.fieldPresent));
     await tester.pumpAndSettle();
     expect(find.byType(FullScreenHud), findsOneWidget);
+    expect(copied, isEmpty);
+  });
+
+  testWidgets('a long press on a band opens the menu and copies nothing', (
+    tester,
+  ) async {
+    await open(tester, login, platform: TargetPlatform.android);
+    expect(find.text(loc.entryCopyAction), findsOneWidget);
+    for (final (position, name) in [
+      (KeyBandPosition.top, 'User'),
+      (KeyBandPosition.middle, 'Password'),
+    ]) {
+      await tester.longPressAt(tester.getRect(band(position)).center);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.entryCopyValue(name)), findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.entryCopyValue(name)), findsNothing);
+    }
     expect(copied, isEmpty);
   });
 
