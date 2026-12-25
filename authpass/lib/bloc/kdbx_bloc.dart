@@ -1618,7 +1618,7 @@ class KdbxBloc {
   /// Merges what the interrupted save was about to store into the open file,
   /// like a version from another device, and saves it.
   ///
-  /// If this fails, the [copy] is offered again when the file is opened.
+  /// If this fails, the [copy] is still there and has to be offered again.
   Future<void> restoreUnfinishedSave(
     FileSource source,
     RecoveryCopy copy,

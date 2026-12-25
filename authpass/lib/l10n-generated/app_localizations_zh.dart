@@ -1381,7 +1381,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get unfinishedSaveLater => 'Not now';
+  String get unfinishedSaveDiscard => 'Don\'t restore';
 
   @override
   String get dialogContinue => '下一步';

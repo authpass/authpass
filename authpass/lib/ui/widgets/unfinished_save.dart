@@ -79,6 +79,9 @@ class _UnfinishedSaveWatcherState extends State<UnfinishedSaveWatcher> {
     final loc = AppLocalizations.of(context);
     final confirmed = await DialogUtils.showConfirmDialogOrNull(
       context: context,
+      // Without an answer, the copy could never be offered again: it cannot be
+      // read any more once the master password was changed.
+      mustAnswer: true,
       params: ConfirmDialogParams(
         title: loc.interruptedSaveTitle,
         content: loc.unfinishedSaveBody(
@@ -86,16 +89,12 @@ class _UnfinishedSaveWatcherState extends State<UnfinishedSaveWatcher> {
           context.read<FormatUtils>().formatDateFull(copy.savedAt),
         ),
         positiveButtonText: loc.interruptedSaveRestore,
-        negativeButtonText: loc.unfinishedSaveLater,
+        negativeButtonText: loc.unfinishedSaveDiscard,
       ),
     );
-    if (confirmed == null && !_canAsk) {
+    if (confirmed == null) {
       // The dialog was closed together with this route, not by the user.
       _kdbxBloc.returnUnfinishedSave(source, copy);
-      return;
-    }
-    if (confirmed == null) {
-      // Closed without an answer. Opening the file asks again.
       return;
     }
     if (!confirmed) {
@@ -109,6 +108,8 @@ class _UnfinishedSaveWatcherState extends State<UnfinishedSaveWatcher> {
       if (mounted) {
         await DialogUtils.showSaveError(context, e);
       }
+      // Still not answered.
+      _kdbxBloc.returnUnfinishedSave(source, copy);
     }
   }
 

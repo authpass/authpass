@@ -1491,8 +1491,8 @@
       }
     }
   },
-  "unfinishedSaveLater": "Not now",
-  "@unfinishedSaveLater": {
+  "unfinishedSaveDiscard": "Don't restore",
+  "@unfinishedSaveDiscard": {
     "description": "Button which opens the database without the last changes"
   },
   "dialogContinue": "Continue",

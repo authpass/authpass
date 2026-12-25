@@ -9,6 +9,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/widgets/unfinished_save.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -120,7 +121,7 @@ void main() {
     bloc.report(copy);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(loc.unfinishedSaveLater));
+    await tester.tap(find.text(loc.unfinishedSaveDiscard));
     await tester.pumpAndSettle();
     expect(bloc.restored, isEmpty);
     expect(bloc.declined, [copy]);
@@ -128,12 +129,18 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('does not take closing the dialog for an answer', (tester) async {
+  testWidgets('cannot be closed without an answer', (tester) async {
     bloc.report(copy);
     await pumpMain(tester);
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    for (final close in <Future<void> Function()>[
+      () => tester.tapAt(const Offset(5, 5)),
+      () => tester.binding.handlePopRoute(),
+      () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+    ]) {
+      await close();
+      await tester.pumpAndSettle();
+      expect(find.text(loc.interruptedSaveTitle), findsOneWidget);
+    }
     expect(bloc.restored, isEmpty);
     expect(bloc.declined, isEmpty);
   });
@@ -168,7 +175,9 @@ void main() {
     expect(bloc.restored, [copy]);
   });
 
-  testWidgets('tells if it cannot be restored', (tester) async {
+  testWidgets('tells if it cannot be restored, and asks again', (
+    tester,
+  ) async {
     bloc
       ..failRestore = true
       ..report(copy);
@@ -176,5 +185,14 @@ void main() {
     await tester.tap(find.text(loc.interruptedSaveRestore));
     await tester.pumpAndSettle();
     expect(find.text(loc.errorWhileSavingTitle), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.errorWhileSavingTitle), findsNothing);
+    bloc.failRestore = false;
+    await tester.tap(find.text(loc.interruptedSaveRestore));
+    await tester.pumpAndSettle();
+    expect(bloc.restored, [copy]);
+    expect(find.byType(AlertDialog), findsNothing);
   });
 }

@@ -2474,8 +2474,8 @@ abstract class AppLocalizations {
   /// Button which opens the database without the last changes
   ///
   /// In en, this message translates to:
-  /// **'Not now'**
-  String get unfinishedSaveLater;
+  /// **'Don\'t restore'**
+  String get unfinishedSaveDiscard;
 
   /// Dialog action to continue to next step (e.g. credential screen when finished with master password)
   ///
