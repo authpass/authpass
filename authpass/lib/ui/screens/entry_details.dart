@@ -1950,7 +1950,7 @@ class _EntryFieldState extends State<EntryField>
       }
     } catch (e, stackTrace) {
       openError = e.toString();
-      _logger.severe('Unable to open url, $url', e, stackTrace);
+      _logger.severe('Unable to open url.', e, stackTrace);
     }
     if (openError != null) {
       await DialogUtils.showErrorDialog(

@@ -64,7 +64,8 @@ class FileExistsException extends KdbxException {
   @NonNls
   @override
   String toString() {
-    return 'FileExistsException{path: $path}';
+    // The log must not name the file.
+    return 'FileExistsException{}';
   }
 }
 
@@ -88,7 +89,6 @@ class FileAlreadyOpenException extends KdbxException {
       'newFileSource': newFileSource.toString(),
       'openFileSource': openFileSource.toString(),
       'uuid': newFile.body.rootGroup.uuid,
-      'databaseName': newFile.body.meta.databaseName.get(),
     };
     return 'FileAlreadyOpenException{$map}';
   }
@@ -827,7 +827,7 @@ class KdbxBloc {
     final current = _liveFileFor(base);
     if (current == null) {
       // Keep the new setting without reopening a vault that the user closed.
-      _logger.info('$base is not open. Not publishing it.');
+      _logger.info('${base.fileSource} is not open. Not publishing it.');
       return KdbxOpenedFile(
         fileSource: base.fileSource,
         openedFile: updatedFile,
@@ -857,7 +857,7 @@ class KdbxBloc {
       }
       await _publishAutofillIdentities();
     }
-    _logger.info('new values: ${_openedFiles.value}');
+    _logger.info('Updated ${newFile.fileSource}.');
     return newFile;
   }
 
@@ -2499,8 +2499,7 @@ class KdbxBloc {
       }
     } catch (e, stackTrace) {
       _logger.severe(
-        'load:$debugName error while loading subsequent '
-        'data from $fileSource.',
+        'Error while loading subsequent data from $fileSource.',
         e,
         stackTrace,
       );
