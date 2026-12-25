@@ -3,7 +3,6 @@
 
 import 'dart:async';
 import 'dart:io' as io;
-import 'dart:ui' as ui;
 
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
@@ -264,7 +263,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
       appBar: AppBar(
         actions: <Widget>[
           // After moving the entry, for example, or if saving did not work.
-          if (isDirty) ...[
+          if (isDirty || entry.isDirty) ...[
             IconButton(
               icon: const Icon(AppIcons.save),
               tooltip: loc.saveButtonLabel,
@@ -658,9 +657,6 @@ class _EntryDetailsState extends State<EntryDetails> {
                 .findAncestorStateOfType<_EntryFieldState>();
             if (entryFieldState != null) {
               entryFieldState.copyValue();
-              return;
-            }
-            if (widget is EditableText) {
               return;
             }
           }
@@ -2230,55 +2226,27 @@ class ObscuredEntryFieldEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = ThemeUtil.iconColor(Theme.of(context), null);
-    final theme = Theme.of(context);
     final loc = AppLocalizations.of(context);
-
+    final icon = commonField?.icon;
     return Stack(
       alignment: Alignment.centerRight,
       children: [
-        InputDecorator(
-          decoration: InputDecoration(
-            prefixIcon: commonField?.icon == null
-                ? null
-                : Icon(commonField!.icon),
-            labelText: commonField?.displayName ?? fieldKey.key,
-            filled: true,
-            labelStyle: TextStyle(color: color.withValues(alpha: 0.2)),
-          ),
-          child: Text(
-            nonNls('*') * 10,
-            style: TextStyle(color: color.withValues(alpha: 0.2)),
-          ),
-        ),
-        Positioned.fill(
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                sigmaX: 0.5,
-                sigmaY: 0.5,
+        Semantics(
+          button: true,
+          hint: loc.entryFieldProtected,
+          child: InkWell(
+            onTap: onPressed,
+            child: InputDecorator(
+              decoration: InputDecoration(
+                prefixIcon: icon == null ? null : Icon(icon),
+                labelText: commonField?.displayName ?? fieldKey.key,
+                filled: true,
               ),
-              child: LinkButton(
-                onPressed: onPressed,
-                child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.only(
-                    left: 24.0,
-                    right: 24.0,
-                    // bottom: 16,
-                  ),
-                  child: Text(
-                    loc.entryFieldProtected,
-                    style: TextStyle(
-                      color: theme.colorScheme.primary,
-                      shadows: [
-                        Shadow(
-                          color: theme.colorScheme.surfaceContainer,
-                          blurRadius: 5,
-                        ),
-                      ],
-                    ),
-                  ),
+              child: ExcludeSemantics(
+                child: Text(
+                  nonNls('\u2022') * 12,
+                  maxLines: 1,
+                  style: AuthPassTheme.monoStyle,
                 ),
               ),
             ),
@@ -2286,7 +2254,6 @@ class ObscuredEntryFieldEditor extends StatelessWidget {
         ),
         IconButton(
           icon: const Icon(AppIcons.visible),
-          color: color,
           tooltip: loc.entryFieldActionRevealField,
           onPressed: onShowPressed,
         ),

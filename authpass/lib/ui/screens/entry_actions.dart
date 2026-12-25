@@ -10,16 +10,26 @@ import 'package:material_ui/material_ui.dart';
 
 final _logger = Logger('entry_actions');
 
-/// Copies the text which is selected in the focused text field.
+/// Copies the text which is selected in a text field of the entry in [context].
 ///
 /// The shortcut for copying a password is the one which copies text everywhere
-/// else, so a selection comes first. Returns false if there is none.
+/// else, so a selection comes first. Returns false if there is none. The search
+/// field does not count, because the app selects its text by itself.
 bool copySelectedText(BuildContext context) {
-  final focused = FocusManager.instance.primaryFocus?.context?.widget;
-  if (focused is! EditableText || focused.obscureText) {
+  final field = FocusManager.instance.primaryFocus?.context
+      ?.findAncestorStateOfType<EditableTextState>();
+  if (field == null || field.widget.obscureText) {
     return false;
   }
-  final TextEditingValue(:selection, :text) = focused.controller.value;
+  var isInEntry = false;
+  field.context.visitAncestorElements((element) {
+    isInEntry = element == context;
+    return !isInEntry;
+  });
+  if (!isInEntry) {
+    return false;
+  }
+  final TextEditingValue(:selection, :text) = field.textEditingValue;
   if (!selection.isValid || selection.isCollapsed) {
     return false;
   }

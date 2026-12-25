@@ -15,6 +15,7 @@ import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
+import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -124,6 +125,9 @@ class _FakeKdbxBloc extends Fake implements KdbxBloc {
 
   @override
   final List<KdbxFile> openedFilesKdbx = [];
+
+  @override
+  bool isNewEntry(KdbxEntry entry) => false;
 
   @override
   bool discardUntouchedNewEntry(KdbxEntry entry) => false;
@@ -813,6 +817,17 @@ void main() {
       (w) => w is EntryField && w.fieldKey == KdbxKey(name),
     );
 
+    /// Leaves the form without saving.
+    Future<void> close(WidgetTester tester) async {
+      await tester.tap(find.byTooltip(AppLocalizationsEn().cancel));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> edit(WidgetTester tester) async {
+      await tester.tap(find.text(AppLocalizationsEn().editAction));
+      await tester.pumpAndSettle();
+    }
+
     Future<KdbxEntry> pumpEntry(
       WidgetTester tester, {
       Map<KdbxKey, StringValue> extra = const {},
@@ -820,6 +835,7 @@ void main() {
       bool withShortcuts = false,
       bool groupEditor = false,
       bool splitView = false,
+      bool editing = true,
       _FakeKdbxBloc? bloc,
     }) async {
       tester.view.physicalSize = const Size(1000, 3000);
@@ -900,6 +916,9 @@ void main() {
         await tester.tap(find.text('open'));
       }
       await tester.pumpAndSettle();
+      if (editing && !groupEditor) {
+        await edit(tester);
+      }
       return entry;
     }
 
@@ -1678,17 +1697,16 @@ void main() {
     });
 
     Future<void> discardAndReopen(WidgetTester tester) async {
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await close(tester);
       final discard = find.text(
         AppLocalizationsEn().unsavedChangesDiscardActionLabel,
       );
       expect(discard, findsOneWidget);
       await tester.tap(discard);
       await tester.pumpAndSettle();
-      expect(find.byType(EntryDetailsScreen), findsNothing);
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.byType(EntryView), findsOneWidget);
+      await edit(tester);
     }
 
     testWidgets('replacing a token updates the draft and Discard restores it', (
@@ -1775,8 +1793,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(await copyField(tester, passwordField), 'changed');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await close(tester);
       await tester.tap(
         find.text(AppLocalizationsEn().unsavedChangesDiscardActionLabel),
       );
@@ -1871,9 +1888,9 @@ void main() {
       expectShowsNoText(fieldNamed('Custom'), 'hidden');
       expect(find.byType(ObscuredEntryFieldEditor), findsNWidgets(2));
       expect(await copyField(tester, passwordField), 'new password');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(EntryDetailsScreen), findsNothing);
+      await close(tester);
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.byType(EntryView), findsOneWidget);
     });
 
     testWidgets('reload replaces the visible and copied TOTP immediately', (
@@ -2244,9 +2261,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(loc.entryPasskeyInfoTitle), findsNothing);
       // Nothing changed, so leaving does not ask to discard.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(EntryDetailsScreen), findsNothing);
+      await close(tester);
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.byType(EntryView), findsOneWidget);
     });
 
     testWidgets('a declined confirmation keeps the passkey', (tester) async {
@@ -2255,9 +2272,9 @@ void main() {
       expect(passkeyRow, findsOneWidget);
       expect(KdbxPasskey.read(entry), isNotNull);
       // Nothing changed, so leaving does not ask to discard.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(EntryDetailsScreen), findsNothing);
+      await close(tester);
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.byType(EntryView), findsOneWidget);
     });
 
     testWidgets('a removed passkey is kept until Save', (tester) async {
@@ -2431,6 +2448,7 @@ void main() {
       expect(textOf(entry, 'Title'), 'updated elsewhere');
       expect(textOf(entry, 'Password'), isNull);
       expect(textOf(entry, 'Renamed'), 'original');
+      await edit(tester);
       await delete(tester, renamedField);
       await discardAndReopen(tester);
       expect(textOf(entry, 'Renamed'), 'original');
