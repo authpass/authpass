@@ -23,7 +23,7 @@ BUNDLE = "design.codeux.authpass.ios.debug"
 BUILT = "Xcode build done"
 # `flutter drive` prints this once it knows the address.
 CONNECTING = "Connecting to Flutter application at"
-# How long the tests may take to start after the build. In 90 good runs, `drive`
+# How long the tests may take to start after the build. In 92 good runs, `drive`
 # took up to 300 seconds, because it runs right after the simulator was started.
 # `test` had finished its test after 62 seconds.
 START_SECONDS = {"drive": 600, "test": 180}
