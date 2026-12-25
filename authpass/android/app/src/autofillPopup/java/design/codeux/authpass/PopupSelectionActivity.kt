@@ -6,7 +6,6 @@ import android.app.Activity
 import android.app.assist.AssistStructure
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -38,7 +37,7 @@ class PopupSelectionActivity : Activity() {
         if (Build.VERSION.SDK_INT < 31) return finish()
         val width = resources.configuration.screenWidthDp
         window.setLayout(dp(minOf(328, width - 32)), WindowManager.LayoutParams.WRAP_CONTENT)
-        window.setBackgroundDrawable(rounded(android.R.color.white, 20))
+        window.setBackgroundDrawable(rounded(R.color.popup_background, 20))
         window.setDimAmount(0.44f)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
@@ -145,7 +144,7 @@ class PopupSelectionActivity : Activity() {
                     minHeight = dp(48)
                     background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
                         rounded(R.color.popup_accent, 28), null)
-                    setTextColor(Color.WHITE)
+                    setTextColor(getColor(R.color.popup_on_accent))
                     setPadding(dp(18), dp(10), dp(18), dp(10))
                     text = data["share"] as String
                     filterTouchesWhenObscured = true
