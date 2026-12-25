@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -30,6 +32,8 @@ import 'package:kdbx/kdbx.dart';
 import 'package:logging_appenders/logging_appenders.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meta/meta.dart';
+import 'package:otpauth_migration/generated/GoogleAuthenticatorImport.pb.dart';
+import 'package:otpauth_migration/otpauth_migration.dart';
 import 'package:provider/provider.dart';
 
 import 'util/passkey_fixture.dart';
@@ -187,6 +191,27 @@ void _createFields(KdbxEntry entry, Map<String, String> fields) {
     entry.setString(KdbxKey(e.key), ProtectedValue.fromString(e.value));
   }
 }
+
+const _counterToken =
+    'otpauth://hotp/sample?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&counter=1';
+
+/// A made-up QR code of Google Authenticator with one counter-based token.
+String _counterExport() => Uri(
+  scheme: OtpAuthMigration.uriScheme,
+  host: OtpAuthMigration.uriHost,
+  queryParameters: {
+    'data': base64.encode(
+      (GoogleAuthenticatorImport()
+            ..otpParameters.add(
+              GoogleAuthenticatorImport_OtpParameters()
+                ..name = 'sample'
+                ..secret = ascii.encode('12345678901234567890')
+                ..type = GoogleAuthenticatorImport_OtpType.OTP_TYPE_HOTP,
+            ))
+          .writeToBuffer(),
+    ),
+  },
+).toString();
 
 @isTest
 void _testTotp(
@@ -965,6 +990,68 @@ void main() {
       expect(find.textContaining('PRIVATE'), findsNothing);
       expect(find.text(loc.copiedFieldEmpty(loc.fieldTotp)), findsNothing);
     });
+
+    testWidgets('a counter token shows no code, only that it is unsupported', (
+      tester,
+    ) async {
+      final writes = recordClipboard(tester);
+      final entry = await pumpEntry(
+        tester,
+        withShortcuts: true,
+        extra: {
+          KdbxKey('OTPAuth'): ProtectedValue.fromString('MZXW6'),
+          KdbxKey('otp'): ProtectedValue.fromString(_counterToken),
+        },
+      );
+      await tester.pump();
+      final field = fieldNamed('otp');
+      final loc = AppLocalizationsEn();
+      expect(
+        find.descendant(
+          of: field,
+          matching: find.text(loc.otpUnsupportedTokenBody),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: field, matching: find.byType(OtpFieldEntryEditor)),
+        findsNothing,
+      );
+      Actions.invoke(tester.element(field), CopyTotpIntent());
+      await tester.pump();
+      expect(writes, isEmpty);
+      expect(entry.getString(KdbxKey('otp'))?.getText(), _counterToken);
+    });
+
+    for (final (name, input) in [
+      ('address', _counterToken),
+      ('Google Authenticator export', _counterExport()),
+    ]) {
+      testWidgets('a counter token is not added from an $name', (tester) async {
+        final entry = await pumpEntry(tester);
+        final loc = AppLocalizationsEn();
+        await tester.tap(find.byType(AddFieldButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(loc.fieldTotp));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(SimplePromptDialog),
+            matching: find.byType(TextField),
+          ),
+          input,
+        );
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.text(loc.otpUnsupportedTokenTitle), findsOneWidget);
+        expect(find.text(loc.otpUnsupportedTokenBody), findsOneWidget);
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(fieldNamed('otp'), findsNothing);
+        expect(entry.getString(KdbxKey('otp')), isNull);
+      });
+    }
 
     testWidgets('unmounted preferred TOTP never copies a seed or legacy code', (
       tester,
