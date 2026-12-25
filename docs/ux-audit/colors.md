@@ -51,7 +51,8 @@ Used by the logo, and by the entry view if the key design is built. Top is the u
 - Roles which are not in the table above have derived values, for example the other container surfaces and `errorContainer`.
 - Take colors from `Theme.of(context).colorScheme`. Text on `primary` is `onPrimary`, which is dark in the dark theme.
 - `#626BC6` is `AuthPassTheme.logoColor` and also one of `defaultFileColors`. The file color must stay as it is, because it can be stored in people's settings.
-- The icons of the group list and of recent files still have the color of the vault, because they have no other mark for it yet.
+- The icons of the group list and of recent files, and the add button with several vaults, still have the color of the vault, because they have no other mark for it yet.
+- The two buttons of the first start have the light `primary` in both modes, because their pictures are pale.
 - The three bands are not in the code yet, because no screen uses them.
 - The app uses `material_ui` since [authpass/authpass#634](https://github.com/authpass/authpass/pull/634), so one theme can reach the app, the Chrome pages in `lib/browser/`, `flutter_speed_dial` and `badges`.
 - Packages that still use the old library get only the color scheme, text theme, visual density and platform, through `OldMaterialBridge`. Component themes do not reach them. The bridge depends on a deprecated class, so replace or update these packages when a redesign step touches their screens: `percent_indicator` (entry), `filesystem_picker` (setup), `flutter_colorpicker` (settings). `flutter_linkify` (cloud mail) belongs to no step yet.

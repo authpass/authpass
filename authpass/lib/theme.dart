@@ -170,17 +170,21 @@ Typography _getTypography(ColorScheme colors) {
       });
       _addedInterLicense = true;
     }
+    // As in Typography.material2021.
+    final isDark = colors.brightness == Brightness.dark;
+    final black = isDark ? colors.surface : colors.onSurface;
+    final white = isDark ? colors.onSurface : colors.surface;
     return Typography.material2018(
       platform: defaultTargetPlatform,
       black: Typography.blackCupertino.apply(
         fontFamily: nonNls('Inter'),
-        displayColor: colors.onSurface,
-        bodyColor: colors.onSurface,
+        displayColor: black,
+        bodyColor: black,
       ),
       white: Typography.whiteCupertino.apply(
         fontFamily: nonNls('Inter'),
-        displayColor: colors.onSurface,
-        bodyColor: colors.onSurface,
+        displayColor: white,
+        bodyColor: white,
       ),
     );
   } else {

@@ -1,5 +1,6 @@
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
@@ -160,11 +161,14 @@ class OnboardingButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // The pictures are pale and look the same in both modes, so they need the
+    // dark fill in both.
+    final colors = authPassColorScheme(Brightness.light);
     final mq = MediaQuery.of(context);
 
     _logger.fine('with: ${mq.size.width}');
     var textStyle = theme.textTheme.bodyLarge!.apply(
-      color: theme.colorScheme.onPrimary,
+      color: colors.onPrimary,
       fontSizeFactor: 1.5,
     );
     if (mq.size.width < 400) {
@@ -174,7 +178,7 @@ class OnboardingButton extends StatelessWidget {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
         elevation: 8,
-        backgroundColor: theme.colorScheme.primary,
+        backgroundColor: colors.primary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       // elevation: 8,

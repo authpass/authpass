@@ -55,7 +55,7 @@ void main() {
             colors.onPrimaryContainer,
             colors.primaryContainer,
           ),
-          'secondary text on a selected row': (
+          'onSurface on primaryContainer': (
             colors.onSurface,
             colors.primaryContainer,
           ),
