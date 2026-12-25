@@ -198,6 +198,23 @@ void main() {
     });
   }
 
+  test('a copy has unsaved changes, which stay unsaved', () async {
+    final file = harness.file;
+    rename('Changed');
+
+    final copy = await harness.bloc.copyToBytes(file);
+
+    final read = await KdbxFormat().read(copy, kdbx3FixtureCredentials());
+    expect(read.body.meta.databaseName.get(), 'Changed');
+    expect(file.isDirty, isTrue);
+    expect(harness.source.written, isEmpty);
+    expect(harness.bloc.fileForKdbxFile(file).fileSource, harness.source);
+
+    await harness.bloc.saveFile(file);
+    expect(harness.source.written, hasLength(1));
+    expect(file.isDirty, isFalse);
+  });
+
   group('the next save', () {
     late KdbxFile file;
 

@@ -420,6 +420,11 @@ class _SaveAsCanceled implements Exception {
   const _SaveAsCanceled();
 }
 
+/// Ends a save which was only started for the bytes.
+class _OnlyCopied implements Exception {
+  const _OnlyCopied();
+}
+
 abstract class KdbxBlocDelegate {
   void conflictMerged(FileSource fileSource, KdbxFile file, MergeContext merge);
 
@@ -3346,6 +3351,29 @@ class KdbxBloc {
       return (entity, lastContent);
     }),
   );
+
+  /// The current state of [file] as an encrypted database, including changes
+  /// which were not saved yet.
+  ///
+  /// This is no save: nothing is written anywhere, and unsaved changes stay
+  /// unsaved.
+  Future<Uint8List> copyToBytes(KdbxFile file) => _markedSave(file, () async {
+    late final Uint8List copy;
+    try {
+      await _saveFileToBytes<void>(
+        file,
+        (bytes) async {
+          copy = bytes;
+          // Returning would mark all changes as saved.
+          throw const _OnlyCopied();
+        },
+        stampSettings: false,
+      );
+    } on _OnlyCopied {
+      // Expected, see above.
+    }
+    return copy;
+  });
 
   final _savingAsPickedFile = Set<KdbxFile>.identity();
 

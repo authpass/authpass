@@ -86,6 +86,8 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
         _logger.fine('saving. ${widget.local}');
         if (widget.local && SaveFileAs.usesFilePicker) {
           await _saveWithFilePicker(kdbxBloc);
+        } else if (widget.local && AuthPassPlatform.isWeb) {
+          widget.onSave(_download(kdbxBloc));
         } else if (widget.local) {
           final fs = await _selectLocalFileSource();
           if (fs != null) {
@@ -101,6 +103,23 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
         }
       },
     );
+  }
+
+  /// A web page cannot write to a file on the device again after the browser
+  /// downloaded it. So the database stays where it is.
+  Future<KdbxOpenedFile> _download(KdbxBloc kdbxBloc) async {
+    final file = widget.file;
+    final name = path.basename(file.fileSource.displayPath);
+    final hasExtension = name.toLowerCase().endsWith(
+      AppConstants.kdbxExtension,
+    );
+    final bytes = await kdbxBloc.copyToBytes(file.kdbxFile);
+    // The browser ignores the path, and does not tell us the result.
+    await XFile.fromData(
+      bytes,
+      name: hasExtension ? name : name + AppConstants.kdbxExtension,
+    ).saveTo(CharConstants.empty);
+    return file;
   }
 
   Future<FileSource?> _createWithFilePicker(Uint8List bytes) =>

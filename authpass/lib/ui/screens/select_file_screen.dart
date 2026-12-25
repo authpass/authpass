@@ -13,6 +13,8 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
+import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
+    if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
@@ -614,6 +616,19 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
   Future<void> _openLocalFile(BuildContext context) async {
     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
       await _openIosAndAndroidLocalFilePicker();
+    } else if (AuthPassPlatform.isWeb) {
+      final file = await openFile();
+      if (file == null) {
+        return;
+      }
+      final source = await FileSourceWeb.fromPickedFile(
+        file,
+        uuid: AppDataBloc.createUuid(),
+      );
+      if (!context.mounted) {
+        return;
+      }
+      await Navigator.of(context).push(CredentialsScreen.route(source));
     } else {
       final file = await openFile();
       if (file != null) {
@@ -1186,6 +1201,11 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                       style: theme.textTheme.bodySmall,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (widget.kdbxFilePath.saveNotice(loc)
+                        case final notice?) ...[
+                      const SizedBox(height: 16),
+                      Text(notice, textAlign: TextAlign.center),
+                    ],
                   ],
                 ),
               ),

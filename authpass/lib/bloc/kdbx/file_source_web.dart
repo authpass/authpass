@@ -3,23 +3,67 @@ import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:kdbx/kdbx.dart' show ByteUtils;
+import 'package:logging/logging.dart';
+import 'package:path/path.dart' as path;
 import 'package:web/web.dart' as web;
 
+final _logger = Logger('file_source_web');
+
+/// A database in the storage of the browser.
+///
+/// A web page cannot write to a file the user chose. So such a file is only
+/// read once, and the first save stores a copy of it in the browser.
 class FileSourceWeb extends FileSource {
   FileSourceWeb({
     required String super.databaseName,
     required super.uuid,
+    this.fileName,
     super.initialCachedContent,
-  });
+  }) : _pickedContent = null;
+
+  FileSourceWeb._picked({
+    required String super.databaseName,
+    required super.uuid,
+    required this.fileName,
+    required Uint8List? pickedContent,
+    super.initialCachedContent,
+  }) : _pickedContent = pickedContent;
+
+  /// Reads the [file] which the user chose in the file picker of the browser.
+  static Future<FileSourceWeb> fromPickedFile(
+    XFile file, {
+    required String uuid,
+  }) async => FileSourceWeb._picked(
+    databaseName: path.basenameWithoutExtension(file.name),
+    uuid: uuid,
+    // The path is only a `blob:` URL.
+    fileName: file.name,
+    pickedContent: await file.readAsBytes(),
+  );
+
+  /// Whether the browser has a copy of the database with this [uuid]. A chosen
+  /// file has none before it was saved.
+  static bool isStored(String uuid) =>
+      _SimpleKeyValueStore.instance.contains(uuid);
+
+  /// Name of the file the user chose. Null if the database was created here.
+  final String? fileName;
+
+  /// The file the user chose, until there is a stored copy.
+  final Uint8List? _pickedContent;
 
   @override
-  FileSource copyWithDatabaseName(String databaseName) => FileSourceWeb(
+  FileSource copyWithDatabaseName(String databaseName) => FileSourceWeb._picked(
     databaseName: databaseName,
     uuid: uuid,
+    fileName: fileName,
+    pickedContent: _pickedContent,
     initialCachedContent: cached,
   );
 
@@ -30,15 +74,22 @@ class FileSourceWeb extends FileSource {
   String get displayNameFromPath => databaseName ?? CharConstants.empty;
 
   @override
-  String get displayPath => displayNameFromPath;
+  String get displayPath => fileName ?? displayNameFromPath;
 
   @override
   String storageName(AppLocalizations loc) => loc.databaseStorageDevice;
 
   @override
+  String saveNotice(AppLocalizations loc) => loc.fileSavedInBrowserOnly;
+
+  @override
   Stream<FileContent> load() async* {
-    final bytes = await _SimpleKeyValueStore.instance.read(_keyBytes);
-    yield FileContent(bytes);
+    final picked = _pickedContent;
+    if (picked != null && !isStored(_keyBytes)) {
+      yield FileContent(picked);
+      return;
+    }
+    yield FileContent(await _SimpleKeyValueStore.instance.read(_keyBytes));
   }
 
   /// Another tab can have saved it.
@@ -76,14 +127,29 @@ class _SimpleKeyValueStore {
 
   void _init() {}
 
+  bool contains(String key) => web.window.localStorage.getItem(key) != null;
+
   Future<void> write(String key, Uint8List bytes) async {
-    web.window.localStorage.setItem(key, base64.encode(bytes));
+    try {
+      web.window.localStorage.setItem(key, base64.encode(bytes));
+    } catch (error, stackTrace) {
+      // Browsers only offer a few megabytes. A failed write keeps what was
+      // stored before.
+      _logger.warning('Unable to write to localStorage.', error, stackTrace);
+      throw StorageException.unknown(
+        'The browser could not store the file. ' // NON-NLS
+        'It may be too large for the storage of the browser.', // NON-NLS
+      );
+    }
   }
 
   Future<Uint8List> read(String key) async {
     final value = web.window.localStorage.getItem(key);
     if (value == null) {
-      throw LoadFileNotFoundException('not found.');
+      throw LoadFileNotFoundException(
+        'This browser has no copy of the file. ' // NON-NLS
+        'If it is on your device, open it from there again.', // NON-NLS
+      );
     }
     return base64.decode(value);
   }
