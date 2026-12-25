@@ -12,6 +12,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
+import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,7 +178,7 @@ void main() {
         findsOneWidget,
       );
       await tester.enterText(find.byType(PasswordInputField), 'synthetic');
-      await tester.tap(find.text(loc.createDatabaseAction));
+      await tester.tap(find.byType(PrimaryButton));
       // The progress indicator behind the dialog never settles.
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -280,7 +281,7 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 260);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text(loc.createDatabaseAction));
+      await tester.ensureVisible(find.byType(PrimaryButton));
     });
   });
 }
