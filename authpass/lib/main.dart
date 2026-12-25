@@ -88,9 +88,11 @@ Future<void> startApp(Env env) async {
 
   initIsolate(fromMain: true);
   _setTargetPlatformForDesktop();
+  // The log file would leave out what is in quotes, which Windows adds.
+  final osVersion = AuthPassPlatform.operatingSystemVersion.replaceAll('"', '');
   _logger.info(
     'Initialized logger. '
-    '(${AuthPassPlatform.operatingSystem}, ${AuthPassPlatform.operatingSystemVersion}) ${startupStopwatch.elapsedMilliseconds}',
+    '(${AuthPassPlatform.operatingSystem}, $osVersion) ${startupStopwatch.elapsedMilliseconds}',
   );
   if (!AuthPassPlatform.isWeb) {
     // The locations can contain the name of the user.

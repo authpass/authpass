@@ -73,6 +73,9 @@ void main() {
       'The secret file.keyx',
       '„Secret Vault“',
       '« Secret Vault »',
+      '‚Secret Vault‘',
+      '「Secret Vault」',
+      'TextEditingValue(text: ┤my secret├)',
       "'Secret Vault",
       '"unterminated secret',
       r'C:\Users\Secret Name\AppData\Local\AuthPass\authpass.exe',
@@ -110,6 +113,22 @@ void main() {
     expect(text, contains('WARNING kdbx_file - <private>'));
     expect(text, contains('Invalid group'));
     expect(text, isNot(contains('Secret')));
+  });
+
+  test('of an error with a key file only the type is written', () {
+    final text = const PrivateLogFormatter().format(
+      LogRecord(
+        Level.WARNING,
+        'Unable to parse key file.',
+        'keyfile',
+        ArgumentError('secret'),
+        StackTrace.fromString('#0 where_it_failed'),
+      ),
+    );
+
+    expect(text, contains('Unable to parse key file.\n### ArgumentError'));
+    expect(text, contains('#0 where_it_failed'));
+    expect(text, isNot(contains('secret')));
   });
 
   test('long texts are fast', () {

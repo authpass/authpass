@@ -74,9 +74,14 @@ class PrivateLogFormatter extends LogRecordFormatter {
     'kdbx_file',
     'kdbx.format',
     'kdbx_dao',
+    'kdbx_xml',
     'future_task_state_mixin',
     'simple_json_persistence',
   };
+
+  /// Its errors can quote the key file, so only their type is written.
+  @NonNls
+  static const _keyFileLogger = 'keyfile';
 
   @NonNls
   static const _leftOut = '<private>';
@@ -90,7 +95,11 @@ class PrivateLogFormatter extends LogRecordFormatter {
           ? _leftOut
           : _redact(rec.message),
     );
-    _writeError(sb, rec.error, rec.stackTrace);
+    if (rec.loggerName == _keyFileLogger) {
+      sb.write('\n### ${rec.error.runtimeType}\n${rec.stackTrace}');
+    } else {
+      _writeError(sb, rec.error, rec.stackTrace);
+    }
     return sb;
   }
 
@@ -169,8 +178,9 @@ class PrivateLogFormatter extends LogRecordFormatter {
   @NonNls
   static final _privateStart = RegExp(
     [
-      // Quotes in several languages, and FileSource.toStringDisplay().
-      r'["“”„«»‹›\[]',
+      // Quotes in several languages, the content of a text field in errors of
+      // Flutter, and FileSource.toStringDisplay().
+      r'["“”„‚«»‹›「『┤\[]',
       // Not the apostrophe in a word.
       r"(?<!\w)['‘]",
       // A path, or an address after its scheme. Not `1/2` or `package:a/b`.
