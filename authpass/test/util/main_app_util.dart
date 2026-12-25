@@ -75,7 +75,7 @@ Future<void> pumpMainApp(
   Widget? home,
   AppData? appData,
   Locale? locale,
-  List<NavigatorObserver> observers = const [],
+  TextScaler? textScaler,
 }) async {
   await initializeDateFormatting('en');
   final cloud = _Cloud();
@@ -106,7 +106,10 @@ Future<void> pumpMainApp(
         supportedLocales: AppLocalizations.supportedLocales,
         home: home ?? MainAppScaffold(),
         locale: locale,
-        navigatorObservers: observers,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+          child: child!,
+        ),
       ),
     ),
   );
