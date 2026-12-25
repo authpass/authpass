@@ -7,6 +7,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/slide_hide_widget.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:flutter/services.dart';
@@ -30,7 +31,8 @@ class PasswordGeneratorScreen extends StatelessWidget {
         ),
       );
 
-  /// Either a 'Done' for using in a form field, or 'Save as Default'
+  /// Either a 'Done' for using in a form field, or 'Save as Default'. Without
+  /// one this is part of the main navigation, so it stays open.
   final FinishButtonStyle? finishButton;
 
   @override
@@ -41,11 +43,19 @@ class PasswordGeneratorScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(loc.generatePassword),
       ),
-      body: GeneratePassword(
-        doneButtonLabel: finishButton == FinishButtonStyle.done
-            ? loc.doneButtonLabel
-            : loc.useAsDefault,
-        doneButtonOnPressed: (password) => Navigator.of(context).pop(password),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Breakpoints.maxTextWidth),
+          child: GeneratePassword(
+            doneButtonLabel: finishButton == FinishButtonStyle.done
+                ? loc.doneButtonLabel
+                : loc.useAsDefault,
+            doneButtonOnPressed: (password) => finishButton == null
+                ? context.showSnackBar(loc.generatorDefaultSaved)
+                : Navigator.of(context).pop(password),
+          ),
+        ),
       ),
     );
   }
@@ -191,39 +201,43 @@ class _GeneratePasswordState extends State<GeneratePassword> {
                   )
                   .toList(),
             ),
-            Row(
-              children: <Widget>[
-                const SizedBox(width: 16),
-                Text(loc.length),
-                Expanded(
-                  child: Slider(
-                    value: min(
-                      _passwordLength!.toDouble(),
-                      passwordLengthMax.toDouble(),
+            // Larger text would leave no room for the slider.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: Row(
+                children: <Widget>[
+                  const SizedBox(width: 16),
+                  Text(loc.length),
+                  Expanded(
+                    child: Slider(
+                      value: min(
+                        _passwordLength!.toDouble(),
+                        passwordLengthMax.toDouble(),
+                      ),
+                      min: passwordLengthMin.toDouble(),
+                      max: passwordLengthMax.toDouble(),
+                      divisions: (passwordLengthMax - passwordLengthMin),
+                      label: _passwordLength.toString(),
+                      onChanged: (val) {
+                        setState(() {
+                          _passwordLength = val.round();
+                          _generatePassword();
+                          if (_passwordLength == passwordLengthMax &&
+                              _passwordLengthCustom.text.isEmpty) {
+                            _passwordLengthCustom.text = passwordLengthMax
+                                .toString();
+                          }
+                        });
+                      },
                     ),
-                    min: passwordLengthMin.toDouble(),
-                    max: passwordLengthMax.toDouble(),
-                    divisions: (passwordLengthMax - passwordLengthMin),
-                    label: _passwordLength.toString(),
-                    onChanged: (val) {
-                      setState(() {
-                        _passwordLength = val.round();
-                        _generatePassword();
-                        if (_passwordLength == passwordLengthMax &&
-                            _passwordLengthCustom.text.isEmpty) {
-                          _passwordLengthCustom.text = passwordLengthMax
-                              .toString();
-                        }
-                      });
-                    },
                   ),
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 32),
-                  child: Text(_passwordLength.toString()),
-                ),
-                const SizedBox(width: 16),
-              ],
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 32),
+                    child: Text(_passwordLength.toString()),
+                  ),
+                  const SizedBox(width: 16),
+                ],
+              ),
             ),
             SlideHideWidget(
               hide: _passwordLength! < passwordLengthMax.toDouble(),

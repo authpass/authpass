@@ -582,6 +582,152 @@ enum GroupAction {
   deletePermanently,
 }
 
+/// Adds a group to [parent], and opens it to give it a name.
+Future<void> createGroup(BuildContext context, KdbxGroup parent) async {
+  _logger.fine('Creating folder.');
+  final events = context.read<Analytics>().events;
+  final group = parent.file.createGroup(
+    parent: parent,
+    name: AppLocalizations.of(context).initialNewGroupName,
+  );
+  await Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push(GroupEditScreen.route(group));
+  events.trackGroupCreate();
+}
+
+/// Offers what can be done with a group, for example from a long press on it.
+Future<void> showGroupActions(BuildContext context, KdbxGroup group) async {
+  final loc = AppLocalizations.of(context);
+  final isRoot = group.parent == null;
+  final isRecycleBin = group.file.recycleBin == group;
+  final inRecycleBin = !isRecycleBin && group.isInRecycleBin();
+  final name =
+      (isRoot ? group.file.body.meta.databaseName.get() : group.name.get())
+          ?.nullIfBlank() ??
+      loc.unnamedGroupPlaceholder;
+  final analytics = context.read<Analytics>();
+  final action = await showDialog<GroupAction>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(name),
+      children: <Widget>[
+        if (!(isRecycleBin || inRecycleBin)) ...[
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(GroupAction.create),
+            child: ListTile(
+              leading: const Icon(AppIcons.newFolder),
+              title: Text(loc.createSubgroup),
+            ),
+          ),
+        ],
+        SimpleDialogOption(
+          onPressed: () => Navigator.of(context).pop(GroupAction.edit),
+          child: ListTile(
+            leading: const Icon(AppIcons.edit),
+            title: Text(loc.editAction),
+          ),
+        ),
+        if (!isRoot && !isRecycleBin && !inRecycleBin) ...[
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(GroupAction.delete),
+            child: ListTile(
+              leading: const Icon(AppIcons.delete),
+              title: Text(loc.deleteAction),
+            ),
+          ),
+        ],
+        if (inRecycleBin) ...[
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(
+              context,
+            ).pop(GroupAction.deletePermanently),
+            child: ListTile(
+              leading: const Icon(AppIcons.deleteForever),
+              title: Text(loc.deletePermanentlyAction),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+  if (action == null) {
+    return;
+  }
+  switch (action) {
+    case GroupAction.create:
+      await createGroup(context, group);
+      break;
+    case GroupAction.delete:
+      _logger.fine('We should delete a group.');
+      // for now only allow deleting of empty groups.
+      if (group.groups.isNotEmpty) {
+        analytics.events.trackGroupDelete(
+          GroupDeleteResult.hasSubgroups,
+        );
+        await DialogUtils.showSimpleAlertDialog(
+          context,
+          loc.deleteGroupErrorTitle,
+          loc.deleteGroupErrorBodyContainsGroup,
+          routeAppend: 'deleteGroupError',
+        );
+        return;
+      } else if (group.entries.isNotEmpty) {
+        analytics.events.trackGroupDelete(
+          GroupDeleteResult.hasEntries,
+        );
+        await DialogUtils.showSimpleAlertDialog(
+          context,
+          loc.deleteGroupErrorTitle,
+          loc.deleteGroupErrorBodyContainsEntries,
+          routeAppend: 'deleteGroupError',
+        );
+        return;
+      }
+      final oldParent = group.parent;
+      group.file.deleteGroup(group);
+      analytics.events.trackGroupDelete(GroupDeleteResult.deleted);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(loc.successfullyDeletedGroup),
+          action: SnackBarAction(
+            label: loc.undoButtonLabel,
+            onPressed: () {
+              oldParent!.file.move(group, oldParent);
+              analytics.events.trackGroupDelete(
+                GroupDeleteResult.undo,
+              );
+            },
+          ),
+        ),
+      );
+      break;
+    case GroupAction.edit:
+      await Navigator.of(
+        context,
+      ).push(GroupEditScreen.route(group));
+      break;
+    case GroupAction.deletePermanently:
+      final result = await DialogUtils.showConfirmDialog(
+        context: context,
+        params: ConfirmDialogParams(
+          content: loc.permanentlyDeleteEntryConfirm(
+            name,
+          ),
+        ),
+      );
+      if (!result) {
+        analytics.events.trackPermanentlyDeleteGroupCancel();
+        return;
+      }
+      group.file.deletePermanently(group);
+      analytics.events.trackPermanentlyDeleteGroup();
+      context.showSnackBar(loc.permanentlyDeletedEntrySnackBar);
+      break;
+  }
+}
+
 class GroupListFlatList extends StatelessWidget {
   const GroupListFlatList({
     super.key,
@@ -628,139 +774,7 @@ class GroupListFlatList extends StatelessWidget {
             onChanged: (value) async {
               onChanged(group, value);
             },
-            onLongPress: () async {
-              final analytics = context.read<Analytics>();
-              final action = await showDialog<GroupAction>(
-                context: context,
-                builder: (context) => SimpleDialog(
-                  title: Text(group.name(loc)),
-                  children: <Widget>[
-                    if (!group.isOrInRecycleBin) ...[
-                      SimpleDialogOption(
-                        onPressed: () =>
-                            Navigator.of(context).pop(GroupAction.create),
-                        child: ListTile(
-                          leading: const Icon(AppIcons.newFolder),
-                          title: Text(loc.createSubgroup),
-                        ),
-                      ),
-                    ],
-                    SimpleDialogOption(
-                      onPressed: () =>
-                          Navigator.of(context).pop(GroupAction.edit),
-                      child: ListTile(
-                        leading: const Icon(AppIcons.edit),
-                        title: Text(loc.editAction),
-                      ),
-                    ),
-                    if (!group.isRoot &&
-                        !group.isRecycleBin &&
-                        !group.inRecycleBin) ...[
-                      SimpleDialogOption(
-                        onPressed: () =>
-                            Navigator.of(context).pop(GroupAction.delete),
-                        child: ListTile(
-                          leading: const Icon(AppIcons.delete),
-                          title: Text(loc.deleteAction),
-                        ),
-                      ),
-                    ],
-                    if (group.inRecycleBin) ...[
-                      SimpleDialogOption(
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pop(GroupAction.deletePermanently),
-                        child: ListTile(
-                          leading: const Icon(AppIcons.deleteForever),
-                          title: Text(loc.deletePermanentlyAction),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-              if (action == null) {
-                return;
-              }
-              switch (action) {
-                case GroupAction.create:
-                  _logger.fine('Creating folder.');
-                  final newGroup = group.file.kdbxFile.createGroup(
-                    parent: group.group,
-                    name: loc.initialNewGroupName,
-                  );
-                  await Navigator.of(
-                    context,
-                  ).push(GroupEditScreen.route(newGroup));
-                  analytics.events.trackGroupCreate();
-                  break;
-                case GroupAction.delete:
-                  _logger.fine('We should delete ${group.name(loc)}');
-                  // for now only allow deleting of empty groups.
-                  if (group.group.groups.isNotEmpty) {
-                    analytics.events.trackGroupDelete(
-                      GroupDeleteResult.hasSubgroups,
-                    );
-                    await DialogUtils.showSimpleAlertDialog(
-                      context,
-                      loc.deleteGroupErrorTitle,
-                      loc.deleteGroupErrorBodyContainsGroup,
-                      routeAppend: 'deleteGroupError',
-                    );
-                  } else if (group.group.entries.isNotEmpty) {
-                    analytics.events.trackGroupDelete(
-                      GroupDeleteResult.hasEntries,
-                    );
-                    await DialogUtils.showSimpleAlertDialog(
-                      context,
-                      loc.deleteGroupErrorTitle,
-                      loc.deleteGroupErrorBodyContainsEntries,
-                      routeAppend: 'deleteGroupError',
-                    );
-                    return;
-                  }
-                  final oldParent = group.group.parent;
-                  group.file.kdbxFile.deleteGroup(group.group);
-                  analytics.events.trackGroupDelete(GroupDeleteResult.deleted);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(loc.successfullyDeletedGroup),
-                      action: SnackBarAction(
-                        label: loc.undoButtonLabel,
-                        onPressed: () {
-                          oldParent!.file.move(group.group, oldParent);
-                          analytics.events.trackGroupDelete(
-                            GroupDeleteResult.undo,
-                          );
-                        },
-                      ),
-                    ),
-                  );
-                  break;
-                case GroupAction.edit:
-                  await Navigator.of(
-                    context,
-                  ).push(GroupEditScreen.route(group.group));
-                  break;
-                case GroupAction.deletePermanently:
-                  final result = await DialogUtils.showConfirmDialog(
-                    context: context,
-                    params: ConfirmDialogParams(
-                      content: loc.permanentlyDeleteEntryConfirm(
-                        group.name(loc),
-                      ),
-                    ),
-                  );
-                  if (!result) {
-                    analytics.events.trackPermanentlyDeleteGroupCancel();
-                    return;
-                  }
-                  group.group.file.deletePermanently(group.group);
-                  analytics.events.trackPermanentlyDeleteGroup();
-                  context.showSnackBar(loc.permanentlyDeletedEntrySnackBar);
-                  break;
-              }
-            },
+            onLongPress: () => showGroupActions(context, group.group),
           );
           //        return CheckboxListTile(
           //          value: _groupFilter.contains(group),
