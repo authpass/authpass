@@ -41,6 +41,12 @@ class RecoveryCopy {
     return true;
   }
 
+  /// Whether [stored] has all of the new version already, and only the rest of
+  /// a longer previous one was not cut off yet.
+  bool isCompleteIn(Uint8List stored) =>
+      stored.length >= bytes.length &&
+      ByteUtils.eq(Uint8List.sublistView(stored, 0, bytes.length), bytes);
+
   /// Whether [stored] has enough content to tell whose it is. An empty file
   /// [explains] every save.
   static bool isDistinctive(Uint8List stored) =>
@@ -127,7 +133,8 @@ class RecoveryCopies {
   ///
   /// The file can have been renamed or picked in another way since then. So
   /// this also looks at the copies of other files, but only if [stored] has
-  /// enough content to be sure.
+  /// enough content to be sure. More than one save can have stored nothing.
+  /// Then the last one counts.
   Future<RecoveryCopy?> find(String document, Uint8List stored) =>
       _lock.synchronized(() async {
         final files = [
@@ -136,13 +143,16 @@ class RecoveryCopies {
             ...await _files(),
           ],
         ];
+        RecoveryCopy? last;
         for (final file in files) {
           final copy = await _read(file);
-          if (copy != null && copy.explains(stored)) {
-            return copy;
+          if (copy != null &&
+              copy.explains(stored) &&
+              (last == null || copy.savedAt.isAfter(last.savedAt))) {
+            last = copy;
           }
         }
-        return null;
+        return last;
       });
 
   Future<RecoveryCopy?> _read(File file) async {

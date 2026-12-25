@@ -1463,8 +1463,26 @@
   },
   "interruptedSaveRestore": "Restore",
   "@interruptedSaveRestore": {
-    "description": "Button which replaces the damaged database with the version AuthPass kept",
+    "description": "Button which restores the version of the database AuthPass kept, or its changes",
     "context": "credential screen"
+  },
+  "unfinishedSaveBody": "AuthPass was interrupted while it was saving {fileName} on {date}. Your last changes are not in the file, but AuthPass kept them.\n\nIf you do not restore them now, they are lost the next time you save.",
+  "@unfinishedSaveBody": {
+    "description": "Body of the dialog which offers to restore the last changes. The database itself is intact, but still has the version from before the interrupted save",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "Name of the database."
+      },
+      "date": {
+        "type": "String",
+        "description": "Localized date and time of the interrupted save."
+      }
+    }
+  },
+  "unfinishedSaveLater": "Not now",
+  "@unfinishedSaveLater": {
+    "description": "Button which opens the database without the last changes"
   },
   "dialogContinue": "Continue",
   "@dialogContinue": {

@@ -384,6 +384,183 @@ void main() {
     });
   });
 
+  for (final (version, before) in [(3, () => kdbx3), (4, () => kdbx4)]) {
+    group('KDBX $version, a save which changed nothing', () {
+      setUp(() async {
+        document.writeAsBytesSync(before());
+        await interruptSave((old, _) => old);
+      });
+
+      test('is offered once the old file is open, and restored', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        expect(urlIn(file), isNot('edited'));
+
+        final (offeredFor, copy) = bloc.takeUnfinishedSave()!;
+        expect(offeredFor, source);
+        expect(bloc.takeUnfinishedSave(), isNull);
+        await bloc.restoreUnfinishedSave(source, copy);
+
+        expect(urlIn(file), 'edited');
+        expect(file.isDirty, isFalse);
+        expect(kept(), isEmpty);
+        final next = await start();
+        expect(urlIn(await open(next, picked())), 'edited');
+        expect(next.takeUnfinishedSave(), isNull);
+      });
+
+      test('keeps what was edited and saved before the answer', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        final (_, copy) = bloc.takeUnfinishedSave()!;
+        KdbxEntry added(KdbxFile file) => file.body.rootGroup
+            .getAllEntries()
+            .singleWhere((entry) => entry.label == 'Added');
+        final entry = KdbxEntry.create(file, file.body.rootGroup);
+        file.body.rootGroup.addEntry(entry);
+        entry.setString(KdbxKeyCommon.TITLE, PlainValue('Added'));
+        await bloc.saveFile(file);
+
+        await bloc.restoreUnfinishedSave(source, copy);
+
+        final stored = await open(await start(), picked());
+        expect(urlIn(stored), 'edited');
+        expect(added(stored), isNotNull);
+      });
+
+      test('is offered again if restoring it fails', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        final (_, copy) = bloc.takeUnfinishedSave()!;
+        damage = (old, _) => old;
+        await expectLater(
+          bloc.restoreUnfinishedSave(source, copy),
+          throwsA(isA<PlatformException>()),
+        );
+        damage = null;
+        // Can be saved again right away, or after a restart.
+        expect(urlIn(file), 'edited');
+        expect(file.isDirty, isTrue);
+
+        final next = await start();
+        await open(next, picked());
+        final (again, last) = next.takeUnfinishedSave()!;
+        await next.restoreUnfinishedSave(again, last);
+        expect(urlIn(await open(await start(), picked())), 'edited');
+      });
+
+      test('is offered every time until the file is saved', () async {
+        for (var i = 0; i < 2; i++) {
+          final bloc = await start();
+          await open(bloc, picked());
+          expect(bloc.takeUnfinishedSave(), isNotNull);
+        }
+        final bloc = await start();
+        final file = await open(bloc, picked());
+        edit(file, 'again');
+        await bloc.saveFile(file);
+        final next = await start();
+        await open(next, picked());
+        expect(next.takeUnfinishedSave(), isNull);
+      });
+    });
+  }
+
+  group('an unfinished save', () {
+    setUp(() => document.writeAsBytesSync(kdbx4));
+
+    test('is offered if only the space for it was reserved', () async {
+      await interruptSave((old, bytes) {
+        // The old version in the history makes it longer.
+        expect(bytes.length, greaterThan(old.length));
+        return Uint8List(bytes.length)..setAll(0, old);
+      });
+      final bloc = await start();
+      await open(bloc, picked());
+      final (source, copy) = bloc.takeUnfinishedSave()!;
+      await bloc.restoreUnfinishedSave(source, copy);
+      expect(urlIn(await open(await start(), picked())), 'edited');
+    });
+
+    test('is not offered if the file has all of it', () async {
+      final longer = await KdbxFormat().read(kdbx4, kdbx3FixtureCredentials());
+      edit(longer, 'x' * 5000);
+      document.writeAsBytesSync(await longer.save());
+      // Only the rest of the old file was not cut off.
+      await interruptSave((old, bytes) => _join(bytes, old, bytes.length));
+      final bloc = await start();
+      expect(urlIn(await open(bloc, picked())), 'edited');
+      expect(bloc.takeUnfinishedSave(), isNull);
+    });
+
+    test('is not offered for a newer file', () async {
+      await interruptSave((old, _) => old);
+      document.writeAsBytesSync(await savedElsewhere());
+      final bloc = await start();
+      expect(urlIn(await open(bloc, picked())), 'newer');
+      expect(bloc.takeUnfinishedSave(), isNull);
+    });
+
+    test('is forgotten when the file is closed', () async {
+      await interruptSave((old, _) => old);
+      final bloc = await start();
+      final source = picked();
+      await open(bloc, source);
+      final (_, copy) = bloc.takeUnfinishedSave()!;
+      bloc.returnUnfinishedSave(source, copy);
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(bloc.takeUnfinishedSave(), isNull);
+      bloc.returnUnfinishedSave(source, copy);
+      expect(bloc.takeUnfinishedSave(), isNull);
+      await open(bloc, source);
+      expect(bloc.takeUnfinishedSave(), isNotNull);
+    });
+
+    test('of a new password is offered to who enters that one', () async {
+      final bloc = await start();
+      final file = await open(bloc, picked());
+      damage = (old, _) => old;
+      await expectLater(
+        bloc.saveFile(file, updateCredentials: _otherCredentials()),
+        throwsA(isA<PlatformException>()),
+      );
+      damage = null;
+
+      final old = await start();
+      await open(old, picked());
+      expect(old.takeUnfinishedSave(), isNull);
+      await expectLater(
+        open(
+          await start(),
+          picked(),
+          credentials: Credentials(ProtectedValue.fromString('wrong')),
+        ),
+        throwsA(isA<KdbxInvalidKeyException>()),
+      );
+
+      final next = await start();
+      final interrupted = await next
+          .openFile(picked(), _otherCredentials())
+          .drain<void>()
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      expect(
+        interrupted,
+        isA<InterruptedSaveException>().having(
+          (e) => e.storedNothing,
+          'storedNothing',
+          isTrue,
+        ),
+      );
+      await next.restoreInterruptedSave(
+        interrupted! as InterruptedSaveException,
+      );
+      await open(await start(), picked(), credentials: _otherCredentials());
+    });
+  });
+
   test('a file which was repaired after it was cached is opened', () async {
     document.writeAsBytesSync(kdbx4);
     await interruptSave((_, bytes) => bytes.sublist(0, bytes.length ~/ 2));

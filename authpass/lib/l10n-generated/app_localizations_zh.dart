@@ -1371,6 +1371,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get interruptedSaveRestore => 'Restore';
 
   @override
+  String unfinishedSaveBody(String fileName, String date) {
+    return 'AuthPass was interrupted while it was saving $fileName on $date. Your last changes are not in the file, but AuthPass kept them.\n\nIf you do not restore them now, they are lost the next time you save.';
+  }
+
+  @override
+  String get unfinishedSaveLater => 'Not now';
+
+  @override
   String get dialogContinue => '下一步';
 
   @override

@@ -48,6 +48,7 @@ class _Analytics extends Fake implements Analytics {
 class _Bloc extends Fake implements KdbxBloc {
   final source = _Source();
   final opened = <String>[];
+  var stored = Uint8List(0);
   bool failRestore = false;
   var restored = 0;
 
@@ -69,10 +70,10 @@ class _Bloc extends Fake implements KdbxBloc {
     return Stream.error(
       InterruptedSaveException(
         fileSource: file,
-        stored: Uint8List(0),
+        stored: stored,
         copy: RecoveryCopy(
           Uint8List(1),
-          previous: Uint8List(0),
+          previous: Uint8List(2),
           savedAt: DateTime(2026, 12, 25, 13, 45),
         ),
       ),
@@ -113,8 +114,12 @@ void main() {
     }
   }
 
-  Future<void> unlock(WidgetTester tester) async {
-    bloc = _Bloc();
+  setUp(() => bloc = _Bloc());
+
+  Future<void> unlock(
+    WidgetTester tester, {
+    String body = 'Synthetic vault is damaged',
+  }) async {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -132,7 +137,7 @@ void main() {
     await tester.tap(find.text(loc.dialogContinue));
     await settle(tester);
     expect(find.text(loc.interruptedSaveTitle), findsOneWidget);
-    expect(find.textContaining('Synthetic vault is damaged'), findsOneWidget);
+    expect(find.textContaining(body), findsOneWidget);
     expect(find.textContaining('12/25/2026'), findsOneWidget);
   }
 
@@ -142,6 +147,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(bloc.restored, 1);
     expect(bloc.opened, ['synthetic', 'synthetic']);
+  });
+
+  testWidgets('does not call an intact file damaged', (tester) async {
+    bloc.stored = Uint8List(2);
+    await unlock(tester, body: 'Your last changes are not in the file');
+    expect(find.textContaining('damaged'), findsNothing);
   });
 
   testWidgets('changes nothing if the user cancels', (tester) async {

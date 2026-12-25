@@ -1451,11 +1451,14 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     InterruptedSaveException interrupted,
   ) async {
     final loc = AppLocalizations.of(context);
+    final body = interrupted.storedNothing
+        ? loc.unfinishedSaveBody
+        : loc.interruptedSaveBody;
     final confirmed = await DialogUtils.showConfirmDialog(
       context: context,
       params: ConfirmDialogParams(
         title: loc.interruptedSaveTitle,
-        content: loc.interruptedSaveBody(
+        content: body(
           interrupted.fileSource.displayName,
           context.read<FormatUtils>().formatDateFull(interrupted.copy.savedAt),
         ),
