@@ -5,6 +5,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
@@ -103,7 +104,7 @@ class UsageStatisticsTile extends HookWidget {
       secondary: retryValue.value != null
           ? IconButton(
               tooltip: MaterialLocalizations.of(context).saveButtonLabel,
-              icon: const Icon(Icons.save),
+              icon: const Icon(AppIcons.save),
               onPressed: saving.value ? null : () => change(retryValue.value!),
             )
           : null,
@@ -232,7 +233,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
             ? null
             : [
                 SwitchListTile(
-                  secondary: const FaIcon(FontAwesomeIcons.iCursor),
+                  secondary: const Icon(AppIcons.autofill),
                   title: Text(loc.preferenceEnableAutoFill),
                   subtitle: _autofillStatus == AutofillServiceStatus.unsupported
                       ? Text(loc.preferenceAutoFillDescription)
@@ -259,7 +260,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
                     subtitle: Text(
                       loc.browserAutofillThirdPartyModeSubtitle(browser.label),
                     ),
-                    trailing: const Icon(Icons.open_in_new),
+                    trailing: const Icon(AppIcons.open),
                     onTap: () async {
                       await AutofillService().openBrowserAutofillSettings(
                         browser.packageName,
@@ -268,7 +269,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
                   ),
                 ),
                 SwitchListTile(
-                  secondary: const FaIcon(FontAwesomeIcons.bug),
+                  secondary: const Icon(AppIcons.bug),
                   title: Text(loc.enableAutofillDebug),
                   subtitle: Text(loc.enableAutofillDebugSubtitle),
                   value: _autofillPrefs!.enableDebug,
@@ -288,7 +289,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
         ...?AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS
             ? [
                 SwitchListTile(
-                  secondary: const Icon(Icons.camera_alt),
+                  secondary: const Icon(AppIcons.screenshots),
                   title: Text(loc.preferenceAllowScreenshots),
                   value: !appData.secureWindowOrDefault,
                   onChanged: (value) {
@@ -304,8 +305,8 @@ class _PreferencesBodyState extends State<PreferencesBody>
               ]
             : null,
         ListTile(
-          leading: const FaIcon(
-            FontAwesomeIcons.lightbulb,
+          leading: const Icon(
+            AppIcons.theme,
           ),
           title: Text(loc.preferenceTheme),
           trailing: appData.theme == null
@@ -322,7 +323,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
           },
         ),
         ValueSelectorTile(
-          icon: const FaIcon(FontAwesomeIcons.leftRight),
+          icon: const Icon(AppIcons.width),
           title: Text(loc.preferenceVisualDensity),
           onChanged: (value) {
             _appDataBloc.update(
@@ -339,7 +340,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
           steps: 16,
         ),
         ValueSelectorTile(
-          icon: const FaIcon(FontAwesomeIcons.textHeight),
+          icon: const Icon(AppIcons.textSize),
           title: Text(loc.preferenceTextScaleFactor),
           onChanged: (value) {
             _appDataBloc.update(
@@ -372,7 +373,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
                 ),
               ],
         ListTile(
-          leading: const FaIcon(FontAwesomeIcons.language),
+          leading: const Icon(AppIcons.language),
           title: Text(loc.preferenceLanguage),
           trailing: Text(locales[appData.localeOverride]!.nativeName),
           onTap: () async {
@@ -395,7 +396,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
           },
         ),
         CheckboxListTile(
-          secondary: const FaIcon(FontAwesomeIcons.download),
+          secondary: const Icon(AppIcons.download),
           value:
               appData.fetchWebsiteIcons ??
               env.featureFetchWebsiteIconEnabledByDefault,
@@ -419,7 +420,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
           tristate: false,
         ),
         CheckboxListTile(
-          secondary: const FaIcon(FaIconData(AuthPassIcons.AuthPassLogo)),
+          secondary: const Icon(AuthPassIcons.AuthPassLogo),
           value:
               appData.authPassCloudAttachments ??
               appData.authPassCloudAttachmentsOrDefault,
@@ -442,7 +443,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
         ),
         if (KeyboardHandler.supportsSystemWideShortcuts) ...[
           CheckboxListTile(
-            secondary: const Icon(Icons.desktop_mac),
+            secondary: const Icon(AppIcons.computer),
             value: appData.systemWideShortcuts,
             title: Text(loc.preferenceEnableSystemWideShortcuts),
             subtitle: Text(loc.preferenceEnableSystemWideShortcutsHelp),
@@ -461,7 +462,7 @@ class _PreferencesBodyState extends State<PreferencesBody>
           ),
         ],
         ListTile(
-          leading: const Icon(Icons.search),
+          leading: const Icon(AppIcons.search),
           title: Text(loc.preferencesSearchFields),
           subtitle:
               appData.searchFields?.let((it) => Text(it)) ??
@@ -619,22 +620,22 @@ class ValueSelectorTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               IconButton(
-                icon: FaIcon(
-                  FontAwesomeIcons.squareMinus,
+                icon: Icon(
+                  AppIcons.decrease,
                   semanticLabel: loc.decreaseValue,
                 ),
                 onPressed: () => _updateValue(-1),
               ),
               IconButton(
-                icon: FaIcon(
-                  FontAwesomeIcons.squarePlus,
+                icon: Icon(
+                  AppIcons.add,
                   semanticLabel: loc.increaseValue,
                 ),
                 onPressed: () => _updateValue(1),
               ),
               IconButton(
-                icon: FaIcon(
-                  FontAwesomeIcons.xmark,
+                icon: Icon(
+                  AppIcons.close,
                   semanticLabel: loc.resetValue,
                 ),
                 onPressed: () => onChanged(null),
@@ -730,7 +731,7 @@ class PreferencesOverflowMenuAction extends HookWidget {
                 await SelectFileScreen.navigate(context);
               },
               child: ListTile(
-                leading: const FaIcon(FontAwesomeIcons.bug),
+                leading: const Icon(AppIcons.bug),
                 title: Text(loc.clearQuickUnlock),
                 subtitle: Text(loc.clearQuickUnlockSubtitle),
               ),
@@ -749,7 +750,7 @@ class PreferencesOverflowMenuAction extends HookWidget {
                 ).pushAndRemoveUntil(LockedScreen.route(), (_) => false);
               },
               child: ListTile(
-                leading: const FaIcon(FontAwesomeIcons.rightFromBracket),
+                leading: const Icon(AppIcons.exit),
                 title: Text(loc.lockAllFiles),
               ),
             ),

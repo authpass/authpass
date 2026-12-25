@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -252,25 +253,27 @@ class _DatabaseListState extends State<DatabaseList> {
   }) {
     final loc = AppLocalizations.of(context);
     if (file != null && !_usable(file)) {
-      return [_Line(Icons.upgrade, _safari(loc.autofillNeedsKdbx4))];
+      return [_Line(AppIcons.upgrade, _safari(loc.autofillNeedsKdbx4))];
     }
     if (state == DatabaseState.disabled) {
-      return [_Line(Icons.block, loc.autofillDatabaseOff, action: remove)];
+      return [
+        _Line(AppIcons.autofillOff, loc.autofillDatabaseOff, action: remove),
+      ];
     }
     final safari = widget.safari;
     return [
       if (safari != null) ...[
         if (!safari) ...[
-          _Line(Icons.block, _safari(loc.autofillSystemOff)),
+          _Line(AppIcons.autofillOff, _safari(loc.autofillSystemOff)),
         ] else if (file == null) ...[
           // Say nothing. Safari can still fill from the encrypted copy after
           // AuthPass was locked or restarted, but not after the database was
           // closed. The pairing doesn't tell which copy belongs to it.
         ] else if (file.kdbxFile.header.version < KdbxVersion.V4) ...[
-          _Line(Icons.upgrade, _safari(loc.autofillNeedsKdbx4)),
+          _Line(AppIcons.upgrade, _safari(loc.autofillNeedsKdbx4)),
         ] else ...[
           _Line(
-            Icons.check_circle_outline,
+            AppIcons.checkCircle,
             _safari(loc.autofillReady),
             good: true,
           ),
@@ -279,18 +282,18 @@ class _DatabaseListState extends State<DatabaseList> {
       if (remove != null) ...[
         switch (state) {
           DatabaseState.ready => _Line(
-            Icons.check_circle_outline,
+            AppIcons.checkCircle,
             _chrome(loc.autofillReady),
             good: true,
             action: remove,
           ),
           DatabaseState.unsaved => _Line(
-            Icons.edit_outlined,
+            AppIcons.edit,
             _chrome(loc.chromeDatabaseUnsaved),
             action: remove,
           ),
           _ => _Line(
-            Icons.lock_outline,
+            AppIcons.lock,
             _chrome(
               db.named ? loc.autofillClosed : loc.chromeDatabaseNameless,
             ),
@@ -299,9 +302,7 @@ class _DatabaseListState extends State<DatabaseList> {
         },
       ] else if (_scope.isNotEmpty) ...[
         _Line(
-          state == DatabaseState.unsaved
-              ? Icons.edit_outlined
-              : Icons.remove_circle_outline,
+          state == DatabaseState.unsaved ? AppIcons.edit : AppIcons.remove,
           _chrome(
             state == DatabaseState.unsaved
                 ? loc.chromeDatabaseUnsaved

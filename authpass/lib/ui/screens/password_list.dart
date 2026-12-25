@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
@@ -48,7 +49,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -907,7 +907,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                 Builder(
                   builder: (context) => IconButton(
                     icon: Icon(
-                      Icons.save,
+                      AppIcons.save,
                       semanticLabel: loc.saveButtonLabel,
                     ),
                     onPressed: () => saveChangedFiles(context),
@@ -927,7 +927,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         //          },
         //        ),
         PopupMenuButton<VoidCallback>(
-          icon: const FaIcon(FontAwesomeIcons.filter),
+          icon: const Icon(AppIcons.filter),
           tooltip: loc.filterButtonLabel,
           onSelected: (value) async {
             value();
@@ -967,7 +967,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                   _createGroupFilter(loc, groupFilter);
                 },
                 child: ListTile(
-                  leading: const Icon(Icons.folder),
+                  leading: const Icon(AppIcons.folder),
                   title: Text(loc.filterCustomize),
                 ),
               ),
@@ -975,7 +975,7 @@ class _PasswordListContentState extends State<PasswordListContent>
           },
         ),
         IconButton(
-          icon: const Icon(Icons.search),
+          icon: const Icon(AppIcons.search),
           tooltip: loc.searchButtonLabel,
           onPressed: () {
             setState(() {
@@ -1023,7 +1023,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                     //                }
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.category),
+                    leading: const Icon(AppIcons.groups),
                     title: Text(loc.manageGroups),
                   ),
                 ),
@@ -1054,7 +1054,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                     );
                   },
                   child: ListTile(
-                    leading: const Icon(Icons.exit_to_app),
+                    leading: const Icon(AppIcons.lock),
                     title: Text(loc.lockFiles),
                   ),
                 ),
@@ -1116,12 +1116,12 @@ class _PasswordListContentState extends State<PasswordListContent>
       backgroundColor: theme.colorScheme.surfaceContainer,
       leading: canGoBack
           ? IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(AppIcons.back),
               onPressed: () {
                 _cancelFilter();
               },
             )
-          : const Icon(Icons.search),
+          : const Icon(AppIcons.search),
       title: Theme(
         data: theme,
         child: TextField(
@@ -1463,7 +1463,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                           // As wide as the icons of the logins above.
                           leading: const SizedBox(
                             width: 36,
-                            child: Icon(Icons.search),
+                            child: Icon(AppIcons.search),
                           ),
                           title: Text(loc.chromeSearch),
                           onTap: _showAllForPicker,
@@ -1502,7 +1502,7 @@ class _PasswordListContentState extends State<PasswordListContent>
             ? FloatingActionButton(
                 tooltip: loc.addNewPassword,
                 onPressed: _createEntry,
-                child: const Icon(Icons.add),
+                child: const Icon(AppIcons.add),
               )
             : _AddEntryMenu(
                 files: kdbxBloc.openedFiles.values,
@@ -1620,7 +1620,7 @@ class _PasswordListContentState extends State<PasswordListContent>
               badgeStyle: badges.BadgeStyle(
                 badgeColor: Theme.of(context).colorScheme.primary,
               ),
-              child: const Icon(Icons.cloud),
+              child: const Icon(AppIcons.cloud),
             ),
             title: Text(loc.menuItemAuthPassCloudMailboxes),
           ),
@@ -1636,7 +1636,7 @@ class _PasswordListContentState extends State<PasswordListContent>
             ).push(AuthPassCloudAuthScreen.route());
           },
           child: ListTile(
-            leading: const Icon(Icons.cloud),
+            leading: const Icon(AppIcons.cloud),
             title: Text(loc.menuItemAuthPassCloudAuthenticate),
           ),
         ),
@@ -1710,7 +1710,7 @@ class _AddEntryMenuState extends State<_AddEntryMenu> {
               ),
             )
             .toList(),
-        child: Icon(isOpen ? Icons.close : Icons.add),
+        child: Icon(isOpen ? AppIcons.close : AppIcons.add),
       ),
     );
   }
@@ -1817,7 +1817,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(Icons.lock),
+              const Icon(AppIcons.key),
               const SizedBox(height: 4),
               Text(loc.swipeCopyPassword),
             ],
@@ -1830,7 +1830,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(Icons.account_circle),
+              const Icon(AppIcons.user),
               const SizedBox(height: 4),
               Text(loc.swipeCopyUsername),
             ],
@@ -1957,7 +1957,7 @@ class UnsupportedWrite extends StatelessWidget {
           padding: const EdgeInsets.all(16.0),
           child: Row(
             children: <Widget>[
-              Icon(Icons.warning, color: theme.colorScheme.error),
+              Icon(AppIcons.warning, color: theme.colorScheme.error),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -2088,18 +2088,29 @@ class PasswordEntryTile extends StatelessWidget {
                   ...?vm.groupNames.length < 2
                       ? null
                       : [
-                          Text(
-                            nonNls('📁️  ') +
-                                vm.groupNames
-                                    .sublist(1)
-                                    .join(CharConstants.chevronRight),
-                            overflow: TextOverflow.fade,
-                            maxLines: 1,
-                            textAlign: TextAlign.right,
-                            style: theme.textTheme.bodySmall!.copyWith(
-                              fontSize: 10,
-                              color: secondaryColor,
-                            ),
+                          Row(
+                            children: [
+                              Icon(
+                                AppIcons.folder,
+                                size: 12,
+                                color: secondaryColor,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  vm.groupNames
+                                      .sublist(1)
+                                      .join(CharConstants.chevronRight),
+                                  overflow: TextOverflow.fade,
+                                  softWrap: false,
+                                  maxLines: 1,
+                                  style: theme.textTheme.bodySmall!.copyWith(
+                                    fontSize: 10,
+                                    color: secondaryColor,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                 ],
@@ -2223,8 +2234,7 @@ class EntryIcon extends StatelessWidget {
             fit: BoxFit.contain,
           ),
         ) ??
-        FaIcon(
-          PredefinedIcons.iconFor(entry.icon.get()!),
+        PredefinedIcons.iconFor(entry.icon.get()!).widget(
           color: fgColor ?? theme.colorScheme.onSurfaceVariant,
           size: size,
         );

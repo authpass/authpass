@@ -4,6 +4,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/database_comparison.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/widgets/kdbx_comparison_list.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -126,7 +127,7 @@ class _CompareDatabasesScreenState extends State<CompareDatabasesScreen> {
                     if (comparison.differences.isEmpty) ...[
                       SliverToBoxAdapter(
                         child: _Message(
-                          icon: Icons.check_circle_outline,
+                          icon: AppIcons.checkCircle,
                           title: loc.compareDatabasesNoDifferencesTitle,
                           body: loc.compareDatabasesNoDifferencesBody,
                         ),
@@ -233,7 +234,7 @@ class _Databases extends StatelessWidget {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.swap_vert),
+                icon: const Icon(AppIcons.swap),
                 tooltip: loc.compareDatabasesSwap,
                 onPressed: onSwap,
               ),
@@ -295,7 +296,7 @@ class _NothingInCommon extends StatelessWidget {
     return Column(
       children: [
         _Message(
-          icon: Icons.link_off,
+          icon: AppIcons.linkOff,
           title: loc.compareDatabasesNothingInCommonTitle,
           body: loc.compareDatabasesNothingInCommonBody,
         ),

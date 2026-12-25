@@ -258,7 +258,7 @@ void main() {
       bloc.open(file, local('a', '/private/folder/personal.kdbx'));
       await paired(demo.available);
       bloc.shut(file);
-      expect(labels().single, startsWith('Closed database · '));
+      expect(labels().single, startsWith('Closed vault · '));
       expect(demo.states.values, [DatabaseState.closed]);
       expect(demo.ready, isFalse);
       bloc.open(file, local('a', '/private/folder/personal.kdbx'));
@@ -914,7 +914,7 @@ void main() {
       expect(find.text('Family · family.kdbx'), findsOneWidget);
       expect(find.text('Chrome · Not allowed'), findsOneWidget);
       expect(
-        find.text('1 of 2 databases can be unlocked.'),
+        find.text('1 of 2 vaults can be unlocked.'),
         findsOneWidget,
       );
       expect(enabled(tester, 'Add Family · family.kdbx'), isTrue);
@@ -923,7 +923,7 @@ void main() {
       expect(find.byType(ui.Switch), findsNWidgets(2));
 
       await tap(tester, find.text('Unlock'));
-      expect(find.text('Chrome can use 1 of 2 databases.'), findsOneWidget);
+      expect(find.text('Chrome can use 1 of 2 vaults.'), findsOneWidget);
       expect(find.text('Chrome · Not open in AuthPass'), findsOneWidget);
       // Also of databases that the unlocked session doesn't watch.
       family.body.meta.databaseName.set('Renamed');
@@ -940,9 +940,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(demo.locked, isTrue);
       expect(find.text('Unlock'), findsNothing);
-      expect(find.textContaining('any of its databases'), findsOneWidget);
+      expect(find.textContaining('any of its vaults'), findsOneWidget);
       expect(
-        find.text('AutoFill is turned off for this database'),
+        find.text('AutoFill is turned off for this vault'),
         findsOneWidget,
       );
     });
@@ -960,7 +960,7 @@ void main() {
       expect(demo.locked, isTrue);
       expect(demo.states.values.first, DatabaseState.disabled);
       expect(
-        find.text('AutoFill is turned off for this database'),
+        find.text('AutoFill is turned off for this vault'),
         findsOneWidget,
       );
       // It stays paired, and turning it on again asks for nothing.
@@ -996,16 +996,16 @@ void main() {
         ..shut(home)
         ..shut(family);
       await tester.pumpAndSettle();
-      expect(find.text('Databases'), findsNothing);
+      expect(find.text('Vaults'), findsNothing);
     });
 
     testWidgets('come second while Chrome waits', (tester) async {
       await show(tester);
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('Databases'), lessThan(top('Chrome access locked')));
+      expect(top('Vaults'), lessThan(top('Chrome access locked')));
       unawaited(demo.requestUnlock());
       await tester.pumpAndSettle();
-      expect(top('Databases'), greaterThan(top('Chrome access locked')));
+      expect(top('Vaults'), greaterThan(top('Chrome access locked')));
     });
 
     testWidgets('add and remove with the keyboard', (tester) async {

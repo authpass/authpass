@@ -10,6 +10,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -1178,7 +1179,7 @@ void main() {
     add('Account new');
     add('Unrelated');
     await picker(tester);
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.byIcon(AppIcons.search));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText), 'Account');
     await tester.pumpAndSettle();
@@ -1281,7 +1282,7 @@ void main() {
       await picker(tester);
       expect(find.byType(EditableText), findsNothing);
       expect(find.byType(PasswordEntryTile), findsNWidgets(2));
-      await tester.tap(find.byIcon(Icons.search));
+      await tester.tap(find.byIcon(AppIcons.search));
       await tester.pumpAndSettle();
       expect(find.byType(EditableText), findsOneWidget);
       await tester.enterText(find.byType(EditableText), 'login');

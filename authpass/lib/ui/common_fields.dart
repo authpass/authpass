@@ -1,4 +1,5 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:collection/collection.dart' show IterableExtension;
@@ -15,7 +16,7 @@ class CommonField {
     this.autocorrect = false,
     this.enableSuggestions = false,
     this.textCapitalization = TextCapitalization.none,
-    this.icon = Icons.label_outline,
+    this.icon = AppIcons.field,
     this.showByDefault = true,
     this.legacy = false,
   });
@@ -55,7 +56,7 @@ class CommonFields {
           key: KdbxKeyCommon.TITLE,
           displayName: loc.fieldTitle,
           includeInSearch: true,
-          icon: Icons.label,
+          icon: AppIcons.field,
           autocorrect: true,
           enableSuggestions: true,
           textCapitalization: TextCapitalization.sentences,
@@ -65,33 +66,33 @@ class CommonFields {
           displayName: loc.fieldWebsite,
           includeInSearch: true,
           keyboardType: TextInputType.url,
-          icon: Icons.link,
+          icon: AppIcons.link,
         ),
         CommonField(
           key: KdbxKeyCommon.USER_NAME,
           displayName: loc.fieldUserName,
           includeInSearch: true,
           keyboardType: TextInputType.emailAddress,
-          icon: Icons.account_circle,
+          icon: AppIcons.user,
         ),
         CommonField(
           key: KdbxKeyCommon.PASSWORD,
           displayName: loc.fieldPassword,
           protect: true,
           keyboardType: TextInputType.visiblePassword,
-          icon: Icons.lock,
+          icon: AppIcons.key,
         ),
         CommonField(
           key: KdbxTotp.otp,
           displayName: loc.fieldTotp,
-          icon: Icons.watch_later,
+          icon: AppIcons.time,
           protect: true,
           showByDefault: false,
         ),
         CommonField(
           key: KdbxTotp.legacy,
           displayName: loc.fieldTotp,
-          icon: Icons.watch_later,
+          icon: AppIcons.time,
           protect: true,
           showByDefault: false,
           legacy: true,

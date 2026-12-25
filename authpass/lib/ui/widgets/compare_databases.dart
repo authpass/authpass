@@ -3,6 +3,7 @@ import 'package:authpass/bloc/kdbx/database_comparison.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/compare_databases_screen.dart';
 import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart'
     show RunWithProgress;
@@ -207,7 +208,7 @@ class _DatabaseChooser extends StatelessWidget {
             ],
             const Divider(),
             ListTile(
-              leading: const Icon(Icons.folder_open),
+              leading: const Icon(AppIcons.openFile),
               title: Text(loc.compareDatabasesChooseFile),
               subtitle: Text(loc.compareDatabasesChooseFileSubtitle),
               onTap: () => Navigator.of(context).pop(const _Choice(null)),
@@ -390,7 +391,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
               ),
               const SizedBox(height: 8),
               TextButton.icon(
-                icon: const Icon(Icons.key),
+                icon: const Icon(AppIcons.key),
                 label: Text(_keyFile?.name ?? loc.useKeyFile),
                 onPressed: _isReading ? null : _chooseKeyFile,
               ),

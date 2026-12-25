@@ -1,6 +1,7 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Validator which reports [message] for the value which was just rejected as
@@ -70,8 +71,8 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
         labelText: widget.labelText,
         suffixIcon: IconButton(
           icon: _obscureText
-              ? const FaIcon(FontAwesomeIcons.eye)
-              : const FaIcon(FontAwesomeIcons.eyeSlash),
+              ? const Icon(AppIcons.visible)
+              : const Icon(AppIcons.hidden),
           onPressed: () {
             setState(() {
               _obscureText = !_obscureText;
@@ -83,6 +84,7 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
       autocorrect: false,
       autovalidateMode: widget.autovalidateMode,
       obscureText: _obscureText,
+      style: const TextStyle(fontFamily: AuthPassTheme.monoFontFamily),
       validator: widget.validator,
       onEditingComplete: widget.onEditingComplete,
       onChanged: (value) {
