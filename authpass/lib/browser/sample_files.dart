@@ -8,6 +8,7 @@ import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as p;
 
+import 'codes.dart';
 import 'database.dart';
 
 abstract class ChromeFiles {
@@ -180,7 +181,11 @@ class SampleFiles implements ChromeFiles {
   }
 }
 
-Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
+/// The logins that can be filled, or the entries with a usable one-time [code].
+Iterable<KdbxEntry> searchableEntries(
+  KdbxGroup group, {
+  bool code = false,
+}) sync* {
   if (group == group.file.recycleBin || group.enableSearching.get() == false) {
     return;
   }
@@ -189,6 +194,15 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
     // literal KeePass field reference or assume a field exists.
     final field = entry.getString(KdbxKeyCommon.USER_NAME);
     final username = field is PlainValue ? field.getText() : null;
+    if (code) {
+      // Some people keep codes apart from their logins, without a user name.
+      if ((field.isNullOrEmpty() ||
+              (username != null && isFillable(username))) &&
+          fillableToken(entry) != null) {
+        yield entry;
+      }
+      continue;
+    }
     if (!entry.getString(KdbxKeyCommon.PASSWORD).isNullOrEmpty() &&
         username != null &&
         isFillable(username)) {
@@ -196,7 +210,7 @@ Iterable<KdbxEntry> searchableEntries(KdbxGroup group) sync* {
     }
   }
   for (final child in group.groups) {
-    yield* searchableEntries(child);
+    yield* searchableEntries(child, code: code);
   }
 }
 
