@@ -3079,7 +3079,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get createVaultName => 'Name';
 
   @override
-  String get createVaultRepeat => 'Repeat the password';
+  String get createVaultRepeat => 'Repeat it';
 
   @override
   String get createVaultMismatch => 'The two passwords are not the same.';

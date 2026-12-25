@@ -5099,7 +5099,7 @@ abstract class AppLocalizations {
   /// Label of the second password field when creating a vault.
   ///
   /// In en, this message translates to:
-  /// **'Repeat the password'**
+  /// **'Repeat it'**
   String get createVaultRepeat;
 
   /// Below createVaultRepeat.
