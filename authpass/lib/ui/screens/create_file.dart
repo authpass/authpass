@@ -2,9 +2,12 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/import/import_into_vault.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
+import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
@@ -22,18 +25,24 @@ import 'package:zxcvbn/zxcvbn.dart';
 final _logger = Logger('create_file');
 
 class CreateFile extends StatefulWidget {
-  const CreateFile({this.target});
-  static PageRoute<void> route({CloudStorageSaveTarget? target}) =>
-      MaterialPageRoute(
-        settings: const RouteSettings(
-          name: '/createFile',
-        ),
-        builder: (context) => CreateFile(
-          target: target,
-        ),
-      );
+  const CreateFile({this.target, this.import});
+  static PageRoute<void> route({
+    CloudStorageSaveTarget? target,
+    PasswordImport? import,
+  }) => MaterialPageRoute(
+    settings: const RouteSettings(
+      name: '/createFile',
+    ),
+    builder: (context) => CreateFile(
+      target: target,
+      import: import,
+    ),
+  );
 
   final CloudStorageSaveTarget? target;
+
+  /// What the new file will have in it. The user can still change that.
+  final PasswordImport? import;
 
   @override
   _CreateFileState createState() => _CreateFileState();
@@ -50,12 +59,20 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   Result? _strength;
   AndroidCredentialLock? _lock;
   int _passwordGeneration = 0;
+  late PasswordImport? _import = widget.import;
+
+  /// Whether the app was locked while there was an [_import].
+  bool _wasImportDropped = false;
+
+  /// Only opening the file picker does not change it.
+  int? _pickerEpoch;
 
   @override
   void initState() {
     super.initState();
     _lock = context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetPassword);
+    _pickerEpoch = _lock?.pickerEpoch;
   }
 
   void _resetPassword() {
@@ -63,7 +80,26 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
       _password.clear();
       _strength = null;
       _passwordGeneration++;
+      if (_pickerEpoch != _lock?.pickerEpoch) {
+        _pickerEpoch = _lock?.pickerEpoch;
+        if (_import != null) {
+          _import = null;
+          _wasImportDropped = true;
+        }
+      }
     });
+  }
+
+  Future<void> _chooseImport() async {
+    final import = await Navigator.of(
+      context,
+    ).push(ImportPasswordsScreen.route());
+    if (import != null && mounted) {
+      setState(() {
+        _import = import;
+        _wasImportDropped = false;
+      });
+    }
   }
 
   @override
@@ -95,101 +131,112 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
       ),
       body: Form(
         key: _formKey,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 4),
-          child: Theme(
-            data: theme.copyWith(
-              inputDecorationTheme: theme.inputDecorationTheme.copyWith(
-                filled: true,
+        child: ExpandToFitScreen(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 4),
+            child: Theme(
+              data: theme.copyWith(
+                inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                  filled: true,
+                ),
               ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                if (target != null) ...[
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      target.provider.displayIcon.iconData.widget(),
-                      const SizedBox(width: 16),
-                      Text(target.provider.displayName),
-                      ...?target.parent?.let(
-                        (it) => [
-                          const Text(CharConstants.chevronRight),
-                          Text(it.pathOrBaseName),
-                        ],
-                      ),
-                    ],
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (target != null) ...[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        target.provider.displayIcon.iconData.widget(),
+                        const SizedBox(width: 16),
+                        Text(target.provider.displayName),
+                        ...?target.parent?.let(
+                          (it) => [
+                            const Text(CharConstants.chevronRight),
+                            Text(it.pathOrBaseName),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  TextFormField(
+                    controller: _databaseName,
+                    decoration: InputDecoration(
+                      labelText: loc.nameNewPasswordDatabase,
+                      suffixText: '.kdbx', // NON-NLS
+                      filled: true,
+                    ),
+                    textInputAction: TextInputAction.next,
+                    onFieldSubmitted: (val) => _passwordFocus.requestFocus(),
+                    validator: (val) {
+                      if (val!.isEmpty) {
+                        return loc.validatorNameMissing;
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 16),
-                ],
-                TextFormField(
-                  controller: _databaseName,
-                  decoration: InputDecoration(
-                    labelText: loc.nameNewPasswordDatabase,
-                    suffixText: '.kdbx', // NON-NLS
-                    filled: true,
+                  _ImportChoice(
+                    import: _import,
+                    wasDropped: _wasImportDropped,
+                    onChoose: task == null ? _chooseImport : null,
+                    onRemove: task == null
+                        ? () => setState(() => _import = null)
+                        : null,
                   ),
-                  textInputAction: TextInputAction.next,
-                  onFieldSubmitted: (val) => _passwordFocus.requestFocus(),
-                  validator: (val) {
-                    if (val!.isEmpty) {
-                      return loc.validatorNameMissing;
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                PasswordInputField(
-                  key: ValueKey(_passwordGeneration),
-                  labelText: loc.inputMasterPasswordText,
-                  controller: _password,
-                  focusNode: _passwordFocus,
-                  autofocus: true,
-                  onFieldSubmitted: (val) => _submitCallback()?.call(),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  onChanged: (value) {
-                    final userInput = _databaseName.text.pathCase.split(
-                      CharConstants.slash,
-                    );
-                    setState(() {
-                      if (value.isEmpty) {
-                        _strength = null;
-                      } else {
-                        _strength = _zxcvbn.evaluate(
-                          value,
-                          userInputs: userInput,
-                        );
+                  const SizedBox(height: 16),
+                  PasswordInputField(
+                    key: ValueKey(_passwordGeneration),
+                    labelText: loc.inputMasterPasswordText,
+                    controller: _password,
+                    focusNode: _passwordFocus,
+                    autofocus: true,
+                    onFieldSubmitted: (val) => _submitCallback()?.call(),
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    onChanged: (value) {
+                      final userInput = _databaseName.text.pathCase.split(
+                        CharConstants.slash,
+                      );
+                      setState(() {
+                        if (value.isEmpty) {
+                          _strength = null;
+                        } else {
+                          _strength = _zxcvbn.evaluate(
+                            value,
+                            userInputs: userInput,
+                          );
+                        }
+                      });
+                    },
+                    validator: (val) {
+                      if (val == null || val.isEmpty) {
+                        return loc.masterPasswordMissingCreate;
                       }
-                    });
-                  },
-                  validator: (val) {
-                    if (val == null || val.isEmpty) {
-                      return loc.masterPasswordMissingCreate;
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 8),
-                PasswordStrengthDisplay(strength: _strength),
-                const SizedBox(height: 8),
-                Text(
-                  loc.masterPasswordDescription,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                Container(
-                  padding: const EdgeInsets.only(top: 8),
-                  alignment: Alignment.centerRight,
-                  child: task != null
-                      ? const CircularProgressIndicator()
-                      : PrimaryButton(
-                          large: false,
-                          onPressed: _submitCallback(),
-                          child: Text(loc.createDatabaseAction),
-                        ),
-                ),
-              ],
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  PasswordStrengthDisplay(strength: _strength),
+                  const SizedBox(height: 8),
+                  Text(
+                    loc.masterPasswordDescription,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  Container(
+                    padding: const EdgeInsets.only(top: 8),
+                    alignment: Alignment.centerRight,
+                    child: task != null
+                        ? const CircularProgressIndicator()
+                        : PrimaryButton(
+                            large: false,
+                            onPressed: _submitCallback(),
+                            child: Text(loc.createDatabaseAction),
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -200,16 +247,36 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   VoidCallback? _submitCallback() => asyncTaskCallback((progress) async {
     if (_formKey.currentState!.validate()) {
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
+      final import = _import;
       try {
         final created = await kdbxBloc.createFile(
           password: _password.text,
           databaseName: _databaseName.text,
           openAfterCreate: true,
           target: widget.target,
+          fill: import == null
+              ? null
+              : (file) => importIntoVault(import.export, file),
         );
         _logger.finest('Created file $created');
         if (!mounted) {
           return;
+        }
+        if (import != null) {
+          final loc = AppLocalizations.of(context);
+          await DialogUtils.showSimpleAlertDialog(
+            context,
+            loc.importPasswordsDoneTitle,
+            loc.importPasswordsDoneBody(
+              import.export.entries.length,
+              import.fileName,
+            ),
+            routeAppend: 'importPasswordsDone',
+            barrierDismissible: false,
+          );
+          if (!mounted) {
+            return;
+          }
         }
         if (kdbxBloc.fileForFileSource(created) == null) {
           _password.clear();
@@ -242,6 +309,60 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
       }
     }
   });
+}
+
+/// Offers to import passwords, or tells which ones will be imported.
+class _ImportChoice extends StatelessWidget {
+  const _ImportChoice({
+    required this.import,
+    required this.wasDropped,
+    required this.onChoose,
+    required this.onRemove,
+  });
+
+  final PasswordImport? import;
+  final bool wasDropped;
+  final VoidCallback? onChoose;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    if (import case final import?) {
+      return Row(
+        spacing: 8,
+        children: [
+          const Icon(Icons.playlist_add_check),
+          Expanded(
+            child: Text(
+              loc.importPasswordsPending(
+                import.export.entries.length,
+                import.fileName,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onRemove,
+            tooltip: loc.importPasswordsRemove,
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (wasDropped) ...[
+          Text(loc.importPasswordsDropped),
+        ],
+        TextButton.icon(
+          onPressed: onChoose,
+          icon: const Icon(Icons.playlist_add),
+          label: Text(loc.importPasswordsAction),
+        ),
+      ],
+    );
+  }
 }
 
 class PasswordStrengthDisplay extends ImplicitlyAnimatedWidget {
