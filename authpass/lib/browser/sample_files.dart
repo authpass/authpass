@@ -46,15 +46,25 @@ extension DatabaseLabels on ChromeFiles {
   /// the same here, such as a copy that is open next to the paired one, get an
   /// identifier.
   String label(Database db, Set<Database> scope) {
-    final found = find({...scope, db});
-    final own = found[db]!.database.label;
-    final same = {
-      for (final item in found.values) ...{item.database},
-      ...others(scope).keys,
-    }.where((other) => other.label == own);
-    return same.length > 1
-        ? '$own · ${db.name.substring(0, 6)}' // NON-NLS
-        : own;
+    final open = others(scope).keys;
+    // On another WebDAV server, an open file can have the ID of a paired one.
+    // Only the location tells them apart, and each has its own name.
+    final own =
+        open
+            .where((other) => other == db && other.location == db.location)
+            .firstOrNull ??
+        find({...scope, db})[db]!.database;
+    final same = [
+      for (final item in find(scope).values) ...[item.database],
+      ...open,
+    ].where((other) => other.label == own.label);
+    if (same.length < 2) {
+      return own.label;
+    }
+    final id = same.where((other) => other == own).length > 1
+        ? own.location ?? own.name
+        : own.name;
+    return '${own.label} · ${id.substring(0, 6)}'; // NON-NLS
   }
 }
 

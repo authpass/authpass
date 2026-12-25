@@ -116,15 +116,18 @@ class _Drive extends Fake implements CloudStorageProvider {
 class _WebDavHelper extends CloudStorageHelperMock {
   String server = 'https://one.example.com/dav/';
   String username = 'synthetic';
+  bool broken = false;
 
   @override
-  Future<String?> loadCredentials(String cloudStorageId) async => json.encode(
-    UserNamePasswordCredentials(
-      baseUrl: server,
-      username: username,
-      password: 'synthetic',
-    ),
-  );
+  Future<String?> loadCredentials(String cloudStorageId) async => broken
+      ? throw StateError('synthetic')
+      : json.encode(
+          UserNamePasswordCredentials(
+            baseUrl: server,
+            username: username,
+            password: 'synthetic',
+          ),
+        );
 }
 
 FileSource local(String uuid, String path) =>
@@ -153,6 +156,9 @@ void main() {
   /// What Keychain or the registry would hold. Null needs a reset.
   Map<String, String>? stored;
   late bool writable;
+
+  /// Runs while a change is written.
+  void Function()? onWrite;
   late List<String> prompts;
   late Future<bool> Function() authenticate;
 
@@ -168,6 +174,7 @@ void main() {
     bloc = _Bloc();
     stored = {};
     writable = true;
+    onWrite = null;
     prompts = [];
     authenticate = () async => true;
     messenger.setMockMethodCallHandler(demoChannel, (call) async {
@@ -175,6 +182,7 @@ void main() {
         case 'restore':
           return stored;
         case 'update':
+          onWrite?.call();
           stored = writable
               ? (call.arguments as Map).cast<String, String>()
               : null;
@@ -445,6 +453,78 @@ void main() {
       expect(await matches('a'), isFalse);
     });
 
+    test('does not count until the storage says which one it is', () async {
+      final helper = _WebDavHelper();
+      final file = await vault('Work');
+      FileSource source() => cloud(
+        'a',
+        provider: WebDavProvider(helper: helper),
+        id: '/dav/v',
+      );
+      bloc.open(file, source());
+      await settle();
+      await settle();
+      await paired(demo.available);
+      expect(await demo.unlock(), isTrue);
+      bloc.shut(file);
+
+      helper.broken = true;
+      bloc.open(file, source());
+      await settle();
+      await settle();
+      expect(demo.states.values, [DatabaseState.closed]);
+      expect(demo.ready, isFalse);
+      prompts.clear();
+      expect(await demo.unlock(), isFalse);
+      expect(prompts, isEmpty);
+
+      bloc.shut(file);
+      helper.broken = false;
+      bloc.open(file, source());
+      expect(demo.ready, isFalse);
+      await settle();
+      await settle();
+      expect(demo.ready, isTrue);
+      expect(await demo.unlock(), isTrue);
+    });
+
+    test('has its own name in the prompt on another WebDAV server', () async {
+      final helper = _WebDavHelper();
+      FileSource source() => cloud(
+        'a',
+        provider: WebDavProvider(helper: helper),
+        id: '/dav/v',
+      );
+      final file = await vault('Work');
+      bloc.open(file, source());
+      await settle();
+      await settle();
+      await paired(demo.available);
+      expect(await demo.unlock(), isTrue);
+      bloc.shut(file);
+
+      helper.server = 'https://two.example.com/dav/';
+      bloc.open(file, source());
+      await settle();
+      await settle();
+      // It has the same ID and even the same name.
+      final both = [...labels(), demo.label(demo.addable.single)];
+      expect(both.toSet(), hasLength(2));
+      expect(both, everyElement(startsWith('Work · vault.kdbx · WebDAV · ')));
+
+      file.body.meta.databaseName.set('Private');
+      await file.save();
+      await settle();
+      expect(labels(), ['Work · vault.kdbx · WebDAV']);
+      prompts.clear();
+      expect(await demo.add(demo.addable.single), isTrue);
+      expect(
+        prompts.single,
+        'let Chrome also use Private · vault.kdbx · WebDAV',
+      );
+      expect(labels(), ['Private · vault.kdbx · WebDAV']);
+    });
+
     test('counts once when it is open twice', () async {
       final file = await vault('Work');
       final other = await vault('Other');
@@ -624,6 +704,17 @@ void main() {
       await restart();
       expect(demo.storageError, isTrue);
     });
+
+    test('are gone, too, if storing a change throws', () async {
+      expect(await demo.unlock(), isTrue);
+      onWrite = () => throw PlatformException(code: 'synthetic');
+      await demo.remove(demo.states.keys.last);
+      expect(demo.storageError, isTrue);
+      expect(demo.saving, isFalse);
+      expect(demo.locked, isTrue);
+      expect(demo.databases, isEmpty);
+      expect(await demo.unlock(), isFalse);
+    });
   });
 
   group('Another database', () {
@@ -708,6 +799,19 @@ void main() {
       expect(demo.storageError, isTrue);
       expect(demo.locked, isTrue);
       expect(demo.databases, isEmpty);
+    });
+
+    test('stays added when access is locked while it is stored', () async {
+      expect(await demo.unlock(), isTrue);
+      bloc.open(other, local('2', 'other.kdbx'));
+      onWrite = demo.lock;
+      expect(await demo.add(demo.addable.single), isTrue);
+      expect(demo.locked, isTrue);
+      expect(demo.saving, isFalse);
+      expect(demo.states, hasLength(2));
+      await restart();
+      expect(demo.states, hasLength(2));
+      expect(demo.locked, isTrue);
     });
 
     test('is not added when Chrome access is locked meanwhile', () async {

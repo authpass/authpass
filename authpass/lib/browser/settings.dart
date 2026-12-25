@@ -16,7 +16,8 @@ class BrowserSettings extends InheritedWidget {
     super.key,
   });
 
-  /// Opens the AutoFill page. Null until the bridge is ready.
+  /// Opens the AutoFill page. Null until the bridge is ready, and after it
+  /// stopped.
   final VoidCallback? open;
 
   /// Whether the bridge couldn't start, or stopped.

@@ -129,14 +129,13 @@ class OpenFiles implements ChromeFiles {
     final matches = <Database, _OpenFile>{};
     for (final db in scope) {
       for (final file in open) {
-        final (location, now) = (db.location, file.database.location);
         // The saved path of a WebDAV file leads elsewhere after signing in to
-        // another server. A local file may have been moved.
+        // another server. Until the storage says where that is, it doesn't
+        // count either. A local file may have been moved.
         if (file.database == db &&
             !(file.item.fileSource is FileSourceCloudStorage &&
-                location != null &&
-                now != null &&
-                location != now)) {
+                db.location != null &&
+                db.location != file.database.location)) {
           matches[db] = file;
         }
       }

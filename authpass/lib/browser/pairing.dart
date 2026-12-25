@@ -743,6 +743,7 @@ class Demo extends ChangeNotifier {
 
   /// Allows Chrome to use [db] as well, after an approval that names it. Does
   /// not unlock access, but if it is unlocked already, this includes [db].
+  /// Returns whether it was added.
   Future<bool> add(Database db) async {
     final current = profile;
     if (current == null ||
@@ -768,10 +769,11 @@ class Demo extends ChangeNotifier {
         db,
       });
       await _store(current);
-      if (profile != current || generation != before) {
+      if (profile != current || storageError) {
         return false;
       }
-      if (!locked) {
+      // Locking meanwhile ends the session, but the approval was given.
+      if (!locked && generation == before) {
         final session = {...databases.keys, db};
         _close();
         before = generation;

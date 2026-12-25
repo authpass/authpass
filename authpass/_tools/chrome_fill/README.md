@@ -262,7 +262,11 @@ preview records are ignored and require pairing again. The record contains
 the scoped grant, the browser's public signing key and the reply key.
 It contains no database password.
 It replaces the grant with an invalid record before deletion. A failed
-deletion then requires reset. DPAPI does not isolate programs running as
+deletion then requires reset. A change that can't be written is replaced with
+the invalid record, too. There is no separate marker as on the Mac: if Windows
+refuses every write, the previous grant stays and returns after a restart, with
+a database that was just removed. AuthPass locks access and reports the error.
+Reset the pairing there before quitting. DPAPI does not isolate programs running as
 the same user. The desktop
 [verification prompt](https://learn.microsoft.com/en-us/windows/win32/api/userconsentverifierinterop/nf-userconsentverifierinterop-iuserconsentverifierinterop-requestverificationforwindowasync)
 accepts Windows Hello including a PIN. Session lock, disconnection and
@@ -508,9 +512,10 @@ A grant binds the source UUID and the root group UUID. Choosing a file again
 in the cloud list or the file picker creates a new source, so the grant also
 remembers a fingerprint of the location: the path of a local file, or the
 file ID of the cloud provider, together with the root group UUID. For WebDAV
-that ID is the full address and the user name. A copy stored elsewhere does
-not match and has to be added. A file that replaces the paired one at the same
-place and has the same root group does match.
+that ID is the full address and the user name. While AuthPass can't tell the
+file ID, for example when signed out, the file does not match. A copy stored
+elsewhere does not match either and has to be added. A file that replaces the
+paired one at the same place and has the same root group does match.
 
 Names and locations are stored with the grant, never full paths. Pairings
 from AuthPass 1.10.0 and older have none. They keep working and get them with
@@ -546,7 +551,7 @@ reveals no account, pairing or lock state. Chrome checks the connection
 using a signed status request and an encrypted reply with the lock state.
 The extension never retries an interrupted fill. A status check never
 unlocks Chrome access. Each restart begins locked. The app must have
-all paired databases open before the person can unlock Chrome access.
+at least one paired database open before the person can unlock Chrome access.
 A successful unlock starts a fresh 15-minute window. **Before every fill**
 still asks again at selection.
 
