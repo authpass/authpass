@@ -7,7 +7,8 @@ environment:
   # Keep the app's Dart language version. Flutter 3.50 supplies Dart 3.14
   # for authpass_totp and matches the pin in _tools/_flutter_version.sh.
   sdk: '>=3.10.0 <4.0.0'
-  flutter: '>=3.50.0'
+  # Older versions generate localizations for the Material library of the SDK.
+  flutter: '>=3.50.2'
 
 dependencies:
   flutter:
@@ -234,7 +235,7 @@ dependencies:
   native_toolchain_c: ^0.19.6
   # AuthPass Cloud email deps
   enough_mail: ^3.0.0
-  flutter_widget_from_html: ^0.17.0
+  flutter_widget_from_html: ^0.18.0
 #  flutter_html: #^2.0.0-nullsafety.1
 #    git:
 #      url: https://github.com/Sub6Resources/flutter_html.git
