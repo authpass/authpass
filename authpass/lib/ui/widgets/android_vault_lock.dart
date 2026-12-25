@@ -101,17 +101,23 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
           // Undo actions) on its own offstage scaffolds.
           ScaffoldMessenger(
             child: HeroControllerScope.none(
-              child: Navigator(
-                key: ValueKey(token),
-                onGenerateRoute: (_) => MaterialPageRoute<void>(
-                  builder: (_) => _ResumeDrafts(
-                    token: token,
-                    resume: () {
-                      if (mounted && _token == token) {
-                        setState(() => _token = null);
-                        _credentials.resume();
-                      }
-                    },
+              // MainActivity blocks Back on this screen. Android must not hear
+              // that there is nothing to pop here, because it would still
+              // believe that after resuming, and close the app on Back.
+              child: NotificationListener<NavigationNotification>(
+                onNotification: (_) => true,
+                child: Navigator(
+                  key: ValueKey(token),
+                  onGenerateRoute: (_) => MaterialPageRoute<void>(
+                    builder: (_) => _ResumeDrafts(
+                      token: token,
+                      resume: () {
+                        if (mounted && _token == token) {
+                          setState(() => _token = null);
+                          _credentials.resume();
+                        }
+                      },
+                    ),
                   ),
                 ),
               ),
