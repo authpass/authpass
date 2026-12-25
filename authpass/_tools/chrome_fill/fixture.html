@@ -23,7 +23,7 @@
 </form>
 <p id="status">This local page never submits your details.</p>
 <a href="/">Both fields</a><a href="/username">Username only</a><a href="/password">Password only</a>
-<a href="/dynamic">Dynamic sign-in</a>
+<a href="/dynamic">Dynamic sign-in</a><a href="/code">One-time code</a><a href="/digits">Separate digits</a>
 <script>
   const form = document.querySelector('form');
   if (location.pathname === '/username') {
@@ -40,6 +40,20 @@
     setInterval(() => {
       status.textContent = 'Page updated after ' + ++seconds + 's. Nothing was sent.';
     }, 1000);
+  }
+  // The usual shape of a second sign-in step, as on GitLab.
+  if (location.pathname === '/code') {
+    form.action = '/code';
+    form.innerHTML = `<input type="hidden" name="authenticity_token" value="sample">
+      <input type="hidden" name="user[remember_me]" value="0">
+      <label for="user_otp_attempt">Enter verification code</label>
+      <input id="user_otp_attempt" name="user[otp_attempt]" type="text" autocomplete="one-time-code" inputmode="numeric" value="">
+      <button>Verify code</button>`;
+  }
+  // The extension must leave these alone for now.
+  if (location.pathname === '/digits') {
+    form.innerHTML = '<input inputmode="numeric" maxlength="1">'.repeat(6) + '<button>Verify code</button>';
+    form.elements[0].autocomplete = 'one-time-code';
   }
   let submissions = 0;
   let inputs = 0;

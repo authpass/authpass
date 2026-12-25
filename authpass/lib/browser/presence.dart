@@ -85,7 +85,7 @@ class MacPresence extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> fill(String origin) async {
+  Future<bool> fill(String origin, {bool code = false}) async {
     if (_revoked || checking || !configured) {
       return false;
     }
@@ -93,7 +93,9 @@ class MacPresence extends ChangeNotifier {
       return true;
     }
     return _check(
-      browserStrings.chromeFillReason(origin),
+      code
+          ? browserStrings.chromeFillCodeReason(origin)
+          : browserStrings.chromeFillReason(origin),
       reuse: frequency == Frequency.recent,
     );
   }
