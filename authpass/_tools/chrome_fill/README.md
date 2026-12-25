@@ -7,7 +7,7 @@ native host. The extension has its own version and distribution. The
 [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#test-instructions-tab)
 covers a regular install. Use only synthetic logins during testing.
 
-Open **Preferences → Chrome autofill** or use **Ctrl+Shift+Y** on Windows
+Open **Preferences → AutoFill** or use **Ctrl+Shift+Y** on Windows
 or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
 or share databases. **Pair Chrome** first registers the helper for the
 current OS user if needed. Opening the settings only reads the registration.
@@ -109,7 +109,7 @@ anything, start AuthPass or enable remote debugging.
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
-   `sample-work`. Choose **Preferences → Chrome autofill → Pair Chrome**.
+   `sample-work`. Choose **Preferences → AutoFill → Pair Chrome**.
    Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. The kit remembers the folder until you
@@ -149,8 +149,8 @@ anything, start AuthPass or enable remote debugging.
    The username has no autocomplete marker and the page updates every second.
    Both fields should still fill when you choose an account.
 6. Click **Lock Chrome access** or quit and reopen just the app. After
-   restarting, reopen the paired files from Recent and return to **Chrome
-   autofill**. Opening via the file picker requires pairing again.
+   restarting, reopen at least one paired file and return to **Chrome
+   autofill**. The others say **Not open in AuthPass** there.
    Click **Check connection** in the extension. Expect **Ready to fill** and that AuthPass will ask to unlock first.
    To restart Chrome alone, quit the test browser and run the same
    `node` command again. Leave AuthPass running. No new pairing is needed.
@@ -158,8 +158,8 @@ anything, start AuthPass or enable remote debugging.
    before showing any accounts. Cancel or navigate away to stop that request.
 7. While the chooser is open, press **⇧⌘Y** in AuthPass to switch to **Chrome
    autofill** and try **Disconnect Chrome**. This cancels the request and
-   revokes access. To change the selection, go back to the
-   pairing page in Chrome, reload it and start again from AuthPass.
+   revokes access. To only change the selection, use **Add…** and **Remove**
+   next to the databases instead.
 
 The [manifest key](../../../browser_extensions/autofill/chrome/manifest.json)
 gives the interactive unpacked build the registered Chrome Web Store ID.
@@ -225,7 +225,7 @@ ID and leaves remote debugging off.
 
 1. In AuthPass, open `personal.kdbx` and `work.kdbx` from the adjacent
    `Resources` directory using `sample-personal` and `sample-work`.
-2. Select **Preferences → Chrome autofill → Pair Chrome**. This also registers
+2. Select **Preferences → AutoFill → Pair Chrome**. This also registers
    the helper for all Chrome profiles of the test user. Compare codes
    in the extension and the app. Select only **Personal** and confirm with
    Windows Hello. The preview blocks pairing if Hello is unavailable.
@@ -234,17 +234,18 @@ ID and leaves remote debugging off.
    in AuthPass to manage open files.
    Close the selected file during a request and check the form stays empty.
 4. Restart `authpass.exe` from the same directory while Chrome stays open.
-   Request a login while locked, then reopen the original vault from Recent.
-   The file picker creates a new source identity and requires pairing again.
-   Return to **Chrome autofill** and require a fresh Hello check
+   Request a login while locked, then reopen the original vault, from Recent
+   or with the file picker. A copy in another folder must not count.
+   Return to **AutoFill** and require a fresh Hello check
    to unlock the waiting request. **Lock Chrome access** leaves the app's own open
    files alone. **Disconnect Chrome** revokes the grant. Disconnect and
    choose **Remove registration** before removing the extension.
 
 The [open-file adapter](../../lib/browser/open_files.dart) borrows saved, autofill-enabled
-files from the same KdbxBloc as the rest of the app. A grant binds the source
-UUID and root group UUID. A changed identity needs a new pairing. A closed,
-edited or excluded file invalidates the current selection. The chooser
+files from the same KdbxBloc as the rest of the app. See
+[Pairing and database scope](#pairing-and-database-scope) for how a grant
+finds them. Closing, editing or excluding a file in use locks Chrome access.
+The chooser
 shows the database name, local filename and a short identifier to distinguish
 copies. If the native listener stops, Chrome access locks and the app stays
 open so you can save your changes before restarting. The preview
@@ -261,7 +262,12 @@ preview records are ignored and require pairing again. The record contains
 the scoped grant, the browser's public signing key and the reply key.
 It contains no database password.
 It replaces the grant with an invalid record before deletion. A failed
-deletion then requires reset. DPAPI does not isolate programs running as
+deletion then requires reset. If a change can't be written, the grant is
+cleared the same way. There is no separate marker as on the Mac: if Windows
+refuses every write, the previous grant stays and returns after a restart, with
+a database that was just removed. AuthPass locks access and reports the error.
+A reset needs to write, too, so it only helps once Windows allows that again.
+DPAPI does not isolate programs running as
 the same user. The desktop
 [verification prompt](https://learn.microsoft.com/en-us/windows/win32/api/userconsentverifierinterop/nf-userconsentverifierinterop-iuserconsentverifierinterop-requestverificationforwindowasync)
 accepts Windows Hello including a PIN. Session lock, disconnection and
@@ -403,7 +409,7 @@ node ../browser_extensions/autofill/chrome/extension_test.mjs "$out"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
 AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
-flutter test test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_windows_test.dart
+flutter test test/autofill/autofill_page_test.dart test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_databases_test.dart test/autofill/chrome_windows_test.dart
 ```
 
 Keep `out` off `/tmp`. The folder and peer checks compare real paths and
@@ -486,7 +492,40 @@ Access starts only after this receipt. Otherwise the attempt expires 90
 seconds after the code appeared.
 The [Runner](../../lib/browser/pairing.dart) selects entries only from the allowed files before matching and
 checks membership again before release. Database names, account lists and
-scope choices stay in AuthPass. Changing scope requires a new pairing.
+scope choices stay in AuthPass.
+
+The [AutoFill page](../../lib/browser/page.dart) lists every open or paired
+database and why Chrome can't use it: closed, unsaved changes or AutoFill
+turned off. The others work without it. On a Mac the same list says whether
+Safari and other apps can use a database, see
+[the Mac extension](../../../docs/autofill/macos.md#phases-1-and-2-as-built).
+Only the list and its switch are shared. Turning on AutoFill for the Mac gives
+Chrome nothing, and the switch never adds a database to a pairing. An
+approval covers only the paired databases that were ready at that moment.
+When another one becomes ready, access locks and asks again. During a request
+this waits until the request ends.
+
+**Add…** asks for Touch ID or Windows Hello with the name of the database.
+**Remove** works at once. Removing the last one disconnects Chrome. Both work
+while access is locked, and Chrome keeps its keys.
+
+A grant binds the source UUID and the root group UUID. Choosing a file again
+in the cloud list or the file picker creates a new source, so the grant also
+remembers a fingerprint of the location: the path of a local file, or the
+file ID of the cloud provider, together with the root group UUID. For WebDAV
+that ID is the full address and the user name. While AuthPass can't tell the
+file ID, for example when signed out, a file does not match a grant that has a
+location, and can't be added again. A copy stored
+elsewhere does not match either and has to be added. A file that replaces the
+paired one at the same place and has the same root group does match.
+
+Names and locations are stored with the grant, never full paths. Pairings
+from AuthPass 1.10.0 and older have none. They keep working and get them with
+the next unlock. AuthPass 1.10.0 can't read a pairing with names, so going
+back to it needs a reset. On Windows the whole record has to fit into 4096
+bytes. With many databases, names are shortened, then left out. With about 30 or
+more, locations are left out, too. A database chosen again then has to be added
+again.
 
 Each signed request includes the run, Runner public key, origin, step and
 a single-use nonce. The bridge can see this metadata. The encrypted reply
@@ -499,9 +538,9 @@ After verifying the storage receipt, the Runner uses [SecItem](https://developer
 to store one generic-password item in the local Mac Keychain. Its service
 uses the bundle ID and its account is the hash of the pinned extension key.
 It holds the Chrome verification key, public app identity, reply key, scope,
-identifiers derived from the source and root UUIDs,
-presence configuration and frequency. No login values or authentication
-times are saved in this item. If the record is unreadable or the presence
+identifiers derived from the source and root UUIDs, database names,
+location fingerprints, presence configuration and frequency. No login values
+or authentication times are saved in this item. If the record is unreadable or the presence
 configuration changes, reset the pairing in AuthPass. An empty marker in
 the Runner sandbox blocks restoration during a Keychain write or deletion.
 If the operation fails or is interrupted, the marker stays until reset.
@@ -514,7 +553,7 @@ reveals no account, pairing or lock state. Chrome checks the connection
 using a signed status request and an encrypted reply with the lock state.
 The extension never retries an interrupted fill. A status check never
 unlocks Chrome access. Each restart begins locked. The app must have
-all paired databases open before the person can unlock Chrome access.
+at least one paired database open before the person can unlock Chrome access.
 A successful unlock starts a fresh 15-minute window. **Before every fill**
 still asks again at selection.
 

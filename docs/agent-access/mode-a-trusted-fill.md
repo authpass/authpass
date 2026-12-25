@@ -409,6 +409,10 @@ storm. Only one request per agent is pending at a time; any other gets
     private one to the extension;
   - for human autofill on a Mac with neither and agent access off, that
     database's master password, as for phone enrollment.
+
+  Removing a database needs none and works at once. For what the Chrome
+  extension does today, see
+  [Pairing and database scope](../../authpass/_tools/chrome_fill/README.md#pairing-and-database-scope).
 - After that, origin reports are signed and bound to the request's nonce, and
   fill payloads are encrypted to the extension's key. The native host only
   relays ciphertext. This follows the KeePassXC-Browser association model.
