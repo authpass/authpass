@@ -158,7 +158,7 @@ async function restore() {
       }
     } else {
       show('setup', 'Set up autofill', 'Connect to AuthPass',
-        'First choose Preferences → Chrome autofill → Pair Chrome in AuthPass. Then click Compare codes here.');
+        'First choose Preferences → AutoFill → Pair Chrome in AuthPass (Chrome autofill in version 1.10.0). Then click Compare codes here.');
     }
     button.hidden = false;
   } catch (error) {
@@ -168,8 +168,8 @@ async function restore() {
       // Someone who has paired before only needs to start AuthPass.
       const paired = Boolean(await profileStore().catch(() => {}));
       show('attention', 'Not connected', 'Can’t reach AuthPass', paired
-        ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → Chrome autofill there.'
-        : 'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get AuthPass.');
+        ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → AutoFill there (Chrome autofill in version 1.10.0).'
+        : 'Open AuthPass on this computer and choose Preferences → AutoFill → Pair Chrome (Chrome autofill in version 1.10.0). Don’t have it yet? Get AuthPass.');
       get.hidden = paired;
     }
   } finally {
