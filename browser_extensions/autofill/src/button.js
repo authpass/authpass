@@ -1,6 +1,6 @@
 // The page can see and imitate this control. It contains no account data
 // and can only ask the separate AuthPass window to show the chooser.
-if (window === top && !chrome.extension.inIncognitoContext &&
+if (embeddable() && !chrome.extension.inIncognitoContext &&
     eligibleOrigin(location.href) === window.origin &&
     (window.origin === DEMO_ORIGIN || fieldPattern(window.origin))) {
   const lifetime = new AbortController();

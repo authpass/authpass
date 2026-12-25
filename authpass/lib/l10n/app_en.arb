@@ -385,6 +385,16 @@
   "@chromeFillCode": {
     "description": "Title above the address of the website that asks for a one-time code, also known as TOTP or 2FA code"
   },
+  "chromeFillEmbedded": "Embedded in {page}",
+  "@chromeFillEmbedded": {
+    "description": "Below the address of the website that asks for a login, if its form is part of another page",
+    "placeholders": {
+      "page": {
+        "type": "String",
+        "example": "https://www.example.com"
+      }
+    }
+  },
   "chromeConfirmRelated": "Use {username} saved for {site} here?",
   "@chromeConfirmRelated": {
     "description": "Chrome account chooser after a site requests a login for confirm related",

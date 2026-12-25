@@ -329,6 +329,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chromeFillCode => 'Fill a one-time code in Chrome';
 
   @override
+  String chromeFillEmbedded(String page) {
+    return 'Embedded in $page';
+  }
+
+  @override
   String chromeConfirmRelated(String username, String site) {
     return 'Use $username saved for $site here?';
   }

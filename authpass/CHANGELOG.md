@@ -8,6 +8,7 @@ release notes. Untagged entries go everywhere.
 
 * [macos, windows] Chrome: fill one-time codes too. Needs version 0.7.0 of the Chrome extension.
 * [macos, windows] Chrome: fill the password when the website already filled in your username.
+* [macos, windows] Chrome: fill sign-in forms that a website embeds from another of its own addresses, as Apple does.
 
 ## 1.10.0
 

@@ -27,6 +27,7 @@
           <button id="pair" hidden disabled>Compare codes</button>
           <a hidden>Open test page <span aria-hidden="true">→</span></a>
           <a id="get" href="https://authpass.app/docs/chrome-autofill/#download" target="_blank" hidden>Get AuthPass <span aria-hidden="true">→</span></a>
+          <button id="embedded" hidden>Allow access</button>
           <button id="everywhere" hidden>Show on all websites</button>
           <button id="later" hidden>Not now</button>
           <button id="retry" disabled>Check connection</button>
@@ -99,7 +100,8 @@
     <details>
       <summary>Privacy</summary>
       <p>AuthPass keeps pairing keys in this Chrome profile. When you request a fill, the extension checks the active sign-in page
-        and sends its origin and the requested fields to the desktop app. Only the login details you approve
+        and sends its origin and the requested fields to the desktop app. If the form is in an embedded page,
+        it also sends the origins of the pages around it. Only the login details you approve
         or the current one-time code go into the form. Where you turned on the button in login fields, the extension
         looks for empty sign-in and one-time code fields on each page. It tells AuthPass nothing about the page until you click the button. The extension never submits the form or sends data to an analytics service.</p>
     </details>

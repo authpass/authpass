@@ -279,6 +279,9 @@ class _ChooserState extends State<Chooser> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (_request.top case final top? when top != _request.origin) ...[
+          Text(loc.chromeFillEmbedded(top)),
+        ],
         if (listing && _picker.matches.isEmpty) ...[
           const SizedBox(height: 4),
           Text(switch (_request) {

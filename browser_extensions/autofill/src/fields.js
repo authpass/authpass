@@ -11,11 +11,29 @@ function usernameHint(field) {
     login.test(value.replace(/[-_.\[\]]/g, '')));
 }
 
+// An embedded page has to belong to the same site as every page above it. This
+// only skips what can't qualify. AuthPass decides, as it knows all shared
+// hosts and country domains, where this knows just the common ones.
+function maybeSameSite(one, other) {
+  const end = host => host.split('.').slice(
+    /(?:^|\.)(?:ac|co|com|edu|gov|ne|net|or|org)\.[a-z]{2}$/.test(host) ? -3 : -2).join('.');
+  return end(one) === end(other);
+}
+
+function embeddable() {
+  return [...location.ancestorOrigins].every(origin => {
+    const above = URL.parse(origin);
+    return above?.protocol === 'https:' && maybeSameSite(above.hostname, location.hostname);
+  });
+}
+
 function inspectLogin(requested = false) {
   // Chrome also hides a page while another window covers it, as AuthPass
   // does during a request. Only starting one needs a visible page.
-  if (window !== top || location.protocol !== 'https:' || window.origin !== location.origin ||
+  if (!embeddable() || location.protocol !== 'https:' || window.origin !== location.origin ||
       (document.hidden && !requested) || document.prerendering) return false;
+  // Nobody can see a form in a tiny frame.
+  if (window !== top && (innerWidth < 120 || innerHeight < 28)) return false;
   const url = location.href;
   const visible = field => field.isConnected &&
     !field.closest('[inert]') && field.offsetWidth && field.offsetHeight &&

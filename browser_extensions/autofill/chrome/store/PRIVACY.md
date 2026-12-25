@@ -45,6 +45,17 @@ way. The app returns only that code, which works for a short time. The key
 that creates your codes never leaves the app. The extension looks for a code
 field whenever it looks for a login form, under the same conditions.
 
+Also from version 0.7.0, the extension can fill a sign-in form that a website
+embeds from another of its own addresses. It then looks for a form in those
+embedded pages too, under the same conditions. If Chrome doesn't allow that yet,
+the extension names the addresses and asks you first. When you request a login
+there, it sends AuthPass the origin of the embedded page and the origins of the
+pages around it. AuthPass uses them to check that they all belong to the same
+website, and shows you the page in the address bar.
+
+If a website already filled in your username, the extension fills only the
+password. It doesn't tell AuthPass that username.
+
 AuthPass allows requests from other HTTPS sites by default, once you pair
 Chrome. You still choose each login yourself. To stop filling on websites,
 turn off **Fill logins on websites** in AuthPass. The app saves your choice

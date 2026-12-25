@@ -3,8 +3,8 @@
 Copy each field below into the [dashboard](https://chrome.google.com/webstore/devconsole)
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
-These fields are for version 0.7.0, which adds one-time codes. Leave the
-listing alone while 0.6.0 is in review.
+These fields are for version 0.7.0, which adds one-time codes and embedded
+sign-in forms. Leave the listing alone while 0.6.0 is in review.
 
 ## Store listing tab
 
@@ -75,13 +75,13 @@ Used to check and fill the sign-in form in the current tab when the user asks fo
 **webNavigation justification**
 
 ```text
-Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. Browsing history is not recorded.
+Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. If the sign-in form is in an embedded page, it also gives the origins of the pages around it, so that a login is only filled if all of them belong to the same website. Browsing history is not recorded.
 ```
 
 **Host permission justification** (optional `https://*/*`)
 
 ```text
-The extension has no site access when installed. It uses optional access only to show an AuthPass button in login fields, so the user can ask for a login from the form. After pairing, the extension asks whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in and one-time code fields. It sends nothing until the user clicks the button. The toolbar button works without this access.
+The extension has no site access when installed. It uses optional access to show an AuthPass button in login fields, so the user can ask for a login from the form, and to fill a sign-in form that a website embeds from another of its own hosts. For such a form it names the hosts and requests only those. After pairing, the extension asks whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in and one-time code fields. It sends nothing until the user clicks the button. For all other forms, the toolbar button works without this access.
 ```
 
 **Remote code** — No, I am not using remote code.
@@ -92,7 +92,7 @@ The extension has no site access when installed. It uses optional access only to
 | --- | --- |
 | Personally identifiable information | A username filled into a form can be an email address. |
 | Authentication information | The username and password or the current one-time code the user chooses, and local pairing keys. Never the key that creates the codes. |
-| Web history | The origin of the page goes to the local app when the user requests a login. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
+| Web history | The origin of the page goes to the local app when the user requests a login, and for a form in an embedded page also the origins of the pages around it. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
 | Website content | The extension looks for sign-in and one-time code fields on the current page, and on every page the user allows for the button in login fields. |
 
 The extension sends all of it only to AuthPass on the same computer. A login

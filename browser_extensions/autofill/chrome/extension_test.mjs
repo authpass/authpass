@@ -199,7 +199,7 @@ test('store archive is reproducible and contains only the client', async t => {
   assert(read('site.js').includes("DEMO_ORIGIN = 'https://login.example.com:8443'"));
 });
 
-test('only exact HTTPS host grants register top-level field buttons and revocation cancels delivery', async () => {
+test('only exact HTTPS host grants register field buttons and revocation cancels delivery', async () => {
   const { fieldPattern, syncFields, fieldAllowed, reserve, active, revoke, scripts, grant } = await testWorker();
   const origin = 'https://accounts.example.com';
   const pattern = origin + '/*';
@@ -222,7 +222,7 @@ test('only exact HTTPS host grants register top-level field buttons and revocati
   const [script] = scripts.values();
   assert.deepEqual([...script.matches], [pattern]);
   assert.deepEqual([...script.js], ['site.js', 'fields.js', 'button.js']);
-  assert.equal(script.allFrames, false);
+  assert.equal(script.allFrames, true);
   assert.equal(await fieldAllowed(origin), true);
   assert.equal(await fieldAllowed(origin + ':8444'), false);
   assert.equal(await fieldAllowed('https://sub.accounts.example.com'), false);
@@ -283,23 +283,28 @@ test('access to all sites offers the button everywhere and ending it keeps singl
 
 async function testWorker(manifest = readManifest()) {
   const source = await readFile(join(import.meta.dirname, '../src/worker.js'), 'utf8');
-  const common = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8');
+  const common = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8') +
+    await readFile(join(import.meta.dirname, '../src/fields.js'), 'utf8');
   const injections = [];
   const event = { addListener() {} };
   const profile = { stored: undefined, opened: 0 };
   const scripts = new Map();
   const origins = new Set();
   const messages = [];
-  let added, removed, installed, received;
+  let added, removed, installed, received, connected, navigating;
   const url = 'https://login.example.com:8444/path?test=true';
   const tab = { id: 8, active: true, url, status: 'complete' };
+  // What Chrome reports for the tab. The first one is the page itself.
+  const frames = [{ frameId: 0, parentFrameId: -1, documentId: 'original', documentLifecycle: 'active',
+    frameType: 'outermost_frame', url }];
+  const signed = [];
   const host = { onDisconnect: event, postMessage() {}, disconnect() {} };
   const chrome = {
     action: { onClicked: event, setBadgeText: async () => {}, setTitle: async ({ title }) => { profile.title = title; } },
     tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [tab],
       get: async () => tab,
       sendMessage: async (_, message) => { messages.push(message); } },
-    runtime: { onConnect: event, onStartup: event, getManifest: () => manifest, connectNative: () => host,
+    runtime: { onConnect: { addListener(callback) { connected = callback; } }, onStartup: event, getManifest: () => manifest, connectNative: () => host,
       onInstalled: { addListener(callback) { installed = callback; } },
       onMessage: { addListener(callback) { received = callback; } },
       getURL: path => 'chrome-extension://id/' + path,
@@ -310,8 +315,8 @@ async function testWorker(manifest = readManifest()) {
       onRemoved: { addListener(callback) { removed = callback; } },
     },
     webNavigation: {
-      onBeforeNavigate: event,
-      getFrame: async () => ({ documentId: 'original', documentLifecycle: 'active', url }),
+      onBeforeNavigate: { addListener(callback) { navigating = callback; } },
+      getAllFrames: async () => structuredClone(frames),
     },
     scripting: {
       getRegisteredContentScripts: async () => [...scripts.values()],
@@ -323,13 +328,17 @@ async function testWorker(manifest = readManifest()) {
       unregisterContentScripts: async ({ ids }) => scripts.delete(ids[0]),
       async executeScript(args) {
         injections.push(args);
-        return [{ result: Boolean(profile.form) }];
+        const [id] = args.target.documentIds;
+        return [{ result: profile.form === true || Boolean(profile.form?.includes(id)) }];
       },
     },
   };
   const worker = runInNewContext(common + '\n' + source +
-    '\n({siteFor, start, clicked, unanswered, fieldPattern, syncFields, fieldAllowed, reserve, connect, active: () => pending})', {
-    signedRequest: async () => ({}), openReply: async () => profile.answer,
+    '\n({siteFor, chainOf, start, clicked, unanswered, fieldPattern, syncFields, fieldAllowed, reserve, connect, active: () => pending})', {
+    signedRequest: async (_, step, origin, nonce, run, above) => {
+      signed.push({ step, origin, above: above && [...above] });
+      return {};
+    }, openReply: async () => profile.answer,
     // An open request must not keep the test process waiting for its timeout.
     chrome, URL, importScripts() {}, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, profileStore: async () => profile.stored,
     pairingStatus: async () => {
@@ -338,8 +347,26 @@ async function testWorker(manifest = readManifest()) {
     },
   });
   return {
-    ...worker, profile, scripts, injections, messages, tab, url,
+    ...worker, profile, scripts, injections, messages, tab, url, frames, signed,
     install: reason => installed({ reason }),
+    navigate: frameId => navigating({ tabId: tab.id, frameId }),
+    // A page of this frame asks, as Chrome describes it. Resolves to a
+    // function that delivers the answer of AuthPass to the page.
+    async asks(frameId, name = 'field:both', change = {}) {
+      const { documentId, documentLifecycle, url } = frames.find(it => it.frameId === frameId);
+      let deliver;
+      const got = [];
+      host.onMessage = { addListener(callback) { deliver = callback; } };
+      profile.stored = {};
+      profile.answer = { username: 'sam', password: 'demo' };
+      await connected({ name, disconnect() {}, postMessage: message => got.push(message),
+        onDisconnect: event, onMessage: event,
+        sender: { tab, frameId, documentId, documentLifecycle, url, origin: new URL(url).origin, ...change } });
+      return async () => {
+        await deliver?.({});
+        return got[0];
+      };
+    },
     // What the page gets if AuthPass answers its request with this.
     async answered(step, answer) {
       let received, sent;
@@ -347,7 +374,7 @@ async function testWorker(manifest = readManifest()) {
       profile.stored = {};
       profile.answer = answer;
       const request = worker.reserve(tab);
-      Object.assign(request, { document: 'original', origin: 'https://login.example.com:8444',
+      Object.assign(request, { chain: worker.chainOf(frames, 0), origin: 'https://login.example.com:8444',
         page: { postMessage: message => { sent = message; }, disconnect() {} } });
       await worker.connect(request, step);
       await received({});
@@ -433,7 +460,7 @@ test('a page loses its button as soon as nothing allows it any more', async () =
   }
   const page = {
     origin: 'https://accounts.example.com', URL, AbortController, HTMLInputElement, MutationObserver: Observer,
-    addEventListener() {}, inspectLogin: () => undefined,
+    addEventListener() {}, inspectLogin: () => undefined, embeddable: () => true,
     document: {
       activeElement: null, createElement: element, createTextNode: data => ({ data }),
       addEventListener(type, listener, { signal }) {
@@ -512,6 +539,143 @@ test('an AuthPass that cannot fill codes asks for an update, but only for a code
   assert.equal(profile.opened, 1);
   assert.match(profile.title, /Update AuthPass/);
   assert.equal(ask('notice'), 'old-app');
+});
+
+// Adds pages to those that Chrome reports, each inside the one before it.
+function embed(frames, ...urls) {
+  for (const url of urls) {
+    const frameId = frames.length;
+    frames.push({ frameId, parentFrameId: frameId - 1, documentId: 'embedded' + frameId,
+      documentLifecycle: 'active', frameType: 'sub_frame', url });
+  }
+}
+
+test('an embedded page counts only below pages that could be of the same site', async () => {
+  const { chainOf, frames } = await testWorker();
+  const top = 'https://login.example.com:8444';
+  function chain(...urls) {
+    frames.length = 1;
+    embed(frames, ...urls);
+    return chainOf(frames, urls.length)?.map(({ origin }) => origin);
+  }
+  assert.deepEqual([...chain()], [top]);
+  assert.deepEqual([...chain('https://accounts.example.com/a')], ['https://accounts.example.com', top]);
+  assert.deepEqual([...chain('https://a.example.com/', 'https://b.example.com/')],
+    ['https://b.example.com', 'https://a.example.com', top]);
+  for (const urls of [
+    ['https://accounts.example.org/'], ['http://accounts.example.com/'], ['about:srcdoc'], ['about:blank'],
+    ['data:text/html,x'], ['blob:https://accounts.example.com/x'], [undefined],
+    // The same site again, but inside another one.
+    ['https://example.org/', 'https://accounts.example.com/'],
+    ['http://example.com/', 'https://accounts.example.com/'],
+    Array(5).fill('https://accounts.example.com/'),
+  ]) assert.equal(chain(...urls), undefined, String(urls));
+  for (const change of [{ documentLifecycle: 'prerender' }, { frameType: 'fenced_frame' }, { documentId: undefined }]) {
+    chain('https://accounts.example.com/');
+    Object.assign(frames[1], change);
+    assert.equal(chainOf(frames, 1), undefined);
+  }
+  frames[0].url = 'https://shop.example.co.uk/';
+  assert(chain('https://accounts.example.co.uk/'));
+  assert.equal(chain('https://ads.other.co.uk/'), undefined);
+});
+
+test('the toolbar fills the only embedded form, and asks for access to its host', async () => {
+  const { clicked, active, ask, grant, frames, injections, profile, tab } = await testWorker();
+  profile.stored = {};
+  embed(frames, 'https://accounts.example.com/a', 'https://accounts.example.com/b');
+  frames[2].parentFrameId = 0;
+  embed(frames, 'https://tracker.example.org/', 'about:blank');
+  profile.form = ['embedded1'];
+  await clicked(tab);
+  // Only the page itself was looked at.
+  assert(injections.every(({ target }) => target.documentIds[0] === 'original'));
+  assert.equal(profile.opened, 1);
+  assert.deepEqual([...ask('notice').hosts], ['accounts.example.com']);
+  await grant('https://accounts.example.com/*');
+  injections.length = 0;
+  await clicked(tab);
+  assert.equal(profile.opened, 1);
+  assert.equal(active().chain[0].documentId, 'embedded1');
+  const documents = injections.map(({ target }) => target.documentIds[0]);
+  assert.deepEqual([...new Set(documents)].sort(), ['embedded1', 'embedded2', 'original']);
+  // Only one of them gets to fill anything.
+  assert.deepEqual(injections.filter(({ args }) => args?.[1]).map(({ target }) => target.documentIds[0]),
+    ['original', 'embedded1']);
+  for (const form of [[], ['embedded1', 'embedded2']]) {
+    const other = await testWorker();
+    other.profile.stored = {};
+    other.frames.push(...frames.slice(1));
+    await other.grant('https://accounts.example.com/*');
+    other.profile.form = form;
+    await other.clicked(other.tab);
+    assert(!other.active());
+    assert.equal(other.ask('notice'), 'no-form');
+  }
+});
+
+test('a request from an embedded page names the pages above it and ends with any of them', async () => {
+  const top = 'https://login.example.com:8444';
+  const origin = 'https://accounts.example.com';
+  async function open(change) {
+    const it = await testWorker();
+    // Chrome hides the address of a tab without access to its top page.
+    delete it.tab.url;
+    embed(it.frames, 'https://www.example.com/', origin + '/sign-in');
+    await it.grant(origin + '/*');
+    return { ...it, answer: await it.asks(2, 'field:both', change) };
+  }
+  const login = { username: 'sam', password: 'demo' };
+  const allowed = await open();
+  assert.deepEqual(allowed.signed, [{ step: 'both', origin, above: ['https://www.example.com', top] }]);
+  assert.deepEqual(await allowed.answer(), login);
+
+  for (const frameId of [0, 1, 2]) {
+    const { navigate, answer, active, frames } = await open();
+    navigate(7);
+    assert(active());
+    navigate(frameId);
+    assert(!active(), 'Navigation of ' + frameId);
+    assert.equal(await answer(), undefined);
+    for (const change of [{ documentId: 'other' }, { url: 'https://www.example.com/other' },
+      { documentLifecycle: 'cached' }]) {
+      const { answer, frames } = await open();
+      Object.assign(frames[frameId], change);
+      assert.equal(await answer(), undefined, frameId + JSON.stringify(change));
+    }
+  }
+  const revoked = await open();
+  await revoked.revoke(origin + '/*');
+  assert.equal(await revoked.answer(), undefined);
+
+  // What a sandboxed, replaced or imitated page looks like.
+  for (const change of [{ origin: 'null' }, { origin: undefined }, { origin: top }, { documentId: 'other' },
+    { documentLifecycle: 'prerender' }, { url: origin + '/other' }, { frameId: 0 }, { frameId: undefined }]) {
+    const { signed, active } = await open(change);
+    assert.deepEqual(signed, [], JSON.stringify(change));
+    assert(!active());
+  }
+  // The page itself still asks as it did before.
+  const plain = await testWorker({ ...readManifest(), host_permissions: ['https://login.example.com/*'] });
+  plain.frames[0].url = plain.tab.url = 'https://login.example.com:8443/';
+  assert.deepEqual(await (await plain.asks(0))(), login);
+  assert.deepEqual(plain.signed, [{ step: 'both', origin: 'https://login.example.com:8443', above: undefined }]);
+});
+
+test('an AuthPass that cannot fill embedded pages asks for an update, but only for those', async () => {
+  const { unanswered, reserve, chainOf, frames, ask, profile, tab } = await testWorker();
+  embed(frames, 'https://accounts.example.com/');
+  profile.stored = {};
+  async function refuse(frameId, status) {
+    profile.status = { paired: true, locked: false, ...status };
+    await unanswered(Object.assign(reserve(tab), { step: 'both', chain: chainOf(frames, frameId) }));
+    return ask('notice');
+  }
+  assert.equal(await refuse(0, {}), null);
+  assert.equal(await refuse(1, { frames: true }), null);
+  assert.equal(profile.opened, 0);
+  assert.equal(await refuse(1, {}), 'old-app-frame');
+  assert.equal(profile.opened, 1);
 });
 
 test('only the answer to the request reaches the page, and a code only as digits', async () => {
@@ -631,8 +795,8 @@ test('the pairing page shows no code unless AuthPass kept its commitment', async
 
 test('only an extension installed by hand sends its version', async () => {
   const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
-  const body = async getSelf => JSON.parse(await runInNewContext(source + `
-    signedRequest({ app: 'app', signing }, 'both', 'https://example.com', 'nonce', 'run').then(r => r.body)`, {
+  const body = async (getSelf, above = '') => JSON.parse(await runInNewContext(source + `
+    signedRequest({ app: 'app', signing }, 'both', 'https://example.com', 'nonce', 'run'${above}).then(r => r.body)`, {
     TextEncoder, btoa, signing: {}, crypto: { subtle: { sign: async () => new ArrayBuffer(64) } },
     chrome: { management: { getSelf }, runtime: { getManifest: readManifest } },
   }));
@@ -641,4 +805,6 @@ test('only an extension installed by hand sends its version', async () => {
   assert.deepEqual(await body(async () => { throw Error(); }), usual);
   assert.deepEqual(await body(async () => ({ installType: 'development' })),
     { ...usual, manual: readManifest().version });
+  assert.deepEqual(await body(async () => ({ installType: 'normal' }), ', ["https://www.example.com"]'),
+    { ...usual, above: ['https://www.example.com'] });
 });

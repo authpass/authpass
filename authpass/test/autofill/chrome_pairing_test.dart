@@ -682,6 +682,72 @@ void main() {
     },
   );
 
+  test('an embedded page belongs to the site of every page above it', () async {
+    final profile = await pair(Database.personal);
+    var serial = 0;
+    Future<String?> authorize(
+      String site,
+      Object? above, {
+      String step = 'both',
+    }) => profile.authorize(
+      jsonEncode({
+        ...request,
+        'origin': site,
+        'step': step,
+        'nonce': '${++serial}'.padLeft(36, '0'),
+        'above': above,
+      }),
+      'valid',
+      allowSite: demo.allowsSite,
+    );
+    const site = 'https://login.example.com';
+    const top = 'https://www.example.com';
+    for (final above in [
+      [top],
+      [site],
+      ['https://example.com:8443'],
+      ['https://a.b.example.com', top],
+    ]) {
+      expect(await authorize(site, above), 'both', reason: '$above');
+    }
+    expect(await authorize(site, [top], step: 'code'), 'code');
+    expect(await authorize('https://a.example.co.uk', [top]), isNull);
+    expect(
+      await authorize('https://a.example.co.uk', ['https://example.co.uk']),
+      'both',
+    );
+    // Different customers, although the last two labels are the same.
+    for (final (site, top) in [
+      ('https://a.github.io', 'https://b.github.io'),
+      ('https://a.github.io', 'https://github.io'),
+      ('https://a.co.uk', 'https://b.co.uk'),
+    ]) {
+      expect(await authorize(site, [top]), isNull, reason: '$site in $top');
+    }
+    for (final above in [
+      null,
+      top,
+      <String>[],
+      [null],
+      ['https://www.example.org'],
+      ['https://www.example.org', top],
+      [top, 'https://www.example.org'],
+      ['http://www.example.com'],
+      ['null'],
+      ['about:srcdoc'],
+      ['$top/'],
+      ['$top/path'],
+      ['$top:443'],
+      ['https://WWW.example.com'],
+      List.filled(5, top),
+    ]) {
+      expect(await authorize(site, above), isNull, reason: '$above');
+    }
+    // Only a fill can come from an embedded page.
+    expect(await authorize(origin, [origin], step: 'status'), isNull);
+    expect(await authorize(origin, [origin]), 'both');
+  });
+
   test(
     'other HTTPS sites are on by default, can be turned off, exact ports',
     () async {

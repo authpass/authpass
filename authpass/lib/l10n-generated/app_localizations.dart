@@ -676,6 +676,12 @@ abstract class AppLocalizations {
   /// **'Fill a one-time code in Chrome'**
   String get chromeFillCode;
 
+  /// Below the address of the website that asks for a login, if its form is part of another page
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded in {page}'**
+  String chromeFillEmbedded(String page);
+
   /// Chrome account chooser after a site requests a login for confirm related
   ///
   /// In en, this message translates to:

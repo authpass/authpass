@@ -157,13 +157,22 @@ fill:
   it. It ends when one of them navigates, and Chrome reports the chain again
   before anything is filled.
 - The toolbar looks at the top page first, then at the frames. It fills only if
-  exactly one frame has a form.
+  exactly one of the frames it can read has a form. Hidden and tiny frames
+  don't count.
 
 **Access.** A click in the toolbar gives the extension access to the origin of
 the top page only, checked in Chrome 159. A frame from another host needs the
-permission for that host. Without it, the extension opens its page, names the
-host and offers to ask Chrome for that one host. With access to all websites,
-nothing more is needed.
+permission for that host. Without it, the extension opens its page and names
+the hosts of the same site that the page embeds. It can't know which one has the
+form. The person can let Chrome allow them. They then also get the button in
+login fields, and can be removed again in the extension's options. With access
+to all websites, nothing more is needed.
+
+**Older versions.** The origins above a frame are one more key, `above`, in the
+signed request. AuthPass 1.10.0 refuses a request with a key it doesn't know, so
+it never fills a frame without this check. Newer versions add `frames: true` to
+the status reply. Without it, the extension asks for an update of the app. A
+request from a top page has no such key and works as before.
 
 **Clickjacking.** The page above can hide the frame, cover it or place it under
 the pointer. It belongs to the same site, a click there only opens the chooser
