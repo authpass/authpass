@@ -3,6 +3,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
+import 'package:authpass/ui/widgets/pick_file.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -50,10 +51,14 @@ class MasterPasswordChangeForm extends StatefulWidget {
     super.key,
     required this.fileSource,
     required this.file,
+    this.pickFile = pickFileOnce,
   });
 
   final FileSource fileSource;
   final KdbxFile file;
+
+  /// Asks for the key file, if the open [file] cannot tell which one it has.
+  final PickFile pickFile;
 
   @override
   _MasterPasswordChangeFormState createState() =>
@@ -172,19 +177,94 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
     if (_formKey.currentState!.validate()) {
       final loc = AppLocalizations.of(context);
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
+      final password = PasswordCredentials(
+        ProtectedValue.fromString(_password.text),
+      );
+      final keyFile = await _currentKeyFile();
+      if (keyFile == null || !mounted) {
+        return;
+      }
       await kdbxBloc.saveFile(
         widget.file,
-        updateCredentials: Credentials.composite(
-          ProtectedValue.fromString(_password.text),
-          null,
+        updateCredentials: KeyFileComposite(
+          password: password,
+          keyFile: keyFile.credentials,
         ),
       );
+      final chosen = keyFile.chosenName;
       // ignore: use_build_context_synchronously
-      context.showSnackBar(loc.changeMasterPasswordSuccess);
+      context.showSnackBar(
+        chosen == null
+            ? loc.changeMasterPasswordSuccess
+            : loc.changeMasterPasswordSuccessKeyFile(chosen),
+      );
       if (!mounted) {
         return;
       }
       Navigator.of(context).pop();
     }
   });
+
+  /// The key file which has to stay necessary to open the database. Null if the
+  /// user canceled.
+  Future<_KeyFile?> _currentKeyFile() async {
+    if (widget.file.credentials case KeyFileComposite(:final keyFile)) {
+      return (credentials: keyFile, chosenName: null);
+    }
+    // Quick unlock only stores one hash of the password and the key file.
+    // Nobody can tell from it whether there was a key file.
+    final choose = await showDialog<bool>(
+      context: context,
+      routeSettings: const RouteSettings(
+        name: '/dialog/masterPasswordChange/keyFile',
+      ),
+      builder: (context) => const _KeyFileDialog(),
+    );
+    if (choose == null || !mounted) {
+      return null;
+    }
+    if (!choose) {
+      return (credentials: null, chosenName: null);
+    }
+    final picked = await widget.pickFile(context);
+    return picked == null
+        ? null
+        : (
+            credentials: KeyFileCredentials(picked.bytes),
+            chosenName: picked.name,
+          );
+  }
+}
+
+/// No [credentials] if the database has no key file. The [chosenName] is only
+/// there if the user had to choose the file again.
+typedef _KeyFile = ({KeyFileCredentials? credentials, String? chosenName});
+
+/// Closes with whether to choose a key file, or null if the user canceled.
+class _KeyFileDialog extends StatelessWidget {
+  const _KeyFileDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(loc.changeMasterPasswordKeyFileTitle),
+      content: Text(loc.changeMasterPasswordKeyFileBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(loc.changeMasterPasswordNoKeyFile),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(loc.changeMasterPasswordChooseKeyFile),
+        ),
+      ],
+    );
+  }
 }
