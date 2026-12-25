@@ -947,18 +947,35 @@ void main() {
           expect(visible.value, isTrue);
           expect(calls, isNot(contains('dismiss')));
 
+          // The next request takes it away and gives back the vault.
+          final next = ask('both', site: origin);
+          await until(() => demo.requestedUnlock);
+          expect(visible.value, isTrue);
           expect(await demo.unlock(), isTrue);
           expect(demo.savedOnly, isFalse);
           expect(demo.saveFailed, isFalse);
-
-          // Locking without a save still goes back to Chrome.
-          visible.value = false;
-          final next = ask('both', site: origin);
           await until(() => demo.pending != null);
-          demo.lock();
-          expect(await next, isNull);
+          demo.pending!.choose(match);
+          expect(await next, {
+            'username': 'match@example.com',
+            'password': 'demo',
+          });
+          await until(() => calls.contains('dismiss'));
           expect(visible.value, isFalse);
-          expect(calls, contains('dismiss'));
+
+          // Locking without a save still goes back to Chrome. Settings which
+          // the person opened again stay open.
+          calls.clear();
+          visible.tell();
+          visible.toggle();
+          visible.toggle();
+          final last = ask('both', site: origin);
+          await until(() => demo.pending != null);
+          expect(visible.value, isFalse);
+          demo.lock();
+          expect(await last, isNull);
+          await until(() => calls.contains('dismiss'));
+          expect(visible.value, isTrue);
         });
       },
     );
