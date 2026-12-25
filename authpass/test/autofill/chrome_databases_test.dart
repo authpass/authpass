@@ -474,8 +474,11 @@ void main() {
       await settle();
       expect(demo.states.values, [DatabaseState.closed]);
       expect(demo.ready, isFalse);
+      // Adding it would store it without a location.
+      expect(demo.others, isEmpty);
       prompts.clear();
       expect(await demo.unlock(), isFalse);
+      expect(await demo.add(files.available.single), isFalse);
       expect(prompts, isEmpty);
 
       bloc.shut(file);

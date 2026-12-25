@@ -180,16 +180,23 @@ class OpenFiles implements ChromeFiles {
   @override
   Map<Database, DatabaseState> others(Set<Database> scope) {
     final used = _match(scope).values.toList();
+    // The ID of a paired database, but the storage can't say yet whether it is
+    // that file. Adding it now would forget where the paired one is.
+    bool unknown(_OpenFile file) =>
+        file.item.fileSource is FileSourceCloudStorage &&
+        file.database.location == null &&
+        scope.any((db) => db == file.database && db.location != null);
+    // Also not a second time, when the same file is open twice.
+    bool known(_OpenFile file) => used.any(
+      (other) =>
+          identical(other.item, file.item) ||
+          file.database.location != null &&
+              other.database.location == file.database.location,
+    );
     return {
-      for (final (:database, :state, :item) in _open) ...{
-        // Also not a second time, when the same file is open twice.
-        if (!used.any(
-          (file) =>
-              identical(file.item, item) ||
-              database.location != null &&
-                  file.database.location == database.location,
-        )) ...{
-          database: state,
+      for (final file in _open) ...{
+        if (!known(file) && !unknown(file)) ...{
+          file.database: file.state,
         },
       },
     };

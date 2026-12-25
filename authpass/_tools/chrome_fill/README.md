@@ -262,11 +262,12 @@ preview records are ignored and require pairing again. The record contains
 the scoped grant, the browser's public signing key and the reply key.
 It contains no database password.
 It replaces the grant with an invalid record before deletion. A failed
-deletion then requires reset. A change that can't be written is replaced with
-the invalid record, too. There is no separate marker as on the Mac: if Windows
+deletion then requires reset. If a change can't be written, the grant is
+cleared the same way. There is no separate marker as on the Mac: if Windows
 refuses every write, the previous grant stays and returns after a restart, with
 a database that was just removed. AuthPass locks access and reports the error.
-Reset the pairing there before quitting. DPAPI does not isolate programs running as
+A reset needs to write, too, so it only helps once Windows allows that again.
+DPAPI does not isolate programs running as
 the same user. The desktop
 [verification prompt](https://learn.microsoft.com/en-us/windows/win32/api/userconsentverifierinterop/nf-userconsentverifierinterop-iuserconsentverifierinterop-requestverificationforwindowasync)
 accepts Windows Hello including a PIN. Session lock, disconnection and
@@ -513,7 +514,8 @@ in the cloud list or the file picker creates a new source, so the grant also
 remembers a fingerprint of the location: the path of a local file, or the
 file ID of the cloud provider, together with the root group UUID. For WebDAV
 that ID is the full address and the user name. While AuthPass can't tell the
-file ID, for example when signed out, the file does not match. A copy stored
+file ID, for example when signed out, a file does not match a grant that has a
+location, and can't be added again. A copy stored
 elsewhere does not match either and has to be added. A file that replaces the
 paired one at the same place and has the same root group does match.
 
