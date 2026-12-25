@@ -135,8 +135,8 @@ DateTime? lastChangeIn(KdbxFile file) => [
 
 /// The recycle bin of the [file], if it has one.
 ///
-/// [KdbxFile.recycleBin] logs the names of all groups if the file refers to one
-/// which does not exist.
+/// Finds it in a damaged file too: [KdbxFile.recycleBin] is null once a group
+/// before it has no uuid.
 KdbxGroup? recycleBinIn(KdbxFile file) {
   final uuid = file.body.meta.recycleBinUUID.get();
   return uuid == null || uuid.isNil

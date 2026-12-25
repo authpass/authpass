@@ -16,6 +16,7 @@ release notes. Untagged entries go everywhere.
 * One-time codes: say so when AuthPass does not support a token, for example a counter-based one, instead of showing wrong codes.
 * One-time codes: fix wrong codes for some tokens with SHA256 or SHA512, for example from KeeOTP.
 * [android] AutoFill: fix unreadable text in the menu when the phone is in dark mode. The search and the question before sharing a login are now dark too.
+* [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 
 ## 1.10.1
 
