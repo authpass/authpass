@@ -310,8 +310,9 @@ class _EntryViewState extends State<EntryView> {
     final isProtected = _isProtected(key);
     final isEmpty = _entry.getString(key).isNullOrEmpty();
     final text = isEmpty ? loc.entryValueNone : _text(key);
-    final hidden = !isEmpty && isProtected && !_revealed.contains(key);
     final canCopy = !isEmpty && text != null;
+    // A damaged value says so, and has nothing to show.
+    final hidden = canCopy && isProtected && !_revealed.contains(key);
     return KeyBand(
       position: position,
       onTap: canCopy ? () => _copy(key) : null,
@@ -335,19 +336,22 @@ class _EntryViewState extends State<EntryView> {
         label,
         hidden
             ? const _Dots(size: 20)
+            : text != null && canCopy && isProtected
+            ? _SecretText(
+                text,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
+              )
             : Text(
                 text ?? loc.entryValueUnreadable,
-                style: isProtected && canCopy
-                    ? AuthPassTheme.monoStyle.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      )
-                    : TextStyle(
-                        // A mail address should fit in one line.
-                        fontSize: (text?.length ?? 0) > 22 ? 15 : 17,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: AuthPassTheme.exactCharacters,
-                      ),
+                style: TextStyle(
+                  // A mail address should fit in one line.
+                  fontSize: (text?.length ?? 0) > 22 ? 15 : 17,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AuthPassTheme.exactCharacters,
+                ),
               ),
         canCopy: canCopy,
       ),
@@ -500,9 +504,7 @@ class _EntryViewState extends State<EntryView> {
     final isUrl = key == _commonFields.url.key;
     final Widget value;
     if (isProtected) {
-      value = _revealed.contains(key)
-          ? Text(text, style: AuthPassTheme.monoStyle)
-          : const _Dots();
+      value = _revealed.contains(key) ? _SecretText(text) : const _Dots();
     } else if (key == _notesKey || text.contains(CharConstants.newLine)) {
       // Often only a part of it is needed.
       value = SelectableText(text, style: _Line.valueStyle(context));
@@ -797,6 +799,27 @@ class _Dots extends StatelessWidget {
     overflow: TextOverflow.clip,
     semanticsLabel: AppLocalizations.of(context).entryValueHidden,
     style: AuthPassTheme.monoStyle.copyWith(fontSize: size, height: 1.1),
+  );
+}
+
+/// A revealed value. Its characters keep the order in which they are typed,
+/// also in a language written from right to left, where a mark at the end
+/// would otherwise move to the front.
+class _SecretText extends StatelessWidget {
+  const _SecretText(this.text, {this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textDirection: TextDirection.ltr,
+    textAlign: switch (Directionality.of(context)) {
+      TextDirection.ltr => TextAlign.left,
+      TextDirection.rtl => TextAlign.right,
+    },
+    style: AuthPassTheme.monoStyle.merge(style),
   );
 }
 

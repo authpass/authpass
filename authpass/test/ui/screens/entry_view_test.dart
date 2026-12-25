@@ -9,6 +9,7 @@ import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -183,6 +184,50 @@ void main() {
     ) async {
       await open(tester, {'Password': PlainValue('s3cret')});
       expect(find.text('s3cret'), findsNothing);
+    });
+
+    testWidgets('says when the password is damaged', (tester) async {
+      final harness = await open(tester, {'UserName': PlainValue('jane')});
+      harness.entry().setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: band(KeyBandPosition.middle),
+          matching: find.text(loc.entryValueUnreadable),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(band(KeyBandPosition.middle));
+      await tester.pump();
+      expect(copied, isEmpty);
+    });
+
+    testWidgets('shows a password in the order in which it is typed, also '
+        'from right to left', (tester) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('he')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await open(tester, {'Password': ProtectedValue.fromString('abc123!')});
+      expect(Directionality.of(tester.element(view)), TextDirection.rtl);
+      await tester.tap(
+        find.descendant(
+          of: band(KeyBandPosition.middle),
+          matching: find.byType(IconButton),
+        ),
+      );
+      await tester.pump();
+      final password = tester.renderObject<RenderParagraph>(
+        find.text('abc123!'),
+      );
+      double left(int index) => password
+          .getBoxesForSelection(
+            TextSelection(baseOffset: index, extentOffset: index + 1),
+          )
+          .single
+          .left;
+      expect(left(0), lessThan(left(6)));
     });
 
     testWidgets('has nothing to copy without a user name and a password', (
