@@ -1379,6 +1379,30 @@ class AppLocalizationsSk extends AppLocalizations {
   }
 
   @override
+  String get interruptedSaveTitle => 'Restore the last save?';
+
+  @override
+  String interruptedSaveBody(String fileName, String date) {
+    return '$fileName is damaged, probably because saving it was interrupted. AuthPass kept the version it was saving on $date, and your password opens it.\n\nRestoring replaces the damaged file.';
+  }
+
+  @override
+  String get interruptedSaveRestore => 'Restore';
+
+  @override
+  String unfinishedSaveBody(String fileName, String date) {
+    return 'AuthPass was interrupted while it was saving $fileName on $date. Your last changes are not in the file, but AuthPass kept them.\n\nIf you do not restore them now, they are lost the next time you save.';
+  }
+
+  @override
+  String interruptedSaveOpenApp(String fileName) {
+    return '$fileName is damaged, probably because saving it was interrupted. AuthPass kept a version which can be restored. Open the AuthPass app to do that.';
+  }
+
+  @override
+  String get unfinishedSaveDiscard => 'Don\'t restore';
+
+  @override
   String get dialogContinue => 'Pokračovať';
 
   @override
