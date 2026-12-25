@@ -164,21 +164,13 @@ class DialogUtils {
   /// it was pushed onto, say - completes without a result, which is not the
   /// user declining. Callers which have to tell those apart, because silence
   /// means "ask again" rather than "no", use this.
-  ///
-  /// With [mustAnswer], only the buttons close it. Then `null` always means
-  /// that its route was removed.
   static Future<bool?> showConfirmDialogOrNull({
     required BuildContext context,
     required ConfirmDialogParams params,
-    bool mustAnswer = false,
   }) => showDialog<bool>(
     context: context,
-    barrierDismissible: !mustAnswer,
     routeSettings: const RouteSettings(name: '/dialog/confirm'),
-    builder: (context) => PopScope(
-      canPop: !mustAnswer,
-      child: ConfirmDialog(params: params),
-    ),
+    builder: (context) => ConfirmDialog(params: params),
   );
 
   static bool sendLogsSupported() =>

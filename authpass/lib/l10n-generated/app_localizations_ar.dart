@@ -1398,6 +1398,190 @@ class AppLocalizationsAr extends AppLocalizations {
   String get unfinishedSaveDiscard => 'Don\'t restore';
 
   @override
+  String unfinishedSaveChangesBody(String fileName, String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'your last $count changes are',
+      one: 'your last change is',
+    );
+    return 'AuthPass was interrupted while it was saving $fileName on $date. The file is fine, but $_temp0 not in it:';
+  }
+
+  @override
+  String unfinishedSaveMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'and $count more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unfinishedSaveWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'If you do not restore them now, they are lost the next time you save.',
+      one: 'If you do not restore it now, it is lost the next time you save.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unfinishedSaveMoreInfo => 'More info';
+
+  @override
+  String unfinishedSaveSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The file is fine. Only your last $count changes are not in it.',
+      one: 'The file is fine. Only your last change is not in it.',
+      zero: 'The file is fine. Only your last changes are not in it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unfinishedSaveFileDate => 'File saved';
+
+  @override
+  String get unfinishedSaveLastChange => 'Last change in the file';
+
+  @override
+  String get unfinishedSaveKeptDate => 'Kept by AuthPass';
+
+  @override
+  String get unfinishedSavePasswordHint =>
+      'If you already changed a password on the website, you need the new one.';
+
+  @override
+  String get unfinishedSaveRest => 'Everything else in the file stays.';
+
+  @override
+  String get unfinishedSaveHistory =>
+      'The old values stay in the history of the entries.';
+
+  @override
+  String comparisonAddedEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new entries',
+      one: '1 new entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String comparisonChangedEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changed entries',
+      one: '1 changed entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String comparisonDeletedEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count deleted entries',
+      one: '1 deleted entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String comparisonMovedEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count moved entries',
+      one: '1 moved entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String comparisonOtherChanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other changes',
+      one: '1 other change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get comparisonAddedEntry => 'New entry';
+
+  @override
+  String get comparisonDeletedEntry => 'Deleted entry';
+
+  @override
+  String get comparisonAddedGroup => 'New group';
+
+  @override
+  String get comparisonDeletedGroup => 'Deleted group';
+
+  @override
+  String comparisonChanged(String fields) {
+    return 'Changed: $fields';
+  }
+
+  @override
+  String comparisonMovedTo(String group) {
+    return 'Moved to $group';
+  }
+
+  @override
+  String get comparisonDatabase => 'Database settings';
+
+  @override
+  String get comparisonNew => 'New';
+
+  @override
+  String get comparisonOld => 'Old';
+
+  @override
+  String get comparisonAttachment => 'Attachment';
+
+  @override
+  String get comparisonName => 'Name';
+
+  @override
+  String get comparisonNotes => 'Notes';
+
+  @override
+  String get comparisonTags => 'Tags';
+
+  @override
+  String get comparisonIcon => 'Icon';
+
+  @override
+  String get comparisonExpiry => 'Expiry date';
+
+  @override
+  String get comparisonDefaultUserName => 'Default user name';
+
+  @override
+  String get comparisonHistory => 'Older versions';
+
+  @override
+  String get comparisonOther => 'Other details';
+
+  @override
+  String get comparisonHideValue => 'Hide protected field';
+
+  @override
   String get dialogContinue => 'Continue';
 
   @override

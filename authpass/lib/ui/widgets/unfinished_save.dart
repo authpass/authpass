@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/kdbx/file_source.dart';
-import 'package:authpass/bloc/kdbx/recovery_copy.dart';
+import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/widgets/unfinished_save_dialog.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-import 'package:authpass/utils/format_utils.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
@@ -67,49 +67,36 @@ class _UnfinishedSaveWatcherState extends State<UnfinishedSaveWatcher> {
         if (next == null) {
           return;
         }
-        final (source, copy) = next;
-        await _ask(source, copy);
+        final (source, save) = next;
+        await _ask(source, save);
       }
     } finally {
       _asking = false;
     }
   }
 
-  Future<void> _ask(FileSource source, RecoveryCopy copy) async {
-    final loc = AppLocalizations.of(context);
-    final confirmed = await DialogUtils.showConfirmDialogOrNull(
-      context: context,
-      // Without an answer, the copy could never be offered again: it cannot be
-      // read any more once the master password was changed.
-      mustAnswer: true,
-      params: ConfirmDialogParams(
-        title: loc.interruptedSaveTitle,
-        content: loc.unfinishedSaveBody(
-          source.displayName,
-          context.read<FormatUtils>().formatDateFull(copy.savedAt),
-        ),
-        positiveButtonText: loc.interruptedSaveRestore,
-        negativeButtonText: loc.unfinishedSaveDiscard,
-      ),
+  Future<void> _ask(FileSource source, UnfinishedSave save) async {
+    final confirmed = await UnfinishedSaveDialog.show(
+      context,
+      fileName: source.displayName,
+      save: save,
     );
     if (confirmed == null) {
       // The dialog was closed together with this route, not by the user.
-      _kdbxBloc.returnUnfinishedSave(source, copy);
+      _kdbxBloc.returnUnfinishedSave(source, save);
       return;
     }
     if (!confirmed) {
-      _kdbxBloc.declineUnfinishedSave(source, copy);
+      _kdbxBloc.declineUnfinishedSave(source, save);
       return;
     }
     try {
-      await _kdbxBloc.restoreUnfinishedSave(source, copy);
+      await _kdbxBloc.restoreUnfinishedSave(source, save);
     } catch (e, stackTrace) {
       _logger.severe('Unable to restore the unfinished save.', e, stackTrace);
       if (mounted) {
         await DialogUtils.showSaveError(context, e);
       }
-      // Still not answered.
-      _kdbxBloc.returnUnfinishedSave(source, copy);
     }
   }
 
