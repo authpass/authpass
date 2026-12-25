@@ -683,6 +683,8 @@ class Demo extends ChangeNotifier {
       // Unlike a cancelled presence prompt, retrying cannot fix a broken
       // bundle. Release Chrome's waiting request and clear the approval.
       if (generation == before && fileError) {
+        // The settings say why one isn't ready any more.
+        fileError = _usable.containsAll(approved);
         lock();
       }
       return false;
@@ -720,19 +722,22 @@ class Demo extends ChangeNotifier {
   Future<void> _store(Profile current) async {
     saving = true;
     notifyListeners();
+    var stored = false;
     try {
-      if (!await current.save(
-            'update',
-            current.scope,
-            _files,
-            otherSites: _otherSites,
-          ) &&
-          current == profile) {
+      stored = await current.save(
+        'update',
+        current.scope,
+        _files,
+        otherSites: _otherSites,
+      );
+    } on Exception {
+      // The same as a failed write.
+    } finally {
+      saving = false;
+      if (!stored && current == profile) {
         storageError = true;
         lock();
       }
-    } finally {
-      saving = false;
       notifyListeners();
     }
   }
@@ -768,7 +773,12 @@ class Demo extends ChangeNotifier {
           !addable.contains(db)) {
         return false;
       }
-      current._scope = _described({...current.scope, db});
+      // It can be in the scope already, with a location that no longer fits.
+      // A set would keep that one.
+      current._scope = _described({
+        ...{...current.scope}..remove(db),
+        db,
+      });
       await _store(current);
       if (profile != current || generation != before) {
         return false;

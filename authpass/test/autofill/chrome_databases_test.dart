@@ -240,6 +240,16 @@ void main() {
       expect(demo.states.values, [DatabaseState.closed]);
     });
 
+    test('stays locked if its new name cannot be stored', () async {
+      bloc.open(await vault('Personal'), local('a', 'personal.kdbx'));
+      await paired(demo.available);
+      writable = false;
+      expect(await demo.unlock(), isFalse);
+      expect(demo.locked, isTrue);
+      expect(demo.databases, isEmpty);
+      expect(demo.storageError, isTrue);
+    });
+
     test('works without the website setting, too', () async {
       bloc.open(await vault('Personal'), local('a', 'personal.kdbx'));
       final db = demo.available.single;
@@ -395,6 +405,16 @@ void main() {
       expect(await matches('a'), isFalse);
       helper.server = 'https://one.example.com/dav/';
       expect(await matches('a'), isTrue);
+
+      // The server moved. The person can allow the file there.
+      helper.server = 'https://two.example.com/dav/';
+      expect(await matches('a'), isFalse);
+      expect(await demo.add(demo.addable.single), isTrue);
+      expect(demo.states.values, [DatabaseState.ready]);
+      expect(demo.addable, isEmpty);
+      expect(await demo.unlock(), isTrue);
+      helper.server = 'https://one.example.com/dav/';
+      expect(await matches('a'), isFalse);
     });
 
     test('counts once when it is open twice', () async {
@@ -493,6 +513,20 @@ void main() {
       };
       await demo.unlock();
       expect(logins(), isNot(contains('in Second')));
+    });
+
+    test('are not reported as broken when one is edited meanwhile', () async {
+      authenticate = () async {
+        second.body.rootGroup.name.set('Edited');
+        await settle();
+        return true;
+      };
+      expect(await demo.unlock(), isFalse);
+      // The list shows it, and the other one can be unlocked.
+      expect(demo.states.values, [DatabaseState.ready, DatabaseState.unsaved]);
+      expect(demo.fileError, isFalse);
+      authenticate = () async => true;
+      expect(await demo.unlock(), isTrue);
     });
 
     test('end access when one closes, and the rest can be unlocked', () async {
@@ -638,11 +672,37 @@ void main() {
     });
 
     test('is not added when that cannot be stored', () async {
+      expect(await demo.unlock(), isTrue);
       bloc.open(other, local('2', 'other.kdbx'));
+      expect(demo.locked, isFalse);
       writable = false;
       expect(await demo.add(demo.addable.single), isFalse);
       expect(demo.storageError, isTrue);
       expect(demo.locked, isTrue);
+      expect(demo.databases, isEmpty);
+    });
+
+    test('is not added when Chrome access is locked meanwhile', () async {
+      expect(await demo.unlock(), isTrue);
+      bloc.open(other, local('2', 'other.kdbx'));
+      final before = {...?stored};
+      // For example because the computer goes to sleep.
+      authenticate = () async {
+        demo.lock();
+        return true;
+      };
+      expect(await demo.add(demo.addable.single), isFalse);
+      expect(demo.locked, isTrue);
+      expect(demo.states, hasLength(1));
+      expect(stored, before);
+      authenticate = () async {
+        unawaited(demo.forget());
+        return true;
+      };
+      expect(await demo.add(demo.addable.single), isFalse);
+      await settle();
+      expect(demo.profile, isNull);
+      expect(stored, isEmpty);
     });
 
     test('says why it is not ready', () async {

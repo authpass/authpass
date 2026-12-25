@@ -14,8 +14,7 @@ import 'sample_files.dart';
 typedef _OpenFile = ({
   Database database,
   DatabaseState state,
-  KdbxFile file,
-  bool cloud,
+  KdbxOpenedFile item,
 });
 
 // Borrow only files AuthPass already unlocked. Pairings bind a source AND
@@ -70,8 +69,7 @@ class OpenFiles implements ChromeFiles {
             : file.hasChangesToSave
             ? DatabaseState.unsaved
             : DatabaseState.ready,
-        file: file,
-        cloud: source is FileSourceCloudStorage,
+        item: item,
       ));
     }
     return files;
@@ -130,16 +128,16 @@ class OpenFiles implements ChromeFiles {
     final open = _open;
     final matches = <Database, _OpenFile>{};
     for (final db in scope) {
-      for (final item in open) {
-        final (location, now) = (db.location, item.database.location);
+      for (final file in open) {
+        final (location, now) = (db.location, file.database.location);
         // The saved path of a WebDAV file leads elsewhere after signing in to
         // another server. A local file may have been moved.
-        if (item.database == db &&
-            !(item.cloud &&
+        if (file.database == db &&
+            !(file.item.fileSource is FileSourceCloudStorage &&
                 location != null &&
                 now != null &&
                 location != now)) {
-          matches[db] = item;
+          matches[db] = file;
         }
       }
     }
@@ -147,10 +145,10 @@ class OpenFiles implements ChromeFiles {
       if (db.location == null || matches.containsKey(db)) {
         continue;
       }
-      for (final item in open) {
-        if (item.database.location == db.location &&
-            !matches.values.any((used) => identical(used.file, item.file))) {
-          matches[db] = item;
+      for (final file in open) {
+        if (file.database.location == db.location &&
+            !matches.values.any((used) => identical(used.item, file.item))) {
+          matches[db] = file;
           break;
         }
       }
@@ -184,19 +182,23 @@ class OpenFiles implements ChromeFiles {
   Map<Database, DatabaseState> others(Set<Database> scope) {
     final used = _match(scope).values.toList();
     return {
-      for (final (:database, :state, :file, cloud: _) in _open) ...{
+      for (final (:database, :state, :item) in _open) ...{
         // Also not a second time, when the same file is open twice.
         if (!used.any(
-          (item) =>
-              identical(item.file, file) ||
+          (file) =>
+              identical(file.item, item) ||
               database.location != null &&
-                  item.database.location == database.location,
+                  file.database.location == database.location,
         )) ...{
           database: state,
         },
       },
     };
   }
+
+  /// The open files of those in [scope] that are open.
+  Map<Database, KdbxOpenedFile> opened(Set<Database> scope) =>
+      _match(scope).map((db, file) => MapEntry(db, file.item));
 
   /// Reports when files open or close, and separately when one is edited or
   /// saved. [KdbxBloc] announces a save before the file counts as saved.
@@ -301,8 +303,7 @@ class OpenFiles implements ChromeFiles {
 
   KdbxFile? _ready(Map<Database, _OpenFile> matches, Database db) =>
       switch (matches[db]) {
-        (:final file, state: DatabaseState.ready, database: _, cloud: _) =>
-          file,
+        (:final item, state: DatabaseState.ready, database: _) => item.kdbxFile,
         _ => null,
       };
 
