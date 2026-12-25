@@ -27,7 +27,41 @@ class BackButtonNavigatorDelegate extends StatefulWidget {
 class _BackButtonNavigatorDelegateState
     extends State<BackButtonNavigatorDelegate> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  late final _popEntry = _NestedPopEntry(_navigatorKey);
+
+  @override
+  Widget build(BuildContext context) {
+    return NestedBackHandler(
+      navigators: [_navigatorKey],
+      child: NestedPageTransitions(
+        child: Navigator(
+          key: _navigatorKey,
+          observers: widget.observers!,
+          onGenerateRoute: widget.onGenerateRoute,
+          onGenerateInitialRoutes: widget.onGenerateInitialRoutes!,
+        ),
+      ),
+    );
+  }
+}
+
+/// Hands Back to the first of the nested [navigators] which has something to
+/// pop, before the surrounding route can be popped.
+class NestedBackHandler extends StatefulWidget {
+  const NestedBackHandler({
+    super.key,
+    required this.navigators,
+    required this.child,
+  });
+
+  final List<GlobalKey<NavigatorState>> navigators;
+  final Widget child;
+
+  @override
+  State<NestedBackHandler> createState() => _NestedBackHandlerState();
+}
+
+class _NestedBackHandlerState extends State<NestedBackHandler> {
+  late final _popEntry = _NestedPopEntry(() => widget.navigators);
   ModalRoute<Object?>? _route;
 
   @override
@@ -48,39 +82,37 @@ class _BackButtonNavigatorDelegateState
   }
 
   @override
-  Widget build(BuildContext context) {
-    return NestedPageTransitions(
-      child: Navigator(
-        key: _navigatorKey,
-        observers: widget.observers!,
-        onGenerateRoute: widget.onGenerateRoute,
-        onGenerateInitialRoutes: widget.onGenerateInitialRoutes!,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => widget.child;
 }
 
-/// Hands a pop of the surrounding route to the nested navigator for as long as
-/// that has something to pop.
+/// Hands a pop of the surrounding route to a nested navigator for as long as
+/// one of them has something to pop.
 ///
 /// [NavigatorPopHandler] does the same, but only knows what the last
 /// [NavigationNotification] said. Opening or closing a drawer changes what can
-/// be popped without sending one, so this asks the navigator at every pop.
+/// be popped without sending one, so this asks the navigators at every pop.
 ///
 /// Android only hands Back to Flutter if the last notification said that there
 /// is something to pop. So whoever opens a drawer still has to send one.
 class _NestedPopEntry extends PopEntry<Object?>
     implements ValueListenable<bool> {
-  _NestedPopEntry(this._navigatorKey);
+  _NestedPopEntry(this._navigators);
 
-  final GlobalKey<NavigatorState> _navigatorKey;
+  final ValueGetter<List<GlobalKey<NavigatorState>>> _navigators;
+
+  /// The navigator which gets the next Back.
+  NavigatorState? get _next => _navigators()
+      .map((key) => key.currentState)
+      .nonNulls
+      .where((navigator) => navigator.canPop())
+      .firstOrNull;
 
   @override
   ValueListenable<bool> get canPopNotifier => this;
 
   /// Whether the surrounding route can be popped.
   @override
-  bool get value => !(_navigatorKey.currentState?.canPop() ?? false);
+  bool get value => _next == null;
 
   // The value is read at every pop, so nobody has to be told about changes.
   @override
@@ -93,7 +125,7 @@ class _NestedPopEntry extends PopEntry<Object?>
   void onPopInvokedWithResult(bool didPop, Object? result) {
     if (!didPop) {
       // Unlike pop, this respects a PopScope in the nested route.
-      _navigatorKey.currentState?.maybePop(result);
+      _next?.maybePop(result);
     }
   }
 }
