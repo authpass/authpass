@@ -16,8 +16,10 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
+import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
@@ -1519,7 +1521,7 @@ class KdbxBloc {
   ///
   /// Only queued, for the same reason as [_duplicateUuidsPending]. Keeps the
   /// copy itself, as a save can happen before the user is asked.
-  final _unfinishedSaves = <FileSource, RecoveryCopy>{};
+  final _unfinishedSaves = <FileSource, UnfinishedSave>{};
 
   /// Copies the user does not want, which the next save of the file removes.
   /// A save must not remove one the user was never asked about.
@@ -1529,9 +1531,9 @@ class KdbxBloc {
 
   Stream<void> get unfinishedSavesChanged => _unfinishedSavesChanged.stream;
 
-  /// The copy of an interrupted save which is newer than the opened [file],
-  /// which is intact and was read from [stored].
-  Future<RecoveryCopy?> _findUnfinishedSave(
+  /// The interrupted save which is newer than the opened [file], which is
+  /// intact and was read from [stored].
+  Future<UnfinishedSave?> _findUnfinishedSave(
     FileSource source,
     KdbxFile file,
     Uint8List stored,
@@ -1546,8 +1548,9 @@ class KdbxBloc {
         continue;
       }
       try {
-        if (await _hasMissingChanges(copy, stored, file.credentials)) {
-          return copy;
+        final save = await _compareWithCopy(source, file, stored, copy);
+        if (save != null) {
+          return save;
         }
         // What was opened can come from the cache, and storage can have been
         // damaged since then.
@@ -1563,22 +1566,37 @@ class KdbxBloc {
     return null;
   }
 
-  /// Whether the [copy] has changes which are missing in [stored]. Throws if
-  /// it cannot be read.
-  Future<bool> _hasMissingChanges(
-    RecoveryCopy copy,
+  /// Null if the [copy] has no changes which are missing in the [file]. Throws
+  /// if it cannot be read.
+  Future<UnfinishedSave?> _compareWithCopy(
+    FileSource source,
+    KdbxFile file,
     Uint8List stored,
-    Credentials credentials,
+    RecoveryCopy copy,
   ) async {
-    final unfinished = await kdbxFormat.read(copy.bytes, credentials);
+    final unfinished = await kdbxFormat.read(copy.bytes, file.credentials);
     try {
       if (unfinished.duplicateUuidsOnOpen.isNotEmpty) {
         throw StateError('The copy has duplicate entries.'); // NON-NLS
       }
       // The comparison changes it, so this must not be the open file.
-      final base = await kdbxFormat.read(stored, credentials);
+      final base = await kdbxFormat.read(stored, file.credentials);
       try {
-        return hasChangesMissingIn(base, unfinished);
+        if (!hasChangesMissingIn(base, unfinished)) {
+          return null;
+        }
+        return UnfinishedSave(
+          copy,
+          // Does the same to another instance of the file as
+          // [restoreUnfinishedSave]. It is not always merged by looking for
+          // changes.
+          changes: _tryToTell(() {
+            base.merge(unfinished);
+            return KdbxComparison.of(file, base);
+          }),
+          fileSavedAt: await source.lastSavedAt(),
+          lastChangeInFile: _tryToTell(() => lastChangeIn(file)),
+        );
       } finally {
         base.dispose();
       }
@@ -1587,9 +1605,19 @@ class KdbxBloc {
     }
   }
 
+  /// For what is only shown. The changes have to be offered even without it.
+  T? _tryToTell<T>(T? Function() find) {
+    try {
+      return find();
+    } catch (e, stackTrace) {
+      _logger.warning('Cannot tell the changes.', e, stackTrace);
+      return null;
+    }
+  }
+
   /// The next save to ask the user about, taken off the queue. Hand it back
   /// with [returnUnfinishedSave] if the question did not reach the user.
-  (FileSource, RecoveryCopy)? takeUnfinishedSave() {
+  (FileSource, UnfinishedSave)? takeUnfinishedSave() {
     if (_unfinishedSaves.isEmpty) {
       return null;
     }
@@ -1599,34 +1627,47 @@ class KdbxBloc {
 
   /// Does nothing for a file which was closed since. Opening it finds the copy
   /// again.
-  void returnUnfinishedSave(FileSource source, RecoveryCopy copy) {
+  void returnUnfinishedSave(FileSource source, UnfinishedSave save) {
     if (!_isOpen(source)) {
       return;
     }
-    _unfinishedSaves[source] = copy;
+    _unfinishedSaves[source] = save;
     _unfinishedSavesChanged.add(null);
   }
 
-  /// The user does not want the changes of the [copy]. It is still there until
-  /// the file is saved, and offered again if it is opened before that.
-  void declineUnfinishedSave(FileSource source, RecoveryCopy copy) {
+  /// The user does not want the changes of the [save]. Its copy is still there
+  /// until the file is saved, and offered again if it is opened before that.
+  void declineUnfinishedSave(FileSource source, UnfinishedSave save) {
     if (_isOpen(source)) {
-      _declinedSaves[source] = copy;
+      _declinedSaves[source] = save.copy;
     }
   }
 
   /// Merges what the interrupted save was about to store into the open file,
   /// like a version from another device, and saves it.
   ///
-  /// If this fails, the [copy] is still there and has to be offered again.
+  /// If this fails, the copy is still there. The user is asked again, unless
+  /// only saving failed: then the open file has the changes, so there is
+  /// nothing left to decline.
   Future<void> restoreUnfinishedSave(
     FileSource source,
-    RecoveryCopy copy,
+    UnfinishedSave save,
   ) async {
     final file = fileForFileSource(source)?.kdbxFile;
     if (file == null) {
       throw StateError('The file is not open any more.'); // NON-NLS
     }
+    try {
+      await _mergeUnfinishedSave(file, save.copy);
+    } catch (_) {
+      returnUnfinishedSave(source, save);
+      rethrow;
+    }
+    await saveFile(file);
+    await source.forgetRecoveryCopy(save.copy);
+  }
+
+  Future<void> _mergeUnfinishedSave(KdbxFile file, RecoveryCopy copy) async {
     final unfinished = await kdbxFormat.read(copy.bytes, file.credentials);
     try {
       _markSaveAttempted(file);
@@ -1640,8 +1681,6 @@ class KdbxBloc {
     } finally {
       unfinished.dispose();
     }
-    await saveFile(file);
-    await source.forgetRecoveryCopy(copy);
   }
 
   /// File sources which were found to contain several live entries sharing a
@@ -2761,9 +2800,6 @@ class KdbxBloc {
       entry.binaryEntries.isEmpty &&
       entry.stringEntries.every((e) => e.value?.getText()?.isEmpty ?? true);
 
-  @NonNls
-  static const _customDataSaveCount = 'codeux.design.authpass.save';
-
   /// Wrapper around [file.save()], which adds a bit of meta data
   /// before storing it, unless [stampSettings] is false.
   Future<T> _saveFileToBytes<T>(
@@ -2777,11 +2813,11 @@ class KdbxBloc {
         file.body.meta.generator.set(nonNls('AuthPass (save)'));
       }
       final String saveCounter =
-          file.body.meta.customData[_customDataSaveCount] ?? nonNls('0');
+          file.body.meta.customData[saveCountKey] ?? nonNls('0');
       final newCounter = (int.tryParse(saveCounter) ?? 0) + 1;
       // Counting saves is no reason to turn a KDBX 4.0 file into 4.1.
       file.body.meta.customData.setKeepingVersion(
-        _customDataSaveCount,
+        saveCountKey,
         newCounter.toString(),
       );
     }
@@ -3573,8 +3609,8 @@ class KdbxBloc {
     if (_duplicateUuidsAnswered.remove(oldSource)) {
       _duplicateUuidsAnswered.add(output);
     }
-    if (_unfinishedSaves.remove(oldSource) case final copy?) {
-      _unfinishedSaves[output] = copy;
+    if (_unfinishedSaves.remove(oldSource) case final save?) {
+      _unfinishedSaves[output] = save;
     }
     // Belongs to the old file, which was not saved.
     _declinedSaves.remove(oldSource);

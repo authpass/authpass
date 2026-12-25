@@ -1499,6 +1499,212 @@
   "@unfinishedSaveDiscard": {
     "description": "Button which opens the database without the last changes"
   },
+  "unfinishedSaveChangesBody": "AuthPass was interrupted while it was saving {fileName} on {date}. The file is fine, but {count, plural, =1{your last change is} other{your last {count} changes are}} not in it:",
+  "@unfinishedSaveChangesBody": {
+    "description": "Body of the dialog which offers to restore the last changes. The changes are listed below it",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "Name of the database."
+      },
+      "date": {
+        "type": "String",
+        "description": "Localized date and time of the interrupted save."
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unfinishedSaveMore": "{count, plural, other{and {count} more}}",
+  "@unfinishedSaveMore": {
+    "description": "Follows a list of the first few changes",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many changes are not in the list"
+      }
+    }
+  },
+  "unfinishedSaveWarning": "{count, plural, =1{If you do not restore it now, it is lost the next time you save.} other{If you do not restore them now, they are lost the next time you save.}}",
+  "@unfinishedSaveWarning": {
+    "description": "Follows the changes which are not in the database",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unfinishedSaveMoreInfo": "More info",
+  "@unfinishedSaveMoreInfo": {
+    "description": "Button which shows all changes AuthPass can restore"
+  },
+  "unfinishedSaveSummary": "{count, plural, =0{The file is fine. Only your last changes are not in it.} =1{The file is fine. Only your last change is not in it.} other{The file is fine. Only your last {count} changes are not in it.}}",
+  "@unfinishedSaveSummary": {
+    "description": "First line of the screen which shows all changes AuthPass can restore",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unfinishedSaveFileDate": "File saved",
+  "@unfinishedSaveFileDate": {
+    "description": "Label of the date on which the version in the file was saved"
+  },
+  "unfinishedSaveLastChange": "Last change in the file",
+  "@unfinishedSaveLastChange": {
+    "description": "Label of a date. Shown if it is not known when the file was saved"
+  },
+  "unfinishedSaveKeptDate": "Kept by AuthPass",
+  "@unfinishedSaveKeptDate": {
+    "description": "Label of the date on which AuthPass kept the version with the last changes"
+  },
+  "unfinishedSavePasswordHint": "If you already changed a password on the website, you need the new one.",
+  "@unfinishedSavePasswordHint": {
+    "description": "Hint for deciding whether to restore a changed password"
+  },
+  "unfinishedSaveRest": "Everything else in the file stays.",
+  "@unfinishedSaveRest": {
+    "description": "Follows the changes which are restored"
+  },
+  "unfinishedSaveHistory": "The old values stay in the history of the entries.",
+  "@unfinishedSaveHistory": {
+    "description": "Follows the changes which are restored, if entries were changed"
+  },
+  "comparisonAddedEntries": "{count, plural, =1{1 new entry} other{{count} new entries}}",
+  "@comparisonAddedEntries": {
+    "description": "Heading in a comparison of two databases",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "comparisonChangedEntries": "{count, plural, =1{1 changed entry} other{{count} changed entries}}",
+  "@comparisonChangedEntries": {
+    "description": "Heading in a comparison of two databases",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "comparisonDeletedEntries": "{count, plural, =1{1 deleted entry} other{{count} deleted entries}}",
+  "@comparisonDeletedEntries": {
+    "description": "Heading in a comparison of two databases",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "comparisonMovedEntries": "{count, plural, =1{1 moved entry} other{{count} moved entries}}",
+  "@comparisonMovedEntries": {
+    "description": "Heading in a comparison of two databases",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "comparisonOtherChanges": "{count, plural, =1{1 other change} other{{count} other changes}}",
+  "@comparisonOtherChanges": {
+    "description": "Heading in a comparison of two databases, for groups and settings",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "comparisonAddedEntry": "New entry",
+  "@comparisonAddedEntry": {
+    "description": "Says what happened to an entry"
+  },
+  "comparisonDeletedEntry": "Deleted entry",
+  "@comparisonDeletedEntry": {
+    "description": "Says what happened to an entry"
+  },
+  "comparisonAddedGroup": "New group",
+  "@comparisonAddedGroup": {
+    "description": "Says what happened to a group of entries"
+  },
+  "comparisonDeletedGroup": "Deleted group",
+  "@comparisonDeletedGroup": {
+    "description": "Says what happened to a group of entries"
+  },
+  "comparisonChanged": "Changed: {fields}",
+  "@comparisonChanged": {
+    "description": "Says what is different in an entry, a group or the settings",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "Password, Website"
+      }
+    }
+  },
+  "comparisonMovedTo": "Moved to {group}",
+  "@comparisonMovedTo": {
+    "description": "Says that an entry or group was moved to another group",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
+  "comparisonDatabase": "Database settings",
+  "@comparisonDatabase": {
+    "description": "Name for the settings of the database in a list of changes"
+  },
+  "comparisonNew": "New",
+  "@comparisonNew": {
+    "description": "Label of the new value of a field, next to the old one"
+  },
+  "comparisonOld": "Old",
+  "@comparisonOld": {
+    "description": "Label of the old value of a field, next to the new one"
+  },
+  "comparisonAttachment": "Attachment",
+  "@comparisonAttachment": {
+    "description": "Kind of a change in an entry"
+  },
+  "comparisonName": "Name",
+  "@comparisonName": {
+    "description": "Kind of a change in a group or database"
+  },
+  "comparisonNotes": "Notes",
+  "@comparisonNotes": {
+    "description": "Kind of a change in a group or database"
+  },
+  "comparisonTags": "Tags",
+  "@comparisonTags": {
+    "description": "Kind of a change in an entry or group"
+  },
+  "comparisonIcon": "Icon",
+  "@comparisonIcon": {
+    "description": "Kind of a change in an entry or group"
+  },
+  "comparisonExpiry": "Expiry date",
+  "@comparisonExpiry": {
+    "description": "Kind of a change in an entry or group"
+  },
+  "comparisonDefaultUserName": "Default user name",
+  "@comparisonDefaultUserName": {
+    "description": "Kind of a change in a database"
+  },
+  "comparisonHistory": "Older versions",
+  "@comparisonHistory": {
+    "description": "Kind of a change in an entry, whose current version is the same"
+  },
+  "comparisonOther": "Other details",
+  "@comparisonOther": {
+    "description": "Kind of a change which is not described any further"
+  },
+  "comparisonHideValue": "Hide protected field",
+  "@comparisonHideValue": {
+    "description": "Hides a password again which was shown before"
+  },
   "dialogContinue": "Continue",
   "@dialogContinue": {
     "description": "Dialog action to continue to next step (e.g. credential screen when finished with master password)"
