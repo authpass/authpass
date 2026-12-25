@@ -5,6 +5,12 @@ import 'package:otp/otp.dart' show Algorithm;
 
 export 'package:otp/otp.dart' show Algorithm;
 
+/// The token can be fine, but this package can't make its codes. It needs a
+/// counter, another alphabet, another hash or another way to read the seed.
+final class UnsupportedTokenException extends FormatException {
+  const UnsupportedTokenException() : super('Unsupported token');
+}
+
 /// Parameters for a time-based token. Treat [secret] and [toUri] as sensitive.
 final class OtpAuth({
   required final Uint8List secret,
@@ -31,26 +37,44 @@ final class OtpAuth({
 
   /// Parses a stored token. Only a bare seed needs [readSettings], so
   /// self-contained tokens work even if the TrayTOTP settings are unreadable.
+  ///
+  /// Throws an [UnsupportedTokenException] instead of returning a token which
+  /// would make wrong codes.
   factory parse(String value, {String? Function()? readSettings}) {
     try {
       if (value.startsWith(_uriPrefix)) {
         final uri = Uri.parse(value);
-        final params = uri.queryParameters;
+        final params = _parameters(uri);
+        // Some leave out the slashes, and the type is then part of the path.
+        // Any other text in its place is a mistake in a time-based token.
+        final type = uri.host.isEmpty
+            ? uri.pathSegments.where((it) => it.isNotEmpty).firstOrNull
+            : uri.host;
+        if ([
+          type,
+          ...?params['encoder'],
+        ].any((it) => _otherTypes.contains(it?.toLowerCase()))) {
+          throw const UnsupportedTokenException();
+        }
         return OtpAuth(
           label: uri.pathSegments.firstOrNull ?? '',
-          secret: _decode(params['secret']),
-          algorithm: _algorithms[params['algorithm']] ?? _defaultAlgorithm,
-          digits: _number(params['digits'], _defaultDigits),
-          period: _number(params['period'], _defaultPeriod),
+          secret: _decode(params['secret']?.last),
+          algorithm: _algorithm(params['algorithm']?.last),
+          digits: _number(params['digits']?.last, _defaultDigits),
+          period: _number(params['period']?.last, _defaultPeriod),
         );
       }
       if (value.startsWith('key=') || value.contains('&key=')) {
         // KeeOTP stores a query string without the URI prefix.
-        final params = Uri.splitQueryString(value);
+        final params = _parameters(Uri(query: value));
+        _expect(params['type'], _totp);
+        _expect(params['encoder'], _totp);
+        _expect(params['encoding'], 'base32');
         return OtpAuth(
-          secret: _decode(params['key']),
-          digits: _number(params['size'], _defaultDigits),
-          period: _number(params['step'], _defaultPeriod),
+          secret: _decode(params['key']?.last),
+          algorithm: _algorithm(params['otphashmode']?.last),
+          digits: _number(params['size']?.last, _defaultDigits),
+          period: _number(params['step']?.last, _defaultPeriod),
         );
       }
       final secret = _decode(value);
@@ -58,28 +82,68 @@ final class OtpAuth({
       final options = settings == null || settings.isEmpty
           ? const <String>[]
           : settings.split(';');
+      final digits = options.elementAtOrNull(1);
+      if (digits?.trim().toUpperCase() == _traySteam) {
+        throw const UnsupportedTokenException();
+      }
       return OtpAuth(
         secret: secret,
         period: _number(options.firstOrNull, _defaultPeriod),
-        digits: _number(options.elementAtOrNull(1), _defaultDigits),
+        digits: _number(digits, _defaultDigits),
       );
+    } on UnsupportedTokenException {
+      rethrow;
     } on FormatException {
       // URI and integer parsing errors can include the original input.
       throw const FormatException('Invalid TOTP data');
     } on ArgumentError {
-      // Uri.splitQueryString can also reject malformed percent escapes.
+      // Reading a query can also reject malformed percent escapes.
       throw const FormatException('Invalid TOTP data');
     }
   }
 
   static const _scheme = 'otpauth';
   static const _uriPrefix = '$_scheme:';
+  static const _totp = 'totp';
+  static const _otherTypes = {'hotp', 'steam', 'motp', 'yaotp'};
+
+  /// Stands for Steam in place of the digits in the TrayTOTP settings.
+  static const _traySteam = 'S';
   static const _defaultAlgorithm = Algorithm.SHA1;
   static const _defaultDigits = 6;
   static const _defaultPeriod = 30;
   static final _algorithms = Algorithm.values.asNameMap();
+  static final _algorithmNoise = RegExp('^HMAC|[^A-Z0-9]');
   static final _spaces = RegExp(r'\s+');
   static final _base32Text = RegExp(r'^[A-Za-z2-7]+=*$');
+
+  /// Every value of each parameter, by its name in lower case. Names are
+  /// sometimes typed by hand, and an ignored one leads to wrong codes.
+  static Map<String, List<String>> _parameters(Uri uri) {
+    final params = <String, List<String>>{};
+    for (final MapEntry(:key, :value) in uri.queryParametersAll.entries) {
+      params.putIfAbsent(key.toLowerCase(), () => []).addAll(value);
+    }
+    return params;
+  }
+
+  /// Refuses a token which asks for anything but [supported].
+  static void _expect(List<String>? values, String supported) {
+    for (final value in values ?? const <String>[]) {
+      if (value.isNotEmpty && value.toLowerCase() != supported) {
+        throw const UnsupportedTokenException();
+      }
+    }
+  }
+
+  /// Knows names such as `SHA256`, `Sha256` and `HMAC-SHA-256`.
+  static Algorithm _algorithm(String? name) {
+    if (name == null || name.isEmpty) {
+      return _defaultAlgorithm;
+    }
+    return _algorithms[name.toUpperCase().replaceAll(_algorithmNoise, '')] ??
+        (throw const UnsupportedTokenException());
+  }
 
   static int _number(String? value, int fallback) =>
       value == null ? fallback : int.parse(value);
@@ -106,7 +170,7 @@ final class OtpAuth({
 
   Uri toUri() => Uri(
     scheme: _scheme,
-    host: 'totp',
+    host: _totp,
     pathSegments: [label],
     queryParameters: {
       'secret': base32.encode(secret),

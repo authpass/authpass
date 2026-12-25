@@ -74,6 +74,8 @@ void main() {
       {'otp': 'key=$_secret&Type=Hotp&counter=1'},
       {'otp': 'key=$_secret&type=hotp&type=totp&counter=1'},
       {'otp': '$_uri&Encoder=steam'},
+      {'otp': '$_uri&algorithm=MD5'},
+      {'otp': 'key=$_secret&encoding=Hex'},
     ]) {
       expect(fillableToken(entry(fields)), isNull, reason: '${fields.keys}');
     }
