@@ -8,6 +8,9 @@
         <exclude
             domain="file"
             path="biometric_storage" />
+        <exclude
+            domain="root"
+            path="app_flutter/interrupted-saves" />
     </cloud-backup>
     <device-transfer>
         <exclude
@@ -16,5 +19,8 @@
         <exclude
             domain="file"
             path="biometric_storage" />
+        <exclude
+            domain="root"
+            path="app_flutter/interrupted-saves" />
     </device-transfer>
 </data-extraction-rules>

@@ -2447,6 +2447,42 @@ abstract class AppLocalizations {
   /// **'Unknown error while trying to open file. {error}'**
   String errorUnlockFileBody(Object error);
 
+  /// Title of the dialog shown when a database cannot be opened, but AuthPass still has the version which was being saved when it was interrupted
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the last save?'**
+  String get interruptedSaveTitle;
+
+  /// Body of the dialog which offers to restore a database after saving it was interrupted
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} is damaged, probably because saving it was interrupted. AuthPass kept the version it was saving on {date}, and your password opens it.\n\nRestoring replaces the damaged file.'**
+  String interruptedSaveBody(String fileName, String date);
+
+  /// Button which restores the version of the database AuthPass kept, or its changes
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get interruptedSaveRestore;
+
+  /// Body of the dialog which offers to restore the last changes. The database itself is intact, but still has the version from before the interrupted save
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass was interrupted while it was saving {fileName} on {date}. Your last changes are not in the file, but AuthPass kept them.\n\nIf you do not restore them now, they are lost the next time you save.'**
+  String unfinishedSaveBody(String fileName, String date);
+
+  /// Error shown while filling a password into another app, where a damaged database cannot be restored
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} is damaged, probably because saving it was interrupted. AuthPass kept a version which can be restored. Open the AuthPass app to do that.'**
+  String interruptedSaveOpenApp(String fileName);
+
+  /// Button which opens the database without the last changes
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get unfinishedSaveLater;
+
   /// Dialog action to continue to next step (e.g. credential screen when finished with master password)
   ///
   /// In en, this message translates to:
