@@ -100,7 +100,11 @@ class _Summary extends StatelessWidget {
           Text(loc.unfinishedSaveSummary(count)),
           Table(
             columnWidths: const {
-              0: IntrinsicColumnWidth(),
+              // A long label must leave space for the date.
+              0: MinColumnWidth(
+                IntrinsicColumnWidth(),
+                FractionColumnWidth(0.5),
+              ),
               1: FlexColumnWidth(),
             },
             children: [

@@ -33,6 +33,7 @@ class _Bloc extends Fake implements KdbxBloc {
   final pending = <(FileSource, UnfinishedSave)>[];
   final restored = <UnfinishedSave>[];
   bool failRestore = false;
+  bool failOnlySaving = false;
 
   void report(UnfinishedSave save) {
     pending.add((_Source(), save));
@@ -64,6 +65,9 @@ class _Bloc extends Fake implements KdbxBloc {
     UnfinishedSave save,
   ) async {
     if (failRestore) {
+      if (!failOnlySaving) {
+        returnUnfinishedSave(source, save);
+      }
       throw StateError('synthetic');
     }
     restored.add(save);
@@ -205,6 +209,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(bloc.restored, [copy]);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('does not ask again if only saving failed', (tester) async {
+    bloc
+      ..failRestore = true
+      ..failOnlySaving = true
+      ..report(copy);
+    await pumpMain(tester);
+    await tester.tap(find.text(loc.interruptedSaveRestore));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.errorWhileSavingTitle), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(bloc.declined, isEmpty);
+  });
+
+  testWidgets('has more info even if the changes are not known', (
+    tester,
+  ) async {
+    bloc.report(copy);
+    await pumpMain(tester);
+    await tester.tap(find.text(loc.unfinishedSaveMoreInfo));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.unfinishedSaveSummary(0)), findsOneWidget);
+    expect(find.byType(ExpansionTile), findsNothing);
+    await tester.tap(find.text(loc.interruptedSaveRestore));
+    await tester.pumpAndSettle();
+    expect(bloc.restored, [copy]);
   });
 
   group('the changes', () {
@@ -418,6 +451,9 @@ void main() {
       await tester.ensureVisible(find.text(loc.unfinishedSaveMoreInfo));
       await tester.pumpAndSettle();
       await openMoreInfo(tester);
+      // The long label next to it must leave space for the date.
+      final date = find.textContaining('1/2/2025');
+      expect(tester.getSize(date).width, greaterThan(100));
       await tester.scrollUntilVisible(
         find.text(loc.interruptedSaveRestore),
         200,

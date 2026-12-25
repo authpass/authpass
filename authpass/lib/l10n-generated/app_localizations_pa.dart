@@ -1410,7 +1410,12 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String unfinishedSaveMore(int count) {
-    return 'and $count more';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'and $count more',
+    );
+    return '$_temp0';
   }
 
   @override

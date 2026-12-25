@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:xml/xml.dart';
 
 import 'util/kdbx3_fixture.dart';
 
@@ -163,6 +164,61 @@ void main() {
     expect(difference.values.single.before?.getText(), 'Group');
   });
 
+  test('compares the root groups', () {
+    after.body.rootGroup
+      ..name.set('Renamed')
+      ..notes.set('Notes');
+    final difference = onlyDifference();
+    expect(difference.isGroup, isTrue);
+    expect(difference.kind, DifferenceKind.changed);
+    expect(difference.label, 'Renamed');
+    expect(kindsOf(difference.values), [
+      ComparedValue.name,
+      ComparedValue.notes,
+    ]);
+  });
+
+  test('says nothing about an entry which was created and deleted again', () {
+    after.deleteEntry(addEntry(after, after.body.rootGroup, 'Added'));
+    expect(compare().isEmpty, isTrue);
+  });
+
+  group('other elements', () {
+    void autoType(KdbxFile file, String xml) => entryIn(
+      file,
+      'Other',
+    ).node.children.add(XmlDocument.parse(xml).rootElement.copy());
+
+    test('can be written in another way', () {
+      autoType(
+        before,
+        '<AutoType><Enabled>True</Enabled><DefaultSequence/>'
+        '<Association><Window>a</Window></Association></AutoType>',
+      );
+      autoType(after, '''
+<AutoType>
+  <Association>
+    <Window>a</Window>
+  </Association>
+  <DefaultSequence></DefaultSequence>
+  <Enabled>true</Enabled>
+</AutoType>''');
+      expect(compare().isEmpty, isTrue);
+    });
+
+    test('are compared with all of their content', () {
+      autoType(
+        before,
+        '<AutoType><Association><Window>a</Window></Association></AutoType>',
+      );
+      autoType(
+        after,
+        '<AutoType><Association><Window>b</Window></Association></AutoType>',
+      );
+      expect(kindsOf(onlyDifference().values), [ComparedValue.other]);
+    });
+  });
+
   test('finds what is not a field', () {
     final entry = entryIn(after, 'Login');
     entry.removeBinary(KdbxKey('a.txt'));
@@ -244,6 +300,7 @@ void main() {
         },
       },
       {
+        'Unrelated': DifferenceKind.changed,
         'Mine': DifferenceKind.added,
         'Group': DifferenceKind.deleted,
         'Login': DifferenceKind.deleted,

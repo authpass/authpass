@@ -1516,12 +1516,13 @@
       }
     }
   },
-  "unfinishedSaveMore": "and {count} more",
+  "unfinishedSaveMore": "{count, plural, other{and {count} more}}",
   "@unfinishedSaveMore": {
     "description": "Follows a list of the first few changes",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "description": "How many changes are not in the list"
       }
     }
   },

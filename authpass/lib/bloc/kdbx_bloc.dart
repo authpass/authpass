@@ -1587,9 +1587,15 @@ class KdbxBloc {
         }
         return UnfinishedSave(
           copy,
-          changes: _changesOfRestoring(file, base, unfinished),
+          // Does the same to another instance of the file as
+          // [restoreUnfinishedSave]. It is not always merged by looking for
+          // changes.
+          changes: _tryToTell(() {
+            base.merge(unfinished);
+            return KdbxComparison.of(file, base);
+          }),
           fileSavedAt: await source.lastSavedAt(),
-          lastChangeInFile: lastChangeIn(file),
+          lastChangeInFile: _tryToTell(() => lastChangeIn(file)),
         );
       } finally {
         base.dispose();
@@ -1599,19 +1605,11 @@ class KdbxBloc {
     }
   }
 
-  /// What [restoreUnfinishedSave] will do to the [file]. This does the same to
-  /// [base], another instance of it.
-  KdbxComparison? _changesOfRestoring(
-    KdbxFile file,
-    KdbxFile base,
-    KdbxFile unfinished,
-  ) {
+  /// For what is only shown. The changes have to be offered even without it.
+  T? _tryToTell<T>(T? Function() find) {
     try {
-      // It is not always merged by looking for changes.
-      base.merge(unfinished);
-      return KdbxComparison.of(file, base);
+      return find();
     } catch (e, stackTrace) {
-      // They have to be offered nevertheless.
       _logger.warning('Cannot tell the changes.', e, stackTrace);
       return null;
     }
@@ -1648,16 +1646,28 @@ class KdbxBloc {
   /// Merges what the interrupted save was about to store into the open file,
   /// like a version from another device, and saves it.
   ///
-  /// If this fails, the copy is still there and has to be offered again.
+  /// If this fails, the copy is still there. The user is asked again, unless
+  /// only saving failed: then the open file has the changes, so there is
+  /// nothing left to decline.
   Future<void> restoreUnfinishedSave(
     FileSource source,
     UnfinishedSave save,
   ) async {
-    final copy = save.copy;
     final file = fileForFileSource(source)?.kdbxFile;
     if (file == null) {
       throw StateError('The file is not open any more.'); // NON-NLS
     }
+    try {
+      await _mergeUnfinishedSave(file, save.copy);
+    } catch (_) {
+      returnUnfinishedSave(source, save);
+      rethrow;
+    }
+    await saveFile(file);
+    await source.forgetRecoveryCopy(save.copy);
+  }
+
+  Future<void> _mergeUnfinishedSave(KdbxFile file, RecoveryCopy copy) async {
     final unfinished = await kdbxFormat.read(copy.bytes, file.credentials);
     try {
       _markSaveAttempted(file);
@@ -1671,8 +1681,6 @@ class KdbxBloc {
     } finally {
       unfinished.dispose();
     }
-    await saveFile(file);
-    await source.forgetRecoveryCopy(copy);
   }
 
   /// File sources which were found to contain several live entries sharing a

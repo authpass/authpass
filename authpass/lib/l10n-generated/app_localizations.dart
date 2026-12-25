@@ -2492,7 +2492,7 @@ abstract class AppLocalizations {
   /// Follows a list of the first few changes
   ///
   /// In en, this message translates to:
-  /// **'and {count} more'**
+  /// **'{count, plural, other{and {count} more}}'**
   String unfinishedSaveMore(int count);
 
   /// Follows the changes which are not in the database

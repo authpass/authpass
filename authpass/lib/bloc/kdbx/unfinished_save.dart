@@ -12,7 +12,8 @@ class UnfinishedSave {
 
   final RecoveryCopy copy;
 
-  /// What restoring it does to the file. Null if that is not known.
+  /// What restoring it does to the file as it was opened. Null if that is not
+  /// known.
   final KdbxComparison? changes;
 
   /// When the version in the file was saved. Not every storage tells.

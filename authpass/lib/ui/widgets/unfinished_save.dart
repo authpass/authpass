@@ -97,8 +97,6 @@ class _UnfinishedSaveWatcherState extends State<UnfinishedSaveWatcher> {
       if (mounted) {
         await DialogUtils.showSaveError(context, e);
       }
-      // Still not answered.
-      _kdbxBloc.returnUnfinishedSave(source, save);
     }
   }
 

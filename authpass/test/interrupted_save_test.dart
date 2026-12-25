@@ -5,6 +5,7 @@ import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:file/local.dart';
 import 'package:flutter/services.dart';
@@ -498,7 +499,9 @@ void main() {
           throwsA(isA<PlatformException>()),
         );
         damage = null;
-        // Can be saved again right away, or after a restart.
+        // The open file has the changes, so there is nothing to decline any
+        // more. It can be saved again right away, or after a restart.
+        expect(bloc.takeUnfinishedSave(), isNull);
         expect(urlIn(file), 'edited');
         expect(file.isDirty, isTrue);
 
@@ -507,6 +510,26 @@ void main() {
         final (again, last) = next.takeUnfinishedSave()!;
         await next.restoreUnfinishedSave(again, last);
         expect(urlIn(await open(await start(), picked())), 'edited');
+      });
+
+      test('is asked about again if its changes cannot be added', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        final (_, save) = bloc.takeUnfinishedSave()!;
+        final broken = UnfinishedSave(
+          RecoveryCopy(
+            Uint8List(10),
+            previous: save.copy.previous,
+            savedAt: save.copy.savedAt,
+          ),
+        );
+        await expectLater(
+          bloc.restoreUnfinishedSave(source, broken),
+          throwsA(anything),
+        );
+        expect(file.isDirty, isFalse);
+        expect(bloc.takeUnfinishedSave(), (source, broken));
       });
 
       test('is offered until the file is saved without it', () async {

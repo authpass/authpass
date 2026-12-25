@@ -167,6 +167,7 @@ class _Comparer {
     final deletionTimes = after.ctx.deletionTimes;
     return KdbxComparison(
       objects: [
+        ?_compareRootGroups(),
         for (final MapEntry(key: uuid, value: object) in current.entries) ...[
           ?_compareObject(old[uuid], object),
         ],
@@ -188,12 +189,27 @@ class _Comparer {
     final objects = <KdbxUuid, KdbxObject>{};
     for (final object in file.body.rootGroup.getAllGroupsAndEntries()) {
       final uuid = object.uuidOrNull;
-      // The name of the root group is the one of the database.
+      // For the root group, see [_compareRootGroups].
       if (uuid != null && object.parent != null) {
         objects.putIfAbsent(uuid, () => object);
       }
     }
     return objects;
+  }
+
+  /// They belong together, even if two unrelated files have other uuids.
+  ObjectDifference? _compareRootGroups() {
+    final root = after.body.rootGroup;
+    final values = _valuesOf(before.body.rootGroup, root);
+    return values.isEmpty
+        ? null
+        : ObjectDifference(
+            kind: DifferenceKind.changed,
+            object: root,
+            label: _labelOf(root),
+            values: values,
+            time: root.times.lastModificationTime.get(),
+          );
   }
 
   ObjectDifference? _compareObject(KdbxObject? old, KdbxObject object) {
@@ -203,8 +219,9 @@ class _Comparer {
     }
     final isDeleted = object.isInRecycleBin();
     if (old == null) {
+      // Created and deleted again.
       return isDeleted
-          ? _deleted(object, time: object.times.locationChanged.get())
+          ? null
           : ObjectDifference(
               kind: DifferenceKind.added,
               object: object,
@@ -437,21 +454,37 @@ class _Comparer {
     ].sorted((a, b) => a.compareTo(b)),
   ];
 
+  /// The content without the way it is written: programs do not agree on line
+  /// breaks, the order of elements, and how to write a yes or no.
+  ///
   /// Null for an element which means the same as a missing one.
   @NonNls
   static String? _describe(XmlElement element) {
-    final text = element.innerText.toLowerCase();
-    if (element.childElements.isEmpty &&
-        (text.isEmpty ||
-            text == 'null' ||
-            (element.name.local == 'QualityCheck' && text == 'true'))) {
+    final name = element.name.local;
+    final elements = element.childElements.toList();
+    // Unlike sort, this keeps the order of elements with the same name.
+    mergeSort(
+      elements,
+      compare: (a, b) => a.name.local.compareTo(b.name.local),
+    );
+    final children = [
+      for (final child in elements) ...[
+        ?_describe(child),
+      ],
+    ];
+    final text = elements.isEmpty ? element.innerText : CharConstants.empty;
+    final lowerCase = text.trim().toLowerCase();
+    if (children.isEmpty &&
+        (lowerCase.isEmpty ||
+            lowerCase == 'null' ||
+            (name == 'QualityCheck' && lowerCase == 'true'))) {
       return null;
     }
-    // Programs do not agree on how to write a yes or no.
-    return element
-        .toXmlString()
-        .replaceAll('>True<', '>true<')
-        .replaceAll('>False<', '>false<');
+    return json.encode([
+      name,
+      {'true', 'false'}.contains(lowerCase) ? lowerCase : text,
+      children,
+    ]);
   }
 
   List<ValueDifference> _compareSettings() {
