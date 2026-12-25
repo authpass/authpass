@@ -412,6 +412,12 @@ abstract class AppLocalizations {
   /// **'Save your changes in AuthPass first'**
   String get chromeDatabaseUnsaved;
 
+  /// Status of a database on the AutoFill page: Chrome can’t use it, because AuthPass can’t check which file it is while signed out of the cloud storage
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to its cloud storage in AuthPass first'**
+  String get chromeDatabaseUnlocated;
+
   /// Status of a database on the AutoFill page: Chrome may not use it. The button “Add…” next to it changes that
   ///
   /// In en, this message translates to:
@@ -3889,6 +3895,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Given input is not a valid base32 TOTP code. Please verify your input.'**
   String get otpInvalidKeyBody;
+
+  /// Title of the dialog after somebody enters or scans the key for one-time codes (2FA). Explained by otpUnsupportedTokenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Token not supported'**
+  String get otpUnsupportedTokenTitle;
+
+  /// Shown in place of the one-time code (2FA) of an entry, and in the dialog otpUnsupportedTokenTitle. The token itself is fine, but AuthPass would show wrong codes. Keep SHA1, SHA256, SHA512, HOTP and Steam as they are.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can\'t create codes for this token. It supports time-based codes with SHA1, SHA256 or SHA512, but not counter-based (HOTP) or Steam codes.'**
+  String get otpUnsupportedTokenBody;
 
   /// No description provided for @otpUnsupportedMigrationTitle.
   ///

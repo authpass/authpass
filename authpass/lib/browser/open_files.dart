@@ -31,6 +31,7 @@ class OpenFiles implements ChromeFiles {
   /// What the storage says about which file a cloud source is. Asking for it
   /// can take a moment, see [watch].
   final _identities = Expando<String>();
+  void Function()? _onLocated;
 
   /// Every open file that can be paired, with its plain name.
   List<_OpenFile> get _open {
@@ -66,6 +67,10 @@ class OpenFiles implements ChromeFiles {
         // AuthPass does not offer to save. Logins never depend on it.
         state: !item.openedFile.autofillEnabledOrDefault
             ? DatabaseState.disabled
+            // Allowing it now would not remember where it is stored, and the
+            // same ID can lead to another file later.
+            : source is FileSourceCloudStorage && _identities[source] == null
+            ? DatabaseState.unlocated
             : file.hasChangesToSave
             ? DatabaseState.unsaved
             : DatabaseState.ready,
@@ -122,6 +127,10 @@ class OpenFiles implements ChromeFiles {
         : String.fromCharCodes(runes);
   }
 
+  bool _unlocated(_OpenFile file) =>
+      file.item.fileSource is FileSourceCloudStorage &&
+      file.database.location == null;
+
   /// The open file of each database in [scope]. The source comes first, so
   /// that two paired copies never both lead to the same file.
   Map<Database, _OpenFile> _match(Set<Database> scope) {
@@ -130,8 +139,7 @@ class OpenFiles implements ChromeFiles {
     for (final db in scope) {
       for (final file in open) {
         // The saved path of a WebDAV file leads elsewhere after signing in to
-        // another server. Until the storage says where that is, it doesn't
-        // count either. A local file may have been moved.
+        // another server. A local file may have been moved.
         if (file.database == db &&
             !(file.item.fileSource is FileSourceCloudStorage &&
                 db.location != null &&
@@ -152,6 +160,15 @@ class OpenFiles implements ChromeFiles {
         }
       }
     }
+    // Probably the paired one, but its storage can't confirm that. Its state
+    // keeps anybody from using it.
+    for (final db in scope) {
+      for (final file in open) {
+        if (file.database == db && _unlocated(file)) {
+          matches.putIfAbsent(db, () => file);
+        }
+      }
+    }
     return matches;
   }
 
@@ -164,6 +181,11 @@ class OpenFiles implements ChromeFiles {
       for (final db in scope) ...{
         db: switch (matches[db]) {
           null => (database: db, state: DatabaseState.closed),
+          // It could be another file, so keep the name of the paired one.
+          final open when _unlocated(open) && db.named => (
+            database: db,
+            state: open.state,
+          ),
           final open => (
             database: Database(
               db.name,
@@ -180,12 +202,6 @@ class OpenFiles implements ChromeFiles {
   @override
   Map<Database, DatabaseState> others(Set<Database> scope) {
     final used = _match(scope).values.toList();
-    // The ID of a paired database, but the storage can't say yet whether it is
-    // that file. Adding it now would forget where the paired one is.
-    bool unknown(_OpenFile file) =>
-        file.item.fileSource is FileSourceCloudStorage &&
-        file.database.location == null &&
-        scope.any((db) => db == file.database && db.location != null);
     // Also not a second time, when the same file is open twice.
     bool known(_OpenFile file) => used.any(
       (other) =>
@@ -195,7 +211,7 @@ class OpenFiles implements ChromeFiles {
     );
     return {
       for (final file in _open) ...{
-        if (!known(file) && !unknown(file)) ...{
+        if (!known(file)) ...{
           file.database: file.state,
         },
       },
@@ -212,6 +228,7 @@ class OpenFiles implements ChromeFiles {
     required void Function() onFiles,
     required void Function() onContents,
   }) {
+    _onLocated = onContents;
     final watched = Map<KdbxFile, StreamSubscription<void>>.identity();
     void follow(OpenedKdbxFiles current) {
       final open = Set<KdbxFile>.identity()
@@ -229,11 +246,7 @@ class OpenFiles implements ChromeFiles {
           () => file.dirtyObjectsChanged.listen((_) => onContents()),
         );
       }
-      for (final item in current.values) {
-        if (item.fileSource case final FileSourceCloudStorage source) {
-          unawaited(_identify(source, onContents));
-        }
-      }
+      locate();
     }
 
     var previous = bloc.openedFiles;
@@ -247,10 +260,17 @@ class OpenFiles implements ChromeFiles {
     });
   }
 
-  Future<void> _identify(
-    FileSourceCloudStorage source,
-    void Function() onKnown,
-  ) async {
+  /// Asks the storage of each open cloud file which one it is, unless that is
+  /// known. Again whenever it matters, since the person can sign in meanwhile.
+  void locate() {
+    for (final item in bloc.openedFiles.values) {
+      if (item.fileSource case final FileSourceCloudStorage source) {
+        unawaited(_identify(source));
+      }
+    }
+  }
+
+  Future<void> _identify(FileSourceCloudStorage source) async {
     if (_identities[source] != null) {
       return;
     }
@@ -262,7 +282,7 @@ class OpenFiles implements ChromeFiles {
       // For example signed out. Never log it: it could quote credentials.
       return;
     }
-    onKnown();
+    _onLocated?.call();
   }
 
   // Separate copies with the same title and basename need a stable

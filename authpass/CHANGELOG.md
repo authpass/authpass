@@ -4,6 +4,11 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
+## Unreleased
+
+* One-time codes: say so when AuthPass does not support a token, for example a counter-based one, instead of showing wrong codes.
+* One-time codes: fix wrong codes for some tokens with SHA256 or SHA512, for example from KeeOTP.
+
 ## 1.10.1
 
 * [macos, windows] Chrome: fill one-time codes too. Needs version 0.7.0 of the Chrome extension.

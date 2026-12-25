@@ -160,8 +160,8 @@ anything, start AuthPass or enable remote debugging.
    `node` command again. Leave AuthPass running. No new pairing is needed.
    Open the sample page and request a fill. AuthPass asks you to **Unlock**
    before showing any accounts. Cancel or navigate away to stop that request.
-7. While the chooser is open, press **⇧⌘Y** in AuthPass to switch to **Chrome
-   autofill** and try **Disconnect Chrome**. This cancels the request and
+7. While the chooser is open, press **⇧⌘Y** in AuthPass to switch to
+   **AutoFill** and try **Disconnect Chrome**. This cancels the request and
    revokes access. To only change the selection, use **Add…** and **Remove**
    next to the databases instead.
 
@@ -501,9 +501,9 @@ checks membership again before release. Database names, account lists and
 scope choices stay in AuthPass.
 
 The [AutoFill page](../../lib/browser/page.dart) lists every open or paired
-database and why Chrome can't use it: closed, unsaved changes or AutoFill
-turned off. The others work without it. On a Mac the same list says whether
-Safari and other apps can use a database, see
+database and why Chrome can't use it: closed, unsaved changes, signed out of
+its cloud storage or AutoFill turned off. The others work without it. On a Mac
+the same list says whether Safari and other apps can use a database, see
 [the Mac extension](../../../docs/autofill/macos.md#phases-1-and-2-as-built).
 Only the list and its switch are shared. Turning on AutoFill for the Mac gives
 Chrome nothing, and the switch never adds a database to a pairing. An
@@ -520,9 +520,9 @@ in the cloud list or the file picker creates a new source, so the grant also
 remembers a fingerprint of the location: the path of a local file, or the
 file ID of the cloud provider, together with the root group UUID. For WebDAV
 that ID is the full address and the user name. While AuthPass can't tell the
-file ID, for example when signed out, a file does not match a grant that has a
-location, and can't be added again. A copy stored
-elsewhere does not match either and has to be added. A file that replaces the
+file ID, for example when signed out, Chrome can't use or be given that file.
+AuthPass checks again whenever the AutoFill page is shown. A copy stored
+elsewhere does not match and has to be added. A file that replaces the
 paired one at the same place and has the same root group does match.
 
 Names and locations are stored with the grant, never full paths. Pairings
