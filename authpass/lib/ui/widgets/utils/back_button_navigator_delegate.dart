@@ -64,8 +64,9 @@ class _BackButtonNavigatorDelegateState
 /// [NavigationNotification] said. Opening or closing a drawer changes what can
 /// be popped without sending one, so this asks the navigator at every pop.
 ///
-/// That needs every Back to reach Flutter. With `enableOnBackInvokedCallback`
-/// in the Android manifest, Android would decide by the last notification.
+/// That needs every Back to reach Flutter, so `enableOnBackInvokedCallback`
+/// has to stay `false` in the Android manifest. Set to `true`, Android would
+/// decide by the last notification and close the app with the drawer open.
 class _NestedPopEntry extends PopEntry<Object?>
     implements ValueListenable<bool> {
   _NestedPopEntry(this._navigatorKey);
