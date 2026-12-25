@@ -65,7 +65,9 @@ void main() {
   test('every fill prompts even immediately after pairing', () async {
     expect(await presence.pair(Frequency.every, 'Personal'), isTrue);
     expect(await presence.fill(origin), isTrue);
-    expect(await presence.fill(origin), isTrue);
+    expect(reason, isNot(contains('one-time code')));
+    expect(await presence.fill(origin, code: true), isTrue);
+    expect(reason, allOf(contains('one-time code'), contains(origin)));
     expect(prompts, 3);
   });
 

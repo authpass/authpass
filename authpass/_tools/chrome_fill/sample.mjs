@@ -8,6 +8,21 @@ import { createServer } from 'node:https';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// A page with nothing but the frames in its query, each as a set of attributes.
+export const embedding = (...frames) =>
+  '/embed?' + new URLSearchParams(frames.map(frame => ['frame', new URLSearchParams(frame)]));
+export function embed(req, res) {
+  const quote = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const frames = new URL(req.url, 'https://localhost').searchParams.getAll('frame').map(frame =>
+    '<iframe ' + Object.entries({ width: '600', height: '700', ...Object.fromEntries(new URLSearchParams(frame)) })
+      .map(([name, value]) => name + '="' + quote(value) + '"').join(' ') + '></iframe>');
+  res.writeHead(200, {
+    'Content-Type': 'text/html', 'Cache-Control': 'no-store',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-src https: http:",
+  });
+  res.end('<!doctype html><title>Sample</title><body style="margin:0">' + frames.join(''));
+}
+
 export async function withSample(build, test, run) {
   const dir = await mkdtemp(resolve(build, 'site-'));
   let server;
@@ -22,6 +37,7 @@ export async function withSample(build, test, run) {
     const html = await readFile(join(import.meta.dirname, 'fixture.html'));
     const reviewer = test && await readFile(join(import.meta.dirname, '../../web/autofill-test.html'));
     server = createServer({ cert, key: await readFile(join(dir, 'key.pem')) }, (req, res) => {
+      if (test && req.url.startsWith('/embed?')) return embed(req, res);
       res.writeHead(200, {
         'Content-Type': 'text/html', 'Cache-Control': 'no-store',
         'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'",
@@ -35,7 +51,9 @@ export async function withSample(build, test, run) {
       '--host-resolver-rules=MAP login.example.com:8443 127.0.0.1:' + port +
         (test ? ', MAP login.example.com:8444 127.0.0.1:' + port +
           ', MAP accounts.example.com 127.0.0.1:' + port +
-          ', MAP sub.accounts.example.com 127.0.0.1:' + port : ''),
+          ', MAP sub.accounts.example.com 127.0.0.1:' + port +
+          ['www.example.com:443', 'sso.example.com', 'www.example.org', 'one.github.io', 'two.github.io']
+            .map(host => ', MAP ' + host + ' 127.0.0.1:' + port).join('') : ''),
       '--no-proxy-server', '--ignore-certificate-errors-spki-list=' + pin,
     ]);
   } finally {

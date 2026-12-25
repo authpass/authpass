@@ -604,11 +604,29 @@ abstract class AppLocalizations {
   /// **'Waiting for AuthPass to finish…'**
   String get chromeFinishing;
 
+  /// Chrome account chooser: shown after choosing a one-time code, while AuthPass waits for the next one. The person can still cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is about to expire. AuthPass fills in the next one in a few seconds.'**
+  String get chromeNextCode;
+
   /// Chrome account chooser: shown above the list of all logins when none is saved for the website
   ///
   /// In en, this message translates to:
   /// **'No login is saved for this website. You can still choose another one.'**
   String get chromeNoLogins;
+
+  /// Chrome account chooser: shown above the list of all logins with a one-time code when none of them is saved for the website
+  ///
+  /// In en, this message translates to:
+  /// **'No one-time code is saved for this website. You can still choose another one.'**
+  String get chromeNoCodeHere;
+
+  /// Chrome account chooser: shown above an empty list when a website asks for a one-time code
+  ///
+  /// In en, this message translates to:
+  /// **'None of the logins you share with Chrome has a one-time code that AuthPass can fill in.'**
+  String get chromeNoCodes;
 
   /// Chrome account chooser: last item below the logins saved for the website. Lists all logins this browser may use and starts a search.
   ///
@@ -790,11 +808,29 @@ abstract class AppLocalizations {
   /// **'Fill a password in Chrome'**
   String get chromeFillPassword;
 
+  /// Title above the address of the website that asks for a one-time code, also known as TOTP or 2FA code
+  ///
+  /// In en, this message translates to:
+  /// **'Fill a one-time code in Chrome'**
+  String get chromeFillCode;
+
+  /// Below the address of the website that asks for a login, if its form is part of another page
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded in {page}'**
+  String chromeFillEmbedded(String page);
+
   /// Chrome account chooser after a site requests a login for confirm related
   ///
   /// In en, this message translates to:
   /// **'Use {username} saved for {site} here?'**
   String chromeConfirmRelated(String username, String site);
+
+  /// Chrome account chooser: question before filling a login into a form that a page embeds from another address of the same website. {site} is the address the login is saved for, {host} the address of the form.
+  ///
+  /// In en, this message translates to:
+  /// **'{username} is saved for {site}, but {host} will get it. Only continue if you trust {host}.'**
+  String chromeConfirmEmbedded(String username, String site, String host);
 
   /// Device verification for a Chrome fill for pair reason
   ///
@@ -819,6 +855,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'fill a login on {origin}'**
   String chromeFillReason(String origin);
+
+  /// Device verification before filling a one-time code in Chrome, like chromeFillReason
+  ///
+  /// In en, this message translates to:
+  /// **'fill a one-time code on {origin}'**
+  String chromeFillCodeReason(String origin);
 
   /// Reason in the Touch ID or Windows Hello prompt before one more database is added to the pairing. On Mac it follows 'AuthPass is trying to'.
   ///

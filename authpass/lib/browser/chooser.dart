@@ -6,6 +6,8 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
@@ -66,6 +68,10 @@ class _ChooserState extends State<Chooser> {
 
   Request get _request => widget.request;
   late final _matcher = HumanAutofillMatcher(frameOrigin: _request.origin);
+
+  /// The page in Chrome's address bar, if the form comes from another address.
+  String? get _embeddedIn =>
+      _request.top == _request.origin ? null : _request.top;
 
   @override
   void initState() {
@@ -164,11 +170,25 @@ class _ChooserState extends State<Chooser> {
   // Another host on the same domain needs a second look. Any other site
   // could be an imitation, so put both addresses next to each other.
   List<Widget> _confirm(AppLocalizations loc, KdbxEntry entry) {
-    final name = entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!;
+    // An entry that only holds a code can be without a user name.
+    final username = entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
+    final name =
+        (username.isNullOrEmpty() ? entry.label : username) ??
+        CharConstants.empty;
     final related = _quality(entry) != null;
     final sites = savedSites(entry).take(3).join('\n');
     return [
-      if (related) ...[
+      if (related && _embeddedIn != null) ...[
+        // Somebody else can run the host of an embedded page, such as a help
+        // desk. Say who gets the login, because Chrome shows another address.
+        Text(
+          loc.chromeConfirmEmbedded(
+            name,
+            _site(entry),
+            siteLabel(_request.origin) ?? _request.origin,
+          ),
+        ),
+      ] else if (related) ...[
         Text(loc.chromeConfirmRelated(name, _site(entry))),
       ] else ...[
         Text(loc.chromeElsewhere(name)),
@@ -226,7 +246,9 @@ class _ChooserState extends State<Chooser> {
   /// What to show instead of the list, if anything.
   List<Widget>? _page(AppLocalizations loc) {
     if (_request.choice.isCompleted) {
-      return [Text(loc.chromeFinishing)];
+      return [
+        Text(_request.waiting ? loc.chromeNextCode : loc.chromeFinishing),
+      ];
     }
     if (_confirming case final entry?) {
       return _confirm(loc, entry);
@@ -253,6 +275,7 @@ class _ChooserState extends State<Chooser> {
       'both' => loc.chromeFillBoth, // NON-NLS
       'username' => loc.chromeFillUser, // NON-NLS
       'password' => loc.chromeFillPassword, // NON-NLS
+      'code' => loc.chromeFillCode, // NON-NLS
       _ => throw StateError(_request.step),
     };
     final details = Column(
@@ -270,9 +293,16 @@ class _ChooserState extends State<Chooser> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (_embeddedIn case final top?) ...[
+          Text(loc.chromeFillEmbedded(top)),
+        ],
         if (listing && _picker.matches.isEmpty) ...[
           const SizedBox(height: 4),
-          Text(loc.chromeNoLogins),
+          Text(switch (_request) {
+            Request(code: false) => loc.chromeNoLogins,
+            Request(entries: []) => loc.chromeNoCodes,
+            _ => loc.chromeNoCodeHere,
+          }),
         ],
         if (widget.demo.saveFailed) ...[
           const SizedBox(height: 4),
@@ -311,7 +341,8 @@ class _ChooserState extends State<Chooser> {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       children: [
-        if (listing && widget.demo.writable.isNotEmpty) ...[
+        // A new login would have no code to fill.
+        if (listing && !_request.code && widget.demo.writable.isNotEmpty) ...[
           OutlinedButton.icon(
             onPressed: () => setState(() => _creating = true),
             icon: const Icon(Icons.add),

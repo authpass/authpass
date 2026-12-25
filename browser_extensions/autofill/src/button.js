@@ -1,6 +1,6 @@
 // The page can see and imitate this control. It contains no account data
 // and can only ask the separate AuthPass window to show the chooser.
-if (window === top && !chrome.extension.inIncognitoContext &&
+if (embeddable() && !chrome.extension.inIncognitoContext &&
     eligibleOrigin(location.href) === window.origin &&
     (window.origin === DEMO_ORIGIN || fieldPattern(window.origin))) {
   const lifetime = new AbortController();
@@ -11,8 +11,6 @@ if (window === top && !chrome.extension.inIncognitoContext &&
   button.setAttribute('form', '');
   const label = document.createTextNode('AuthPass');
   button.append(label);
-  button.setAttribute('aria-label', 'Choose a login in AuthPass');
-  button.title = 'Choose a login in AuthPass';
   button.style.cssText = `
     all: initial; position: fixed; z-index: 2147483647;
     display: inline-flex; gap: 5px; align-items: center; cursor: pointer;
@@ -45,7 +43,7 @@ if (window === top && !chrome.extension.inIncognitoContext &&
     // from another control or transfer it to a replacement field.
     if (!origin || document.activeElement !== document.body) return;
     const login = inspectLogin();
-    if (!login || (origin !== login.username && origin !== login.password)) return;
+    if (!login || !loginFields(login).includes(origin)) return;
     busy = true;
     try {
       origin.focus({ preventScroll: true });
@@ -68,10 +66,12 @@ if (window === top && !chrome.extension.inIncognitoContext &&
     if (busy || signal.aborted || target === button) return;
     if (!(target instanceof HTMLInputElement)) return hide();
     const login = inspectLogin();
-    if (!login || (target !== login.username && target !== login.password)) return hide();
+    if (!login || !loginFields(login).includes(target)) return hide();
     if (field === target && button.isConnected) return position();
     hide();
     field = target;
+    button.title = login.code ? 'Choose a one-time code in AuthPass' : 'Choose a login in AuthPass';
+    button.setAttribute('aria-label', button.title);
     position();
     if (!field) return;
     // Keep Tab order and avoid nesting a second control inside a label.
@@ -82,7 +82,7 @@ if (window === top && !chrome.extension.inIncognitoContext &&
     if (busy || signal.aborted) return false;
     dismiss();
     const login = inspectLogin();
-    if (!login || (target && target !== login.username && target !== login.password)) return false;
+    if (!login || (target && !loginFields(login).includes(target))) return false;
     busy = true;
     bindLogin(login, Boolean(target), () => {
       busy = false;
@@ -107,8 +107,8 @@ if (window === top && !chrome.extension.inIncognitoContext &&
   });
   function focus(target) {
     changes.disconnect();
-    if (target instanceof HTMLInputElement && ['text', 'email', 'tel', 'password'].includes(target.type) &&
-        !target.value && !busy) {
+    if (target instanceof HTMLInputElement &&
+        ['text', 'email', 'tel', 'password', 'number'].includes(target.type) && !target.value && !busy) {
       changes.observe(document, {
         childList: true, subtree: true, attributes: true,
         attributeFilter: ['autocomplete', 'disabled', 'readonly', 'type', 'name', 'hidden', 'form', 'method', 'action'],

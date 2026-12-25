@@ -5,6 +5,7 @@ const link = document.querySelector('a');
 const retry = document.querySelector('#retry');
 const get = document.querySelector('#get');
 const pin = document.querySelector('#pin');
+const embedded = document.querySelector('#embedded');
 const everywhere = document.querySelector('#everywhere');
 const later = document.querySelector('#later');
 const title = document.querySelector('h1');
@@ -71,13 +72,39 @@ function connected(locked = false) {
   link.hidden = false;
 }
 
-// The toolbar opens this page if it found nothing to fill. The worker keeps
-// that until this page can show it.
-async function explainNoForm() {
-  if (state.dataset.state === 'connected' && everywhere.hidden &&
-      await chrome.runtime.sendMessage('no-form').catch(() => {}) === true) {
+// The worker opens this page if it could not fill anything. It keeps the
+// reason until this page can show it.
+async function explain() {
+  if (state.dataset.state !== 'connected' || !everywhere.hidden) return;
+  const notice = await chrome.runtime.sendMessage('notice').catch(() => {});
+  if (notice) embedded.hidden = true;
+  if (notice === 'no-form') {
     show('connected', 'Connected to AuthPass', 'No empty sign-in form found',
-      'If a username or password is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet.');
+      'If the password or code is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet, such as those with a separate box for each digit of a code.');
+  } else if (notice === 'old-app') {
+    show('connected', 'Connected to AuthPass', 'Update AuthPass to fill one-time codes',
+      'Your version of the AuthPass app can only fill usernames and passwords. After the update, click AuthPass on the page again.');
+    get.hidden = false;
+  } else if (notice === 'old-app-frame') {
+    show('connected', 'Connected to AuthPass', 'Update AuthPass to fill this page',
+      'The sign-in form is embedded from another address of the same website. Your version of the AuthPass app can’t fill it yet. After the update, click AuthPass on the page again.');
+    get.hidden = false;
+  } else if (notice?.hosts) {
+    const hosts = notice.hosts.join(', ');
+    show('connected', 'Connected to AuthPass', 'Look for the sign-in form in an embedded page?',
+      'AuthPass found no empty sign-in form on the page itself. If the password is already filled in, clear it and click AuthPass again. The page also embeds ' + hosts +
+      '. To look there, AuthPass needs access in Chrome. Its button then appears in login fields there, too.');
+    link.hidden = true;
+    embedded.hidden = false;
+    embedded.onclick = async () => {
+      embedded.disabled = true;
+      const added = await changeSite(notice.hosts.map(host => 'https://' + host + '/*'), true);
+      embedded.disabled = false;
+      if (!added) return;
+      embedded.hidden = true;
+      show('connected', 'Connected to AuthPass', 'Ready to fill',
+        'Go back to the sign-in page and click AuthPass again.');
+    };
   }
 }
 
@@ -113,7 +140,7 @@ later.onclick = answered;
 // A local key alone does not mean the app still authorizes this profile.
 async function restore() {
   retry.disabled = button.disabled = true;
-  button.hidden = link.hidden = get.hidden = true;
+  button.hidden = link.hidden = get.hidden = embedded.hidden = true;
   show('checking', 'Connection', 'Checking AuthPass…', '');
   try {
     const run = await discoverRun();
@@ -123,7 +150,7 @@ async function restore() {
         const { locked } = await pairingStatus(profile, run);
         await sitesShown;
         connected(locked);
-        return await explainNoForm();
+        return await explain();
       } catch {
         // A stored key can outlive a disconnected or reset pairing.
         show('attention', 'Connection unconfirmed', 'Check your pairing',
@@ -131,7 +158,7 @@ async function restore() {
       }
     } else {
       show('setup', 'Set up autofill', 'Connect to AuthPass',
-        'First choose Preferences → Chrome autofill → Pair Chrome in AuthPass. Then click Compare codes here.');
+        'First choose Preferences → AutoFill → Pair Chrome in AuthPass (Chrome autofill in version 1.10.0). Then click Compare codes here.');
     }
     button.hidden = false;
   } catch (error) {
@@ -141,8 +168,8 @@ async function restore() {
       // Someone who has paired before only needs to start AuthPass.
       const paired = Boolean(await profileStore().catch(() => {}));
       show('attention', 'Not connected', 'Can’t reach AuthPass', paired
-        ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → Chrome autofill there.'
-        : 'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get AuthPass.');
+        ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → AutoFill there (Chrome autofill in version 1.10.0).'
+        : 'Open AuthPass on this computer and choose Preferences → AutoFill → Pair Chrome (Chrome autofill in version 1.10.0). Don’t have it yet? Get AuthPass.');
       get.hidden = paired;
     }
   } finally {
@@ -177,7 +204,7 @@ retry.onclick = restore;
 // return, unless the page already offers to pair.
 addEventListener('focus', () => {
   void showPin();
-  void explainNoForm();
+  void explain();
   if (state.dataset.state === 'attention' && button.hidden && !retry.disabled) void restore();
 });
 chrome.commands.getAll().then(commands => {
@@ -213,10 +240,10 @@ async function showSites() {
   }));
 }
 
-// Returns whether the change took effect.
+// Takes one pattern or several. Returns whether the change took effect.
 async function changeSite(pattern, add) {
   siteStatus.textContent = '';
-  const access = { origins: [pattern] };
+  const access = { origins: [pattern].flat() };
   try {
     // Request directly from the user's gesture, before any async work.
     if (add && !await chrome.permissions.request(access)) {
@@ -226,11 +253,11 @@ async function changeSite(pattern, add) {
     if (!add) await chrome.permissions.remove(access);
     if (!await chrome.runtime.sendMessage('sync-fields')) throw Error();
     const { origins } = await chrome.permissions.getAll();
-    if (origins.includes(pattern) !== add) throw Error();
+    if (access.origins.some(it => origins.includes(it) !== add)) throw Error();
     if (pattern === ALL_SITES) {
       siteStatus.textContent = add ? 'On for all websites. Reload open sign-in pages to see the button.'
         : 'Off for all websites. You can still use the toolbar.';
-    } else {
+    } else if (!Array.isArray(pattern)) {
       siteInput.value = '';
       siteStatus.textContent = add ? 'Site added. Reload its sign-in page to see the button.'
         : 'Site removed. You can still use the toolbar.';

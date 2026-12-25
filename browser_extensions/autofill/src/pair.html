@@ -27,6 +27,7 @@
           <button id="pair" hidden disabled>Compare codes</button>
           <a hidden>Open test page <span aria-hidden="true">→</span></a>
           <a id="get" href="https://authpass.app/docs/chrome-autofill/#download" target="_blank" hidden>Get AuthPass <span aria-hidden="true">→</span></a>
+          <button id="embedded" hidden>Allow access</button>
           <button id="everywhere" hidden>Show on all websites</button>
           <button id="later" hidden>Not now</button>
           <button id="retry" disabled>Check connection</button>
@@ -51,13 +52,15 @@
       <ol>
         <li><b>Open a sign-in page</b>Go to a website with a login in your database.</li>
         <li><b>Request a login</b>Click AuthPass in the Chrome toolbar<span id="shortcut"></span>.</li>
-        <li><b>Choose an account</b>Check the site in AuthPass and choose a login. You decide when to sign in.</li>
+        <li><b>Choose an account</b>Check the site in AuthPass and choose a login. You decide when to sign in.
+          If the site then asks for a one-time code, click AuthPass again.</li>
       </ol>
     </aside>
     <aside class="sites" aria-labelledby="sites-heading">
       <h2 id="sites-heading">Show AuthPass in login fields</h2>
       <p id="all-help">A button appears when you click into an empty login field on an HTTPS page.
-        Chrome asks for permission first. The toolbar works without it.</p>
+        Chrome asks for permission first. The toolbar works without it, except for sign-in forms
+        that a page embeds from another address.</p>
       <label class="switch">
         <input type="checkbox" role="switch" id="all-sites" aria-describedby="all-help">
         On all websites
@@ -85,8 +88,8 @@
       <summary>Connection help</summary>
       <p>This extension needs the AuthPass desktop app, version 1.10.0 or later.
         <a href="https://authpass.app/docs/chrome-autofill/#download" target="_blank">Get AuthPass</a></p>
-      <p>Open a database in AuthPass. Choose <b>Preferences → Chrome autofill → Pair Chrome</b>.
-        Then click <b>Compare codes</b> here.</p>
+      <p>Open a database in AuthPass. Choose <b>Preferences → AutoFill → Pair Chrome</b>.
+        Then click <b>Compare codes</b> here. In AuthPass 1.10.0, <b>AutoFill</b> is called <b>Chrome autofill</b>.</p>
       <p>On Windows 11 you’ll need Windows Hello, and Chrome installed for all users in
         C:\Program Files.</p>
       <p>On an Apple Silicon Mac with macOS 15 or later, confirm Chrome’s NativeMessagingHosts folder
@@ -98,9 +101,10 @@
     <details>
       <summary>Privacy</summary>
       <p>AuthPass keeps pairing keys in this Chrome profile. When you request a fill, the extension checks the active sign-in page
-        and sends its origin and the requested fields to the desktop app. Only the login details you approve
-        go into the form. Where you turned on the button in login fields, the extension looks for empty sign-in fields
-        on each page. It tells AuthPass nothing about the page until you click the button. The extension never submits the form or sends data to an analytics service.</p>
+        and sends its origin and the requested fields to the desktop app. If the form is in an embedded page,
+        it also sends the origins of the pages around it. Only the login details you approve
+        or the current one-time code go into the form. Where you turned on the button in login fields, the extension
+        looks for empty sign-in and one-time code fields on each page. It tells AuthPass nothing about the page until you click the button. The extension never submits the form or sends data to an analytics service.</p>
     </details>
   </footer>
   <script src="site.js"></script>

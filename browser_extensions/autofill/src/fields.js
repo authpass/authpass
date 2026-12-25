@@ -11,15 +11,49 @@ function usernameHint(field) {
     login.test(value.replace(/[-_.\[\]]/g, '')));
 }
 
+// An embedded page has to belong to the same site as every page above it. This
+// only skips what can't qualify. AuthPass decides, as it knows all shared
+// hosts and country domains, where this knows just the common ones.
+function maybeSameSite(one, other) {
+  const end = host => host.split('.').slice(
+    /(?:^|\.)(?:ac|co|com|edu|gov|ne|net|or|org)\.[a-z]{2}$/.test(host) ? -3 : -2).join('.');
+  return end(one) === end(other);
+}
+
+function embeddable() {
+  return [...location.ancestorOrigins].every(origin => {
+    const above = URL.parse(origin);
+    return above?.protocol === 'https:' && maybeSameSite(above.hostname, location.hostname);
+  });
+}
+
+// Hosts that this page embeds only where AuthPass fills nothing: in frames that
+// are hidden, tiny or sandboxed without an origin. Many sites check a session
+// that way. This is only a hint from the page, so that nobody is asked for
+// access in vain. It never decides what is filled.
+function unusableHosts() {
+  const usable = new Map();
+  for (const frame of document.querySelectorAll('iframe')) {
+    const host = URL.parse(frame.src)?.hostname;
+    usable.set(host, usable.get(host) || (frame.clientWidth >= 120 && frame.clientHeight >= 28 &&
+      frame.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+      (!frame.hasAttribute('sandbox') || frame.sandbox.contains('allow-same-origin'))));
+  }
+  return [...usable].filter(([host, it]) => host && !it).map(([host]) => host);
+}
+
 function inspectLogin(requested = false) {
   // Chrome also hides a page while another window covers it, as AuthPass
   // does during a request. Only starting one needs a visible page.
-  if (window !== top || location.protocol !== 'https:' || window.origin !== location.origin ||
+  if (!embeddable() || location.protocol !== 'https:' || window.origin !== location.origin ||
       (document.hidden && !requested) || document.prerendering) return false;
+  // Nobody can see a form in a tiny frame.
+  if (window !== top && (innerWidth < 120 || innerHeight < 28)) return false;
   const url = location.href;
-  const usable = field => field.isConnected && !field.matches(':disabled, [readonly]') &&
+  const visible = field => field.isConnected &&
     !field.closest('[inert]') && field.offsetWidth && field.offsetHeight &&
     field.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const usable = field => !field.matches(':disabled, [readonly]') && visible(field);
 
   // Classify each form separately. A newsletter, sign-up or verification
   // widget elsewhere on the page must not become part of this login.
@@ -34,34 +68,70 @@ function inspectLogin(requested = false) {
     !group.some(f => token(f, 'new-password') || token(f, 'one-time-code')) &&
     group.some(f => f.type === 'password' ||
       (['email', 'text', 'tel'].includes(f.type) && token(f, 'username'))));
-  // Keep the toolbar and the field button consistent. Do not guess which
-  // of two sign-in forms to fill. Email on its own can be a subscription.
-  if (candidates.length !== 1) return false;
-  const [inputs] = candidates;
-  const passwords = inputs.filter(f => f.type === 'password');
-  const users = inputs.filter(f => ['email', 'text', 'tel'].includes(f.type) &&
-    (token(f, 'username') || token(f, 'email')));
-  if (passwords.length > 1 || users.length > 1 || !(passwords.length || users.length)) return false;
-  const [password] = passwords;
-  // A masked field can be a checkout security code. Reject conflicting
-  // purposes even if the form has a separate, valid email field.
-  if (password) {
-    const purpose = password.getAttribute('autocomplete')?.trim() || '';
-    if (purpose && !/^(?:on|off|(?:section-\S+\s+)?current-password(?:\s+webauthn)?)$/i.test(purpose)) {
-      return false;
+  function findLogin() {
+    // Keep the toolbar and the field button consistent. Do not guess which
+    // of two sign-in forms to fill. Email on its own can be a subscription.
+    if (candidates.length !== 1) return;
+    const [inputs] = candidates;
+    const passwords = inputs.filter(f => f.type === 'password');
+    const users = inputs.filter(f => ['email', 'text', 'tel'].includes(f.type) &&
+      (token(f, 'username') || token(f, 'email')));
+    if (passwords.length > 1 || users.length > 1 || !(passwords.length || users.length)) return;
+    const [password] = passwords;
+    // A masked field can be a checkout security code. Reject conflicting
+    // purposes even if the form has a separate, valid email field.
+    if (password) {
+      const purpose = password.getAttribute('autocomplete')?.trim() || '';
+      if (purpose && !/^(?:on|off|(?:section-\S+\s+)?current-password(?:\s+webauthn)?)$/i.test(purpose)) {
+        return;
+      }
     }
-  }
-  let [username] = users;
-  if (!username && password?.form) {
-    const identifiers = inputs.filter(field => ['text', 'email', 'tel'].includes(field.type));
-    if (identifiers.some(usernameHint)) {
-      if (identifiers.length !== 1) return false;
-      [username] = identifiers;
+    let [username] = users;
+    if (!username && password?.form) {
+      const identifiers = inputs.filter(field => ['text', 'email', 'tel'].includes(field.type));
+      if (identifiers.some(usernameHint)) {
+        if (identifiers.length !== 1) return;
+        [username] = identifiers;
+      }
     }
+    return { username, password, step: password ? username ? 'both' : 'password' : 'username' };
   }
-  if (username?.value || password?.value) return false;
-  const form = (password ?? username).form;
-  const step = password ? username ? 'both' : 'password' : 'username';
+
+  // Only a single field that the page marks itself, alone in its form.
+  function findCode() {
+    const marked = [...groups.values()].filter(group => group.some(f => token(f, 'one-time-code')));
+    if (marked.length !== 1) return;
+    const [{ form }] = marked[0];
+    // Many pages have a box for each digit, and mark only the first or enable
+    // them one by one. Never fill a part of those. An empty field that is
+    // still disabled can be such a box, one with a value just shows something.
+    const [code, ...others] = [...document.querySelectorAll('input, textarea')].filter(field =>
+      field.form === form && visible(field) && (usable(field) || !field.value) &&
+      !['checkbox', 'radio', 'submit', 'button', 'image', 'reset'].includes(field.type));
+    // The marker can also be on a checkbox or button beside another field.
+    // Some sites use it to keep password managers away from other fields, so a
+    // masked one is not for a code.
+    if (!code || others.length || !token(code, 'one-time-code') || !usable(code) ||
+        !['text', 'tel', 'number'].includes(code.type) ||
+        (code.maxLength >= 0 && code.maxLength < 6)) return;
+    return { code, step: 'code' };
+  }
+
+  // A login on the same page comes first.
+  let found = candidates.length ? findLogin() : findCode();
+  // Many sites fill in or remember the user name and only want the password.
+  // Leave that name alone, but keep an eye on it: it decides the account.
+  if (found?.password && found.username?.value) {
+    const { username: known, password } = found;
+    // Chrome may have filled in the password that belongs to this name. It
+    // hides that until somebody uses the page, so the field only looks empty.
+    if (password.matches(':autofill')) return false;
+    found = { known, name: known.value, password, step: 'password' };
+  }
+  // Until somebody uses the page, a whole login that Chrome filled in looks
+  // empty too. Whoever clicks AuthPass there wants its login instead.
+  if (!found || loginFields(found).some(field => field.value)) return false;
+  const [{ form }] = loginFields(found);
 
   // Stay narrower than P23 until there is UI for risky destinations.
   const attr = (node, key) => Element.prototype.getAttribute.call(node, key);
@@ -85,13 +155,19 @@ function inspectLogin(requested = false) {
   } catch {
     return false;
   }
-  return { username, password, form, step, url, original };
+  return { ...found, form, url, original };
+}
+
+// The fields to fill.
+function loginFields({ username, password, code }) {
+  return [username, password, code].filter(Boolean);
 }
 
 // Preserve the original binding even if a page reverts changes before the
 // observer runs. A matching final snapshot alone cannot detect those edits.
-function watchLogin({ username, password, form, url, original }) {
-  const bound = [username, password, form, ...original.map(r => r.button)].filter(Boolean);
+function watchLogin(login) {
+  const { username, password, code, known, name, form, url, original } = login;
+  const bound = [...loginFields(login), known, form, ...original.map(r => r.button)].filter(Boolean);
   const containsBound = parent => bound.some(node => Node.prototype.contains.call(parent, node));
   const sensitive = new Set([
     'id', 'name', 'type', 'autocomplete', 'value', 'readonly', 'disabled', 'hidden', 'inert',
@@ -117,7 +193,8 @@ function watchLogin({ username, password, form, url, original }) {
     if (records.some(invalidates)) return false;
     const current = inspectLogin(true);
     return current && current.url === url && current.form === form &&
-      current.username === username && current.password === password &&
+      current.username === username && current.password === password && current.code === code &&
+      current.known === known && current.name === name &&
       current.original.length === original.length &&
       current.original.every(({ button, method, url }, i) =>
         button === original[i].button && method === original[i].method && url === original[i].url);
@@ -125,8 +202,8 @@ function watchLogin({ username, password, form, url, original }) {
 }
 
 function bindLogin(login, fromField, onEnd) {
-  const { username, password, step } = login;
-  const fields = [username, password].filter(Boolean);
+  const { username, password, code, step } = login;
+  const fields = loginFields(login);
   const stillBound = watchLogin(login);
   const port = chrome.runtime.connect({ name: fromField ? 'field:' + step : step });
   let active = true;
@@ -134,7 +211,7 @@ function bindLogin(login, fromField, onEnd) {
     if (!stillBound(records)) cancel();
   });
   function edited(event) {
-    if (fields.includes(event.target)) cancel();
+    if (event.target === login.known || fields.includes(event.target)) cancel();
   }
   function cancel() {
     if (!active) return;
@@ -155,12 +232,15 @@ function bindLogin(login, fromField, onEnd) {
     try {
       if (!stillBound(observer.takeRecords()) ||
           Boolean(username) !== (typeof answer.username === 'string') ||
-          Boolean(password) !== (typeof answer.password === 'string')) return;
-      // Set both before dispatching any page code. Never submit.
+          Boolean(password) !== (typeof answer.password === 'string') ||
+          Boolean(code) !== (typeof answer.code === 'string') ||
+          (code?.maxLength >= 0 && answer.code.length > code.maxLength)) return;
+      // Set every field before dispatching any page code. Never submit.
       removeEventListener('input', edited, true);
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
       if (username) set.call(username, answer.username);
       if (password) set.call(password, answer.password);
+      if (code) set.call(code, answer.code);
       for (const field of fields) {
         field.dispatchEvent(new Event('input', { bubbles: true }));
         field.dispatchEvent(new Event('change', { bubbles: true }));

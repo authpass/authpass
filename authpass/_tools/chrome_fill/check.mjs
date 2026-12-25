@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
 import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
+import { embedding } from './sample.mjs';
 
 export async function until(label, probe) {
   for (let attempt = 0; attempt < (process.platform === 'win32' ? 400 : 120); attempt++) {
@@ -10,6 +12,15 @@ export async function until(label, probe) {
     await delay(50);
   }
   throw Error('Timeout waiting for ' + label);
+}
+
+// The code of a sample login, see generate.dart. An earlier one has steps < 0.
+function sampleCode(period, digits, steps = 0) {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / period) + steps));
+  const hash = createHmac('sha1', '12345678901234567890').update(counter).digest();
+  const number = hash.readUInt32BE(hash.at(-1) & 15) & 0x7fffffff;
+  return String(number % 10 ** digits).padStart(digits, '0');
 }
 
 // Inspect booleans only. Do not copy field values or page errors into logs.
@@ -212,15 +223,19 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
 
   async function untouched() {
     assert(await site('inputs === 0 && changes === 0 && submissions === 0 && ' +
-      '[...document.querySelectorAll("input")].every(f => !f.value)'), 'Unexpected field change');
+      '[...document.querySelectorAll("input:not([type=hidden])")].every(f => !f.value)'), 'Unexpected field change');
   }
 
-  async function prompt() {
+  async function chooser() {
     await until('native host connection', () => worker('Boolean(pending?.host)'));
     await until('AuthPass chooser', async () => {
       assert(await worker('Boolean(pending?.host)'), 'Request ended before the chooser appeared');
       return screen() === 'prompt';
     });
+  }
+
+  async function prompt() {
+    await chooser();
     await untouched();
   }
 
@@ -458,10 +473,24 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await empty();
   await begin('/dynamic', 'form.appendChild(document.createElement("input")).type = "email"');
   await empty();
-  await begin('/dynamic', 'form.elements[0].value = "existing"');
-  await finished();
-  assert(await site('form.elements[0].value === "existing" && !form.elements[1].value && inputs === 0'));
   console.log('Limited inferred usernames to a single matching field beside a password');
+
+  // The site already knows the user name. Fill only the password, and only
+  // while that name stays the same.
+  for (const path of ['/', '/dynamic']) {
+    await begin(path, 'form.elements[0].value = "existing"');
+    await chooser();
+    driver.write('personal@example.com\n');
+    await finished();
+    assert(await site('form.elements[0].value === "existing" && form.elements[1].value === "demo-personal"' +
+      ' && inputs === 1 && changes === 1'));
+  }
+  await begin('/', 'form.elements[0].value = "existing"');
+  await chooser();
+  await site('form.elements[0].value = "another"; form.elements[0].dispatchEvent(new Event("input")); true');
+  await finished();
+  assert(await site('form.elements[0].value === "another" && !form.elements[1].value && inputs === 0'));
+  console.log('Filled only the password beside a user name, until that name changed');
 
   await begin('/');
   await prompt();
@@ -567,9 +596,9 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await click('document.querySelector("input")');
   assert(await site('!' + icon), 'Unsafe form offered a field button');
 
-  await begin('/', 'form.querySelector("input").value = "existing"');
+  await begin('/', 'form.elements[1].value = "existing"');
   await finished();
-  assert(await site('form.querySelector("input").value === "existing" && inputs === 0'));
+  assert(await site('!form.elements[0].value && form.elements[1].value === "existing" && inputs === 0'));
 
   for (const edit of [
     'form.method = "get"',
@@ -591,6 +620,111 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   await begin('/', 'form.elements[1].autocomplete = "cc-csc"');
   await empty();
   console.log('Rejected unsafe and ambiguous forms and masked checkout fields');
+
+  const codeInput = 'document.querySelector("#user_otp_attempt")';
+  // Whether the page got one of these codes, and nothing else changed.
+  const filledCode = (...codes) => site(`${JSON.stringify(codes)}.includes(${codeInput}.value) &&
+    inputs === 1 && changes === 1 && submissions === 0 && form.elements[0].value === 'sample'`);
+  await visit('/code');
+  await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+  await click(codeInput);
+  assert(await site(icon + '?.title === "Choose a one-time code in AuthPass"'), 'Missing code button');
+  await click(icon);
+  await prompt();
+  driver.write('personal@example.com\n');
+  await finished();
+  // Never the last seconds of a code, so at most one change since the fill.
+  assert(await filledCode(sampleCode(30, 6), sampleCode(30, 6, -1)), 'Not the current code');
+  await begin('/code');
+  await prompt();
+  driver.write('cancel\n');
+  await empty();
+  await begin('/code');
+  await prompt();
+  driver.write('simulate expire\nsimulate deny\npersonal@example.com\n');
+  await empty();
+  console.log('Filled a one-time code from the field and nothing after Cancel and a denied check');
+
+  // The sample code of this login changes every 15 seconds. Choose it when it
+  // is about to expire.
+  async function chooseLate() {
+    await begin('/code');
+    await prompt();
+    // Early in the last five seconds, so that the next code is not due before
+    // the check below.
+    await delay((15000 + 10600 - Date.now() % 15000) % 15000);
+    const old = sampleCode(15, 8);
+    driver.write('work@example.com\n');
+    // The driver waits before it clicks.
+    await delay(1000);
+    assert(await worker('Boolean(pending?.host && !pending.answered)'), 'Filled an expiring code');
+    await untouched();
+    return old;
+  }
+  const old = await chooseLate();
+  await finished();
+  assert(!await filledCode(old) && await filledCode(sampleCode(15, 8)), 'Did not wait for the next code');
+  await chooseLate();
+  driver.write('cancel\n');
+  await empty();
+  await chooseLate();
+  await site(codeInput + '.disabled = true; true');
+  await empty();
+  console.log('Waited for the next code, and stopped waiting on Cancel and a changed page');
+
+  for (const [path, edit] of [
+    ['/digits', ''],
+    ['/code', 'form.appendChild(document.createElement("input")).type = "password"'],
+    ['/code', codeInput + '.type = "password"'],
+    ['/code', 'form.action = "https://other.example.com/"'],
+  ]) {
+    await begin(path, edit);
+    await empty();
+  }
+  console.log('Declined separate digits, codes beside other fields and unsafe code forms');
+
+  // A sign-in form in a frame, below another host of the same site.
+  const outer = 'https://accounts.example.com';
+  await page('Page.navigate', { url: outer + embedding({ src: origin + '/' }) });
+  const inFrame = func => worker(`(async () => {
+    const [{ id }] = await chrome.tabs.query({ active: true });
+    const frame = (await framesIn({ id })).find(it => it.url === ${JSON.stringify(origin + '/')});
+    if (!frame) return;
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: id, documentIds: [frame.documentId] }, func: ${func} });
+    return result;
+  })()`);
+  await until('embedded form', () => inFrame(() => document.readyState === 'complete' && document.forms.length));
+  await until('embedding page', () => worker('chrome.tabs.query({ active: true }).then(([tab]) => ready(tab))'));
+  await until('field cooldown', () => worker('Date.now() >= nextFieldPrompt'));
+  for (const place of [
+    () => { const { x, y } = document.querySelector('input').getBoundingClientRect(); return { x: x + 20, y: y + 10 }; },
+    () => {
+      const rect = document.querySelector('button[aria-label]')?.getBoundingClientRect();
+      return rect && { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    },
+  ]) {
+    const { x, y } = await until('embedded target', () => inFrame(place));
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      // The frame has a border of two pixels.
+      await page('Input.dispatchMouseEvent', { type, x: x + 2, y: y + 2, button: 'left', clickCount: 1 });
+    }
+  }
+  await chooser();
+  driver.write('personal@example.com\n');
+  await until('end of embedded request', () => worker('!pending'));
+  await until('chooser dismissal', () => screen() === 'idle');
+  assert(await inFrame(() => [...document.querySelectorAll('input')].map(f => f.value).join() ===
+    'personal@example.com,demo-personal'), 'Embedded form not filled');
+  // The extension would not even send these. AuthPass has the last word.
+  for (const above of [['https://www.example.org'], [outer, 'https://www.example.org'], ['http://www.example.com'], []]) {
+    assert(await worker(`profileStore().then(async profile => {
+      const request = await signedRequest(profile, 'both', DEMO_ORIGIN, undefined, undefined, ${JSON.stringify(above)});
+      return chrome.runtime.sendNativeMessage('app.authpass.demo', request).then(() => false, () => true);
+    })`), 'Accepted a form inside ' + above);
+    assert.equal(screen(), 'idle');
+  }
+  console.log('Filled an embedded form of the same site, and AuthPass refused other sites around it');
 
   // Chrome hides a page that AuthPass covers completely. Simulate it, as
   // window sizes and positions differ between machines.

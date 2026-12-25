@@ -76,6 +76,7 @@ function buildUnpacked(manifest, resource, extension, mode) {
   manifest.host_permissions = ['https://login.example.com/*'];
   manifest.content_scripts = [{
     matches: manifest.host_permissions, js: ['site.js', 'fields.js', 'button.js'], run_at: 'document_end',
+    all_frames: true,
   }];
   assemble(extension, manifest);
   writeFileSync(resource, key, { flag: 'wx' });

@@ -3,6 +3,8 @@
 Copy each field below into the [dashboard](https://chrome.google.com/webstore/devconsole)
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
+These fields are for version 0.7.0, which adds one-time codes and embedded
+sign-in forms. Leave the listing alone while 0.6.0 is in review.
 
 ## Store listing tab
 
@@ -20,6 +22,7 @@ GOOD TO KNOW
 • Several accounts on one website? Pick the right one each time.
 • No match? Search all your logins, or save a new one and fill it right away.
 • Want a button right in the login fields? Turn it on for all websites or just the ones you pick.
+• Does the website ask for a one-time code next? Click AuthPass again to fill it. This needs a version of AuthPass newer than 1.10.0.
 • Your logins stay in AuthPass. The extension only gets the one you choose.
 
 WHAT YOU NEED
@@ -48,19 +51,19 @@ Questions and problems: https://github.com/authpass/authpass/issues
 **Single purpose**
 
 ```text
-Fill a username and password into the sign-in form on the current HTTPS page after the user chooses the login in the AuthPass desktop app.
+Fill a username and password, or the current one-time code, into the sign-in form on the current HTTPS page after the user chooses the login in the AuthPass desktop app.
 ```
 
 **nativeMessaging justification**
 
 ```text
-Logins are stored in the AuthPass desktop app, not in the extension. Native messaging connects the extension to that app on the same computer to pair, check the connection and request the login the user chooses.
+Logins are stored in the AuthPass desktop app, not in the extension. Native messaging connects the extension to that app on the same computer to pair, check the connection and request the login or one-time code the user chooses.
 ```
 
 **activeTab justification**
 
 ```text
-When the user clicks the toolbar button or presses the shortcut, the extension needs temporary access to the current tab to find its sign-in form and fill the login the user chooses.
+When the user clicks the toolbar button or presses the shortcut, the extension needs temporary access to the current tab to find its sign-in form or one-time code field and fill what the user chooses.
 ```
 
 **scripting justification**
@@ -72,13 +75,13 @@ Used to check and fill the sign-in form in the current tab when the user asks fo
 **webNavigation justification**
 
 ```text
-Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. Browsing history is not recorded.
+Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. If the sign-in form is in an embedded page, it also gives the origins of the pages around it, so that a login is only filled if all of them belong to the same website. Browsing history is not recorded.
 ```
 
 **Host permission justification** (optional `https://*/*`)
 
 ```text
-The extension has no site access when installed. It uses optional access only to show an AuthPass button in login fields, so the user can ask for a login from the form. After pairing, the extension asks whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in fields. It sends nothing until the user clicks the button. The toolbar button works without this access.
+The extension has no site access when installed. It uses optional access to show an AuthPass button in login fields, so the user can ask for a login from the form, and to fill a sign-in form that a website embeds from another of its own hosts. For such a form it names the hosts and requests only those. After pairing, the extension asks whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in and one-time code fields. It sends nothing until the user clicks the button. For all other forms, the toolbar button works without this access.
 ```
 
 **Remote code** — No, I am not using remote code.
@@ -88,9 +91,9 @@ The extension has no site access when installed. It uses optional access only to
 | Category | Why |
 | --- | --- |
 | Personally identifiable information | A username filled into a form can be an email address. |
-| Authentication information | The username and password the user chooses, and local pairing keys. |
-| Web history | The origin of the page goes to the local app when the user requests a login. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
-| Website content | The extension looks for sign-in fields on the current page, and on every page the user allows for the button in login fields. |
+| Authentication information | The username and password or the current one-time code the user chooses, and local pairing keys. Never the key that creates the codes. |
+| Web history | The origin of the page goes to the local app when the user requests a login, and for a form in an embedded page also the origins of the pages around it. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
+| Website content | The extension looks for sign-in and one-time code fields on the current page, and on every page the user allows for the button in login fields. |
 
 The extension sends all of it only to AuthPass on the same computer. A login
 or website the user saves there goes wherever they keep that database, which
@@ -125,7 +128,9 @@ that was tested, because every push to a `windows` branch moves the `latest`
 link. For each submission, link the newest build you tested. Extension 0.6.0
 pairs only with build 2654 or later, and 0.5.2 only with 2629 or earlier. The
 server deletes builds after 60 days unless the website or a `latest` or stable
-link refers to them, so check the link again if a review takes long.
+link refers to them, so check the link again if a review takes long. In step 3,
+use the menu name of the linked build: **Chrome autofill** in 1.10.0,
+**AutoFill** in later versions.
 
 ```text
 No account needed. Needs Windows 11 x64, Windows Hello (PIN is enough) and Chrome installed for all users.
@@ -145,6 +150,9 @@ Watch or, on a Mac with neither, the Mac password.
 
 - If an older version is still in review, choose **Cancel review** in the
   dashboard first. Only then can you upload the new package.
+- Publish 0.7.0 before or together with the first AuthPass release after
+  1.10.0. That AuthPass asks people with an older extension installed by
+  hand to update it.
 - Keep the item in draft until both platforms pass with real device
   authentication. Test a fresh installation, pairing, Chrome and app
   restarts, disconnection and removal with the actual distribution builds.

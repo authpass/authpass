@@ -133,8 +133,77 @@ is looking:
 | Form without `method`, or submitted by script | refused | **filled**: the person submits, and sees where |
 | Form with an explicit `method="get"` | refused | a confirmation in the popup: "This form would put your password into the address" |
 | Form posting to another origin | refused | a confirmation in the popup naming the target ("This form sends your password to auth.example.net"), remembered for that entry and target on this device |
-| Frames | not in v1 | not in v1; the popup says "The login form is in an embedded frame from *origin*" and offers the copy buttons |
+| Frames | not in v1 | only a page embedded in pages of the same site (*Embedded sign-in forms*, below) |
 | Matching | exact host | exact host first, then other logins on the same registrable domain (below) |
+
+### Embedded sign-in forms
+
+Some sites show their sign-in form in a frame from another of their own hosts.
+App Store Connect embeds one from `idmsa.apple.com`. The rule for a person's
+fill:
+
+- The frame and every page above it, up to the top one, are https and have the
+  same registrable domain by the public suffix list. Two customers of a shared
+  host, such as `a.github.io` and `b.github.io`, are different sites.
+- Everything else is refused: another site anywhere in the chain, http,
+  `about:` and `srcdoc` documents, and a sandboxed frame with an opaque origin.
+- The origin that is matched, approved, shown and saved is the frame's own.
+  AuthPass also shows the top page if its origin differs.
+- All of these origins come from Chrome (`webNavigation` and the message
+  sender), never from the page. The extension signs them. AuthPass decides,
+  because it has the public suffix list. The extension only skips frames that
+  can't qualify.
+- The request is bound to the document of the frame and of every page above
+  it. It ends when one of them navigates, and Chrome reports the chain again
+  before anything is filled.
+- The toolbar looks at the top page first, then at the frames. It fills only if
+  exactly one of the frames it can read has a form. A frame with
+  `display: none` or a tiny one doesn't count. A frame that the page above hides
+  in another way or moves out of view still does, because the document in the
+  frame can't tell.
+
+**Access.** A click in the toolbar gives the extension access to the origin of
+the top page only, checked in Chrome 159. A frame from another host needs the
+permission for that host. Without it, the extension opens its page and names
+the hosts that the page embeds, if there are at most three. It leaves out those
+that the page shows only in hidden, tiny or sandboxed frames. It can't know which
+one has the form. It also doesn't know shared hosts, so on such a host it can ask
+for access to another customer's page, which AuthPass then refuses to fill. The
+person can let Chrome allow the hosts. They then also get the button in
+login fields, and can be removed again in the extension's options. With access
+to all websites, nothing more is needed.
+
+**Older versions.** The origins above a frame are one more key, `above`, in the
+signed request. AuthPass 1.10.0 refuses a request with a key it doesn't know, so
+it never fills a frame without this check. Newer versions add `frames: true` to
+the status reply. Without it, the extension asks for an update of the app. A
+request from a top page has no such key and works as before.
+
+**Clickjacking.** The page above can hide the frame, cover it or place it under
+the pointer. It belongs to the same site, a click there only opens the chooser
+in AuthPass, and the extension never submits. The page above can't read what is
+filled into a frame of another origin. So a weak page on a site can at most
+raise a request that names the frame's real origin, as it already can by
+opening that page in a tab. A frame of the same origin gives nothing away that
+the page above couldn't ask for itself.
+
+**A hostile frame.** Somebody else can run a host of the site, such as a help
+desk at `help.example.com`. Its frame in `www.example.com` can show a sign-in
+form while the address bar shows the trusted page. AuthPass offers the logins of
+`www.example.com` there only as those of another host. Before it fills one, it
+names the frame's host as the one that gets the login.
+
+A form with a user name that is already filled in gets only the password. The
+extension never changes that name, and ends the request if it changes. It does
+**not** tell AuthPass the name. That would send page content to the app for the
+first time, for little: the person sees the user names in the chooser, and a
+wrong choice puts a password of this site into the form of this site.
+
+Chrome hides a login that it filled in itself until somebody uses the page,
+checked in Chrome 159. Until then, both fields look empty, and a click in the
+toolbar replaces the whole login, as it did before. A hidden password beside a
+name that the site filled in counts as filled, because it may belong to that
+name.
 
 ### Matching for people
 
@@ -186,8 +255,26 @@ Each account row has:
   time, and marking it as sensitive so clipboard history and Universal
   Clipboard skip it, is part of phase 1, shared with the app's own copy
   buttons (PR #483 adds `clipboard_utils.dart` for Android);
-- **Fill code**, when the page has a one-time-code field and you filled this
-  entry in this tab, so a 2FA login does not mean switching to the app.
+- **Fill code**, when the page has a one-time-code field, so a 2FA login does
+  not mean copying the code from the app.
+
+**Filling codes is built** for extension 0.7.0 and the AuthPass release after
+1.10.0, in the app's chooser instead of a popup:
+
+- The person chooses among the entries with a usable code. The checks are the
+  ones for a password: the site, a confirmation of both addresses for an
+  entry saved elsewhere, and presence as often as the person chose.
+- This plan first offered a code only for an entry that was filled in the same
+  tab. That rule is dropped. People also type their password, let Chrome fill
+  it, or keep codes in a separate entry or database, and the rule would refuse
+  all of them. It would also make the extension remember logins per tab. It
+  added little, because the person picks the entry and AuthPass checks the
+  site for every code.
+- Only one field that the page itself marks as `one-time-code`, alone in its
+  form. Not yet: a box for each digit, fields without the marker and Steam
+  codes (issue #246).
+- The app creates the code after the approval. If fewer than five seconds are
+  left, it waits for the next one and says so.
 
 Every refusal is one plain sentence in the popup naming the reason ("This
 page is not https", "No login field found on this page"). The popup has a
@@ -802,7 +889,7 @@ not yet design:
 - a password generator on sign-up forms for people;
 - a "never offer to save here" list;
 - HTTP basic-auth prompts;
-- filling logins inside frames.
+- filling logins in frames from another site.
 
 Settled since: TOTP fill for people, choosing among several accounts, the
 locked and not-running states, and matching for people (*Human autofill in
