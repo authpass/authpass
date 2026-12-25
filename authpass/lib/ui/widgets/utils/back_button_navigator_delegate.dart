@@ -1,3 +1,4 @@
+import 'package:authpass/ui/widgets/utils/nested_page_transitions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -48,11 +49,13 @@ class _BackButtonNavigatorDelegateState
 
   @override
   Widget build(BuildContext context) {
-    return Navigator(
-      key: _navigatorKey,
-      observers: widget.observers!,
-      onGenerateRoute: widget.onGenerateRoute,
-      onGenerateInitialRoutes: widget.onGenerateInitialRoutes!,
+    return NestedPageTransitions(
+      child: Navigator(
+        key: _navigatorKey,
+        observers: widget.observers!,
+        onGenerateRoute: widget.onGenerateRoute,
+        onGenerateInitialRoutes: widget.onGenerateInitialRoutes!,
+      ),
     );
   }
 }
@@ -64,9 +67,8 @@ class _BackButtonNavigatorDelegateState
 /// [NavigationNotification] said. Opening or closing a drawer changes what can
 /// be popped without sending one, so this asks the navigator at every pop.
 ///
-/// That needs every Back to reach Flutter, so `enableOnBackInvokedCallback`
-/// has to stay `false` in the Android manifest. Set to `true`, Android would
-/// decide by the last notification and close the app with the drawer open.
+/// Android only hands Back to Flutter if the last notification said that there
+/// is something to pop. So whoever opens a drawer still has to send one.
 class _NestedPopEntry extends PopEntry<Object?>
     implements ValueListenable<bool> {
   _NestedPopEntry(this._navigatorKey);

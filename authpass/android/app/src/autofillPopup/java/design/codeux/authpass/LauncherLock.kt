@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import io.flutter.plugin.common.MethodChannel
 
 /** One main window. An open vault can outlive its autofill permission. */
@@ -26,9 +27,21 @@ internal class LauncherLock(
     var pickingFile = false
     private var authenticating = false
     private var cover: View? = null
+        set(value) {
+            field = value
+            updateBack()
+        }
     private val expiry = Runnable { checkDeadline() }
     var locked = false
-        private set
+        private set(value) {
+            field = value
+            updateBack()
+        }
+    /** Swallows Back while it is registered. */
+    private val noBack = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = Unit
+    }
+    private var backBlocked = false
     val deadline get() = policy().idleDeadline(lastInput, visible)
     val blocksBack get() = locked || cover != null
     /** Even while it is locked. */
@@ -46,8 +59,18 @@ internal class LauncherLock(
         checkDeadline()
     }
 
+    /** Of all callbacks the one which was added last gets Back. Flutter adds its
+     * own again at every start, so this one then has to be added again too. */
+    private fun updateBack(started: Boolean = false) {
+        if (backBlocked == blocksBack && !started) return
+        backBlocked = blocksBack
+        noBack.remove()
+        if (backBlocked) activity.onBackPressedDispatcher.addCallback(noBack)
+    }
+
     fun foreground(value: Boolean) {
         visible = value
+        if (visible) updateBack(started = true)
         if (!visible && policy().idle == 0) {
             // Only an already locked reauthentication screen can stay as is.
             // Ordinary pickers must still hide and revoke any open vaults.
@@ -133,5 +156,6 @@ internal class LauncherLock(
         handler.removeCallbacks(expiry)
         channel.setMethodCallHandler(null)
         uncover()
+        noBack.remove()
     }
 }
