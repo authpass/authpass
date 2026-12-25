@@ -2,8 +2,10 @@ import 'dart:io' as io;
 
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
+import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:file/local.dart';
 import 'package:flutter/services.dart';
@@ -434,7 +436,29 @@ void main() {
         final (offeredFor, copy) = bloc.takeUnfinishedSave()!;
         expect(offeredFor, source);
         expect(bloc.takeUnfinishedSave(), isNull);
+        expect(copy.lastChangeInFile, lastChangeIn(file));
+        // The file picker does not tell.
+        expect(copy.fileSavedAt, isNull);
+        final old = await KdbxFormat().read(
+          before(),
+          kdbx3FixtureCredentials(),
+        );
+        addTearDown(old.dispose);
         await bloc.restoreUnfinishedSave(source, copy);
+
+        // What it said is what it did.
+        for (final changes in [
+          copy.changes!,
+          KdbxComparison.of(old, file),
+        ]) {
+          expect(changes.length, 1);
+          final change = changes.objects.single;
+          expect(change.kind, DifferenceKind.changed);
+          expect(change.label, 'Login');
+          expect(change.values.single.name, 'URL');
+          expect(change.values.single.before, isNull);
+          expect(change.values.single.after?.getText(), 'edited');
+        }
 
         expect(urlIn(file), 'edited');
         expect(file.isDirty, isFalse);
@@ -475,7 +499,9 @@ void main() {
           throwsA(isA<PlatformException>()),
         );
         damage = null;
-        // Can be saved again right away, or after a restart.
+        // The open file has the changes, so there is nothing to decline any
+        // more. It can be saved again right away, or after a restart.
+        expect(bloc.takeUnfinishedSave(), isNull);
         expect(urlIn(file), 'edited');
         expect(file.isDirty, isTrue);
 
@@ -484,6 +510,70 @@ void main() {
         final (again, last) = next.takeUnfinishedSave()!;
         await next.restoreUnfinishedSave(again, last);
         expect(urlIn(await open(await start(), picked())), 'edited');
+      });
+
+      test('is removed once its changes are saved later', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        final (_, save) = bloc.takeUnfinishedSave()!;
+        damage = (old, _) => old;
+        await expectLater(
+          bloc.restoreUnfinishedSave(source, save),
+          throwsA(isA<PlatformException>()),
+        );
+        damage = null;
+        expect(kept(), isNotEmpty);
+
+        // Afterwards, nothing could read the copy any more.
+        final changed = Credentials(ProtectedValue.fromString('changed'));
+        await bloc.saveFile(file, updateCredentials: changed);
+        expect(kept(), isEmpty);
+        final next = await start();
+        final stored = await open(next, picked(), credentials: changed);
+        expect(urlIn(stored), 'edited');
+        expect(next.takeUnfinishedSave(), isNull);
+      });
+
+      test('stays if its changes were merged, but never saved', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        final (_, save) = bloc.takeUnfinishedSave()!;
+        damage = (old, _) => old;
+        await expectLater(
+          bloc.restoreUnfinishedSave(source, save),
+          throwsA(isA<PlatformException>()),
+        );
+        damage = null;
+        await bloc.close(file);
+
+        // The same app opens the file again, and saves it.
+        final again = await open(bloc, source);
+        expect(urlIn(again), isNot('edited'));
+        await bloc.saveFile(again);
+        expect(kept(), isNotEmpty);
+        expect(bloc.takeUnfinishedSave(), isNotNull);
+      });
+
+      test('is asked about again if its changes cannot be added', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        final (_, save) = bloc.takeUnfinishedSave()!;
+        final broken = UnfinishedSave(
+          RecoveryCopy(
+            Uint8List(10),
+            previous: save.copy.previous,
+            savedAt: save.copy.savedAt,
+          ),
+        );
+        await expectLater(
+          bloc.restoreUnfinishedSave(source, broken),
+          throwsA(anything),
+        );
+        expect(file.isDirty, isFalse);
+        expect(bloc.takeUnfinishedSave(), (source, broken));
       });
 
       test('is offered until the file is saved without it', () async {
@@ -768,5 +858,10 @@ void main() {
     );
     await copies.keep(moved.absolute.path, kdbx4, previous: kdbx4);
     expect(await source.findRecoveryCopy(Uint8List(0)), isNotNull);
+    final savedAt = DateTime(2020, 1, 2, 3, 4, 5);
+    moved.setLastModifiedSync(savedAt);
+    expect(await source.lastSavedAt(), savedAt);
+    moved.deleteSync();
+    expect(await source.lastSavedAt(), isNull);
   }, skip: !io.Platform.isMacOS);
 }
