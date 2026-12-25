@@ -1302,39 +1302,29 @@ class KdbxBloc {
     }
   }
 
-  /// The copy an interrupted save of [file] left, if it can replace [stored],
-  /// which could not be read because of a [failure] of that type.
+  /// The copy of the interrupted save which left [stored], which could not be
+  /// read because of a [failure] of that type.
   ///
   /// Throws a [KdbxInvalidKeyException] if [credentials] are not the ones of
-  /// that save, as a file without any content cannot tell.
+  /// that save, as a damaged file cannot always tell.
   Future<RecoveryCopy?> _usableRecoveryCopy(
     FileSource file,
     Credentials credentials,
     Uint8List stored, {
     required String failure,
   }) async {
-    if (failure == (KdbxUnsupportedException).toString()) {
-      // Nothing is wrong with the file.
-      return null;
-    }
-    final copy = await file.findRecoveryCopy();
-    if (copy == null || ByteUtils.eq(copy.bytes, stored)) {
-      return null;
-    }
-    final interrupted = copy.wasInterruptedIn(stored);
-    if (!interrupted && failure == (KdbxInvalidKeyException).toString()) {
-      // The master password can have been changed elsewhere. The copy still
-      // has the old one, and must not replace a newer file.
+    final copy = await file.findRecoveryCopy(stored);
+    if (copy == null ||
+        failure == (KdbxInvalidKeyException).toString() &&
+            ByteUtils.eq(copy.previous, stored)) {
+      // That save did not even start, so this is just the wrong password.
       return null;
     }
     try {
       (await kdbxFormat.read(copy.bytes, credentials)).dispose();
       return copy;
     } on KdbxInvalidKeyException {
-      if (interrupted) {
-        rethrow;
-      }
-      return null;
+      rethrow;
     } catch (e, stackTrace) {
       _logger.warning('Cannot read the recovery copy.', e, stackTrace);
       return null;
@@ -1349,7 +1339,8 @@ class KdbxBloc {
     InterruptedSaveException interrupted,
   ) async {
     final source = interrupted.fileSource;
-    final current = await source.content(updateCache: false).last;
+    // Updates the cache too, so the next attempt opens what is there now.
+    final current = await source.content().last;
     if (!ByteUtils.eq(current.content, interrupted.stored)) {
       throw StorageConflictException('File has changed'); // NON-NLS
     }
@@ -1381,6 +1372,20 @@ class KdbxBloc {
         return null;
       }
       if (copy != null) {
+        // The file can have been read into the cache a while ago.
+        final current = await file.content().last;
+        if (epoch != _unlockEpoch) {
+          return null;
+        }
+        if (!ByteUtils.eq(current.content, fileContent.content)) {
+          return _openFileContent(
+            file,
+            credentials,
+            current,
+            addToQuickUnlock,
+            epoch,
+          );
+        }
         throw InterruptedSaveException(
           fileSource: file,
           stored: fileContent.content,
@@ -1398,6 +1403,7 @@ class KdbxBloc {
       throw kdbxReadFileException;
     }
     final kdbxFile = kdbxReadFile.file!;
+    await file.wasOpened(fileContent.content);
     if (epoch != _unlockEpoch) {
       kdbxFile.dispose();
       return null;

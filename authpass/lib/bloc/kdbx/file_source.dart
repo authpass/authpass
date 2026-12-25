@@ -129,9 +129,13 @@ abstract class FileSource {
   /// behind. Nothing in there is worth keeping, and it cannot be decrypted.
   bool isLeftover(Uint8List current, Uint8List previous) => false;
 
-  /// What a save was about to store when it was interrupted, if this file has
-  /// to be overwritten in place. Never throws.
-  Future<RecoveryCopy?> findRecoveryCopy() async => null;
+  /// What a save was about to store when it was interrupted and left [stored],
+  /// if this file has to be overwritten in place. Never throws.
+  Future<RecoveryCopy?> findRecoveryCopy(Uint8List stored) async => null;
+
+  /// Has to be called when this file had [stored], which could be opened. Never
+  /// throws.
+  Future<void> wasOpened(Uint8List stored) async {}
 
   /// Writes [bytes] with the supplied or last observed provider metadata.
   ///

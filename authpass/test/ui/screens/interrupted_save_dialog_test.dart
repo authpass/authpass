@@ -70,7 +70,11 @@ class _Bloc extends Fake implements KdbxBloc {
       InterruptedSaveException(
         fileSource: file,
         stored: Uint8List(0),
-        copy: RecoveryCopy(Uint8List(1), DateTime(2026, 12, 25, 13, 45)),
+        copy: RecoveryCopy(
+          Uint8List(1),
+          previous: Uint8List(0),
+          savedAt: DateTime(2026, 12, 25, 13, 45),
+        ),
       ),
     );
   }

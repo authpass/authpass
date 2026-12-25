@@ -103,7 +103,7 @@ void main() {
     FileSourceLocal.recoveryCopies = RecoveryCopies(
       directory: const LocalFileSystem().directory('${tempDir.path}/copies'),
     );
-    addTearDown(() => FileSourceLocal.recoveryCopies = const RecoveryCopies());
+    addTearDown(() => FileSourceLocal.recoveryCopies = RecoveryCopies());
 
     final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Synthetic');
     harness = await UpgradeHarness.open(await file.save());

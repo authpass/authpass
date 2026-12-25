@@ -60,7 +60,7 @@ void main() {
       directory: const LocalFileSystem().directory('${tempDir.path}/copies'),
     );
     FileSourceLocal.recoveryCopies = copies;
-    addTearDown(() => FileSourceLocal.recoveryCopies = const RecoveryCopies());
+    addTearDown(() => FileSourceLocal.recoveryCopies = RecoveryCopies());
 
     messenger.setMockMethodCallHandler(_pathChannel, (_) async => tempDir.path);
     messenger.setMockMethodCallHandler(_pickerChannel, (call) async {
@@ -129,6 +129,28 @@ void main() {
       .getString(KdbxKeyCommon.URL)
       ?.getText();
 
+  /// The names of the stored copies.
+  List<String> kept() {
+    final directory = io.Directory('${tempDir.path}/copies');
+    return [
+      if (directory.existsSync()) ...[
+        for (final file in directory.listSync()) ...[
+          file.uri.pathSegments.last,
+        ],
+      ],
+    ];
+  }
+
+  /// What another app stores with the same password.
+  Future<Uint8List> savedElsewhere() async {
+    final other = await KdbxFormat().read(kdbx4, kdbx3FixtureCredentials());
+    edit(other, 'newer');
+    return other.save();
+  }
+
+  Matcher throwsButOffersNothing() =>
+      throwsA(isNot(isA<InterruptedSaveException>()));
+
   /// Saves an edit, and leaves the file as [interrupted] makes it.
   Future<void> interruptSave(_Damage interrupted) async {
     final bloc = await start();
@@ -161,13 +183,13 @@ void main() {
     final file = await open(bloc, picked());
     edit(file, 'edited');
     RecoveryCopy? copy;
-    duringWrite = () async => copy = await copies.find(_uri);
+    duringWrite = () async => copy = await copies.find(_uri, Uint8List(0));
 
     await bloc.saveFile(file);
 
     expect(copy!.bytes, document.readAsBytesSync());
-    expect(await copies.find(_uri), isNull);
-    expect(io.Directory('${tempDir.path}/copies').listSync(), isEmpty);
+    expect(copy!.previous, kdbx4);
+    expect(kept(), isEmpty);
   });
 
   for (final version in [3, 4]) {
@@ -201,7 +223,7 @@ void main() {
             ),
             'edited',
           );
-          expect(await copies.find(_uri), isNull);
+          expect(kept(), isEmpty);
         });
       }
 
@@ -216,6 +238,7 @@ void main() {
         for (final damaged in <_Damage>[
           (_, _) => Uint8List(0),
           (_, bytes) => bytes.sublist(0, bytes.length ~/ 2),
+          (_, bytes) => Uint8List(bytes.length),
         ]) {
           document.writeAsBytesSync(version == 3 ? kdbx3 : kdbx4);
           await interruptSave(damaged);
@@ -223,7 +246,8 @@ void main() {
             open(await start(), picked(), credentials: _otherCredentials()),
             throwsA(isA<KdbxInvalidKeyException>()),
           );
-          expect(await copies.find(_uri), isNotNull);
+          expect(kept(), hasLength(1));
+          io.Directory('${tempDir.path}/copies').deleteSync(recursive: true);
         }
       });
 
@@ -269,18 +293,18 @@ void main() {
       final bloc = await start();
       final file = await open(bloc, picked());
       expect(urlIn(file), isNot('edited'));
-      expect(await copies.find(_uri), isNotNull);
+      expect(kept(), hasLength(1));
 
       edit(file, 'again');
       await bloc.saveFile(file);
-      expect(await copies.find(_uri), isNull);
+      expect(kept(), isEmpty);
     });
 
     test('which has everything needs no copy any more', () async {
       await interruptSave((_, bytes) => bytes);
-      expect(await copies.find(_uri), isNotNull);
+      expect(kept(), hasLength(1));
       expect(urlIn(await open(await start(), picked())), 'edited');
-      expect(await copies.find(_uri), isNull);
+      expect(kept(), isEmpty);
     });
 
     test('is not replaced if it was damaged when it was opened', () async {
@@ -304,6 +328,122 @@ void main() {
       expect(file.isDirty, isFalse);
       expect(urlIn(await open(await start(), picked())), 'edited');
     });
+  });
+
+  group('an old copy of a save which stored nothing', () {
+    setUp(() async {
+      document.writeAsBytesSync(kdbx4);
+      await interruptSave((before, _) => before);
+    });
+
+    for (final (name, damaged) in <(String, Uint8List Function(Uint8List))>[
+      ('partly synced', (newer) => newer.sublist(0, newer.length - 100)),
+      ('synced over the old file', (n) => _join(n, kdbx4, n.length ~/ 2)),
+      (
+        'changed somewhere',
+        (newer) => Uint8List.fromList(newer)..[newer.length ~/ 2] ^= 0xff,
+      ),
+    ]) {
+      test('is not offered for a newer file, $name', () async {
+        final stored = damaged(await savedElsewhere());
+        document.writeAsBytesSync(stored);
+        await expectLater(
+          open(await start(), picked()),
+          throwsButOffersNothing(),
+        );
+        expect(document.readAsBytesSync(), stored);
+      });
+    }
+
+    test('is not offered for a file emptied after it was opened', () async {
+      await open(await start(), picked());
+      document.writeAsBytesSync([]);
+      await expectLater(
+        open(await start(), picked()),
+        throwsButOffersNothing(),
+      );
+      expect(kept(), hasLength(1));
+    });
+
+    test('is still there if the next save fails as well', () async {
+      final bloc = await start();
+      final file = await open(bloc, picked());
+      edit(file, 'again');
+      damage = (_, bytes) => bytes.sublist(0, 200);
+      await expectLater(
+        bloc.saveFile(file),
+        throwsA(isA<PlatformException>()),
+      );
+      damage = null;
+      expect(kept(), hasLength(2));
+
+      final next = await start();
+      await next.restoreInterruptedSave(await offered(next, picked()));
+      expect(urlIn(await open(await start(), picked())), 'again');
+      expect(kept(), isEmpty);
+    });
+  });
+
+  test('a file which was repaired after it was cached is opened', () async {
+    document.writeAsBytesSync(kdbx4);
+    await interruptSave((_, bytes) => bytes.sublist(0, bytes.length ~/ 2));
+    final source = picked();
+    await source.contentPreCache();
+    document.writeAsBytesSync(await savedElsewhere());
+    expect(urlIn(await open(await start(), source)), 'newer');
+  });
+
+  test('a changed password is needed to restore', () async {
+    document.writeAsBytesSync(kdbx4);
+    final bloc = await start();
+    final file = await open(bloc, picked());
+    damage = (old, bytes) => _join(old, bytes, bytes.length ~/ 2);
+    await expectLater(
+      bloc.saveFile(file, updateCredentials: _otherCredentials()),
+      throwsA(isA<PlatformException>()),
+    );
+    damage = null;
+
+    await expectLater(
+      open(await start(), picked()),
+      throwsA(isA<KdbxInvalidKeyException>()),
+    );
+    await expectLater(
+      open(await start(), picked(), credentials: _otherCredentials()),
+      throwsA(isA<InterruptedSaveException>()),
+    );
+  });
+
+  test('a copy with an empty password and a key file is offered', () async {
+    final keyFile = Uint8List.fromList([1, 2, 3]);
+    final file = await KdbxFormat().read(kdbx4, kdbx3FixtureCredentials());
+    file.credentials = Credentials.composite(
+      ProtectedValue.fromString(''),
+      keyFile,
+    );
+    final bytes = await file.save();
+    await copies.keep(_uri, bytes, previous: kdbx4);
+    document.writeAsBytesSync(bytes.sublist(0, 20));
+    await expectLater(
+      (await start())
+          .openFileWithPassword(picked(), password: '', keyFile: keyFile)
+          .drain<void>(),
+      throwsA(isA<InterruptedSaveException>()),
+    );
+  });
+
+  test('a damaged file is recognized under another uri', () async {
+    document.writeAsBytesSync(kdbx4);
+    await interruptSave((old, bytes) => _join(bytes, old, old.length ~/ 2));
+    final other = FileSourceLocal(
+      const LocalFileSystem().file(document.path),
+      uuid: 'other',
+      filePickerIdentifier: '$_uri/other',
+    );
+    final bloc = await start();
+    await bloc.restoreInterruptedSave(await offered(bloc, other));
+    expect(urlIn(await open(bloc, other)), 'edited');
+    expect(kept(), isEmpty);
   });
 
   test('a damaged file without a copy is reported as before', () async {
@@ -345,14 +485,31 @@ void main() {
     edit(file, 'edited');
     await bloc.saveFile(file);
     final saved = document.readAsBytesSync();
-    expect(await copies.find(document.absolute.path), isNull);
+    expect(kept(), isEmpty);
 
     // As if the app was killed after the file was emptied.
-    await copies.keep(document.absolute.path, saved);
+    await copies.keep(document.absolute.path, saved, previous: kdbx4);
     document.writeAsBytesSync([]);
     final next = await start();
     await next.restoreInterruptedSave(await offered(next, bookmarked()));
     expect(document.readAsBytesSync(), saved);
-    expect(await copies.find(document.absolute.path), isNull);
+    expect(kept(), isEmpty);
+  }, skip: !io.Platform.isMacOS);
+
+  test('macOS bookmark: the copy belongs to the resolved file', () async {
+    final moved = io.File('${tempDir.path}/moved.kdbx')
+      ..writeAsBytesSync(kdbx4);
+    messenger.setMockMethodCallHandler(
+      _bookmarkChannel,
+      (call) async =>
+          call.method == 'URLByResolvingBookmarkData' ? moved.path : true,
+    );
+    final source = FileSourceLocal(
+      const LocalFileSystem().file(document.path),
+      uuid: 'bookmarked',
+      macOsSecureBookmark: 'synthetic',
+    );
+    await copies.keep(moved.absolute.path, kdbx4, previous: kdbx4);
+    expect(await source.findRecoveryCopy(Uint8List(0)), isNotNull);
   }, skip: !io.Platform.isMacOS);
 }
