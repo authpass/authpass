@@ -1,14 +1,15 @@
-import 'dart:typed_data';
-
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:clock/clock.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,10 +122,62 @@ void main() {
     expect(bloc.attempts, [('same', null), ('same', 'synthetic')]);
     expect(find.text(loc.unlockWrongPasswordOrKeyFile), findsOneWidget);
 
+    // Closing the file picker changes nothing.
+    picker.file = null;
+    await tester.tap(find.text('my.key'));
+    await tester.pumpAndSettle();
+    expect(find.text('my.key'), findsOneWidget);
+    expect(find.text(loc.unlockWrongPasswordOrKeyFile), findsOneWidget);
+
     await tester.tap(find.byTooltip(loc.keyFileRemove));
     await tester.pumpAndSettle();
     expect(find.text(loc.keyFileNone), findsOneWidget);
     expect(find.text(loc.unlockWrongPasswordOrKeyFile), findsNothing);
+  });
+
+  group('the right password', () {
+    Future<void> open(WidgetTester tester, {bool turnOff = false}) async {
+      await show(tester, quickUnlock: true);
+      await tester.runAsync(bloc.openVault);
+      bloc.password = 'right';
+      if (turnOff) {
+        await tester.tap(find.byType(Switch));
+        await tester.pump();
+      }
+      await tester.enterText(field, 'right');
+      await unlock(tester);
+      expect(find.byType(CredentialsScreen), findsNothing);
+      expect(find.byType(MainAppScaffold), findsOneWidget);
+    }
+
+    testWidgets('opens the vault and adds it to quick unlock', (tester) async {
+      await open(tester);
+      expect(bloc.addToQuickUnlock, isTrue);
+    });
+
+    testWidgets('is not stored with the switch off', (tester) async {
+      await open(tester, turnOff: true);
+      expect(bloc.addToQuickUnlock, isFalse);
+    });
+
+    testWidgets('is never stored while filling in another app', (tester) async {
+      const channel = MethodChannel('app.authpass/popup/v1');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String? session = 'legacy';
+      messenger.setMockMethodCallHandler(channel, (call) async => session);
+      await AndroidPopupSession.initialize();
+      addTearDown(() async {
+        session = null;
+        await AndroidPopupSession.initialize();
+        messenger.setMockMethodCallHandler(channel, null);
+      });
+
+      await show(tester, quickUnlock: true);
+      expect(find.byType(Switch), findsNothing);
+      await tester.enterText(field, 'wrong');
+      await unlock(tester);
+      expect(bloc.addToQuickUnlock, isFalse);
+    });
   });
 
   testWidgets('says where the vault is and when it was open', (tester) async {

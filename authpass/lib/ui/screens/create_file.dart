@@ -153,6 +153,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
               PasswordInputField(
                 key: ValueKey((#repeat, _passwordGeneration)),
                 labelText: loc.createVaultRepeat,
+                semanticsLabel: loc.createVaultRepeatSemantics,
                 decoration: _decoration,
                 controller: _repeat,
                 focusNode: _repeatFocus,

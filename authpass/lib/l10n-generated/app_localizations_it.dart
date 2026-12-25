@@ -3076,6 +3076,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get createVaultRepeat => 'Repeat it';
 
   @override
+  String get createVaultRepeatSemantics => 'Repeat the master password';
+
+  @override
   String get createVaultMismatch => 'The two passwords are not the same.';
 
   @override

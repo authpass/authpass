@@ -3664,7 +3664,11 @@
   },
   "createVaultRepeat": "Repeat it",
   "@createVaultRepeat": {
-    "description": "Label of the second password field when creating a vault."
+    "description": "Label of the second password field when creating a vault. \"It\" is the master password from the field above."
+  },
+  "createVaultRepeatSemantics": "Repeat the master password",
+  "@createVaultRepeatSemantics": {
+    "description": "Read by screen readers instead of createVaultRepeat."
   },
   "createVaultMismatch": "The two passwords are not the same.",
   "@createVaultMismatch": {
@@ -3764,11 +3768,11 @@
   },
   "quickUnlockHint": "Your master password still works.",
   "@quickUnlockHint": {
-    "description": "Below quickUnlockBiometric."
+    "description": "Below the title quickUnlockTitle on the screen after creating a vault, above the button quickUnlockBiometric or quickUnlockTouchId."
   },
   "quickUnlockComputerHint": "This computer keeps it safe. Your master password still works.",
   "@quickUnlockComputerHint": {
-    "description": "Below quickUnlockComputer."
+    "description": "Like quickUnlockHint, on Linux and Windows, above the button quickUnlockComputer. \"It\" is the master password, which the key store of the computer keeps."
   },
   "quickUnlockNotNow": "Not now",
   "@quickUnlockNotNow": {

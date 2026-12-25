@@ -27,6 +27,7 @@ class PasswordInputField extends StatefulWidget {
   const PasswordInputField({
     super.key,
     required this.labelText,
+    this.semanticsLabel,
     this.autofocus = true,
     this.focusNode,
     this.validator,
@@ -57,6 +58,9 @@ class PasswordInputField extends StatefulWidget {
   final FocusNode? focusNode;
   final bool autofocus;
   final String labelText;
+
+  /// Read by a screen reader instead of [labelText].
+  final String? semanticsLabel;
   final FormFieldValidator<String>? validator;
   final VoidCallback? onEditingComplete;
   final ValueChanged<String>? onFieldSubmitted;
@@ -90,7 +94,11 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
       textInputAction: widget.textInputAction,
       scrollPadding: widget.scrollPadding,
       decoration: widget.decoration.copyWith(
-        labelText: widget.labelText,
+        label: Text(
+          widget.labelText,
+          semanticsLabel: widget.semanticsLabel,
+          overflow: TextOverflow.ellipsis,
+        ),
         suffixIcon: widget.canReveal
             ? IconButton(
                 icon: _obscureText

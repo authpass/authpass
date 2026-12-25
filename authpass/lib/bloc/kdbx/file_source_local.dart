@@ -235,10 +235,12 @@ class FileSourceLocal extends FileSource {
       return folderLocation(loc, file.absolute.path);
     }
     try {
-      return pickedLocation(
-        loc,
-        Uri.parse(filePickerInfo?.uri ?? filePickerIdentifier!),
-      );
+      final uri = Uri.parse(filePickerInfo?.uri ?? filePickerIdentifier!);
+      // On a Mac, a file which was opened in the Finder has this as well.
+      if (uri.isScheme('file') && uri.host.isEmpty && !AuthPassPlatform.isIOS) {
+        return folderLocation(loc, uri.toFilePath());
+      }
+      return pickedLocation(loc, uri);
     } on FormatException {
       return loc.vaultLocationOther;
     }
@@ -261,11 +263,16 @@ class FileSourceLocal extends FileSource {
     if (folders.contains('Containers') && folders.contains('Library')) {
       return loc.vaultLocationApp;
     }
+    final withoutName =
+        // Flatpak only shows its own link to the file, in `/run/user/1000/doc`.
+        paths.isWithin('/run/user', filePath) ||
+        // The home folder has the name of the user.
+        folders.length > 1 &&
+            const {'home', 'Users'}.contains(folders[folders.length - 2]);
     return FileSource.locationInFolder(
       loc,
       loc.databaseStorageDevice,
-      // Flatpak only shows its own link to the file, in `/run/user/1000/doc`.
-      folders.firstOrNull == 'run' ? null : folders.lastOrNull,
+      withoutName ? null : folders.lastOrNull,
     );
   }
 

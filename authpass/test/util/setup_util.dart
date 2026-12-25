@@ -82,7 +82,7 @@ class RecordingQuickUnlock extends Fake implements QuickUnlockStorage {
   }
 }
 
-/// Creates no real files, and only accepts [password] with [keyFile].
+/// Creates no real files, and only accepts [password].
 class SetupBloc extends KdbxBloc {
   SetupBloc._(Env env, this.quickUnlock, FakeAppDataBloc appDataBloc)
     : super(
@@ -112,6 +112,12 @@ class SetupBloc extends KdbxBloc {
   final created = <(String name, String password)>[];
   final attempts = <(String password, String? keyFile)>[];
 
+  /// What the last attempt asked for.
+  bool? addToQuickUnlock;
+
+  /// Opens the vault, which has to be open already.
+  String? password;
+
   Future<void> openVault() => openFile(source, kdbx3FixtureCredentials()).last;
 
   /// The vault has to be open already.
@@ -137,7 +143,16 @@ class SetupBloc extends KdbxBloc {
       password,
       keyFile == null ? null : String.fromCharCodes(keyFile),
     ));
-    return Stream.error(KdbxInvalidKeyException());
+    this.addToQuickUnlock = addToQuickUnlock;
+    if (password != this.password) {
+      return Stream.error(KdbxInvalidKeyException());
+    }
+    return Stream.value(
+      OpenFileResult(
+        kdbxOpenedFile: fileForFileSource(file),
+        unlockStopwatch: Stopwatch(),
+      ),
+    );
   }
 }
 

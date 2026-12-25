@@ -67,13 +67,7 @@ void main() {
       expect(find.byType(CreateFile), findsOneWidget);
     });
 
-    testWidgets('a vault can be opened from a web address', (tester) async {
-      await show(tester, const SizedBox());
-      tester
-          .state<NavigatorState>(find.byType(Navigator))
-          .push(OnboardingScreen.route())
-          .ignore();
-      await tester.pumpAndSettle();
+    Future<void> openWebAddress(WidgetTester tester) async {
       await tapText(tester, loc.setupOpen);
       expect(find.byType(OpenVaultScreen), findsOneWidget);
       expect(find.text(loc.databaseStorageDevice), findsOneWidget);
@@ -88,10 +82,32 @@ void main() {
       );
       expect(find.byType(CredentialsScreen), findsOneWidget);
       expect(find.text('Web address, example.com'), findsOneWidget);
-
       await tester.tap(find.byIcon(AppIcons.expandMore));
       await tester.pumpAndSettle();
+    }
+
+    testWidgets('a vault can be opened from a web address', (tester) async {
+      await show(tester, const SizedBox());
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .pushAndRemoveUntil(OnboardingScreen.route(), (route) => false)
+          .ignore();
+      await tester.pumpAndSettle();
+      await openWebAddress(tester);
       expect(find.byType(OnboardingScreen), findsOneWidget);
+    });
+
+    testWidgets('the tour leads back to the list of vaults', (tester) async {
+      await show(tester, const SizedBox());
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator
+          .pushAndRemoveUntil(SelectFileScreen.route(), (route) => false)
+          .ignore();
+      navigator.push(OnboardingScreen.route()).ignore();
+      await tester.pumpAndSettle();
+      await openWebAddress(tester);
+      expect(find.byType(OnboardingScreen), findsNothing);
+      expect(find.byType(SelectFileScreen), findsOneWidget);
     });
   });
 
@@ -186,7 +202,8 @@ void main() {
       expect(find.byType(QuickUnlockOffer), findsOneWidget);
       expect(bloc.quickUnlock.stored, isNull);
 
-      await tester.tap(find.byIcon(AppIcons.biometric));
+      // The icon and the text depend on the computer which runs the test.
+      await tester.tap(find.text(quickUnlockTexts(loc).title));
       await tester.pumpAndSettle();
       expect(bloc.quickUnlock.stored!.keys, [bloc.source]);
       expect(find.byType(QuickUnlockOffer), findsNothing);
@@ -198,7 +215,7 @@ void main() {
       bloc.quickUnlock.fails = true;
       await enter(tester, strong);
       await tapText(tester, loc.createVaultAction);
-      await tester.tap(find.byIcon(AppIcons.biometric));
+      await tester.tap(find.text(quickUnlockTexts(loc).title));
       await tester.pumpAndSettle();
       expect(find.byType(QuickUnlockOffer), findsOneWidget);
 

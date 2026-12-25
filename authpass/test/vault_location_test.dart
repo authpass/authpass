@@ -4,6 +4,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:file/local.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 
@@ -31,6 +32,11 @@ void main() {
         'This device, Documents folder',
       ),
       ('/vault.kdbx', path.posix, 'This device'),
+      // The name of the user.
+      ('/home/jane/vault.kdbx', path.posix, 'This device'),
+      ('/Users/jane/vault.kdbx', path.posix, 'This device'),
+      (r'C:\Users\Jane\vault.kdbx', path.windows, 'This device'),
+      ('/run/media/jane/STICK/a.kdbx', path.posix, 'This device, STICK folder'),
       // The portal of Flatpak.
       ('/run/user/1000/doc/3fa9/vault.kdbx', path.posix, 'This device'),
       (
@@ -57,6 +63,15 @@ void main() {
       });
     }
   });
+
+  test('opened in the Finder of a Mac', () {
+    final source = FileSourceLocal(
+      const LocalFileSystem().file('/tmp/copy.kdbx'),
+      uuid: AppDataBloc.createUuid(),
+      filePickerIdentifier: 'file:///Users/jane/My%20Files/vault.kdbx',
+    );
+    expect(source.location(loc), 'This device, My Files folder');
+  }, testOn: 'posix');
 
   group('chosen on a phone', () {
     for (final (uri, expected) in [

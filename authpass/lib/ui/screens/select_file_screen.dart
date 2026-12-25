@@ -68,9 +68,9 @@ class SelectFileScreen extends StatelessWidget {
     Route<dynamic>? landed;
     navigator.popUntil((route) {
       landed = route;
-      return route.isFirst ||
-          route.settings.name == routeName ||
-          route.settings.name == OnboardingScreen.routeName;
+      // The first start has no list of vaults yet. The tour, which is the same
+      // page on top of that list, is left as well.
+      return route.isFirst || route.settings.name == routeName;
     });
     if (landed == from) {
       navigator.pushReplacement(SelectFileScreen.route(skipQuickUnlock: true));
@@ -625,12 +625,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     }
     final picker = MobileFilePicker(context);
     final selected = await picker.pick(context, verifyingDraft: verifying);
-    if (mounted && picker.isCurrent) {
-      setState(() {
-        _keyFile = selected == null
-            ? null
-            : KeyFileInfo(fileInfo: selected.info, bytes: selected.bytes);
-      });
+    if (selected != null && picker.isCurrent) {
+      _useKeyFile(KeyFileInfo(fileInfo: selected.info, bytes: selected.bytes));
     }
   }
 
@@ -686,21 +682,18 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       await _pickMobileKeyFile();
     } else {
       final file = await openFile();
-      if (!mounted) {
-        return;
+      if (file != null) {
+        _useKeyFile(KeyFileFile(file));
       }
-      setState(() {
-        _keyFile = file == null ? null : KeyFileFile(file);
-      });
     }
-    _keyFileChanged();
   }
 
   /// Another key file can make the same password valid, including an empty
   /// one with a key file alone.
-  void _keyFileChanged() {
+  void _useKeyFile(KeyFile? keyFile) {
     if (mounted) {
       setState(() {
+        _keyFile = keyFile;
         _invalidPassword = null;
       });
     }
@@ -930,10 +923,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           IconButton(
             tooltip: loc.keyFileRemove,
             icon: const Icon(AppIcons.close),
-            onPressed: () {
-              _keyFile = null;
-              _keyFileChanged();
-            },
+            onPressed: () => _useKeyFile(null),
           ),
         ],
       ],

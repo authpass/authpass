@@ -5096,11 +5096,17 @@ abstract class AppLocalizations {
   /// **'Name'**
   String get createVaultName;
 
-  /// Label of the second password field when creating a vault.
+  /// Label of the second password field when creating a vault. "It" is the master password from the field above.
   ///
   /// In en, this message translates to:
   /// **'Repeat it'**
   String get createVaultRepeat;
+
+  /// Read by screen readers instead of createVaultRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the master password'**
+  String get createVaultRepeatSemantics;
 
   /// Below createVaultRepeat.
   ///
@@ -5246,13 +5252,13 @@ abstract class AppLocalizations {
   /// **'Unlock without the master password'**
   String get quickUnlockComputer;
 
-  /// Below quickUnlockBiometric.
+  /// Below the title quickUnlockTitle on the screen after creating a vault, above the button quickUnlockBiometric or quickUnlockTouchId.
   ///
   /// In en, this message translates to:
   /// **'Your master password still works.'**
   String get quickUnlockHint;
 
-  /// Below quickUnlockComputer.
+  /// Like quickUnlockHint, on Linux and Windows, above the button quickUnlockComputer. "It" is the master password, which the key store of the computer keeps.
   ///
   /// In en, this message translates to:
   /// **'This computer keeps it safe. Your master password still works.'**
