@@ -21,6 +21,7 @@ import 'package:kdbx/kdbx.dart';
 // ignore: implementation_imports
 import 'package:kdbx/src/kdbx_header.dart';
 import 'package:provider/provider.dart';
+import 'package:rxdart/rxdart.dart';
 
 import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/test_util.dart';
@@ -39,6 +40,10 @@ class _FakeBloc extends Fake implements KdbxBloc {
 
   @override
   MacAutofill? macAutofill;
+
+  @override
+  late final ValueStream<OpenedKdbxFiles> openedFilesChanged =
+      BehaviorSubject.seeded(OpenedKdbxFiles({source: opened})).stream;
 
   @override
   KdbxOpenedFile? fileForFileSource(FileSource fileSource) => opened;
