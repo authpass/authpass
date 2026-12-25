@@ -148,6 +148,10 @@ anything, start AuthPass or enable remote debugging.
    Try **Dynamic sign-in** and leave the chooser open for a few seconds.
    The username has no autocomplete marker and the page updates every second.
    Both fields should still fill when you choose an account.
+   Try **One-time code** too. **personal** has a normal code. The one of
+   **work** changes every 15 seconds. If you choose it in its last five
+   seconds, AuthPass says that it waits for the next one. **Separate digits**
+   should stay empty.
 6. Click **Lock Chrome access** or quit and reopen just the app. After
    restarting, reopen at least one paired file and return to **Chrome
    autofill**. The others say **Not open in AuthPass** there.
@@ -406,10 +410,11 @@ The launcher rejects a mismatch between the requested mode and build.
 ```sh
 bash _tools/chrome_fill/build.sh "$out/smoke" --smoke
 node ../browser_extensions/autofill/chrome/extension_test.mjs "$out"
+node _tools/chrome_fill/check_fields.mjs "$chrome" "$out"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
 AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
-flutter test test/autofill/autofill_page_test.dart test/autofill/chrome_frame_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_databases_test.dart test/autofill/chrome_windows_test.dart
+flutter test test/autofill/autofill_page_test.dart test/autofill/chrome_frame_test.dart test/autofill/chrome_chooser_test.dart test/autofill/chrome_codes_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_databases_test.dart test/autofill/chrome_windows_test.dart
 ```
 
 Keep `out` off `/tmp`. The folder and peer checks compare real paths and
@@ -617,6 +622,11 @@ Only one demo Runner can own the listener at a time.
   A username-only page needs an explicit `username` token. An email
   field by itself could be a newsletter subscription. Each step needs
   its own user request and account selection.
+- A one-time code goes only into a single field marked `one-time-code`. It
+  is created after the approval, just before the encrypted reply. In its last
+  five seconds, or half of a very short period, AuthPass waits for the next
+  one. Cancelling, locking or leaving the page ends the wait. The token's key
+  never crosses the socket.
 - Only the requested fields of one chosen entry cross the socket. The demo
   skips nonempty fields and refuses ambiguous forms, explicit GET and
   cross-origin actions. It has no iframe or shadow-root support, popup
