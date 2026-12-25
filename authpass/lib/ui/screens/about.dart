@@ -59,7 +59,7 @@ class AuthPassAboutDialog extends StatelessWidget {
             },
             child: ImageIcon(
               const AssetImage('assets/images/logo_icon.png'),
-              color: Theme.of(context).primaryColor,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           applicationName: loc.aboutAppName,
@@ -203,7 +203,10 @@ class UrlLink extends StatelessWidget {
                 url,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium!
-                    .apply(color: theme.primaryColor, fontSizeFactor: 0.95)
+                    .apply(
+                      color: theme.colorScheme.primary,
+                      fontSizeFactor: 0.95,
+                    )
                     .copyWith(fontWeight: FontWeight.bold),
               ),
               //            const Divider(),

@@ -6,7 +6,6 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/widgets/kdbx_comparison_list.dart';
 import 'package:authpass/utils/format_utils.dart';
-import 'package:authpass/utils/theme_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -264,9 +263,7 @@ class _Message extends StatelessWidget {
           Icon(
             icon,
             size: 64,
-            color: theme.isDarkTheme
-                ? theme.colorScheme.secondary
-                : theme.colorScheme.primary,
+            color: theme.colorScheme.primary,
           ),
           Semantics(
             header: true,

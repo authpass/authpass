@@ -3,10 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The colors of the logo and of the AuthPass pages in Chrome.
 ThemeData chromeTheme(Brightness brightness, {VisualDensity? density}) {
-  final colors = ColorScheme.fromSeed(
-    seedColor: AuthPassTheme.primaryColor,
-    brightness: brightness,
-  );
+  final colors = authPassColorScheme(brightness);
   // Flutter only tints a focused button, which is hard to see. Draw a ring
   // around it, with a gap.
   final ring = BorderSide(color: colors.onSurface, width: 2, strokeAlign: 3);

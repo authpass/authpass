@@ -18,6 +18,10 @@ class OldMaterialBridge extends StatelessWidget {
   Widget build(BuildContext context) {
     // Deprecated from the start, because it is only meant for the migration.
     // ignore: deprecated_member_use
-    return MaterialUiCompatibilityBridge(child: child);
+    return MaterialUiCompatibilityBridge(
+      // The bridge also replaces the colors of icons and selected text, which
+      // the app would take from the old library then.
+      child: Theme(data: Theme.of(context), child: child),
+    );
   }
 }

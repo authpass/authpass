@@ -52,7 +52,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
-import 'package:tinycolor/color_extension.dart';
 
 import '../../theme.dart';
 
@@ -166,9 +165,7 @@ class ProgressOverlay extends StatelessWidget {
                     child: Center(
                       child: Container(
                         decoration: BoxDecoration(
-                          color: theme.cardColor.withAlpha(
-                            250,
-                          ), //Color(0xefffffff),
+                          color: theme.colorScheme.surfaceContainerHigh,
                           borderRadius: const BorderRadius.all(
                             Radius.circular(8),
                           ),
@@ -463,7 +460,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                   SelectFileAction(
                     icon: .iconData(Icons.create_new_folder),
                     label: loc.createNewFile,
-                    backgroundColor: theme.primaryColor.darken(),
+                    secondary: true,
                     onPressed: () {
                       Navigator.of(context).push(CreateFile.route());
                     },
@@ -833,7 +830,7 @@ class OpenedFileTile extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     openedFile.displayName,
-                    style: const TextStyle(color: AuthPassTheme.linkColor),
+                    style: TextStyle(color: theme.colorScheme.primary),
                   ),
                   Text(
                     _displayPath,
@@ -859,12 +856,12 @@ class OpenedFileTile extends StatelessWidget {
 class SelectFileActionChrome extends StatelessWidget {
   const SelectFileActionChrome({
     super.key,
-    this.backgroundColor,
+    this.secondary = false,
     required this.child,
   });
 
   final Widget child;
-  final Color? backgroundColor;
+  final bool secondary;
 
   @override
   Widget build(BuildContext context) {
@@ -880,7 +877,9 @@ class SelectFileActionChrome extends StatelessWidget {
       child: Material(
         //      shape: Border.all(),
         borderRadius: const BorderRadius.all(Radius.circular(8)),
-        color: backgroundColor ?? theme.primaryColor,
+        color: secondary
+            ? theme.colorScheme.primaryContainer
+            : theme.colorScheme.primary,
         elevation: 4,
         child: child,
       ),
@@ -894,21 +893,25 @@ class SelectFileAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
-    this.backgroundColor,
+    this.secondary = false,
   });
 
   final IconDataWrapperBase icon;
   final String label;
-  final Color? backgroundColor;
+  final bool secondary;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     return SelectFileActionChrome(
-      backgroundColor: backgroundColor,
+      secondary: secondary,
       child: InkWell(
         onTap: onPressed,
-        child: SelectFileActionContent(icon: icon, label: label),
+        child: SelectFileActionContent(
+          icon: icon,
+          label: label,
+          secondary: secondary,
+        ),
       ),
     );
   }
@@ -919,32 +922,36 @@ class SelectFileActionContent extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    this.secondary = false,
   });
 
   final IconDataWrapperBase icon;
   final String label;
+  final bool secondary;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final color = secondary
+        ? theme.colorScheme.onPrimaryContainer
+        : theme.colorScheme.onPrimary;
     return Padding(
       padding: const EdgeInsets.all(8.0),
       child: DefaultTextStyle(
-        style: theme.primaryTextTheme.bodyMedium!,
+        style: theme.textTheme.bodyMedium!,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             icon.widget(
-              color: theme.primaryTextTheme.bodyMedium!.color!.withValues(
-                alpha: 0.8,
-              ),
+              color: color,
             ),
             const SizedBox(height: 8),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: theme.primaryTextTheme.bodyMedium!.copyWith(
+              style: theme.textTheme.bodyMedium!.copyWith(
+                color: color,
                 letterSpacing: 0.9,
               ),
               strutStyle: const StrutStyle(leading: 0.2),

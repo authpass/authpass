@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
@@ -1336,7 +1337,11 @@ class EntryMetaInfo extends StatelessWidget {
             ...?onTap == null
                 ? null
                 : [
-                    const Icon(Icons.edit, size: 16, color: Colors.black45),
+                    Icon(
+                      Icons.edit,
+                      size: 16,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 8),
                   ],
             Expanded(
@@ -1662,9 +1667,7 @@ class _EntryFieldState extends State<EntryField>
       key: ValueKey(widget.fieldKey),
       background: Container(
         alignment: Alignment.centerLeft,
-        color: theme.brightness == Brightness.light
-            ? Colors.lightBlueAccent
-            : Colors.blueAccent,
+        color: theme.colorScheme.primaryContainer,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1686,14 +1689,8 @@ class _EntryFieldState extends State<EntryField>
           loc.doneCopiedField,
           style: theme.textTheme.bodyMedium!
               .copyWith(
-                color: Colors.white,
+                color: theme.colorScheme.onSuccess,
                 fontWeight: FontWeight.bold,
-                shadows: const [
-                  Shadow(
-                    color: Colors.black,
-                    blurRadius: 1,
-                  ),
-                ],
                 letterSpacing: 1,
               )
               .apply(fontSizeFactor: 1.2),
@@ -2287,14 +2284,10 @@ class ObscuredEntryFieldEditor extends StatelessWidget {
                   child: Text(
                     loc.entryFieldProtected,
                     style: TextStyle(
-                      color: theme.isDarkTheme
-                          ? Colors.white
-                          : theme.primaryColor,
+                      color: theme.colorScheme.primary,
                       shadows: [
                         Shadow(
-                          color: theme.isDarkTheme
-                              ? Colors.black87
-                              : Colors.white,
+                          color: theme.colorScheme.surfaceContainer,
                           blurRadius: 5,
                         ),
                       ],
@@ -2473,13 +2466,14 @@ class HighlightWidgetState extends State<HighlightWidget>
   }
 
   void triggerHighlight() {
+    final color = Theme.of(context).colorScheme.success;
     final tween = DecorationTween(
       begin: BoxDecoration(
-        color: Colors.green.withValues(alpha: 0.8),
+        color: color.withValues(alpha: 0.8),
         //        backgroundBlendMode: BlendMode.color,
       ),
       end: BoxDecoration(
-        color: Colors.green.withValues(alpha: 1),
+        color: color,
         //        backgroundBlendMode: BlendMode.color,
       ),
       //      end: const BoxDecoration(color: Color(0xffffffff), backgroundBlendMode: BlendMode.overlay),

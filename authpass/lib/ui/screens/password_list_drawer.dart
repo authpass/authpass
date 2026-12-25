@@ -44,9 +44,8 @@ class _PasswordListDrawerState extends State<PasswordListDrawer> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Material(
-          color: theme.primaryColor,
+          color: theme.colorScheme.primaryContainer,
           elevation: 2,
-          //          decoration: BoxDecoration(color: theme.primaryColor),
           //          padding: const EdgeInsets.all(16),
           child: Container(
             padding:
@@ -55,7 +54,9 @@ class _PasswordListDrawerState extends State<PasswordListDrawer> {
             alignment: Alignment.bottomLeft,
             child: Text(
               Env.AuthPass,
-              style: theme.primaryTextTheme.displaySmall,
+              style: theme.textTheme.displaySmall?.copyWith(
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
             ),
           ),
         ),

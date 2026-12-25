@@ -154,9 +154,7 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
                 padding: const EdgeInsets.only(top: 8),
                 alignment: Alignment.centerRight,
                 child: task != null
-                    ? const CircularProgressIndicator(
-                        backgroundColor: Colors.red,
-                      )
+                    ? const CircularProgressIndicator()
                     : PrimaryButton(
                         large: false,
                         onPressed: _submitCallback(),

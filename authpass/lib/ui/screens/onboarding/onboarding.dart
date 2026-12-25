@@ -163,14 +163,9 @@ class OnboardingButton extends StatelessWidget {
     final mq = MediaQuery.of(context);
 
     _logger.fine('with: ${mq.size.width}');
-    var textStyle = theme.primaryTextTheme.bodyLarge!.apply(
+    var textStyle = theme.textTheme.bodyLarge!.apply(
+      color: theme.colorScheme.onPrimary,
       fontSizeFactor: 1.5,
-      shadows: const [
-        Shadow(
-          color: Colors.black38,
-          blurRadius: 4,
-        ),
-      ],
     );
     if (mq.size.width < 400) {
       textStyle = textStyle.apply(fontSizeFactor: 0.8);
@@ -179,7 +174,7 @@ class OnboardingButton extends StatelessWidget {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
         elevation: 8,
-        backgroundColor: theme.primaryColor,
+        backgroundColor: theme.colorScheme.primary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       // elevation: 8,

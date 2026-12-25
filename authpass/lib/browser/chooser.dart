@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/constants.dart';
@@ -18,16 +17,6 @@ import 'package:provider/provider.dart';
 import 'pairing.dart';
 import 'sample_files.dart';
 import 'smoke.dart';
-
-/// The colors of the Chrome settings, for what isn't part of the usual list.
-ThemeData _chromeTheme(ThemeData theme) => theme.copyWith(
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: AuthPassTheme.primaryColor,
-    brightness: theme.brightness,
-  ),
-  // The dark theme sets a color that is made for its own check mark.
-  checkboxTheme: const CheckboxThemeData(),
-);
 
 /// Lets a person pick the login for one request from Chrome, in the same list
 /// they use in AuthPass.
@@ -267,7 +256,7 @@ class _ChooserState extends State<Chooser> {
 
   /// Which website asks. Stays above the list, whatever is on it.
   Widget _bar(AppLocalizations loc, {required bool listing}) {
-    final theme = _chromeTheme(Theme.of(context));
+    final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final question = switch (_request.step) {
       'both' => loc.chromeFillBoth, // NON-NLS
@@ -423,17 +412,14 @@ class _ChooserState extends State<Chooser> {
                     ),
                   ),
                   if (page != null) ...[
-                    Theme(
-                      data: _chromeTheme(Theme.of(context)),
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 560),
-                          child: ListView(
-                            shrinkWrap: true,
-                            padding: const EdgeInsets.all(24),
-                            children: page,
-                          ),
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: ListView(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.all(24),
+                          children: page,
                         ),
                       ),
                     ),

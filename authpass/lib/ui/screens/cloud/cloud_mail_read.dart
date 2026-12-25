@@ -255,7 +255,7 @@ class EmailRead extends StatelessWidget {
       children: <Widget>[
         Material(
           elevation: 1,
-          color: theme.cardColor,
+          color: theme.colorScheme.surfaceContainer,
           child: Container(
             padding: const EdgeInsets.all(16),
             child: Row(

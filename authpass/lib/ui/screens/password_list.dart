@@ -12,6 +12,7 @@ import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
@@ -36,7 +37,6 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/predefined_icons.dart';
-import 'package:authpass/utils/theme_utils.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:badges/badges.dart' as badges;
 import 'package:built_collection/built_collection.dart';
@@ -167,7 +167,7 @@ class PasswordList extends StatelessWidget {
       Provider.of<Analytics>(context).events.trackPasswordListEmpty();
       final loc = AppLocalizations.of(context);
       return Container(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         alignment: Alignment.center,
         child: PrimaryButton(
           onPressed: () {
@@ -988,14 +988,16 @@ class _PasswordListContentState extends State<PasswordListContent>
                     cloudStatusSnapshot.data!.messagesUnread > 0
                 ? Text(
                     cloudStatusSnapshot.data!.messagesUnread.toString(),
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
                   )
                 : null,
             showBadge:
                 cloudStatusSnapshot.hasData &&
                 cloudStatusSnapshot.data!.messagesUnread > 0,
             badgeStyle: badges.BadgeStyle(
-              badgeColor: Theme.of(context).primaryColorDark,
+              badgeColor: Theme.of(context).colorScheme.primary,
             ),
             position: badges.BadgePosition.topEnd(top: 0, end: 3),
             child: PopupMenuButton<VoidCallback>(
@@ -1060,28 +1062,6 @@ class _PasswordListContentState extends State<PasswordListContent>
     );
   }
 
-  ThemeData filterAppBarTheme(BuildContext context) {
-    final theme = Theme.of(context);
-    if (theme.brightness == Brightness.light) {
-      return theme.copyWith(
-        primaryColor: Colors.white,
-        primaryIconTheme: theme.primaryIconTheme.copyWith(color: Colors.grey),
-        //      primaryColorBrightness: Brightness.light,
-        primaryTextTheme: theme.textTheme,
-      );
-    } else {
-      return theme.copyWith(
-        textSelectionTheme: TextSelectionThemeData(
-          cursorColor: Colors.white,
-          selectionColor: theme.colorScheme.secondary,
-          selectionHandleColor: theme.colorScheme.secondary,
-        ),
-        //primaryColor: Colors.blue,
-        //        cursorColor: Colors.red,
-      );
-    }
-  }
-
   List<EntryViewModel> _pickerMatches() {
     final listed = Map<KdbxEntry, EntryViewModel>.identity()
       ..addEntries(_allEntries!.map((item) => MapEntry(item.entry, item)));
@@ -1122,23 +1102,14 @@ class _PasswordListContentState extends State<PasswordListContent>
   }
 
   AppBar _buildFilterAppBar(BuildContext context) {
-    final theme = filterAppBarTheme(context);
+    final theme = Theme.of(context);
     final loc = AppLocalizations.of(context);
     final canGoBack =
         widget.picker == null ||
         _filterQuery?.isNotEmpty == true ||
         (!_autofillMatchedByUrl && _pickerMatches().isNotEmpty);
     return AppBar(
-      backgroundColor: theme.primaryColor,
-      iconTheme: theme.primaryIconTheme,
-      toolbarTextStyle: theme.primaryTextTheme.bodyMedium,
-      titleTextStyle: theme.primaryTextTheme.titleLarge,
-      // old deprecated value:
-      // textTheme: theme.primaryTextTheme,
-      // brightness: theme.primaryColorBrightness,
-      systemOverlayStyle: theme.brightness == Brightness.dark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
+      backgroundColor: theme.colorScheme.surfaceContainer,
       leading: canGoBack
           ? IconButton(
               icon: const Icon(Icons.arrow_back),
@@ -1151,8 +1122,6 @@ class _PasswordListContentState extends State<PasswordListContent>
         data: theme,
         child: TextField(
           style: theme.textTheme.titleLarge,
-          // we also want the same cursorColor for mac/ios
-          cursorColor: theme.textSelectionTheme.cursorColor,
           focusNode: _filterFocusNode,
           controller: _filterTextEditingController,
           onChanged: (newQuery) async {
@@ -1229,7 +1198,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     final loc = AppLocalizations.of(context);
     return [
       MaterialBanner(
-        backgroundColor: Colors.lightGreenAccent.withValues(alpha: 0.2),
+        backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
         content: Text(_groupFilter.name(loc)),
         actions: <Widget>[
           TextButton(
@@ -1559,15 +1528,14 @@ class _PasswordListContentState extends State<PasswordListContent>
                     : loc.addNewPassword,
                 onOpen: () => setState(() => _speedDialOpen = true),
                 onClose: () => setState(() => _speedDialOpen = false),
-                overlayColor: theme.brightness == Brightness.dark
-                    ? Colors.black
-                    : Colors.white,
+                overlayColor: theme.colorScheme.surface,
                 children: kdbxBloc.openedFiles.values
                     .map(
                       (file) => SpeedDialChild(
                         label: file.fileSource.displayName,
                         child: file.fileSource.displayIcon.iconData.widget(),
-                        labelBackgroundColor: Theme.of(context).cardColor,
+                        labelBackgroundColor:
+                            theme.colorScheme.surfaceContainerHigh,
                         backgroundColor: file.openedFile.colorCode == null
                             ? null
                             : Color(file.openedFile.colorCode!),
@@ -1643,15 +1611,13 @@ class _PasswordListContentState extends State<PasswordListContent>
                   ? Text(
                       cloudStatus.messagesUnread.toString(),
                       style: TextStyle(
-                        color: Theme.of(
-                          context,
-                        ).primaryTextTheme.bodyLarge!.color,
+                        color: Theme.of(context).colorScheme.onPrimary,
                       ),
                     )
                   : null,
               showBadge: cloudStatus != null && cloudStatus.messagesUnread > 0,
               badgeStyle: badges.BadgeStyle(
-                badgeColor: Theme.of(context).primaryColor,
+                badgeColor: Theme.of(context).colorScheme.primary,
               ),
               child: const Icon(Icons.cloud),
             ),
@@ -1727,14 +1693,10 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
                       ),
                     ))
             : BoxDecoration(
-                color:
-                    theme.listTileTheme.selectedTileColor ??
-                    (theme.brightness == Brightness.dark
-                        ? Colors.grey[800]
-                        : Colors.grey[100]),
+                color: theme.colorScheme.primaryContainer,
                 border: Border(
                   right: BorderSide(
-                    color: Theme.of(context).primaryColor,
+                    color: theme.colorScheme.primary,
                     width: 4,
                   ),
                   left: fileColor == null
@@ -1778,9 +1740,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
         resizeDuration: null,
         background: Container(
           alignment: Alignment.centerLeft,
-          color: theme.brightness == Brightness.light
-              ? Colors.lightBlueAccent
-              : Colors.blueAccent,
+          color: theme.colorScheme.primaryContainer,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1793,9 +1753,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
         ),
         secondaryBackground: Container(
           alignment: Alignment.centerRight,
-          color: theme.brightness == Brightness.light
-              ? Colors.limeAccent
-              : Colors.brown,
+          color: theme.colorScheme.secondaryContainer,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1922,7 +1880,7 @@ class UnsupportedWrite extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(8.0),
       child: Card(
-        color: theme.colorScheme.error.withValues(alpha: 0.2),
+        color: theme.colorScheme.errorContainer,
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Row(
@@ -1992,12 +1950,8 @@ class PasswordEntryTile extends StatelessWidget {
         ? nonNls('*') * 10
         : username?.getText();
     final theme = Theme.of(context);
-    final isDarkTheme = theme.brightness == Brightness.dark;
-    final fgColor = isSelected
-        ? isDarkTheme
-              ? theme.primaryColorLight
-              : theme.primaryColorDark
-        : null;
+    final fgColor = isSelected ? theme.colorScheme.onPrimaryContainer : null;
+    final secondaryColor = fgColor ?? theme.colorScheme.onSurfaceVariant;
     final iconTheme = IconTheme.of(context);
     final size = iconTheme.size! * 1.5;
     final loc = AppLocalizations.of(context);
@@ -2033,7 +1987,10 @@ class PasswordEntryTile extends StatelessWidget {
                       color: fgColor,
                     ),
                     child: Text.rich(
-                      _highlightFilterQuery(vm.label?.nullIfBlank()) ??
+                      _highlightFilterQuery(
+                            vm.label?.nullIfBlank(),
+                            theme.colorScheme,
+                          ) ??
                           TextSpan(text: loc.noTitle),
                       //                      style: theme.textTheme.subtitle1.copyWith(fontWeight: null),
                     ),
@@ -2042,14 +1999,17 @@ class PasswordEntryTile extends StatelessWidget {
                   DefaultTextStyle(
                     style: theme.textTheme.bodyLarge!.copyWith(
                       fontSize: 13,
-                      color: fgColor ?? theme.textTheme.bodySmall!.color,
+                      color: secondaryColor,
                     ),
                     child: Text.rich(
-                      _highlightFilterQuery(displayUsername) ??
+                      _highlightFilterQuery(
+                            displayUsername,
+                            theme.colorScheme,
+                          ) ??
                           TextSpan(text: loc.noUsername),
                       style: theme.textTheme.bodyLarge!.copyWith(
                         fontSize: 12,
-                        color: theme.textTheme.bodySmall!.color,
+                        color: secondaryColor,
                       ),
                     ),
                   ),
@@ -2066,6 +2026,7 @@ class PasswordEntryTile extends StatelessWidget {
                             textAlign: TextAlign.right,
                             style: theme.textTheme.bodySmall!.copyWith(
                               fontSize: 10,
+                              color: secondaryColor,
                             ),
                           ),
                         ],
@@ -2078,7 +2039,7 @@ class PasswordEntryTile extends StatelessWidget {
     );
   }
 
-  InlineSpan? _highlightFilterQuery(String? text) {
+  InlineSpan? _highlightFilterQuery(String? text, ColorScheme colors) {
     if (text == null) {
       return null;
     }
@@ -2098,9 +2059,10 @@ class PasswordEntryTile extends StatelessWidget {
       spans.add(
         TextSpan(
           text: text.substring(match.start, match.end),
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: Colors.green,
+            color: colors.onSearchMatch,
+            backgroundColor: colors.searchMatch,
           ),
         ),
       );
@@ -2173,16 +2135,14 @@ class EntryIcon extends StatelessWidget {
     fgColor,
     theme,
     size,
-    fileColor: vm.fileColor,
   );
 
   static Widget defaultIconForEntry(
     KdbxEntry entry,
     Color? fgColor,
     ThemeData theme,
-    double size, {
-    Color? fileColor,
-  }) {
+    double size,
+  ) {
     return entry.customIcon?.let(
           (customIcon) => Image.memory(
             customIcon.data,
@@ -2193,7 +2153,7 @@ class EntryIcon extends StatelessWidget {
         ) ??
         FaIcon(
           PredefinedIcons.iconFor(entry.icon.get()!),
-          color: fgColor ?? ThemeUtil.iconColor(theme, fileColor),
+          color: fgColor ?? theme.colorScheme.onSurfaceVariant,
           size: size,
         );
   }

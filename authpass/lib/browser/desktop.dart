@@ -125,6 +125,8 @@ class ChromeWorkspace extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
+    theme: authPassLightTheme,
+    darkTheme: authPassDarkTheme,
     builder: (_, _) => ListenableBuilder(
       listenable: Listenable.merge([panel, visible, failed]),
       builder: (context, _) {
@@ -164,8 +166,12 @@ class ChromeWorkspace extends StatelessWidget {
                         focusNode: visible.switchFocus,
                         onPressed: visible.toggle,
                         style: TextButton.styleFrom(
-                          backgroundColor: AuthPassTheme.primaryColor,
-                          foregroundColor: Colors.white,
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primary,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onPrimary,
                           shape: const RoundedRectangleBorder(),
                         ),
                         child: Text(
