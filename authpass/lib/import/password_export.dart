@@ -99,6 +99,11 @@ class _Reader {
   int unreadableCodes = 0;
 
   PasswordExport read() {
+    final password = _find(_passwords);
+    if (password == null) {
+      throw const UnknownColumnsException();
+    }
+    table.requireColumn(password);
     final source = _sourceOf(columns.toSet());
     final read = switch (source) {
       ExportSource.bitwarden => _bitwarden,
@@ -108,14 +113,14 @@ class _Reader {
       ExportSource.firefox => _firefox,
       ExportSource.applePasswords => _applePasswords,
       ExportSource.protonPass => _protonPass,
-      ExportSource.keePassXc => _keePassXc,
+      ExportSource.keePassXc => _keePassXc(),
       ExportSource.other => _other(),
     };
     final entries = [
       for (final row in table.rows) ...[
         // Nothing but separators.
         if (row.any((value) => value.isNotEmpty)) ...[
-          ?read(_Row(columns, row)),
+          ?read(_Row(table.columns, columns, row)),
         ],
       ],
     ];
@@ -200,6 +205,7 @@ class _Reader {
       ...row['collections'].split(',').skip(1),
     ],
     fields: _bitwardenFields(row['fields']),
+    ignored: const {'type', 'reprompt'},
   );
 
   /// One `name: value` per line, but a value can have several lines.
@@ -233,7 +239,8 @@ class _Reader {
       username: row['username'],
       password: row['password'],
       addresses: [
-        if (!isNote) ...[
+        // A login without an address has only the scheme.
+        if (!isNote && row['url'] != 'http://') ...[
           row['url'],
         ],
       ],
@@ -297,6 +304,13 @@ class _Reader {
       username: row['username'],
       password: row['password'],
       addresses: [row['url']],
+      ignored: const {
+        'formactionorigin',
+        'guid',
+        'timecreated',
+        'timelastused',
+        'timepasswordchanged',
+      },
     );
   }
 
@@ -333,42 +347,74 @@ class _Reader {
           (name: 'Email', value: email),
         ],
       ],
+      ignored: const {'type', 'url', 'createtime', 'modifytime'},
     );
   }
 
+  /// Null unless every address in [json] can be read.
   @NonNls
   static List<String>? _protonAddresses(String json) {
     try {
-      return switch (jsonDecode(json)) {
-        final List<Object?> values when values.isNotEmpty => [
+      if (jsonDecode(json) case final List<Object?> values
+          when values.isNotEmpty) {
+        final addresses = [
           for (final value in values) ...[
             if (value case {'url': final String url}) ...[
               url,
             ],
           ],
-        ],
-        _ => null,
-      };
+        ];
+        return addresses.length == values.length ? addresses : null;
+      }
+      return null;
     } on FormatException {
       return null;
     }
   }
 
   @NonNls
-  ExportedEntry _keePassXc(_Row row) => _entry(
-    row,
-    title: row['title'],
-    username: row['username'],
-    password: row['password'],
-    addresses: [row['url']],
-    notes: row['notes'],
-    code: (name: 'TOTP', value: row['totp']),
-    // The first is the root group, which is the vault itself.
-    folder: _path(row['group'], '/').skip(1).toList(),
-  );
+  ExportedEntry Function(_Row) _keePassXc() {
+    // The first is the root group, which is the vault itself. Another app
+    // with the same columns may have no root group.
+    final group = columns.indexOf('group');
+    final paths = [
+      for (final row in table.rows) ...[
+        _path(row[group], '/'),
+      ],
+    ];
+    final hasRoot =
+        {
+              for (final path in paths) ...{
+                path.firstOrNull,
+              },
+            }.length ==
+            1 &&
+        (columns.contains('last modified') ||
+            paths.any((path) => path.length > 1));
+    return (row) => _entry(
+      row,
+      title: row['title'],
+      username: row['username'],
+      password: row['password'],
+      addresses: [row['url']],
+      notes: row['notes'],
+      code: (name: 'TOTP', value: row['totp']),
+      folder: _path(row['group'], '/').skip(hasRoot ? 1 : 0).toList(),
+      ignored: const {'icon', 'last modified', 'created'},
+    );
+  }
 
   @NonNls
-  static const _titles = ['title', 'name', 'account', 'site'];
+  static const _titles = [
+    'title',
+    'name',
+    'account',
+    'site',
+    'label',
+    'nickname',
+    'entry name',
+    'display_name',
+  ];
   @NonNls
   static const _usernames = [
     'username',
@@ -377,6 +423,7 @@ class _Reader {
     'user',
     'login',
     'login name',
+    'user id',
     'email',
     'e-mail',
   ];
@@ -389,6 +436,10 @@ class _Reader {
     'login_uri',
     'website',
     'web site',
+    'site url',
+    'login_urls',
+    'hostname',
+    'domain',
     'address',
     'link',
   ];
@@ -400,59 +451,56 @@ class _Reader {
     'totp',
     'otp',
     'login_totp',
+    'otpurl',
+    'otpsecret',
+    'twofasecret',
     'one-time code',
     'one-time password',
   ];
   @NonNls
   static const _folders = ['folder', 'group', 'category'];
 
-  /// The first column with one of these names is used. All others are kept as
-  /// fields, so nothing of the file is lost.
+  /// The first column with one of the [names], in their order.
+  int? _find(List<String> names) {
+    for (final name in names) {
+      final index = columns.indexOf(name);
+      if (index >= 0) {
+        return index;
+      }
+    }
+    return null;
+  }
+
+  /// Finds the columns by the names which many apps use.
   @NonNls
-  ExportedEntry Function(_Row) _other() {
-    int? find(List<String> names) {
-      for (final name in names) {
-        final index = columns.indexOf(name);
-        if (index >= 0) {
-          return index;
+  ExportedEntry? Function(_Row) _other() {
+    final title = _find(_titles);
+    final username = _find(_usernames);
+    final password = _find(_passwords);
+    final address = _find(_addresses);
+    final notes = _find(_notes);
+    final code = _find(_codes);
+    final folder = _find(_folders);
+    return (row) {
+      if (row['type'] == 'folder' || row['!type'] == 'group') {
+        // NordPass and Buttercup have a row for each folder. The entries name
+        // their folder, too.
+        if (row.at(password).isEmpty) {
+          return null;
         }
       }
-      return null;
-    }
-
-    final title = find(_titles);
-    final username = find(_usernames);
-    final password = find(_passwords);
-    final address = find(_addresses);
-    final notes = find(_notes);
-    final code = find(_codes);
-    final folder = find(_folders);
-    if (password == null) {
-      throw const UnknownColumnsException();
-    }
-    final used = {title, username, password, address, notes, code, folder};
-    return (row) {
-      String value(int? index) => index == null ? '' : row.values[index];
-
       return _entry(
         row,
-        title: value(title),
-        username: value(username),
-        password: value(password),
-        addresses: _splitAddresses(value(address)),
-        notes: value(notes),
+        title: row.at(title),
+        username: row.at(username),
+        password: row.at(password),
+        addresses: _splitAddresses(row.at(address)),
+        notes: row.at(notes),
         code: (
           name: code == null ? '' : table.columns[code],
-          value: value(code),
+          value: row.at(code),
         ),
-        folder: _path(value(folder), '/'),
-        fields: [
-          for (final (index, column) in table.columns.indexed) ...[
-            if (!used.contains(index)) ...[
-              (name: column, value: value(index)),
-            ],
-          ],
-        ],
+        folder: _path(row.at(folder), '/'),
       );
     };
   }
@@ -463,6 +511,8 @@ class _Reader {
   @NonNls
   static const _archive = 'Archive';
 
+  /// Everything in the [row] which nobody has read is kept as a field, unless
+  /// it is in one of the [ignored] columns.
   @NonNls
   ExportedEntry _entry(
     _Row row, {
@@ -476,6 +526,7 @@ class _Reader {
     List<String> folder = const [],
     List<String> tags = const [],
     List<({String name, String value})> fields = const [],
+    Set<String> ignored = const {},
   }) {
     final links = {
       for (final address in addresses) ...{
@@ -503,7 +554,7 @@ class _Reader {
       folder: _names(folder),
       tags: _names(tags),
       fields: [
-        for (final field in fields) ...[
+        for (final field in [...fields, ...row.unread(ignored)]) ...[
           if (field.value.isNotEmpty) ...[
             field,
           ],
@@ -548,7 +599,17 @@ class _Reader {
       final uri = Uri.tryParse(text);
       if (uri != null && uri.hasScheme) {
         // Neither counters nor the codes of Steam work like the others.
-        if (uri.scheme != 'otpauth' || uri.host != 'totp') {
+        // KeePassXC marks those of Steam with an encoder.
+        final parameters = uri.queryParameters;
+        if (uri.scheme != 'otpauth' ||
+            uri.host != 'totp' ||
+            parameters.containsKey('encoder')) {
+          return null;
+        }
+        // An unknown one would be read as SHA1, and give wrong codes.
+        final algorithm = parameters['algorithm'];
+        if (algorithm != null &&
+            !Algorithm.values.any((known) => known.name == algorithm)) {
           return null;
         }
         OtpAuth.parse(text);
@@ -594,16 +655,37 @@ class _Reader {
   }
 }
 
+/// Remembers what was read, so that nothing else gets lost.
 class _Row {
-  const _Row(this._columns, this.values);
+  _Row(this._originalColumns, this._columns, this._values);
 
+  /// As they are in the file.
+  final List<String> _originalColumns;
   final List<String> _columns;
-  final List<String> values;
+  final List<String> _values;
+  final _read = <int>{};
 
   /// Empty if there is no such column.
   @NonNls
   String operator [](String column) {
     final index = _columns.indexOf(column);
-    return index < 0 ? '' : values[index];
+    return at(index < 0 ? null : index);
   }
+
+  @NonNls
+  String at(int? index) {
+    if (index == null) {
+      return '';
+    }
+    _read.add(index);
+    return _values[index];
+  }
+
+  List<({String name, String value})> unread(Set<String> ignored) => [
+    for (final (index, value) in _values.indexed) ...[
+      if (!_read.contains(index) && !ignored.contains(_columns[index])) ...[
+        (name: _originalColumns[index], value: value),
+      ],
+    ],
+  ];
 }

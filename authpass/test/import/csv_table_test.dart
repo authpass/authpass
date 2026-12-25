@@ -190,6 +190,21 @@ void main() {
       );
     });
 
+    test('a space before a quote', () {
+      expect(
+        () => CsvTable.parse('a,b\n1, "2"\n'),
+        throwsProblem(CsvProblem.malformed, line: 2),
+      );
+    });
+
+    test('a row which ends too early', () {
+      final table = CsvTable.parse('a,b,c\n1,2\n\n3\n')..requireColumn(0);
+      expect(
+        () => table.requireColumn(1),
+        throwsProblem(CsvProblem.malformed, line: 4),
+      );
+    });
+
     test('a separator which should have been quoted', () {
       expect(
         () => CsvTable.parse('name,password\nA,sec,ret\n'),

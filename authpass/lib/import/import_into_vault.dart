@@ -5,13 +5,26 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 /// Adds everything in [export] to the [file], in groups named like the folders.
 /// Does not save it.
-void importIntoVault(PasswordExport export, KdbxFile file) {
+///
+/// The [file] has to be new. It has to be saved even if it is not dirty.
+Future<void> importIntoVault(PasswordExport export, KdbxFile file) async {
   final groups = _Groups(file);
+  final sinceFrame = Stopwatch()..start();
   for (final exported in export.entries) {
+    if (sinceFrame.elapsedMilliseconds > 8) {
+      // Thousands of entries take seconds. The app must not freeze meanwhile.
+      await Future<void>.delayed(Duration.zero);
+      sinceFrame.reset();
+    }
     final group = groups.of(exported.folder);
     final entry = KdbxEntry.create(file, group);
     group.addEntry(entry);
     _fill(entry, exported);
+    if (file.dirtyObjects.length > 100) {
+      // kdbx copies all of them after every change, which takes minutes for
+      // some ten thousand entries.
+      file.markClean(file.dirtyObjects.toList());
+    }
   }
 }
 

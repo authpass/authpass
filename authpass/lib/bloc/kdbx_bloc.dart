@@ -2726,7 +2726,7 @@ class KdbxBloc {
     required String databaseName,
     bool openAfterCreate = false,
     CloudStorageSaveTarget? target,
-    void Function(KdbxFile file)? fill,
+    Future<void> Function(KdbxFile file)? fill,
   }) async {
     final epoch = _unlockEpoch;
     assert(!(databaseName.endsWith(AppConstants.kdbxExtension)));
@@ -2736,7 +2736,7 @@ class KdbxBloc {
       databaseName,
       generator: Env.AuthPass,
     );
-    fill?.call(kdbxFile);
+    await fill?.call(kdbxFile);
     final bytes = await _saveFileToBytes<Uint8List>(
       kdbxFile,
       (bytes) async => bytes,

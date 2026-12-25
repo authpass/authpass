@@ -43,10 +43,14 @@ class _ImportPasswordsScreenState extends State<ImportPasswordsScreen> {
   bool _isPicking = false;
   AndroidCredentialLock? _lock;
 
+  /// Only opening the file picker does not change it.
+  int? _pickerEpoch;
+
   @override
   void initState() {
     super.initState();
     _lock = context.read<AndroidCredentialLock?>()?..addListener(_reset);
+    _pickerEpoch = _lock?.pickerEpoch;
   }
 
   @override
@@ -57,6 +61,10 @@ class _ImportPasswordsScreenState extends State<ImportPasswordsScreen> {
 
   /// The names of the entries must not be visible after a lock.
   void _reset() {
+    if (_pickerEpoch == _lock?.pickerEpoch) {
+      return;
+    }
+    _pickerEpoch = _lock?.pickerEpoch;
     setState(() {
       _import = null;
       _error = null;

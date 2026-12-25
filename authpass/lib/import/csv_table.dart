@@ -34,7 +34,7 @@ class CsvException implements Exception {
 /// The rows of a CSV file. Every value is exactly the text in the file, never
 /// trimmed or read as a number, because it can be a password.
 class CsvTable {
-  CsvTable._(this.columns, this.rows);
+  CsvTable._(this.columns, this.rows, this._records);
 
   /// Throws a [CsvException] for a file which cannot be read without guessing.
   factory CsvTable.decode(Uint8List bytes) => CsvTable.parse(_decode(bytes));
@@ -45,11 +45,15 @@ class CsvTable {
       throw const CsvException(CsvProblem.empty);
     }
     final columns = records.first.values;
-    return CsvTable._(columns, [
-      for (final record in records.skip(1)) ...[
-        _fit(record, columns.length),
+    return CsvTable._(
+      columns,
+      [
+        for (final record in records.skip(1)) ...[
+          _fit(record, columns.length),
+        ],
       ],
-    ]);
+      records.sublist(1),
+    );
   }
 
   /// The first row.
@@ -57,6 +61,19 @@ class CsvTable {
 
   /// Each has as many values as there are [columns].
   final List<List<String>> rows;
+
+  /// The [rows] as they are in the file.
+  final List<_Record> _records;
+
+  /// Throws a [CsvException] if a row ends before the column at [index]. It is
+  /// most likely the next line of a note which was not quoted.
+  void requireColumn(int index) {
+    for (final record in _records) {
+      if (record.values.length <= index) {
+        throw CsvException(CsvProblem.malformed, line: record.line);
+      }
+    }
+  }
 
   /// Empty values at the end can be missing. More values than columns mean that
   /// a separator was not quoted, so nobody knows which value is cut in two.
@@ -191,7 +208,13 @@ class _Reader {
       while (!_atEnd && _next != separator && !_atLineBreak) {
         _position++;
       }
-      return text.substring(start, _position);
+      final value = text.substring(start, _position);
+      if (value.trimLeft().startsWith(nonNls('"'))) {
+        // With spaces before the quote, nobody knows whether it is part of the
+        // value.
+        throw CsvException(CsvProblem.malformed, line: line);
+      }
+      return value;
     }
     _position++;
     final value = StringBuffer();

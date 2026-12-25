@@ -18,7 +18,14 @@ tests.
 
 The columns come from the source code of the app where it is public, otherwise
 from the importers of other apps or from documentation. LastPass, 1Password and
-Apple Passwords were not checked with a real export yet (December 2026).
+Apple Passwords were not checked with an export of our own yet (December 2026).
+
+The sample files of
+[pass-import](https://github.com/roddhjav/pass-import/tree/master/tests/assets/db),
+[Proton Pass](https://github.com/ProtonMail/WebClients/tree/main/packages/pass/lib/import/providers)
+and [Buttercup](https://github.com/buttercup/buttercup-importer) are good to try
+a change with. Never search for exports elsewhere, because those are real
+passwords which somebody published by accident.
 
 | App | Columns |
 | --- | --- |
@@ -45,6 +52,12 @@ Apple Passwords were not checked with a real export yet (December 2026).
 - Proton Pass has its addresses as JSON in `autofillUrls`.
 - A one-time code which AuthPass can't generate, for example of Steam, stays a
   protected field.
+- A row which ends before the password is refused. It is most likely the next
+  line of a note without quotes, which some LastPass files have.
 
 Any other file needs a first line with English column names, one of them for
-the password. Unknown columns become protected fields.
+the password. This works for Dashlane and NordPass, for example, but not for
+RoboForm, Enpass and Keeper, whose rows don't match their column names.
+
+Unknown columns become protected fields, also for the apps above. Only columns
+like the time of the last use are left out, see `ignored` in the code.

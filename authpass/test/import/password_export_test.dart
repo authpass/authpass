@@ -22,7 +22,7 @@ void main() {
     final credentials = Credentials(ProtectedValue.fromString('synthetic'));
     final format = KdbxFormat();
     final file = format.create(credentials, 'Synthetic');
-    importIntoVault(read(text), file);
+    await importIntoVault(read(text), file);
     return format.read(await file.save(), credentials);
   }
 
@@ -358,12 +358,154 @@ void main() {
     expect(codes.toSet(), hasLength(1));
   });
 
-  test('counters are no one-time codes AuthPass can use', () {
+  test('codes which would be wrong are only kept as fields', () {
+    for (final code in [
+      'otpauth://hotp/x?secret=$seed&counter=1',
+      'otpauth://totp/Steam:ann?secret=$seed&digits=5&encoder=steam',
+      'steam://$seed',
+      'otpauth://totp/x?secret=$seed&algorithm=MD5',
+    ]) {
+      final export = read('name,password,totp\nA,p,$code\n');
+      expect(export.unreadableCodes, 1, reason: code);
+      expect(export.entries.single.oneTimeCode, isNull);
+      expect(export.entries.single.fields.single.value, code);
+    }
+  });
+
+  group('columns which the app does not have are kept', () {
+    for (final (source, columns, values) in [
+      (
+        ExportSource.bitwarden,
+        'name,login_uri,login_username,login_password',
+        'A,https://a.example,ann,p',
+      ),
+      (
+        ExportSource.lastPass,
+        'url,username,password,extra,name,grouping',
+        'https://a.example,ann,p,,A,',
+      ),
+      (
+        ExportSource.onePassword,
+        'Title,Url,Username,Password,Archived,Tags',
+        'A,https://a.example,ann,p,,',
+      ),
+      (
+        ExportSource.firefox,
+        'url,username,password,httpRealm,guid',
+        'https://a.example,ann,p,,1',
+      ),
+      (
+        ExportSource.protonPass,
+        'type,name,url,password,note,createTime',
+        'login,A,https://a.example,p,,1',
+      ),
+      (
+        ExportSource.keePassXc,
+        'Group,Title,Username,Password,URL,Notes',
+        'Root,A,ann,p,https://a.example,',
+      ),
+    ]) {
+      test(source.name, () {
+        final export = read('$columns,Recovery\n$values,0042\n');
+        expect(export.source, source);
+        expect(export.entries.single.fields, [
+          (name: 'Recovery', value: '0042'),
+        ]);
+      });
+    }
+
+    test('and the second one with the same name', () {
+      final export = read('name,url,username,password,password\nA,,,p,q\n');
+      expect(export.entries.single.password, 'p');
+      expect(export.entries.single.fields, [(name: 'password', value: 'q')]);
+    });
+
+    test('and tells logins of Firefox apart', () {
+      final export = read(
+        'url,username,password,httpRealm,guid\n'
+        'https://a.example,ann,p,Router,1\n',
+      );
+      expect(export.entries.single.fields, [
+        (name: 'httpRealm', value: 'Router'),
+      ]);
+    });
+  });
+
+  test('a first folder which is not the root group is kept', () {
     final export = read(
-      'name,password,totp\nA,p,otpauth://hotp/x?secret=$seed&counter=1\n',
+      'Group,Title,Username,Password,URL,Notes\n'
+      'Work,A,ann,p,,\n'
+      'Home/Router,B,bob,p,,\n',
     );
-    expect(export.unreadableCodes, 1);
-    expect(export.entries.single.oneTimeCode, isNull);
+    expect(
+      export.entries.map((entry) => entry.folder),
+      [
+        ['Work'],
+        ['Home', 'Router'],
+      ],
+    );
+  });
+
+  test('a note which was not quoted is no new entry', () {
+    expect(
+      () => read(
+        'url,username,password,totp,extra,name,grouping,fav\n'
+        'https://a.example,ann,p,,first line\n'
+        'second line\n',
+      ),
+      throwsA(
+        isA<CsvException>()
+            .having((e) => e.problem, 'problem', CsvProblem.malformed)
+            .having((e) => e.line, 'line', 3),
+      ),
+    );
+  });
+
+  test('LastPass without an address', () {
+    final export = read(
+      'url,username,password,totp,extra,name,grouping,fav\n'
+      'http://,ann,p,,,A,,0\n',
+    );
+    expect(export.entries.single.addresses, isEmpty);
+  });
+
+  test('Proton Pass with addresses which cannot be read', () {
+    for (final addresses in ['["https://b.example"]', '[]', '{', '']) {
+      final export = read(
+        'type,name,url,autofillUrls,password,note,createTime\n'
+        'login,A,https://a.example,"${addresses.replaceAll('"', '""')}",p,,1\n',
+      );
+      expect(
+        export.entries.single.addresses,
+        ['https://a.example'],
+        reason: addresses,
+      );
+    }
+  });
+
+  test('rows of folders are no entries', () {
+    for (final (type, folder) in [('type', 'folder'), ('!type', 'group')]) {
+      final export = read(
+        '$type,name,username,password,folder\n'
+        '$folder,Work,,,\n'
+        'password,A,ann,p,Work\n',
+      );
+      expect(export.entries.single.title, 'A');
+      expect(export.entries.single.folder, ['Work']);
+    }
+  });
+
+  test('Dashlane', () {
+    final export = read(
+      'username,username2,username3,title,password,note,url,category,otpUrl\n'
+      'ann,ann2,,A,p,n,https://a.example,Work,$uri\n',
+    );
+    final entry = export.entries.single;
+    expect(entry.title, 'A');
+    expect(entry.username, 'ann');
+    expect(entry.oneTimeCode, uri);
+    expect(entry.folder, ['Work']);
+    expect(entry.fields, [(name: 'username2', value: 'ann2')]);
   });
 
   test('control characters do not make the vault unreadable', () async {

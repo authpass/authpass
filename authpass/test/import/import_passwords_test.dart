@@ -59,13 +59,13 @@ class _Bloc extends Fake implements KdbxBloc {
     required String databaseName,
     bool openAfterCreate = false,
     CloudStorageSaveTarget? target,
-    void Function(KdbxFile file)? fill,
+    Future<void> Function(KdbxFile file)? fill,
   }) async {
     final file = KdbxFormat().create(
       Credentials(ProtectedValue.fromString(password)),
       databaseName,
     );
-    fill?.call(file);
+    await fill?.call(file);
     created = file;
     return UpgradeFileSource(Uint8List(0));
   }
@@ -227,6 +227,11 @@ void main() {
       await tap(tester, loc.importPasswordsChoose);
       picker.bytes = null;
       await tap(tester, loc.importPasswordsChooseOther);
+      expect(find.text(loc.importPasswordsFound(2)), findsOneWidget);
+
+      // Android tells about leaving for the file picker like about a lock.
+      lock.reset(forFilePicker: true, hasVault: false);
+      await tester.pumpAndSettle();
       expect(find.text(loc.importPasswordsFound(2)), findsOneWidget);
     });
 

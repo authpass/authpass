@@ -621,7 +621,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
     required String? databaseName,
     bool? openAfterCreate = false,
     _i20.CloudStorageSaveTarget? target,
-    void Function(_i9.KdbxFile)? fill,
+    _i14.Future<void> Function(_i9.KdbxFile)? fill,
   }) =>
       (super.noSuchMethod(
             Invocation.method(#createFile, [], {
