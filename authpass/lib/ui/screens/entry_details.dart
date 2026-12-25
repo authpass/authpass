@@ -761,8 +761,7 @@ class _EntryDetailsState extends State<EntryDetails> {
         )
         .map(
           (f) => Tuple3<GlobalKey<_EntryFieldState>, KdbxKey, CommonField?>(
-            oldKeys[f.key] ??
-                GlobalKey<_EntryFieldState>(debugLabel: f.key.toString()),
+            oldKeys[f.key] ?? GlobalKey<_EntryFieldState>(),
             f.key,
             f,
           ),
@@ -770,8 +769,7 @@ class _EntryDetailsState extends State<EntryDetails> {
         .followedBy(
           nonCommonKeys.map(
             (key) => Tuple3(
-              oldKeys[key] ??
-                  GlobalKey<_EntryFieldState>(debugLabel: key.toString()),
+              oldKeys[key] ?? GlobalKey<_EntryFieldState>(),
               key,
               null,
             ),
