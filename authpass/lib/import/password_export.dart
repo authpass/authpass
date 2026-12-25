@@ -596,28 +596,12 @@ class _Reader {
       return null;
     }
     try {
-      final uri = Uri.tryParse(text);
-      if (uri != null && uri.hasScheme) {
-        // Neither counters nor the codes of Steam work like the others.
-        // KeePassXC marks those of Steam with an encoder.
-        final parameters = uri.queryParameters;
-        if (uri.scheme != 'otpauth' ||
-            uri.host != 'totp' ||
-            parameters.containsKey('encoder')) {
-          return null;
-        }
-        // An unknown one would be read as SHA1, and give wrong codes.
-        final algorithm = parameters['algorithm'];
-        if (algorithm != null &&
-            !Algorithm.values.any((known) => known.name == algorithm)) {
-          return null;
-        }
-        OtpAuth.parse(text);
-        return text;
-      }
       final secret = OtpAuth.fromInput(text).secret;
-      return OtpAuth(secret: secret, label: label).toUri().toString();
+      return text.startsWith('otpauth:')
+          ? text
+          : OtpAuth(secret: secret, label: label).toUri().toString();
     } on FormatException {
+      // Also for counters and the codes of Steam, which work differently.
       return null;
     }
   }
