@@ -180,6 +180,14 @@ abstract class CloudStorageProvider {
   /// asking for additional permissions. Throws if the request fails.
   Future<String?> loadAccountName() async => null;
 
+  /// Identifies the file for as long as it exists, whatever its name. Two
+  /// files have the same identity only if they are the same one. Providers
+  /// whose IDs also depend on the server or account have to include that.
+  ///
+  /// Throws if it is not available, for example when nobody is signed in.
+  Future<String> loadFileIdentity(Map<String, String?> fileInfo) async =>
+      CloudStorageEntity.fromSimpleFileInfo(fileInfo).id;
+
   bool get supportSearch => false;
   Future<bool> loadSavedAuth();
   Future<bool> startAuth<

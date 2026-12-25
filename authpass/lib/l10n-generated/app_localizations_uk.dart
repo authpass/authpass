@@ -82,7 +82,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeAfterStart =>
-      'AuthPass asks you to unlock Chrome access after each start.';
+      'Chrome asks the running AuthPass, so AuthPass and the database have to be open. You unlock Chrome access after each start.';
 
   @override
   String get chromeGetExtension => 'Get the extension';
@@ -99,6 +99,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chromeOpenFirst => 'Open a database in AuthPass first.';
 
   @override
+  String get chromeTurnOnFirst =>
+      'Turn AutoFill on for a database in the list first.';
+
+  @override
   String get chromePair => 'Pair Chrome';
 
   @override
@@ -113,8 +117,86 @@ class AppLocalizationsUk extends AppLocalizations {
       'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.';
 
   @override
-  String get chromeChangeScope =>
-      'To change access, disconnect and pair again.';
+  String get chromeDisconnectInfo =>
+      'After disconnecting, Chrome can’t use any database until you pair it again.';
+
+  @override
+  String get autofillPageTitle => 'AutoFill';
+
+  @override
+  String get autofillPageMac => 'Fill logins in Safari and other apps.';
+
+  @override
+  String get autofillPageMacChrome =>
+      'Fill logins in Safari, other apps and Chrome.';
+
+  @override
+  String get autofillPageChrome => 'Fill logins in Chrome.';
+
+  @override
+  String get autofillDatabases => 'Databases';
+
+  @override
+  String get autofillDatabasesInfo =>
+      'When you turn a database off here, AutoFill doesn’t offer its entries anywhere.';
+
+  @override
+  String autofillPlaceStatus(String place, String status) {
+    return '$place · $status';
+  }
+
+  @override
+  String get autofillPlaceSafari => 'Safari and other apps';
+
+  @override
+  String get autofillSystemOff => 'Turned off, see below';
+
+  @override
+  String get autofillNeedsKdbx4 =>
+      'Needs KDBX 4. Upgrade it in the settings of the database.';
+
+  @override
+  String get autofillReady => 'Ready';
+
+  @override
+  String get autofillClosed => 'Not open in AuthPass';
+
+  @override
+  String get autofillDatabaseOff => 'AutoFill is turned off for this database';
+
+  @override
+  String get chromeDatabaseNameless =>
+      'Not open in AuthPass. You’ll see its name once it’s open.';
+
+  @override
+  String get chromeDatabaseUnsaved => 'Save your changes in AuthPass first';
+
+  @override
+  String get chromeDatabaseNotAllowed => 'Not allowed';
+
+  @override
+  String get chromeRemoveDatabase => 'Remove';
+
+  @override
+  String chromeRemoveDatabaseNamed(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get chromeAddDatabase => 'Add…';
+
+  @override
+  String chromeAddDatabaseNamed(String name) {
+    return 'Add $name';
+  }
+
+  @override
+  String get chromeRemoveLastTitle => 'Disconnect Chrome?';
+
+  @override
+  String chromeRemoveLastDetails(String name) {
+    return 'Chrome may use only “$name”. If you remove it, AuthPass disconnects Chrome. To use Chrome again, you have to pair it again.';
+  }
 
   @override
   String get chromeWaitingForStorage =>
@@ -278,13 +360,19 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chromeDatabase => 'Database';
 
   @override
-  String chromeAllowed(String names) {
-    return 'Allowed databases · $names';
+  String chromeUsing(int ready, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'Chrome can use $ready of $total databases.',
+      one: 'Chrome can use its database.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String chromePairedNames(String names) {
-    return 'Paired with Chrome · $names';
+  String chromeUnlockSome(int ready, int total) {
+    return '$ready of $total databases can be unlocked.';
   }
 
   @override
@@ -293,8 +381,17 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get chromeOpenPaired =>
-      'Open the database you paired from your last opened files. If it’s already open, save your changes.';
+  String chromeOpenPaired(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other:
+          'Chrome can’t use any of its databases right now. The list of databases shows why.',
+      one:
+          'Chrome can’t use its database right now. The list of databases shows why.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chromeOpenPairedFor(String origin) {
@@ -339,6 +436,11 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String chromeAddReason(String name) {
+    return 'let Chrome also use $name';
+  }
+
+  @override
   String chromeClosed(String id) {
     return 'Closed database · $id';
   }
@@ -364,13 +466,6 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get chromeRepairDetailsMac =>
       'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?';
-
-  @override
-  String get chromeAutofill => 'Chrome autofill';
-
-  @override
-  String get chromeManage =>
-      'Connect Chrome and choose which open databases it can use.';
 
   @override
   String get chromeUnavailable =>
@@ -575,14 +670,18 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get macAutofillTitle => 'AutoFill in Safari and other apps';
-
-  @override
-  String get macAutofillOff => 'Off. Click to turn it on. Needs Touch ID.';
+  String get macAutofillOff =>
+      'Off. Needs Touch ID, and databases in the format KDBX 4.';
 
   @override
   String get macAutofillOn =>
-      'On. AuthPass keeps an encrypted copy of each open database until you close the database. Locking or quitting AuthPass keeps the copy.';
+      'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open database until you close the database. Needs KDBX 4.';
+
+  @override
+  String get macAutofillTurnOn => 'Turn on';
+
+  @override
+  String get macAutofillSystemSettings => 'System Settings';
 
   @override
   String get macAutofillReuseTitle => 'Ask for Touch ID again after';
@@ -2410,6 +2509,18 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get databaseAutofillNeedsKdbx4 =>
       'AutoFill needs KDBX 4. Upgrade this database below to use it.';
+
+  @override
+  String get databaseAutofillChrome =>
+      'Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+
+  @override
+  String get databaseAutofillAlsoChrome =>
+      'This switch also applies to Chrome.';
+
+  @override
+  String get databaseAutofillOnlyChrome =>
+      'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.';
 
   @override
   String get databaseAutofillSystemHint =>
