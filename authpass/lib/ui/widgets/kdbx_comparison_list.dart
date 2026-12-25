@@ -7,7 +7,6 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
-import 'package:authpass/utils/theme_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
@@ -214,9 +213,7 @@ class _SectionHeader extends StatelessWidget {
           child: Text(
             title,
             style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.isDarkTheme
-                  ? theme.colorScheme.secondary
-                  : theme.colorScheme.primary,
+              color: theme.colorScheme.primary,
             ),
           ),
         ),

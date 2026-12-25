@@ -131,7 +131,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: ThemeData(
-            primaryColor: _iconColor,
+            colorScheme: const ColorScheme.light(primary: _iconColor),
             cardTheme: const CardThemeData(color: Colors.white),
           ),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
