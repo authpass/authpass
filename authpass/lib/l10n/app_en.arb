@@ -335,9 +335,21 @@
   "@chromeFinishing": {
     "description": "Chrome account chooser after a site requests a login for finishing"
   },
+  "chromeNextCode": "This code is about to expire. AuthPass fills in the next one in a few seconds.",
+  "@chromeNextCode": {
+    "description": "Chrome account chooser: shown after choosing a one-time code, while AuthPass waits for the next one. The person can still cancel."
+  },
   "chromeNoLogins": "No login is saved for this website. You can still choose another one.",
   "@chromeNoLogins": {
     "description": "Chrome account chooser: shown above the list of all logins when none is saved for the website"
+  },
+  "chromeNoCodeHere": "No one-time code is saved for this website. You can still choose another one.",
+  "@chromeNoCodeHere": {
+    "description": "Chrome account chooser: shown above the list of all logins with a one-time code when none of them is saved for the website"
+  },
+  "chromeNoCodes": "None of the logins you share with Chrome has a one-time code that AuthPass can fill in.",
+  "@chromeNoCodes": {
+    "description": "Chrome account chooser: shown above an empty list when a website asks for a one-time code"
   },
   "chromeSearch": "Search all logins",
   "@chromeSearch": {
@@ -495,6 +507,10 @@
   "@chromeFillPassword": {
     "description": "Title above the address of the website that asks for a password"
   },
+  "chromeFillCode": "Fill a one-time code in Chrome",
+  "@chromeFillCode": {
+    "description": "Title above the address of the website that asks for a one-time code, also known as TOTP or 2FA code"
+  },
   "chromeConfirmRelated": "Use {username} saved for {site} here?",
   "@chromeConfirmRelated": {
     "description": "Chrome account chooser after a site requests a login for confirm related",
@@ -540,6 +556,15 @@
   "chromeFillReason": "fill a login on {origin}",
   "@chromeFillReason": {
     "description": "Device verification for a Chrome fill for fill reason",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeFillCodeReason": "fill a one-time code on {origin}",
+  "@chromeFillCodeReason": {
+    "description": "Device verification before filling a one-time code in Chrome, like chromeFillReason",
     "placeholders": {
       "origin": {
         "type": "String"

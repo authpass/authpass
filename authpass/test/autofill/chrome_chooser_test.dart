@@ -19,6 +19,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:clock/clock.dart';
 // Keep the test host on the same Material library as AuthPassApp.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -862,6 +863,136 @@ void main() {
     expect(answer, isNull);
   });
 
+  group('a one-time code', () {
+    // The public test secret of RFC 6238.
+    const uri = 'otpauth://totp/sample?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    late DateTime now;
+    late KdbxEntry token;
+    late bool finished;
+    Map<String, dynamic>? answer;
+
+    /// Asks for a code at this second, which is all that the test changes.
+    Future<Request> request(
+      WidgetTester tester, {
+      required int second,
+      bool offered = true,
+    }) async {
+      now = DateTime.fromMillisecondsSinceEpoch(second * 1000);
+      await open(
+        tester,
+        prepare: () {
+          if (offered) {
+            match.setString(KdbxKey('otp'), ProtectedValue.fromString(uri));
+            token = KdbxEntry.create(file, file.body.rootGroup)
+              ..setString(KdbxKeyCommon.TITLE, PlainValue('Code only'))
+              ..setString(KdbxKeyCommon.URL, PlainValue('https://a.example'))
+              ..setString(
+                KdbxKey('otp'),
+                ProtectedValue.fromString('$uri&digits=8'),
+              );
+            file.body.rootGroup.addEntry(token);
+          }
+          related.setString(
+            KdbxKey('otp'),
+            ProtectedValue.fromString('$uri&digits=5'),
+          );
+        },
+      );
+      demo.pending = null;
+      await tester.pumpAndSettle();
+      finished = false;
+      answer = null;
+      unawaited(
+        withClock(Clock(() => now), () => ask('code', site: origin)).then((it) {
+          answer = it;
+          finished = true;
+        }),
+      );
+      await settle(tester, () => demo.pending != null);
+      // The chooser ignores a click that comes too early.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      return demo.pending!;
+    }
+
+    testWidgets('fills only the current code of the chosen login', (
+      tester,
+    ) async {
+      final pending = await request(tester, second: 30);
+      expect(find.text(loc.chromeFillCode), findsOneWidget);
+      expect(find.text(loc.chromeNewLogin), findsNothing);
+      expect(pending.entries, [match, token]);
+      expect(rows(tester), ['match@example.com']);
+      await tester.tap(find.text('match@example.com'));
+      await settle(tester, () => finished);
+      expect(answer, {'code': '287082'});
+      expect(pending.waiting, isFalse);
+    });
+
+    testWidgets('waits for the next code instead of an expiring one', (
+      tester,
+    ) async {
+      final pending = await request(tester, second: 58);
+      pending.choose(match);
+      await settle(tester, () => pending.waiting);
+      expect(find.text(loc.chromeNextCode), findsOneWidget);
+      // A timer that fires early must not send the old code either.
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester, () => true);
+      expect(finished, isFalse);
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester, () => finished);
+      expect(answer, {'code': '359152'});
+    });
+
+    for (final MapEntry(key: name, value: stop) in {
+      'Cancel': () => demo.cancel(demo.pending!),
+      'a lock': () => demo.lock(),
+      'an edit': () => match.setString(
+        KdbxKeyCommon.TITLE,
+        PlainValue('Changed'),
+      ),
+    }.entries) {
+      testWidgets('$name while waiting fills nothing', (tester) async {
+        final pending = await request(tester, second: 58);
+        pending.choose(match);
+        await settle(tester, () => pending.waiting);
+        stop();
+        now = now.add(const Duration(seconds: 2));
+        await tester.pump(const Duration(seconds: 2));
+        await settle(tester, () => finished);
+        expect(answer, isNull);
+        await tester.pumpAndSettle();
+        expect(find.byType(Chooser), findsNothing);
+      });
+    }
+
+    testWidgets('of another website needs the usual confirmation', (
+      tester,
+    ) async {
+      final pending = await request(tester, second: 30);
+      await search(tester, 'Code only');
+      await enter(tester);
+      expect(find.text('a.example'), findsOneWidget);
+      expect(pending.choice.isCompleted, isFalse);
+      await tester.tap(find.text(loc.chromeOnce));
+      await settle(tester, () => finished);
+      expect(answer, {'code': '94287082'});
+    });
+
+    testWidgets('is never offered for logins without one', (tester) async {
+      final pending = await request(tester, second: 30, offered: false);
+      expect(pending.entries, isEmpty);
+      expect(find.text(loc.chromeNoCodes), findsOneWidget);
+      demo.cancel(pending);
+      await settle(tester, () => finished);
+      // Cancelling before a choice answers, but with nothing in it.
+      expect(answer, isEmpty);
+    });
+  });
+
   testWidgets('Chrome gets answers while a website is being remembered', (
     tester,
   ) async {
@@ -887,7 +1018,11 @@ void main() {
       // Chrome is in front again before the save ends.
       await until(() => calls.contains('dismiss'));
       calls.clear();
-      expect(await ask('status'), {'paired': true, 'locked': false});
+      expect(await ask('status'), {
+        'paired': true,
+        'locked': false,
+        'codes': true,
+      });
       // The next step waits for the save instead of being dropped.
       final second = ask('both', site: origin);
       await Future<void>.delayed(const Duration(milliseconds: 20));
