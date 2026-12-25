@@ -320,6 +320,18 @@ class _PhoneHome extends StatelessWidget {
   }
 }
 
+/// Every page hides what was painted before it from screen readers. This limits
+/// that to the pages in [child], and not to what is beside them.
+class _OwnSemantics extends StatelessWidget {
+  const _OwnSemantics({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, explicitChildNodes: true, child: child);
+}
+
 class MainAppTabletScaffold extends StatefulWidget {
   const MainAppTabletScaffold({
     super.key,
@@ -433,37 +445,41 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
         SizedBox(
           // At most half on a phone held sideways.
           width: math.min(384, available / 2),
-          child: Navigator(
-            key: _listNavigatorKey,
-            onGenerateRoute: (settings) {
-              assert(settings.name == Navigator.defaultRouteName);
-              return MaterialPageRoute<void>(
-                settings: settings,
-                builder: (context) => ValueListenableBuilder<KdbxEntry?>(
-                  valueListenable: widget.openEntry,
-                  builder: (context, selected, _) => PasswordList(
-                    key: widget.listKey,
-                    layout: widget.layout,
-                    selectedEntry: selected,
-                    onEntrySelected: _selectEntry,
+          child: _OwnSemantics(
+            child: Navigator(
+              key: _listNavigatorKey,
+              onGenerateRoute: (settings) {
+                assert(settings.name == Navigator.defaultRouteName);
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (context) => ValueListenableBuilder<KdbxEntry?>(
+                    valueListenable: widget.openEntry,
+                    builder: (context, selected, _) => PasswordList(
+                      key: widget.listKey,
+                      layout: widget.layout,
+                      selectedEntry: selected,
+                      onEntrySelected: _selectEntry,
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
         const VerticalDivider(width: 1),
         Expanded(
-          child: Navigator(
-            key: _navigatorKey,
-            requestFocus: false,
-            onGenerateInitialRoutes: (navigator, initialRoute) => [
-              MaterialPageRoute<void>(
-                settings: RouteSettings(name: initialRoute),
-                builder: (context) => const NoEntrySelected(),
-              ),
-              ?widget.openEntry.takeOver(),
-            ],
+          child: _OwnSemantics(
+            child: Navigator(
+              key: _navigatorKey,
+              requestFocus: false,
+              onGenerateInitialRoutes: (navigator, initialRoute) => [
+                MaterialPageRoute<void>(
+                  settings: RouteSettings(name: initialRoute),
+                  builder: (context) => const NoEntrySelected(),
+                ),
+                ?widget.openEntry.takeOver(),
+              ],
+            ),
           ),
         ),
       ],

@@ -322,6 +322,31 @@ void main() {
     );
   });
 
+  for (final size in [tablet, computer]) {
+    testWidgets('a screen reader finds everything at ${size.width}', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await show(tester, size: size);
+      Finder label(Pattern text) => find.bySemanticsLabel(text);
+      final list = label(RegExp('^Host'));
+      final settings = label(loc.navSettings);
+      expect(list, findsOneWidget);
+      expect(settings, findsOneWidget);
+
+      await tap(tester, find.text('Bank'));
+      expect(label(loc.editAction), findsOneWidget);
+      expect(list, findsOneWidget);
+      expect(settings, findsOneWidget);
+
+      await tap(tester, find.text(loc.navSettings));
+      expect(settings, findsWidgets);
+      expect(label(loc.navGenerator), findsOneWidget);
+      expect(list, findsNothing);
+      handle.dispose();
+    });
+  }
+
   testWidgets('the generator in the navigation stays open', (tester) async {
     await show(tester);
     await tap(tester, find.text(loc.navGenerator));
