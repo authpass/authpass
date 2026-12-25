@@ -1,9 +1,9 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
-import 'package:authpass/ui/widgets/primary_button.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +19,8 @@ class LockedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final kdbxBloc = context.watch<KdbxBloc>();
 
     if (!kdbxBloc.hasQuickUnlockOpen()) {
@@ -28,50 +30,64 @@ class LockedScreen extends StatelessWidget {
       });
     }
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(Env.AuthPass),
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.max,
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(
-                  AppIcons.lock,
-                  size: 128,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(height: 16),
-                PrimaryButton(
-                  onPressed: () {
-                    SelectFileScreen.navigate(context);
-                  },
-                  child: Text(loc.unlock),
-                ),
-                const SizedBox(height: 80),
-              ],
+      backgroundColor: colors.lockedSurface,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: KeyLogo(
+                      height: 100,
+                      colors: [
+                        colors.keyTop,
+                        colors.keyMiddle,
+                        colors.keyBottom,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      loc.lockedTitle,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  SetupButton(
+                    icon: AppIcons.lock,
+                    label: loc.unlockVaultAction,
+                    onPressed: () {
+                      SelectFileScreen.navigate(context);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  // It forgets the passwords for quick unlock.
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () async {
+                      await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
+                      if (context.mounted) {
+                        await SelectFileScreen.navigate(context);
+                      }
+                    },
+                    child: Text(loc.closePasswordFiles),
+                  ),
+                ],
+              ),
             ),
           ),
-          Container(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).padding.bottom,
-            ),
-            alignment: Alignment.center,
-            child: TextButton(
-              onPressed: () async {
-                await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
-                if (context.mounted) {
-                  await SelectFileScreen.navigate(context);
-                }
-              },
-              child: Text(loc.closePasswordFiles.toUpperCase()),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

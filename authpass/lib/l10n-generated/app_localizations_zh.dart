@@ -585,22 +585,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selectItem => '选择…';
 
   @override
-  String get selectKeepassFile => 'AuthPass - 打开密码库';
-
-  @override
-  String get selectKeepassFileLabel => '请打开一个数据库，后缀名为.kdbx';
-
-  @override
   String get createNewFile => '新建一个';
 
   @override
-  String get openLocalFile => '本地\n文件';
-
-  @override
   String get openFile => '打开文件';
-
-  @override
-  String get loadFromDropdownMenu => '更多…';
 
   @override
   String get quickUnlockingFiles => '正在解锁文件…';
@@ -618,18 +606,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String loadFrom(String cloudStorageName) {
-    return '从 $cloudStorageName 导入';
-  }
-
-  @override
-  String get loadFromRemoteUrl => '从链接打开KDBX文件';
-
-  @override
   String get createNewKeepass => '首次使用？\n创建新的密码库';
-
-  @override
-  String get labelLastOpenFiles => '上次打开的密码库:';
 
   @override
   String get noFilesHaveBeenOpenYet => '尚未打开任何文件';
@@ -1417,12 +1394,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filePickerSubtitle => '从设备存储打开文件。';
 
   @override
-  String get credentialsAppBarTitle => '解锁密码';
-
-  @override
-  String get credentialLabel => '输入这个数据库的解锁密码';
-
-  @override
   String get masterPasswordInputLabel => '用主密码保护您的密码库';
 
   @override
@@ -1433,9 +1404,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get useKeyFile => '使用密钥文件';
-
-  @override
-  String get saveMasterPasswordBiometric => '使用生物识别保存密码？';
 
   @override
   String get close => '关闭';
@@ -2025,9 +1993,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableAutofillDebugSubtitle => '为每个输入字段显示调试信息叠加层';
 
   @override
-  String get createPasswordDatabase => '新建密码库';
-
-  @override
   String get nameNewPasswordDatabase => '为您的新密码库命名';
 
   @override
@@ -2041,9 +2006,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get masterPasswordMissingCreate => '请输入一个您能记住的足够安全的密码';
-
-  @override
-  String get createDatabaseAction => '创建密码库';
 
   @override
   String get databaseExistsError => '已有同名文件存在';
@@ -2062,11 +2024,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName) {
     return '将会向$urlFieldName发送未加密的http请求来获取网页图标';
-  }
-
-  @override
-  String passwordScore(Object score) {
-    return '密码强度: $score / 4';
   }
 
   @override
@@ -2204,19 +2161,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingBackToOnboardingSubtitle => '回到初始引导界面';
-
-  @override
-  String get onboardingHeadline => '守护您的密码安全！';
-
-  @override
-  String get onboardingQuestion =>
-      '您之前用过本软件\n或其他兼容KeePass的密码管理器吗？\n（如KeepassDX、KeepassXC等）';
-
-  @override
-  String get onboardingYesOpenPasswords => '使用已有的KDBX文件';
-
-  @override
-  String get onboardingNoCreate => '新建KDBX密码库';
 
   @override
   String get backupButton => '保存到云端';
@@ -2980,6 +2924,189 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get duplicateEntriesRepairNotSavedMessage =>
       'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.';
+
+  @override
+  String get setupHeadline => 'Your passwords, in one file you own.';
+
+  @override
+  String get setupLead =>
+      'AuthPass keeps your logins in an encrypted vault. No account needed.';
+
+  @override
+  String get setupCreate => 'Create a vault';
+
+  @override
+  String get setupCreateHint =>
+      'You are new to password managers, or starting over.';
+
+  @override
+  String get setupOpen => 'Open an existing vault';
+
+  @override
+  String get setupOpenHint =>
+      'It is on this device or in the cloud. KeePass files (.kdbx) work too.';
+
+  @override
+  String get recentVaultsTitle => 'Your vaults';
+
+  @override
+  String recentVaultDetails(String name) {
+    return 'About $name';
+  }
+
+  @override
+  String get openVaultTitle => 'Where is your vault?';
+
+  @override
+  String get openVaultDeviceHint => 'Pick a .kdbx file';
+
+  @override
+  String get openVaultWebDav => 'WebDAV or Nextcloud';
+
+  @override
+  String get openVaultWebDavHint => 'Your own server';
+
+  @override
+  String get openVaultCloudHint => 'Hosted by the AuthPass project';
+
+  @override
+  String get openVaultUrlHint =>
+      'Opens a vault from a link. Changes cannot be saved there.';
+
+  @override
+  String vaultLocationFolder(String storage, String folder) {
+    return '$storage, $folder folder';
+  }
+
+  @override
+  String get vaultLocationDownloads => 'This device, Downloads folder';
+
+  @override
+  String get vaultLocationApp => 'This device, in AuthPass';
+
+  @override
+  String get vaultLocationFilesApp => 'In the Files app';
+
+  @override
+  String get vaultLocationBrowser => 'This browser';
+
+  @override
+  String get vaultLocationOther => 'From another app';
+
+  @override
+  String vaultLocationUrl(String host) {
+    return 'Web address, $host';
+  }
+
+  @override
+  String vaultOpenedToday(String location) {
+    return '$location, last opened today';
+  }
+
+  @override
+  String vaultOpenedYesterday(String location) {
+    return '$location, last opened yesterday';
+  }
+
+  @override
+  String vaultOpenedOn(String location, String date) {
+    return '$location, last opened $date';
+  }
+
+  @override
+  String get createVaultName => 'Name';
+
+  @override
+  String get createVaultRepeat => 'Repeat the password';
+
+  @override
+  String get createVaultMismatch => 'The two passwords are not the same.';
+
+  @override
+  String get createVaultWarning =>
+      'Nobody can reset this password, not even us. Write it down and keep it somewhere safe.';
+
+  @override
+  String get createVaultAction => 'Create vault';
+
+  @override
+  String get masterPasswordLabel => 'Master password';
+
+  @override
+  String get passwordStrengthHint => 'At least 12 characters';
+
+  @override
+  String get passwordStrengthWeak => 'Weak';
+
+  @override
+  String get passwordStrengthFair => 'Fair';
+
+  @override
+  String get passwordStrengthGood => 'Good';
+
+  @override
+  String get passwordStrengthStrong => 'Strong';
+
+  @override
+  String get weakPasswordTitle => 'Use a weak password?';
+
+  @override
+  String get weakPasswordBody =>
+      'Somebody who gets hold of your vault could guess it. Several random words are stronger, and easy to remember.';
+
+  @override
+  String get weakPasswordChange => 'Choose another';
+
+  @override
+  String get weakPasswordUse => 'Use it anyway';
+
+  @override
+  String get unlockVaultAction => 'Unlock';
+
+  @override
+  String get unlockWrongPassword =>
+      'That is not the right password. Nothing was cleared, check it and try again.';
+
+  @override
+  String get unlockWrongPasswordOrKeyFile =>
+      'The password or the key file is not right. Nothing was cleared, check both and try again.';
+
+  @override
+  String get unlockOtherVault => 'Choose another vault';
+
+  @override
+  String get keyFileLabel => 'Key file';
+
+  @override
+  String get keyFileNone => 'None, tap to add';
+
+  @override
+  String get keyFileRemove => 'Remove the key file';
+
+  @override
+  String get quickUnlockTitle => 'Type it less often';
+
+  @override
+  String get quickUnlockBiometric => 'Unlock with fingerprint or face';
+
+  @override
+  String get quickUnlockTouchId => 'Unlock with Touch ID';
+
+  @override
+  String get quickUnlockComputer => 'Unlock without the master password';
+
+  @override
+  String get quickUnlockHint => 'Your master password still works.';
+
+  @override
+  String get quickUnlockComputerHint =>
+      'This computer keeps it safe. Your master password still works.';
+
+  @override
+  String get quickUnlockNotNow => 'Not now';
+
+  @override
+  String get lockedTitle => 'AuthPass is locked';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -3053,22 +3180,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get selectItem => '選取';
 
   @override
-  String get selectKeepassFile => 'AuthPass - 選取 KeePass 格式檔';
-
-  @override
-  String get selectKeepassFileLabel => '請選擇 KeePass（.kdbx）格式檔。';
-
-  @override
   String get createNewFile => '建立新密碼檔';
 
   @override
-  String get openLocalFile => '開啟\n本機檔案';
-
-  @override
   String get openFile => '開啟檔案';
-
-  @override
-  String get loadFromDropdownMenu => '從其他來源加載...';
 
   @override
   String get quickUnlockingFiles => '快速解鎖…';
@@ -3079,18 +3194,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String loadFrom(String cloudStorageName) {
-    return '開啟雲端檔案 $cloudStorageName';
-  }
-
-  @override
-  String get loadFromRemoteUrl => '自 URL 開啟 kdbx 檔';
-
-  @override
   String get createNewKeepass => 'KeePass 新手嗎？\n建立新的檔案資料庫';
-
-  @override
-  String get labelLastOpenFiles => '上次開啟檔案：';
 
   @override
   String get noFilesHaveBeenOpenYet => '尚未開啟任何檔案。';
@@ -3373,12 +3477,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get filePickerSubtitle => '自本機開啟檔案。';
 
   @override
-  String get credentialsAppBarTitle => '驗證資訊';
-
-  @override
-  String get credentialLabel => '輸入密碼，開啟資料庫';
-
-  @override
   String get masterPasswordInputLabel => '密碼';
 
   @override
@@ -3389,9 +3487,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get useKeyFile => '使用金鑰檔';
-
-  @override
-  String get saveMasterPasswordBiometric => '以生物驗證儲存檔案密碼？';
 
   @override
   String get close => '關閉';
@@ -3642,9 +3737,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get enableAutofillDebugSubtitle => '顯示每個輸入欄的資訊';
 
   @override
-  String get createPasswordDatabase => '建立密碼資料庫';
-
-  @override
   String get nameNewPasswordDatabase => '新資料庫名稱';
 
   @override
@@ -3658,9 +3750,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get masterPasswordMissingCreate => '請輸入安全、記得著的密碼。';
-
-  @override
-  String get createDatabaseAction => '建立資料庫';
 
   @override
   String get databaseExistsError => '已有同名檔案';
@@ -3679,11 +3768,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName) {
     return '將產生 HTTP 連線到 $urlFieldName 欄位指定的網站，以讀取網站圖示。';
-  }
-
-  @override
-  String passwordScore(Object score) {
-    return '密碼強度：$score （滿分為 4）';
   }
 
   @override
@@ -3755,18 +3839,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get onboardingBackToOnboardingSubtitle => '重現新手引領畫面 😅️';
-
-  @override
-  String get onboardingHeadline => '妥善保護您的密碼！';
-
-  @override
-  String get onboardingQuestion => '您是否用過密碼管理工具？';
-
-  @override
-  String get onboardingYesOpenPasswords => '是，我要使用先前的資料';
-
-  @override
-  String get onboardingNoCreate => '沒有，該怎麼開始呢？';
 
   @override
   String get backupButton => '存到雲端';

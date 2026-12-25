@@ -1078,41 +1078,17 @@ abstract class AppLocalizations {
   /// **'Select'**
   String get selectItem;
 
-  /// No description provided for @selectKeepassFile.
-  ///
-  /// In en, this message translates to:
-  /// **'AuthPass - Open Vault'**
-  String get selectKeepassFile;
-
-  /// No description provided for @selectKeepassFileLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Open a vault (.kdbx file).'**
-  String get selectKeepassFileLabel;
-
   /// button on select file screen to create a new password database.
   ///
   /// In en, this message translates to:
   /// **'Create New Vault'**
   String get createNewFile;
 
-  /// No description provided for @openLocalFile.
-  ///
-  /// In en, this message translates to:
-  /// **'Open\nLocal Vault'**
-  String get openLocalFile;
-
   /// Displayed as placeholder in password list when no file is open.
   ///
   /// In en, this message translates to:
   /// **'Open Vault'**
   String get openFile;
-
-  /// label for dropdown menu which shows more cloud storage options.
-  ///
-  /// In en, this message translates to:
-  /// **'Load from …'**
-  String get loadFromDropdownMenu;
 
   /// Status shown while we are loading files and trying to unlock them.
   ///
@@ -1138,29 +1114,11 @@ abstract class AppLocalizations {
   /// **'Opening {fileName} … ({current} / {totalCount})'**
   String openFileProgress(Object fileName, Object current, Object totalCount);
 
-  /// No description provided for @loadFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'Load from {cloudStorageName}'**
-  String loadFrom(String cloudStorageName);
-
-  /// Overflow menu option to load KeePass file from URL.
-  ///
-  /// In en, this message translates to:
-  /// **'Open vault from URL'**
-  String get loadFromRemoteUrl;
-
   /// deprecated
   ///
   /// In en, this message translates to:
   /// **'New to AuthPass?\nCreate a vault'**
   String get createNewKeepass;
-
-  /// No description provided for @labelLastOpenFiles.
-  ///
-  /// In en, this message translates to:
-  /// **'Last opened vaults:'**
-  String get labelLastOpenFiles;
 
   /// No description provided for @noFilesHaveBeenOpenYet.
   ///
@@ -2497,18 +2455,6 @@ abstract class AppLocalizations {
   /// **'Open file from the device.'**
   String get filePickerSubtitle;
 
-  /// Credential screen to enter master password when opening kdbx file.
-  ///
-  /// In en, this message translates to:
-  /// **'Credentials'**
-  String get credentialsAppBarTitle;
-
-  /// Label for the file/database being opened
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the password for:'**
-  String get credentialLabel;
-
   ///
   ///
   /// In en, this message translates to:
@@ -2532,12 +2478,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use Key File'**
   String get useKeyFile;
-
-  /// Label for the checkbox to save master password for quick unlock.
-  ///
-  /// In en, this message translates to:
-  /// **'Save Password with biometric key store?'**
-  String get saveMasterPasswordBiometric;
 
   /// Tooltip/semantic label for close button
   ///
@@ -3380,7 +3320,7 @@ abstract class AppLocalizations {
   /// delete quick unlock (passwords stored in biometric storage)
   ///
   /// In en, this message translates to:
-  /// **'close vaults'**
+  /// **'Close vaults'**
   String get closePasswordFiles;
 
   ///
@@ -3425,12 +3365,6 @@ abstract class AppLocalizations {
   /// **'Shows information overlays for every input field'**
   String get enableAutofillDebugSubtitle;
 
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Create Vault'**
-  String get createPasswordDatabase;
-
   /// creating new kdbx file, prompt
   ///
   /// In en, this message translates to:
@@ -3461,12 +3395,6 @@ abstract class AppLocalizations {
   /// **'Please enter a secure, rememberable password.'**
   String get masterPasswordMissingCreate;
 
-  /// Label for button to create new database
-  ///
-  /// In en, this message translates to:
-  /// **'Create Vault'**
-  String get createDatabaseAction;
-
   /// dialog title for error message when creating a new database with a name which already exists.
   ///
   /// In en, this message translates to:
@@ -3482,7 +3410,7 @@ abstract class AppLocalizations {
   /// Default database name when creating a new database file. (WITHOUT .kdbx extension)
   ///
   /// In en, this message translates to:
-  /// **'PersonalPasswords'**
+  /// **'Personal'**
   String get databaseCreateDefaultName;
 
   /// preferences: dynamically load website icons
@@ -3496,12 +3424,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Will make http requests with the value in {urlFieldName} field to load website icons.'**
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName);
-
-  /// choosing a master password - calculated password strength.
-  ///
-  /// In en, this message translates to:
-  /// **'Strength: {score} of 4'**
-  String passwordScore(Object score);
 
   /// Title of the form which changes an entry. Also the name of its shortcut.
   ///
@@ -3742,30 +3664,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Relive the first run experience 😅️'**
   String get onboardingBackToOnboardingSubtitle;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Let\'s make your Passwords Secure!'**
-  String get onboardingHeadline;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Have you used a password manager before?'**
-  String get onboardingQuestion;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Yes, open my passwords'**
-  String get onboardingYesOpenPasswords;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'I\'m all new! Get me started.'**
-  String get onboardingNoCreate;
 
   /// Button that is displayed in backup warnings
   ///
@@ -5047,6 +4945,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.'**
   String get duplicateEntriesRepairNotSavedMessage;
+
+  /// Headline of the first screen, for people who have no vault yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your passwords, in one file you own.'**
+  String get setupHeadline;
+
+  /// Below setupHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass keeps your logins in an encrypted vault. No account needed.'**
+  String get setupLead;
+
+  /// Main choice on the first screen and below the recent vaults. Also the title of the screen where a vault is created.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a vault'**
+  String get setupCreate;
+
+  /// Below setupCreate, says who this choice is for.
+  ///
+  /// In en, this message translates to:
+  /// **'You are new to password managers, or starting over.'**
+  String get setupCreateHint;
+
+  /// Second choice on the first screen and below the recent vaults. Leads to the places a vault can be opened from.
+  ///
+  /// In en, this message translates to:
+  /// **'Open an existing vault'**
+  String get setupOpen;
+
+  /// Below setupOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'It is on this device or in the cloud. KeePass files (.kdbx) work too.'**
+  String get setupOpenHint;
+
+  /// Title of the start screen for people who opened a vault before, above the list of these vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults'**
+  String get recentVaultsTitle;
+
+  /// Tooltip of the button next to a recent vault. Shows where exactly it is, and can hide it from the list.
+  ///
+  /// In en, this message translates to:
+  /// **'About {name}'**
+  String recentVaultDetails(String name);
+
+  /// Title of the screen with the places a vault can be opened from: this device, cloud storages, a web address.
+  ///
+  /// In en, this message translates to:
+  /// **'Where is your vault?'**
+  String get openVaultTitle;
+
+  /// Below "This device" on the screen with title openVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a .kdbx file'**
+  String get openVaultDeviceHint;
+
+  /// A place to open a vault from. Both are product names.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV or Nextcloud'**
+  String get openVaultWebDav;
+
+  /// Below openVaultWebDav.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own server'**
+  String get openVaultWebDavHint;
+
+  /// Below "AuthPass Cloud" on the screen with title openVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosted by the AuthPass project'**
+  String get openVaultCloudHint;
+
+  /// Below "Web address" on the screen with title openVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens a vault from a link. Changes cannot be saved there.'**
+  String get openVaultUrlHint;
+
+  /// Where a vault is, in words.
+  ///
+  /// In en, this message translates to:
+  /// **'{storage}, {folder} folder'**
+  String vaultLocationFolder(String storage, String folder);
+
+  /// Where a vault is, for the folder with downloads on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'This device, Downloads folder'**
+  String get vaultLocationDownloads;
+
+  /// Where a vault is, if AuthPass created it inside the app and not in a folder the user chose.
+  ///
+  /// In en, this message translates to:
+  /// **'This device, in AuthPass'**
+  String get vaultLocationApp;
+
+  /// Where a vault is, if it was chosen in the app "Files" on an iPhone or iPad and AuthPass cannot tell more.
+  ///
+  /// In en, this message translates to:
+  /// **'In the Files app'**
+  String get vaultLocationFilesApp;
+
+  /// Where a vault is, if the website web.authpass.app stored it in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser'**
+  String get vaultLocationBrowser;
+
+  /// Where a vault is, if another app on the device provides it and AuthPass does not know which one.
+  ///
+  /// In en, this message translates to:
+  /// **'From another app'**
+  String get vaultLocationOther;
+
+  /// Where a vault is, if it was opened from a link.
+  ///
+  /// In en, this message translates to:
+  /// **'Web address, {host}'**
+  String vaultLocationUrl(String host);
+
+  /// Above the name of a vault before it is unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{location}, last opened today'**
+  String vaultOpenedToday(String location);
+
+  /// Above the name of a vault before it is unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{location}, last opened yesterday'**
+  String vaultOpenedYesterday(String location);
+
+  /// Above the name of a vault before it is unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{location}, last opened {date}'**
+  String vaultOpenedOn(String location, String date);
+
+  /// Label of the field for the name of a new vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get createVaultName;
+
+  /// Label of the second password field when creating a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the password'**
+  String get createVaultRepeat;
+
+  /// Below createVaultRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passwords are not the same.'**
+  String get createVaultMismatch;
+
+  /// Shown when choosing a master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can reset this password, not even us. Write it down and keep it somewhere safe.'**
+  String get createVaultWarning;
+
+  /// Button which creates the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Create vault'**
+  String get createVaultAction;
+
+  /// Label of the field for the password which opens a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get masterPasswordLabel;
+
+  /// Next to the strength bars while the password field is empty. A recommendation.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 12 characters'**
+  String get passwordStrengthHint;
+
+  /// Strength of a password, lowest of four.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get passwordStrengthWeak;
+
+  /// Strength of a password, second of four.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair'**
+  String get passwordStrengthFair;
+
+  /// Strength of a password, third of four.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get passwordStrengthGood;
+
+  /// Strength of a password, highest of four.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get passwordStrengthStrong;
+
+  /// Title of a question before creating a vault with a weak master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a weak password?'**
+  String get weakPasswordTitle;
+
+  /// Text of the question with the title weakPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody who gets hold of your vault could guess it. Several random words are stronger, and easy to remember.'**
+  String get weakPasswordBody;
+
+  /// Answer to weakPasswordTitle: goes back to the password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another'**
+  String get weakPasswordChange;
+
+  /// Answer to weakPasswordTitle: creates the vault with the weak password.
+  ///
+  /// In en, this message translates to:
+  /// **'Use it anyway'**
+  String get weakPasswordUse;
+
+  /// Button which opens a vault with the password, or unlocks the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get unlockVaultAction;
+
+  /// Below the password field after a wrong master password.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not the right password. Nothing was cleared, check it and try again.'**
+  String get unlockWrongPassword;
+
+  /// Like unlockWrongPassword, if a key file was chosen too.
+  ///
+  /// In en, this message translates to:
+  /// **'The password or the key file is not right. Nothing was cleared, check both and try again.'**
+  String get unlockWrongPasswordOrKeyFile;
+
+  /// Tooltip of the vault's name on the unlock screen. Leads back to the list of vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another vault'**
+  String get unlockOtherVault;
+
+  /// Label on the unlock screen. A key file is an optional second secret next to the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Key file'**
+  String get keyFileLabel;
+
+  /// Below keyFileLabel if no key file was chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'None, tap to add'**
+  String get keyFileNone;
+
+  /// Tooltip of a button next to the chosen key file. Does not delete the file.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the key file'**
+  String get keyFileRemove;
+
+  /// Title of the screen after creating a vault. "It" is the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Type it less often'**
+  String get quickUnlockTitle;
+
+  /// Switch on the unlock screen, and button after creating a vault. On phones and tablets.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with fingerprint or face'**
+  String get quickUnlockBiometric;
+
+  /// Like quickUnlockBiometric, on a Mac.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Touch ID'**
+  String get quickUnlockTouchId;
+
+  /// Like quickUnlockBiometric, on Linux and Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock without the master password'**
+  String get quickUnlockComputer;
+
+  /// Below quickUnlockBiometric.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password still works.'**
+  String get quickUnlockHint;
+
+  /// Below quickUnlockComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer keeps it safe. Your master password still works.'**
+  String get quickUnlockComputerHint;
+
+  /// Button after creating a vault: keeps asking for the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get quickUnlockNotNow;
+
+  /// Title of the screen which is shown while the app is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass is locked'**
+  String get lockedTitle;
 }
 
 class _AppLocalizationsDelegate

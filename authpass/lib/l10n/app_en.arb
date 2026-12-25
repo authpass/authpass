@@ -745,29 +745,13 @@
   "@selectItem": {
     "description": "semantic label for checkboxes to select item."
   },
-  "selectKeepassFile": "AuthPass - Open Vault",
-  "@selectKeepassFile": {
-    "context": "appbar title - select file screen"
-  },
-  "selectKeepassFileLabel": "Open a vault (.kdbx file).",
-  "@selectKeepassFileLabel": {
-    "context": "select file screen, used as label."
-  },
   "createNewFile": "Create New Vault",
   "@createNewFile": {
     "description": "button on select file screen to create a new password database."
   },
-  "openLocalFile": "Open\nLocal Vault",
-  "@openLocalFile": {
-    "context": "select file screen, big button open local file."
-  },
   "openFile": "Open Vault",
   "@openFile": {
     "description": "Displayed as placeholder in password list when no file is open."
-  },
-  "loadFromDropdownMenu": "Load from …",
-  "@loadFromDropdownMenu": {
-    "description": "label for dropdown menu which shows more cloud storage options."
   },
   "quickUnlockingFiles": "Quick unlocking vaults …",
   "@quickUnlockingFiles": {
@@ -796,25 +780,10 @@
       }
     }
   },
-  "loadFrom": "Load from {cloudStorageName}",
-  "@loadFrom": {
-    "placeholders": {
-      "cloudStorageName": {
-        "type": "String",
-        "example": "Dropbox"
-      }
-    }
-  },
-  "loadFromRemoteUrl": "Open vault from URL",
-  "@loadFromRemoteUrl": {
-    "description": "Overflow menu option to load KeePass file from URL."
-  },
   "createNewKeepass": "New to AuthPass?\nCreate a vault",
   "@createNewKeepass": {
     "description": "deprecated"
   },
-  "labelLastOpenFiles": "Last opened vaults:",
-  "@labelLastOpenFiles": {},
   "noFilesHaveBeenOpenYet": "No vaults have been opened yet.",
   "@noFilesHaveBeenOpenYet": {},
   "preferenceSelectLanguage": "Select Language",
@@ -1515,16 +1484,6 @@
     "description": "Choose a file with the system's file picker. (ios/android)",
     "context": "open file picker: internal file vs. file picker"
   },
-  "credentialsAppBarTitle": "Credentials",
-  "@credentialsAppBarTitle": {
-    "description": "Credential screen to enter master password when opening kdbx file.",
-    "context": "credential screen"
-  },
-  "credentialLabel": "Enter the password for:",
-  "@credentialLabel": {
-    "description": "Label for the file/database being opened",
-    "context": "credential screen"
-  },
   "masterPasswordInputLabel": "Password",
   "@masterPasswordInputLabel": {
     "description": "",
@@ -1543,11 +1502,6 @@
   "useKeyFile": "Use Key File",
   "@useKeyFile": {
     "description": "label for a key file in combination with mater password",
-    "context": "credential screen"
-  },
-  "saveMasterPasswordBiometric": "Save Password with biometric key store?",
-  "@saveMasterPasswordBiometric": {
-    "description": "Label for the checkbox to save master password for quick unlock.",
     "context": "credential screen"
   },
   "close": "Close",
@@ -2294,7 +2248,7 @@
   "@unlock": {
     "description": ""
   },
-  "closePasswordFiles": "close vaults",
+  "closePasswordFiles": "Close vaults",
   "@closePasswordFiles": {
     "description": "delete quick unlock (passwords stored in biometric storage)"
   },
@@ -2336,10 +2290,6 @@
   "@enableAutofillDebugSubtitle": {
     "description": "only visible in debug build. Preference to enable Auto-Fill Debugging."
   },
-  "createPasswordDatabase": "Create Vault",
-  "@createPasswordDatabase": {
-    "description": ""
-  },
   "nameNewPasswordDatabase": "Name of your new vault",
   "@nameNewPasswordDatabase": {
     "description": "creating new kdbx file, prompt"
@@ -2360,10 +2310,6 @@
   "@masterPasswordMissingCreate": {
     "description": "Text displayed when master password is empty while creating new password database"
   },
-  "createDatabaseAction": "Create Vault",
-  "@createDatabaseAction": {
-    "description": "Label for button to create new database"
-  },
   "databaseExistsError": "File Exists",
   "@databaseExistsError": {
     "description": "dialog title for error message when creating a new database with a name which already exists."
@@ -2377,7 +2323,7 @@
       }
     }
   },
-  "databaseCreateDefaultName": "PersonalPasswords",
+  "databaseCreateDefaultName": "Personal",
   "@databaseCreateDefaultName": {
     "description": "Default database name when creating a new database file. (WITHOUT .kdbx extension)"
   },
@@ -2391,16 +2337,6 @@
     "placeholders": {
       "urlFieldName": {
         "example": "Website"
-      }
-    }
-  },
-  "passwordScore": "Strength: {score} of 4",
-  "@passwordScore": {
-    "description": "choosing a master password - calculated password strength.",
-    "placeholders": {
-      "score": {
-        "description": "integer of the score.",
-        "example": "3"
       }
     }
   },
@@ -2604,22 +2540,6 @@
   "onboardingBackToOnboardingSubtitle": "Relive the first run experience \uD83D\uDE05️",
   "@onboardingBackToOnboardingSubtitle": {
     "description": "Context menu entry which reverts to onboarding"
-  },
-  "onboardingHeadline": "Let's make your Passwords Secure!",
-  "@onboardingHeadline": {
-    "description": ""
-  },
-  "onboardingQuestion": "Have you used a password manager before?",
-  "@onboardingQuestion": {
-    "description": ""
-  },
-  "onboardingYesOpenPasswords": "Yes, open my passwords",
-  "@onboardingYesOpenPasswords": {
-    "description": ""
-  },
-  "onboardingNoCreate": "I'm all new! Get me started.",
-  "@onboardingNoCreate": {
-    "description": ""
   },
   "backupButton": "SAVE TO CLOUD",
   "@backupButton": {
@@ -3597,5 +3517,265 @@
   "duplicateEntriesRepairNotSavedMessage": "The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.",
   "@duplicateEntriesRepairNotSavedMessage": {
     "description": "Shown when the duplicate entries were repaired but saving the database afterwards failed. Deliberately different from duplicateEntriesRepairFailedMessage: the repair did happen, so telling the user it failed would send them looking for duplicates which are no longer there."
+  },
+  "setupHeadline": "Your passwords, in one file you own.",
+  "@setupHeadline": {
+    "description": "Headline of the first screen, for people who have no vault yet."
+  },
+  "setupLead": "AuthPass keeps your logins in an encrypted vault. No account needed.",
+  "@setupLead": {
+    "description": "Below setupHeadline."
+  },
+  "setupCreate": "Create a vault",
+  "@setupCreate": {
+    "description": "Main choice on the first screen and below the recent vaults. Also the title of the screen where a vault is created."
+  },
+  "setupCreateHint": "You are new to password managers, or starting over.",
+  "@setupCreateHint": {
+    "description": "Below setupCreate, says who this choice is for."
+  },
+  "setupOpen": "Open an existing vault",
+  "@setupOpen": {
+    "description": "Second choice on the first screen and below the recent vaults. Leads to the places a vault can be opened from."
+  },
+  "setupOpenHint": "It is on this device or in the cloud. KeePass files (.kdbx) work too.",
+  "@setupOpenHint": {
+    "description": "Below setupOpen."
+  },
+  "recentVaultsTitle": "Your vaults",
+  "@recentVaultsTitle": {
+    "description": "Title of the start screen for people who opened a vault before, above the list of these vaults."
+  },
+  "recentVaultDetails": "About {name}",
+  "@recentVaultDetails": {
+    "description": "Tooltip of the button next to a recent vault. Shows where exactly it is, and can hide it from the list.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "openVaultTitle": "Where is your vault?",
+  "@openVaultTitle": {
+    "description": "Title of the screen with the places a vault can be opened from: this device, cloud storages, a web address."
+  },
+  "openVaultDeviceHint": "Pick a .kdbx file",
+  "@openVaultDeviceHint": {
+    "description": "Below \"This device\" on the screen with title openVaultTitle."
+  },
+  "openVaultWebDav": "WebDAV or Nextcloud",
+  "@openVaultWebDav": {
+    "description": "A place to open a vault from. Both are product names."
+  },
+  "openVaultWebDavHint": "Your own server",
+  "@openVaultWebDavHint": {
+    "description": "Below openVaultWebDav."
+  },
+  "openVaultCloudHint": "Hosted by the AuthPass project",
+  "@openVaultCloudHint": {
+    "description": "Below \"AuthPass Cloud\" on the screen with title openVaultTitle."
+  },
+  "openVaultUrlHint": "Opens a vault from a link. Changes cannot be saved there.",
+  "@openVaultUrlHint": {
+    "description": "Below \"Web address\" on the screen with title openVaultTitle."
+  },
+  "vaultLocationFolder": "{storage}, {folder} folder",
+  "@vaultLocationFolder": {
+    "description": "Where a vault is, in words.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "For example \"This device\", \"iCloud Drive\" or \"Dropbox\"."
+      },
+      "folder": {
+        "type": "String",
+        "description": "Name of the folder."
+      }
+    }
+  },
+  "vaultLocationDownloads": "This device, Downloads folder",
+  "@vaultLocationDownloads": {
+    "description": "Where a vault is, for the folder with downloads on Android."
+  },
+  "vaultLocationApp": "This device, in AuthPass",
+  "@vaultLocationApp": {
+    "description": "Where a vault is, if AuthPass created it inside the app and not in a folder the user chose."
+  },
+  "vaultLocationFilesApp": "In the Files app",
+  "@vaultLocationFilesApp": {
+    "description": "Where a vault is, if it was chosen in the app \"Files\" on an iPhone or iPad and AuthPass cannot tell more."
+  },
+  "vaultLocationBrowser": "This browser",
+  "@vaultLocationBrowser": {
+    "description": "Where a vault is, if the website web.authpass.app stored it in the browser."
+  },
+  "vaultLocationOther": "From another app",
+  "@vaultLocationOther": {
+    "description": "Where a vault is, if another app on the device provides it and AuthPass does not know which one."
+  },
+  "vaultLocationUrl": "Web address, {host}",
+  "@vaultLocationUrl": {
+    "description": "Where a vault is, if it was opened from a link.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "description": "For example example.com."
+      }
+    }
+  },
+  "vaultOpenedToday": "{location}, last opened today",
+  "@vaultOpenedToday": {
+    "description": "Above the name of a vault before it is unlocked.",
+    "placeholders": {
+      "location": {
+        "type": "String",
+        "description": "For example vaultLocationFolder."
+      }
+    }
+  },
+  "vaultOpenedYesterday": "{location}, last opened yesterday",
+  "@vaultOpenedYesterday": {
+    "description": "Above the name of a vault before it is unlocked.",
+    "placeholders": {
+      "location": {
+        "type": "String",
+        "description": "For example vaultLocationFolder."
+      }
+    }
+  },
+  "vaultOpenedOn": "{location}, last opened {date}",
+  "@vaultOpenedOn": {
+    "description": "Above the name of a vault before it is unlocked.",
+    "placeholders": {
+      "location": {
+        "type": "String",
+        "description": "For example vaultLocationFolder."
+      },
+      "date": {
+        "type": "String",
+        "description": "For example Dec 25, 2026."
+      }
+    }
+  },
+  "createVaultName": "Name",
+  "@createVaultName": {
+    "description": "Label of the field for the name of a new vault."
+  },
+  "createVaultRepeat": "Repeat the password",
+  "@createVaultRepeat": {
+    "description": "Label of the second password field when creating a vault."
+  },
+  "createVaultMismatch": "The two passwords are not the same.",
+  "@createVaultMismatch": {
+    "description": "Below createVaultRepeat."
+  },
+  "createVaultWarning": "Nobody can reset this password, not even us. Write it down and keep it somewhere safe.",
+  "@createVaultWarning": {
+    "description": "Shown when choosing a master password."
+  },
+  "createVaultAction": "Create vault",
+  "@createVaultAction": {
+    "description": "Button which creates the vault."
+  },
+  "masterPasswordLabel": "Master password",
+  "@masterPasswordLabel": {
+    "description": "Label of the field for the password which opens a vault."
+  },
+  "passwordStrengthHint": "At least 12 characters",
+  "@passwordStrengthHint": {
+    "description": "Next to the strength bars while the password field is empty. A recommendation."
+  },
+  "passwordStrengthWeak": "Weak",
+  "@passwordStrengthWeak": {
+    "description": "Strength of a password, lowest of four."
+  },
+  "passwordStrengthFair": "Fair",
+  "@passwordStrengthFair": {
+    "description": "Strength of a password, second of four."
+  },
+  "passwordStrengthGood": "Good",
+  "@passwordStrengthGood": {
+    "description": "Strength of a password, third of four."
+  },
+  "passwordStrengthStrong": "Strong",
+  "@passwordStrengthStrong": {
+    "description": "Strength of a password, highest of four."
+  },
+  "weakPasswordTitle": "Use a weak password?",
+  "@weakPasswordTitle": {
+    "description": "Title of a question before creating a vault with a weak master password."
+  },
+  "weakPasswordBody": "Somebody who gets hold of your vault could guess it. Several random words are stronger, and easy to remember.",
+  "@weakPasswordBody": {
+    "description": "Text of the question with the title weakPasswordTitle."
+  },
+  "weakPasswordChange": "Choose another",
+  "@weakPasswordChange": {
+    "description": "Answer to weakPasswordTitle: goes back to the password field."
+  },
+  "weakPasswordUse": "Use it anyway",
+  "@weakPasswordUse": {
+    "description": "Answer to weakPasswordTitle: creates the vault with the weak password."
+  },
+  "unlockVaultAction": "Unlock",
+  "@unlockVaultAction": {
+    "description": "Button which opens a vault with the password, or unlocks the app."
+  },
+  "unlockWrongPassword": "That is not the right password. Nothing was cleared, check it and try again.",
+  "@unlockWrongPassword": {
+    "description": "Below the password field after a wrong master password."
+  },
+  "unlockWrongPasswordOrKeyFile": "The password or the key file is not right. Nothing was cleared, check both and try again.",
+  "@unlockWrongPasswordOrKeyFile": {
+    "description": "Like unlockWrongPassword, if a key file was chosen too."
+  },
+  "unlockOtherVault": "Choose another vault",
+  "@unlockOtherVault": {
+    "description": "Tooltip of the vault's name on the unlock screen. Leads back to the list of vaults."
+  },
+  "keyFileLabel": "Key file",
+  "@keyFileLabel": {
+    "description": "Label on the unlock screen. A key file is an optional second secret next to the master password."
+  },
+  "keyFileNone": "None, tap to add",
+  "@keyFileNone": {
+    "description": "Below keyFileLabel if no key file was chosen."
+  },
+  "keyFileRemove": "Remove the key file",
+  "@keyFileRemove": {
+    "description": "Tooltip of a button next to the chosen key file. Does not delete the file."
+  },
+  "quickUnlockTitle": "Type it less often",
+  "@quickUnlockTitle": {
+    "description": "Title of the screen after creating a vault. \"It\" is the master password."
+  },
+  "quickUnlockBiometric": "Unlock with fingerprint or face",
+  "@quickUnlockBiometric": {
+    "description": "Switch on the unlock screen, and button after creating a vault. On phones and tablets."
+  },
+  "quickUnlockTouchId": "Unlock with Touch ID",
+  "@quickUnlockTouchId": {
+    "description": "Like quickUnlockBiometric, on a Mac."
+  },
+  "quickUnlockComputer": "Unlock without the master password",
+  "@quickUnlockComputer": {
+    "description": "Like quickUnlockBiometric, on Linux and Windows."
+  },
+  "quickUnlockHint": "Your master password still works.",
+  "@quickUnlockHint": {
+    "description": "Below quickUnlockBiometric."
+  },
+  "quickUnlockComputerHint": "This computer keeps it safe. Your master password still works.",
+  "@quickUnlockComputerHint": {
+    "description": "Below quickUnlockComputer."
+  },
+  "quickUnlockNotNow": "Not now",
+  "@quickUnlockNotNow": {
+    "description": "Button after creating a vault: keeps asking for the master password."
+  },
+  "lockedTitle": "AuthPass is locked",
+  "@lockedTitle": {
+    "description": "Title of the screen which is shown while the app is locked."
   }
 }

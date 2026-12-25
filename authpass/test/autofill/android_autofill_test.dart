@@ -51,7 +51,10 @@ class _PromptSource extends Fake implements FileSource {
   String get displayName => 'Second vault';
 
   @override
-  String get displayPath => 'second.kdbx';
+  String get uuid => 'second';
+
+  @override
+  String location(AppLocalizations loc) => 'This device';
 
   @override
   String? saveNotice(AppLocalizations loc) => null;
@@ -380,11 +383,13 @@ void main() {
       );
       final fields = find.byType(EditableText);
       final name = tester.widget<EditableText>(fields.first).controller.text;
+      final password = fields.at(1);
       final strength = find.byType(PasswordStrengthDisplay);
+      await tester.enterText(password, 'synthetic');
       await tester.enterText(fields.last, 'synthetic');
       await tester.tap(find.byTooltip(AppLocalizationsEn().passwordPlainText));
       await tester.pumpAndSettle();
-      expect(tester.widget<EditableText>(fields.last).obscureText, isFalse);
+      expect(tester.widget<EditableText>(password).obscureText, isFalse);
       expect(
         tester.widget<PasswordStrengthDisplay>(strength).strength,
         isNotNull,
@@ -393,8 +398,9 @@ void main() {
       await tester.pumpAndSettle();
       await locked;
       expect(tester.widget<EditableText>(fields.first).controller.text, name);
+      expect(tester.widget<EditableText>(password).controller.text, isEmpty);
+      expect(tester.widget<EditableText>(password).obscureText, isTrue);
       expect(tester.widget<EditableText>(fields.last).controller.text, isEmpty);
-      expect(tester.widget<EditableText>(fields.last).obscureText, isTrue);
       expect(tester.widget<PasswordStrengthDisplay>(strength).strength, isNull);
     });
 
@@ -451,12 +457,12 @@ void main() {
       });
       expect(find.text('Second vault'), findsNothing);
       await tester.enterText(field, 'wrong');
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(allowed, isNull);
       expect(find.text('Second vault'), findsNothing);
       await tester.enterText(field, 'synthetic');
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       await selection;
       expect(allowed, isTrue);
@@ -498,7 +504,7 @@ void main() {
       await tester.pumpAndSettle();
       await locked;
       await tester.enterText(find.byType(TextFormField), 'synthetic');
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(find.text('Editor'), findsOneWidget);
       expect(handlesBack, isTrue);
@@ -518,7 +524,7 @@ void main() {
       await locked;
       expect(find.text('Editor'), findsNothing);
       await tester.enterText(find.byType(TextFormField), 'synthetic');
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(find.text('Editor'), findsOneWidget);
       final dialog = showDialog<void>(

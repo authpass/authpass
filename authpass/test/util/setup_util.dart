@@ -1,0 +1,165 @@
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
+import 'package:authpass/env/_base.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+
+import 'kdbx3_fixture.dart';
+import 'kdbx4_upgrade_util.dart';
+import 'test_util.dart';
+
+class _Events extends Fake implements AnalyticsEvents {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Analytics extends Fake implements Analytics {
+  @override
+  final AnalyticsEvents events = _Events();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Cloud extends Fake implements CloudStorageBloc {}
+
+class FakeCloudStorage extends Fake implements CloudStorageBloc {
+  FakeCloudStorage(this.availableCloudStorage);
+
+  @override
+  final Set<CloudStorageProvider> availableCloudStorage;
+}
+
+class FakeCloud extends Fake implements CloudStorageProvider {
+  FakeCloud(this.displayName, [this.displayIcon = FileSourceIcon.dropbox]);
+
+  @override
+  final String displayName;
+
+  @override
+  final FileSourceIcon displayIcon;
+
+  @override
+  String get id => displayName;
+}
+
+class FakeWebDav extends FakeCloud implements WebDavProvider {
+  FakeWebDav() : super('WebDAV', FileSourceIcon.webDav);
+}
+
+class FakeAuthPassCloud extends FakeCloud implements AuthPassCloudProvider {
+  FakeAuthPassCloud() : super('AuthPass Cloud', FileSourceIcon.authPass);
+}
+
+class RecordingQuickUnlock extends Fake implements QuickUnlockStorage {
+  bool supported = true;
+  bool fails = false;
+  Map<FileSource, Credentials>? stored;
+
+  @override
+  Future<bool> supportsBiometricKeyStore() async => supported;
+
+  @override
+  Future<Map<FileSource, Credentials>> loadQuickUnlockFile(
+    AppDataBloc appDataBloc,
+  ) async => {};
+
+  @override
+  Future<void> updateQuickUnlockFile(
+    Map<FileSource, Credentials> fileCredentials,
+  ) async {
+    if (fails) {
+      throw PlatformException(code: 'synthetic');
+    }
+    stored = fileCredentials;
+  }
+}
+
+/// Creates no real files, and only accepts [password] with [keyFile].
+class SetupBloc extends KdbxBloc {
+  SetupBloc._(Env env, this.quickUnlock, FakeAppDataBloc appDataBloc)
+    : super(
+        env: env,
+        appDataBloc: appDataBloc,
+        analytics: _Analytics(),
+        cloudStorageBloc: _Cloud(),
+        kdbxFormat: KdbxFormat(),
+        quickUnlockStorage: quickUnlock,
+        autofillMirror: RecordingMirror(),
+      );
+
+  static Future<SetupBloc> create() async {
+    final bloc = SetupBloc._(
+      await TestUtil.createEnv(),
+      RecordingQuickUnlock(),
+      FakeAppDataBloc(),
+    );
+    final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
+    bloc.source = UpgradeFileSource(await file.save());
+    return bloc;
+  }
+
+  final RecordingQuickUnlock quickUnlock;
+  late final UpgradeFileSource source;
+
+  final created = <(String name, String password)>[];
+  final attempts = <(String password, String? keyFile)>[];
+
+  Future<void> openVault() => openFile(source, kdbx3FixtureCredentials()).last;
+
+  /// The vault has to be open already.
+  @override
+  Future<FileSource> createFile({
+    required String password,
+    required String databaseName,
+    bool openAfterCreate = false,
+    CloudStorageSaveTarget? target,
+  }) async {
+    created.add((databaseName, password));
+    return source;
+  }
+
+  @override
+  Stream<OpenFileResult> openFileWithPassword(
+    FileSource file, {
+    required String password,
+    Uint8List? keyFile,
+    bool addToQuickUnlock = false,
+  }) {
+    attempts.add((
+      password,
+      keyFile == null ? null : String.fromCharCodes(keyFile),
+    ));
+    return Stream.error(KdbxInvalidKeyException());
+  }
+}
+
+/// A vault which was opened before.
+OpenedFile recentVault(
+  String name,
+  String sourcePath, {
+  DateTime? lastOpenedAt,
+  int? colorCode,
+}) => OpenedFile(
+  (b) => b
+    ..uuid = name
+    ..name = name
+    ..sourceType = OpenedFilesSourceType.Local
+    ..sourcePath = sourcePath
+    ..lastOpenedAt = lastOpenedAt?.toUtc()
+    ..colorCode = colorCode,
+);
+
+AppData recentVaults(Iterable<OpenedFile> files) => AppData(
+  (b) => b
+    ..fetchWebsiteIcons = false
+    // The last one is the first to be shown.
+    ..previousFiles.addAll(files.toList().reversed),
+);

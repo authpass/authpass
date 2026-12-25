@@ -57,6 +57,32 @@ class FileSourceCloudStorage extends FileSource {
   @override
   String storageName(AppLocalizations loc) => provider.displayName;
 
+  @NonNls
+  @override
+  String location(AppLocalizations loc) {
+    final names = displayPath
+        .split('/')
+        .where((name) => name.isNotEmpty)
+        .toList();
+    var folder = names.length < 2 ? null : names[names.length - 2];
+    // OneDrive has `/drive/root:/My%20Folder/vault.kdbx`.
+    final root = names.indexWhere((name) => name.endsWith('root:'));
+    if (folder != null && root >= 0) {
+      folder = root >= names.length - 2 ? null : _decoded(folder);
+    }
+    return FileSource.locationInFolder(loc, storageName(loc), folder);
+  }
+
+  static String _decoded(String name) {
+    try {
+      return Uri.decodeComponent(name);
+    } on ArgumentError {
+      return name;
+    } on FormatException {
+      return name;
+    }
+  }
+
   @override
   Future<String?> loadStorageAccount() async {
     try {

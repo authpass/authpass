@@ -28,6 +28,16 @@ const fileSystem = LocalFileSystem();
 
 const _androidProviderPrefix = 'com.android.'; // NON-NLS
 
+/// Apps which offer their files in the file picker of Android.
+const _androidStorageApps = {
+  'com.google.android.apps.docs': 'Google Drive', // NON-NLS
+  'com.microsoft.skydrive': 'OneDrive', // NON-NLS
+  'com.dropbox': 'Dropbox', // NON-NLS
+  'org.nextcloud': 'Nextcloud', // NON-NLS
+};
+
+const _iCloudDrive = 'iCloud Drive'; // NON-NLS
+
 class FileSourceLocal extends FileSource {
   FileSourceLocal(
     this.file, {
@@ -213,6 +223,100 @@ class FileSourceLocal extends FileSource {
       return loc.databaseStorageDevice;
     }
     return null;
+  }
+
+  @override
+  String location(AppLocalizations loc) {
+    if (filePickerIdentifier == null) {
+      if (AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS) {
+        // Everything else is chosen with the file picker.
+        return loc.vaultLocationApp;
+      }
+      return folderLocation(loc, file.absolute.path);
+    }
+    try {
+      return pickedLocation(
+        loc,
+        Uri.parse(filePickerInfo?.uri ?? filePickerIdentifier!),
+      );
+    } on FormatException {
+      return loc.vaultLocationOther;
+    }
+  }
+
+  /// The location of a file on a computer.
+  @visibleForTesting
+  @NonNls
+  static String folderLocation(
+    AppLocalizations loc,
+    String filePath, {
+    path.Context? context,
+  }) {
+    final paths = context ?? path.context;
+    final folders = paths.split(paths.dirname(filePath)).skip(1).toList();
+    if (_iCloudLocation(loc, folders) case final location?) {
+      return location;
+    }
+    // The sandbox of the Mac app, which nobody finds under this name.
+    if (folders.contains('Containers') && folders.contains('Library')) {
+      return loc.vaultLocationApp;
+    }
+    return FileSource.locationInFolder(
+      loc,
+      loc.databaseStorageDevice,
+      // Flatpak only shows its own link to the file, in `/run/user/1000/doc`.
+      folders.firstOrNull == 'run' ? null : folders.lastOrNull,
+    );
+  }
+
+  /// The location of a file which was chosen in the file picker of a phone.
+  @visibleForTesting
+  @NonNls
+  static String pickedLocation(AppLocalizations loc, Uri uri) {
+    if (uri.isScheme('file')) {
+      final segments = uri.pathSegments;
+      return _iCloudLocation(
+            loc,
+            segments.take(segments.length - 1).toList(),
+          ) ??
+          loc.vaultLocationFilesApp;
+    }
+    if (!uri.isScheme('content')) {
+      return loc.vaultLocationOther;
+    }
+    if (uri.host.startsWith(_androidProviderPrefix)) {
+      if (uri.host == 'com.android.providers.downloads.documents') {
+        return loc.vaultLocationDownloads;
+      }
+      // Such as `primary:Documents/Private/vault.kdbx`. Others only have a
+      // number.
+      final folders = uri.host == 'com.android.externalstorage.documents'
+          ? (uri.pathSegments.lastOrNull ?? '').split(':').last.split('/')
+          : const <String>[];
+      return FileSource.locationInFolder(
+        loc,
+        loc.databaseStorageDevice,
+        folders.length < 2 ? null : folders[folders.length - 2],
+      );
+    }
+    for (final MapEntry(:key, :value) in _androidStorageApps.entries) {
+      if (uri.host == key || uri.host.startsWith('$key.')) {
+        return value;
+      }
+    }
+    return loc.vaultLocationOther;
+  }
+
+  @NonNls
+  static String? _iCloudLocation(AppLocalizations loc, List<String> folders) {
+    final root = folders.indexOf('com~apple~CloudDocs');
+    return root < 0
+        ? null
+        : FileSource.locationInFolder(
+            loc,
+            _iCloudDrive,
+            folders.skip(root + 1).lastOrNull,
+          );
   }
 
   @override
