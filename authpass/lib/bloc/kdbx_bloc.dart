@@ -1527,6 +1527,11 @@ class KdbxBloc {
   /// A save must not remove one the user was never asked about.
   final _declinedSaves = <FileSource, RecoveryCopy>{};
 
+  /// Copies whose changes were merged into the open file, which the next save
+  /// of it removes. For this instance only: a file which is opened again does
+  /// not have the changes if they were not saved.
+  final _mergedSaves = Expando<RecoveryCopy>();
+
   final _unfinishedSavesChanged = StreamController<void>.broadcast();
 
   Stream<void> get unfinishedSavesChanged => _unfinishedSavesChanged.stream;
@@ -1664,7 +1669,6 @@ class KdbxBloc {
       rethrow;
     }
     await saveFile(file);
-    await source.forgetRecoveryCopy(save.copy);
   }
 
   Future<void> _mergeUnfinishedSave(KdbxFile file, RecoveryCopy copy) async {
@@ -1676,6 +1680,7 @@ class KdbxBloc {
         fileForKdbxFile(file);
         _checkPendingForms(file);
         mergeStoredFile(file, unfinished);
+        _mergedSaves[file] = copy;
         _invalidateEditors(file);
       });
     } finally {
@@ -3263,6 +3268,10 @@ class KdbxBloc {
         // Keep this inside saveTo's lock so the next save uses this revision.
         _recordAcceptedContent(current, saved);
         _possibleCredentials[file] = null;
+        if (_mergedSaves[file] case final copy?) {
+          _mergedSaves[file] = null;
+          await fileSource.forgetRecoveryCopy(copy);
+        }
       }
       if (_declinedSaves.remove(fileSource) case final copy?) {
         await fileSource.forgetRecoveryCopy(copy);

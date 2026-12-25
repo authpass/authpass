@@ -512,6 +512,50 @@ void main() {
         expect(urlIn(await open(await start(), picked())), 'edited');
       });
 
+      test('is removed once its changes are saved later', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        final (_, save) = bloc.takeUnfinishedSave()!;
+        damage = (old, _) => old;
+        await expectLater(
+          bloc.restoreUnfinishedSave(source, save),
+          throwsA(isA<PlatformException>()),
+        );
+        damage = null;
+        expect(kept(), isNotEmpty);
+
+        // Afterwards, nothing could read the copy any more.
+        final changed = Credentials(ProtectedValue.fromString('changed'));
+        await bloc.saveFile(file, updateCredentials: changed);
+        expect(kept(), isEmpty);
+        final next = await start();
+        final stored = await open(next, picked(), credentials: changed);
+        expect(urlIn(stored), 'edited');
+        expect(next.takeUnfinishedSave(), isNull);
+      });
+
+      test('stays if its changes were merged, but never saved', () async {
+        final bloc = await start();
+        final source = picked();
+        final file = await open(bloc, source);
+        final (_, save) = bloc.takeUnfinishedSave()!;
+        damage = (old, _) => old;
+        await expectLater(
+          bloc.restoreUnfinishedSave(source, save),
+          throwsA(isA<PlatformException>()),
+        );
+        damage = null;
+        await bloc.close(file);
+
+        // The same app opens the file again, and saves it.
+        final again = await open(bloc, source);
+        expect(urlIn(again), isNot('edited'));
+        await bloc.saveFile(again);
+        expect(kept(), isNotEmpty);
+        expect(bloc.takeUnfinishedSave(), isNotNull);
+      });
+
       test('is asked about again if its changes cannot be added', () async {
         final bloc = await start();
         final source = picked();

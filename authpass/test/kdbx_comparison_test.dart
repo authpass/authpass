@@ -206,6 +206,22 @@ void main() {
       expect(compare().isEmpty, isTrue);
     });
 
+    test('of a group can have another order', () {
+      for (final (file, first, second) in [
+        (before, 'a', 'b'),
+        (after, 'b', 'a'),
+      ]) {
+        groupIn(file, 'Group').node.children.add(
+          XmlDocument.parse(
+            '<CustomData><Item><Key>$first</Key><Value>$first</Value></Item>'
+            '<Item><Key>$second</Key><Value>$second</Value></Item>'
+            '</CustomData>',
+          ).rootElement.copy(),
+        );
+      }
+      expect(compare().isEmpty, isTrue);
+    });
+
     test('are compared with all of their content', () {
       autoType(
         before,

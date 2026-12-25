@@ -472,12 +472,17 @@ class _Comparer {
         ?_describe(child),
       ],
     ];
+    if (name == 'CustomData') {
+      // Its items have the same name, but are a map.
+      children.sort();
+    }
     final text = elements.isEmpty ? element.innerText : CharConstants.empty;
     final lowerCase = text.trim().toLowerCase();
     if (children.isEmpty &&
         (lowerCase.isEmpty ||
             lowerCase == 'null' ||
-            (name == 'QualityCheck' && lowerCase == 'true'))) {
+            (name == 'QualityCheck' && lowerCase == 'true') ||
+            (name == 'DataTransferObfuscation' && lowerCase == '0'))) {
       return null;
     }
     return json.encode([
