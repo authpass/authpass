@@ -2330,6 +2330,13 @@ class AppLocalizationsUk extends AppLocalizations {
       'Введене значення не є коректним base32 TOTP кодом. Будь ласка, перевірте введені дані.';
 
   @override
+  String get otpUnsupportedTokenTitle => 'Token not supported';
+
+  @override
+  String get otpUnsupportedTokenBody =>
+      'AuthPass can\'t create codes for this token. It supports time-based codes with SHA1, SHA256 or SHA512, but not counter-based (HOTP) or Steam codes.';
+
+  @override
   String get otpUnsupportedMigrationTitle => 'Непідтримувана міграція ОТР';
 
   @override

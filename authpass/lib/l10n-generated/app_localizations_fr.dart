@@ -2344,6 +2344,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'L\'entrée donnée n\'est pas un code TOTP valide en base32. Veuillez vérifier votre entrée.';
 
   @override
+  String get otpUnsupportedTokenTitle => 'Token not supported';
+
+  @override
+  String get otpUnsupportedTokenBody =>
+      'AuthPass can\'t create codes for this token. It supports time-based codes with SHA1, SHA256 or SHA512, but not counter-based (HOTP) or Steam codes.';
+
+  @override
   String get otpUnsupportedMigrationTitle => 'Unsupported OTP Migration';
 
   @override

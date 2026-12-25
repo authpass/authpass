@@ -26,9 +26,91 @@ void main() {
     expect(auth.toString(), isNot(contains('MZXW6')));
   });
 
-  test('URI defaults, including unknown algorithm, ignore Tray settings', () {
+  test('names are read in any case, and algorithms in any usual form', () {
+    for (final MapEntry(key: name, value: algorithm) in {
+      '': Algorithm.SHA1,
+      'sha1': Algorithm.SHA1,
+      'HmacSHA1': Algorithm.SHA1,
+      'sha256': Algorithm.SHA256,
+      'Sha256': Algorithm.SHA256,
+      'HMAC-SHA-256': Algorithm.SHA256,
+      'sha-512': Algorithm.SHA512,
+    }.entries) {
+      for (final token in [
+        'otpauth://totp/a?secret=MZXW6&algorithm=$name',
+        'otpauth://totp/a?Secret=MZXW6&Algorithm=$name',
+        'key=MZXW6&otpHashMode=$name',
+        // Naming it twice changes nothing.
+        'otpauth://totp/a?secret=MZXW6&algorithm=$name&Algorithm=$name',
+        'key=MZXW6&otpHashMode=$name&otpHashMode=${algorithm.name}',
+      ]) {
+        expect(OtpAuth.parse(token).algorithm, algorithm, reason: token);
+      }
+    }
     final auth = OtpAuth.parse(
-      'otpauth://totp?secret=MZXW6&algorithm=unknown',
+      'otpauth://TOTP/a?SECRET=MZXW6&Digits=8&Period=60',
+    );
+    expect(auth.digits, 8);
+    expect(auth.period, 60);
+  });
+
+  test('a token that needs other codes is unsupported, not invalid', () {
+    for (final token in [
+      'otpauth://hotp/PRIVATE?secret=MZXW6&counter=1',
+      'otpauth://HOTP/PRIVATE?secret=MZXW6',
+      'otpauth:hotp/PRIVATE?secret=MZXW6',
+      'otpauth:///hotp/PRIVATE?secret=MZXW6',
+      'otpauth://steam/PRIVATE?secret=MZXW6',
+      'otpauth://totp/PRIVATE?secret=MZXW6&encoder=steam',
+      'otpauth://totp/PRIVATE?secret=MZXW6&Encoder=Steam&encoder=',
+      'otpauth://totp/PRIVATE?secret=MZXW6&algorithm=MD5',
+      'otpauth://totp/PRIVATE?secret=MZXW6&algorithm=PRIVATE',
+      'otpauth://totp/PRIVATE?secret=MZXW6&algorithm=SHA1&algorithm=SHA256',
+      'otpauth://totp/PRIVATE?secret=MZXW6&algorithm=SHA1&Algorithm=sha512',
+      'key=MZXW6&otpHashMode=Sha1&otpHashMode=Sha256',
+      'key=MZXW6&type=Hotp&counter=1',
+      'type=hotp&key=MZXW6',
+      'key=MZXW6&type=hotp&type=totp',
+      'key=MZXW6&type=Steam',
+      'key=MZXW6&encoder=Steam',
+      'key=MZXW6&encoding=Hex',
+      'key=MZXW6&otpHashMode=PRIVATE',
+    ]) {
+      final unsupported = throwsA(
+        isA<UnsupportedTokenException>()
+            .having((e) => e.source, 'source', isNull)
+            .having((e) => e.toString(), 'message', isNot(contains('PRIVATE'))),
+      );
+      expect(() => OtpAuth.parse(token), unsupported, reason: token);
+    }
+    expect(
+      () => OtpAuth.fromInput('otpauth://hotp/a?secret=MZXW6'),
+      throwsA(isA<UnsupportedTokenException>()),
+    );
+    expect(
+      () => OtpAuth.parse('MZXW6', readSettings: () => '30;S'),
+      throwsA(isA<UnsupportedTokenException>()),
+    );
+  });
+
+  test('odd tokens whose codes were right keep working', () {
+    for (final token in [
+      'otpauth:totp/a?secret=MZXW6',
+      'otpauth:///a?secret=MZXW6',
+      'otpauth://example/a?secret=MZXW6',
+      'otpauth://totp/hotp?secret=MZXW6',
+      'otpauth://totp/a?secret=MZXW6&encoder=&counter=1&issuer=Steam',
+      'key=MZXW6&type=&encoding=Base32&encoder=Totp',
+      'otpauth://totp/a?secret=MZXW6&Secret=&digits=6&Digits=&period=',
+      'key=MZXW6&KEY=&size=6&Size=&step=',
+    ]) {
+      expect(OtpAuth.parse(token).secret, ascii.encode('foo'), reason: token);
+    }
+  });
+
+  test('URI defaults ignore Tray settings', () {
+    final auth = OtpAuth.parse(
+      'otpauth://totp?secret=MZXW6',
       readSettings: () => fail('Unexpected settings read'),
     );
     expect(auth.label, isEmpty);

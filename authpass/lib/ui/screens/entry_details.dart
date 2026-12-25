@@ -37,6 +37,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass/utils/otp_migration.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
@@ -1105,8 +1106,7 @@ class _EntryDetailsState extends State<EntryDetails> {
       try {
         const migrationPrefix = '${OtpAuthMigration.uriScheme}:'; // NON-NLS
         if (totpCode.startsWith(migrationPrefix)) {
-          final migration = OtpAuthMigration();
-          final uris = migration.decode(totpCode);
+          final uris = decodeOtpMigration(totpCode);
           if (uris.length != 1) {
             final loc = AppLocalizations.of(context);
             await DialogUtils.showErrorDialog(
@@ -1120,6 +1120,16 @@ class _EntryDetailsState extends State<EntryDetails> {
           return OtpAuth.parse(uris.first);
         }
         return OtpAuth.fromInput(totpCode);
+      } on UnsupportedTokenException {
+        // Entering it again would not help.
+        final loc = AppLocalizations.of(context);
+        await DialogUtils.showSimpleAlertDialog(
+          context,
+          loc.otpUnsupportedTokenTitle,
+          loc.otpUnsupportedTokenBody,
+          routeAppend: 'totpUnsupportedToken',
+        );
+        return null;
       } catch (_) {
         final loc = AppLocalizations.of(context);
         await DialogUtils.showSimpleAlertDialog(
@@ -2138,6 +2148,9 @@ class _OtpEntryFieldState extends _EntryFieldState {
 
   Totp? _currentOtp;
 
+  /// Without a code: whether the token is fine, but of an unsupported kind.
+  bool _unsupported = false;
+
   // Token changes are staged on the draft. There is no text editor.
   @override
   String? get _unsavedEdit => null;
@@ -2148,14 +2161,19 @@ class _OtpEntryFieldState extends _EntryFieldState {
 
   Totp? _updateOtp() {
     Totp? otp;
+    var unsupported = false;
     try {
       final auth = KdbxTotp.readField(widget.entry.getString, widget.fieldKey);
       otp = Totp.at(auth, clock.now());
-    } on FormatException {
+    } on FormatException catch (e) {
       // Clear any previously displayed code and show the localized error.
       otp = null;
+      unsupported = e is UnsupportedTokenException;
     }
-    setState(() => _currentOtp = otp);
+    setState(() {
+      _currentOtp = otp;
+      _unsupported = unsupported;
+    });
     return otp;
   }
 
@@ -2194,7 +2212,11 @@ class _OtpEntryFieldState extends _EntryFieldState {
     final otp = _currentOtp;
     if (otp == null) {
       final loc = AppLocalizations.of(context);
-      return Text(loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody));
+      return Text(
+        _unsupported
+            ? loc.otpUnsupportedTokenBody
+            : loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody),
+      );
     }
     return OtpFieldEntryEditor(
       period: otp.period,
