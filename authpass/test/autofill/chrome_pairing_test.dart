@@ -719,6 +719,8 @@ void main() {
         expect(await authorize(invalid), isNull, reason: invalid);
       }
       expect(await authorize(site), 'both');
+      expect(await authorize(site, step: 'code'), 'code');
+      expect(await authorize(site, step: 'seed'), isNull);
       final entries = profile.candidates(demo.databases);
       final entry = entries.singleWhere(
         (e) =>

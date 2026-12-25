@@ -7,6 +7,7 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
+import 'codes.dart';
 import 'frame.dart';
 import 'group.dart';
 import 'look.dart';
@@ -285,7 +287,9 @@ Future<void> handle(
       paired = true;
       reply = {'paired': true};
     } else if (step == 'status') {
-      reply = {'paired': true, 'locked': demo.locked};
+      // AuthPass 1.10.0 can't fill codes. The extension asks to update it if
+      // this is missing.
+      reply = {'paired': true, 'locked': demo.locked, 'codes': true};
     } else {
       final site =
           (jsonDecode(body) as Map<String, dynamic>)['origin'] as String;
@@ -311,7 +315,7 @@ Future<void> handle(
       final request = Request(
         site,
         step,
-        profile.candidates(demo.databases),
+        profile.candidates(demo.databases, code: step == 'code'),
       );
       active = request;
       asked = true;
@@ -333,7 +337,7 @@ Future<void> handle(
       if (entry != null) {
         if (request.cancelled ||
             !demo.allows(profile, entry) ||
-            !await profile.presence.fill(request.origin) ||
+            !await profile.presence.fill(request.origin, code: request.code) ||
             closed ||
             request.cancelled ||
             demo.pending != request ||
@@ -341,20 +345,36 @@ Future<void> handle(
           return;
         }
       }
-      final password = entry != null && step != 'username'
-          ? samplePasswordForFill(entry)
-          : null;
-      if (entry != null && step != 'username' && password == null) {
-        return;
+      if (entry != null && request.code) {
+        // Only after the approval, which can take longer than a code lasts.
+        await demo.waitForCode(request, entry);
+        if (closed ||
+            request.cancelled ||
+            demo.pending != request ||
+            !demo.allows(profile, entry)) {
+          return;
+        }
+        final code = codeForFill(entry, clock.now());
+        if (code == null) {
+          return;
+        }
+        reply = {'code': code};
+      } else {
+        final password = entry != null && step != 'username'
+            ? samplePasswordForFill(entry)
+            : null;
+        if (entry != null && step != 'username' && password == null) {
+          return;
+        }
+        reply = {
+          if (entry != null && step != 'password') ...{
+            'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
+          },
+          if (password != null) ...{
+            'password': password,
+          },
+        };
       }
-      reply = {
-        if (entry != null && step != 'password') ...{
-          'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
-        },
-        if (password != null) ...{
-          'password': password,
-        },
-      };
     }
     // A cancellation before selection still sends the bound empty reply.
     final sealed = await profile.seal(body, reply);

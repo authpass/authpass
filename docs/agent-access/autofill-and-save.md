@@ -186,8 +186,26 @@ Each account row has:
   time, and marking it as sensitive so clipboard history and Universal
   Clipboard skip it, is part of phase 1, shared with the app's own copy
   buttons (PR #483 adds `clipboard_utils.dart` for Android);
-- **Fill code**, when the page has a one-time-code field and you filled this
-  entry in this tab, so a 2FA login does not mean switching to the app.
+- **Fill code**, when the page has a one-time-code field, so a 2FA login does
+  not mean copying the code from the app.
+
+**Filling codes is built** for extension 0.7.0 and the AuthPass release after
+1.10.0, in the app's chooser instead of a popup:
+
+- The person chooses among the entries with a usable code. The checks are the
+  ones for a password: the site, a confirmation of both addresses for an
+  entry saved elsewhere, and presence as often as the person chose.
+- This plan first offered a code only for an entry that was filled in the same
+  tab. That rule is dropped. People also type their password, let Chrome fill
+  it, or keep codes in a separate entry or database, and the rule would refuse
+  all of them. It would also make the extension remember logins per tab. It
+  added little, because the person picks the entry and AuthPass checks the
+  site for every code.
+- Only one field that the page itself marks as `one-time-code`, alone in its
+  form. Not yet: a box for each digit, fields without the marker and Steam
+  codes (issue #246).
+- The app creates the code after the approval. If fewer than five seconds are
+  left, it waits for the next one and says so.
 
 Every refusal is one plain sentence in the popup naming the reason ("This
 page is not https", "No login field found on this page"). The popup has a
