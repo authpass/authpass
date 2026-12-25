@@ -23,7 +23,11 @@ OtpAuth? fillableToken(KdbxEntry entry) {
     }
     final token = KdbxTotp.readField(entry.getString, key);
     final saved = entry.getString(key)?.getText() ?? CharConstants.empty;
-    return _usesTime(saved) && token.digits >= 6 && token.digits <= 10
+    // Nobody uses a period of more than a day. Times overflow with huge ones.
+    return _usesTime(saved) &&
+            token.digits >= 6 &&
+            token.digits <= 10 &&
+            token.period <= Duration.secondsPerDay
         ? token
         : null;
   } on FormatException {
@@ -33,17 +37,20 @@ OtpAuth? fillableToken(KdbxEntry entry) {
 
 /// Whether a readable token makes ordinary codes from the time. The parser
 /// ignores the type, and would read a counter or Steam token as such a one.
+/// Somebody can have typed the names in another case.
 @NonNls
 bool _usesTime(String saved) {
   if (saved.startsWith('otpauth:')) {
     final uri = Uri.parse(saved);
-    return uri.host == 'totp' && !uri.queryParameters.containsKey('encoder');
+    return uri.host == 'totp' &&
+        !uri.queryParameters.keys.any((it) => it.toLowerCase() == 'encoder');
   }
   // KeeOTP saves a query string, everything else is a bare seed.
-  final type = saved.contains('key=')
-      ? Uri.splitQueryString(saved)['type']
-      : null;
-  return type == null || type.toLowerCase() == 'totp';
+  return !saved.contains('key=') ||
+      Uri.splitQueryString(saved).entries.every(
+        (it) =>
+            it.key.toLowerCase() != 'type' || it.value.toLowerCase() == 'totp',
+      );
 }
 
 /// How long to wait before filling a code, so that it doesn't expire before

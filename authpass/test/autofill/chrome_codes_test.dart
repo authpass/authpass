@@ -70,8 +70,24 @@ void main() {
       {'otp': 'otpauth://hotp/sample?secret=$_secret&counter=1'},
       {'otp': 'otpauth:hotp/sample?secret=$_secret&counter=1'},
       {'otp': 'key=$_secret&type=Hotp&counter=1'},
+      {'otp': 'type=hotp&key=$_secret&counter=1'},
+      {'otp': 'key=$_secret&Type=Hotp&counter=1'},
+      {'otp': '$_uri&Encoder=steam'},
     ]) {
       expect(fillableToken(entry(fields)), isNull, reason: '${fields.keys}');
+    }
+  });
+
+  test('offers no token with a period that nobody uses', () {
+    expect(fillableToken(entry({'otp': '$_uri&period=86400'})), isNotNull);
+    for (final period in ['86401', '288230376151711744']) {
+      for (final fields in [
+        {'otp': '$_uri&period=$period'},
+        {'otp': 'key=$_secret&step=$period'},
+        {'TOTP Seed': _secret, 'TOTP Settings': '$period;6'},
+      ]) {
+        expect(fillableToken(entry(fields)), isNull, reason: period);
+      }
     }
   });
 
