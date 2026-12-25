@@ -71,13 +71,15 @@ void main() {
   /// Whether Flutter told Android that it wants the next Back.
   late bool handlesBack;
 
-  /// Shows the app on a phone, with a vault which has one entry.
-  Future<void> show(
-    WidgetTester tester, {
-    Size size = const Size(400, 900),
-  }) async {
+  /// A tablet shows the list and the entry side by side.
+  const phone = Size(400, 900);
+  const tablet = Size(1200, 900);
+  final layouts = ValueVariant({phone, tablet});
+
+  /// Shows the app with a vault which has one entry.
+  Future<void> show(WidgetTester tester, {Size? size}) async {
     await initializeDateFormatting('en');
-    tester.view.physicalSize = size;
+    tester.view.physicalSize = size ?? layouts.currentValue!;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -194,7 +196,7 @@ void main() {
 
     await back(tester);
     expect(closed, 1);
-  });
+  }, variant: layouts);
 
   testWidgets('Back asks before it discards an edit', (tester) async {
     await show(tester);
@@ -221,7 +223,7 @@ void main() {
     expect(details, findsNothing);
     expect(list, findsOneWidget);
     expect(closed, 0);
-  });
+  }, variant: layouts);
 
   testWidgets('Back closes the open drawer', (tester) async {
     await show(tester);
@@ -234,7 +236,7 @@ void main() {
 
     await back(tester);
     expect(closed, 1);
-  });
+  }, variant: layouts);
 
   testWidgets('Back closes the app after the drawer was dragged shut', (
     tester,
@@ -252,7 +254,7 @@ void main() {
 
     await back(tester);
     expect(closed, 1);
-  });
+  }, variant: layouts);
 
   testWidgets('a swipe leaves an entry', (tester) async {
     await show(tester);
@@ -264,7 +266,7 @@ void main() {
     expect(closed, 0);
     // Android can show the home screen behind the next swipe.
     expect(handlesBack, isFalse);
-  });
+  }, variant: layouts);
 
   testWidgets('a swipe asks before it discards an edit', (tester) async {
     await show(tester);
@@ -283,7 +285,7 @@ void main() {
     expect(unsavedChanges, findsNothing);
     expect(find.text('Edited'), findsOneWidget);
     expect(closed, 0);
-  });
+  }, variant: layouts);
 
   testWidgets('a swipe closes the open drawer', (tester) async {
     await show(tester);
@@ -293,29 +295,44 @@ void main() {
     expect(drawer, findsNothing);
     expect(closed, 0);
     expect(handlesBack, isFalse);
-  });
+  }, variant: layouts);
 
-  for (final (name, size) in [
-    ('phone', const Size(400, 900)),
-    ('tablet', const Size(1200, 900)),
-  ]) {
-    testWidgets('a swipe closes only the dialog over an entry on a $name', (
+  testWidgets('a swipe closes only the dialog over an entry', (tester) async {
+    await show(tester);
+    await openEntry(tester);
+    unawaited(
+      showDialog<void>(
+        context: tester.element(details),
+        builder: (_) => const AlertDialog(title: Text('Dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await swipeBack(tester);
+    expect(find.text('Dialog'), findsNothing);
+    expect(details, findsOneWidget);
+
+    await swipeBack(tester);
+    expect(details, findsNothing);
+    expect(closed, 0);
+  }, variant: layouts);
+
+  for (final (name, goBack) in [('Back', back), ('a swipe', swipeBack)]) {
+    testWidgets('$name closes the drawer before the entry beside it', (
       tester,
     ) async {
-      await show(tester, size: size);
+      await show(tester, size: tablet);
       await openEntry(tester);
-      unawaited(
-        showDialog<void>(
-          context: tester.element(details),
-          builder: (_) => const AlertDialog(title: Text('Dialog')),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openDrawer(tester);
 
-      await swipeBack(tester);
-      expect(find.text('Dialog'), findsNothing);
+      await goBack(tester);
+      expect(drawer, findsNothing);
       expect(details, findsOneWidget);
+
+      await goBack(tester);
+      expect(details, findsNothing);
       expect(closed, 0);
+      expect(handlesBack, isFalse);
     });
   }
 
@@ -336,7 +353,64 @@ void main() {
     await swipeBack(tester);
     expect(details, findsNothing);
     expect(closed, 0);
-  });
+  }, variant: layouts);
+
+  /// Turns the device, which switches between the layouts.
+  Future<void> turn(WidgetTester tester) async {
+    tester.view.physicalSize = tester.view.physicalSize == phone
+        ? tablet
+        : phone;
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('turning the device keeps an edit', (tester) async {
+    await show(tester);
+    await openEntry(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Login'),
+      'Edited',
+    );
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 2; i++) {
+      await turn(tester);
+      expect(details, findsOneWidget);
+      expect(find.text('Edited'), findsOneWidget);
+
+      await back(tester);
+      expect(unsavedChanges, findsOneWidget);
+      await back(tester);
+      expect(unsavedChanges, findsNothing);
+    }
+    expect(closed, 0);
+  }, variant: layouts);
+
+  testWidgets('an edit can be discarded after turning the device', (
+    tester,
+  ) async {
+    await show(tester);
+    await openEntry(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Login'),
+      'Edited',
+    );
+    await tester.pumpAndSettle();
+    await back(tester);
+    expect(unsavedChanges, findsOneWidget);
+
+    await turn(tester);
+    await tester.tap(find.text(loc.unsavedChangesDiscardActionLabel));
+    await tester.pumpAndSettle();
+    expect(details, findsNothing);
+    expect(list, findsOneWidget);
+
+    // It does not come back.
+    await turn(tester);
+    expect(details, findsNothing);
+    await openEntry(tester);
+    expect(find.text('Edited'), findsNothing);
+    expect(closed, 0);
+  }, variant: layouts);
 
   for (final (name, button) in [
     ('filter', find.byTooltip(loc.filterButtonLabel)),
@@ -353,6 +427,6 @@ void main() {
       expect(menu, findsNothing);
       expect(list, findsOneWidget);
       expect(closed, 0);
-    });
+    }, variant: layouts);
   }
 }

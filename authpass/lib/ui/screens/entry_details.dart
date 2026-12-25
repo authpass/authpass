@@ -67,9 +67,13 @@ final _logger = Logger('entry_details');
 class EntryDetailsScreen extends StatefulWidget {
   const EntryDetailsScreen({super.key, required this.entry});
 
-  static Route<void> route({required KdbxEntry entry}) => MaterialPageRoute(
+  static Route<void> route({
+    required KdbxEntry entry,
+    Key? key,
+  }) => MaterialPageRoute(
     settings: const RouteSettings(name: '/entry'),
     builder: (context) => EntryDetailsScreen(
+      key: key,
       entry: entry,
     ),
   );
@@ -351,9 +355,9 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
           if (didPop) {
             return;
           }
-          final navigator = Navigator.of(context);
           if (await EntryDetailsScreen.confirmDiscard(context) && mounted) {
-            navigator.pop();
+            // Turning the device can have moved this to another navigator.
+            Navigator.of(context).pop();
           }
         },
         child: Form(
