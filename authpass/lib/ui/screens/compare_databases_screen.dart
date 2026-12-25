@@ -17,13 +17,24 @@ import 'package:provider/provider.dart';
 /// when this closes. It also closes once an open database is closed or the app
 /// is locked.
 class CompareDatabasesScreen extends StatefulWidget {
-  const CompareDatabasesScreen({super.key, required this.comparison});
+  const CompareDatabasesScreen({
+    super.key,
+    required this.comparison,
+    required this.lockEpoch,
+  });
 
   final DatabaseComparison comparison;
 
-  static Route<void> route(DatabaseComparison comparison) => MaterialPageRoute(
+  /// The [KdbxBloc.lockEpoch] for which the databases may be shown.
+  final int lockEpoch;
+
+  static Route<void> route(
+    DatabaseComparison comparison, {
+    required int lockEpoch,
+  }) => MaterialPageRoute(
     settings: const RouteSettings(name: '/compareDatabases'),
-    builder: (context) => CompareDatabasesScreen(comparison: comparison),
+    builder: (context) =>
+        CompareDatabasesScreen(comparison: comparison, lockEpoch: lockEpoch),
   );
 
   @override
@@ -39,7 +50,8 @@ class _CompareDatabasesScreenState extends State<CompareDatabasesScreen> {
   @override
   void initState() {
     super.initState();
-    _openedFiles = context.read<KdbxBloc>().openedFilesChanged.listen((files) {
+    final kdbxBloc = context.read<KdbxBloc>();
+    _openedFiles = kdbxBloc.openedFilesChanged.listen((files) {
       final comparison = _comparison;
       if (comparison == null) {
         return;
@@ -57,6 +69,15 @@ class _CompareDatabasesScreenState extends State<CompareDatabasesScreen> {
     });
     // With unsaved changes, a lock keeps the files and only covers the screen.
     _lock = context.read<AndroidCredentialLock?>()?..addListener(_close);
+    if (kdbxBloc.lockEpoch != widget.lockEpoch) {
+      // Locked after the route was pushed, but before this could listen.
+      _dropContent();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _close();
+        }
+      });
+    }
   }
 
   @override

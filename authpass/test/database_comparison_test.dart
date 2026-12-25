@@ -3,20 +3,42 @@ import 'dart:typed_data';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/database_comparison.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 
 import 'util/kdbx3_fixture.dart';
 import 'util/test_util.dart';
 
-class _FakeAppDataBloc extends Fake implements AppDataBloc {}
+class _FakeAppDataBloc extends Fake implements AppDataBloc {
+  var data = AppData();
+
+  @override
+  Future<AppData> load() async => data;
+}
 
 class _FakeCloudStorageBloc extends Fake implements CloudStorageBloc {}
 
 class _FakeAnalytics extends Fake implements Analytics {}
+
+class _Bloc extends KdbxBloc {
+  _Bloc({
+    required super.env,
+    required super.appDataBloc,
+    required super.analytics,
+    required super.cloudStorageBloc,
+  });
+
+  var files = OpenedKdbxFiles({});
+
+  @override
+  OpenedKdbxFiles get openedFiles => files;
+}
 
 void main() {
   final format = KdbxFormat();
@@ -227,6 +249,87 @@ void main() {
       );
       bloc.cancelPendingUnlocks();
       expect(await wrong, isNull);
+    });
+  });
+
+  group('the permission of Android for a chosen file', () {
+    const channel = MethodChannel('design.codeux.file_picker_writable');
+    const chosen = 'content://synthetic/document/chosen';
+    final messenger =
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    late _FakeAppDataBloc appData;
+    late _Bloc bloc;
+    late List<Object?> released;
+
+    setUp(() async {
+      released = [];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'disposeIdentifier') {
+          released.add((call.arguments as Map)['identifier']);
+        }
+        return null;
+      });
+      appData = _FakeAppDataBloc();
+      bloc = _Bloc(
+        env: await TestUtil.createEnv(),
+        appDataBloc: appData,
+        analytics: _FakeAnalytics(),
+        cloudStorageBloc: _FakeCloudStorageBloc(),
+      );
+    });
+
+    tearDown(() {
+      bloc.dispose();
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    FileSourceLocal source(String uri) => FileSourceLocal(
+      FileSourceLocal.localFile('/data/synthetic.kdbx'),
+      uuid: 'synthetic',
+      filePickerIdentifier:
+          '{"identifier":"$uri","persistable":"true","uri":"$uri"}',
+    );
+
+    test('is given up, but not the one of another recent file', () async {
+      appData.data = AppData(
+        (b) => b.previousFiles.add(
+          OpenedFile.fromFileSource(source('$chosen-other'), 'Synthetic'),
+        ),
+      );
+      await bloc.forgetAndroidDocument(chosen);
+      expect(released, [chosen]);
+    });
+
+    test('is kept for a recent file', () async {
+      appData.data = AppData(
+        (b) => b.previousFiles.add(
+          OpenedFile.fromFileSource(source(chosen), 'Synthetic'),
+        ),
+      );
+      await bloc.forgetAndroidDocument(chosen);
+      expect(released, isEmpty);
+    });
+
+    test('is kept for an open file', () async {
+      final open = source(chosen);
+      bloc.files = OpenedKdbxFiles({
+        open: KdbxOpenedFile(
+          fileSource: open,
+          openedFile: OpenedFile.fromFileSource(open, 'Synthetic'),
+          kdbxFile: await format.read(stored, kdbx3FixtureCredentials()),
+          kdbxFileContent: FileContent(stored),
+        ),
+      });
+      await bloc.forgetAndroidDocument(chosen);
+      expect(released, isEmpty);
+    });
+
+    test('does not matter if Android refuses', () async {
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => throw PlatformException(code: 'SecurityException'),
+      );
+      await bloc.forgetAndroidDocument(chosen);
     });
   });
 }

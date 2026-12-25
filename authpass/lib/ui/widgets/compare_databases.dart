@@ -31,7 +31,15 @@ typedef PickFile = Future<PickedFile?> Function(BuildContext context);
 /// kept for it.
 Future<PickedFile?> _pickFile(BuildContext context) async {
   if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-    final picked = await MobileFilePicker(context).pick(context);
+    final kdbxBloc = context.read<KdbxBloc>();
+    final picked = await MobileFilePicker(context).pick(
+      context,
+      onDone: (info) async {
+        if (AuthPassPlatform.isAndroid && info.persistable) {
+          await kdbxBloc.forgetAndroidDocument(info.identifier);
+        }
+      },
+    );
     return picked == null
         ? null
         : (
@@ -71,13 +79,12 @@ Future<void> compareWithAnotherDatabase(
   if (choice == null || !context.mounted) {
     return;
   }
-  PickedFile? picked;
   ComparedDatabase? other;
   try {
     if (choice.opened case final opened?) {
       other = ComparedDatabase.open(opened);
     } else {
-      picked = await pickFile(context);
+      final picked = await pickFile(context);
       if (picked == null || !context.mounted) {
         return;
       }
@@ -103,25 +110,22 @@ Future<void> compareWithAnotherDatabase(
     );
     await Navigator.of(
       context,
-    ).push(CompareDatabasesScreen.route(comparison));
+    ).push(
+      CompareDatabasesScreen.route(comparison, lockEpoch: kdbxBloc.lockEpoch),
+    );
   } catch (e) {
     other?.dispose();
-    // The message can have content of the file.
+    // The message can have content of the file. The dialog has none of it
+    // either, because its text can be logged or sent as an error report.
     _logger.warning('Unable to compare the databases: ${e.runtimeType}');
     if (!context.mounted) {
       return;
     }
     final loc = AppLocalizations.of(context);
-    final isInvalid =
-        e is KdbxInvalidFileStructure || e is KdbxCorruptedFileException;
     await DialogUtils.showErrorDialog(
       context,
-      isInvalid
-          ? loc.errorOpenFileInvalidFileStructureTitle
-          : loc.errorUnlockFileTitle,
-      isInvalid
-          ? loc.errorOpenFileInvalidFileStructureBody(picked?.name ?? name)
-          : loc.errorUnlockFileBody(e),
+      loc.compareDatabasesErrorTitle,
+      loc.compareDatabasesErrorBody,
       routeAppend: 'compareDatabases',
     );
   }
@@ -214,10 +218,13 @@ class _DatabaseChooser extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                loc.compareDatabasesOpenFiles,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  loc.compareDatabasesOpenFiles,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),

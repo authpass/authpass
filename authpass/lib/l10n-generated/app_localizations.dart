@@ -2813,6 +2813,18 @@ abstract class AppLocalizations {
   /// **'Both databases have the same content.'**
   String get compareDatabasesNoDifferencesBody;
 
+  /// Title of the error dialog if a database cannot be compared
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to compare the databases'**
+  String get compareDatabasesErrorTitle;
+
+  /// Body of the error dialog if a database cannot be compared
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen file may be damaged, or it may not be a KDBX database. No database was changed.'**
+  String get compareDatabasesErrorBody;
+
   /// Follows the result of a comparison of two databases
   ///
   /// In en, this message translates to:

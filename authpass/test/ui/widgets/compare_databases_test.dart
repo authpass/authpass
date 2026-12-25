@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -29,6 +30,9 @@ class _Bloc extends Fake implements KdbxBloc {
   late _Read read;
   final passwords = <(String, Uint8List?)>[];
   late _Read readWithPassword;
+
+  @override
+  int lockEpoch = 0;
 
   void show(List<KdbxOpenedFile> files) => changed.add(
     OpenedKdbxFiles({
@@ -161,6 +165,15 @@ void main() {
 
   final screen = find.byType(CompareDatabasesScreen);
 
+  /// Like Android, if the open database has unsaved changes.
+  void lockAndKeepFiles() {
+    lock.reset(forFilePicker: false, hasVault: true);
+    bloc.lockEpoch++;
+  }
+
+  /// Completes once the [file] was disposed.
+  Future<void> disposed(KdbxFile file) => file.dirtyObjectsChanged.drain();
+
   testWidgets('lists the differences, and the other way round', (
     tester,
   ) async {
@@ -291,7 +304,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField), 'synthetic');
       await tester.tap(find.text(loc.compareDatabasesCompare));
       await tester.pump();
-      lock.reset(forFilePicker: false, hasVault: true);
+      lockAndKeepFiles();
       reading.complete(picked);
       await tester.pumpAndSettle();
       expect(screen, findsNothing);
@@ -301,14 +314,22 @@ void main() {
 
     testWidgets('reports a file which cannot be read', (tester) async {
       await compare(tester);
-      bloc.readWithPassword = () async => throw KdbxCorruptedFileException('');
+      bloc.readWithPassword = () async =>
+          throw KdbxCorruptedFileException('synthetic content');
+      final logged = <String>[];
+      final log = Logger.root.onRecord.listen(
+        (record) => logged.add('$record ${record.error}'),
+      );
+      addTearDown(log.cancel);
       await submit(tester, 'right');
       expect(screen, findsNothing);
-      expect(
-        find.text(loc.errorOpenFileInvalidFileStructureTitle),
-        findsOneWidget,
-      );
-      expect(find.textContaining('backup.kdbx'), findsOneWidget);
+      expect(find.text(loc.compareDatabasesErrorTitle), findsOneWidget);
+      // The text of the dialog can end up in the log and in error reports.
+      for (final secret in ['synthetic', 'backup', 'Private', 'right']) {
+        expect(find.textContaining(secret), findsNothing);
+        expect(logged.join('\n'), isNot(contains(secret)));
+      }
+      expect(logged, isNotEmpty);
     });
   });
 
@@ -322,6 +343,20 @@ void main() {
   });
 
   group('closes', () {
+    testWidgets('and drops only the chosen file', (tester) async {
+      var openDropped = false;
+      var pickedDropped = false;
+      unawaited(disposed(open.kdbxFile).then((_) => openDropped = true));
+      unawaited(disposed(picked).then((_) => pickedDropped = true));
+      await compare(tester);
+      expect(pickedDropped, isFalse);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(screen, findsNothing);
+      expect(pickedDropped, isTrue);
+      expect(openDropped, isFalse);
+    });
+
     testWidgets('together with an open database', (tester) async {
       await compare(tester);
       bloc.show([]);
@@ -345,10 +380,32 @@ void main() {
     });
 
     testWidgets('when a lock keeps the open database', (tester) async {
+      var pickedDropped = false;
+      unawaited(disposed(picked).then((_) => pickedDropped = true));
       await compare(tester);
-      lock.reset(forFilePicker: false, hasVault: true);
+      lockAndKeepFiles();
       await tester.pumpAndSettle();
       expect(screen, findsNothing);
+      expect(pickedDropped, isTrue);
+    });
+
+    testWidgets('when locked just before it is built', (tester) async {
+      var pickedDropped = false;
+      unawaited(disposed(picked).then((_) => pickedDropped = true));
+      final reading = Completer<KdbxFile?>();
+      bloc.read = () => reading.future;
+      await compare(tester);
+      reading.complete(picked);
+      // Pushes the screen, but does not build it yet.
+      await tester.idle();
+      expect(screen, findsNothing);
+      lockAndKeepFiles();
+      await tester.pump();
+      expect(pickedDropped, isTrue);
+      expect(find.text(loc.compareDatabasesNoDifferencesTitle), findsNothing);
+      await tester.pumpAndSettle();
+      expect(screen, findsNothing);
+      expect(find.text('compare'), findsOneWidget);
     });
 
     testWidgets('but not when something else changes', (tester) async {

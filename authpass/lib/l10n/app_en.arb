@@ -1824,6 +1824,14 @@
   "@compareDatabasesNoDifferencesBody": {
     "description": "Result of a comparison of two databases"
   },
+  "compareDatabasesErrorTitle": "Unable to compare the databases",
+  "@compareDatabasesErrorTitle": {
+    "description": "Title of the error dialog if a database cannot be compared"
+  },
+  "compareDatabasesErrorBody": "The chosen file may be damaged, or it may not be a KDBX database. No database was changed.",
+  "@compareDatabasesErrorBody": {
+    "description": "Body of the error dialog if a database cannot be compared"
+  },
   "compareDatabasesNotCompared": "The recycle bin and a few rarely used settings are not compared.",
   "@compareDatabasesNotCompared": {
     "description": "Follows the result of a comparison of two databases"

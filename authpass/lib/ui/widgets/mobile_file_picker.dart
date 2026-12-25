@@ -18,9 +18,12 @@ class MobileFilePicker {
 
   bool get isCurrent => _epoch == _lock?.pickerEpoch;
 
+  /// [onDone] is called once the chosen file was read, or was not needed
+  /// anymore.
   Future<PickedDocument?> pick(
     BuildContext context, {
     bool verifyingDraft = false,
+    Future<void> Function(FileInfo info)? onDone,
   }) async {
     final epoch = _epoch;
     final notify = epoch != null || verifyingDraft;
@@ -36,11 +39,15 @@ class MobileFilePicker {
         info,
         file,
       ) async {
-        if (!context.mounted || !isCurrent) {
-          return null;
+        try {
+          if (!context.mounted || !isCurrent) {
+            return null;
+          }
+          // The plugin deletes its temporary file when this callback returns.
+          return (info: info, path: file.path, bytes: await file.readAsBytes());
+        } finally {
+          await onDone?.call(info);
         }
-        // The plugin deletes its temporary file when this callback returns.
-        return (info: info, path: file.path, bytes: await file.readAsBytes());
       });
     } finally {
       if (notify) {

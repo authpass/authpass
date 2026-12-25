@@ -263,6 +263,11 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i10.ValueStream<_i6.OpenedKdbxFiles>);
 
   @override
+  int get lockEpoch =>
+      (super.noSuchMethod(Invocation.getter(#lockEpoch), returnValue: 0)
+          as int);
+
+  @override
   bool get preserveOnLock =>
       (super.noSuchMethod(
             Invocation.getter(#preserveOnLock),
@@ -386,6 +391,15 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
             returnValue: _i14.Future<_i9.KdbxFile?>.value(),
           )
           as _i14.Future<_i9.KdbxFile?>);
+
+  @override
+  _i14.Future<void> forgetAndroidDocument(String? identifier) =>
+      (super.noSuchMethod(
+            Invocation.method(#forgetAndroidDocument, [identifier]),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
+          )
+          as _i14.Future<void>);
 
   @override
   bool verifyForResume(

@@ -1655,6 +1655,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Both databases have the same content.';
 
   @override
+  String get compareDatabasesErrorTitle => 'Unable to compare the databases';
+
+  @override
+  String get compareDatabasesErrorBody =>
+      'The chosen file may be damaged, or it may not be a KDBX database. No database was changed.';
+
+  @override
   String get compareDatabasesNotCompared =>
       'The recycle bin and a few rarely used settings are not compared.';
 
