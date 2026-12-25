@@ -1310,6 +1310,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         return;
       }
       final stopWatch = Stopwatch();
+      var restored = false;
       try {
         stopWatch.start();
         final openFileStream = kdbxBloc.openFileWithPassword(
@@ -1385,6 +1386,17 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           ),
           stopWatch: stopWatch,
         );
+      } on InterruptedSaveException catch (e, stackTrace) {
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
+        _logger.warning('File was damaged by a save.', e, stackTrace);
+        analytics.trackTiming(
+          'tryUnlockFile',
+          stopWatch.elapsedMilliseconds,
+        );
+        analytics.events.trackTryUnlock(action: TryUnlockResult.failure);
+        restored = await _offerRestore(kdbxBloc, e);
       } on KdbxInvalidFileStructure catch (e, stackTrace) {
         if (!mounted || attempt != _attempt) {
           return;
@@ -1427,6 +1439,41 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           );
         }
       }
+      if (restored && mounted && attempt == _attempt) {
+        await _tryUnlock();
+      }
+    }
+  }
+
+  /// Returns whether the user wanted the file to be restored, and it was.
+  Future<bool> _offerRestore(
+    KdbxBloc kdbxBloc,
+    InterruptedSaveException interrupted,
+  ) async {
+    final loc = AppLocalizations.of(context);
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.interruptedSaveTitle,
+        content: loc.interruptedSaveBody(
+          interrupted.fileSource.displayName,
+          context.read<FormatUtils>().formatDateFull(interrupted.copy.savedAt),
+        ),
+        positiveButtonText: loc.interruptedSaveRestore,
+      ),
+    );
+    if (!confirmed) {
+      return false;
+    }
+    try {
+      await kdbxBloc.restoreInterruptedSave(interrupted);
+      return true;
+    } catch (e, stackTrace) {
+      _logger.severe('Unable to restore the file.', e, stackTrace);
+      if (mounted) {
+        await DialogUtils.showSaveError(context, e);
+      }
+      return false;
     }
   }
 

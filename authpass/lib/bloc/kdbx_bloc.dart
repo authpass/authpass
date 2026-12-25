@@ -16,6 +16,7 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
+import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
@@ -88,6 +89,26 @@ class FileAlreadyOpenException extends KdbxException {
     };
     return 'FileAlreadyOpenException{$map}';
   }
+}
+
+/// The stored file cannot be read, but the version an interrupted save was
+/// about to store can. See [KdbxBloc.restoreInterruptedSave].
+class InterruptedSaveException extends KdbxException {
+  InterruptedSaveException({
+    required this.fileSource,
+    required this.stored,
+    required this.copy,
+  });
+
+  final FileSource fileSource;
+
+  /// What is stored right now, instead of the database.
+  final Uint8List stored;
+  final RecoveryCopy copy;
+
+  @NonNls
+  @override
+  String toString() => 'InterruptedSaveException{savedAt: ${copy.savedAt}}';
 }
 
 /// The entries sharing a uuid were folded together, but the file could not be
@@ -1281,6 +1302,60 @@ class KdbxBloc {
     }
   }
 
+  /// The copy an interrupted save of [file] left, if it can replace [stored],
+  /// which could not be read because of a [failure] of that type.
+  ///
+  /// Throws a [KdbxInvalidKeyException] if [credentials] are not the ones of
+  /// that save, as a file without any content cannot tell.
+  Future<RecoveryCopy?> _usableRecoveryCopy(
+    FileSource file,
+    Credentials credentials,
+    Uint8List stored, {
+    required String failure,
+  }) async {
+    if (failure == (KdbxUnsupportedException).toString()) {
+      // Nothing is wrong with the file.
+      return null;
+    }
+    final copy = await file.findRecoveryCopy();
+    if (copy == null || ByteUtils.eq(copy.bytes, stored)) {
+      return null;
+    }
+    final interrupted = copy.wasInterruptedIn(stored);
+    if (!interrupted && failure == (KdbxInvalidKeyException).toString()) {
+      // The master password can have been changed elsewhere. The copy still
+      // has the old one, and must not replace a newer file.
+      return null;
+    }
+    try {
+      (await kdbxFormat.read(copy.bytes, credentials)).dispose();
+      return copy;
+    } on KdbxInvalidKeyException {
+      if (interrupted) {
+        rethrow;
+      }
+      return null;
+    } catch (e, stackTrace) {
+      _logger.warning('Cannot read the recovery copy.', e, stackTrace);
+      return null;
+    }
+  }
+
+  /// Stores the copy again which the save was about to store.
+  ///
+  /// Throws a [StorageConflictException] if the file is not the damaged one any
+  /// more.
+  Future<void> restoreInterruptedSave(
+    InterruptedSaveException interrupted,
+  ) async {
+    final source = interrupted.fileSource;
+    final current = await source.content(updateCache: false).last;
+    if (!ByteUtils.eq(current.content, interrupted.stored)) {
+      throw StorageConflictException('File has changed'); // NON-NLS
+    }
+    await source.contentWrite(interrupted.copy.bytes, metadata: null);
+  }
+
   /// Install the first snapshot. Subsequent yields use [_refreshFromOrigin].
   Future<KdbxOpenedFile?> _openFileContent(
     FileSource file,
@@ -1296,6 +1371,22 @@ class KdbxBloc {
     final kdbxReadFile = await readKdbxFile(kdbxFormat, readArgs);
     final kdbxReadFileException = kdbxReadFile.exception;
     if (kdbxReadFileException != null) {
+      final copy = await _usableRecoveryCopy(
+        file,
+        credentials,
+        fileContent.content,
+        failure: kdbxReadFile.exceptionType!,
+      );
+      if (epoch != _unlockEpoch) {
+        return null;
+      }
+      if (copy != null) {
+        throw InterruptedSaveException(
+          fileSource: file,
+          stored: fileContent.content,
+          copy: copy,
+        );
+      }
       final mapping = <Type, Exception Function()>{
         KdbxInvalidKeyException: () => KdbxInvalidKeyException(),
         KdbxCorruptedFileException: () => KdbxCorruptedFileException(''),

@@ -2,8 +2,10 @@ import 'dart:io' as io;
 
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:clock/clock.dart';
+import 'package:file/local.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -98,6 +100,10 @@ void main() {
     final checkDelay = FileSourceLocal.createdFileCheckDelay;
     FileSourceLocal.createdFileCheckDelay = Duration.zero;
     addTearDown(() => FileSourceLocal.createdFileCheckDelay = checkDelay);
+    FileSourceLocal.recoveryCopies = RecoveryCopies(
+      directory: const LocalFileSystem().directory('${tempDir.path}/copies'),
+    );
+    addTearDown(() => FileSourceLocal.recoveryCopies = const RecoveryCopies());
 
     final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Synthetic');
     harness = await UpgradeHarness.open(await file.save());
