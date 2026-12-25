@@ -1701,6 +1701,152 @@
   "@unfinishedSaveHistory": {
     "description": "Follows the changes which are restored, if entries were changed"
   },
+  "compareDatabasesAction": "Compare with another database",
+  "@compareDatabasesAction": {
+    "description": "Opens a choice of databases to compare the current one with"
+  },
+  "compareDatabasesActionSubtitle": "See what is different. Neither database is changed.",
+  "@compareDatabasesActionSubtitle": {
+    "description": "Explains “Compare with another database”"
+  },
+  "compareDatabasesChoose": "Compare “{name}” with",
+  "@compareDatabasesChoose": {
+    "description": "Title above a list of databases. The user chooses the one to compare with",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the database or file.",
+        "example": "Private"
+      }
+    }
+  },
+  "compareDatabasesOpenFiles": "Open in AuthPass",
+  "@compareDatabasesOpenFiles": {
+    "description": "Heading above the databases which are open at the moment"
+  },
+  "compareDatabasesChooseFile": "Choose a file…",
+  "@compareDatabasesChooseFile": {
+    "description": "Opens the file picker of the system, to compare a database which is not open"
+  },
+  "compareDatabasesChooseFileSubtitle": "Opened only for this comparison",
+  "@compareDatabasesChooseFileSubtitle": {
+    "description": "Explains “Choose a file…”. The file is not added to the recently used ones"
+  },
+  "compareDatabasesOpening": "Opening the database…",
+  "@compareDatabasesOpening": {
+    "description": "Shown while a database is decrypted to compare it"
+  },
+  "compareDatabasesPasswordTitle": "Password for {name}",
+  "@compareDatabasesPasswordTitle": {
+    "description": "Title of a dialog which asks for the master password of a database",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the database or file.",
+        "example": "Private"
+      }
+    }
+  },
+  "compareDatabasesPasswordBody": "The master password of “{name}” does not open this file. AuthPass uses what you enter only for this comparison and does not save it.",
+  "@compareDatabasesPasswordBody": {
+    "description": "Explains why a password is needed to compare a file with an open database",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the database which is already open.",
+        "example": "Private"
+      }
+    }
+  },
+  "compareDatabasesCompare": "Compare",
+  "@compareDatabasesCompare": {
+    "description": "Button which opens the file with the password and compares it"
+  },
+  "compareDatabasesTitle": "Compare databases",
+  "@compareDatabasesTitle": {
+    "description": "Title of the screen which lists what is different in two databases"
+  },
+  "compareDatabasesOlder": "Older",
+  "@compareDatabasesOlder": {
+    "description": "Label of the database which was changed earlier, next to its name"
+  },
+  "compareDatabasesNewer": "Newer",
+  "@compareDatabasesNewer": {
+    "description": "Label of the database which was changed later, next to its name"
+  },
+  "compareDatabasesSwap": "Swap older and newer",
+  "@compareDatabasesSwap": {
+    "description": "Button which compares the two databases the other way round"
+  },
+  "compareDatabasesLastChange": "Last change {date}",
+  "@compareDatabasesLastChange": {
+    "description": "Date of the last change in a database",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "12/24/2026 18:40:00"
+      }
+    }
+  },
+  "compareDatabasesCount": "{count, plural, =1{1 difference} other{{count} differences}}",
+  "@compareDatabasesCount": {
+    "description": "How many differences two databases have. The list of them follows",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "compareDatabasesNothingInCommonTitle": "These databases have nothing in common",
+  "@compareDatabasesNothingInCommonTitle": {
+    "description": "Shown instead of a list of differences"
+  },
+  "compareDatabasesNothingInCommonBody": "They were probably created separately. AuthPass recognizes an entry by its internal ID, so it does not match entries which were typed in or imported twice.",
+  "@compareDatabasesNothingInCommonBody": {
+    "description": "Explains why two databases have nothing in common, although their entries can look the same"
+  },
+  "compareDatabasesEntries": "Entries in {name}",
+  "@compareDatabasesEntries": {
+    "description": "Label of the number of entries in a database",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the database or file.",
+        "example": "Private"
+      }
+    }
+  },
+  "compareDatabasesNoDifferencesTitle": "No differences",
+  "@compareDatabasesNoDifferencesTitle": {
+    "description": "Result of a comparison of two databases"
+  },
+  "compareDatabasesNoDifferencesBody": "Both databases have the same content.",
+  "@compareDatabasesNoDifferencesBody": {
+    "description": "Result of a comparison of two databases"
+  },
+  "compareDatabasesErrorTitle": "Unable to compare the databases",
+  "@compareDatabasesErrorTitle": {
+    "description": "Title of the error dialog if a database cannot be compared"
+  },
+  "compareDatabasesErrorBody": "The chosen file may be damaged, or it may not be a KDBX database. No database was changed.",
+  "@compareDatabasesErrorBody": {
+    "description": "Body of the error dialog if a database cannot be compared"
+  },
+  "compareDatabasesNotCompared": "The recycle bin and a few rarely used settings are not compared.",
+  "@compareDatabasesNotCompared": {
+    "description": "Follows the result of a comparison of two databases"
+  },
+  "compareDatabasesDuplicates": "Some entries in {name} have the same internal ID. Only the first of them is compared.",
+  "@compareDatabasesDuplicates": {
+    "description": "Follows the result of a comparison, if one of the databases is damaged in this way",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the database or file.",
+        "example": "Private"
+      }
+    }
+  },
   "comparisonAddedEntries": "{count, plural, =1{1 new entry} other{{count} new entries}}",
   "@comparisonAddedEntries": {
     "description": "Heading in a comparison of two databases",

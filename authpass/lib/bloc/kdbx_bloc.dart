@@ -39,6 +39,7 @@ import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/file.dart' show File;
+import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
@@ -573,6 +574,9 @@ class KdbxBloc {
   Future<int>? _quickUnlockCheckRunning;
   int _unlockEpoch = 0;
 
+  /// Different after every lock, also if it kept the files open.
+  int get lockEpoch => _unlockEpoch;
+
   /// A lock also revokes credentials submitted before the first read finishes.
   void cancelPendingUnlocks() {
     _unlockEpoch++;
@@ -873,6 +877,70 @@ class KdbxBloc {
         (_activeSaves[file] ?? 0) > 0 ||
         _pendingForms[file]?.isNotEmpty == true,
   );
+
+  /// Decrypts [bytes] only to compare them with the [open] file, whose master
+  /// password they often have. Throws [KdbxInvalidKeyException] if not.
+  ///
+  /// The result is not one of the [openedFiles], and nothing about it is
+  /// stored. The caller has to dispose it, and must drop it once the files are
+  /// locked. Null if they were locked in the meantime.
+  Future<KdbxFile?> readForComparison(
+    Uint8List bytes, {
+    required KdbxFile open,
+  }) => _readForComparison(bytes, [open.credentials]);
+
+  /// Like [readForComparison], for a password typed in by the user.
+  Future<KdbxFile?> readForComparisonWithPassword(
+    Uint8List bytes, {
+    required String password,
+    Uint8List? keyFile,
+  }) => _readForComparison(bytes, _passwordAttempts(password, keyFile));
+
+  Future<KdbxFile?> _readForComparison(
+    Uint8List bytes,
+    List<Credentials> attempts,
+  ) async {
+    final epoch = _unlockEpoch;
+    for (final credentials in attempts) {
+      final KdbxFile file;
+      try {
+        file = await kdbxFormat.read(bytes, credentials);
+      } on KdbxInvalidKeyException {
+        if (epoch != _unlockEpoch) {
+          return null;
+        }
+        if (credentials == attempts.last) {
+          rethrow;
+        }
+        continue;
+      }
+      if (epoch != _unlockEpoch) {
+        file.dispose();
+        return null;
+      }
+      return file;
+    }
+    throw StateError('No credentials.'); // NON-NLS
+  }
+
+  /// Android remembers that AuthPass may use a file which the user has chosen.
+  /// Gives that up for a file which was only read once. An open or recent file
+  /// with the same [identifier] still needs it.
+  Future<void> forgetAndroidDocument(String identifier) async {
+    try {
+      final appData = await appDataBloc.load();
+      if (appData.recentAndroidDocument(identifier) != null ||
+          openedFiles.values.any(
+            (opened) => opened.openedFile.isAndroidDocument(identifier),
+          )) {
+        return;
+      }
+      await FilePickerWritable().disposeIdentifier(identifier);
+    } catch (e) {
+      // The message can have the location of the file.
+      _logger.warning('Unable to forget a chosen file: ${e.runtimeType}');
+    }
+  }
 
   /// Reauthenticate a retained editor without reading or overwriting storage.
   bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) {
