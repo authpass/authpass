@@ -398,7 +398,7 @@ void main() {
       expect(visible.value, isTrue);
       expect(find.text('Unlock'), findsNothing);
       expect(find.textContaining('https://shop.example'), findsOneWidget);
-      await tester.tap(find.text('Open database'));
+      await tester.tap(find.text('Open vault'));
       expect(visible.value, isFalse);
       bloc.openedFiles = files;
       demo.filesChanged();
@@ -769,7 +769,7 @@ void main() {
       await tester.tap(find.text('Same name · sample.kdbx'));
       await tester.pumpAndSettle();
       expect(confirm(tester), isNull);
-      expect(find.text('Choose at least one database.'), findsOneWidget);
+      expect(find.text('Choose at least one vault.'), findsOneWidget);
     });
 
     testWidgets('leaves the choice between databases open', (tester) async {
@@ -778,7 +778,7 @@ void main() {
       }, databases: 2);
       await compare(tester, demo);
       expect(confirm(tester), isNull);
-      expect(find.text('Choose at least one database.'), findsOneWidget);
+      expect(find.text('Choose at least one vault.'), findsOneWidget);
     });
 
     testWidgets('says that nobody answered in time', (tester) async {

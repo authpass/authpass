@@ -40,7 +40,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeReopen =>
-      'Reopen and save your paired databases in AuthPass before unlocking Chrome access.';
+      'Reopen and save your paired vaults in AuthPass before unlocking Chrome access.';
 
   @override
   String get chromePairingUnavailable => 'Pairing unavailable';
@@ -78,11 +78,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromePairStepInfo =>
-      'Both show the same code. Compare it, then choose the databases Chrome may use.';
+      'Both show the same code. Compare it, then choose the vaults Chrome may use.';
 
   @override
   String get chromeAfterStart =>
-      'Chrome asks the running AuthPass, so AuthPass and the database have to be open. You unlock Chrome access after each start.';
+      'Chrome asks the running AuthPass, so AuthPass and the vault have to be open. You unlock Chrome access after each start.';
 
   @override
   String get chromeGetExtension => 'Get the extension';
@@ -96,11 +96,11 @@ class AppLocalizationsUk extends AppLocalizations {
       'Set up Touch ID, Apple Watch or a Mac login password and restart AuthPass to pair.';
 
   @override
-  String get chromeOpenFirst => 'Open a database in AuthPass first.';
+  String get chromeOpenFirst => 'Open a vault in AuthPass first.';
 
   @override
   String get chromeTurnOnFirst =>
-      'Turn AutoFill on for a database in the list first.';
+      'Turn AutoFill on for a vault in the list first.';
 
   @override
   String get chromePair => 'Pair Chrome';
@@ -118,7 +118,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeDisconnectInfo =>
-      'After disconnecting, Chrome can’t use any database until you pair it again.';
+      'After disconnecting, Chrome can’t use any vault until you pair it again.';
 
   @override
   String get autofillPageTitle => 'AutoFill';
@@ -134,11 +134,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get autofillPageChrome => 'Fill logins in Chrome.';
 
   @override
-  String get autofillDatabases => 'Databases';
+  String get autofillDatabases => 'Vaults';
 
   @override
   String get autofillDatabasesInfo =>
-      'When you turn a database off here, AutoFill doesn’t offer its entries anywhere.';
+      'When you turn a vault off here, AutoFill doesn’t offer its entries anywhere.';
 
   @override
   String autofillPlaceStatus(String place, String status) {
@@ -153,7 +153,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get autofillNeedsKdbx4 =>
-      'Needs KDBX 4. Upgrade it in the settings of the database.';
+      'Needs KDBX 4. Upgrade it in the settings of the vault.';
 
   @override
   String get autofillReady => 'Ready';
@@ -162,7 +162,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get autofillClosed => 'Not open in AuthPass';
 
   @override
-  String get autofillDatabaseOff => 'AutoFill is turned off for this database';
+  String get autofillDatabaseOff => 'AutoFill is turned off for this vault';
 
   @override
   String get chromeDatabaseNameless =>
@@ -213,11 +213,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chromeCompare => 'Do the codes match?';
 
   @override
-  String get chromeSelectDatabases =>
-      'Choose the databases this profile may use.';
+  String get chromeSelectDatabases => 'Choose the vaults this profile may use.';
 
   @override
-  String get chromeSelectOne => 'Choose at least one database.';
+  String get chromeSelectOne => 'Choose at least one vault.';
 
   @override
   String get chromeCodesMatch => 'Codes match · Pair';
@@ -271,7 +270,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chromeLocked => 'Chrome access locked';
 
   @override
-  String get chromeOpening => 'Opening databases…';
+  String get chromeOpening => 'Opening vaults…';
 
   @override
   String get chromeUnlock => 'Unlock';
@@ -319,7 +318,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeSaveFailed =>
-      'AuthPass couldn’t save the last change. Check the database for sync problems or unsaved edits.';
+      'AuthPass couldn’t save the last change. Check the vault for sync problems or unsaved edits.';
 
   @override
   String get chromeSavedOnly =>
@@ -362,29 +361,29 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeNeverWarning =>
-      'Any program running as you could then read passwords from the databases this browser may fill from.';
+      'Any program running as you could then read passwords from the vaults this browser may fill from.';
 
   @override
   String get chromeUnlockReason =>
-      'unlock access to the paired databases for Chrome';
+      'unlock access to the paired vaults for Chrome';
 
   @override
-  String get chromeDatabase => 'Database';
+  String get chromeDatabase => 'Vault';
 
   @override
   String chromeUsing(int ready, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
       locale: localeName,
-      other: 'Chrome can use $ready of $total databases.',
-      one: 'Chrome can use its database.',
+      other: 'Chrome can use $ready of $total vaults.',
+      one: 'Chrome can use its vault.',
     );
     return '$_temp0';
   }
 
   @override
   String chromeUnlockSome(int ready, int total) {
-    return '$ready of $total databases can be unlocked.';
+    return '$ready of $total vaults can be unlocked.';
   }
 
   @override
@@ -398,9 +397,9 @@ class AppLocalizationsUk extends AppLocalizations {
       total,
       locale: localeName,
       other:
-          'Chrome can’t use any of its databases right now. The list of databases shows why.',
+          'Chrome can’t use any of its vaults right now. The list of vaults shows why.',
       one:
-          'Chrome can’t use its database right now. The list of databases shows why.',
+          'Chrome can’t use its vault right now. The list of vaults shows why.',
     );
     return '$_temp0';
   }
@@ -411,7 +410,7 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get chromeOpenDatabase => 'Open database';
+  String get chromeOpenDatabase => 'Open vault';
 
   @override
   String get chromeFillBoth => 'Fill a login in Chrome';
@@ -472,7 +471,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String chromeClosed(String id) {
-    return 'Closed database · $id';
+    return 'Closed vault · $id';
   }
 
   @override
@@ -701,11 +700,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillOff =>
-      'Off. Needs Touch ID, and databases in the format KDBX 4.';
+      'Off. Needs Touch ID, and vaults in the format KDBX 4.';
 
   @override
   String get macAutofillOn =>
-      'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open database until you close the database. Needs KDBX 4.';
+      'On, even after you quit AuthPass. For that, AuthPass keeps an encrypted copy of each open vault until you close the vault. Needs KDBX 4.';
 
   @override
   String get macAutofillTurnOn => 'Turn on';
@@ -718,7 +717,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillReuseHelp =>
-      'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a database or lock your Mac.';
+      'The time starts when you use Touch ID to fill a password. It ends early if you lock AuthPass, close a vault or lock your Mac.';
 
   @override
   String get macAutofillSafariHelp =>
@@ -801,14 +800,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillWindowLocked =>
-      'Use Touch ID to fill from your databases.';
+      'Use Touch ID to fill from your vaults.';
 
   @override
   String get macAutofillWindowNotPreparedTitle => 'Almost ready';
 
   @override
   String get macAutofillWindowNotPrepared =>
-      'You turned on AutoFill, but AuthPass has not prepared your databases for it yet. Open AuthPass, unlock your database if it is locked, then try again here.';
+      'You turned on AutoFill, but AuthPass has not prepared your vaults for it yet. Open AuthPass, unlock your vault if it is locked, then try again here.';
 
   @override
   String get macAutofillWindowNoDatabasesTitle =>
@@ -816,22 +815,22 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillWindowNoDatabases =>
-      'Unlock your database in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the database in AuthPass. AutoFill has to be on, and a database older than KDBX 4 has to be upgraded.';
+      'Unlock your vault in AuthPass once, then try again here.\n\nIf that does not help, open the settings of the vault in AuthPass. AutoFill has to be on, and a vault older than KDBX 4 has to be upgraded.';
 
   @override
   String get macAutofillWindowOutdatedKeysTitle =>
-      'Open your database in AuthPass';
+      'Open your vault in AuthPass';
 
   @override
   String get macAutofillWindowOutdatedKeys =>
       'It has to be opened there once before AutoFill can use it again.';
 
   @override
-  String get macAutofillWindowChangedTitle => 'Your databases have changed';
+  String get macAutofillWindowChangedTitle => 'Your vaults have changed';
 
   @override
   String get macAutofillWindowChanged =>
-      'AuthPass was locked, or a database was saved or closed. Unlock to continue.';
+      'AuthPass was locked, or a vault was saved or closed. Unlock to continue.';
 
   @override
   String get macAutofillWindowTouchIdMissingTitle => 'AutoFill needs Touch ID';
@@ -845,7 +844,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillWindowTouchIdNotSetUp =>
-      'Add a fingerprint in System Settings › Touch ID & Password, then open your database in AuthPass again.';
+      'Add a fingerprint in System Settings › Touch ID & Password, then open your vault in AuthPass again.';
 
   @override
   String get macAutofillWindowTouchIdLockedTitle => 'Touch ID is locked';
@@ -927,7 +926,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillWindowUnlockForPasskeyTitle =>
-      'Unlock your database in AuthPass';
+      'Unlock your vault in AuthPass';
 
   @override
   String get macAutofillWindowUnlockForPasskey =>
@@ -935,11 +934,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillWindowCannotStorePasskeyTitle =>
-      'No open database can store the passkey';
+      'No open vault can store the passkey';
 
   @override
   String get macAutofillWindowCannotStorePasskey =>
-      'A database can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.';
+      'A vault can’t if it is read-only, has unsaved changes, is older than KDBX 4 or has AutoFill turned off. Change that or open another one in AuthPass. This window continues by itself.';
 
   @override
   String get macAutofillWindowPasskeyNotAcceptedTitle =>
@@ -955,7 +954,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillWindowPasskeyExists =>
-      'Your database has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.';
+      'Your vault has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.';
 
   @override
   String get macAutofillWindowPasskeyNotSavedTitle =>
@@ -963,7 +962,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get macAutofillWindowPasskeyNotSaved =>
-      'AuthPass could not save your database. Check there that it is open and can be saved, then try again.';
+      'AuthPass could not save your vault. Check there that it is open and can be saved, then try again.';
 
   @override
   String get macAutofillWindowPasskeyFailedTitle =>
@@ -1033,11 +1032,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get androidAutofillVault =>
-      'Include this database in Android autofill suggestions and Search AuthPass.';
+      'Include this vault in Android autofill suggestions and Search AuthPass.';
 
   @override
   String get autofillExcludedVault =>
-      'Autofill is off for this database. Open it in AuthPass to change that setting.';
+      'Autofill is off for this vault. Open it in AuthPass to change that setting.';
 
   @override
   String get androidAutofillSetup => 'Set up autofill';
@@ -1305,7 +1304,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String passkeyNotFound(String site) {
-    return 'No passkey for $site in the open databases.';
+    return 'No passkey for $site in the open vaults.';
   }
 
   @override
@@ -1325,11 +1324,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get passkeyNoDatabase =>
-      'None of the open databases can store a new passkey. A database can’t if it is read-only, is excluded from autofill or has unsaved changes.';
+      'None of the open vaults can store a new passkey. A vault can’t if it is read-only, is excluded from autofill or has unsaved changes.';
 
   @override
   String get passkeyExists =>
-      'Your database already has a passkey for this account.';
+      'Your vault already has a passkey for this account.';
 
   @override
   String get passkeyNotSaved =>
@@ -1340,15 +1339,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get passkeyBusy =>
-      'Open AuthPass and unlock your database there, then try again.';
+      'Open AuthPass and unlock your vault there, then try again.';
 
   @override
   String get androidPasskeysOn =>
-      'Android can sign in with passkeys from your databases and save new ones.';
+      'Android can sign in with passkeys from your vaults and save new ones.';
 
   @override
   String get androidPasskeysOff =>
-      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your databases.';
+      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.';
 
   @override
   String get copiedToClipboard => 'Скопійовано до буфера обміну.';
@@ -1599,11 +1598,11 @@ class AppLocalizationsUk extends AppLocalizations {
       'The old values stay in the history of the entries.';
 
   @override
-  String get compareDatabasesAction => 'Compare with another database';
+  String get compareDatabasesAction => 'Compare with another vault';
 
   @override
   String get compareDatabasesActionSubtitle =>
-      'See what is different. Neither database is changed.';
+      'See what is different. Neither vault is changed.';
 
   @override
   String compareDatabasesChoose(String name) {
@@ -1621,7 +1620,7 @@ class AppLocalizationsUk extends AppLocalizations {
       'Opened only for this comparison';
 
   @override
-  String get compareDatabasesOpening => 'Opening the database…';
+  String get compareDatabasesOpening => 'Opening the vault…';
 
   @override
   String compareDatabasesPasswordTitle(String name) {
@@ -1637,7 +1636,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get compareDatabasesCompare => 'Compare';
 
   @override
-  String get compareDatabasesTitle => 'Compare databases';
+  String get compareDatabasesTitle => 'Compare vaults';
 
   @override
   String get compareDatabasesOlder => 'Older';
@@ -1666,7 +1665,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get compareDatabasesNothingInCommonTitle =>
-      'These databases have nothing in common';
+      'These vaults have nothing in common';
 
   @override
   String get compareDatabasesNothingInCommonBody =>
@@ -1682,14 +1681,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get compareDatabasesNoDifferencesBody =>
-      'Both databases have the same content.';
+      'Both vaults have the same content.';
 
   @override
-  String get compareDatabasesErrorTitle => 'Unable to compare the databases';
+  String get compareDatabasesErrorTitle => 'Unable to compare the vaults';
 
   @override
   String get compareDatabasesErrorBody =>
-      'The chosen file may be damaged, or it may not be a KDBX database. No database was changed.';
+      'The chosen file may be damaged, or it may not be a KDBX file. No vault was changed.';
 
   @override
   String get compareDatabasesNotCompared =>
@@ -1778,7 +1777,7 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get comparisonDatabase => 'Database settings';
+  String get comparisonDatabase => 'Vault settings';
 
   @override
   String get comparisonNew => 'New';
@@ -2411,7 +2410,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get entryPasskeyInfoBody =>
-      'A passkey lets you sign in without a password. Your database keeps its private key. The website only has the matching public key, which nobody can use to sign in.';
+      'A passkey lets you sign in without a password. Your vault keeps its private key. The website only has the matching public key, which nobody can use to sign in.';
 
   @override
   String entryPasskeyInfoSite(String site) {
@@ -2537,11 +2536,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get databaseAutofillSubtitle =>
-      'Offer this database\'s entries when apps and websites ask for a password.';
+      'Offer this vault\'s entries when apps and websites ask for a password.';
 
   @override
   String get databaseAutofillCopyWarning =>
-      'An encrypted copy of this database is kept for AutoFill until you switch it off, or close the database.';
+      'An encrypted copy of this vault is kept for AutoFill until you switch it off, or close the vault.';
 
   @override
   String get databaseAutofillCopyNotRemoved =>
@@ -2549,11 +2548,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get databaseAutofillNeedsKdbx4 =>
-      'AutoFill needs KDBX 4. Upgrade this database below to use it.';
+      'AutoFill needs KDBX 4. Upgrade this vault below to use it.';
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this database’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+      'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>
@@ -2561,7 +2560,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get databaseAutofillOnlyChrome =>
-      'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this database below to use it there, too.';
+      'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.';
 
   @override
   String get databaseAutofillSystemHint =>
@@ -2580,7 +2579,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get kdbx4UpgradeDialogMessage =>
-      'AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this database must support KDBX 4.';
+      'AutoFill needs this newer file format. Your master password stays the same.\n\nAuthPass cannot convert the file back. Other apps which open this vault must support KDBX 4.';
 
   @override
   String get kdbx4UpgradeCopyAction => 'Save a copy first';
@@ -2610,35 +2609,35 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get kdbx4UpgradeFailedTitle => 'Database not upgraded';
+  String get kdbx4UpgradeFailedTitle => 'Vault not upgraded';
 
   @override
   String get kdbx4UpgradeReadOnly =>
-      'AuthPass cannot save to this file. Save the database in another place first, then upgrade it there.';
+      'AuthPass cannot save to this file. Save the vault in another place first, then upgrade it there.';
 
   @override
   String get kdbx4UpgradeUnsavedChanges =>
-      'This database has unsaved changes. Save them first, then upgrade.';
+      'This vault has unsaved changes. Save them first, then upgrade.';
 
   @override
   String get kdbx4UpgradeDuplicateEntries =>
-      'This database contains duplicate entries. Close it, open it again and repair it first, then upgrade.';
+      'This vault contains duplicate entries. Close it, open it again and repair it first, then upgrade.';
 
   @override
   String get kdbx4UpgradeUnavailable =>
-      'AuthPass could not load the current version of this database. Check your connection and try again.';
+      'AuthPass could not load the current version of this vault. Check your connection and try again.';
 
   @override
   String get kdbx4UpgradeAlreadyUpgraded =>
-      'This database already uses KDBX 4. AuthPass has opened the current version.';
+      'This vault already uses KDBX 4. AuthPass has opened the current version.';
 
   @override
   String get kdbx4UpgradeChanged =>
-      'The database was changed or saved in the meantime. Nothing was upgraded. Please try again.';
+      'The vault was changed or saved in the meantime. Nothing was upgraded. Please try again.';
 
   @override
   String get kdbx4UpgradeCheckFailed =>
-      'AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your database is unchanged and you can keep using it.';
+      'AuthPass checked the upgraded file, but it was not the same as the original. It was not saved. Your vault is unchanged and you can keep using it.';
 
   @override
   String get kdbx4UpgradeNotSaved =>
@@ -2646,11 +2645,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get kdbx4UpgradeCopyFailed =>
-      'The copy could not be saved, so the database was not upgraded.';
+      'The copy could not be saved, so the vault was not upgraded.';
 
   @override
   String get kdbx4UpgradeCopySameFile =>
-      'This is the database itself. Choose another name or folder for the copy.';
+      'This is the vault itself. Choose another name or folder for the copy.';
 
   @override
   String get databaseReload => 'Перезавантажити та злити';
@@ -2829,16 +2828,16 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String changeMasterPasswordSuccessKeyFile(String fileName) {
-    return 'Successfully saved master password. The database now opens with it and the key file $fileName.';
+    return 'Successfully saved master password. The vault now opens with it and the key file $fileName.';
   }
 
   @override
   String get changeMasterPasswordKeyFileTitle =>
-      'Does this database use a key file?';
+      'Does this vault use a key file?';
 
   @override
   String get changeMasterPasswordKeyFileBody =>
-      'The database was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the database will open with the new password alone.';
+      'The vault was opened with Quick Unlock, so AuthPass cannot tell. If it uses a key file, choose that file again. Without it, the vault will open with the new password alone.';
 
   @override
   String get changeMasterPasswordNoKeyFile => 'No Key File';
@@ -2932,7 +2931,7 @@ class AppLocalizationsUk extends AppLocalizations {
       one:
           'an entry which exists more than once: two or more copies of it share the same internal id',
     );
-    return '$fileName contains $_temp0.\n\nYour passwords are all there, but synchronising this database will not work correctly until it is repaired. Repairing keeps the most recently changed copy of each entry and moves the others into its history.';
+    return '$fileName contains $_temp0.\n\nYour passwords are all there, but synchronising this vault will not work correctly until it is repaired. Repairing keeps the most recently changed copy of each entry and moves the others into its history.';
   }
 
   @override
@@ -2949,14 +2948,14 @@ class AppLocalizationsUk extends AppLocalizations {
       other: '$numEntries entries were repaired',
       one: 'One entry was repaired',
     );
-    return '$_temp0 and the database was saved.';
+    return '$_temp0 and the vault was saved.';
   }
 
   @override
   String get duplicateEntriesRepairFailedMessage =>
-      'The duplicate entries could not be repaired, and the database was not saved.';
+      'The duplicate entries could not be repaired, and the vault was not saved.';
 
   @override
   String get duplicateEntriesRepairNotSavedMessage =>
-      'The duplicate entries were merged, but the database could not be saved. The repair is still there and will be included the next time the database is saved.';
+      'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.';
 }

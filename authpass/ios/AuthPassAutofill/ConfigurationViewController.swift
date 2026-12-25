@@ -74,14 +74,14 @@ final class ConfigurationViewController: UIViewController {
     } catch AutofillVaultStore.StoreError.noVaults {
       // No manifest at all, which is what "nothing has been enabled yet" looks
       // like — not a failure, and the state every user starts in.
-      add(title: "No databases yet", body:
-        "Open AuthPass, choose a database, and switch on AutoFill for it.\n\n"
-        + "Each database is enabled separately, because enabling one keeps a "
+      add(title: "No vaults yet", body:
+        "Open AuthPass, choose a vault, and switch on AutoFill for it.\n\n"
+        + "Each vault is enabled separately, because enabling one keeps a "
         + "copy of it for AutoFill until you switch it off again.")
       return
     } catch AutofillVaultStore.StoreError.noContainer {
       add(title: "AutoFill is not ready", body:
-        "The shared container could not be opened, so no databases can be "
+        "The shared container could not be opened, so no vaults can be "
         + "read. This usually means the app group entitlement is missing from "
         + "this build.")
       return
@@ -89,7 +89,7 @@ final class ConfigurationViewController: UIViewController {
       // A manifest that exists but will not parse — worth showing verbatim,
       // since nothing the user can do in the app will fix it.
       add(title: "AutoFill is not ready", body:
-        "The list of databases could not be read.\n\n"
+        "The list of vaults could not be read.\n\n"
         + "\(error.localizedDescription)")
       return
     }
@@ -100,13 +100,13 @@ final class ConfigurationViewController: UIViewController {
       // app has not cached one yet, or every one of them went stale when the
       // database was saved somewhere else.
       add(title: "Open AuthPass to finish setting up", body:
-        "AutoFill is switched on for at least one database, but AuthPass has "
-        + "not shared a key for it yet — or the database was saved elsewhere "
+        "AutoFill is switched on for at least one vault, but AuthPass has "
+        + "not shared a key for it yet — or the vault was saved elsewhere "
         + "since. Open AuthPass and unlock it once.")
       return
     }
 
-    add(title: ready.count == 1 ? "1 database ready" : "\(ready.count) databases ready",
+    add(title: ready.count == 1 ? "1 vault ready" : "\(ready.count) vaults ready",
         body: "AuthPass will offer entries from these when an app or website "
           + "asks for a password.")
     for vault in ready {
