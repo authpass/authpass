@@ -67,6 +67,19 @@ class BottomNavigation extends StatelessWidget {
   }
 }
 
+/// Keeps [child] out of the system's bars, except beside the content.
+class _StartSafeArea extends StatelessWidget {
+  const _StartSafeArea({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final leftToRight = Directionality.of(context) == TextDirection.ltr;
+    return SafeArea(left: leftToRight, right: !leftToRight, child: child);
+  }
+}
+
 /// The main navigation beside the list, where the groups have no room.
 class NavigationSideRail extends StatelessWidget {
   const NavigationSideRail({super.key});
@@ -83,8 +96,7 @@ class NavigationSideRail extends StatelessWidget {
     final inEntries = section == AppSection.entries;
     return Material(
       color: colors.surfaceContainer,
-      child: SafeArea(
-        right: false,
+      child: _StartSafeArea(
         child: SizedBox(
           width: width,
           child: CustomScrollView(
@@ -234,8 +246,7 @@ class NavigationSidePanel extends StatelessWidget {
     final cloud = cloudAction(context);
     return Material(
       color: colors.surfaceContainer,
-      child: SafeArea(
-        right: false,
+      child: _StartSafeArea(
         child: SizedBox(
           width: width,
           child: _ScrollIfLow(

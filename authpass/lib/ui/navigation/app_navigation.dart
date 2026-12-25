@@ -167,6 +167,11 @@ enum AppSection { entries, generator, settings }
 /// Where in the app somebody is. All layouts share it, so that turning the
 /// device or resizing the window changes nothing.
 class AppNavigation extends ChangeNotifier {
+  AppNavigation({this.hasUnsavedEdit});
+
+  /// Whether the open entry has changes which going away would lose.
+  final bool Function()? hasUnsavedEdit;
+
   AppSection get section => _section;
   AppSection _section = AppSection.entries;
 

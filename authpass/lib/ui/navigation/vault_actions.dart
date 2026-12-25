@@ -1,26 +1,40 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
+import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+/// Asks before something closes the open entry, if it has an unsaved edit.
+Future<bool> confirmLeavingEdit(BuildContext context) async =>
+    context.read<AppNavigation?>()?.hasUnsavedEdit?.call() != true ||
+    await EntryDetailsScreen.confirmDiscard(context);
+
 /// Closes all vaults. They can be opened again with Quick Unlock.
-void lockVaults(BuildContext context) {
+Future<void> lockVaults(BuildContext context) async {
+  if (!await confirmLeavingEdit(context) || !context.mounted) {
+    return;
+  }
   context.read<Analytics>().events.trackActionPressed(action: 'lockFiles');
-  context.read<KdbxBloc>().closeAllFiles(clearQuickUnlock: false);
-  Navigator.of(
-    context,
-    rootNavigator: true,
-  ).pushAndRemoveUntil(LockedScreen.route(), (_) => false);
+  unawaited(context.read<KdbxBloc>().closeAllFiles(clearQuickUnlock: false));
+  unawaited(
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).pushAndRemoveUntil(LockedScreen.route(), (_) => false),
+  );
 }
 
 void openVaultDetails(BuildContext context, FileSource vault) {
@@ -31,9 +45,16 @@ void openVaultDetails(BuildContext context, FileSource vault) {
   ).push(ManageFileScreen.route(vault));
 }
 
-void openAnotherVault(BuildContext context) {
+/// Opening a vault starts again with the list, and closes the open entry.
+Future<void> openAnotherVault(BuildContext context) async {
+  if (!await confirmLeavingEdit(context) || !context.mounted) {
+    return;
+  }
   context.read<Analytics>().events.trackActionPressed(action: 'openFile');
-  Navigator.of(context, rootNavigator: true).push(SelectFileScreen.route());
+  await Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push(SelectFileScreen.route());
 }
 
 /// What AuthPass Cloud offers, if it is available.

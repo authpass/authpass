@@ -184,7 +184,9 @@ class PasswordList extends StatelessWidget {
           selectedEntry: selectedEntry,
           onEntrySelected: onEntrySelected,
           isAutofillSelector: isAutofill,
-          navigation: context.watch<AppNavigation?>(),
+          // The content listens itself. Watching would sort all entries again
+          // whenever a group in the tree opens.
+          navigation: Provider.of<AppNavigation?>(context, listen: false),
           layout: layout,
         );
       },
@@ -328,8 +330,9 @@ class _CancelSearchFilterAction extends Action<CancelSearchFilterIntent> {
 
   void updateEnabled() {
     final isEnabled =
-        state._filterQuery != null ||
-        (state.widget.picker == null && state._filterFocusNode.hasFocus);
+        state._isShown &&
+        (state._filterQuery != null ||
+            (state.widget.picker == null && state._filterFocusNode.hasFocus));
     if (isActionEnabled != isEnabled) {
       isActionEnabled = isEnabled;
       notifyActionListeners();
@@ -525,6 +528,7 @@ class _PasswordListContentState extends State<PasswordListContent>
 
   void _navigated() {
     final navigation = widget.navigation!;
+    cancelSearchFilterAction.updateEnabled();
     if (navigation.place == _place) {
       // Another section hides the list, or shows it again.
       setState(() {});

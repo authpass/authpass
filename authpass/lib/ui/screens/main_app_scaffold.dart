@@ -94,7 +94,9 @@ class OpenEntry extends ValueNotifier<KdbxEntry?> {
 
 class _MainAppScaffoldState extends State<MainAppScaffold> {
   final _openEntry = OpenEntry();
-  final _navigation = AppNavigation();
+  late final _navigation = AppNavigation(
+    hasUnsavedEdit: () => _openEntry.hasUnsavedEdit,
+  );
 
   /// Moves the list between the layouts, together with its search.
   final _listKey = GlobalKey();
@@ -214,6 +216,7 @@ class _SectionShortcuts extends StatelessWidget {
           CopyUrlIntent: nothing,
           OpenUrlIntent: nothing,
           EditEntryIntent: nothing,
+          GeneratePasswordIntent: nothing,
           MoveUpIntent: nothing,
           MoveDownIntent: nothing,
         },

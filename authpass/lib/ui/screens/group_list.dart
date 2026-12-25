@@ -598,7 +598,13 @@ Future<void> createGroup(BuildContext context, KdbxGroup parent) async {
 }
 
 /// Offers what can be done with a group, for example from a long press on it.
-Future<void> showGroupActions(BuildContext context, KdbxGroup group) async {
+///
+/// [onDeleted] can close what would cover the message about it.
+Future<void> showGroupActions(
+  BuildContext context,
+  KdbxGroup group, {
+  VoidCallback? onDeleted,
+}) async {
   final loc = AppLocalizations.of(context);
   final isRoot = group.parent == null;
   final isRecycleBin = group.file.recycleBin == group;
@@ -652,9 +658,10 @@ Future<void> showGroupActions(BuildContext context, KdbxGroup group) async {
       ],
     ),
   );
-  if (action == null) {
+  if (action == null || !context.mounted) {
     return;
   }
+  final messenger = ScaffoldMessenger.of(context);
   switch (action) {
     case GroupAction.create:
       await createGroup(context, group);
@@ -688,7 +695,8 @@ Future<void> showGroupActions(BuildContext context, KdbxGroup group) async {
       final oldParent = group.parent;
       group.file.deleteGroup(group);
       analytics.events.trackGroupDelete(GroupDeleteResult.deleted);
-      ScaffoldMessenger.of(context).showSnackBar(
+      onDeleted?.call();
+      messenger.showSnackBar(
         SnackBar(
           content: Text(loc.successfullyDeletedGroup),
           action: SnackBarAction(
@@ -704,8 +712,10 @@ Future<void> showGroupActions(BuildContext context, KdbxGroup group) async {
       );
       break;
     case GroupAction.edit:
+      // The list has a navigator of its own beside an entry.
       await Navigator.of(
         context,
+        rootNavigator: true,
       ).push(GroupEditScreen.route(group));
       break;
     case GroupAction.deletePermanently:
@@ -723,7 +733,10 @@ Future<void> showGroupActions(BuildContext context, KdbxGroup group) async {
       }
       group.file.deletePermanently(group);
       analytics.events.trackPermanentlyDeleteGroup();
-      context.showSnackBar(loc.permanentlyDeletedEntrySnackBar);
+      onDeleted?.call();
+      messenger.showSnackBar(
+        SnackBar(content: Text(loc.permanentlyDeletedEntrySnackBar)),
+      );
       break;
   }
 }

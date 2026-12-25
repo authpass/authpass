@@ -155,10 +155,15 @@ class PlacesList extends StatelessWidget {
               PlaceTile(
                 icon: const Icon(AppIcons.openFile),
                 name: loc.menuItemOpenAnotherFile,
-                onTap: () => _leave(
-                  context,
-                  (navigator) => openAnotherVault(navigator.context),
-                ),
+                onTap: () async {
+                  // Asks here, as nobody above the sheet knows of the edit.
+                  if (await confirmLeavingEdit(context) && context.mounted) {
+                    _leave(
+                      context,
+                      (navigator) => openAnotherVault(navigator.context),
+                    );
+                  }
+                },
               ),
             ],
           ],
@@ -200,7 +205,11 @@ class PlacesList extends StatelessWidget {
       onTap: () => _go(navigation, place),
       onMenu: readOnly
           ? null
-          : () => showGroupActions(context, vault.kdbxFile.body.rootGroup),
+          : () => showGroupActions(
+              context,
+              vault.kdbxFile.body.rootGroup,
+              onDeleted: onLeave,
+            ),
       trailing: readOnly
           ? null
           : IconButton(
@@ -236,7 +245,9 @@ class PlacesList extends StatelessWidget {
             navigation.section == AppSection.entries &&
             navigation.place == place,
         onTap: () => _go(navigation, place),
-        onMenu: readOnly ? null : () => showGroupActions(context, group),
+        onMenu: readOnly
+            ? null
+            : () => showGroupActions(context, group, onDeleted: onLeave),
         expanded: group.groups.isEmpty ? null : expanded,
         expandTooltip: expanded
             ? loc.placesHideSubgroups(name)
@@ -393,9 +404,8 @@ class PlaceTile extends StatelessWidget {
               children: [
                 SizedBox(width: 16.0 * level.clamp(0, _maxLevel)),
                 if (expanded case final expanded?) ...[
-                  SizedBox(
-                    width: 36,
-                    height: 48,
+                  SizedBox.square(
+                    dimension: 48,
                     child: IconButton(
                       padding: EdgeInsets.zero,
                       icon: Icon(
@@ -409,7 +419,7 @@ class PlaceTile extends StatelessWidget {
                   ),
                 ] else ...[
                   // Aligns the groups with those which have an arrow.
-                  SizedBox(width: onExpand == null ? 12 : 36),
+                  SizedBox(width: onExpand == null ? 12 : 48),
                 ],
                 IconTheme.merge(
                   data: IconThemeData(

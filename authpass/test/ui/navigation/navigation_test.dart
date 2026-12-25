@@ -6,6 +6,7 @@ import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/entry_code.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
@@ -344,6 +345,152 @@ void main() {
       expect(label(loc.navGenerator), findsOneWidget);
       expect(list, findsNothing);
       handle.dispose();
+    });
+  }
+
+  /// Opens the form of an entry and changes its title.
+  Future<void> edit(WidgetTester tester) async {
+    await tap(tester, find.text('Bank'));
+    await tap(tester, find.text(loc.editAction));
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(EntryDetails),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Edited',
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final (from, to) in [(phone, tablet), (tablet, phone)]) {
+    testWidgets('a group stays open for editing from $from to $to', (
+      tester,
+    ) async {
+      await show(tester, size: from);
+      await open(tester, 'Work');
+      await tester.longPress(find.widgetWithText(ListTile, 'Servers'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(loc.editAction));
+      expect(tester.getSize(find.byType(GroupEditScreen)), from);
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(GroupEditScreen),
+              matching: find.byType(TextFormField),
+            )
+            .first,
+        'Renamed',
+      );
+      tester.view.physicalSize = to;
+      await tester.pumpAndSettle();
+      expect(find.text('Renamed'), findsOneWidget);
+    });
+  }
+
+  testWidgets('locking asks before it loses an edit', (tester) async {
+    final harness = await show(tester, size: tablet);
+    await edit(tester);
+    await tap(tester, find.text(loc.lockAction));
+    expect(find.text(loc.unsavedChangesWarningTitle), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Edited'), findsWidgets);
+    expect(harness.bloc.openedFiles.values, isNotEmpty);
+
+    await tap(tester, find.text(loc.lockAction));
+    // Without the screen which follows, as it needs more than is here.
+    await tester.tap(find.text(loc.unsavedChangesDiscardActionLabel));
+    await tester.idle();
+    expect(harness.bloc.openedFiles.values, isEmpty);
+  });
+
+  testWidgets('opening another vault asks before it loses an edit', (
+    tester,
+  ) async {
+    await show(tester, size: tablet);
+    await edit(tester);
+    await tap(tester, find.byTooltip(loc.placesShow));
+    await tap(
+      tester,
+      find.widgetWithText(PlaceTile, loc.menuItemOpenAnotherFile),
+    );
+    expect(find.text(loc.unsavedChangesWarningTitle), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    // Still in the sheet, with the edit below it.
+    expect(find.byType(PlacesList), findsOneWidget);
+    expect(find.text('Edited'), findsWidgets);
+  });
+
+  testWidgets('shortcuts leave a hidden form and search alone', (tester) async {
+    final harness = await show(
+      tester,
+      size: computer,
+      platform: TargetPlatform.windows,
+    );
+    harness.file.body.rootGroup.entries
+        .firstWhere((entry) => entry.label == 'Bank')
+        .setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString(''));
+    await search(tester, 'bank');
+    await tap(tester, find.widgetWithText(PasswordEntryTile, 'Bank'));
+    await tap(tester, find.text(loc.editAction));
+    await tap(tester, find.text(loc.navSettings));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.widgetWithText(PlaceTile, loc.placeAllEntries));
+    expect(titles(tester), ['Bank']);
+    expect(
+      tester
+          .widgetList<EditableText>(
+            find.descendant(
+              of: find.byType(EntryDetails),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .map((field) => field.controller.text)
+          .where((text) => text.isNotEmpty),
+      ['Bank'],
+    );
+  });
+
+  testWidgets('deleting a group in the sheet can be undone', (tester) async {
+    final harness = await show(tester);
+    final root = harness.file.body.rootGroup;
+    final group = harness.file.createGroup(parent: root, name: 'Short');
+    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip(loc.placesShow));
+    await tester.longPress(find.widgetWithText(PlaceTile, 'Short'));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text(loc.deleteAction));
+    expect(group.parent, isNot(root));
+    await tap(tester, find.text(loc.undoButtonLabel));
+    expect(group.parent, root);
+  });
+
+  for (final (size, bar) in [
+    (tablet, NavigationSideRail),
+    (computer, NavigationSidePanel),
+  ]) {
+    testWidgets('a $bar on the right keeps out of the system bar', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('ar')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      tester.view.padding = const FakeViewPadding(right: 48);
+      await show(tester, size: size);
+      final add = find.descendant(
+        of: find.byType(bar),
+        matching: find.byIcon(AppIcons.add),
+      );
+      expect(tester.getRect(find.byType(bar)).right, size.width);
+      expect(tester.getRect(add).right, lessThan(size.width - 48));
     });
   }
 
