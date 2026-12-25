@@ -12,14 +12,12 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
-// Keep the test host on the same Material library as AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 // The package only creates new files as KDBX 4.
 // ignore: implementation_imports
 import 'package:kdbx/src/kdbx_header.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 

@@ -2,9 +2,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/stub.dart'
     if (dart.library.io) 'package:authpass/browser/panel.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-// Match the enclosing PreferencesScreen's Material and theme.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Present only when the running app was built with a browser bridge.

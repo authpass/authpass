@@ -17,12 +17,10 @@ import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
-// Match the enclosing PreferencesScreen's Material and theme.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_ui/material_ui.dart' as ui;
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';

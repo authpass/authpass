@@ -20,7 +20,6 @@ import 'package:uuid/uuid.dart';
 import 'codes.dart';
 import 'frame.dart';
 import 'group.dart';
-import 'look.dart';
 import 'open_files.dart';
 import 'pairing.dart';
 import 'panel.dart';

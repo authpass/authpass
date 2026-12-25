@@ -2,10 +2,8 @@ import 'dart:typed_data';
 
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/main.dart';
-// Match the Material library used by AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../util/kdbx4_upgrade_util.dart';
 

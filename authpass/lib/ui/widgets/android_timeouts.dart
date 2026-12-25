@@ -1,8 +1,6 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-// Match the Material library used by PreferencesScreen.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 class AndroidTimeouts extends StatefulWidget {

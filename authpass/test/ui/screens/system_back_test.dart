@@ -14,13 +14,11 @@ import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:diac_client/diac_client.dart';
-// Keep the test host on the same Material library as AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -71,8 +69,9 @@ void main() {
   /// Whether Flutter told Android that it wants the next Back.
   late bool handlesBack;
 
-  /// A tablet shows the list and the entry side by side.
   const phone = Size(400, 900);
+
+  /// A tablet shows the list and the entry side by side.
   const tablet = Size(1200, 900);
   final layouts = ValueVariant({phone, tablet});
 

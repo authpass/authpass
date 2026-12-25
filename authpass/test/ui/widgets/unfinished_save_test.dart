@@ -12,8 +12,6 @@ import 'package:authpass/ui/screens/unfinished_save_screen.dart';
 import 'package:authpass/ui/widgets/unfinished_save.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -21,6 +19,7 @@ import 'package:kdbx/kdbx.dart';
 // Both files need the same entry.
 // ignore: implementation_imports
 import 'package:kdbx/src/kdbx_object.dart' show KdbxObjectInternal;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class _Source extends Fake implements FileSource {

@@ -1,6 +1,6 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:rxdart/rxdart.dart';
 
 final _logger = Logger('retry_future_builder');

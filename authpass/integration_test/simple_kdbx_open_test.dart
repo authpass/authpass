@@ -7,10 +7,10 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/test_driver.dart' as env;
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _password = 'asdf';
 const _entryTitle = 'new entry';

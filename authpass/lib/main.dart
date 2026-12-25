@@ -29,6 +29,7 @@ import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
+import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/diac_utils.dart';
@@ -47,13 +48,13 @@ import 'package:diac_client/diac_client.dart';
 import 'package:file/local.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_store_listing/flutter_store_listing.dart';
 import 'package:flutter_windowmanager/flutter_windowmanager.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:logging_appenders/logging_appenders.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:simple_json_persistence/simple_json_persistence.dart';
@@ -551,20 +552,24 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
           _popup?.localizations = localizations;
-          final Widget ret = MultiProvider(
-            providers: [
-              Provider.value(value: FormatUtils(locale: locale.toString())),
-              Provider<CommonFields>.value(value: CommonFields(localizations)),
-            ],
-            child: PlatformMenuBarWrapper(
-              navigatorKey: _navigatorKey!,
-              child: _popup != null && !_popup!.readOnly
-                  ? AndroidVaultLock(
-                      key: _vaultLock,
-                      navigatorKey: widget.navigatorKey,
-                      child: child ?? const SizedBox.shrink(),
-                    )
-                  : child ?? Container(),
+          final Widget ret = OldMaterialBridge(
+            child: MultiProvider(
+              providers: [
+                Provider.value(value: FormatUtils(locale: locale.toString())),
+                Provider<CommonFields>.value(
+                  value: CommonFields(localizations),
+                ),
+              ],
+              child: PlatformMenuBarWrapper(
+                navigatorKey: _navigatorKey!,
+                child: _popup != null && !_popup!.readOnly
+                    ? AndroidVaultLock(
+                        key: _vaultLock,
+                        navigatorKey: widget.navigatorKey,
+                        child: child ?? const SizedBox.shrink(),
+                      )
+                    : child ?? Container(),
+              ),
             ),
           );
           if (_appData?.themeFontSizeFactor != null) {

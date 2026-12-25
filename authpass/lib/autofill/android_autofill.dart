@@ -5,11 +5,9 @@ import 'package:authpass/utils/format_utils.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:flutter/foundation.dart';
-// Match the MaterialLocalizations provided by AuthPassApp until it migrates.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 

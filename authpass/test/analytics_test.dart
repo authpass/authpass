@@ -12,11 +12,11 @@ import 'package:authpass/env/fdroid.dart';
 import 'package:authpass/env/web.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/preferences.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 final info = AppInfo(
   (b) => b
