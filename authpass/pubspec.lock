@@ -165,14 +165,6 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
-  badges:
-    dependency: "direct main"
-    description:
-      name: badges
-      sha256: "4d53519c5883c74974b8efd2ea3cef85bab17b79406b83b91a022285c46e5560"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.0.1"
   base32:
     dependency: transitive
     description:
@@ -811,14 +803,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
-  flutter_speed_dial:
-    dependency: "direct main"
-    description:
-      name: flutter_speed_dial
-      sha256: "99df1ca4b6a40d8d7ec1ebe9a70eefa05db1d10c78b3739ca6d3b57140b70ef5"
-      url: "https://pub.dev"
-    source: hosted
-    version: "8.0.0"
   flutter_store_listing:
     dependency: "direct main"
     description:

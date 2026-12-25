@@ -1,0 +1,448 @@
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/navigation/main_navigation.dart';
+import 'package:authpass/ui/navigation/places_list.dart';
+import 'package:authpass/ui/screens/entry_code.dart';
+import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/password_generator.dart';
+import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/screens/preferences.dart';
+import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../util/kdbx3_fixture.dart';
+import '../../util/kdbx4_upgrade_util.dart';
+import '../../util/main_app_util.dart';
+
+/// A file on this device, as far as the notice about it is concerned.
+class _LocalFileSource extends UpgradeFileSource implements FileSourceLocal {
+  _LocalFileSource(super.stored);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  final loc = AppLocalizationsEn();
+  final details = find.byType(EntryDetailsScreen);
+
+  const phone = Size(400, 900);
+  const tablet = Size(1000, 900);
+  const computer = Size(1400, 900);
+
+  /// Two groups, of which one has a group in it:
+  /// Bank, Work/Mail (with a code), Work/Servers/Host, and Old in the bin.
+  Future<UpgradeHarness> show(
+    WidgetTester tester, {
+    Size size = phone,
+    TargetPlatform? platform,
+    double textScale = 1,
+    bool local = false,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final harness = (await tester.runAsync(() async {
+      final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
+      final root = file.body.rootGroup;
+      final work = file.createGroup(parent: root, name: 'Work');
+      final servers = file.createGroup(parent: work, name: 'Servers');
+      KdbxEntry add(KdbxGroup group, String title) {
+        final entry = KdbxEntry.create(file, group)
+          ..setString(KdbxKeyCommon.TITLE, PlainValue(title))
+          ..setString(
+            KdbxKeyCommon.PASSWORD,
+            ProtectedValue.fromString('secret of $title'),
+          );
+        group.addEntry(entry);
+        return entry;
+      }
+
+      add(root, 'Bank');
+      add(work, 'Mail').setString(
+        KdbxKey('otp'),
+        ProtectedValue.fromString('otpauth://totp/Mail?secret=MZXW6YTB'),
+      );
+      add(servers, 'Host');
+      file.deleteEntry(add(root, 'Old'));
+      final bytes = await file.save();
+      if (!local) {
+        return UpgradeHarness.open(bytes);
+      }
+      final harness = await UpgradeHarness.create(_LocalFileSource(bytes));
+      await harness.bloc
+          .openFile(harness.source, kdbx3FixtureCredentials())
+          .last;
+      return harness;
+    }))!;
+    await pumpMainApp(
+      tester,
+      harness.bloc,
+      theme: ThemeData(platform: platform),
+      textScaler: TextScaler.linear(textScale),
+    );
+    return harness;
+  }
+
+  Iterable<String?> titles(WidgetTester tester) => tester
+      .widgetList<PasswordEntryTile>(find.byType(PasswordEntryTile))
+      .map((tile) => tile.vm.label);
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  /// Goes to a group from the title of the list.
+  Future<void> open(WidgetTester tester, String group) async {
+    await tap(tester, find.byTooltip(loc.placesShow));
+    await tap(tester, find.widgetWithText(PlaceTile, group));
+  }
+
+  Future<void> search(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.pumpAndSettle();
+  }
+
+  for (final (size, bar) in [
+    (const Size(839, 900), BottomNavigation),
+    (const Size(840, 900), NavigationSideRail),
+    (const Size(1199, 900), NavigationSideRail),
+    (const Size(1200, 900), NavigationSidePanel),
+    // Phones held sideways.
+    (const Size(667, 375), BottomNavigation),
+    (const Size(832, 384), NavigationSideRail),
+  ]) {
+    testWidgets('$size has a $bar', (tester) async {
+      await show(tester, size: size);
+      for (final type in [
+        BottomNavigation,
+        NavigationSideRail,
+        NavigationSidePanel,
+      ]) {
+        expect(
+          find.byType(type),
+          type == bar ? findsOneWidget : findsNothing,
+          reason: '$type',
+        );
+      }
+      expect(titles(tester), contains('Bank'));
+    });
+  }
+
+  for (final size in [phone, tablet]) {
+    testWidgets('the title leads to a group at ${size.width}', (tester) async {
+      await show(tester, size: size);
+      await open(tester, 'Work');
+      expect(find.byType(PlacesList), findsNothing);
+      expect(titles(tester), ['Mail']);
+
+      // The groups in it come first, and lead further.
+      await tap(tester, find.widgetWithText(ListTile, 'Servers'));
+      expect(titles(tester), ['Host']);
+      await tap(tester, find.byType(BackButton));
+      expect(titles(tester), ['Mail']);
+      await tap(tester, find.byType(BackButton));
+      expect(titles(tester), ['Bank', 'Host', 'Mail']);
+      expect(find.byType(BackButton), findsNothing);
+    });
+  }
+
+  testWidgets('a computer always shows the groups', (tester) async {
+    await show(tester, size: computer);
+    expect(find.widgetWithText(PlaceTile, 'Servers'), findsNothing);
+    await tap(tester, find.byTooltip(loc.placesShowSubgroups('Work')));
+    await tap(tester, find.widgetWithText(PlaceTile, 'Servers'));
+    expect(titles(tester), ['Host']);
+    await tap(tester, find.widgetWithText(PlaceTile, loc.placeAllEntries));
+    expect(titles(tester), ['Bank', 'Host', 'Mail']);
+  });
+
+  testWidgets('the recycle bin is a group like the others', (tester) async {
+    final harness = await show(tester, size: computer);
+    final bin = harness.file.recycleBin!;
+    await tap(tester, find.widgetWithText(PlaceTile, bin.name.get()!));
+    expect(titles(tester), ['Old']);
+  });
+
+  testWidgets('a search in a group covers the groups in it', (tester) async {
+    await show(tester);
+    await open(tester, 'Work');
+    await search(tester, 'host');
+    expect(titles(tester), ['Host']);
+
+    await search(tester, 'bank');
+    expect(titles(tester), isEmpty);
+    expect(find.text(loc.searchNoResults), findsOneWidget);
+    await tap(tester, find.text(loc.searchEverywhere));
+    expect(titles(tester), ['Bank']);
+    expect(find.text('bank'), findsOneWidget);
+    expect(find.text(loc.searchEverywhere), findsNothing);
+
+    await tap(tester, find.byTooltip(loc.searchClear));
+    expect(titles(tester), ['Bank', 'Host', 'Mail']);
+  });
+
+  testWidgets('notices do not cover a search or a group', (tester) async {
+    final harness = await show(tester, local: true);
+    final notice = find.text(
+      loc.backupWarningMessage(harness.source.displayName),
+    );
+    expect(notice, findsOneWidget);
+
+    await search(tester, 'bank');
+    expect(notice, findsNothing);
+    await tap(tester, find.byTooltip(loc.searchClear));
+    expect(notice, findsOneWidget);
+
+    await open(tester, 'Work');
+    expect(notice, findsNothing);
+    await tap(tester, find.byType(BackButton));
+    expect(notice, findsOneWidget);
+    await tap(tester, find.byTooltip(loc.dismissBackupButton));
+    final appData = await harness.bloc.appDataBloc.load();
+    expect(appData.dismissedBackupLocalFiles, [harness.source.uuid]);
+  });
+
+  testWidgets('going to another place ends the search', (tester) async {
+    await show(tester);
+    await search(tester, 'bank');
+    await tap(tester, find.text(loc.placeCodes));
+    expect(titles(tester), ['Mail']);
+    expect(find.text('bank'), findsNothing);
+  });
+
+  testWidgets('Codes has the entries with a code, and copies it', (
+    tester,
+  ) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    await withClock(Clock.fixed(DateTime.utc(2026)), () async {
+      await show(tester);
+      await tap(tester, find.text(loc.placeCodes));
+      expect(titles(tester), ['Mail']);
+      final code = tester.widget<CodeText>(find.byType(CodeText)).code;
+      await tap(tester, find.byType(CodeText));
+      expect(copied, [code]);
+      expect(details, findsNothing);
+    });
+  });
+
+  testWidgets('a new entry goes into the group', (tester) async {
+    final harness = await show(tester);
+    await open(tester, 'Work');
+    await tap(tester, find.byTooltip(loc.newEntryAction));
+    expect(details, findsOneWidget);
+    final work = harness.file.body.rootGroup.groups.firstWhere(
+      (group) => group.name.get() == 'Work',
+    );
+    expect(work.entries, hasLength(2));
+  });
+
+  for (final size in [phone, tablet, computer]) {
+    testWidgets('nothing stays of a deleted group at ${size.width}', (
+      tester,
+    ) async {
+      final harness = await show(tester, size: size);
+      final file = harness.file;
+      final group = file.createGroup(
+        parent: file.body.rootGroup,
+        name: 'Short',
+      );
+      await tester.pumpAndSettle();
+      if (size == computer) {
+        await tap(tester, find.widgetWithText(PlaceTile, 'Short'));
+      } else {
+        await open(tester, 'Short');
+      }
+      expect(find.text(loc.placeGroupEmpty), findsOneWidget);
+
+      file.deletePermanently(group);
+      await tester.pumpAndSettle();
+      expect(find.text('Short'), findsNothing);
+      expect(titles(tester), ['Bank', 'Host', 'Mail']);
+    });
+  }
+
+  testWidgets('shortcuts do nothing with the entry behind the generator', (
+    tester,
+  ) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    await show(tester, size: computer, platform: TargetPlatform.windows);
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(tester, find.text('Bank'));
+    await press(LogicalKeyboardKey.keyC);
+    expect(copied, ['secret of Bank']);
+
+    await tap(tester, find.text(loc.navGenerator));
+    expect(find.byType(PasswordGeneratorScreen), findsOneWidget);
+    await press(LogicalKeyboardKey.keyC);
+    expect(copied, hasLength(1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    // A search leaves it, and the entry is still the same.
+    await press(LogicalKeyboardKey.keyF);
+    expect(find.byType(PasswordGeneratorScreen), findsNothing);
+    expect(
+      tester.widget<EntryDetailsScreen>(details).entry.label,
+      'Bank',
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('the generator in the navigation stays open', (tester) async {
+    await show(tester);
+    await tap(tester, find.text(loc.navGenerator));
+    await tap(tester, find.text(loc.useAsDefault));
+    expect(find.byType(PasswordGeneratorScreen), findsOneWidget);
+    expect(find.text(loc.generatorDefaultSaved), findsOneWidget);
+  });
+
+  testWidgets('the tabs make room for the keyboard', (tester) async {
+    await show(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomNavigation), findsNothing);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomNavigation), findsOneWidget);
+  });
+
+  for (final (size, scale) in [
+    (const Size(280, 480), 1.0),
+    (const Size(320, 480), 3.0),
+    (const Size(740, 320), 2.0),
+    (const Size(860, 360), 1.0),
+    (const Size(860, 360), 3.0),
+    (const Size(1200, 400), 3.0),
+  ]) {
+    testWidgets('everything fits $size with text $scale times as large', (
+      tester,
+    ) async {
+      await show(tester, size: size, textScale: scale);
+      if (size.width < 1200) {
+        await tap(tester, find.byTooltip(loc.placesShow));
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await open(tester, 'Work');
+      } else {
+        final work = find.widgetWithText(PlaceTile, 'Work');
+        await tester.scrollUntilVisible(
+          work,
+          50,
+          scrollable: find.descendant(
+            of: find.byType(PlacesList),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        // Not at the edge of the window.
+        await Scrollable.ensureVisible(tester.element(work), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tap(tester, work);
+        await tester.drag(find.byType(PlacesList), const Offset(0, 1000));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text(loc.searchInPlace('Work')), findsOneWidget);
+      await search(tester, 'nothing');
+      for (final section in [
+        loc.placeCodes,
+        loc.navGenerator,
+        loc.navSettings,
+      ]) {
+        final target = find.text(section).first;
+        // Twice, because the list in the panel is in another one.
+        for (var i = 0; i < 2; i++) {
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(target, warnIfMissed: true);
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(PreferencesScreen), findsOneWidget);
+    });
+  }
+
+  for (final size in [phone, tablet, computer]) {
+    testWidgets('filling a login only needs the list at ${size.width}', (
+      tester,
+    ) async {
+      tester.platformDispatcher.defaultRouteNameTestValue = '/autofill';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+      await show(tester, size: size);
+      // The app has this route, but not the one around the screen here.
+      expect(tester.takeException(), contains('/autofill'));
+      expect(find.byType(PasswordList), findsOneWidget);
+      expect(find.byType(BottomNavigation), findsNothing);
+      expect(find.byType(NavigationSideRail), findsNothing);
+      expect(find.byType(NavigationSidePanel), findsNothing);
+      expect(find.byIcon(AppIcons.add), findsNothing);
+    });
+  }
+
+  group('the way back', () {
+    const all = AllEntries();
+    const codes = CodeEntries();
+
+    test('leads through the places', () {
+      final navigation = AppNavigation();
+      expect(navigation.canGoBack, isFalse);
+      navigation
+        ..go(codes)
+        ..showSection(AppSection.settings)
+        ..back();
+      expect(navigation.section, AppSection.entries);
+      expect(navigation.place, codes);
+      navigation.back();
+      expect(navigation.place, all);
+      expect(navigation.canGoBack, isFalse);
+    });
+
+    test('ends at all entries', () {
+      final navigation = AppNavigation()
+        ..go(codes)
+        ..go(all);
+      expect(navigation.canGoBack, isFalse);
+    });
+
+    test('of the tab leads from another section to the last place', () {
+      final navigation = AppNavigation()
+        ..go(codes)
+        ..showSection(AppSection.generator)
+        ..showEntries();
+      expect(navigation.place, all);
+      expect(navigation.section, AppSection.entries);
+    });
+  });
+}
