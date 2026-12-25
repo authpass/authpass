@@ -136,6 +136,12 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     return null;
   }
 
+  /// Whether this is the document which Android calls [identifier].
+  bool isAndroidDocument(String identifier) {
+    final uri = _documentUri(identifier);
+    return uri != null && uri == _documentUri(filePickerIdentifier);
+  }
+
   bool isSameFileAs(OpenedFile other) {
     if (sourceType != other.sourceType) {
       return false;

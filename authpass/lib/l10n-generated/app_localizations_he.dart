@@ -1596,6 +1596,108 @@ class AppLocalizationsHe extends AppLocalizations {
       'The old values stay in the history of the entries.';
 
   @override
+  String get compareDatabasesAction => 'Compare with another database';
+
+  @override
+  String get compareDatabasesActionSubtitle =>
+      'See what is different. Neither database is changed.';
+
+  @override
+  String compareDatabasesChoose(String name) {
+    return 'Compare “$name” with';
+  }
+
+  @override
+  String get compareDatabasesOpenFiles => 'Open in AuthPass';
+
+  @override
+  String get compareDatabasesChooseFile => 'Choose a file…';
+
+  @override
+  String get compareDatabasesChooseFileSubtitle =>
+      'Opened only for this comparison';
+
+  @override
+  String get compareDatabasesOpening => 'Opening the database…';
+
+  @override
+  String compareDatabasesPasswordTitle(String name) {
+    return 'Password for $name';
+  }
+
+  @override
+  String compareDatabasesPasswordBody(String name) {
+    return 'The master password of “$name” does not open this file. AuthPass uses what you enter only for this comparison and does not save it.';
+  }
+
+  @override
+  String get compareDatabasesCompare => 'Compare';
+
+  @override
+  String get compareDatabasesTitle => 'Compare databases';
+
+  @override
+  String get compareDatabasesOlder => 'Older';
+
+  @override
+  String get compareDatabasesNewer => 'Newer';
+
+  @override
+  String get compareDatabasesSwap => 'Swap older and newer';
+
+  @override
+  String compareDatabasesLastChange(String date) {
+    return 'Last change $date';
+  }
+
+  @override
+  String compareDatabasesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count differences',
+      one: '1 difference',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get compareDatabasesNothingInCommonTitle =>
+      'These databases have nothing in common';
+
+  @override
+  String get compareDatabasesNothingInCommonBody =>
+      'They were probably created separately. AuthPass recognizes an entry by its internal ID, so it does not match entries which were typed in or imported twice.';
+
+  @override
+  String compareDatabasesEntries(String name) {
+    return 'Entries in $name';
+  }
+
+  @override
+  String get compareDatabasesNoDifferencesTitle => 'No differences';
+
+  @override
+  String get compareDatabasesNoDifferencesBody =>
+      'Both databases have the same content.';
+
+  @override
+  String get compareDatabasesErrorTitle => 'Unable to compare the databases';
+
+  @override
+  String get compareDatabasesErrorBody =>
+      'The chosen file may be damaged, or it may not be a KDBX database. No database was changed.';
+
+  @override
+  String get compareDatabasesNotCompared =>
+      'The recycle bin and a few rarely used settings are not compared.';
+
+  @override
+  String compareDatabasesDuplicates(String name) {
+    return 'Some entries in $name have the same internal ID. Only the first of them is compared.';
+  }
+
+  @override
   String comparisonAddedEntries(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

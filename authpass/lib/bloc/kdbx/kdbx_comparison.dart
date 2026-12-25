@@ -133,6 +133,19 @@ DateTime? lastChangeIn(KdbxFile file) => [
   file.body.meta.databaseNameChanged.get(),
 ].nonNulls.maxOrNull;
 
+/// The recycle bin of the [file], if it has one.
+///
+/// [KdbxFile.recycleBin] logs the names of all groups if the file refers to one
+/// which does not exist.
+KdbxGroup? recycleBinIn(KdbxFile file) {
+  final uuid = file.body.meta.recycleBinUUID.get();
+  return uuid == null || uuid.isNil
+      ? null
+      : file.body.rootGroup.getAllGroups().firstWhereOrNull(
+          (group) => group.uuidOrNull == uuid,
+        );
+}
+
 class _Comparer {
   _Comparer(this.before, this.after);
 
@@ -160,6 +173,8 @@ class _Comparer {
 
   final KdbxFile before;
   final KdbxFile after;
+  late final _binBefore = recycleBinIn(before);
+  late final _binAfter = recycleBinIn(after);
 
   KdbxComparison compare() {
     final old = _objectsOf(before);
@@ -174,8 +189,8 @@ class _Comparer {
         for (final MapEntry(key: uuid, value: object) in old.entries) ...[
           // What was in the recycle bin was deleted before.
           if (!current.containsKey(uuid) &&
-              !object.isInRecycleBin() &&
-              object != before.recycleBin) ...[
+              !_isIn(_binBefore, object) &&
+              object != _binBefore) ...[
             _deleted(object, time: deletionTimes[uuid]),
           ],
         ],
@@ -183,6 +198,9 @@ class _Comparer {
       settings: _compareSettings(),
     );
   }
+
+  static bool _isIn(KdbxGroup? bin, KdbxObject object) =>
+      bin != null && object.isInGroup(bin);
 
   /// If a uuid exists more than once, which is an error, the first one counts.
   static Map<KdbxUuid, KdbxObject> _objectsOf(KdbxFile file) {
@@ -213,11 +231,11 @@ class _Comparer {
   }
 
   ObjectDifference? _compareObject(KdbxObject? old, KdbxObject object) {
-    if (object == after.recycleBin) {
+    if (object == _binAfter) {
       // Created together with the first deletion.
       return null;
     }
-    final isDeleted = object.isInRecycleBin();
+    final isDeleted = _isIn(_binAfter, object);
     if (old == null) {
       // Created and deleted again.
       return isDeleted
@@ -230,7 +248,7 @@ class _Comparer {
               time: object.times.lastModificationTime.get(),
             );
     }
-    final wasDeleted = old.isInRecycleBin();
+    final wasDeleted = _isIn(_binBefore, old);
     if (isDeleted && !wasDeleted) {
       return _deleted(object, time: object.times.locationChanged.get());
     }
