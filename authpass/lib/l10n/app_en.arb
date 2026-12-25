@@ -192,6 +192,10 @@
   "@chromeDatabaseUnsaved": {
     "description": "Status of a database on the AutoFill page: Chrome can’t use it while it has unsaved changes"
   },
+  "chromeDatabaseUnlocated": "Sign in to its cloud storage in AuthPass first",
+  "@chromeDatabaseUnlocated": {
+    "description": "Status of a database on the AutoFill page: Chrome can’t use it, because AuthPass can’t check which file it is while signed out of the cloud storage"
+  },
   "chromeDatabaseNotAllowed": "Not allowed",
   "@chromeDatabaseNotAllowed": {
     "description": "Status of a database on the AutoFill page: Chrome may not use it. The button “Add…” next to it changes that"
