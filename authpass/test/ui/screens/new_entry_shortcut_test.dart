@@ -79,6 +79,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Opens the form of the entry in the list.
+  Future<void> edit(WidgetTester tester) async {
+    await tester.tap(find.text('Login One'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.editAction));
+    await tester.pumpAndSettle();
+  }
+
   int count(UpgradeHarness harness) =>
       harness.file.body.rootGroup.getAllEntries().length;
 
@@ -154,8 +162,7 @@ void main() {
 
     testWidgets('asks before it leaves an edit', (tester) async {
       final harness = await show(tester);
-      await tester.tap(find.text('Login One'));
-      await tester.pumpAndSettle();
+      await edit(tester);
       await tester.enterText(
         find.descendant(of: details, matching: find.byType(TextField)).first,
         'Edited',
@@ -240,10 +247,18 @@ void main() {
           ProtectedValue.fromString(password),
         );
       }
+      await edit(tester);
+      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyG);
+    }
+
+    testWidgets('changes nothing while reading an entry', (tester) async {
+      final harness = await show(tester);
       await tester.tap(find.text('Login One'));
       await tester.pumpAndSettle();
       await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyG);
-    }
+      expect(find.byType(PasswordGeneratorScreen), findsNothing);
+      expect(harness.file.hasChangesToSave, false);
+    });
 
     testWidgets('fills an empty field', (tester) async {
       await openAndPress(tester);
@@ -260,8 +275,7 @@ void main() {
 
     testWidgets('fills it once while the keys are held', (tester) async {
       await show(tester);
-      await tester.tap(find.text('Login One'));
-      await tester.pumpAndSettle();
+      await edit(tester);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.keyG);
       await tester.pumpAndSettle();
@@ -281,7 +295,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PasswordGeneratorScreen), findsNothing);
       expect(details, findsOneWidget);
-      expect(find.text(loc.entryFieldProtected), findsOneWidget);
+      expect(find.byType(ObscuredEntryFieldEditor), findsOneWidget);
     });
   });
 

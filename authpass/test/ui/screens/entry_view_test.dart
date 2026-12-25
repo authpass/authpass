@@ -1,0 +1,699 @@
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_view.dart';
+import 'package:authpass/ui/screens/hud.dart';
+import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/widgets/key_shape.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:clock/clock.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../util/kdbx3_fixture.dart';
+import '../../util/kdbx4_upgrade_util.dart';
+import '../../util/main_app_util.dart';
+import '../../util/passkey_fixture.dart';
+
+void main() {
+  final loc = AppLocalizationsEn();
+  final view = find.byType(EntryView);
+  final form = find.byType(EntryDetails);
+  final unsavedChanges = find.text(loc.unsavedChangesWarningTitle);
+
+  const phone = Size(400, 900);
+  const wide = Size(1200, 900);
+  const token = 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+  /// The code of [token] at this time is 287082.
+  final time = DateTime.fromMillisecondsSinceEpoch(59000, isUtc: true);
+
+  final login = <String, StringValue>{
+    'UserName': PlainValue('jane'),
+    'Password': ProtectedValue.fromString('s3cret'),
+  };
+
+  late List<String> copied;
+
+  setUp(() {
+    copied = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            final data = call.arguments as Map<Object?, Object?>;
+            copied.add(data['text']! as String);
+          }
+          return null;
+        });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
+  /// Shows the app with one entry in the list, next to another one.
+  Future<UpgradeHarness> show(
+    WidgetTester tester,
+    Map<String, StringValue> fields, {
+    Size size = phone,
+    TargetPlatform platform = TargetPlatform.windows,
+    void Function(KdbxEntry entry)? prepare,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final harness = (await tester.runAsync(() async {
+      final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
+      for (final title in ['Login', 'Other']) {
+        final entry = KdbxEntry.create(file, file.body.rootGroup)
+          ..setString(KdbxKeyCommon.TITLE, PlainValue(title));
+        if (title == 'Login') {
+          for (final MapEntry(:key, :value) in fields.entries) {
+            entry.setString(KdbxKey(key), value);
+          }
+          prepare?.call(entry);
+        }
+        file.body.rootGroup.addEntry(entry);
+      }
+      return UpgradeHarness.open(await file.save());
+    }))!;
+    await pumpMainApp(
+      tester,
+      harness.bloc,
+      theme: ThemeData(platform: platform),
+    );
+    return harness;
+  }
+
+  Future<void> select(WidgetTester tester, String title) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PasswordList),
+        matching: find.text(title),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<UpgradeHarness> open(
+    WidgetTester tester,
+    Map<String, StringValue> fields, {
+    Size size = phone,
+    TargetPlatform platform = TargetPlatform.windows,
+    void Function(KdbxEntry entry)? prepare,
+  }) async {
+    final harness = await show(
+      tester,
+      fields,
+      size: size,
+      platform: platform,
+      prepare: prepare,
+    );
+    await select(tester, 'Login');
+    expect(view, findsOneWidget);
+    return harness;
+  }
+
+  Finder band(KeyBandPosition position) => find.byWidgetPredicate(
+    (w) => w is KeyBand && w.position == position,
+  );
+
+  Future<void> press(
+    WidgetTester tester,
+    LogicalKeyboardKey key, {
+    LogicalKeyboardKey modifier = LogicalKeyboardKey.control,
+  }) async {
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyEvent(key);
+    await tester.sendKeyUpEvent(modifier);
+    await tester.pump();
+  }
+
+  /// Ends the message about the copy.
+  Future<void> wait(WidgetTester tester) =>
+      tester.pump(const Duration(seconds: 3));
+
+  group('the key', () {
+    testWidgets('copies each value with one tap', (tester) async {
+      await withClock(Clock.fixed(time), () async {
+        await open(tester, {...login, 'otp': ProtectedValue.fromString(token)});
+        expect(find.byType(TextField), findsNothing);
+        for (final (position, value) in [
+          (KeyBandPosition.top, 'jane'),
+          (KeyBandPosition.middle, 's3cret'),
+          (KeyBandPosition.bottom, '287082'),
+        ]) {
+          await tester.tap(band(position));
+          await tester.pump();
+          expect(copied.removeLast(), value);
+          expect(
+            find.descendant(
+              of: band(position),
+              matching: find.text(loc.entryCopied),
+            ),
+            findsOneWidget,
+          );
+          await wait(tester);
+          expect(find.text(loc.entryCopied), findsNothing);
+        }
+        expect(copied, isEmpty);
+      });
+    });
+
+    testWidgets('shows the password only after a tap on the eye', (
+      tester,
+    ) async {
+      await open(tester, login);
+      expect(find.text('s3cret'), findsNothing);
+      await tester.tap(find.byTooltip(loc.entryShowValue('Password')));
+      await tester.pump();
+      expect(find.text('s3cret'), findsOneWidget);
+      expect(copied, isEmpty);
+      await tester.tap(find.byTooltip(loc.entryHideValue('Password')));
+      await tester.pump();
+      expect(find.text('s3cret'), findsNothing);
+    });
+
+    testWidgets('hides a password which is not marked as protected', (
+      tester,
+    ) async {
+      await open(tester, {'Password': PlainValue('s3cret')});
+      expect(find.text('s3cret'), findsNothing);
+    });
+
+    testWidgets('says when the password is damaged', (tester) async {
+      final harness = await open(tester, {'UserName': PlainValue('jane')});
+      harness.entry().setString(
+        KdbxKeyCommon.PASSWORD,
+        ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: band(KeyBandPosition.middle),
+          matching: find.text(loc.entryValueUnreadable),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(band(KeyBandPosition.middle));
+      await tester.pump();
+      expect(copied, isEmpty);
+    });
+
+    testWidgets('shows a password in the order in which it is typed, also '
+        'from right to left', (tester) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('he')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await open(tester, {'Password': ProtectedValue.fromString('abc123!')});
+      expect(Directionality.of(tester.element(view)), TextDirection.rtl);
+      await tester.tap(
+        find.descendant(
+          of: band(KeyBandPosition.middle),
+          matching: find.byType(IconButton),
+        ),
+      );
+      await tester.pump();
+      final password = tester.renderObject<RenderParagraph>(
+        find.text('abc123!'),
+      );
+      double left(int index) => password
+          .getBoxesForSelection(
+            TextSelection(baseOffset: index, extentOffset: index + 1),
+          )
+          .single
+          .left;
+      expect(left(0), lessThan(left(6)));
+    });
+
+    testWidgets('has nothing to copy without a user name and a password', (
+      tester,
+    ) async {
+      await open(tester, {});
+      expect(find.text(loc.entryValueNone), findsNWidgets(2));
+      expect(band(KeyBandPosition.bottom), findsNothing);
+      await tester.tap(band(KeyBandPosition.top));
+      await tester.tap(band(KeyBandPosition.middle));
+      await tester.pump();
+      expect(copied, isEmpty);
+      expect(find.text(loc.entryCopied), findsNothing);
+    });
+
+    testWidgets('has the website in place of a code', (tester) async {
+      await open(tester, {...login, 'URL': PlainValue('https://example.com/')});
+      expect(
+        find.descendant(
+          of: band(KeyBandPosition.bottom),
+          matching: find.text('example.com'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byIcon(AppIcons.copy).at(2));
+      await tester.pump();
+      expect(copied, ['https://example.com/']);
+      await wait(tester);
+    });
+
+    testWidgets('shows the website below a code', (tester) async {
+      await withClock(Clock.fixed(time), () async {
+        await open(tester, {
+          ...login,
+          'URL': PlainValue('https://example.com/'),
+          'otp': ProtectedValue.fromString(token),
+        });
+        expect(find.text('https://example.com/'), findsOneWidget);
+        expect(
+          find.text('287082', findRichText: true),
+          findsOneWidget,
+        );
+      });
+    });
+
+    for (final (name, value, message) in [
+      (
+        'damaged',
+        'key=PRIVATE&step=PRIVATE',
+        loc.otpErrorMessageGeneration(loc.otpInvalidKeyBody),
+      ),
+      (
+        'counter-based',
+        'otpauth://hotp/x?secret=GEZDGNBVGY3TQOJQ&counter=1',
+        loc.otpUnsupportedTokenBody,
+      ),
+    ]) {
+      testWidgets('says that a token is $name and copies nothing', (
+        tester,
+      ) async {
+        await open(tester, {...login, 'otp': ProtectedValue.fromString(value)});
+        expect(find.text(message), findsOneWidget);
+        expect(find.textContaining('PRIVATE'), findsNothing);
+        expect(
+          tester.widget<KeyBand>(band(KeyBandPosition.bottom)).onTap,
+          isNull,
+        );
+        await tester.tap(band(KeyBandPosition.bottom));
+        await press(tester, LogicalKeyboardKey.keyT);
+        expect(copied, isEmpty);
+      });
+    }
+
+    testWidgets('makes a user name smaller before it breaks', (tester) async {
+      Future<(double, double)> size(String name) async {
+        await open(tester, {'UserName': PlainValue(name)});
+        final text = find.text(name);
+        final result = (
+          tester.widget<Text>(text).style!.fontSize!,
+          tester.getSize(text).height,
+        );
+        await tester.pumpWidget(const SizedBox());
+        return result;
+      }
+
+      // Each letter of the font in tests is as wide as it is high.
+      final (short, line) = await size('jane');
+      expect(short, 17);
+      final (fitted, height) = await size('jane.doe@mail.ex');
+      expect(fitted, inExclusiveRange(12.9, 17));
+      expect(height, lessThanOrEqualTo(line));
+      final (long, lines) = await size('jane.doe@mail.example.com' * 2);
+      expect(long, 15);
+      expect(lines, greaterThan(line * 1.5));
+    });
+
+    testWidgets('names each band for a screen reader', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, login);
+      final password = tester.getSemantics(
+        find
+            .descendant(
+              of: band(KeyBandPosition.middle),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
+      expect(password.label, contains('Password'));
+      expect(password.label, contains(loc.entryValueHidden));
+      expect(password.label, isNot(contains('•')));
+      expect(password.flagsCollection.isButton, isTrue);
+      semantics.dispose();
+    });
+
+    for (final (name, size, scale) in [
+      ('large text', phone, 2.0),
+      ('a small screen', const Size(310, 700), 1.0),
+      ('both', const Size(310, 700), 2.0),
+    ]) {
+      testWidgets('is a plain block with $name', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await withClock(Clock.fixed(time), () async {
+          await open(tester, {
+            'UserName': PlainValue('a.long.account.name@mail.example.com'),
+            'Password': ProtectedValue.fromString('s3cret' * 6),
+            'otp': ProtectedValue.fromString(token),
+          }, size: size);
+          final show = find.byTooltip(loc.entryShowValue('Password'));
+          await tester.ensureVisible(show);
+          await tester.tap(show);
+          await tester.pump();
+          expect(find.text('s3cret' * 6), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          final material = tester.widget<Material>(
+            find.descendant(
+              of: band(KeyBandPosition.top),
+              matching: find.byWidgetPredicate(
+                (w) => w is Material && w.shape is KeyBandBorder,
+              ),
+            ),
+          );
+          expect((material.shape! as KeyBandBorder).plain, isTrue);
+        });
+      });
+    }
+  });
+
+  test('the key is mirrored in languages written from right to left', () {
+    const rect = Rect.fromLTWH(10, 20, 300, 60);
+    for (final position in [KeyBandPosition.top, KeyBandPosition.bottom]) {
+      final border = KeyBandBorder(position: position);
+      final cutOff = position == KeyBandPosition.top
+          ? rect.topRight + const Offset(-30, 5)
+          : rect.bottomRight + const Offset(-30, -5);
+      final mirrored = Offset(rect.left + rect.right - cutOff.dx, cutOff.dy);
+      final ltr = border.getOuterPath(rect, textDirection: TextDirection.ltr);
+      final rtl = border.getOuterPath(rect, textDirection: TextDirection.rtl);
+      expect(ltr.contains(cutOff), isFalse);
+      expect(ltr.contains(mirrored), isTrue);
+      expect(rtl.contains(cutOff), isTrue);
+      expect(rtl.contains(mirrored), isFalse);
+      expect(ltr.contains(rect.center), isTrue);
+      expect(rtl.contains(rect.center), isTrue);
+    }
+  });
+
+  group('the other fields', () {
+    testWidgets('are listed unless they are empty', (tester) async {
+      await open(tester, {
+        ...login,
+        'Notes': PlainValue('One\nTwo'),
+        'Pin': ProtectedValue.fromString('4711'),
+        'Empty': PlainValue(''),
+      });
+      expect(find.text('One\nTwo'), findsOneWidget);
+      expect(find.text('Pin'), findsOneWidget);
+      expect(find.text('4711'), findsNothing);
+      expect(find.text('Empty'), findsNothing);
+
+      await tester.tap(find.byTooltip(loc.entryCopyValue('Pin')));
+      await tester.pump();
+      expect(copied, ['4711']);
+      await tester.tap(find.byTooltip(loc.entryShowValue('Pin')));
+      await tester.pump();
+      expect(find.text('4711'), findsOneWidget);
+      expect(find.text('s3cret'), findsNothing);
+      await wait(tester);
+    });
+
+    testWidgets('leave out how to read a token', (tester) async {
+      await withClock(Clock.fixed(time), () async {
+        await open(tester, {
+          'TOTP Seed': ProtectedValue.fromString(
+            'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+          ),
+          'TOTP Settings': PlainValue('30;6'),
+        });
+        expect(find.text('287082', findRichText: true), findsOneWidget);
+        expect(find.text('TOTP Settings'), findsNothing);
+        expect(find.textContaining('GEZD'), findsNothing);
+      });
+    });
+
+    testWidgets('say when a value is damaged', (tester) async {
+      final harness = await open(tester, login);
+      harness.entry().setString(
+        KdbxKey('Broken'),
+        ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Broken'), findsOneWidget);
+      expect(find.text(loc.entryValueUnreadable), findsOneWidget);
+      expect(find.byTooltip(loc.entryCopyValue('Broken')), findsNothing);
+    });
+
+    testWidgets('show a passkey without its fields', (tester) async {
+      await open(
+        tester,
+        login,
+        prepare: (entry) => KdbxPasskey.write(
+          entry,
+          generatePasskey(username: 'jane.doe'),
+          origin: 'https://login.example.com',
+        ),
+      );
+      expect(find.text(loc.entryPasskeyLabel), findsOneWidget);
+      expect(find.text('jane.doe'), findsOneWidget);
+      expect(find.textContaining('PASSKEY'), findsNothing);
+      await tester.tap(find.byTooltip(loc.entryPasskeyInfoTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.entryPasskeyInfoTitle), findsOneWidget);
+    });
+
+    testWidgets('show the attachments', (tester) async {
+      await open(
+        tester,
+        login,
+        prepare: (entry) => entry.createBinary(
+          isProtected: false,
+          name: 'codes.txt',
+          bytes: Uint8List(3),
+        ),
+      );
+      expect(find.text(loc.entryAttachments), findsOneWidget);
+      expect(find.text(loc.sizeBytes(3)), findsOneWidget);
+      await tester.tap(find.text('codes.txt'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+    });
+  });
+
+  group('shortcuts', () {
+    for (final (platform, modifier) in [
+      (TargetPlatform.windows, LogicalKeyboardKey.control),
+      (TargetPlatform.macOS, LogicalKeyboardKey.meta),
+    ]) {
+      testWidgets('copy and edit on ${platform.name}', (tester) async {
+        await withClock(Clock.fixed(time), () async {
+          await open(
+            tester,
+            {...login, 'otp': ProtectedValue.fromString(token)},
+            size: wide,
+            platform: platform,
+          );
+          for (final (key, value) in [
+            (LogicalKeyboardKey.keyB, 'jane'),
+            (LogicalKeyboardKey.keyC, 's3cret'),
+            (LogicalKeyboardKey.keyT, '287082'),
+          ]) {
+            await press(tester, key, modifier: modifier);
+            expect(copied.removeLast(), value);
+            expect(copied, isEmpty);
+          }
+          await wait(tester);
+          await press(tester, LogicalKeyboardKey.keyE, modifier: modifier);
+          await tester.pumpAndSettle();
+          expect(form, findsOneWidget);
+          expect(view, findsNothing);
+        });
+      });
+    }
+
+    testWidgets('copy the selected text instead of the password', (
+      tester,
+    ) async {
+      await open(tester, {...login, 'Notes': PlainValue('Hello')}, size: wide);
+      final notes = find.descendant(
+        of: view,
+        matching: find.byType(EditableText),
+      );
+      final position = tester.getRect(notes).centerLeft + const Offset(10, 0);
+      await tester.tapAt(position, kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(position, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.keyC);
+      expect(copied, ['Hello']);
+    });
+
+    testWidgets('copy the selected text of a field in the form', (
+      tester,
+    ) async {
+      await open(tester, login, size: wide);
+      await press(tester, LogicalKeyboardKey.keyE);
+      await tester.pumpAndSettle();
+      final user = find.widgetWithText(TextFormField, 'jane');
+      await tester.tap(user);
+      await tester.pump();
+      tester
+          .widget<TextFormField>(user)
+          .controller!
+          .selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 2,
+      );
+      await press(tester, LogicalKeyboardKey.keyC);
+      expect(copied, ['ja']);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('copy the password while the search text is selected', (
+      tester,
+    ) async {
+      await open(tester, login, size: wide);
+      await press(tester, LogicalKeyboardKey.keyF);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Log');
+      // Selects the text.
+      await press(tester, LogicalKeyboardKey.keyF);
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.keyC);
+      expect(copied, ['s3cret']);
+      await wait(tester);
+    });
+  });
+
+  testWidgets('a right click offers to show a value in large letters', (
+    tester,
+  ) async {
+    await open(tester, login);
+    // Anywhere on the band.
+    await tester.tapAt(
+      tester.getRect(band(KeyBandPosition.top)).center,
+      buttons: kSecondaryButton,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(loc.entryCopyValue('User')), findsOneWidget);
+    await tester.tap(find.text(loc.fieldPresent));
+    await tester.pumpAndSettle();
+    expect(find.byType(FullScreenHud), findsOneWidget);
+    expect(copied, isEmpty);
+  });
+
+  group('editing', () {
+    testWidgets('saves and shows the entry again', (tester) async {
+      final harness = await open(tester, login);
+      await tester.tap(find.text(loc.editAction));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.entryEditTitle), findsOneWidget);
+      final save = find.widgetWithText(FilledButton, loc.saveButtonLabel);
+      expect(tester.widget<FilledButton>(save).enabled, isFalse);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'jane'),
+        'jane.doe',
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(save).enabled, isTrue);
+      await tester.tap(save);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pumpAndSettle();
+      expect(form, findsNothing);
+      expect(find.text('jane.doe'), findsOneWidget);
+      expect(harness.file.hasChangesToSave, isFalse);
+      final stored = (await tester.runAsync(harness.readStored))!;
+      expect(
+        stored.body.rootGroup.entries.first
+            .getString(KdbxKeyCommon.USER_NAME)
+            ?.getText(),
+        'jane.doe',
+      );
+    });
+
+    testWidgets('does not hold on to an entry which was not changed', (
+      tester,
+    ) async {
+      await open(tester, login, size: wide);
+      await press(tester, LogicalKeyboardKey.keyE);
+      await tester.pumpAndSettle();
+      expect(form, findsOneWidget);
+      await select(tester, 'Other');
+      expect(unsavedChanges, findsNothing);
+      expect(form, findsNothing);
+      expect(
+        find.descendant(of: view, matching: find.text('Other')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('asks before it leaves a change for another entry', (
+      tester,
+    ) async {
+      final harness = await open(tester, login, size: wide);
+      await press(tester, LogicalKeyboardKey.keyE);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'jane'),
+        'jane.doe',
+      );
+      await tester.pumpAndSettle();
+      await select(tester, 'Other');
+      expect(unsavedChanges, findsOneWidget);
+      await tester.tap(find.text(loc.unsavedChangesDiscardActionLabel));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: view, matching: find.text('Other')),
+        findsOneWidget,
+      );
+      expect(harness.file.hasChangesToSave, isFalse);
+    });
+
+    testWidgets('a new entry opens as a form', (tester) async {
+      final harness = await show(tester, login, size: wide);
+      await press(tester, LogicalKeyboardKey.keyN);
+      await tester.pumpAndSettle();
+      expect(form, findsOneWidget);
+      expect(find.text(loc.entryNewTitle), findsOneWidget);
+      await tester.tap(find.byTooltip(loc.cancel));
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryDetailsScreen), findsNothing);
+      expect(harness.file.body.rootGroup.entries, hasLength(2));
+    });
+  });
+
+  group('the list', () {
+    testWidgets('copies the password and the code', (tester) async {
+      await withClock(Clock.fixed(time), () async {
+        await show(tester, {...login, 'otp': ProtectedValue.fromString(token)});
+        // The other entry has neither.
+        await tester.tap(find.byTooltip(loc.swipeCopyPassword));
+        await tester.pump();
+        await tester.tap(
+          find.byTooltip(loc.entryCopyValue(loc.entryCode)),
+        );
+        await tester.pump();
+        expect(copied, ['s3cret', '287082']);
+        expect(view, findsNothing);
+        expect(find.byTooltip(loc.swipeCopyUsername), findsNothing);
+      });
+    });
+
+    testWidgets('offers the user name under the mouse', (tester) async {
+      await show(tester, login, size: wide);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('Login')));
+      await tester.pump();
+      await tester.tap(find.byTooltip(loc.swipeCopyUsername));
+      await tester.pump();
+      expect(copied, ['jane']);
+      await mouse.moveTo(tester.getCenter(find.text('Other')));
+      await tester.pump();
+      expect(find.byTooltip(loc.swipeCopyUsername), findsNothing);
+    });
+  });
+}

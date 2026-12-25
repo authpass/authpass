@@ -148,6 +148,16 @@ extension AuthPassColors on ColorScheme {
       _pick(const Color(0xFFFFE08A), const Color(0xFF6B5A12));
   Color get onSearchMatch =>
       _pick(const Color(0xFF2B2200), const Color(0xFFFFF3C4));
+
+  /// The three bands of the key, which are those of the logo.
+  Color get keyTop => _pick(const Color(0xFF626BC6), const Color(0xFF7780DE));
+  Color get onKeyTop => _pick(const Color(0xFFFFFFFF), const Color(0xFF0C0E2A));
+  Color get keyMiddle =>
+      _pick(const Color(0xFF9AA3F5), const Color(0xFFB4BBFB));
+  Color get onKeyMiddle => const Color(0xFF14163A);
+  Color get keyBottom =>
+      _pick(const Color(0xFF3B4292), const Color(0xFF545CB4));
+  Color get onKeyBottom => const Color(0xFFFFFFFF);
 }
 
 final authPassLightTheme = _createTheme(Brightness.light);

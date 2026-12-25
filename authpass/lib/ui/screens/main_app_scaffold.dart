@@ -47,6 +47,8 @@ class OpenEntry extends ValueNotifier<KdbxEntry?> {
   Route<void>? get route => _route;
   Route<void>? _route;
 
+  bool get hasUnsavedEdit => EntryDetailsScreen.hasUnsavedEdit(_editorKey);
+
   /// Creates a route with a new editor for [entry].
   Route<void> open(KdbxEntry entry) {
     _editorKey = GlobalKey();
@@ -197,8 +199,7 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
     // Replacing a route bypasses PopScope. Honor the editor's Back guard
     // for both explicit selections and keyboard or filter highlights.
     final previous = openEntry.route;
-    if (previous != null &&
-        previous.popDisposition == RoutePopDisposition.doNotPop) {
+    if (openEntry.hasUnsavedEdit) {
       _confirmingDiscard = true;
       try {
         final discard = await EntryDetailsScreen.confirmDiscard(context);
