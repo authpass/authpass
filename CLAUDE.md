@@ -105,7 +105,9 @@ The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpas
 
 ### Cloud storage
 
-`lib/cloud_storage/` implements `CloudStorageProvider` for Dropbox, Google Drive, OneDrive, WebDAV and AuthPass Cloud. Providers declare their auth style via `UserAuthenticationPrompt` (`OAuthTokenFlowPromptData` vs. `UrlUsernamePasswordPromptData`) and the shared UI in `cloud_storage_ui*.dart` renders the right flow — a new provider should not need its own auth screen.
+`lib/cloud_storage/` implements `CloudStorageProvider` for Dropbox, Google Drive, OneDrive, WebDAV and AuthPass Cloud. Providers declare their auth style via `UserAuthenticationPrompt` (`OAuthTokenFlowPromptData`, `OAuthBrowserPromptData` or `UrlUsernamePasswordPromptData`) and the shared UI in `cloud_storage_ui*.dart` renders the right flow — a new provider should not need its own auth screen.
+
+Google Drive has two providers with the same id: `GoogleDriveProvider` uses the Google Sign-In plugin, `GoogleDriveBrowserProvider` the user's browser on Windows and Linux. The second one needs `googleDesktopClientId` and `googleDesktopClientSecret` in `EnvSecrets`, from an OAuth client of the type "Desktop app". Without them it isn't offered.
 
 ### Analytics
 

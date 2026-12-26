@@ -37,6 +37,11 @@ abstract class EnvSecrets with _$EnvSecrets {
     required String? dropboxSecret,
     required String? microsoftClientId,
     required String? microsoftClientSecret,
+
+    /// An OAuth client of the type "Desktop app", for Windows and Linux.
+    /// Without it, AuthPass doesn't offer Google Drive there.
+    String? googleDesktopClientId,
+    String? googleDesktopClientSecret,
   }) = _EnvSecrets;
 
   static const nullSecrets = EnvSecrets(

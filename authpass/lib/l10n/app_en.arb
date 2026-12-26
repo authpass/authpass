@@ -2643,6 +2643,33 @@
   "@cloudStorageLogInCode": {
     "description": "for oauth authentication user has to enter auth code - this is the label for the text field."
   },
+  "cloudStorageBrowserLogInMessage": "Sign in with your browser. This window closes when you’re done.",
+  "@cloudStorageBrowserLogInMessage": {
+    "description": "Shown on Windows and Linux while the login page of a cloud storage is open in the browser. 'This window' is the dialog in AuthPass."
+  },
+  "cloudStorageBrowserLogInCopyLink": "Copy link",
+  "@cloudStorageBrowserLogInCopyLink": {
+    "description": "Button which copies the address of the login page, for users who want to open it in another browser."
+  },
+  "cloudStorageBrowserLogInNoBrowser": "AuthPass can’t open your browser. Copy the link and open it there. This window closes when you’re done.",
+  "@cloudStorageBrowserLogInNoBrowser": {
+    "description": "Shown instead of cloudStorageBrowserLogInMessage if no browser could be started. The link is copied with the button cloudStorageBrowserLogInCopyLink."
+  },
+  "cloudStorageLogInAgain": "To open this vault, sign in to {cloudStorageName}.",
+  "@cloudStorageLogInAgain": {
+    "description": "Shown when the user opens a recent vault from a cloud storage, but is not signed in there, or no longer. The button below it is cloudStorageLogInActionLabel.",
+    "placeholders": {
+      "cloudStorageName": {}
+    }
+  },
+  "cloudStorageBrowserLogInDone": "Done. You can close this page and go back to AuthPass.",
+  "@cloudStorageBrowserLogInDone": {
+    "description": "Shown in the browser after the user signed in to a cloud storage."
+  },
+  "cloudStorageBrowserLogInFailed": "You’re not signed in. Go back to AuthPass to try again.",
+  "@cloudStorageBrowserLogInFailed": {
+    "description": "Shown in the browser if the user refused access to the cloud storage, or if the login failed."
+  },
   "launchUrlError": "Unable to launch url. Please visit {url}",
   "@launchUrlError": {
     "description": "",

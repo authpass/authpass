@@ -15,6 +15,7 @@ release notes. Untagged entries go everywhere.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
+* [linux, windows] Google Drive works again. You sign in with your browser.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 
 ## 1.10.1

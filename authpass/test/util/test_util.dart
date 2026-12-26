@@ -104,6 +104,13 @@ class CloudStorageHelperMock implements CloudStorageHelperBase {
   }
 
   @override
+  Future<void> deleteCredentials(String cloudStorageId) async {
+    final storage = await _storage();
+    storage.remove(cloudStorageId);
+    await _file.writeAsString(json.encode(storage));
+  }
+
+  @override
   final PathUtil pathUtil = TestPathUtil();
 }
 

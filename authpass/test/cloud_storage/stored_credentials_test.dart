@@ -114,6 +114,8 @@ void main() {
     try {
       await source.content().last;
     } catch (error, stackTrace) {
+      // The start page offers to sign in for this one.
+      expect(error, isA<CloudSignInRequiredException>());
       Logger('test').severe('Error in caller', error, stackTrace);
       return AppLocalizationsEn().errorLoadFileFromSourceBody(source, error);
     }
