@@ -83,6 +83,34 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
 
   void _tabChanged() => setState(() {});
 
+  /// Afterwards there is no mail, and the main screen shows the entries.
+  Future<void> _signOut(AuthPassCloudBloc bloc) async {
+    final loc = AppLocalizations.of(context);
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.mailSignOutTitle,
+        content: loc.mailSignOutBody,
+        positiveButtonText: loc.mailSignOut,
+      ),
+    );
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await bloc.clearToken();
+    } catch (error, stackTrace) {
+      _logger.warning('Unable to sign out.', error, stackTrace);
+      if (mounted) {
+        await DialogUtils.showErrorDialog(
+          context,
+          loc.genericErrorDialogTitle,
+          loc.genericErrorDialogBody(error),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bloc = context.watch<AuthPassCloudBloc>();
@@ -92,6 +120,21 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
     return Scaffold(
       appBar: AppBar(
         title: Text(loc.mailScreenTitle),
+        actions: [
+          PopupMenuButton<VoidCallback>(
+            icon: const Icon(AppIcons.more),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: () => _signOut(bloc),
+                child: ListTile(
+                  leading: const Icon(AppIcons.signOut),
+                  title: Text(loc.mailSignOut),
+                ),
+              ),
+            ],
+            onSelected: (action) => action(),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: theme.colorScheme.onSurfaceVariant,

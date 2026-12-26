@@ -144,15 +144,19 @@ class AuthPassCloudBloc with ChangeNotifier {
 
   Future<void> _saveToken(_StoredToken? token) async {
     await _tokenLock.synchronized(() async {
-      _storedToken = token;
-      _accountEmail = null;
       final f = await _getStorageFile();
       if (token == null) {
+        // If this fails, the user stays signed in and can try again.
         await f.delete();
+        _storedToken = null;
+        _accountEmail = null;
         _client = null;
+        _forgetMail();
         notifyListeners();
         return;
       }
+      _storedToken = token;
+      _accountEmail = null;
       await f.write(json.encode(token.toJson()));
       if (_client != null) {
         SecuritySchemes.authToken.setForClient(
@@ -344,6 +348,7 @@ class AuthPassCloudBloc with ChangeNotifier {
   Future<EmailMessageList>? loadMessageListMore({bool reload = false}) async {
     return _messageListFetch.joinRun(() async {
       final client = await _getClient();
+      final authToken = _storedToken?.authToken;
       final lastMessages = reload
           ? const EmailMessageList.empty()
           : _messageList.value;
@@ -358,6 +363,10 @@ class AuthPassCloudBloc with ChangeNotifier {
         hasMore: mailList.page.nextPageToken != null,
         nextPageToken: mailList.page.nextPageToken,
       );
+      if (authToken != _storedToken?.authToken) {
+        // Signed out meanwhile.
+        return const EmailMessageList.empty();
+      }
       _messageList.add(list);
       return list;
     });
@@ -368,6 +377,10 @@ class AuthPassCloudBloc with ChangeNotifier {
     bool messageList = true,
     bool status = true,
   }) async {
+    if (tokenStatus != TokenStatus.confirmed) {
+      // Signed out while a request was running.
+      return;
+    }
     if (mailboxList) {
       await _mailboxList.reload();
     }
@@ -377,6 +390,13 @@ class AuthPassCloudBloc with ChangeNotifier {
     if (status) {
       await _cloudStatus.reload();
     }
+  }
+
+  /// The next user must not see anything of the previous one.
+  void _forgetMail() {
+    _messageListReload();
+    _mailboxList.reset(const MailboxList(mailboxes: []));
+    _cloudStatus.reset(null);
   }
 
   void _messageListReload() {
@@ -522,6 +542,7 @@ class LazyBehaviorSubject<T> {
   final Future<T> Function() _loadData;
 
   bool _dirty = true;
+  int _resets = 0;
 
   ReloadableValueStream<T> streamReloadable() {
     if (_dirty) {
@@ -541,17 +562,32 @@ class LazyBehaviorSubject<T> {
       if (!_dirty) {
         return _subject.value;
       }
+      final resets = _resets;
       try {
         final data = await _loadData();
-        _subject.add(data);
+        if (resets == _resets) {
+          _subject.add(data);
+        }
         return data;
       } catch (error, stackTrace) {
-        _subject.addError(error, stackTrace);
+        if (resets == _resets) {
+          _subject.addError(error, stackTrace);
+        }
         rethrow;
       } finally {
-        _dirty = false;
+        if (resets == _resets) {
+          _dirty = false;
+        }
       }
     });
+  }
+
+  /// Replaces what was loaded, or is just loading, with [value] until the next
+  /// time somebody needs it.
+  void reset(T value) {
+    _resets++;
+    _dirty = true;
+    _subject.add(value);
   }
 
   void dirty() {
