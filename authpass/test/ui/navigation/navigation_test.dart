@@ -10,6 +10,7 @@ import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -406,19 +407,25 @@ void main() {
     expect(harness.bloc.openedFiles.values, isEmpty);
   });
 
-  testWidgets('the menu of the settings asks before it loses an edit', (
+  testWidgets('locking in the settings asks before it loses an edit', (
     tester,
   ) async {
     final harness = await show(tester, size: tablet);
     await edit(tester);
     await tap(tester, find.text(loc.navSettings));
-    await tap(
-      tester,
-      find.descendant(
-        of: find.byType(PreferencesScreen),
-        matching: find.byIcon(AppIcons.more),
-      ),
-    );
+    await tap(tester, find.text(loc.lockAllFiles));
+    expect(find.text(loc.unsavedChangesWarningTitle), findsOneWidget);
+    expect(harness.bloc.openedFiles.values, isNotEmpty);
+  });
+
+  testWidgets('the settings from the menu of a Mac ask, too', (tester) async {
+    final harness = await show(tester, size: tablet);
+    await edit(tester);
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(PreferencesScreen.route())
+        .ignore();
+    await tester.pumpAndSettle();
     await tap(tester, find.text(loc.lockAllFiles));
     expect(find.text(loc.unsavedChangesWarningTitle), findsOneWidget);
     expect(harness.bloc.openedFiles.values, isNotEmpty);
@@ -440,6 +447,16 @@ void main() {
     // Still in the sheet, with the edit below it.
     expect(find.byType(PlacesList), findsOneWidget);
     expect(find.text('Edited'), findsWidgets);
+
+    await tap(
+      tester,
+      find.widgetWithText(PlaceTile, loc.menuItemOpenAnotherFile),
+    );
+    await tap(tester, find.text(loc.unsavedChangesDiscardActionLabel));
+    // Asks only once.
+    expect(find.text(loc.unsavedChangesWarningTitle), findsNothing);
+    expect(find.byType(PlacesList), findsNothing);
+    expect(find.byType(SelectFileScreen), findsOneWidget);
   });
 
   testWidgets('shortcuts leave a hidden form and search alone', (tester) async {
@@ -583,6 +600,12 @@ void main() {
       expect(find.byType(PreferencesScreen), findsOneWidget);
     });
   }
+
+  testWidgets('the bar at the bottom ignores the status bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    await show(tester);
+    expect(tester.getSize(find.byType(NavigationBar)).height, 72 + 34);
+  });
 
   for (final size in [phone, tablet, computer]) {
     testWidgets('filling a login only needs the list at ${size.width}', (

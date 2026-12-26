@@ -102,7 +102,16 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
   final _listKey = GlobalKey();
 
   @override
+  void initState() {
+    super.initState();
+    AppNavigation.current = _navigation;
+  }
+
+  @override
   void dispose() {
+    if (AppNavigation.current == _navigation) {
+      AppNavigation.current = null;
+    }
     _openEntry.dispose();
     _navigation.dispose();
     super.dispose();
@@ -282,7 +291,7 @@ class _SectionsState extends State<_Sections> {
           const PasswordGeneratorScreen(),
         ],
         if (_section == AppSection.settings) ...[
-          PreferencesScreen(),
+          PreferencesScreen(navigation: context.read<AppNavigation>()),
         ],
       ],
     ),
@@ -315,7 +324,12 @@ class _PhoneHome extends StatelessWidget {
             ),
           ),
           if (showBar) ...[
-            const BottomNavigation(),
+            // It would also stay clear of the status bar, far above it.
+            MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: const BottomNavigation(),
+            ),
           ],
         ],
       ),
