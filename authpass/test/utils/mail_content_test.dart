@@ -50,11 +50,7 @@ void main() {
       ('many lines', 'text/plain', numbers.replaceAll(' code', '\ncode')),
       ('open brackets', 'text/html', '<a' * 200000),
       ('nested elements', 'text/html', nested),
-      (
-        'hidden nesting',
-        'text/html',
-        '${'<div></b>' * 5000}Text',
-      ),
+      ('hidden nesting', 'text/html', '${'<div></b>' * 5000}Text'),
       ('many elements', 'text/html', '<b>Text</b>' * 50000),
       ('nesting behind a bracket', 'text/html', '${'< <div>' * 60000}Text'),
       (
@@ -79,6 +75,24 @@ void main() {
         '${'code${'.' * 30}' * 14}A1B2C\n' * 800,
       ),
       ('links', 'text/plain', 'https://' * 60000),
+      ('links in a line', 'text/plain', 'https://a.b/c?d ' * 30000),
+      (
+        'links in each other',
+        'text/html',
+        '${'<a href="https://a.b/c"><table>' * 200}${'Text ' * 60000}',
+      ),
+      ('nested tables', 'text/html', '${'<div><table>' * 3900}Text'),
+      (
+        'ends of what never started',
+        'text/html',
+        '${'<div>' * 240}Text${'</li></dd></h1></form></body></html>' * 13900}',
+      ),
+      (
+        'a long kind of document',
+        'text/html',
+        '<!DOCTYPE ${'x' * 400000}>Text',
+      ),
+      ('open comments', 'text/html', 'Text${'<!-- <style>' * 40000}'),
     ]) {
       test(name, () async {
         final watch = Stopwatch()..start();
@@ -89,6 +103,34 @@ void main() {
         expect(content.text.length, lessThanOrEqualTo(MailContent.maxText));
       });
     }
+  });
+
+  test('keeps the design of a large newsletter', () async {
+    const open = '<table><tr><td>';
+    const close = '</td></tr></table>';
+    const item =
+        '$open<a href="https://shop.example/a"><img alt="Shoe"></a>'
+        '<p style="color:red"><b>Shoe</b> for <span>9</span></p>$close';
+    final (mime: _, :content) = await _load(
+      'text/html',
+      '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" '
+          '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html>'
+          '<head><title>News</title><style>p { margin: 0 }</style></head><body>'
+          '${open * 12}${item * 400}${close * 12}</body></html>',
+    );
+    expect(content.html, isNotNull);
+    expect(content.text, startsWith('Shoe for 9'));
+    expect(content.text, isNot(contains('margin')));
+  });
+
+  test('leaves styles out of a mail which is too large for a design', () async {
+    final (mime: _, :content) = await _load(
+      'text/html',
+      '<style>p { margin: 0 }</style><!-- <b>secret</b> -->Hello '
+          '${'<b>Text</b>' * 30000}',
+    );
+    expect(content.html, isNull);
+    expect(content.text, startsWith('Hello Text'));
   });
 
   test('reads a mail beside the user interface', () async {
@@ -191,10 +233,7 @@ void main() {
 
     test('unless it leads nowhere special', () {
       expect(_plain('News: https://example.com/news').link, isNull);
-      expect(
-        _html('<a href="javascript:verify()">Verify</a>').link,
-        isNull,
-      );
+      expect(_html('<a href="javascript:verify()">Verify</a>').link, isNull);
     });
   });
 
