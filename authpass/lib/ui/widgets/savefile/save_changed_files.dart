@@ -1,3 +1,4 @@
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
@@ -47,11 +48,21 @@ Future<void> saveChangedFiles(BuildContext context) async {
       ),
     );
   }
+  var declinedSignIn = false;
   for (final (error, stackTrace) in errors) {
+    if (declinedSignIn && error is CloudSignInRequiredException) {
+      // The same answer applies to all vaults in AuthPass Cloud.
+      continue;
+    }
     if (!context.mounted) {
       // The handler for all other errors does not need this screen.
       Error.throwWithStackTrace(error, stackTrace);
     }
-    await DialogUtils.showSaveError(context, error);
+    final solved = await DialogUtils.showSaveError(context, error);
+    if (solved && context.mounted) {
+      // Whatever still fails is shown again.
+      return await saveChangedFiles(context);
+    }
+    declinedSignIn |= error is CloudSignInRequiredException;
   }
 }

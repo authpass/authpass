@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -269,6 +272,37 @@ void main() {
     await withBloc((bloc) async {
       expect(await bloc.loadAccountEmail(), isNull);
       expect(requests, isEmpty);
+    });
+  });
+
+  test('a vault tells apart that the sign in is missing', () async {
+    storedToken = null;
+    await withBloc((bloc) async {
+      final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+        ..authPassCloudBloc = bloc;
+      final entity = CloudStorageEntity(
+        (b) => b
+          ..id = 'synthetic'
+          ..name = 'vault.kdbx'
+          ..type = CloudStorageEntityType.file,
+      );
+      Future<Object?> save() => provider.saveEntity(entity, Uint8List(0), {
+        'name': 'vault.kdbx',
+        'fileToken': 'synthetic',
+        'versionToken': 'synthetic',
+      });
+
+      respond = () => http.Response('', 401);
+      final signInRequired = throwsA(isA<CloudSignInRequiredException>());
+      await expectLater(save(), signInRequired);
+      await expectLater(provider.loadEntity(entity), signInRequired);
+      expect(requests, hasLength(2));
+
+      respond = () => http.Response('', 409);
+      await expectLater(save(), throwsA(isA<StorageConflictException>()));
+
+      respond = () => http.Response('', 500);
+      await expectLater(save(), throwsA(isNot(isA<StorageException>())));
     });
   });
 

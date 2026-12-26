@@ -36,6 +36,17 @@ class AuthenticationException extends StorageException {
     : super._(StorageExceptionType.authentication, details);
 }
 
+/// AuthPass Cloud did not accept the request, because nobody is signed in, or
+/// because the sign in is no longer valid.
+class CloudSignInRequiredException extends AuthenticationException {
+  CloudSignInRequiredException()
+    : super('Not signed in to AuthPass Cloud.'); // NON-NLS
+
+  @NonNls
+  @override
+  String toString() => details;
+}
+
 class StorageUnknownException extends StorageException {
   StorageUnknownException(String details, {String? errorBody})
     : super._(StorageExceptionType.unknown, details, errorBody: errorBody);
