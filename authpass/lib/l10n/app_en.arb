@@ -1358,6 +1358,10 @@
   "@autofillPasswordOnlyWarning": {
     "description": "Android autofill confirmation when the requesting form has only a password field."
   },
+  "autofillOldWarning": "This suggestion isn’t new. Only share this login if you still want to sign in here.",
+  "@autofillOldWarning": {
+    "description": "Android autofill confirmation when someone taps a suggestion that has been on screen for more than a minute, or that was used before. The website matches the saved login."
+  },
   "autofillRequester": "Requesting app",
   "@autofillRequester": {
     "description": "Heading above the Android package that will receive the login."

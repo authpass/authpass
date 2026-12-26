@@ -114,15 +114,18 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
                     val labels = (data["labels"] as List<*>).map { it as String }
                     require(labels.size <= 2 && (app.previews || labels.isEmpty()))
                     val menu = Menu(id, plan, data, labels)
+                    val logins = menu.logins
                     val result = offer(menu, keyboard)
                     if (elapsed() < budget && !signal.isCanceled) {
                         app.publish(menu)
+                        app.shownRows.add(plan, logins, SystemClock.elapsedRealtime())
                         result
                     } else null
                 }.getOrNull()
             } else null
             val fallback = if (response == null && !signal.isCanceled) {
                 app.offerUnlock(id, plan)?.let { offer ->
+                    app.shownRows.add(plan, mapOf(offer.token to null), SystemClock.elapsedRealtime())
                     val row = unlockRow()
                     FillResponse.Builder().addDataset(
                         authenticated(plan, row, offer.token, chips(listOf(row), keyboard)[0])
@@ -167,7 +170,8 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val remaining = budget - elapsed()
         if (remaining <= 0) return complete(null)
         app.handler.postDelayed({ complete(null) }, remaining)
-        app.call(id, "matches", plan.arguments(id) + ("previews" to app.previews), ::complete)
+        app.call(id, "matches", plan.arguments(id) +
+            mapOf("previews" to app.previews, "loginKey" to app.loginKey), ::complete)
     }
 
     private fun offer(menu: Menu, keyboard: InlineSuggestionsRequest?): FillResponse {

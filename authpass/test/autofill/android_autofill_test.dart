@@ -118,6 +118,7 @@ void main() {
   const identity = MethodChannel('app.authpass/autofill');
   const service = MethodChannel('codeux.design/autofill_service');
   const site = {'scheme': 'https', 'domain': 'login.example.com'};
+  final loginKey = Uint8List(32);
   final sent = <MethodCall>[];
   late _Analytics analytics;
   late KdbxFile file;
@@ -128,6 +129,7 @@ void main() {
     bool covered = true,
     List<Map<String, String?>> claims = const [site],
     bool? popupUsername,
+    KdbxEntry? tapped,
   }) {
     messenger.setMockMethodCallHandler(identity, (call) async {
       if (popupUsername != null && call.method == 'fill') {
@@ -139,6 +141,10 @@ void main() {
         if (popupUsername != null) ...{
           'popupPicker': true,
           'username': popupUsername,
+          'loginKey': loginKey,
+        },
+        if (tapped != null) ...{
+          'login': autofillLoginHash(tapped, loginKey),
         },
         'requester': package,
         'trustedBrowser': trusted,
@@ -219,7 +225,12 @@ void main() {
     Future<Object?> invoke(String method, Map<String, Object> args) async {
       final response = await messenger.handlePlatformMessage(
         channel.name,
-        channel.codec.encodeMethodCall(MethodCall(method, args)),
+        channel.codec.encodeMethodCall(
+          MethodCall(method, {
+            if (method == 'matches') ...{'loginKey': loginKey},
+            ...args,
+          }),
+        ),
         null,
       );
       return response == null ? null : channel.codec.decodeEnvelope(response);
@@ -724,6 +735,53 @@ void main() {
       verifyNever(bloc.addAutofillLink(any, any));
     });
 
+    testWidgets('an old row finds its login again, with its new password', (
+      tester,
+    ) async {
+      final entry = add('Account', link);
+      await tester.pump();
+      final matches = await menu(1) as Map<Object?, Object?>;
+      final login = (matches['logins'] as List<Object?>).single as String;
+      // Any change ends the request, as the timeout does.
+      entry
+        ..setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'))
+        ..setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString('changed'),
+        );
+      await tester.pump();
+      expect(await choose(1, 0), isNull);
+
+      Future<Object?> find(int id, {String? hash}) => invoke('find', {
+        'id': id,
+        'revision': 1,
+        'login': hash ?? login,
+        'loginKey': loginKey,
+      });
+      expect(await find(1), isNull);
+      await menu(2);
+      expect(await find(2, hash: 'unknown'), {'rows': <Object>[]});
+      await menu(3);
+      expect(await find(3), {
+        'rows': [
+          {'label': 'Renamed · s•••', 'saved': link},
+        ],
+      });
+      expect(await share(3, 1, confirmed: false), isNull);
+      expect(await share(3, 1), {
+        'username': 'synthetic',
+        'password': 'changed',
+      });
+
+      entry.setString(
+        KdbxKeyCommon.URL,
+        PlainValue('androidapp://app.fixture.other'),
+      );
+      await tester.pump();
+      await menu(4);
+      expect(await find(4), {'rows': <Object>[]});
+    });
+
     testWidgets('only commit the opted-in manual choice once', (tester) async {
       final entry = add('Solo');
       add('Existing', link);
@@ -1200,6 +1258,66 @@ void main() {
       'username': 'synthetic',
       'password': 'dummy',
     });
+  });
+
+  testWidgets('an old suggestion asks for its login after unlock', (
+    tester,
+  ) async {
+    final loc = AppLocalizationsEn();
+    add('Other', 'https://login.example.com');
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    await picker(tester);
+    // An exact website fills without a question only from a new suggestion.
+    expect(sent, isEmpty);
+    expect(find.text(loc.autofillOldWarning), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Account'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(sent.single.method, 'fill');
+  });
+
+  testWidgets('an old suggestion of an app keeps the usual warning', (
+    tester,
+  ) async {
+    const link = 'androidapp://app.example.reader';
+    final entry = add('Account', link);
+    request(
+      package: 'app.example.reader',
+      trusted: false,
+      claims: [],
+      popupUsername: true,
+      tapped: entry,
+    );
+    await picker(tester);
+    expect(find.text(AppLocalizationsEn().autofillWarning), findsOneWidget);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
+
+  testWidgets('an old suggestion without its login shows the list', (
+    tester,
+  ) async {
+    final moved = add('Moved', 'https://other.example.com');
+    request(popupUsername: true, tapped: moved);
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Moved'), findsOneWidget);
+    expect(sent, isEmpty);
   });
 
   testWidgets('a refresh rebuilds Android URL matches', (tester) async {

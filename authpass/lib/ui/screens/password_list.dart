@@ -374,23 +374,12 @@ class _PasswordListContentState extends State<PasswordListContent>
       widget._onEntrySelected(entry, type);
       return;
     }
-    final analytics = context.read<Analytics>();
-    final events = analytics.events;
     if (widget.isAutofillSelector && type == EntrySelectionType.activeOpen) {
-      final request = _autofillRequest;
-      if (request != null &&
-          await request.fill(
-            context,
-            entry,
-            context.read<CommonFields>(),
-            analytics.trackAutofillOutcome,
-          )) {
-        events.trackAutofillSelect();
-      }
+      await _fillAutofill(entry);
       return;
     }
     widget._onEntrySelected(entry, type);
-    events.trackSelectEntry(type: type);
+    context.read<Analytics>().events.trackSelectEntry(type: type);
   }
 
   //  final _isolateRunner = IsolateRunner.spawn();
@@ -491,6 +480,25 @@ class _PasswordListContentState extends State<PasswordListContent>
     context.read<Analytics>().events.trackAutofillFilter(
       matched: matches.isNotEmpty,
     );
+    // Somebody already chose this login in an old suggestion. The list stays
+    // behind the question, for choosing another one.
+    if (request.tappedLogin(widget.kdbxBloc) case final entry?) {
+      await _fillAutofill(entry, old: true);
+    }
+  }
+
+  Future<void> _fillAutofill(KdbxEntry entry, {bool old = false}) async {
+    final analytics = context.read<Analytics>();
+    if (await _autofillRequest?.fill(
+          context,
+          entry,
+          context.read<CommonFields>(),
+          analytics.trackAutofillOutcome,
+          old: old,
+        ) ==
+        true) {
+      analytics.events.trackAutofillSelect();
+    }
   }
 
   /// Whether the list currently shows url matches rather than a text search.

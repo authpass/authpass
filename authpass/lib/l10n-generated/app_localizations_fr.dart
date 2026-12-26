@@ -1302,6 +1302,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'AuthPass can’t verify this match. Only share your password if you trust this app.';
 
   @override
+  String get autofillOldWarning =>
+      'This suggestion isn’t new. Only share this login if you still want to sign in here.';
+
+  @override
   String get autofillRequester => 'Requesting app';
 
   @override
