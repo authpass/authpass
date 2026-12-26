@@ -35,6 +35,7 @@ const _plainLetters = {
   'η': 'ή',
   'ι': 'ίϊΐ',
   'ο': 'ό',
+  'σ': 'ς',
   'υ': 'ύϋΰ',
   'ω': 'ώ',
   'е': 'ёѐ',
@@ -64,6 +65,60 @@ String foldForSorting(String text) {
     result.write(_replacements[rune] ?? String.fromCharCode(rune));
   }
   return result.toString();
+}
+
+/// Where any of [terms], from [foldForSorting], is in [text]. From the start
+/// and without overlaps.
+List<(int start, int end)> findFolded(String text, Iterable<String> terms) {
+  // Folding can make a letter longer or shorter, so this remembers for every
+  // unit of the result where it came from.
+  final folded = StringBuffer();
+  final starts = <int>[];
+  final ends = <int>[];
+  var offset = 0;
+  for (final rune in text.runes) {
+    final letter = String.fromCharCode(rune);
+    final end = offset + letter.length;
+    if (_isMark(rune)) {
+      // It belongs to the letter before it.
+      if (ends.isNotEmpty) {
+        ends.last = end;
+      }
+    } else {
+      for (final lower in letter.toLowerCase().runes) {
+        if (_isMark(lower)) {
+          continue;
+        }
+        final plain = _replacements[lower] ?? String.fromCharCode(lower);
+        folded.write(plain);
+        for (var i = 0; i < plain.length; i++) {
+          starts.add(offset);
+          ends.add(end);
+        }
+      }
+    }
+    offset = end;
+  }
+  final haystack = folded.toString();
+  final found = [
+    for (final term in terms) ...[
+      if (term.isNotEmpty) ...[
+        for (final match in term.allMatches(haystack)) ...[
+          (starts[match.start], ends[match.end - 1]),
+        ],
+      ],
+    ],
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  final merged = <(int, int)>[];
+  for (final (start, end) in found) {
+    if (merged.isNotEmpty && start <= merged.last.$2) {
+      final (from, to) = merged.last;
+      merged.last = (from, end > to ? end : to);
+    } else {
+      merged.add((start, end));
+    }
+  }
+  return merged;
 }
 
 /// Alphabets with few enough letters to have a heading for each.

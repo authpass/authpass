@@ -1118,6 +1118,10 @@
   "@preferencesSearchFields": {
     "description": ""
   },
+  "preferencesSearchFieldsDefault": "Everything except passwords and other hidden fields",
+  "@preferencesSearchFieldsDefault": {
+    "description": "What is searched if the user chose no fields. Stands alone, and also as defaultSearchFields in preferencesSearchFieldPromptHelp."
+  },
   "preferencesSearchFieldPromptTitle": "Search fields",
   "@preferencesSearchFieldPromptTitle": {
     "description": ""
@@ -3684,6 +3688,20 @@
   "searchNoResults": "Nothing found.",
   "@searchNoResults": {
     "description": "Shown in place of the results of a search."
+  },
+  "searchNotHidden": "Passwords and other hidden fields are not searched.",
+  "@searchNotHidden": {
+    "description": "Shown below searchNoResults."
+  },
+  "searchFoundIn": "Found in {fieldName}",
+  "@searchFoundIn": {
+    "description": "Shown in small letters below a result of a search, if what somebody searched for is neither in its title nor in its username.",
+    "placeholders": {
+      "fieldName": {
+        "type": "String",
+        "description": "Name of the field, for example Notes. It can be one which the user created."
+      }
+    }
   },
   "searchClear": "End search",
   "@searchClear": {

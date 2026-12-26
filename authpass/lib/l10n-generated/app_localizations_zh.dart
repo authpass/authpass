@@ -1082,6 +1082,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get preferencesSearchFields => '自定义搜索范围';
 
   @override
+  String get preferencesSearchFieldsDefault =>
+      'Everything except passwords and other hidden fields';
+
+  @override
   String get preferencesSearchFieldPromptTitle => '搜索范围';
 
   @override
@@ -3039,6 +3043,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get searchNoResults => 'Nothing found.';
+
+  @override
+  String get searchNotHidden =>
+      'Passwords and other hidden fields are not searched.';
+
+  @override
+  String searchFoundIn(String fieldName) {
+    return 'Found in $fieldName';
+  }
 
   @override
   String get searchClear => 'End search';

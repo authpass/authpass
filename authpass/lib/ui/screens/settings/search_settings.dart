@@ -2,7 +2,6 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -17,9 +16,7 @@ class SearchSettings extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final appData = context.watch<AppData>();
     final appDataBloc = context.read<AppDataBloc>();
-    final defaultFields = CommonFields.defaultSearchFields
-        .map((field) => field.key)
-        .join(CharConstants.comma);
+    final defaultFields = loc.preferencesSearchFieldsDefault;
     return Column(
       children: [
         ListTile(
