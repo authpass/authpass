@@ -9,6 +9,8 @@ import 'package:html/parser.dart' show HtmlParser;
 // ignore: implementation_imports
 import 'package:html/src/token.dart' show StartTagToken;
 // ignore: implementation_imports
+import 'package:html/src/tokenizer.dart' show HtmlTokenizer;
+// ignore: implementation_imports
 import 'package:html/src/treebuilder.dart' show TreeBuilder;
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -69,9 +71,7 @@ class MailContent {
     final html = body == null ? null : source;
     final designed = body == null ? null : _HtmlText.read(body);
     final plain = _notBlank(mail.decodeTextPlainPart());
-    final text = _readable(
-      plain ?? designed?.text ?? _withoutTags(source),
-    );
+    final text = _readable(plain ?? designed?.text ?? _withoutTags(source));
     final lines = _lines(text);
     return MailContent._(
       text: text,
@@ -101,9 +101,11 @@ class MailContent {
     link: null,
   );
 
-  static String? _withoutTags(String? html) => html
-      ?.replaceAll(_tag, CharConstants.space)
-      .replaceAll(_HtmlText._spaces, CharConstants.space);
+  static String? _withoutTags(String? html) => html == null
+      ? null
+      : _withoutHidden(html)
+            .replaceAll(_tag, CharConstants.space)
+            .replaceAll(_HtmlText._spaces, CharConstants.space);
 
   static String _readable(String? text) => _first(
     (text ?? CharConstants.empty)
@@ -344,12 +346,19 @@ bool _hasWords(String text) => _word.hasMatch(text);
 String _last(String text, int length) =>
     text.length > length ? text.substring(text.length - length) : text;
 
+/// What is in [text] just before [end].
+String _before(String text, int end, int length) =>
+    text.substring(end > length ? end - length : 0, end);
+
 String _first(String text, int length) =>
     text.length > length ? text.substring(0, length) : text;
 
 // Links
 
 typedef _Link = ({String label, Uri uri});
+
+/// One mail can have thousands of links in a line, or in each other.
+const _maxLabel = 300;
 
 final _actionWord = RegExp(
   nonNls(
@@ -418,9 +427,11 @@ Iterable<_Link> _textLinks(List<String> lines) sync* {
       if (uri == null) {
         continue;
       }
-      final before = line.substring(0, match.start).trim();
+      final before = _before(line, match.start, _maxLabel).trim();
       yield (
-        label: before.isEmpty && index > 0 ? lines[index - 1] : before,
+        label: before.isEmpty && index > 0
+            ? _last(lines[index - 1], _maxLabel)
+            : before,
         uri: uri,
       );
     }
@@ -429,16 +440,60 @@ Iterable<_Link> _textLinks(List<String> lines) sync* {
 
 final _tag = RegExp(r'</?[a-zA-Z][^<>]*>'); // NON-NLS
 
-/// The parser takes very long for these, and nobody writes them.
-final _longName = RegExp(r'</?[a-zA-Z][^\s/>]{100}'); // NON-NLS
+/// The start and the end of what is no text.
+final _hiddenStart = RegExp(
+  r'<(?:!--|(style|script)\b)', // NON-NLS
+  caseSensitive: false,
+);
+final _commentEnd = RegExp('-->'); // NON-NLS
+final _styleEnd = RegExp('</style', caseSensitive: false); // NON-NLS
+final _scriptEnd = RegExp('</script', caseSensitive: false); // NON-NLS
 
-/// Null if it takes too long to read [html] or to show it.
-dom.Element? _parse(String html) {
+/// Without comments, styles and scripts, also if they are not closed.
+String _withoutHidden(String html) {
+  final buffer = StringBuffer();
+  var position = 0;
+  while (true) {
+    final start = _hiddenStart.allMatches(html, position).firstOrNull;
+    buffer.write(html.substring(position, start?.start));
+    if (start == null) {
+      return buffer.toString();
+    }
+    final end = switch (start[1]?.toLowerCase()) {
+      null => _commentEnd,
+      'style' => _styleEnd, // NON-NLS
+      _ => _scriptEnd,
+    }.allMatches(html, start.end).firstOrNull;
+    if (end == null) {
+      return buffer.toString();
+    }
+    // The rest of the end tag is not text either.
+    buffer.write(CharConstants.space);
+    final close = html.indexOf(nonNls('>'), end.start);
+    if (close < 0) {
+      return buffer.toString();
+    }
+    position = close + 1;
+  }
+}
+
+/// The parser takes very long for these, and nobody writes them.
+final _longName = RegExp(
+  r'</?[a-zA-Z][^\s/>]{100}|<![a-zA-Z][^>]{1000}', // NON-NLS
+);
+
+/// Null if it takes too long to read [html] or to show it. This reads it in the
+/// same way as the widget which shows it, because other ways lead to another
+/// tree.
+List<dom.Node>? _parse(String html) {
   if (_longName.hasMatch(html)) {
     return null;
   }
   try {
-    return HtmlParser(html, tree: _LimitedTree()).parse().body;
+    return HtmlParser(
+      _LimitedTokenizer(html),
+      tree: _LimitedTree(),
+    ).parseFragment().nodes;
   } on _TooLarge {
     return null;
   }
@@ -446,6 +501,25 @@ dom.Element? _parse(String html) {
 
 class _TooLarge implements Exception {
   const _TooLarge();
+}
+
+/// Stops before all the tags take too long. For each, the parser can look at
+/// every element which is open, also if nothing comes of it.
+class _LimitedTokenizer extends HtmlTokenizer {
+  _LimitedTokenizer(super.doc) : super(parseMeta: false);
+
+  static const _maxWork = 3000000;
+
+  int _work = 0;
+
+  @override
+  bool moveNext() {
+    _work += 1 + parser!.tree.openElements.length;
+    if (_work > _maxWork) {
+      throw const _TooLarge();
+    }
+    return super.moveNext();
+  }
 }
 
 /// Stops at limits which real newsletters don't reach. A short mail can have
@@ -471,7 +545,11 @@ class _LimitedTree extends TreeBuilder {
 class _HtmlText {
   _HtmlText._();
 
-  factory _HtmlText.read(dom.Element body) => _HtmlText._().._visit(body);
+  factory _HtmlText.read(List<dom.Node> nodes) {
+    final text = _HtmlText._();
+    nodes.forEach(text._visit);
+    return text;
+  }
 
   static final Set<String> _hidden = nonNls({
     'script',
@@ -560,10 +638,25 @@ class _HtmlText {
     _buffer.write(end);
   }
 
-  static String _label(dom.Element link) => [
-    link.text,
-    ...link
-        .querySelectorAll(nonNls('img'))
-        .map((image) => image.attributes[nonNls('alt')] ?? CharConstants.empty),
-  ].join(CharConstants.space).replaceAll(_spaces, CharConstants.space).trim();
+  static String _label(dom.Element link) {
+    final buffer = StringBuffer();
+    void add(dom.Node node) {
+      if (buffer.length > _maxLabel) {
+        return;
+      }
+      if (node is dom.Text) {
+        buffer.write(_first(node.data, _maxLabel));
+      } else if (node is dom.Element && node.localName == nonNls('img')) {
+        buffer
+          ..write(CharConstants.space)
+          ..write(node.attributes[nonNls('alt')] ?? CharConstants.empty)
+          ..write(CharConstants.space);
+      } else {
+        node.nodes.forEach(add);
+      }
+    }
+
+    add(link);
+    return buffer.toString().replaceAll(_spaces, CharConstants.space).trim();
+  }
 }
