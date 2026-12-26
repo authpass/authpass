@@ -232,6 +232,62 @@ void main() {
       expect(restored.uuid, 'first');
       expect((await restored.content().last).content, edited);
     });
+
+    /// Changes the app data like another tab, which this one does not notice.
+    void updateInOtherTab(void Function(AppDataBuilder b) updates) {
+      final storage = web.window.localStorage;
+      final data = serializers.deserializeWith(
+        AppData.serializer,
+        jsonDecode(storage.getItem('AppData')!),
+      )!;
+      storage.setItem('AppData', jsonEncode(data.rebuild(updates).toJson()));
+    }
+
+    test('keep what another tab added, removed or changed', () async {
+      await (await open('kept')).contentWrite(edited, metadata: null);
+      await (await open('removed')).contentWrite(edited, metadata: null);
+      final other = FileSourceWeb(databaseName: 'Other', uuid: 'other');
+      await other.contentWrite(edited, metadata: null);
+      updateInOtherTab(
+        (b) => b
+          ..theme = AppDataTheme.dark
+          ..previousFiles.removeWhere((file) => file.uuid == 'removed')
+          ..previousFiles.add(OpenedFile.fromFileSource(other, 'Other')),
+      );
+
+      await (await open('mine')).contentWrite(edited, metadata: null);
+
+      expect((await recent()).map((f) => f.uuid), ['mine', 'other', 'kept']);
+      expect((await appDataBloc.load()).theme, AppDataTheme.dark);
+    });
+
+    test('keep every one of several changes at once', () async {
+      await Future.wait([
+        for (var i = 0; i < 5; i++) ...[
+          appDataBloc.openedFile(
+            FileSourceWeb(databaseName: 'Family', uuid: 'file$i'),
+            name: 'Family',
+          ),
+        ],
+      ]);
+
+      expect((await appDataBloc.load()).previousFiles, hasLength(5));
+    });
+
+    test('can be changed when the stored data is gone or broken', () async {
+      await (await open('kept')).contentWrite(edited, metadata: null);
+      for (final broken in [null, '', '{', '[]', '{"previousFiles":1}']) {
+        if (broken == null) {
+          web.window.localStorage.removeItem('AppData');
+        } else {
+          web.window.localStorage.setItem('AppData', broken);
+        }
+
+        await appDataBloc.update((b, _) => b.theme = AppDataTheme.light);
+
+        expect((await recent()).map((f) => f.uuid), ['kept']);
+      }
+    });
   });
 
   group('vaults stored in the browser', () {

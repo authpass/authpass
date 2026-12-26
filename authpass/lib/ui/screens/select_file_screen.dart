@@ -563,7 +563,8 @@ class _RecentVaultTile extends StatelessWidget {
 
   Future<void> _forget(AppDataBloc appDataBloc) =>
       appDataBloc.update((builder, data) {
-        builder.previousFiles.remove(file);
+        // Another tab can have changed its name.
+        builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
       });
 
   /// Deletes the copy in the browser, after offering to download it.
