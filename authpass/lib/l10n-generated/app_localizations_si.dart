@@ -1340,6 +1340,12 @@ class AppLocalizationsSi extends AppLocalizations {
   String get swipeCopyUsername => 'පරිශීලක නාමය පිටපත්';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists => 'Entry has no username defined.';
 
   @override

@@ -1345,6 +1345,12 @@ class AppLocalizationsSk extends AppLocalizations {
   String get swipeCopyUsername => 'Kopírovať používateľské meno';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists => 'Entry has no username defined.';
 
   @override

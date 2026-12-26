@@ -1342,6 +1342,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get swipeCopyUsername => 'Copiar Usuário';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists =>
       'Entrada não possui um nome de usuário definido.';
 

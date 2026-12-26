@@ -1344,6 +1344,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get swipeCopyUsername => 'Gebruikersnaam kopiëren';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists =>
       'Item heeft geen gebruikersnaam ingesteld.';
 
