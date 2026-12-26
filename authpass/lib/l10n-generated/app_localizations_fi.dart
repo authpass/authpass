@@ -1344,6 +1344,12 @@ class AppLocalizationsFi extends AppLocalizations {
   String get swipeCopyUsername => 'Kopioi Käyttäjänimi';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists => 'Käyttäjänimeä ei ole määritelty.';
 
   @override
