@@ -85,7 +85,9 @@ class _ChoiceDialog<T> extends HookWidget {
           controller: scrollController,
           child: RadioGroup<int>(
             groupValue: selected,
-            onChanged: (index) => Navigator.of(context).pop(choices[index!]),
+            onChanged: (index) => Navigator.of(
+              context,
+            ).pop(index == null ? null : choices[index]),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -100,6 +102,8 @@ class _ChoiceDialog<T> extends HookWidget {
                   RadioListTile<int>(
                     key: index == selected ? selectedKey : null,
                     value: index,
+                    // Choosing the same again closes the dialog, too.
+                    toggleable: true,
                     title: Text(choice.label),
                     subtitle: choice.detail == null
                         ? null

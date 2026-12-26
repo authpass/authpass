@@ -14,6 +14,7 @@ import 'package:authpass/ui/screens/settings/vault_settings.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -230,7 +231,8 @@ class _Overview extends StatelessWidget {
               subtitle: Text(loc.settingsSecuritySummary),
             ),
             // A computer has more to set up, on a page of its own.
-            if (AndroidPopupSession.isLauncher) ...[
+            if (AuthPassPlatform.isAndroid ||
+                AndroidPopupSession.isLauncher) ...[
               tile(
                 SettingsPage.autofill,
                 icon: const Icon(AppIcons.autofill),

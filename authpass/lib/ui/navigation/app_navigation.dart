@@ -172,6 +172,11 @@ enum SettingsPage { security, autofill, appearance, search, vaults, help }
 class AppNavigation extends ChangeNotifier {
   AppNavigation({this.hasUnsavedEdit});
 
+  /// The one of the main screen, if that is there. A route above it needs this
+  /// before it locks the vaults, for example the settings which the menu of a
+  /// Mac opens.
+  static AppNavigation? current;
+
   /// Whether the open entry has changes which going away would lose.
   final bool Function()? hasUnsavedEdit;
 

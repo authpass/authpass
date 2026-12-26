@@ -102,7 +102,16 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
   final _listKey = GlobalKey();
 
   @override
+  void initState() {
+    super.initState();
+    AppNavigation.current = _navigation;
+  }
+
+  @override
   void dispose() {
+    if (AppNavigation.current == _navigation) {
+      AppNavigation.current = null;
+    }
     _openEntry.dispose();
     _navigation.dispose();
     super.dispose();
@@ -243,15 +252,12 @@ class _SectionsState extends State<_Sections> {
     skipTraversal: true,
   );
   AppSection? _section;
-  SettingsPage? _settingsPage;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final AppNavigation(:section, :settingsPage) = context
-        .watch<AppNavigation>();
-    if (_section != null &&
-        (_section != section || _settingsPage != settingsPage)) {
+    final section = context.watch<AppNavigation>().section;
+    if (_section != null && _section != section) {
       // The focus was in what is hidden now, and shortcuts need one.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // A search can have asked for it just now.
@@ -262,7 +268,6 @@ class _SectionsState extends State<_Sections> {
       });
     }
     _section = section;
-    _settingsPage = settingsPage;
   }
 
   @override

@@ -1750,6 +1750,12 @@ abstract class AppLocalizations {
   /// **'Android is using AuthPass. Tap a login field to get started.'**
   String get androidAutofillOn;
 
+  /// On the AutoFill page of the settings on Android 7, instead of the switch for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill needs Android 8 or later.'**
+  String get androidAutofillUnsupported;
+
   /// Retry action after Android cannot report the selected provider.
   ///
   /// In en, this message translates to:

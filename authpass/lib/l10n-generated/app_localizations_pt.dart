@@ -988,6 +988,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Android is using AuthPass. Tap a login field to get started.';
 
   @override
+  String get androidAutofillUnsupported => 'AutoFill needs Android 8 or later.';
+
+  @override
   String get androidAutofillUnknown =>
       'Couldn’t check Android autofill. Tap to try again.';
 

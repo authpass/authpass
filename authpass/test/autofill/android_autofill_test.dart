@@ -544,9 +544,10 @@ void main() {
       const service = MethodChannel('codeux.design/autofill_service');
       var previews = false;
       var enabled = false;
-      addTearDown(() {
+      addTearDown(() async {
         messenger.setMockMethodCallHandler(channel, null);
         messenger.setMockMethodCallHandler(service, null);
+        await AndroidPopupSession.initialize();
       });
       messenger.setMockMethodCallHandler(service, (call) async {
         if (call.method == 'requestSetAutofillService') {
@@ -556,12 +557,16 @@ void main() {
         return enabled;
       });
       messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'session') {
+          return 'launcher';
+        }
         if (call.method == 'setPreviews') {
           previews = call.arguments as bool;
           return true;
         }
         return previews;
       });
+      await AndroidPopupSession.initialize();
       final loc = AppLocalizationsEn();
       await tester.pumpWidget(
         MaterialApp(

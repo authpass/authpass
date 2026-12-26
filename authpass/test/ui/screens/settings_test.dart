@@ -213,6 +213,11 @@ void main() {
     await tap(tester, find.text(loc.navSettings));
     await tap(tester, find.text(loc.settingsAppearance));
     await tap(tester, find.text(loc.preferenceLanguage));
+    // The same again changes nothing, but closes the dialog.
+    await tap(tester, find.text(loc.preferenceSystemDefault).last);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(saved(harness).localeOverride, isNull);
+    await tap(tester, find.text(loc.preferenceLanguage));
     await tap(tester, find.text('Deutsch'));
     expect(find.byType(AlertDialog), findsNothing);
     expect(saved(harness).localeOverride, 'de');

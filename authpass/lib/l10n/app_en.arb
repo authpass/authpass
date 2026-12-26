@@ -1022,6 +1022,10 @@
   "@androidAutofillOff": {"description": "Setup instructions while AuthPass is not the selected Android provider."},
   "androidAutofillOn": "Android is using AuthPass. Tap a login field to get started.",
   "@androidAutofillOn": {"description": "Android has confirmed AuthPass as the current provider."},
+  "androidAutofillUnsupported": "AutoFill needs Android 8 or later.",
+  "@androidAutofillUnsupported": {
+    "description": "On the AutoFill page of the settings on Android 7, instead of the switch for AutoFill."
+  },
   "androidAutofillUnknown": "Couldn’t check Android autofill. Tap to try again.",
   "@androidAutofillUnknown": {"description": "Retry action after Android cannot report the selected provider."},
   "androidAutofillBrowserOn": "Set to use Android’s autofill service",
