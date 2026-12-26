@@ -7,6 +7,7 @@ release notes. Untagged entries go everywhere.
 ## 2.0.0
 
 * A new look, the same on every platform, in light and dark.
+* A new app icon.
 * New navigation: entries, one-time codes, groups, generator and settings are always one tap away. The search is always visible.
 * Entries open for reading. One tap copies a username, password or code.
 * A clearer start for creating, opening and unlocking a vault.
