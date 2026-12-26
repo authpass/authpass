@@ -1868,36 +1868,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get editAction => 'Редагувати';
 
   @override
-  String get mailboxEnableLabel => 'ввімкнути (знову)';
-
-  @override
-  String get mailboxEnableHint => 'Продовжити отримувати листи';
-
-  @override
-  String get mailboxDisableLabel => 'Вимкнути';
-
-  @override
-  String get mailboxDisableHint => 'Більше не отримувати листів';
-
-  @override
-  String get mailListNoMail => 'Ви ще не отримували жодних листів.';
-
-  @override
-  String mailboxLabelPrefixForEntry(Object entryLabel) {
-    return 'Запис: $entryLabel';
-  }
-
-  @override
-  String mailboxLabelPrefixUnknownEntry(Object entryUuid) {
-    return 'Невідомий запис: $entryUuid';
-  }
-
-  @override
-  String mailboxLabelPrefixCreatedAt(Object dateTime) {
-    return 'Створено: $dateTime';
-  }
-
-  @override
   String get masterPasswordDescription =>
       'Головний пароль використовується для безпечного шифрування бази паролів. Його неможливо відновити, тож переконайтеся що ви його пам\'ятаєте.';
 
@@ -2313,35 +2283,523 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get mailSubject => 'Тема';
+  String get mailInbox => 'Inbox';
 
   @override
-  String get mailFrom => 'Від';
+  String get mailShowPlaces => 'Choose which mail to show';
 
   @override
-  String get mailDate => 'Дата';
+  String mailNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get mailMailbox => 'Поштова скринька';
+  String get mailUnread => 'New';
 
   @override
-  String get mailNoData => 'Немає даних';
+  String get mailAddresses => 'Addresses';
 
   @override
-  String get mailMailboxesTitle => 'Поштові скриньки';
+  String get mailNewAddress => 'New address';
 
   @override
-  String get mailboxCreateButtonLabel => 'Створити';
+  String get mailAddressOff => 'Off';
 
   @override
-  String get mailboxNameInputDialogTitle =>
-      'Назва поштової скриньки (не обовʼязково)';
+  String get mailToday => 'Today';
 
   @override
-  String get mailboxNameInputLabel => '(Внутрішня) Назва';
+  String get mailYesterday => 'Yesterday';
 
   @override
-  String get mailScreenTitle => 'Електронна пошта AuthPass';
+  String get mailJustArrived => 'Just arrived';
+
+  @override
+  String get mailCode => 'Code in this mail';
+
+  @override
+  String get mailLink => 'Link in this mail';
+
+  @override
+  String get mailOpenLink => 'Open';
+
+  @override
+  String get mailCopyLink => 'Copy link';
+
+  @override
+  String get mailReceives => 'Receives mail';
+
+  @override
+  String get mailReceivesOn => 'On';
+
+  @override
+  String get mailReceivesOff => 'Off. Whoever writes to it gets an error.';
+
+  @override
+  String mailAddressCreated(String date) {
+    return 'Created $date';
+  }
+
+  @override
+  String get mailOpenEntry => 'Open entry';
+
+  @override
+  String get mailDeleteAddress => 'Delete address';
+
+  @override
+  String mailDeleteAddressTitle(String name) {
+    return 'Delete the address of $name?';
+  }
+
+  @override
+  String mailDeleteAddressMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Its $count messages are deleted, too.',
+      one: 'Its mail is deleted, too.',
+      zero: 'No mail has come to it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mailDeleteAddressAllMail => 'All mail to it is deleted, too.';
+
+  @override
+  String get mailDeleteAddressFinal =>
+      'This can’t be undone. If you only want no more mail, turn the address off.';
+
+  @override
+  String get mailDeleteAddressFinalOff => 'This can’t be undone.';
+
+  @override
+  String get mailTurnOffInstead => 'Turn off instead';
+
+  @override
+  String mailAddressTurnedOff(String name) {
+    return '$name: address turned off';
+  }
+
+  @override
+  String mailAddressTurnedOn(String name) {
+    return '$name: receives mail again';
+  }
+
+  @override
+  String get mailAddressDeleted => 'Address deleted';
+
+  @override
+  String get mailEmptyTitle => 'No mail yet';
+
+  @override
+  String get mailEmptyBody =>
+      'Give a website one of your addresses. What it sends arrives here, and your own address stays private.';
+
+  @override
+  String get mailAddressEmptyTitle => 'Nothing here yet';
+
+  @override
+  String get mailAddressEmptyBody => 'No mail has come to this address.';
+
+  @override
+  String get mailOlder => 'Look for older mail';
+
+  @override
+  String mailUnreadCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new messages',
+      one: '1 new message',
+      zero: 'No new mail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mailChoose => 'Choose a mail from the list to read it.';
+
+  @override
+  String get mailForward => 'Forward to me';
+
+  @override
+  String get mailForwarded => 'Forwarded to your own address';
+
+  @override
+  String get mailMarkUnread => 'Mark as unread';
+
+  @override
+  String get mailSwipeHint => 'Or swipe the mail to the side';
+
+  @override
+  String get mailMenu => 'Actions for this mail';
+
+  @override
+  String get mailAccountMenu => 'Addresses and account';
+
+  @override
+  String get mailDeleted => 'Mail deleted';
+
+  @override
+  String get mailNoSubject => 'No subject';
+
+  @override
+  String get mailNoText => 'This mail has no text.';
+
+  @override
+  String get vaultProtectedTitle => 'Your master password protects this vault';
+
+  @override
+  String get vaultProtectedBody =>
+      'It matters more than anything else here. Type it once to see how good it is.';
+
+  @override
+  String get vaultCheckPassword => 'Check your master password';
+
+  @override
+  String get vaultPasswordLowTitle => 'Your master password could be stronger';
+
+  @override
+  String get vaultPasswordLowBody =>
+      'A few more words help more than anything else here.';
+
+  @override
+  String get vaultChecking => 'Checking the passwords…';
+
+  @override
+  String get vaultCheckedHere =>
+      'Checked on this device. Nothing is sent anywhere.';
+
+  @override
+  String get vaultFineTitle => 'Your passwords look good';
+
+  @override
+  String get vaultFineBody =>
+      'None is used more than once or easy to guess. Short PINs don’t count.';
+
+  @override
+  String get vaultSectionFile => 'If somebody gets the file';
+
+  @override
+  String get vaultMasterPassword => 'Master password';
+
+  @override
+  String get vaultMasterPasswordHint =>
+      'Rated the next time you type it, or check it now';
+
+  @override
+  String get vaultMasterPasswordNone => 'Only a key file opens this vault';
+
+  @override
+  String get vaultStatusUnknown => 'Not checked';
+
+  @override
+  String get vaultStatusNone => 'None';
+
+  @override
+  String get vaultSectionPasswords => 'The passwords inside';
+
+  @override
+  String get vaultShared => 'Used more than once';
+
+  @override
+  String get vaultSharedNone => 'Every entry has its own password';
+
+  @override
+  String get vaultSharedShow => 'See shared passwords';
+
+  @override
+  String get vaultSharedWhy =>
+      'If one website loses its passwords, somebody can try yours on the others.';
+
+  @override
+  String get vaultEasy => 'Easy to guess';
+
+  @override
+  String get vaultEasyNone => 'No password is easy to guess';
+
+  @override
+  String get vaultEasyShow => 'See weak passwords';
+
+  @override
+  String get vaultEasyWhy =>
+      'Somebody who guesses tries passwords like these first. The generator makes better ones.';
+
+  @override
+  String get vaultSectionLoss => 'If you lose something';
+
+  @override
+  String get vaultCopy => 'Save a second copy';
+
+  @override
+  String get vaultCopyHint =>
+      'For example on a USB stick, if you lose access to this one';
+
+  @override
+  String get vaultCopyNote =>
+      'Nobody can reset your master password. Write it down and keep it somewhere safe.';
+
+  @override
+  String get vaultCopySaved =>
+      'Copy saved. It opens the same way as this vault.';
+
+  @override
+  String get vaultCopyFailed => 'The copy could not be saved.';
+
+  @override
+  String get vaultCopySame =>
+      'This is the vault itself. Choose another name or place for the copy.';
+
+  @override
+  String get vaultSectionContents => 'In this vault';
+
+  @override
+  String get vaultCountCodes => 'with a code';
+
+  @override
+  String get vaultCountDeleted => 'in the recycle bin';
+
+  @override
+  String get vaultSectionManage => 'Manage';
+
+  @override
+  String get vaultLocation => 'Where it is';
+
+  @override
+  String get vaultNameAndColor => 'Name and color';
+
+  @override
+  String get vaultNameLabel => 'Name';
+
+  @override
+  String get vaultUpgradeHint =>
+      'The newer format protects better against guessing';
+
+  @override
+  String get vaultFormat => 'Exact values';
+
+  @override
+  String get vaultFormatVersion => 'Format';
+
+  @override
+  String get vaultFormatCipher => 'Encryption';
+
+  @override
+  String get vaultFormatInner => 'Encryption of single passwords';
+
+  @override
+  String get vaultFormatKdf => 'Key derivation';
+
+  @override
+  String get vaultFormatMemory => 'Memory';
+
+  @override
+  String get vaultFormatRounds => 'Rounds';
+
+  @override
+  String get vaultFormatThreads => 'Threads';
+
+  @override
+  String get vaultCheckPrivate =>
+      'It stays on this device, and nothing about it is saved. The result is shown until you lock the vault.';
+
+  @override
+  String get vaultCheckAction => 'Check';
+
+  @override
+  String get vaultCheckWrong => 'This isn’t the master password of this vault.';
+
+  @override
+  String get vaultCheckWrongOrKeyFile =>
+      'This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.';
+
+  @override
+  String get vaultPasswordWords => 'common words or names';
+
+  @override
+  String get vaultPasswordRepeats => 'repetitions';
+
+  @override
+  String get vaultPasswordRows => 'simple rows';
+
+  @override
+  String get vaultPasswordDates => 'years or dates';
+
+  @override
+  String vaultBetterTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things can be better',
+      one: '1 thing can be better',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSharedGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'These $count have the same password',
+      one: '1 entry has this password',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultCountEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'entries',
+      one: 'entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultCountGroups(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'groups',
+      one: 'group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultCountPasskeys(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'passkeys',
+      one: 'passkey',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultCountAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'attachments',
+      one: 'attachment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultPasswordLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count characters',
+      one: '1 character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSharedCount(int passwords, int entries) {
+    String _temp0 = intl.Intl.pluralLogic(
+      passwords,
+      locale: localeName,
+      other: '$entries entries share $passwords passwords',
+      one: '$entries entries share a password',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultEasyExample(int count, String example) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries, for example $example',
+      one: '$example',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mailUnreadable =>
+      'This mail can’t be shown. You can forward it, and read it in another app.';
+
+  @override
+  String get mailTextCut =>
+      'This mail is too long to show all of it. Forward it to read the rest.';
+
+  @override
+  String mailWarningTitle(String name) {
+    return 'Not from the website of $name';
+  }
+
+  @override
+  String mailWarningBody(String domain, String name) {
+    return '$domain wrote to the address you use for $name. If you don’t know them, the address was probably passed on.';
+  }
+
+  @override
+  String get mailTurnOff => 'Turn address off';
+
+  @override
+  String get mailIsOff => 'This address is turned off.';
+
+  @override
+  String get mailPlainText =>
+      'The designed version can load pictures from the sender, who then knows that you opened it.';
+
+  @override
+  String get mailDesigned => 'Designed version';
+
+  @override
+  String get mailShowPlainText => 'Show plain text';
+
+  @override
+  String get mailShowDesigned => 'Show designed version';
+
+  @override
+  String get mailAttachments => 'Attachments';
+
+  @override
+  String get mailSentTo => 'Sent to';
+
+  @override
+  String get mailAllToAddress => 'All mail to this address';
+
+  @override
+  String get mailNewAddressBody =>
+      'You get a random address. Mail to it arrives here.';
+
+  @override
+  String get mailNewAddressLabel => 'What is it for?';
+
+  @override
+  String get mailNewAddressExample => 'For example: Holiday rental';
+
+  @override
+  String get mailNewAddressMissing => 'Give it a name, so you know it later.';
+
+  @override
+  String get mailNewAddressTip =>
+      'For a login, make the address in the entry instead, in the menu of the username field. Then its mail shows the entry.';
+
+  @override
+  String get mailCreateAddress => 'Create address';
+
+  @override
+  String mailAddressFor(String name) {
+    return 'Address for $name';
+  }
 
   @override
   String get mailSignOut => 'Sign out';
@@ -2352,20 +2810,6 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get mailSignOutBody =>
       'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
-
-  @override
-  String get mailTabBarTitleMailbox => 'Поштова скринька';
-
-  @override
-  String get mailTabBarTitleMail => 'Пошта';
-
-  @override
-  String get mailMailboxListEmpty => 'У вас поки що немає поштових скриньок.';
-
-  @override
-  String mailMailboxAddressCopied(Object mailboxAddress) {
-    return 'Скопійовано адресу поштової скриньки: $mailboxAddress';
-  }
 
   @override
   String get errorWhileSavingTitle => 'Помилка збереження';
@@ -2565,12 +3009,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get clearColor => 'Скинути колір';
 
   @override
-  String get databaseRenameInputLabel => 'Введіть ім\'я бази даних';
-
-  @override
-  String get databasePath => 'Шлях до файлу';
-
-  @override
   String get databaseStorageDevice => 'This device';
 
   @override
@@ -2584,12 +3022,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String databaseStorageAccount(String account) {
     return 'Signed in as $account';
   }
-
-  @override
-  String get databaseColor => 'Колір';
-
-  @override
-  String get databaseColorChoose => 'Виберіть колір, щоб розрізняти файли.';
 
   @override
   String get databaseAutofill => 'AutoFill';
@@ -2625,9 +3057,6 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get databaseAutofillSystemHint =>
       'Also turn AuthPass on in Settings › General › AutoFill & Passwords.';
-
-  @override
-  String get databaseKdbxVersion => 'Версія файлу KDBX';
 
   @override
   String databaseKdbxUpgradeVersion(Object versionName) {
@@ -2710,6 +3139,9 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get kdbx4UpgradeCopySameFile =>
       'This is the vault itself. Choose another name or folder for the copy.';
+
+  @override
+  String get databasePath => 'Шлях до файлу';
 
   @override
   String get databaseReload => 'Перезавантажити та злити';

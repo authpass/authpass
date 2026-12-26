@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -8,12 +11,12 @@ import 'package:authpass/ui/widgets/pick_file.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass/utils/password_strength.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:recase/recase.dart';
-import 'package:zxcvbn/zxcvbn.dart';
 
 class MasterPasswordChangeScreen extends StatelessWidget {
   const MasterPasswordChangeScreen({
@@ -68,15 +71,13 @@ class MasterPasswordChangeForm extends StatefulWidget {
 
 class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
     with FutureTaskStateMixin {
-  static final _zxcvbn = Zxcvbn();
-
   final _databaseName = TextEditingController();
   final TextEditingController _password = TextEditingController();
 
   final FocusNode _passwordFocus = FocusNode();
 
   final GlobalKey<FormState> _formKey = GlobalKey();
-  Result? _strength;
+  PasswordRating? _strength;
 
   @override
   void initState() {
@@ -132,14 +133,7 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
                     CharConstants.slash,
                   );
                   setState(() {
-                    if (value.isEmpty) {
-                      _strength = null;
-                    } else {
-                      _strength = _zxcvbn.evaluate(
-                        value,
-                        userInputs: userInput,
-                      );
-                    }
+                    _strength = PasswordRating.of(value, known: userInput);
                   });
                 },
                 validator: (val) {
@@ -205,6 +199,7 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
           }
         }
       }
+      unawaited(MasterPasswordRating.rate(widget.file, _password.text));
       final chosen = keyFile.chosenName;
       // ignore: use_build_context_synchronously
       context.showSnackBar(

@@ -2,24 +2,41 @@ import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_ui.dart';
+import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/navigation/places_list.dart';
+import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/screens/vault/master_password_check.dart';
+import 'package:authpass/ui/screens/vault/name_and_color.dart';
+import 'package:authpass/ui/screens/vault/vault_format.dart';
+import 'package:authpass/ui/screens/vault/vault_passwords.dart';
+import 'package:authpass/ui/screens/vault/vault_summary.dart';
+import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/compare_databases.dart';
 import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
+import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
+import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
+import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:intl/intl.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,10 +45,24 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 final _logger = Logger('manage_file');
 
+/// The page about a vault: how safe it is, what is in it, and everything which
+/// changes the vault as a whole.
 class ManageFileScreen extends StatefulWidget {
-  const ManageFileScreen({super.key, required this.fileSource});
+  const ManageFileScreen({
+    super.key,
+    required this.fileSource,
+    this.navigation,
+    this.onLeave,
+  });
 
   final FileSource fileSource;
+
+  /// Remembers which part is open, if this is in the settings of the main
+  /// screen.
+  final AppNavigation? navigation;
+
+  /// Goes back within the settings, instead of leaving the route.
+  final VoidCallback? onLeave;
 
   static Route<void> route(FileSource fileSource) => MaterialPageRoute(
     settings: const RouteSettings(name: '/manageFile'),
@@ -48,6 +79,10 @@ class _ManageFileScreenState extends State<ManageFileScreen>
     with StreamSubscriberMixin {
   FileSource? _currentFileSource;
 
+  /// Stays the same after the vault was saved somewhere else.
+  KdbxFile? _kdbxFile;
+  VaultPage _ownPage = VaultPage.overview;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -60,49 +95,150 @@ class _ManageFileScreenState extends State<ManageFileScreen>
     // when changing the database name, we have to refresh the file source.
     final kdbxBloc = Provider.of<KdbxBloc>(context);
     _currentFileSource = widget.fileSource;
+    _kdbxFile = kdbxBloc.fileForFileSource(widget.fileSource)?.kdbxFile;
     handleSubscription(
       kdbxBloc.openedFilesChanged.listen((event) {
         setState(() {
-          final newFile = kdbxBloc.fileForFileSource(widget.fileSource);
-          if (newFile != null) {
-            _currentFileSource = newFile.fileSource;
+          final vault = event.values.firstWhereOrNull(
+            (vault) => identical(vault.kdbxFile, _kdbxFile),
+          );
+          if (vault != null) {
+            _currentFileSource = vault.fileSource;
           }
         });
       }),
     );
   }
 
+  void _show(VaultPage page) {
+    if (widget.navigation case final navigation?) {
+      navigation.showVaultPage(page);
+    } else {
+      setState(() => _ownPage = page);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_currentFileSource!.displayName),
-      ),
-      body: ManageFile(
-        fileSource: _currentFileSource!,
-        onFileSourceChanged: (fileSource) {
-          // The user can leave while the database is being saved.
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _currentFileSource = fileSource;
-          });
-        },
-      ),
-    );
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([widget.navigation]),
+    builder: (context, _) {
+      final loc = AppLocalizations.of(context);
+      final fileSource = _currentFileSource!;
+      final vault = context.read<KdbxBloc>().fileForFileSource(fileSource);
+      final page = widget.navigation?.vaultPage ?? _ownPage;
+      final isPart = page != VaultPage.overview;
+      final onBack = isPart ? () => _show(VaultPage.overview) : widget.onLeave;
+      return BackStep(
+        enabled: onBack != null,
+        onBack: () => onBack?.call(),
+        child: Scaffold(
+          appBar: AppBar(
+            leading: onBack == null ? null : BackButton(onPressed: onBack),
+            title: isPart
+                ? Text(_title(loc, page))
+                : Row(
+                    children: [
+                      if (vault != null) ...[
+                        VaultMark(vault: vault),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(child: Text(fileSource.displayName)),
+                    ],
+                  ),
+          ),
+          body: vault == null ? null : _part(page, fileSource, vault.kdbxFile),
+        ),
+      );
+    },
+  );
+
+  static String _title(AppLocalizations loc, VaultPage page) => switch (page) {
+    VaultPage.overview => loc.vaultSectionManage,
+    VaultPage.shared => loc.vaultShared,
+    VaultPage.easy => loc.vaultEasy,
+    VaultPage.format => loc.vaultFormat,
+  };
+
+  Widget _part(VaultPage page, FileSource fileSource, KdbxFile file) =>
+      switch (page) {
+        VaultPage.overview => ManageFile(
+          fileSource: fileSource,
+          onShow: _show,
+          onClosed: _closed,
+          onFileSourceChanged: (fileSource) {
+            // The user can leave while the database is being saved.
+            if (!mounted) {
+              return;
+            }
+            widget.navigation?.vaultMoved(fileSource);
+            setState(() {
+              _currentFileSource = fileSource;
+            });
+          },
+        ),
+        VaultPage.shared || VaultPage.easy => VaultPasswordList(
+          key: PageStorageKey(page.name),
+          file: file,
+          shared: page == VaultPage.shared,
+        ),
+        VaultPage.format => _VaultScrollView(
+          name: page.name,
+          child: VaultFormat(file: file),
+        ),
+      };
+
+  void _closed() {
+    if (widget.onLeave case final onLeave?) {
+      onLeave();
+    } else if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 }
 
+/// One part of the page, which goes on where it was after a visit to another.
+class _VaultScrollView extends StatelessWidget {
+  _VaultScrollView({required String name, required this.child})
+    : super(key: PageStorageKey(name));
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AuthPassScrollbar(
+    builder: (context, controller) => SingleChildScrollView(
+      controller: controller,
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: Breakpoints.maxTextWidth,
+          ),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
+/// The first part, with everything which leads to the others.
 class ManageFile extends StatefulWidget {
   const ManageFile({
     super.key,
     required this.fileSource,
     required this.onFileSourceChanged,
+    this.onShow,
+    this.onClosed,
   });
 
   final FileSource fileSource;
   final void Function(FileSource newFileSource) onFileSourceChanged;
+
+  /// Leads to another part of the page.
+  final ValueChanged<VaultPage>? onShow;
+
+  /// Called after the vault was closed here.
+  final VoidCallback? onClosed;
 
   @override
   _ManageFileState createState() => _ManageFileState();
@@ -111,11 +247,6 @@ class ManageFile extends StatefulWidget {
 class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
   late KdbxBloc _kdbxBloc;
   KdbxOpenedFile? _file;
-
-  @override
-  void initState() {
-    super.initState();
-  }
 
   @override
   void didChangeDependencies() {
@@ -137,13 +268,10 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
     _logger.fine('Updating widget. _init()');
     _kdbxBloc = Provider.of<KdbxBloc>(context);
     _file = _kdbxBloc.fileForFileSource(widget.fileSource);
-    //    _databaseName.text = _file.kdbxFile.body.meta.databaseName.get();
   }
 
   @override
   Widget build(BuildContext context) {
-    _logger.finest('Is rebuilding with color ${_file!.openedFile.color}');
-    final databaseName = _file!.kdbxFile.body.meta.databaseName.get()!;
     final loc = AppLocalizations.of(context);
     final env = Provider.of<Env>(context);
     // Where the system asks AuthPass. Chrome asks the running app instead.
@@ -152,178 +280,137 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         _kdbxBloc.macAutofill != null ||
         AndroidPopupSession.isLauncher;
     final chrome = BrowserSettings.available(context);
+    final file = _file!.kdbxFile;
     return ProgressOverlay(
       task: task,
-      child: Center(
-        child: SingleChildScrollView(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            constraints: const BoxConstraints(maxWidth: 320),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                ListTile(
-                  title: Text(databaseName),
-                  trailing: const Icon(AppIcons.edit),
-                  onTap: () async {
-                    final newName = await SimplePromptDialog(
-                      title: loc.databaseRenameInputLabel,
-                      initialValue: databaseName,
-                    ).show(context);
-                    if (newName == null) {
-                      _logger.fine('changing database name was canceled.');
-                      return;
-                    }
-                    setState(() {
-                      _file!.kdbxFile.body.meta.databaseName.set(newName);
-                    });
-                    await asyncRunTask((progress) async {
-                      await Future<void>.delayed(
-                        const Duration(milliseconds: 100),
-                      );
-                      await _kdbxBloc.saveAs(
-                        _file!,
-                        _file!.fileSource.copyWithDatabaseName(newName),
-                      );
-                    }, label: loc.saving);
-                  },
+      child: _VaultScrollView(
+        name: VaultPage.overview.name,
+        child: VaultPasswordsBuilder(
+          file: file,
+          builder: (context, passwords) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                VaultSummary(
+                  file: file,
+                  passwords: passwords,
+                  onCheckPassword: _checkPassword,
+                  onChangePassword: _changePassword,
+                  onShow: _show,
                 ),
-                ListTile(
-                  title: Text(loc.databasePath),
-                  subtitle: _FileLocation(
-                    key: ValueKey(_file!.fileSource.uuid),
-                    fileSource: _file!.fileSource,
-                  ),
-                  trailing: SaveFileAsDialogButton(
-                    file: _file!,
-                    onSave: (fileSave) {
-                      asyncRunTask((progress) async {
-                        final f = await fileSave;
-                        widget.onFileSourceChanged(f.fileSource);
-                      }, label: loc.saving);
-                    },
-                    includeLocal: true,
-                  ),
+                VaultSection(
+                  title: loc.vaultSectionFile,
+                  children: [_masterPassword(loc, file)],
                 ),
-                ListTile(
-                  title: Text(loc.databaseColor),
-                  subtitle: Text(loc.databaseColorChoose),
-                  trailing: CircleColor(
-                    color: _file!.openedFile.color,
-                    circleSize: 24,
-                  ),
-                  onTap: () async {
-                    final newColor = await ColorPickerDialog(
-                      initialColor: _file!.openedFile.color,
-                    ).show(context);
-                    _logger.fine('Selected color $newColor');
-                    _file = await _kdbxBloc.updateOpenedFile(
-                      _file!,
-                      (b) => b.colorCode = newColor?.toARGB32(),
-                    );
-                    setState(() {});
-                  },
+                VaultSection(
+                  title: loc.vaultSectionPasswords,
+                  note: loc.vaultCheckedHere,
+                  children: _passwords(loc, passwords),
                 ),
-                if (system || chrome) ...[
-                  // The AutoFill page has the same switch.
-                  StreamBuilder<void>(
-                    stream: _kdbxBloc.openedFilesChanged,
-                    builder: (context, _) =>
-                        _autofillSwitch(system: system, chrome: chrome),
-                  ),
-                ],
-                ListTile(
-                  title: Text(loc.databaseKdbxVersion),
-                  subtitle: Text(
-                    _file!.kdbxFile.header.version.toString() +
-                        nonNls(' (${_debugKdfType(_file!.kdbxFile)})'),
-                  ),
-                  trailing: _file!.kdbxFile.header.version < KdbxVersion.V4
-                      ? IconButton(
-                          icon: const Icon(AppIcons.upgrade),
-                          tooltip: loc.databaseKdbxUpgradeVersion(
-                            KdbxVersion.V4,
-                          ),
-                          onPressed: task == null ? _upgradeToKdbx4 : null,
-                        )
-                      : null,
-                ),
-                ListTile(
-                  title: Text(loc.compareDatabasesAction),
-                  subtitle: Text(loc.compareDatabasesActionSubtitle),
-                  trailing: const Icon(AppIcons.compare),
-                  onTap: task == null ? _compare : null,
-                ),
-                OverflowBar(
-                  // mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    TextButton.icon(
-                      icon: const Icon(AppIcons.refresh),
-                      label: Text(loc.databaseReload),
-                      onPressed: asyncTaskCallback((progress) async {
-                        final appender = MemoryAppender()
-                          ..attachToLogger(Logger.root);
-                        var lastStatus = ReloadStatus.error;
-                        try {
-                          await for (final status in _kdbxBloc.reload(_file!)) {
-                            lastStatus = status;
-                            progress.progressLabel = loc.progressStatus(status);
-                          }
-                        } catch (e, stackTrace) {
-                          lastStatus = ReloadStatus.error;
-                          _logger.severe('Error during merge.', e, stackTrace);
-                        } finally {
-                          // make sure logs are processed
-                          await Future<void>.delayed(
-                            const Duration(milliseconds: 100),
-                          );
-                          // final log = appender.log.toString();
-                          await appender.dispose();
-                          // ignore: use_build_context_synchronously
-                          if (context.mounted) {
-                            await LogViewerDialog(
-                              title: loc.finishedMerge(lastStatus),
-                              log: appender.log,
-                            ).open(context);
-                          }
-                        }
-                      }),
+                VaultSection(
+                  title: loc.vaultSectionLoss,
+                  note: loc.vaultCopyNote,
+                  children: [
+                    ListTile(
+                      leading: const Icon(AppIcons.download),
+                      title: Text(loc.vaultCopy),
+                      subtitle: Text(loc.vaultCopyHint),
+                      onTap: task == null ? _saveCopy : null,
                     ),
-                    TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MasterPasswordChangeScreen.route(
-                            fileSource: widget.fileSource,
-                          ),
-                        );
-                      },
-                      icon: const Icon(AppIcons.lock),
-                      label: Text(loc.changeMasterPasswordActionLabel),
+                  ],
+                ),
+                VaultSection(
+                  title: loc.vaultSectionContents,
+                  children: [
+                    VaultStatistics(contents: VaultContents.of(file)),
+                  ],
+                ),
+                VaultSection(
+                  title: loc.vaultSectionManage,
+                  children: [
+                    ListTile(
+                      leading: const Icon(AppIcons.key),
+                      title: Text(loc.changeMasterPasswordActionLabel),
+                      onTap: _changePassword,
                     ),
-                    TextButton(
-                      onPressed: () async {
-                        await _kdbxBloc.close(_file!.kdbxFile);
-                        if (context.mounted) {
-                          Navigator.of(context).pop();
-                        }
-                      },
-                      child: Text(loc.closeAndLockFile),
+                    ListTile(
+                      leading: _file!.fileSource.displayIcon.iconData.widget(),
+                      title: Text(loc.vaultLocation),
+                      subtitle: _FileLocation(
+                        key: ValueKey(_file!.fileSource.uuid),
+                        fileSource: _file!.fileSource,
+                      ),
+                      trailing: SaveFileAsDialogButton(
+                        file: _file!,
+                        onSave: (fileSave) {
+                          asyncRunTask((progress) async {
+                            final f = await fileSave;
+                            widget.onFileSourceChanged(f.fileSource);
+                          }, label: loc.saving);
+                        },
+                        includeLocal: true,
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(AppIcons.refresh),
+                      title: Text(loc.databaseReload),
+                      onTap: _reloadCallback(loc),
+                    ),
+                    ListTile(
+                      leading: const Icon(AppIcons.edit),
+                      title: Text(loc.vaultNameAndColor),
+                      subtitle: Text(
+                        file.body.meta.databaseName.get() ?? nonNls(''),
+                      ),
+                      trailing: VaultMark(vault: _file!),
+                      onTap: task == null ? _changeNameAndColor : null,
+                    ),
+                    if (system || chrome) ...[
+                      // The AutoFill page has the same switch.
+                      StreamBuilder<void>(
+                        stream: _kdbxBloc.openedFilesChanged,
+                        builder: (context, _) =>
+                            _autofillSwitch(system: system, chrome: chrome),
+                      ),
+                    ],
+                    ListTile(
+                      leading: const Icon(AppIcons.compare),
+                      title: Text(loc.compareDatabasesAction),
+                      subtitle: Text(loc.compareDatabasesActionSubtitle),
+                      onTap: task == null ? _compare : null,
+                    ),
+                    if (file.header.version < KdbxVersion.V4) ...[
+                      ListTile(
+                        leading: const Icon(AppIcons.upgrade),
+                        title: Text(
+                          loc.databaseKdbxUpgradeVersion(KdbxVersion.V4),
+                        ),
+                        subtitle: Text(loc.vaultUpgradeHint),
+                        onTap: task == null ? _upgradeToKdbx4 : null,
+                      ),
+                    ],
+                    ListTile(
+                      leading: const Icon(AppIcons.info),
+                      title: Text(loc.vaultFormat),
+                      subtitle: Text(VaultFormat.summary(file)),
+                      onTap: () => _show(VaultPage.format),
+                    ),
+                    ListTile(
+                      leading: const Icon(AppIcons.lock),
+                      title: Text(loc.closeAndLockFile),
+                      onTap: task == null ? _close : null,
                     ),
                     if (env.isDebug) ...[
-                      TextButton(
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(
-                              text: _file!.kdbxFile.body.toXml().toXmlString(
-                                pretty: true,
-                              ),
-                            ),
-                          );
-                        },
-                        child: Text(
+                      ListTile(
+                        leading: const Icon(AppIcons.bug),
+                        title: Text(
                           nonNls(
-                            'DEBUG: Copy XML (${_file!.kdbxFile.dirtyObjects.length} dirty)',
+                            'DEBUG: Copy XML (${file.dirtyObjects.length} dirty)',
+                          ),
+                        ),
+                        onTap: () => Clipboard.setData(
+                          ClipboardData(
+                            text: file.body.toXml().toXmlString(pretty: true),
                           ),
                         ),
                       ),
@@ -331,12 +418,213 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                   ],
                 ),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
+
+  void _show(VaultPage page) => widget.onShow?.call(page);
+
+  Widget _masterPassword(AppLocalizations loc, KdbxFile file) {
+    final rating = MasterPasswordRating.of(file);
+    final withoutPassword = MasterPasswordRating.isWithoutPassword(file);
+    return VaultStatusTile(
+      icon: AppIcons.key,
+      title: loc.vaultMasterPassword,
+      subtitle: withoutPassword
+          ? loc.vaultMasterPasswordNone
+          : rating == null
+          ? loc.vaultMasterPasswordHint
+          : passwordReasons(loc, rating),
+      status: switch (rating?.strength) {
+        null => VaultStatus.unknown,
+        PasswordStrength.weak || PasswordStrength.fair => VaultStatus.better,
+        PasswordStrength.good || PasswordStrength.strong => VaultStatus.good,
+      },
+      word: withoutPassword
+          ? loc.vaultStatusNone
+          : rating == null
+          ? loc.vaultStatusUnknown
+          : passwordStrengthName(loc, rating.strength),
+      onTap: withoutPassword
+          ? null
+          : rating == null
+          ? _checkPassword
+          : _changePassword,
+    );
+  }
+
+  List<Widget> _passwords(AppLocalizations loc, VaultPasswords? passwords) {
+    if (passwords == null) {
+      return [
+        ListTile(
+          leading: const Icon(AppIcons.security),
+          title: Text(loc.vaultChecking),
+        ),
+      ];
+    }
+    final shared = passwords.shared;
+    final easy = passwords.easy;
+    return [
+      VaultStatusTile(
+        icon: AppIcons.copy,
+        title: loc.vaultShared,
+        subtitle: shared.isEmpty
+            ? loc.vaultSharedNone
+            : loc.vaultSharedCount(shared.length, passwords.sharedCount),
+        status: shared.isEmpty ? VaultStatus.good : VaultStatus.better,
+        word: shared.isEmpty
+            ? loc.vaultStatusNone
+            : '${passwords.sharedCount}', // NON-NLS
+        onTap: shared.isEmpty ? null : () => _show(VaultPage.shared),
+      ),
+      VaultStatusTile(
+        icon: AppIcons.weakPassword,
+        title: loc.vaultEasy,
+        subtitle: easy.isEmpty
+            ? loc.vaultEasyNone
+            : loc.vaultEasyExample(
+                easy.length,
+                easy.first.label?.nullIfBlank() ?? loc.noTitle,
+              ),
+        status: easy.isEmpty ? VaultStatus.good : VaultStatus.better,
+        word: easy.isEmpty ? loc.vaultStatusNone : '${easy.length}', // NON-NLS
+        onTap: easy.isEmpty ? null : () => _show(VaultPage.easy),
+      ),
+    ];
+  }
+
+  Future<void> _checkPassword() async {
+    await checkMasterPassword(context, _file!.kdbxFile);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _changePassword() async {
+    await Navigator.of(context, rootNavigator: true).push(
+      MasterPasswordChangeScreen.route(fileSource: widget.fileSource),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _changeNameAndColor() async {
+    final loc = AppLocalizations.of(context);
+    final databaseName = _file!.kdbxFile.body.meta.databaseName;
+    final (name, color) =
+        await showNameAndColor(
+          context,
+          name: databaseName.get() ?? nonNls(''),
+          color: _file!.openedFile.color,
+        ) ??
+        (null, null);
+    if (name == null || !mounted) {
+      return;
+    }
+    if (color != _file!.openedFile.color) {
+      _file = await _kdbxBloc.updateOpenedFile(
+        _file!,
+        (b) => b.colorCode = color?.toARGB32(),
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {});
+    }
+    if (name == databaseName.get()) {
+      return;
+    }
+    databaseName.set(name);
+    await asyncRunTask((progress) async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      _file = await _kdbxBloc.saveAs(
+        _file!,
+        _file!.fileSource.copyWithDatabaseName(name),
+      );
+    }, label: loc.saving);
+  }
+
+  Future<void> _saveCopy() async {
+    final loc = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final source = _file!.fileSource;
+    SaveCopyResult? result;
+    await asyncRunTask((progress) async {
+      try {
+        result = await saveDatabaseCopy(
+          source: source,
+          bytes: await _kdbxBloc.copyToBytes(_file!.kdbxFile),
+          confirmButtonText: loc.vaultCopy,
+          suffix: DateFormat('yyyy-MM-dd').format(clock.now()), // NON-NLS
+        );
+      } catch (error, stackTrace) {
+        // Without details, which can have the path.
+        _logger.severe(
+          'Unable to make a copy. ${error.runtimeType}',
+          null,
+          stackTrace,
+        );
+        result = SaveCopyResult.failed;
+      }
+    }, label: loc.saving);
+    final message = switch (result) {
+      SaveCopyResult.saved => loc.vaultCopySaved,
+      SaveCopyResult.failed => loc.vaultCopyFailed,
+      SaveCopyResult.sameFile => loc.vaultCopySame,
+      SaveCopyResult.canceled || null => null,
+    };
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _close() async {
+    if (!await confirmLeavingEdit(context) || !mounted) {
+      return;
+    }
+    // The page can go away together with the vault.
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final onClosed = widget.onClosed;
+    await _kdbxBloc.close(_file!.kdbxFile);
+    if (_kdbxBloc.openedFilesKdbx.isNotEmpty) {
+      onClosed?.call();
+    } else if (navigator.mounted) {
+      // There is nothing to show in the main screen.
+      unawaited(
+        navigator.pushAndRemoveUntil(LockedScreen.route(), (_) => false),
+      );
+    }
+  }
+
+  VoidCallback? _reloadCallback(AppLocalizations loc) =>
+      asyncTaskCallback((progress) async {
+        final appender = MemoryAppender()..attachToLogger(Logger.root);
+        var lastStatus = ReloadStatus.error;
+        try {
+          await for (final status in _kdbxBloc.reload(_file!)) {
+            lastStatus = status;
+            progress.progressLabel = loc.progressStatus(status);
+          }
+        } catch (e, stackTrace) {
+          lastStatus = ReloadStatus.error;
+          _logger.severe('Error during merge.', e, stackTrace);
+        } finally {
+          // make sure logs are processed
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          await appender.dispose();
+          // ignore: use_build_context_synchronously
+          if (mounted) {
+            await LogViewerDialog(
+              title: loc.finishedMerge(lastStatus),
+              log: appender.log,
+            ).open(context);
+          }
+        }
+      });
 
   Future<void> _compare() => compareWithAnotherDatabase(
     context,
@@ -427,36 +715,6 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       });
     }
   }
-
-  @NonNls
-  String _debugKdfType(KdbxFile file) {
-    final cipher = file.header.cipher;
-    final cipherName = cipher.toString().split('.').last;
-    final innerEncryption = file.header.innerRandomStreamEncryption
-        .toString()
-        .split('.')
-        .last;
-    var ret = 'Cipher: $cipherName, Inner: $innerEncryption';
-    if (file.header.version < KdbxVersion.V4) {
-      return '$ret, Kdf: AES, rounds: ${file.header.v3KdfTransformRounds}';
-    } else {
-      // kdbx 4
-      final kdf = file.header.readKdfParameters;
-      final kdfType = KeyEncrypterKdf.kdfTypeFor(kdf);
-      switch (kdfType) {
-        case KdfType.Aes:
-          ret += ', Kdf: AES, rounds: ${KdfField.rounds.read(kdf)}';
-          break;
-        case KdfType.Argon2:
-          final p = KdfField.parallelism.read(kdf);
-          final m = KdfField.memory.read(kdf);
-          final i = KdfField.iterations.read(kdf);
-          ret += ', Kdf: Argon2, parallelism: $p, memory: $m, iterations: $i';
-          break;
-      }
-    }
-    return ret;
-  }
 }
 
 /// Path, storage and, as soon as it is known, the account of a file.
@@ -496,105 +754,6 @@ class _FileLocationState extends State<_FileLocation> {
           ],
         );
       },
-    );
-  }
-}
-
-class CircleColor extends StatelessWidget {
-  const CircleColor({
-    super.key,
-    this.color,
-    this.elevation,
-    this.circleSize,
-  });
-
-  static const double _kColorElevation = 4.0;
-  final Color? color;
-  final double? elevation;
-  final double? circleSize;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      elevation: elevation ?? _kColorElevation,
-      shape: const CircleBorder(),
-      child: CircleAvatar(
-        radius: circleSize! / 2,
-        backgroundColor: color,
-        child: null,
-      ),
-    );
-  }
-}
-
-class ColorPickerDialog extends StatefulWidget {
-  const ColorPickerDialog({super.key, this.initialColor});
-
-  final Color? initialColor;
-
-  Future<Color?> show(BuildContext context) =>
-      showDialog<Color>(context: context, builder: (context) => this);
-
-  @override
-  _ColorPickerDialogState createState() => _ColorPickerDialogState();
-}
-
-class _ColorPickerDialogState extends State<ColorPickerDialog> {
-  Color? _selectedColor;
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  @override
-  void didUpdateWidget(ColorPickerDialog oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialColor != widget.initialColor) {
-      _init();
-    }
-  }
-
-  void _init() {
-    _selectedColor =
-        AuthPassTheme.defaultFileColors.firstWhereOrNull(
-          (color) => color.toARGB32() == widget.initialColor?.toARGB32(),
-        ) ??
-        widget.initialColor;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _logger.finest('selectedColor:$_selectedColor');
-    final matLoc = MaterialLocalizations.of(context);
-    return AlertDialog(
-      contentPadding: const EdgeInsets.all(6.0),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 320),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            BlockPicker(
-              availableColors: AuthPassTheme.defaultFileColors,
-              pickerColor: _selectedColor ?? Colors.white,
-              onColorChanged: (color) {
-                setState(() {
-                  _selectedColor = color;
-                });
-              },
-            ),
-          ],
-        ),
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () {
-            Navigator.of(context).pop(_selectedColor);
-          },
-          child: Text(matLoc.okButtonLabel),
-        ),
-      ],
     );
   }
 }

@@ -140,6 +140,8 @@ void main() {
   }
 
   Future<void> choose(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.pump();
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
@@ -228,6 +230,8 @@ void main() {
     await tester.pumpWidget(
       app(ManageFile(fileSource: bloc.source, onFileSourceChanged: (_) {})),
     );
+    await tester.pump();
+    await tester.ensureVisible(find.byIcon(AppIcons.upgrade));
     await tester.pump();
     await tester.tap(find.byIcon(AppIcons.upgrade));
     await tester.pumpAndSettle();

@@ -1,5 +1,6 @@
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -10,7 +11,9 @@ import 'package:provider/provider.dart';
 
 /// Leads to the details of the open vaults and to AuthPass Cloud.
 class VaultSettings extends StatelessWidget {
-  const VaultSettings({super.key});
+  const VaultSettings({super.key, required this.onVaultSelected});
+
+  final ValueChanged<FileSource> onVaultSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +29,7 @@ class VaultSettings extends StatelessWidget {
               leading: VaultMark(vault: vault),
               title: Text(loc.placesVaultDetails(vault.fileSource.displayName)),
               subtitle: Text(vault.fileSource.location(loc)),
-              onTap: () => openVaultDetails(context, vault.fileSource),
+              onTap: () => onVaultSelected(vault.fileSource),
             ),
           ],
           ListTile(
