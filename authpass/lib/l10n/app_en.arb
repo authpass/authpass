@@ -2391,9 +2391,9 @@
   "@preferenceDynamicLoadIcons": {
     "description": "preferences: dynamically load website icons"
   },
-  "preferenceDynamicLoadIconsSubtitle": "Asks the address in the field {urlFieldName} for its icon. The website can see that request.",
+  "preferenceDynamicLoadIconsSubtitle": "Sends the address in the field {urlFieldName} to the AuthPass server, which finds the icon.",
   "@preferenceDynamicLoadIconsSubtitle": {
-    "description": "preferences: dynamically load website icons help text.",
+    "description": "Setting “Load website icons”: tells what is sent to whom. The request goes to the server of AuthPass, not to the website.",
     "placeholders": {
       "urlFieldName": {
         "example": "Website"
@@ -2736,6 +2736,18 @@
   "mailScreenTitle": "AuthPass Mail",
   "@mailScreenTitle": {
     "description": "title for the screen showing available emails"
+  },
+  "mailSignOut": "Sign out",
+  "@mailSignOut": {
+    "description": "Menu of the mail screen, and the button which confirms it: signs out of AuthPass Cloud on this device."
+  },
+  "mailSignOutTitle": "Sign out of AuthPass Cloud?",
+  "@mailSignOutTitle": {
+    "description": "Title of the question before signing out. AuthPass Cloud is a name."
+  },
+  "mailSignOutBody": "Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.",
+  "@mailSignOutBody": {
+    "description": "Explains what signing out of AuthPass Cloud means. The link comes in an email to the address the user signs in with."
   },
   "mailTabBarTitleMailbox": "Mailbox",
   "@mailTabBarTitleMailbox": {
