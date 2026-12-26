@@ -811,15 +811,38 @@ class _PasswordListContentState extends State<PasswordListContent>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  /// Whether the list has a heading for every letter. Only its usual order is
+  /// that of the letters.
+  bool get _showsSections =>
+      _place is AllEntries &&
+      widget.picker == null &&
+      (_filteredEntries == null || identical(_filteredEntries, _allEntries));
+
+  /// What stands above the first letter. These entries are also below their
+  /// letter, where somebody may look for them.
+  List<EntryViewModel> _favorites() => [
+    if (_showsSections) ...[..._allEntries!.where((e) => e.isFavorite)],
+  ];
+
+  /// Which row of the entries was selected last, because a favorite has two.
+  int? _selectedRow;
+
   void _selectNextEntry(int next) {
-    final entries = _filteredEntries ?? _allEntries!;
+    final entries = [..._favorites(), ...(_filteredEntries ?? _allEntries!)];
     if (entries.isEmpty) {
       return;
     }
-    final idx = entries.indexWhere((a) => a.entry == widget.selectedEntry);
+    final selectedRow = _selectedRow;
+    final idx =
+        selectedRow != null &&
+            selectedRow < entries.length &&
+            entries[selectedRow].entry == widget.selectedEntry
+        ? selectedRow
+        : entries.indexWhere((a) => a.entry == widget.selectedEntry);
     // right now we ignore the fact that the user might select a list item which is not in view.
     // https://github.com/flutter/flutter/issues/12319
     if (idx < 0) {
+      _selectedRow = 0;
       _selectEntry(entries.first.entry, EntrySelectionType.passiveHighlight);
     } else if (widget.picker != null) {
       _selectEntry(
@@ -829,6 +852,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     } else {
       // new Index, modulo entry length to make sure we wrap around the end..
       final newIndex = (idx + next) % entries.length;
+      _selectedRow = newIndex;
       _selectEntry(
         entries[newIndex].entry,
         EntrySelectionType.passiveHighlight,
@@ -1409,13 +1433,8 @@ class _PasswordListContentState extends State<PasswordListContent>
     final subgroups = place is GroupPlace && !_isSearching && !picking
         ? place.subgroups
         : const <KdbxGroup>[];
-    // Only this order is that of the letters.
-    final showSections =
-        place is AllEntries && !picking && identical(entries, _allEntries);
-    // They are also below their letter, where somebody may look for them.
-    final favorites = [
-      if (showSections) ...[...entries.where((entry) => entry.isFavorite)],
-    ];
+    final showSections = _showsSections;
+    final favorites = _favorites();
     final suffix = _buildListSuffix(loc);
     final showAddButton =
         widget.layout == MainLayout.phone &&
@@ -1484,6 +1503,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                           );
                         }
                         index -= subgroups.length;
+                        final entryRow = index;
                         final isInFavorites = index < favorites.length;
                         if (!isInFavorites) {
                           index -= favorites.length;
@@ -1509,7 +1529,10 @@ class _PasswordListContentState extends State<PasswordListContent>
                               : null,
                           filterQuery: _filterQuery,
                           selectedEntry: widget.selectedEntry,
-                          onEntrySelected: _selectEntry,
+                          onEntrySelected: (entry, type) {
+                            _selectedRow = entryRow;
+                            _selectEntry(entry, type);
+                          },
                           canCopy: !picking,
                           showCopyButtons:
                               !picking && !widget.isAutofillSelector,

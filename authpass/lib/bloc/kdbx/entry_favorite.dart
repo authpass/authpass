@@ -23,7 +23,9 @@ extension EntryFavorite on KdbxEntry {
     ],
   ];
 
-  bool get isFavorite => _tags.any(_isFavoriteTag);
+  bool get isFavorite =>
+      // Most entries have no tags, and the list asks all of them.
+      tags.get()?.isNotEmpty == true && _tags.any(_isFavoriteTag);
 
   /// Adds or removes the tag, and leaves all others as they are. Does nothing
   /// if this wouldn't change.

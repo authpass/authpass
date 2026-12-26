@@ -4,6 +4,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,6 +83,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(titles(tester), ['Mail']);
     expect(find.text(loc.placeFavorites), findsNothing);
+  });
+
+  testWidgets('the arrow keys go through the rows as they stand', (
+    tester,
+  ) async {
+    await show(tester, size: panel, favorites: {'Zoo', 'Mail'});
+    String? label() => tester
+        .widgetList<PasswordEntryTile>(find.byType(PasswordEntryTile))
+        .firstWhere((tile) => tile.isSelected)
+        .vm
+        .label;
+    for (final title in ['Mail', 'Zoo', 'Bank', 'Mail', 'Zoo', 'Mail']) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(label(), title);
+    }
+    // From the row which was tapped, not from the first one of its entry.
+    await tester.tap(row('Mail').last);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(label(), 'Bank');
   });
 
   testWidgets('without favorites there is no heading for them', (tester) async {
