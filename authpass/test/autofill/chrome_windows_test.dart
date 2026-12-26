@@ -1,9 +1,9 @@
 import 'dart:convert';
 
+import 'package:authpass/browser/local_channel.dart';
 import 'package:authpass/browser/pairing.dart';
 import 'package:authpass/browser/presence.dart';
 import 'package:authpass/browser/windows/channel.dart';
-import 'package:authpass/browser/windows/security.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 
