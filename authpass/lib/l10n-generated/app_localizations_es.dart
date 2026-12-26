@@ -2446,6 +2446,283 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mailNoText => 'This mail has no text.';
 
   @override
+  String get vaultProtectedTitle => 'Your master password protects this vault';
+
+  @override
+  String get vaultProtectedBody =>
+      'It matters more than anything else here. Type it once to see how good it is.';
+
+  @override
+  String get vaultCheckPassword => 'Check your master password';
+
+  @override
+  String get vaultPasswordLowTitle => 'Your master password could be stronger';
+
+  @override
+  String get vaultPasswordLowBody =>
+      'A few more words help more than anything else here.';
+
+  @override
+  String get vaultChecking => 'Checking the passwords…';
+
+  @override
+  String get vaultCheckedHere =>
+      'Checked on this device. Nothing is sent anywhere.';
+
+  @override
+  String get vaultFineTitle => 'Your passwords look good';
+
+  @override
+  String get vaultFineBody =>
+      'Every entry has its own password, and none of them is easy to guess.';
+
+  @override
+  String get vaultSectionFile => 'If somebody gets the file';
+
+  @override
+  String get vaultMasterPassword => 'Master password';
+
+  @override
+  String get vaultMasterPasswordHint =>
+      'Rated the next time you type it, or check it now';
+
+  @override
+  String get vaultMasterPasswordNone => 'Only a key file opens this vault';
+
+  @override
+  String get vaultStatusUnknown => 'Not checked';
+
+  @override
+  String get vaultStatusNone => 'None';
+
+  @override
+  String get vaultSectionPasswords => 'The passwords inside';
+
+  @override
+  String get vaultShared => 'Used more than once';
+
+  @override
+  String get vaultSharedNone => 'Every entry has its own password';
+
+  @override
+  String get vaultSharedShow => 'See shared passwords';
+
+  @override
+  String get vaultSharedWhy =>
+      'If one website loses its passwords, somebody can try yours on the others.';
+
+  @override
+  String get vaultEasy => 'Easy to guess';
+
+  @override
+  String get vaultEasyNone => 'No password is easy to guess';
+
+  @override
+  String get vaultEasyShow => 'See weak passwords';
+
+  @override
+  String get vaultEasyWhy =>
+      'Somebody who guesses tries passwords like these first. The generator makes better ones.';
+
+  @override
+  String get vaultSectionLoss => 'If you lose something';
+
+  @override
+  String get vaultCopy => 'Save a second copy';
+
+  @override
+  String get vaultCopyHint =>
+      'For example on a USB stick, if you lose access to this one';
+
+  @override
+  String get vaultCopyNote =>
+      'Nobody can reset your master password. Write it down and keep it somewhere safe.';
+
+  @override
+  String get vaultCopySaved => 'Copy saved. The same master password opens it.';
+
+  @override
+  String get vaultCopyFailed => 'The copy could not be saved.';
+
+  @override
+  String get vaultCopySame =>
+      'This is the vault itself. Choose another name or place for the copy.';
+
+  @override
+  String get vaultSectionContents => 'In this vault';
+
+  @override
+  String get vaultCountCodes => 'with a code';
+
+  @override
+  String get vaultCountDeleted => 'in the recycle bin';
+
+  @override
+  String get vaultSectionManage => 'Manage';
+
+  @override
+  String get vaultLocation => 'Where it is';
+
+  @override
+  String get vaultNameAndColor => 'Name and color';
+
+  @override
+  String get vaultNameLabel => 'Name';
+
+  @override
+  String get vaultUpgradeHint =>
+      'The newer format protects better against guessing';
+
+  @override
+  String get vaultFormat => 'Exact values';
+
+  @override
+  String get vaultFormatVersion => 'Format';
+
+  @override
+  String get vaultFormatCipher => 'Encryption';
+
+  @override
+  String get vaultFormatInner => 'Encryption of single passwords';
+
+  @override
+  String get vaultFormatKdf => 'Key derivation';
+
+  @override
+  String get vaultFormatMemory => 'Memory';
+
+  @override
+  String get vaultFormatRounds => 'Rounds';
+
+  @override
+  String get vaultFormatThreads => 'Threads';
+
+  @override
+  String get vaultCheckPrivate =>
+      'It stays on this device, and nothing about it is saved. The result is shown until you lock the vault.';
+
+  @override
+  String get vaultCheckAction => 'Check';
+
+  @override
+  String get vaultCheckWrong => 'This isn’t the master password of this vault.';
+
+  @override
+  String get vaultCheckWrongOrKeyFile =>
+      'This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.';
+
+  @override
+  String get vaultPasswordWords => 'common words or names';
+
+  @override
+  String get vaultPasswordRepeats => 'repetitions';
+
+  @override
+  String get vaultPasswordRows => 'simple rows';
+
+  @override
+  String get vaultPasswordDates => 'years or dates';
+
+  @override
+  String vaultBetterTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things can be better',
+      one: '1 thing can be better',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSharedGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'These $count have the same password',
+      one: '1 entry has this password',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultCountEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'entries',
+      one: 'entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultCountGroups(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'groups',
+      one: 'group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultCountPasskeys(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'passkeys',
+      one: 'passkey',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultCountAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'attachments',
+      one: 'attachment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultPasswordLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count characters',
+      one: '1 character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSharedCount(int passwords, int entries) {
+    String _temp0 = intl.Intl.pluralLogic(
+      passwords,
+      locale: localeName,
+      other: '$entries entries share $passwords passwords',
+      one: '$entries entries share a password',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultEasyExample(int count, String example) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries, for example $example',
+      one: '$example',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get mailUnreadable =>
       'This mail can’t be shown. You can forward it, and read it in another app.';
 
@@ -2726,13 +3003,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get clearColor => 'Eliminar color';
 
   @override
-  String get databaseRenameInputLabel =>
-      'Introduce el nombre de la base de datos';
-
-  @override
-  String get databasePath => 'Ruta';
-
-  @override
   String get databaseStorageDevice => 'This device';
 
   @override
@@ -2746,13 +3016,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String databaseStorageAccount(String account) {
     return 'Signed in as $account';
   }
-
-  @override
-  String get databaseColor => 'Color';
-
-  @override
-  String get databaseColorChoose =>
-      'Seleccione un color para distinguir entre archivos.';
 
   @override
   String get databaseAutofill => 'AutoFill';
@@ -2788,9 +3051,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get databaseAutofillSystemHint =>
       'Also turn AuthPass on in Settings › General › AutoFill & Passwords.';
-
-  @override
-  String get databaseKdbxVersion => 'Versión del archivo KDBX';
 
   @override
   String databaseKdbxUpgradeVersion(Object versionName) {
@@ -2873,6 +3133,9 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get kdbx4UpgradeCopySameFile =>
       'This is the vault itself. Choose another name or folder for the copy.';
+
+  @override
+  String get databasePath => 'Ruta';
 
   @override
   String get databaseReload => 'Recargar y fusionar';

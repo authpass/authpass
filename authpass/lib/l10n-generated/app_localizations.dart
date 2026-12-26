@@ -4064,6 +4064,390 @@ abstract class AppLocalizations {
   /// **'This mail has no text.'**
   String get mailNoText;
 
+  /// Heading on the page about a vault, while AuthPass has not seen the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password protects this vault'**
+  String get vaultProtectedTitle;
+
+  /// Below vaultProtectedTitle. There is a button to check the password.
+  ///
+  /// In en, this message translates to:
+  /// **'It matters more than anything else here. Type it once to see how good it is.'**
+  String get vaultProtectedBody;
+
+  /// Button and title of the dialog where somebody types the master password to see how good it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your master password'**
+  String get vaultCheckPassword;
+
+  /// Heading on the page about a vault with a weak or fair master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password could be stronger'**
+  String get vaultPasswordLowTitle;
+
+  /// Below vaultPasswordLowTitle. Means words in the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'A few more words help more than anything else here.'**
+  String get vaultPasswordLowBody;
+
+  /// While AuthPass looks for passwords which are used more than once or easy to guess.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the passwords…'**
+  String get vaultChecking;
+
+  /// Below what AuthPass found out about the passwords in a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked on this device. Nothing is sent anywhere.'**
+  String get vaultCheckedHere;
+
+  /// Heading on the page about a vault, if there is nothing to improve.
+  ///
+  /// In en, this message translates to:
+  /// **'Your passwords look good'**
+  String get vaultFineTitle;
+
+  /// Below vaultFineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Every entry has its own password, and none of them is easy to guess.'**
+  String get vaultFineBody;
+
+  /// Heading above how good the master password is. The file is that of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'If somebody gets the file'**
+  String get vaultSectionFile;
+
+  /// How good the master password is, on the page about a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get vaultMasterPassword;
+
+  /// Instead of what is good or bad about the master password, while AuthPass has not seen it.
+  ///
+  /// In en, this message translates to:
+  /// **'Rated the next time you type it, or check it now'**
+  String get vaultMasterPasswordHint;
+
+  /// Instead of what is good or bad about the master password, if the vault has none.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a key file opens this vault'**
+  String get vaultMasterPasswordNone;
+
+  /// How good the master password is, while AuthPass doesn't know it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked'**
+  String get vaultStatusUnknown;
+
+  /// No passwords of this kind, for example none which is used more than once.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get vaultStatusNone;
+
+  /// Heading above what AuthPass found out about the passwords in a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The passwords inside'**
+  String get vaultSectionPasswords;
+
+  /// Passwords which several entries have. Also the title of the page with them.
+  ///
+  /// In en, this message translates to:
+  /// **'Used more than once'**
+  String get vaultShared;
+
+  /// Nothing to improve about vaultShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Every entry has its own password'**
+  String get vaultSharedNone;
+
+  /// Button which leads to the entries which have the same password.
+  ///
+  /// In en, this message translates to:
+  /// **'See shared passwords'**
+  String get vaultSharedShow;
+
+  /// Why no password should be used more than once.
+  ///
+  /// In en, this message translates to:
+  /// **'If one website loses its passwords, somebody can try yours on the others.'**
+  String get vaultSharedWhy;
+
+  /// Passwords which are easy to guess. Also the title of the page with them.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy to guess'**
+  String get vaultEasy;
+
+  /// Nothing to improve about vaultEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'No password is easy to guess'**
+  String get vaultEasyNone;
+
+  /// Button which leads to the entries whose password is easy to guess.
+  ///
+  /// In en, this message translates to:
+  /// **'See weak passwords'**
+  String get vaultEasyShow;
+
+  /// Why passwords which are easy to guess should be changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody who guesses tries passwords like these first. The generator makes better ones.'**
+  String get vaultEasyWhy;
+
+  /// Heading above saving a second copy of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose something'**
+  String get vaultSectionLoss;
+
+  /// Saves a copy of the vault to a place which the user chooses.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a second copy'**
+  String get vaultCopy;
+
+  /// Below vaultCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'For example on a USB stick, if you lose access to this one'**
+  String get vaultCopyHint;
+
+  /// Below vaultCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can reset your master password. Write it down and keep it somewhere safe.'**
+  String get vaultCopyNote;
+
+  /// After saving a second copy of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy saved. The same master password opens it.'**
+  String get vaultCopySaved;
+
+  /// After trying to save a second copy of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy could not be saved.'**
+  String get vaultCopyFailed;
+
+  /// After trying to save the second copy over the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the vault itself. Choose another name or place for the copy.'**
+  String get vaultCopySame;
+
+  /// Heading above how many entries and other things the vault has.
+  ///
+  /// In en, this message translates to:
+  /// **'In this vault'**
+  String get vaultSectionContents;
+
+  /// Below the number of entries which have a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'with a code'**
+  String get vaultCountCodes;
+
+  /// Below the number of deleted entries.
+  ///
+  /// In en, this message translates to:
+  /// **'in the recycle bin'**
+  String get vaultCountDeleted;
+
+  /// Heading above everything which changes the vault as a whole.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get vaultSectionManage;
+
+  /// Above the path and the storage of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it is'**
+  String get vaultLocation;
+
+  /// Changes the name and the color of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and color'**
+  String get vaultNameAndColor;
+
+  /// Label of the field with the name of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get vaultNameLabel;
+
+  /// Below the button which upgrades the vault to KDBX 4.
+  ///
+  /// In en, this message translates to:
+  /// **'The newer format protects better against guessing'**
+  String get vaultUpgradeHint;
+
+  /// Leads to the technical details of the vault. Also the title of the page with them.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact values'**
+  String get vaultFormat;
+
+  /// Technical detail of a vault, for example KDBX 4.0.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get vaultFormatVersion;
+
+  /// Technical detail of a vault, for example AES.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption'**
+  String get vaultFormatCipher;
+
+  /// Technical detail of a vault, for example ChaCha20.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption of single passwords'**
+  String get vaultFormatInner;
+
+  /// Technical detail of a vault, for example Argon2.
+  ///
+  /// In en, this message translates to:
+  /// **'Key derivation'**
+  String get vaultFormatKdf;
+
+  /// How much memory the key derivation needs, for example 64 MiB.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get vaultFormatMemory;
+
+  /// How often the key derivation repeats its work.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounds'**
+  String get vaultFormatRounds;
+
+  /// How many processor cores the key derivation uses at once.
+  ///
+  /// In en, this message translates to:
+  /// **'Threads'**
+  String get vaultFormatThreads;
+
+  /// In the dialog where somebody types the master password to see how good it is.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays on this device, and nothing about it is saved. The result is shown until you lock the vault.'**
+  String get vaultCheckPrivate;
+
+  /// Button which checks the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get vaultCheckAction;
+
+  /// After checking the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t the master password of this vault.'**
+  String get vaultCheckWrong;
+
+  /// After checking the master password, if AuthPass can't tell whether the vault has a key file.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.'**
+  String get vaultCheckWrongOrKeyFile;
+
+  /// What makes a password easier to guess, after its length. For example: 14 characters · common words or names
+  ///
+  /// In en, this message translates to:
+  /// **'common words or names'**
+  String get vaultPasswordWords;
+
+  /// What makes a password easier to guess, after its length, like aaa or abcabc.
+  ///
+  /// In en, this message translates to:
+  /// **'repetitions'**
+  String get vaultPasswordRepeats;
+
+  /// What makes a password easier to guess, after its length, like abc, 1234 or qwerty.
+  ///
+  /// In en, this message translates to:
+  /// **'simple rows'**
+  String get vaultPasswordRows;
+
+  /// What makes a password easier to guess, after its length.
+  ///
+  /// In en, this message translates to:
+  /// **'years or dates'**
+  String get vaultPasswordDates;
+
+  /// Heading on the page about a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thing can be better} other{{count} things can be better}}'**
+  String vaultBetterTitle(int count);
+
+  /// Heading above entries which have the same password. There are always at least two.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry has this password} other{These {count} have the same password}}'**
+  String vaultSharedGroup(int count);
+
+  /// Below the number of entries, which is not part of this.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{entry} other{entries}}'**
+  String vaultCountEntries(int count);
+
+  /// Below the number of groups, which is not part of this.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{group} other{groups}}'**
+  String vaultCountGroups(int count);
+
+  /// Below the number of passkeys, which is not part of this.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{passkey} other{passkeys}}'**
+  String vaultCountPasskeys(int count);
+
+  /// Below the number of attachments, which is not part of this.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{attachment} other{attachments}}'**
+  String vaultCountAttachments(int count);
+
+  /// How long a password is.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 character} other{{count} characters}}'**
+  String vaultPasswordLength(int count);
+
+  /// How many entries have the same password as others. There are always at least two.
+  ///
+  /// In en, this message translates to:
+  /// **'{passwords, plural, =1{{entries} entries share a password} other{{entries} entries share {passwords} passwords}}'**
+  String vaultSharedCount(int passwords, int entries);
+
+  /// The entries whose password is easy to guess, with the title of the first one.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{example}} other{{count} entries, for example {example}}}'**
+  String vaultEasyExample(int count, String example);
+
   /// Instead of the text of a mail which is too complex or broken.
   ///
   /// In en, this message translates to:
@@ -4532,18 +4916,6 @@ abstract class AppLocalizations {
   /// **'Clear Color'**
   String get clearColor;
 
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Enter vault name'**
-  String get databaseRenameInputLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Path'**
-  String get databasePath;
-
   /// Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage.
   ///
   /// In en, this message translates to:
@@ -4567,18 +4939,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed in as {account}'**
   String databaseStorageAccount(String account);
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Color'**
-  String get databaseColor;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Select a color to distinguish between vaults.'**
-  String get databaseColorChoose;
 
   /// Switch on the database screen, enabling this database for AutoFill on iPhone, iPad and Mac, and in Chrome.
   ///
@@ -4633,12 +4993,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Also turn AuthPass on in Settings › General › AutoFill & Passwords.'**
   String get databaseAutofillSystemHint;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'KDBX File Version'**
-  String get databaseKdbxVersion;
 
   ///
   ///
@@ -4754,10 +5108,16 @@ abstract class AppLocalizations {
   /// **'This is the vault itself. Choose another name or folder for the copy.'**
   String get kdbx4UpgradeCopySameFile;
 
+  /// Above the path of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get databasePath;
+
   ///
   ///
   /// In en, this message translates to:
-  /// **'Reload and Merge'**
+  /// **'Reload and merge'**
   String get databaseReload;
 
   /// While an action is running this is displayed as status message. Don't worry too much, users should typically not see this for too long (if at all)
@@ -4775,7 +5135,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Close/Lock'**
+  /// **'Close and lock'**
   String get closeAndLockFile;
 
   /// displayed instead of entry label, if entry has no name or it is blank.
@@ -5051,7 +5411,7 @@ abstract class AppLocalizations {
   /// label for the button to show the dialog for changing master password.
   ///
   /// In en, this message translates to:
-  /// **'Change Master Password'**
+  /// **'Change master password'**
   String get changeMasterPasswordActionLabel;
 
   ///
@@ -5105,7 +5465,7 @@ abstract class AppLocalizations {
   /// app bar title for change password screen.
   ///
   /// In en, this message translates to:
-  /// **'Change Master Password'**
+  /// **'Change master password'**
   String get changeMasterPasswordScreenTitle;
 
   ///

@@ -2878,6 +2878,313 @@
   "@mailNoText": {
     "description": "Instead of the text of a mail which has none."
   },
+  "vaultProtectedTitle": "Your master password protects this vault",
+  "@vaultProtectedTitle": {
+    "description": "Heading on the page about a vault, while AuthPass has not seen the master password."
+  },
+  "vaultProtectedBody": "It matters more than anything else here. Type it once to see how good it is.",
+  "@vaultProtectedBody": {
+    "description": "Below vaultProtectedTitle. There is a button to check the password."
+  },
+  "vaultCheckPassword": "Check your master password",
+  "@vaultCheckPassword": {
+    "description": "Button and title of the dialog where somebody types the master password to see how good it is."
+  },
+  "vaultPasswordLowTitle": "Your master password could be stronger",
+  "@vaultPasswordLowTitle": {
+    "description": "Heading on the page about a vault with a weak or fair master password."
+  },
+  "vaultPasswordLowBody": "A few more words help more than anything else here.",
+  "@vaultPasswordLowBody": {
+    "description": "Below vaultPasswordLowTitle. Means words in the master password."
+  },
+  "vaultChecking": "Checking the passwords…",
+  "@vaultChecking": {
+    "description": "While AuthPass looks for passwords which are used more than once or easy to guess."
+  },
+  "vaultCheckedHere": "Checked on this device. Nothing is sent anywhere.",
+  "@vaultCheckedHere": {
+    "description": "Below what AuthPass found out about the passwords in a vault."
+  },
+  "vaultFineTitle": "Your passwords look good",
+  "@vaultFineTitle": {
+    "description": "Heading on the page about a vault, if there is nothing to improve."
+  },
+  "vaultFineBody": "Every entry has its own password, and none of them is easy to guess.",
+  "@vaultFineBody": {
+    "description": "Below vaultFineTitle."
+  },
+  "vaultSectionFile": "If somebody gets the file",
+  "@vaultSectionFile": {
+    "description": "Heading above how good the master password is. The file is that of the vault."
+  },
+  "vaultMasterPassword": "Master password",
+  "@vaultMasterPassword": {
+    "description": "How good the master password is, on the page about a vault."
+  },
+  "vaultMasterPasswordHint": "Rated the next time you type it, or check it now",
+  "@vaultMasterPasswordHint": {
+    "description": "Instead of what is good or bad about the master password, while AuthPass has not seen it."
+  },
+  "vaultMasterPasswordNone": "Only a key file opens this vault",
+  "@vaultMasterPasswordNone": {
+    "description": "Instead of what is good or bad about the master password, if the vault has none."
+  },
+  "vaultStatusUnknown": "Not checked",
+  "@vaultStatusUnknown": {
+    "description": "How good the master password is, while AuthPass doesn't know it."
+  },
+  "vaultStatusNone": "None",
+  "@vaultStatusNone": {
+    "description": "No passwords of this kind, for example none which is used more than once."
+  },
+  "vaultSectionPasswords": "The passwords inside",
+  "@vaultSectionPasswords": {
+    "description": "Heading above what AuthPass found out about the passwords in a vault."
+  },
+  "vaultShared": "Used more than once",
+  "@vaultShared": {
+    "description": "Passwords which several entries have. Also the title of the page with them."
+  },
+  "vaultSharedNone": "Every entry has its own password",
+  "@vaultSharedNone": {
+    "description": "Nothing to improve about vaultShared."
+  },
+  "vaultSharedShow": "See shared passwords",
+  "@vaultSharedShow": {
+    "description": "Button which leads to the entries which have the same password."
+  },
+  "vaultSharedWhy": "If one website loses its passwords, somebody can try yours on the others.",
+  "@vaultSharedWhy": {
+    "description": "Why no password should be used more than once."
+  },
+  "vaultEasy": "Easy to guess",
+  "@vaultEasy": {
+    "description": "Passwords which are easy to guess. Also the title of the page with them."
+  },
+  "vaultEasyNone": "No password is easy to guess",
+  "@vaultEasyNone": {
+    "description": "Nothing to improve about vaultEasy."
+  },
+  "vaultEasyShow": "See weak passwords",
+  "@vaultEasyShow": {
+    "description": "Button which leads to the entries whose password is easy to guess."
+  },
+  "vaultEasyWhy": "Somebody who guesses tries passwords like these first. The generator makes better ones.",
+  "@vaultEasyWhy": {
+    "description": "Why passwords which are easy to guess should be changed."
+  },
+  "vaultSectionLoss": "If you lose something",
+  "@vaultSectionLoss": {
+    "description": "Heading above saving a second copy of the vault."
+  },
+  "vaultCopy": "Save a second copy",
+  "@vaultCopy": {
+    "description": "Saves a copy of the vault to a place which the user chooses."
+  },
+  "vaultCopyHint": "For example on a USB stick, if you lose access to this one",
+  "@vaultCopyHint": {
+    "description": "Below vaultCopy."
+  },
+  "vaultCopyNote": "Nobody can reset your master password. Write it down and keep it somewhere safe.",
+  "@vaultCopyNote": {
+    "description": "Below vaultCopy."
+  },
+  "vaultCopySaved": "Copy saved. The same master password opens it.",
+  "@vaultCopySaved": {
+    "description": "After saving a second copy of the vault."
+  },
+  "vaultCopyFailed": "The copy could not be saved.",
+  "@vaultCopyFailed": {
+    "description": "After trying to save a second copy of the vault."
+  },
+  "vaultCopySame": "This is the vault itself. Choose another name or place for the copy.",
+  "@vaultCopySame": {
+    "description": "After trying to save the second copy over the vault."
+  },
+  "vaultSectionContents": "In this vault",
+  "@vaultSectionContents": {
+    "description": "Heading above how many entries and other things the vault has."
+  },
+  "vaultCountCodes": "with a code",
+  "@vaultCountCodes": {
+    "description": "Below the number of entries which have a one-time code."
+  },
+  "vaultCountDeleted": "in the recycle bin",
+  "@vaultCountDeleted": {
+    "description": "Below the number of deleted entries."
+  },
+  "vaultSectionManage": "Manage",
+  "@vaultSectionManage": {
+    "description": "Heading above everything which changes the vault as a whole."
+  },
+  "vaultLocation": "Where it is",
+  "@vaultLocation": {
+    "description": "Above the path and the storage of the vault."
+  },
+  "vaultNameAndColor": "Name and color",
+  "@vaultNameAndColor": {
+    "description": "Changes the name and the color of a vault."
+  },
+  "vaultNameLabel": "Name",
+  "@vaultNameLabel": {
+    "description": "Label of the field with the name of a vault."
+  },
+  "vaultUpgradeHint": "The newer format protects better against guessing",
+  "@vaultUpgradeHint": {
+    "description": "Below the button which upgrades the vault to KDBX 4."
+  },
+  "vaultFormat": "Exact values",
+  "@vaultFormat": {
+    "description": "Leads to the technical details of the vault. Also the title of the page with them."
+  },
+  "vaultFormatVersion": "Format",
+  "@vaultFormatVersion": {
+    "description": "Technical detail of a vault, for example KDBX 4.0."
+  },
+  "vaultFormatCipher": "Encryption",
+  "@vaultFormatCipher": {
+    "description": "Technical detail of a vault, for example AES."
+  },
+  "vaultFormatInner": "Encryption of single passwords",
+  "@vaultFormatInner": {
+    "description": "Technical detail of a vault, for example ChaCha20."
+  },
+  "vaultFormatKdf": "Key derivation",
+  "@vaultFormatKdf": {
+    "description": "Technical detail of a vault, for example Argon2."
+  },
+  "vaultFormatMemory": "Memory",
+  "@vaultFormatMemory": {
+    "description": "How much memory the key derivation needs, for example 64 MiB."
+  },
+  "vaultFormatRounds": "Rounds",
+  "@vaultFormatRounds": {
+    "description": "How often the key derivation repeats its work."
+  },
+  "vaultFormatThreads": "Threads",
+  "@vaultFormatThreads": {
+    "description": "How many processor cores the key derivation uses at once."
+  },
+  "vaultCheckPrivate": "It stays on this device, and nothing about it is saved. The result is shown until you lock the vault.",
+  "@vaultCheckPrivate": {
+    "description": "In the dialog where somebody types the master password to see how good it is."
+  },
+  "vaultCheckAction": "Check",
+  "@vaultCheckAction": {
+    "description": "Button which checks the master password."
+  },
+  "vaultCheckWrong": "This isn’t the master password of this vault.",
+  "@vaultCheckWrong": {
+    "description": "After checking the master password."
+  },
+  "vaultCheckWrongOrKeyFile": "This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.",
+  "@vaultCheckWrongOrKeyFile": {
+    "description": "After checking the master password, if AuthPass can't tell whether the vault has a key file."
+  },
+  "vaultPasswordWords": "common words or names",
+  "@vaultPasswordWords": {
+    "description": "What makes a password easier to guess, after its length. For example: 14 characters · common words or names"
+  },
+  "vaultPasswordRepeats": "repetitions",
+  "@vaultPasswordRepeats": {
+    "description": "What makes a password easier to guess, after its length, like aaa or abcabc."
+  },
+  "vaultPasswordRows": "simple rows",
+  "@vaultPasswordRows": {
+    "description": "What makes a password easier to guess, after its length, like abc, 1234 or qwerty."
+  },
+  "vaultPasswordDates": "years or dates",
+  "@vaultPasswordDates": {
+    "description": "What makes a password easier to guess, after its length."
+  },
+  "vaultBetterTitle": "{count, plural, =1{1 thing can be better} other{{count} things can be better}}",
+  "@vaultBetterTitle": {
+    "description": "Heading on the page about a vault.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSharedGroup": "{count, plural, =1{1 entry has this password} other{These {count} have the same password}}",
+  "@vaultSharedGroup": {
+    "description": "Heading above entries which have the same password. There are always at least two.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultCountEntries": "{count, plural, =1{entry} other{entries}}",
+  "@vaultCountEntries": {
+    "description": "Below the number of entries, which is not part of this.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultCountGroups": "{count, plural, =1{group} other{groups}}",
+  "@vaultCountGroups": {
+    "description": "Below the number of groups, which is not part of this.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultCountPasskeys": "{count, plural, =1{passkey} other{passkeys}}",
+  "@vaultCountPasskeys": {
+    "description": "Below the number of passkeys, which is not part of this.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultCountAttachments": "{count, plural, =1{attachment} other{attachments}}",
+  "@vaultCountAttachments": {
+    "description": "Below the number of attachments, which is not part of this.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultPasswordLength": "{count, plural, =1{1 character} other{{count} characters}}",
+  "@vaultPasswordLength": {
+    "description": "How long a password is.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSharedCount": "{passwords, plural, =1{{entries} entries share a password} other{{entries} entries share {passwords} passwords}}",
+  "@vaultSharedCount": {
+    "description": "How many entries have the same password as others. There are always at least two.",
+    "placeholders": {
+      "passwords": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultEasyExample": "{count, plural, =1{{example}} other{{count} entries, for example {example}}}",
+  "@vaultEasyExample": {
+    "description": "The entries whose password is easy to guess, with the title of the first one.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
   "mailUnreadable": "This mail can’t be shown. You can forward it, and read it in another app.",
   "@mailUnreadable": {
     "description": "Instead of the text of a mail which is too complex or broken."
@@ -3246,14 +3553,6 @@
   "@clearColor": {
     "description": "Action to remove a selected color and reset to default."
   },
-  "databaseRenameInputLabel": "Enter vault name",
-  "@databaseRenameInputLabel": {
-    "description": ""
-  },
-  "databasePath": "Path",
-  "@databasePath": {
-    "description": ""
-  },
   "databaseStorageDevice": "This device",
   "@databaseStorageDevice": {
     "description": "Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage."
@@ -3275,14 +3574,6 @@
         "example": "user@example.com"
       }
     }
-  },
-  "databaseColor": "Color",
-  "@databaseColor": {
-    "description": ""
-  },
-  "databaseColorChoose": "Select a color to distinguish between vaults.",
-  "@databaseColorChoose": {
-    "description": ""
   },
   "databaseAutofill": "AutoFill",
   "@databaseAutofill": {
@@ -3319,10 +3610,6 @@
   "databaseAutofillSystemHint": "Also turn AuthPass on in Settings › General › AutoFill & Passwords.",
   "@databaseAutofillSystemHint": {
     "description": "Reminder that iOS needs AuthPass enabled as a credential provider as well."
-  },
-  "databaseKdbxVersion": "KDBX File Version",
-  "@databaseKdbxVersion": {
-    "description": ""
   },
   "databaseKdbxUpgradeVersion": "Upgrade to {versionName}",
   "@databaseKdbxUpgradeVersion": {
@@ -3409,7 +3696,11 @@
   "@kdbx4UpgradeCopySameFile": {
     "description": "Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but chose the open file. The upgrade would overwrite that copy."
   },
-  "databaseReload": "Reload and Merge",
+  "databasePath": "Path",
+  "@databasePath": {
+    "description": "Above the path of a vault."
+  },
+  "databaseReload": "Reload and merge",
   "@databaseReload": {
     "description": ""
   },
@@ -3427,7 +3718,7 @@
       "status": {}
     }
   },
-  "closeAndLockFile": "Close/Lock",
+  "closeAndLockFile": "Close and lock",
   "@closeAndLockFile": {
     "description": ""
   },
@@ -3614,7 +3905,7 @@
   "@shareCodeOpenShowCodeButtonLabel": {
     "description": ""
   },
-  "changeMasterPasswordActionLabel": "Change Master Password",
+  "changeMasterPasswordActionLabel": "Change master password",
   "@changeMasterPasswordActionLabel": {
     "description": "label for the button to show the dialog for changing master password."
   },
@@ -3662,7 +3953,7 @@
       }
     }
   },
-  "changeMasterPasswordScreenTitle": "Change Master Password",
+  "changeMasterPasswordScreenTitle": "Change master password",
   "@changeMasterPasswordScreenTitle": {
     "description": "app bar title for change password screen."
   },

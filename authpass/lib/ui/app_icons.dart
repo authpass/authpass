@@ -104,6 +104,7 @@ abstract final class AppIcons {
   static const IconData user = Symbols.account_circle_rounded;
   static const IconData visible = Symbols.visibility_rounded;
   static const IconData warning = Symbols.warning_rounded;
+  static const IconData weakPassword = Symbols.lock_open_rounded;
   static const IconData website = Symbols.language_rounded;
 }
 
