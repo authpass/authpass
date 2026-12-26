@@ -16,6 +16,26 @@
   "@chromeRemoved": {
     "description": "Chrome autofill setup in AuthPass preferences for removed"
   },
+  "chromeAskLinux": "Ask for your password before filling in Chrome",
+  "@chromeAskLinux": {
+    "description": "Like chromeAskWindows, on Linux. The password is the one of the user account on the computer."
+  },
+  "chromeResetLinux": "Check that your keyring is unlocked. Reset the pairing to connect again.",
+  "@chromeResetLinux": {
+    "description": "Like chromeResetWindows, on Linux. The keyring is where the desktop keeps passwords, for example GNOME Keyring or KWallet."
+  },
+  "chromePolkitUnavailable": "AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.",
+  "@chromePolkitUnavailable": {
+    "description": "Like chromeHelloUnavailable, on Linux. Polkit is the name of the program which asks for the password."
+  },
+  "chromeNotFoundLinux": "AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.",
+  "@chromeNotFoundLinux": {
+    "description": "Like chromeNotFoundWindows, on Linux. Snap and Flatpak are package formats."
+  },
+  "chromeRepairDetailsLinux": "Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?",
+  "@chromeRepairDetailsLinux": {
+    "description": "Like chromeRepairDetails, on Linux."
+  },
   "chromeAskWindows": "Ask for Windows Hello before filling in Chrome",
   "@chromeAskWindows": {
     "description": "Chrome autofill setup in AuthPass preferences for ask windows"

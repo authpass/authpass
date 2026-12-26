@@ -6,6 +6,8 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
+import '../local_channel.dart';
+
 final library = DynamicLibrary.open(
   p.join(p.dirname(Platform.resolvedExecutable), 'demo_pipe.dll'), // NON-NLS
 );
@@ -58,11 +60,13 @@ Future<int> hello(int token, [String? reason]) => Isolate.run(() {
   );
 });
 
-class PairingStore {
-  const PairingStore();
+/// In the registry, encrypted for the Windows user.
+class RegistryPairingStore implements PairingStore {
+  const RegistryPairingStore();
 
   static const _limit = 4096;
 
+  @override
   String? read() => using((arena) {
     final buffer = arena<Uint8>(_limit);
     final count = library
@@ -84,6 +88,7 @@ class PairingStore {
     }
   });
 
+  @override
   bool write(String record) => using((arena) {
     final bytes = utf8.encode(record);
     if (bytes.length > _limit) {
@@ -103,6 +108,7 @@ class PairingStore {
     }
   });
 
+  @override
   bool clear({required bool failDelete}) =>
       library.lookupFunction<Int32 Function(Int32), int Function(int)>(
         'forget', // NON-NLS

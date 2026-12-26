@@ -160,6 +160,36 @@ abstract class AppLocalizations {
   /// **'Helper registration removed.'**
   String get chromeRemoved;
 
+  /// Like chromeAskWindows, on Linux. The password is the one of the user account on the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for your password before filling in Chrome'**
+  String get chromeAskLinux;
+
+  /// Like chromeResetWindows, on Linux. The keyring is where the desktop keeps passwords, for example GNOME Keyring or KWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that your keyring is unlocked. Reset the pairing to connect again.'**
+  String get chromeResetLinux;
+
+  /// Like chromeHelloUnavailable, on Linux. Polkit is the name of the program which asks for the password.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.'**
+  String get chromePolkitUnavailable;
+
+  /// Like chromeNotFoundWindows, on Linux. Snap and Flatpak are package formats.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.'**
+  String get chromeNotFoundLinux;
+
+  /// Like chromeRepairDetails, on Linux.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?'**
+  String get chromeRepairDetailsLinux;
+
   /// Chrome autofill setup in AuthPass preferences for ask windows
   ///
   /// In en, this message translates to:

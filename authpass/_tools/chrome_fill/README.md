@@ -333,6 +333,44 @@ lock notification, restart, policy restoration, denial, closing and reopening
 an app vault, revocation and failed deletion. Test real Hello approval and
 cancellation on an enrolled Windows device before release.
 
+### Linux preview
+
+Not part of any release yet. It needs x64, Google Chrome from google.com
+(`/opt/google/chrome/chrome`, not a Snap or Flatpak), clang, Node 22+, polkit
+and a keyring such as GNOME Keyring. From `authpass/`:
+
+```bash
+sudo install -m 644 _tools/chrome_fill/linux/app.authpass.policy /usr/share/polkit-1/actions/
+_tools/chrome_fill/linux/preview.sh /path/to/new-folder
+```
+
+Start `authpass` in there, and load its `extension` folder in Chrome. Without
+the polkit file, AuthPass can't ask for the password and refuses to pair.
+
+The parts that differ from Windows are in [lib/browser/linux](../../lib/browser/linux):
+
+- AuthPass listens on a Unix socket in `$XDG_RUNTIME_DIR`. Both ends ask the
+  kernel for the program at the other end and compare its path. The
+  [helper](linux/host.cpp) also requires Chrome as its parent. This keeps out
+  accidents and simple imitations. A program of the same user that may trace
+  others can get around it, as it can read Chrome's own memory.
+- The pairing is in the keyring, under a name for the installation folder.
+- Access ends when the screen locks or the computer sleeps (logind and the
+  ScreenSaver signals of the desktops).
+- polkit shows the text of the policy, not the website. AuthPass shows that.
+
+For the automated test, use a disposable machine with a graphical session,
+D-Bus and an unlocked keyring:
+
+```bash
+_tools/chrome_fill/linux/preview.sh /path/to/smoke --smoke
+node _tools/chrome_fill/run.mjs /opt/google/chrome/chrome /path/to/smoke/authpass --smoke-headed
+node _tools/chrome_fill/run.mjs /opt/google/chrome/chrome /path/to/smoke/authpass --smoke-restart
+```
+
+It simulates the approval. Test the polkit dialog, a real screen lock and
+Wayland by hand before a release.
+
 ## Mac sample databases
 
 The [Mac build](mac_runner.sh) stages a separate copy of the Runner project,

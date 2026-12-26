@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Goes to /usr/share/polkit-1/actions. Without it, AuthPass can't check who
+     is there, and doesn't pair with Chrome. -->
+<policyconfig>
+  <vendor>AuthPass</vendor>
+  <vendor_url>https://authpass.app</vendor_url>
+  <action id="app.authpass.chrome">
+    <description>Fill a login from AuthPass in Chrome</description>
+    <message>Enter your password to fill in Chrome with AuthPass</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>
