@@ -1,0 +1,350 @@
+# Android: saving logins, and asking less often
+
+Status: reviewed and [decided](#decisions) on 2026-12-26. Nothing here is built.
+It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
+writing from [passkeys.md](passkeys.md#android) and
+[autofill-and-save.md](../agent-access/autofill-and-save.md).
+
+## Summary
+
+AuthPass on Android fills logins and creates passkeys. It can't save a login
+that somebody typed into an app or website, or make one while signing up.
+
+| Part | What the user gets | Android |
+| --- | --- | --- |
+| 1. Old suggestions | A tap always does something | 12+ |
+| 2. Always allow | No question for an app or website that was confirmed once | 12+ |
+| 3. Save after signing in | "Save to AuthPass?" after typing a login | 12+ |
+| 4. Create login | A strong password while signing up | 12+ |
+| 5. Credential Manager | Saving and signing in for apps which use the new API | 14+ |
+
+The dropdown and the keyboard suggestions share everything, because both are
+drawings of the same rows. Parts 3 and 5 share one save window and one way to
+write. The [order](#order-and-tests) starts with tests on real phones.
+
+Autofill and Credential Manager are both needed. Android never shows its save
+dialog for autofill on a screen that uses Credential Manager
+([source](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/autofill/java/com/android/server/autofill/Session.java),
+`mScreenHasCredmanField`), and most forms don't use Credential Manager.
+
+## Decisions
+
+1. **The permission for an app stays on the device.** It doesn't sync. It then
+   needs no write to the vault after a fill, and nobody can allow an app for
+   someone else through a shared vault. A new phone asks again.
+2. **Every save opens the AuthPass window, but it asks only if there is something
+   to decide.** The user already tapped "Save" in Android's dialog. If a second
+   button always followed, some would leave before it and lose the login. A
+   question that is rare also gets read, above all "Update password".
+   If the tests show that Android often asks on forms that aren't logins, or with
+   wrong usernames, every save gets a question after all.
+3. **"Offer to save logins" is off in the first release.** It is switched on for
+   everyone who made no choice once all of this is true:
+   - passwords can be updated
+   - the tests show that browsers pass the text, and that Android doesn't ask on
+     forms which aren't logins
+   - a login that couldn't be saved is always reported
+   - one release passed without a lost login
+
+   Store the choice as unset, on or off, so that the default can change without
+   overriding anyone. A card in the app mentions the switch once.
+
+## 1. Old suggestions
+
+**Cause.** A request is valid for 60 seconds, or less if the reuse time ends
+earlier. Then `PopupApplication.invalidate` forgets it. Android keeps showing
+the rows as long as the field has the focus, and a service can't replace or
+remove them. `PopupSelectionActivity` doesn't know the token any more and
+closes. This also happens with an open vault, and the code does the same for
+"Unlock AuthPass" and for the dropdown.
+
+**Solution.** Keep the tokens and the field plan of the last request after it
+expired. Keep no titles, usernames or entries. On a tap:
+
+1. Read the form again from the structure Android passes along. It must have
+   the same app, website and fields as before. Otherwise close, as today.
+2. If the vault is still available, start a new request and open the private
+   search. If it isn't, continue with "Unlock AuthPass".
+3. Never fill directly from an old row. The entry may have changed since.
+
+The app with the form holds these rows and could open them by itself. So keep
+only the last request, only in memory, for ten minutes at most. Drop it when the
+screen turns off, and accept each token once. An unknown token still does
+nothing.
+
+## 2. Always allow
+
+Today an exact HTTPS match in a known browser fills without a question. These
+cases always ask "Share this login?":
+
+- every fill in an app, even for a login which is linked to it
+- every login chosen in the search, even if it is saved for that website
+
+One checkbox replaces "Remember this app for this login". It is off each time:
+**Always allow in *app*** or **Always allow on *website***.
+
+There are two windows which ask. The native one (`PopupSelectionActivity`)
+appears with an open vault. The Flutter dialog (`_confirm` in
+`android_autofill.dart`) appears after an unlock, has no checkbox today, and its
+vault is read-only. That is the usual case on a phone, so apps need the checkbox
+in both.
+
+### Apps
+
+A package name doesn't prove who made an app. The link in the vault
+(`androidapp://`) therefore stays a suggestion only. The permission is separate:
+
+- It holds the vault, the entry, the package name and the SHA-256 of the app's
+  signing certificate. Store the entry as a hash. The settings for the app aren't
+  part of Android's backup already.
+- It counts as a match by itself, because the link can't be written after an
+  unlock. With a vault that can be written, add the link too.
+- Check it at every fill with `PackageManager.hasSigningCertificate`, which
+  accepts a certificate that the developer replaced properly. Otherwise ask
+  again, and say that the app is signed differently than before.
+- An app with several signers doesn't get the checkbox.
+- It covers the app's own fields only. A website inside an app is still refused.
+- Show the package name next to the name of the app, which an app can choose
+  freely. Show that name on one line, shortened and without control characters.
+
+### Websites
+
+`BrowserSignatures` has the package names and certificates of five browsers, so
+their website can be trusted. The checkbox adds the website to the login, with
+`KdbxBloc.addAutofillWebsite` as for Chrome on the desktop. It then fills without
+a question on all devices, and the hint has to say that.
+
+- **Not on a lookalike.** If the login already has a website of another domain,
+  there is no checkbox. Otherwise one wrong choice on a fake page would give it
+  the login for good. Such a website can still be added in the entry.
+- Not after an unlock, because the vault is read-only there.
+- The list for passkeys must not be used here. It has apps that aren't browsers.
+
+### Search and removing
+
+If the login chosen in the search is already allowed for this app, or saved for
+this exact website, fill it without a question.
+
+Settings → AutoFill lists allowed apps, with a remove button. Websites are in the
+entry, like today. Neither opens a locked vault: "always" only means without the
+question.
+
+## 3. Save after signing in
+
+### What the user sees
+
+1. They type a login and submit it. Android asks "Save to AuthPass?".
+2. After "Save", the AuthPass window opens. With one open vault and nothing to
+   decide, it saves at once and shows "Saved to *vault*" with **Undo** and
+   **Edit**, then closes.
+3. It asks only in these cases, and afterwards continues by itself:
+   - no vault is open: unlock one
+   - several vaults can take the login: pick one
+   - the username is missing: type it, or save without
+   - there is a login for this website or app with the same username: **Update
+     password** or cancel
+4. "Saved" appears only after the entry was stored. Whatever goes wrong before
+   that is reported, see [below](#never-lose-a-login-silently).
+
+There is no "Save as a new login" for the same website and username. Both
+entries would have the same label, and AuthPass then shows neither in the
+suggestions or the search. The old password stays in the history. If the stored
+password is the same, the window says "This login is already saved". That confirms
+the password to whoever holds the unlocked phone, who could also look it up.
+
+### When Android asks
+
+The answer to a fill request must include a `SaveInfo`
+([docs](https://developer.android.com/reference/android/service/autofill/SaveInfo)).
+It goes with every answer: suggestions, "Unlock", and no match. Android decides
+whether to ask. It doesn't ask if the fields still have what AuthPass filled.
+
+- Required: the password. Optional: the username.
+- `FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE` only for apps, which can change the form
+  without closing the screen. It may also ask after a failed login, so test it.
+  Chrome and Firefox report a submitted form themselves.
+- A locked vault gets the same `SaveInfo`, so nobody can tell from it whether a
+  login exists. The user may be asked about a login that is already saved.
+- Username and password on separate screens come later, with `FLAG_DELAY_SAVE`.
+- With the switch off there is no `SaveInfo`, and everything stays as it is.
+
+"Never for this app" or website comes later, with a list to undo it.
+
+### Recognizing forms
+
+`popupPlan` refuses sign-up forms on purpose, because filling an old password
+there is wrong. Add a separate `savePlan` for:
+
+- a login, by the same rules as filling
+- a sign-up, with one or two fields for a new password
+
+It must refuse codes, cards and forms with unclear passwords. Two different new
+passwords aren't saved. Forms to change a password come later: they rarely have
+a username, so the wrong login could be overwritten.
+
+The rule in `popupPlan` to never read what is in a field stays. Only
+`onSaveRequest` reads values, and only of the fields in the `savePlan`, whose ids
+travel in the client state. The request contains all changed fields of the form.
+Never pass it to Flutter.
+
+### Never lose a login silently
+
+After "Save", Android hands over and forgets. It gets no result and can't ask
+again. The website may have accepted a password that is stored nowhere else.
+
+- `onSaveRequest` keeps the values in memory under a random token and answers
+  right away with `SaveCallback.onSuccess(IntentSender)`, which opens the window
+  on top of the app. The intent has only the token.
+- The **application** owns the values and the write, not the window. If the app
+  can write by itself, it saves even if the window never appears.
+- The values stay as long as the window is open or a save runs. That includes
+  typing the master password, switching apps and the screen turning off. The
+  window locks as usual, but comes back to the same question.
+- Without a window they are dropped after two minutes. "Discard" drops them at
+  once. So does a finished save, after "Undo" is no longer offered.
+- If the window didn't appear, the values were dropped or the save failed, tell
+  the user that the login was **not** saved. A failed save keeps the window open,
+  to try again, pick another vault or copy the password.
+- A second save waits for the first one. It isn't refused.
+- If Android ends AuthPass in between, the login is lost, because it must not be
+  stored unencrypted. The window says so if it is opened again.
+
+## 4. Create login
+
+A field for a new password shows one row, **Create login**, in the dropdown or in
+the keyboard. The window has the website or app, a username, a generated password
+and the vault. "Save and fill" does what it says, in that order: a crash must not
+lose a password that the website accepted.
+
+- The form exists for Chrome on the desktop (`NewLogin` in
+  `lib/browser/chooser.dart`), with 20 letters and digits. Share it.
+- Fill the username, the new password and its confirmation. Never fill a field
+  for the current password.
+- Return the id of the new entry in the client state. If the user then corrects
+  the username or password in the form, Android asks to save, and the window must
+  update this entry instead of making a second one.
+- If there is already a login for this website and username, show it, and offer
+  to update it only after a clear choice.
+- Password rules of a website come later. Letters and digits are accepted
+  almost everywhere, but some sites want a symbol.
+
+## 5. Credential Manager
+
+`PasskeyService` already is a provider for Android 14 and later. Passwords need
+`android.credentials.TYPE_PASSWORD_CREDENTIAL` in `passkey_provider.xml`. This
+one entry covers saving and signing in. An empty answer to signing in would be
+allowed, but AuthPass would then save logins it never offers, so build both.
+
+**Saving**
+
+- Answer `BeginCreatePasswordCredentialRequest` with one "AuthPass" row, whether
+  the vault is open or not, as for passkeys.
+- The first request has no password. After the user chose AuthPass, the window
+  gets username, password and calling app, and is the same as in part 3.
+- Answer with `CreatePasswordResponse` only after the vault was saved.
+
+**Signing in**
+
+- Show up to two matching logins only if "Show matching accounts" is on.
+  Otherwise show "Search AuthPass" or "Unlock AuthPass".
+- The same rules for matching, reuse and "Share this login?" as for autofill,
+  including part 2. A site can ask for passwords and passkeys in one request.
+  Today AuthPass answers only the passkey part.
+
+**Who is asking.** Android names the app and its certificate. The first request
+may come without them, so check that before building the matching rows. A website
+counts only from the five browsers in `BrowserSignatures`. If any other app names
+a website, refuse.
+
+**What to expect.** This is for apps that call the new API. In Chrome's code for
+Credential Manager, creating covers only passkeys, so saving in Chrome goes
+through part 3. Reading passwords through it exists. Test which sites use it.
+
+## Writing to the vault
+
+Much of this exists since passkeys and the Chrome extension:
+
+| Need | State |
+| --- | --- |
+| Receive a save request | **New** in the `autofill_service` plugin, with a release. Its delegate only has `onFillRequest` |
+| New entry, taken back if saving fails | `addSavedEntry` |
+| Load the current file before deciding | `refreshForSavedEntry` |
+| Only one engine writes at a time | `passkeyWriter`, to be shared |
+| Open a closed vault, save and close it | `PasskeyUnlockActivity`. Needs Android 14 today, so its core has to be split off for 12 and 13 |
+| Several vaults, slow storage | The passkey window, with the same limit |
+| Change the password of an entry | **New** |
+
+Use `addSavedEntry`, not `createAutofillLogin`: it also works right after a
+closed vault was opened.
+
+**What is stored**
+
+- A website is saved with scheme and host, because Android doesn't report the
+  port. An app gets `androidapp://` and its package name. The title is the host
+  or the app's name, or the package name if Android doesn't tell the name.
+- Saving never adds a website or app to an existing entry. Only the checkbox
+  from part 2 does.
+- Text from the form is shown on one line, without control characters.
+
+**Updating a password**
+
+- It is offered only for an entry with that exact website or app link and the same
+  username, and always shows which entry it is.
+- There is no update in Edge and Samsung Internet for now. They run in the
+  compatibility mode, where the website is that of the address bar and not of the
+  form.
+- The old password goes to the entry's history. Save without merging, like
+  `_addAutofillUrl` does for a link. On a conflict, load the vault and ask again.
+  A failed update puts back the old password, time and history.
+
+**Refused, with a message that says why**
+
+- excluded and read-only vaults, and vaults with unsaved edits
+- cloud vaults without a connection
+- AuthPass is locked with an unsaved edit, so nobody else may write
+
+**Undo** removes the new entry with a second save. If that fails, say so and show
+the entry.
+
+Never log or report values, titles, websites or app names. Analytics get only
+that a save worked or failed.
+
+A fingerprint is not needed for an open vault. The user has just typed this
+password, and an update shows only the entry for the same website and username.
+This differs from the desktop, where an agent could trigger a save.
+
+## Order and tests
+
+| Step | Size | Done when |
+| --- | --- | --- |
+| 1. Test app for the questions below | S | They are answered for the listed browsers and apps |
+| 2. Old suggestions | S | Rows older than 60 seconds lead to search or unlock |
+| 3. Always allow in apps | M | A second fill asks nothing, also after an unlock. An app with another certificate asks again |
+| 4. Always allow on websites | S | The website is added. A login of another domain has no checkbox |
+| 5. Save and update logins | XL | Both work with an open and a closed vault, and with a real cloud file, on Android 12 and 17. A failed update changes nothing |
+| 6. Create login | M | A sign-up fills all fields after the entry was stored. Correcting the username makes no second entry |
+| 7. Credential Manager | L | Saving and signing in from a test app and one real app |
+
+Saving and updating are built one after the other, but released together. Later:
+forms to change a password, username and password on separate screens, "Never for
+this app", and password rules.
+
+**Questions for step 1.** Ask them on the A54 and on emulators with Android 12,
+13 and 14, for Chrome, Firefox, Samsung Internet, Brave, Edge and two apps:
+
+- When does Android ask to save? Does it ask on forms that aren't logins, or
+  after a failed login?
+- Does the save request contain the text? In the compatibility mode it may be
+  missing
+  ([docs](https://developer.android.com/identity/autofill/autofill-services#compatibility-mode)).
+- Does our window still open if the app has already closed its login screen?
+- How long may `onSaveRequest` take?
+- Can AuthPass read the name and certificate of the app? Android shows an app to
+  us once it has opened our window
+  ([rules](https://developer.android.com/training/package-visibility/automatic)),
+  but the window is started through our own `PendingIntent`. If it can't, try a
+  `<queries>` entry for apps in the launcher. Don't ask for
+  `QUERY_ALL_PACKAGES`.
+
+Later steps are tested with synthetic logins, with the dropdown and with the
+keyboard, and once with a release build.

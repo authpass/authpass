@@ -47,8 +47,9 @@ Android 17 and Samsung Keyboard, on 26 December 2026:
 | Dark mode | Readable, with the logo in its own colors |
 | Tap an account after the reuse time ended | Nothing was filled. The old chips stayed, and tapping one did nothing |
 
-Before the switch can be on by default, a tap on an old chip should offer to
-unlock. Other keyboards and browsers and a release build are untested.
+Rows expire after 60 seconds, even with an open vault. Before the switch can be
+on by default, a tap on an old one should lead to search or unlock, see the
+[save plan](android-save-plan.md#1-old-suggestions). Other keyboards and browsers and a release build are untested.
 
 The database's **AutoFill** switch excludes it from direct matches,
 private search and automatic reopening in the picker. The legacy picker
