@@ -1,10 +1,13 @@
 import 'package:authpass/bloc/kdbx/entry_favorite.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// Somewhere in the open vaults, whose entries the list shows.
 @immutable
@@ -171,6 +174,18 @@ enum AppSection {
   settings,
 }
 
+/// The parts of the page about a vault.
+enum VaultPage {
+  overview,
+
+  /// The entries which have the same password as others.
+  shared,
+
+  /// The entries whose password is easy to guess.
+  easy,
+  format,
+}
+
 /// What the settings are divided into.
 enum SettingsPage { security, autofill, appearance, search, vaults, help }
 
@@ -201,10 +216,118 @@ class AppNavigation extends ChangeNotifier {
   SettingsPage? _settingsPage;
 
   void showSettingsPage(SettingsPage? page) {
-    if (_settingsPage != page) {
+    if (_settingsPage != page || _settingsVault != null) {
       _settingsPage = page;
+      _settingsVault = null;
+      _vaultPage = VaultPage.overview;
+      _beforeVault = null;
       notifyListeners();
     }
+  }
+
+  /// The vault whose page is open in the settings.
+  FileSource? get settingsVault => _settingsVault;
+  FileSource? _settingsVault;
+
+  /// The open part of the page about the vault.
+  VaultPage get vaultPage => _vaultPage;
+  VaultPage _vaultPage = VaultPage.overview;
+
+  /// Where Back leads from the page about a vault, if not to the settings.
+  ({AppSection section, SettingsPage? page})? _beforeVault;
+
+  /// Leads to the page about [vault].
+  void showVault(FileSource vault) {
+    if (_section != AppSection.settings) {
+      _beforeVault = (section: _section, page: _settingsPage);
+    }
+    _section = AppSection.settings;
+    _settingsPage = SettingsPage.vaults;
+    _settingsVault = vault;
+    _vaultPage = VaultPage.overview;
+    notifyListeners();
+  }
+
+  void showVaultPage(VaultPage page) {
+    if (_vaultPage != page) {
+      _vaultPage = page;
+      notifyListeners();
+    }
+  }
+
+  /// The vault on the open page is somewhere else now.
+  void vaultMoved(FileSource vault) {
+    if (_settingsVault != null) {
+      _settingsVault = vault;
+      notifyListeners();
+    }
+  }
+
+  /// Back from the page about a vault to where somebody was before.
+  void leaveVault() {
+    _settingsVault = null;
+    _vaultPage = VaultPage.overview;
+    if (_beforeVault case (:final section, :final page)) {
+      _section = section;
+      _settingsPage = page;
+    }
+    _beforeVault = null;
+    notifyListeners();
+  }
+
+  /// The address whose mail is shown, or null for all of it.
+  String? get mailAddress => _mailAddress;
+  String? _mailAddress;
+
+  /// The mail which is open.
+  EmailMessage? get openMail => _openMail;
+  EmailMessage? _openMail;
+
+  /// Leads to the mail to one [address], or to all of it.
+  void showMail([@NonNls String? address]) {
+    _section = AppSection.mail;
+    _mailAddress = address;
+    _openMail = null;
+    notifyListeners();
+  }
+
+  /// Opens [mail] from what is shown, or closes the open one.
+  void setOpenMail(EmailMessage? mail) {
+    if (_openMail?.id != mail?.id) {
+      _openMail = mail;
+      notifyListeners();
+    }
+  }
+
+  /// The next user has other mail.
+  void forgetMail() {
+    if (_section != AppSection.mail &&
+        _mailAddress == null &&
+        _openMail == null) {
+      return;
+    }
+    _mailAddress = null;
+    _openMail = null;
+    if (_section == AppSection.mail) {
+      _section = AppSection.entries;
+    }
+    notifyListeners();
+  }
+
+  KdbxEntry? _entryToOpen;
+
+  /// Leads to the entries, where the list opens [entry].
+  void showEntry(KdbxEntry entry) {
+    _section = AppSection.entries;
+    _entryToOpen = entry;
+    notifyListeners();
+  }
+
+  /// The entry for [showEntry], once.
+  KdbxEntry? takeEntryToOpen() {
+    final entry = _entryToOpen;
+    _entryToOpen = null;
+    return entry;
   }
 
   bool get canGoBack => _section != AppSection.entries || _history.isNotEmpty;
@@ -212,6 +335,8 @@ class AppNavigation extends ChangeNotifier {
   void showSection(AppSection section) {
     if (_section != section) {
       _section = section;
+      // Whoever comes back to the page of a vault then, comes from there.
+      _beforeVault = null;
       notifyListeners();
     }
   }
@@ -262,8 +387,14 @@ class AppNavigation extends ChangeNotifier {
   }
 
   /// First from another section to the entries, then to the previous place.
+  /// The mail has places of its own, which come before that.
   void back() {
-    if (_section != AppSection.entries) {
+    final inMail = _section == AppSection.mail;
+    if (inMail && _openMail != null) {
+      _openMail = null;
+    } else if (inMail && _mailAddress != null) {
+      _mailAddress = null;
+    } else if (_section != AppSection.entries) {
       _section = AppSection.entries;
     } else if (_history.isNotEmpty) {
       _place = _history.removeLast();

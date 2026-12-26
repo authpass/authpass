@@ -17,6 +17,7 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
+import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/unfinished_save.dart';
@@ -989,6 +990,9 @@ class KdbxBloc {
           credentials,
           addToQuickUnlock: addToQuickUnlock,
         )) {
+          if (result.kdbxOpenedFile case final opened? when !yielded) {
+            unawaited(MasterPasswordRating.rate(opened.kdbxFile, password));
+          }
           yielded = true;
           yield result;
         }

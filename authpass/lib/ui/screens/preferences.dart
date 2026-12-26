@@ -1,10 +1,13 @@
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/settings/appearance_settings.dart';
 import 'package:authpass/ui/screens/settings/help_settings.dart';
 import 'package:authpass/ui/screens/settings/search_settings.dart';
@@ -47,18 +50,54 @@ class PreferencesScreen extends HookWidget {
     final ownPage = useState(initialPage);
     final page = navigation == null ? ownPage.value : navigation.settingsPage;
 
+    final ownVault = useState<FileSource?>(null);
+    final chosenVault = navigation == null
+        ? ownVault.value
+        : navigation.settingsVault;
+    // It can have been closed meanwhile.
+    final vault =
+        context.watch<OpenedKdbxFiles>().values.any(
+          (opened) => opened.fileSource == chosenVault,
+        )
+        ? chosenVault
+        : null;
+
     void show(SettingsPage? page) {
       if (navigation == null) {
+        ownVault.value = null;
         ownPage.value = page;
       } else {
         navigation.showSettingsPage(page);
       }
     }
 
+    void showVault(FileSource vault) {
+      context.read<Analytics>().events.trackActionPressed(
+        action: 'manageFile',
+      );
+      if (navigation == null) {
+        ownVault.value = vault;
+      } else {
+        navigation.showVault(vault);
+      }
+    }
+
+    final vaultScreen = vault == null
+        ? null
+        : ManageFileScreen(
+            key: ValueKey(vault.uuid),
+            fileSource: vault,
+            navigation: navigation,
+            onLeave: navigation == null
+                ? () => ownVault.value = null
+                : navigation.leaveVault,
+          );
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _besideOverview;
-        final toOverview = !wide && page != null && page != initialPage;
+        final toOverview =
+            !wide && page != null && page != initialPage && vault == null;
         final Widget child;
         if (wide) {
           final shown = page ?? SettingsPage.security;
@@ -85,18 +124,22 @@ class PreferencesScreen extends HookWidget {
                     context: context,
                     removeLeft: leftToRight,
                     removeRight: !leftToRight,
-                    child: _Pane(
-                      // Every page starts at the top.
-                      key: ValueKey(shown),
-                      title: _title(loc, shown),
-                      canLeave: false,
-                      child: _page(shown),
-                    ),
+                    child:
+                        vaultScreen ??
+                        _Pane(
+                          // Every page starts at the top.
+                          key: ValueKey(shown),
+                          title: _title(loc, shown),
+                          canLeave: false,
+                          child: _page(shown, showVault),
+                        ),
                   ),
                 ),
               ],
             ),
           );
+        } else if (vaultScreen != null) {
+          child = vaultScreen;
         } else if (page == null) {
           child = _Pane(
             title: loc.preferenceTitle,
@@ -107,7 +150,7 @@ class PreferencesScreen extends HookWidget {
             key: ValueKey(page),
             title: _title(loc, page),
             onBack: toOverview ? () => show(null) : null,
-            child: _page(page),
+            child: _page(page, showVault),
           );
         }
         return BackStep(
@@ -129,12 +172,15 @@ class PreferencesScreen extends HookWidget {
         SettingsPage.help => loc.settingsHelp,
       };
 
-  static Widget _page(SettingsPage page) => switch (page) {
+  static Widget _page(
+    SettingsPage page,
+    ValueChanged<FileSource> showVault,
+  ) => switch (page) {
     SettingsPage.security => const SecuritySettings(),
     SettingsPage.autofill => const AndroidAutofillSettings(),
     SettingsPage.appearance => const AppearanceSettings(),
     SettingsPage.search => const SearchSettings(),
-    SettingsPage.vaults => const VaultSettings(),
+    SettingsPage.vaults => VaultSettings(onVaultSelected: showVault),
     SettingsPage.help => const HelpSettings(),
   };
 }

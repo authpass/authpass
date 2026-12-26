@@ -9,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 abstract final class AppIcons {
   static const IconData add = Symbols.add_rounded;
   static const IconData addField = Symbols.add_circle_rounded;
+  static const IconData address = Symbols.alternate_email_rounded;
   static const IconData appearance = Symbols.palette_rounded;
   static const IconData attachment = Symbols.attach_file_rounded;
   static const IconData autofill = Symbols.password_rounded;
@@ -33,7 +34,7 @@ abstract final class AppIcons {
   static const IconData download = Symbols.download_rounded;
   static const IconData edit = Symbols.edit_rounded;
   static const IconData email = Symbols.mail_rounded;
-  static const IconData emailRead = Symbols.drafts_rounded;
+  static const IconData emailUnread = Symbols.mark_email_unread_rounded;
   static const IconData error = Symbols.error_rounded;
   static const IconData exit = Symbols.logout_rounded;
   static const IconData expandLess = Symbols.expand_less_rounded;
@@ -50,7 +51,6 @@ abstract final class AppIcons {
   static const IconData groups = Symbols.category_rounded;
   static const IconData help = Symbols.help_rounded;
   static const IconData hidden = Symbols.visibility_off_rounded;
-  static const IconData html = Symbols.html_rounded;
   static const IconData identity = Symbols.badge_rounded;
   static const IconData info = Symbols.info_rounded;
   static const IconData key = Symbols.key_rounded;
@@ -63,7 +63,6 @@ abstract final class AppIcons {
   static const IconData mailbox = Symbols.inbox_rounded;
   static const IconData menu = Symbols.menu_rounded;
   static const IconData more = Symbols.more_vert_rounded;
-  static const IconData mute = Symbols.volume_off_rounded;
   static const IconData newFolder = Symbols.create_new_folder_rounded;
   static const IconData open = Symbols.open_in_new_rounded;
   static const IconData openFile = Symbols.folder_open_rounded;
@@ -98,7 +97,6 @@ abstract final class AppIcons {
   static const IconData time = Symbols.schedule_rounded;
   static const IconData timer = Symbols.timer_rounded;
   static const IconData tour = Symbols.route_rounded;
-  static const IconData unmute = Symbols.volume_up_rounded;
   static const IconData unprotect = Symbols.no_encryption_rounded;
   static const IconData unselected = Symbols.radio_button_unchecked_rounded;
   static const IconData update = Symbols.update_rounded;
@@ -106,6 +104,7 @@ abstract final class AppIcons {
   static const IconData user = Symbols.account_circle_rounded;
   static const IconData visible = Symbols.visibility_rounded;
   static const IconData warning = Symbols.warning_rounded;
+  static const IconData weakPassword = Symbols.lock_open_rounded;
   static const IconData website = Symbols.language_rounded;
 }
 
