@@ -16,6 +16,7 @@ release notes. Untagged entries go everywhere.
 * [android] Fix unreadable AutoFill menus in dark mode.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
+* [web] The start page lists every vault stored in the browser, and can delete one after offering to download it.
 
 ## 1.10.1
 

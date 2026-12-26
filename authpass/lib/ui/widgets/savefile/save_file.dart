@@ -9,6 +9,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/widgets/savefile/download_vault.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:file_selector/file_selector.dart';
@@ -109,16 +110,8 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
   /// downloaded it. So the database stays where it is.
   Future<KdbxOpenedFile> _download(KdbxBloc kdbxBloc) async {
     final file = widget.file;
-    final name = path.basename(file.fileSource.displayPath);
-    final hasExtension = name.toLowerCase().endsWith(
-      AppConstants.kdbxExtension,
-    );
     final bytes = await kdbxBloc.copyToBytes(file.kdbxFile);
-    // The browser ignores the path, and does not tell us the result.
-    await XFile.fromData(
-      bytes,
-      name: hasExtension ? name : name + AppConstants.kdbxExtension,
-    ).saveTo(CharConstants.empty);
+    await downloadVault(file.fileSource, bytes);
     return file;
   }
 

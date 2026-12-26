@@ -3136,6 +3136,18 @@ class AppLocalizationsSk extends AppLocalizations {
   }
 
   @override
+  String deleteStoredVaultTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get deleteStoredVaultBody =>
+      'This deletes the vault from this browser. If you have no other copy, everything in it is lost. You can download it first.';
+
+  @override
+  String get deleteStoredVaultDownload => 'Download';
+
+  @override
   String get openVaultTitle => 'Where is your vault?';
 
   @override

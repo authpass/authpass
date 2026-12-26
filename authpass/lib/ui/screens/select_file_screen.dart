@@ -10,6 +10,8 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
+import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
+    if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -23,6 +25,7 @@ import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
+import 'package:authpass/ui/widgets/savefile/download_vault.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -318,15 +321,23 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
   Widget build(BuildContext context) {
     final cloudStorageBloc = context.watch<CloudStorageBloc>();
     final loc = AppLocalizations.of(context);
-    final recentFiles = context
-        .watch<AppData>()
-        .recentFiles
-        .where(
-          (file) =>
-              !AndroidPopupSession.isAutofill || file.autofillEnabledOrDefault,
-        )
-        .take(5)
-        .toList();
+    final appData = context.watch<AppData>();
+    final recentFiles = [
+      for (final (index, file)
+          in appData.recentFiles
+              .where(
+                (file) =>
+                    !AndroidPopupSession.isAutofill ||
+                    file.autofillEnabledOrDefault,
+              )
+              .indexed) ...[
+        // This list is the only way to a vault which the browser stores.
+        if (index < 5 || file.sourceType == OpenedFilesSourceType.LocalWeb) ...[
+          file,
+        ],
+      ],
+      ...appData.lostWebFiles(name: loc.unnamedFilePlaceholder),
+    ];
     final isFirstRun = recentFiles.isEmpty && !AndroidPopupSession.isAutofill;
     return SetupScaffold(
       title: isFirstRun ? loc.setupHeadline : loc.recentVaultsTitle,
@@ -347,6 +358,12 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
               file: file,
               source: file.toFileSource(cloudStorageBloc),
               onTap: _loadAndGoToCredentials,
+              onDeleted: () {
+                // [AppData] does not change if it did not know the vault.
+                if (mounted) {
+                  setState(() {});
+                }
+              },
             ),
           ],
           const Divider(height: 24),
@@ -424,11 +441,15 @@ class _RecentVaultTile extends StatelessWidget {
     required this.file,
     required this.source,
     required this.onTap,
+    required this.onDeleted,
   });
 
   final OpenedFile file;
   final FileSource source;
   final ValueChanged<FileSource> onTap;
+
+  /// Called after the copy in the browser was deleted.
+  final VoidCallback onDeleted;
 
   /// A cloud storage of which nothing is known anymore throws.
   String _orEmpty(String Function() describe) {
@@ -487,7 +508,7 @@ class _RecentVaultTile extends StatelessWidget {
       showDialog<void>(
         context: context,
         routeSettings: const RouteSettings(name: '/dialog/recentVault'),
-        builder: (context) {
+        builder: (dialogContext) {
           final loc = AppLocalizations.of(context);
           final theme = Theme.of(context);
           return AlertDialog(
@@ -509,19 +530,28 @@ class _RecentVaultTile extends StatelessWidget {
               ],
             ),
             actions: [
+              // Hiding the only way to a vault would leave its copy behind.
+              if (file.sourceType == OpenedFilesSourceType.LocalWeb) ...[
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    _delete(context);
+                  },
+                  child: Text(loc.deleteAction),
+                ),
+              ] else ...[
+                TextButton(
+                  onPressed: () async {
+                    await _forget(context.read<AppDataBloc>());
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).pop();
+                    }
+                  },
+                  child: Text(loc.removerecentfile),
+                ),
+              ],
               TextButton(
-                onPressed: () async {
-                  await context.read<AppDataBloc>().update((builder, data) {
-                    builder.previousFiles.remove(file);
-                  });
-                  if (context.mounted) {
-                    Navigator.of(context).pop();
-                  }
-                },
-                child: Text(loc.removerecentfile),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(dialogContext).pop(),
                 child: Text(
                   MaterialLocalizations.of(context).closeButtonLabel,
                 ),
@@ -530,6 +560,68 @@ class _RecentVaultTile extends StatelessWidget {
           );
         },
       );
+
+  Future<void> _forget(AppDataBloc appDataBloc) =>
+      appDataBloc.update((builder, data) {
+        builder.previousFiles.remove(file);
+      });
+
+  /// Deletes the copy in the browser, after offering to download it.
+  Future<void> _delete(BuildContext context) async {
+    final appDataBloc = context.read<AppDataBloc>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      routeSettings: const RouteSettings(name: '/dialog/deleteStoredVault'),
+      builder: (context) {
+        final loc = AppLocalizations.of(context);
+        return AlertDialog(
+          scrollable: true,
+          title: Text(loc.deleteStoredVaultTitle(source.displayName)),
+          content: Text(loc.deleteStoredVaultBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            // Leaves the question open. The browser does not tell whether the
+            // download worked, so only the user can.
+            TextButton(
+              onPressed: () => _download(context),
+              child: Text(loc.deleteStoredVaultDownload),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(loc.deleteAction),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) {
+      return;
+    }
+    FileSourceWeb.deleteStored(file.uuid);
+    // The list leaves out a record whose copy is gone, so it need not wait.
+    onDeleted();
+    await _forget(appDataBloc);
+  }
+
+  Future<void> _download(BuildContext context) async {
+    try {
+      final content = await source.content().last;
+      await downloadVault(source, content.content);
+    } catch (error, stackTrace) {
+      _logger.warning('Unable to download a vault.', error, stackTrace);
+      if (context.mounted) {
+        final loc = AppLocalizations.of(context);
+        await DialogUtils.showErrorDialog(
+          context,
+          loc.errorLoadFileFromSourceTitle,
+          loc.errorLoadFileFromSourceBody(source.displayPath, error),
+        );
+      }
+    }
+  }
 }
 
 class CredentialsScreen extends StatefulWidget {
