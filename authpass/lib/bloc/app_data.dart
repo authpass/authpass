@@ -281,6 +281,26 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   Iterable<OpenedFile> get recentFiles =>
       previousFiles.reversed.where((file) => !file._isUnsavedWebFile);
 
+  /// Vaults stored in the browser which are missing in [previousFiles], for
+  /// example because another tab replaced that list. Only the vault itself
+  /// knows its name, so they get the [name] until they are opened.
+  Iterable<OpenedFile> lostWebFiles({required String name}) => FileSourceWeb
+      .storedUuids
+      .where((uuid) => recentFileByUuid(uuid) == null)
+      .map(
+        (uuid) => OpenedFile(
+          (b) => b
+            ..uuid = uuid
+            ..sourceType = OpenedFilesSourceType.LocalWeb
+            ..sourcePath = name
+            ..name = name,
+        ),
+      );
+
+  /// Whether nobody opened a vault here yet.
+  bool get isFirstRun =>
+      previousFiles.isEmpty && FileSourceWeb.storedUuids.isEmpty;
+
   int? get passwordGeneratorLength;
 
   BuiltSet<String> get passwordGeneratorCharacterSets;

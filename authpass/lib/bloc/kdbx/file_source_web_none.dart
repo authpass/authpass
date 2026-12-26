@@ -23,5 +23,9 @@ abstract class FileSourceWeb extends FileSource {
 
   static bool isStored(String uuid) => throw UnimplementedError();
 
+  static List<String> get storedUuids => const [];
+
+  static void deleteStored(String uuid) => throw UnimplementedError();
+
   String? get fileName;
 }

@@ -176,7 +176,7 @@ Future<void> startApp(Env env) async {
     env: env,
     deps: deps,
     navigatorKey: navigatorKey,
-    isFirstRun: appData.previousFiles.isEmpty,
+    isFirstRun: appData.isFirstRun,
   );
   runApp(
     env.featureChromeAutofill

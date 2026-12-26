@@ -52,6 +52,15 @@ class FileSourceWeb extends FileSource {
   static bool isStored(String uuid) =>
       _SimpleKeyValueStore.instance.contains(uuid);
 
+  /// Every vault the browser has a copy of, whether or not AuthPass still knows
+  /// anything else about it.
+  static List<String> get storedUuids =>
+      _SimpleKeyValueStore.instance.vaultKeys();
+
+  /// Deletes the copy in the browser. There may be no other one.
+  static void deleteStored(String uuid) =>
+      _SimpleKeyValueStore.instance.delete(uuid);
+
   /// Name of the file the user chose. Null if the database was created here.
   final String? fileName;
 
@@ -134,7 +143,26 @@ class _SimpleKeyValueStore {
 
   void _init() {}
 
+  /// How every KDBX file starts, as [write] stores it. The settings of the app
+  /// are in the same storage.
+  static const _vaultPrefix = 'A9mimmf7'; // NON-NLS
+
   bool contains(String key) => web.window.localStorage.getItem(key) != null;
+
+  List<String> vaultKeys() {
+    final storage = web.window.localStorage;
+    return [
+      for (var i = 0; i < storage.length; i++) ...[
+        if (storage.key(i) case final key?) ...[
+          if (storage.getItem(key)?.startsWith(_vaultPrefix) ?? false) ...[
+            key,
+          ],
+        ],
+      ],
+    ];
+  }
+
+  void delete(String key) => web.window.localStorage.removeItem(key);
 
   Future<void> write(String key, Uint8List bytes) async {
     try {
