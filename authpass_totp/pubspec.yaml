@@ -8,7 +8,7 @@ environment:
 
 dependencies:
   base32: ^2.2.0
-  kdbx: ^2.11.1
+  kdbx: ^2.11.2
   otp: ^3.2.1
 
 dev_dependencies:
