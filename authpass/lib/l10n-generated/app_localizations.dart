@@ -2401,6 +2401,12 @@ abstract class AppLocalizations {
   /// **'(no username)'**
   String get noUsername;
 
+  /// Heading in the list of entries, below those from A to Z, above the entries which have no title.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a title'**
+  String get entriesWithoutTitle;
+
   /// swipe action in password list to copy password
   ///
   /// In en, this message translates to:

@@ -1371,6 +1371,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get noUsername => '(нема ім\'я користувача)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Копіювати пароль';
 
   @override

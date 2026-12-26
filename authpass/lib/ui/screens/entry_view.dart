@@ -12,6 +12,7 @@ import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/widgets/entry_avatar.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
@@ -614,8 +615,6 @@ class _Header extends StatelessWidget {
 
   final EntryViewModel vm;
 
-  static const _iconSize = 32.0;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -625,21 +624,7 @@ class _Header extends StatelessWidget {
     final groups = vm.groupNames.skip(1);
     return Row(
       children: [
-        Container(
-          width: 56,
-          height: 56,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: EntryIcon(
-            vm: vm,
-            size: _iconSize,
-            fallback: (_) =>
-                EntryIcon.defaultIcon(vm, colors.primary, theme, _iconSize),
-          ),
-        ),
+        EntryAvatar(vm: vm, size: 56),
         const SizedBox(width: 16),
         Expanded(
           child: Column(

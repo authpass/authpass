@@ -1368,6 +1368,9 @@ class AppLocalizationsSi extends AppLocalizations {
   String get noUsername => '(පරිශීලක නාමයක් නැත)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'මුරපදය පිටපත්';
 
   @override
