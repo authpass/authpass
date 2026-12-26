@@ -131,7 +131,7 @@ class _MailScreenState extends State<MailScreen> with WidgetsBindingObserver {
       openMail: message,
       error: _error,
       onRetry: _retry,
-      onRefresh: _refresh,
+      onRefresh: () => _load(_bloc.reloadMessageList),
       onMore: () => _load(_bloc.loadMessageListMore),
     );
     if (!beside) {
@@ -276,12 +276,7 @@ class _MailListState extends State<_MailList> {
     try {
       final mail = await context.read<AuthPassCloudBloc>().loadMail(message);
       if (mounted) {
-        setState(
-          () => _contents[message.id] = MailContent.read(
-            mail,
-            subject: message.subject,
-          ),
-        );
+        setState(() => _contents[message.id] = mail.content);
       }
     } catch (error, stackTrace) {
       // The mail is in the list, and tells more when it is opened.
@@ -293,11 +288,10 @@ class _MailListState extends State<_MailList> {
     if (_loadingMore) {
       return;
     }
-    _loadingMore = true;
-    try {
-      await widget.onMore();
-    } finally {
-      _loadingMore = false;
+    setState(() => _loadingMore = true);
+    await widget.onMore();
+    if (mounted) {
+      setState(() => _loadingMore = false);
     }
   }
 
@@ -444,7 +438,7 @@ class _MailListState extends State<_MailList> {
     }
     if (mail.hasMore) {
       rows.add(
-        (_) => widget.error == null
+        (_) => widget.error == null || _loadingMore
             ? _More(key: ObjectKey(mail), onVisible: _loadMore)
             : LoadingFailed(error: widget.error!, onRetry: _loadMore),
       );
@@ -470,10 +464,14 @@ class _MailListState extends State<_MailList> {
         (_) => Padding(
           padding: const EdgeInsets.all(12),
           child: Center(
-            child: TextButton(
-              onPressed: _loadMore,
-              child: Text(loc.mailOlder),
-            ),
+            child: switch (widget.error) {
+              _ when _loadingMore => const CircularProgressIndicator(),
+              final error? => LoadingFailed(error: error, onRetry: _loadMore),
+              null => TextButton(
+                onPressed: _loadMore,
+                child: Text(loc.mailOlder),
+              ),
+            },
           ),
         ),
       ] else if (messages.isEmpty) ...[

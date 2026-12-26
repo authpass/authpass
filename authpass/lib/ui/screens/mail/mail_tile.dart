@@ -92,7 +92,9 @@ class MailTile extends StatelessWidget {
     final swipes = SwipeToCopy.isUsual(context);
     const shape = BorderRadius.all(Radius.circular(12));
     final isNew = !message.isRead;
-    final subject = message.subject.trim().nullIfBlank() ?? loc.mailNoSubject;
+    final subject =
+        withoutDirections(message.subject).trim().nullIfBlank() ??
+        loc.mailNoSubject;
     final content = this.content;
 
     final text = Column(
@@ -127,7 +129,7 @@ class MailTile extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           // Not reliable, but it is only shown here to tell them apart.
-          inAddress ? message.sender : subject,
+          inAddress ? withoutDirections(message.sender) : subject,
           maxLines: inAddress ? 1 : 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodyMedium?.copyWith(

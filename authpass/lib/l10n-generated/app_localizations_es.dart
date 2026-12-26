@@ -2283,7 +2283,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String mailNew(int count) {
-    return '$count new';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2349,7 +2354,7 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Its $count mails are deleted, too.',
+      other: 'Its $count messages are deleted, too.',
       one: 'Its mail is deleted, too.',
       zero: 'No mail has come to it.',
     );
@@ -2403,8 +2408,8 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count new mails',
-      one: '1 new mail',
+      other: '$count new messages',
+      one: '1 new message',
       zero: 'No new mail',
     );
     return '$_temp0';
@@ -2441,6 +2446,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mailNoText => 'This mail has no text.';
 
   @override
+  String get mailTextCut =>
+      'This mail is too long to show all of it. Forward it to read the rest.';
+
+  @override
   String mailWarningTitle(String name) {
     return 'Not from the website of $name';
   }
@@ -2457,7 +2466,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mailIsOff => 'This address is turned off.';
 
   @override
-  String get mailPlainText => 'Plain text, the safe version';
+  String get mailPlainText =>
+      'The designed version can load pictures from the sender, who then knows that you opened it.';
 
   @override
   String get mailDesigned => 'Designed version';

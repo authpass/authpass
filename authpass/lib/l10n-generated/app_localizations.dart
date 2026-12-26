@@ -3809,7 +3809,7 @@ abstract class AppLocalizations {
   /// Beside the inbox or an address: how much mail is unread. As short as possible.
   ///
   /// In en, this message translates to:
-  /// **'{count} new'**
+  /// **'{count, plural, other{{count} new}}'**
   String mailNew(int count);
 
   /// Read out by screen readers before a mail which was not read yet.
@@ -3923,7 +3923,7 @@ abstract class AppLocalizations {
   /// Part of the question before an email address is deleted. mailDeleteAddressFinal follows.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{No mail has come to it.} =1{Its mail is deleted, too.} other{Its {count} mails are deleted, too.}}'**
+  /// **'{count, plural, =0{No mail has come to it.} =1{Its mail is deleted, too.} other{Its {count} messages are deleted, too.}}'**
   String mailDeleteAddressMail(int count);
 
   /// Like mailDeleteAddressMail, if the number is not known.
@@ -4001,7 +4001,7 @@ abstract class AppLocalizations {
   /// Beside the list of mail, while none is open.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{No new mail} =1{1 new mail} other{{count} new mails}}'**
+  /// **'{count, plural, =0{No new mail} =1{1 new message} other{{count} new messages}}'**
   String mailUnreadCount(int count);
 
   /// Below mailUnreadCount.
@@ -4064,6 +4064,12 @@ abstract class AppLocalizations {
   /// **'This mail has no text.'**
   String get mailNoText;
 
+  /// Below the beginning of a very long mail.
+  ///
+  /// In en, this message translates to:
+  /// **'This mail is too long to show all of it. Forward it to read the rest.'**
+  String get mailTextCut;
+
   /// Title of the warning above a mail from somebody who doesn't belong to the entry.
   ///
   /// In en, this message translates to:
@@ -4088,10 +4094,10 @@ abstract class AppLocalizations {
   /// **'This address is turned off.'**
   String get mailIsOff;
 
-  /// Above the text of a mail which also has a designed version.
+  /// Above the plain text of a mail which also has a designed version, beside the button mailShowDesigned.
   ///
   /// In en, this message translates to:
-  /// **'Plain text, the safe version'**
+  /// **'The designed version can load pictures from the sender, who then knows that you opened it.'**
   String get mailPlainText;
 
   /// Above a mail as its sender designed it.

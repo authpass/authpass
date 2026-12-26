@@ -244,6 +244,9 @@ void main() {
     late Set<int> read;
     late Set<String> broken;
 
+    /// Runs before the server answers, but after it looked what it has.
+    void Function(http.Request request)? meanwhile;
+
     http.Response serve(http.Request request) {
       final path = request.url.path;
       if (broken.contains('${request.method} $path')) {
@@ -304,7 +307,12 @@ void main() {
       stored = [for (var number = 8; number > 0; number--) number];
       read = {};
       broken = {};
-      server = serve;
+      meanwhile = null;
+      server = (request) {
+        final response = serve(request);
+        meanwhile?.call(request);
+        return response;
+      };
     });
 
     List<int> shown(AuthPassCloudBloc bloc) => [
@@ -344,7 +352,9 @@ void main() {
     test('misses nothing after something was deleted', () async {
       await withBloc((bloc) async {
         await bloc.loadMessageListMore();
-        await bloc.deleteMail(bloc.messageList.value.messages[1]);
+        final message = bloc.messageList.value.messages[1];
+        bloc.hideMail(message);
+        await bloc.deleteMail(message);
         expect(shown(bloc), [8, 6]);
         await bloc.refreshMessageList();
         // The next page starts one earlier now.
@@ -367,13 +377,89 @@ void main() {
         expect(shown(bloc).take(3), [8, 7, 6]);
 
         broken.add('DELETE /mailbox/message/${id(7)}');
+        bloc.hideMail(message);
         await expectLater(bloc.deleteMail(message), throwsA(anything));
         expect(shown(bloc).take(3), [8, 7, 6]);
 
         broken.clear();
+        bloc.hideMail(message);
         await bloc.deleteMail(message);
         expect(shown(bloc), isNot(contains(7)));
         expect(stored, isNot(contains(7)));
+      });
+    });
+
+    /// Runs [change] while the next page with [offset] is on its way.
+    void whilePageLoads(String offset, void Function() change) {
+      meanwhile = (request) {
+        if (request.url.path == '/mailbox/list' &&
+            request.url.queryParameters['page_token'] == offset) {
+          meanwhile = null;
+          change();
+        }
+      };
+    }
+
+    test('keeps what was read while a page was loading', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        final message = bloc.messageList.value.messages.first;
+        late Future<void> marked;
+        whilePageLoads('3', () {
+          marked = bloc.markMail(message, isRead: true);
+        });
+        await bloc.loadMessageListMore();
+        await marked;
+        expect(shown(bloc), [8, 7, 6, 5, 4, 3]);
+        expect(bloc.messageList.value.messages.first.isRead, isTrue);
+      });
+    });
+
+    test('brings back a mail while pages are loading', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        final message = bloc.messageList.value.messages[1];
+        bloc.hideMail(message);
+        // The pages moved, so it starts again with the first one.
+        whilePageLoads('3', () => bloc.restoreMail(message));
+        await bloc.loadMessageListMore();
+        expect(shown(bloc), [8, 7, 6, 5, 4, 3]);
+      });
+    });
+
+    test('new mail does not get in the way of the next page', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        await Future.wait([
+          bloc.refreshMessageList(),
+          bloc.loadMessageListMore(),
+        ]);
+        expect(shown(bloc), [8, 7, 6, 5, 4, 3]);
+      });
+    });
+
+    test('finds out what another device deleted', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        await bloc.loadMessageListMore();
+        stored
+          ..remove(5)
+          ..remove(4);
+        await bloc.reloadMessageList();
+        expect(shown(bloc), [8, 7, 6, 3, 2, 1]);
+      });
+    });
+
+    test('deletes nothing after somebody signed out', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        final message = bloc.messageList.value.messages.first;
+        bloc.hideMail(message);
+        await bloc.clearToken();
+        final sent = requests.length;
+        await bloc.deleteMail(message);
+        expect(requests, hasLength(sent));
+        expect(stored, contains(8));
       });
     });
 
@@ -387,7 +473,7 @@ void main() {
         await bloc.loadMail(message);
         final sent = requests.length;
         final mail = await bloc.loadMail(message);
-        expect(mail.decodeTextPlainPart(), contains('Text'));
+        expect(mail.content.text, 'Text');
         expect(requests, hasLength(sent));
         expect(read, isEmpty);
 

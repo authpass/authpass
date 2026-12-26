@@ -2,9 +2,45 @@ import 'package:authpass/utils/constants.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:collection/collection.dart';
 import 'package:enough_mail/enough_mail.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+/// A mail and what [MailContent] found in it.
+typedef LoadedMail = ({MimeMessage mime, MailContent content});
+
+/// Reads what the server sent. Everybody can write a mail which takes long to
+/// understand, so this doesn't happen on the thread of the user interface, and
+/// stops trying after [limit].
+Future<LoadedMail> readMail(
+  @NonNls String source, {
+  required String subject,
+  Duration limit = const Duration(seconds: 5),
+}) async {
+  // The errors are not passed on, because they can quote the mail.
+  try {
+    return await compute(_read, (source, subject)).timeout(limit);
+  } catch (_) {
+    // Neither the code nor the design, but maybe it can be read.
+  }
+  try {
+    return await compute(_readSimple, source).timeout(limit);
+  } catch (_) {
+    throw const FormatException('Unable to read this mail.'); // NON-NLS
+  }
+}
+
+LoadedMail _readSimple(String source) {
+  final mime = MimeMessage.parseFromText(source);
+  return (mime: mime, content: MailContent.simple(mime));
+}
+
+LoadedMail _read((String, String) mail) {
+  final (source, subject) = mail;
+  final mime = MimeMessage.parseFromText(source);
+  return (mime: mime, content: MailContent.read(mime, subject: subject));
+}
 
 /// What somebody wants from a mail: its text, and above all the code or the
 /// link for which it was sent.
@@ -13,7 +49,6 @@ class MailContent {
     required this.text,
     required this.html,
     required this.from,
-    required this.date,
     required this.attachments,
     required this.code,
     required this.link,
@@ -21,22 +56,22 @@ class MailContent {
 
   factory MailContent.read(MimeMessage mail, {required String subject}) {
     final html = _notBlank(mail.decodeTextHtmlPart());
-    final designed = html == null ? null : _HtmlText.read(html);
+    if (html != null && _isTooNested(html)) {
+      return MailContent.simple(mail);
+    }
+    final body = html == null ? null : html_parser.parse(html).body;
+    if (body != null && _isTooLarge(body)) {
+      return MailContent.simple(mail);
+    }
+    final designed = body == null ? null : _HtmlText.read(body);
     final plain = _notBlank(mail.decodeTextPlainPart());
-    final text = (plain ?? designed?.text ?? CharConstants.empty)
-        .replaceAll(nonNls('\r'), CharConstants.empty)
-        .trim();
+    final text = _readable(plain ?? designed?.text);
     final lines = _lines(text);
     return MailContent._(
       text: text,
       html: html,
-      from: mail
-          .decodeHeaderMailAddressValue(MailConventions.headerFrom)
-          ?.firstOrNull,
-      date: mail.decodeHeaderDateValue(MailConventions.headerDate),
-      attachments: mail.findContentInfo(
-        disposition: ContentDisposition.attachment,
-      ),
+      from: _from(mail),
+      attachments: _attachments(mail),
       code: _findCode(subject.trim(), lines),
       link: _findLink([
         ...?designed?.links,
@@ -47,8 +82,44 @@ class MailContent {
     );
   }
 
+  /// Only the text, which takes no time to find.
+  factory MailContent.simple(MimeMessage mail) => MailContent._(
+    text: _readable(
+      _notBlank(mail.decodeTextPlainPart()) ??
+          mail
+              .decodeTextHtmlPart()
+              ?.replaceAll(_tag, CharConstants.space)
+              .replaceAll(_HtmlText._spaces, CharConstants.space),
+    ),
+    html: null,
+    from: _from(mail),
+    attachments: _attachments(mail),
+    code: null,
+    link: null,
+  );
+
+  static String _readable(String? text) => _first(
+    (text ?? CharConstants.empty)
+        .replaceAll(nonNls('\r'), CharConstants.empty)
+        .trim(),
+    maxText,
+  );
+
+  /// Longer texts are cut, because showing them takes too long.
+  static const maxText = 100000;
+
+  static MailAddress? _from(MimeMessage mail) => mail
+      .decodeHeaderMailAddressValue(MailConventions.headerFrom)
+      ?.firstOrNull;
+
+  static List<ContentInfo> _attachments(MimeMessage mail) =>
+      mail.findContentInfo(disposition: ContentDisposition.attachment);
+
   /// Without any design. Made from [html] if the mail has nothing else.
   final String text;
+
+  /// Whether there is more than [text] has.
+  bool get isCut => text.length >= maxText;
 
   /// The version with a design, if there is one.
   final String? html;
@@ -56,7 +127,6 @@ class MailContent {
   /// Who wrote this, as far as they say. Everybody can claim to be somebody
   /// else.
   final MailAddress? from;
-  final DateTime? date;
   final List<ContentInfo> attachments;
 
   /// The code to type in somewhere, without spaces.
@@ -75,6 +145,15 @@ class MailContent {
 
   static final _onlyDigits = RegExp(r'^\d+$'); // NON-NLS
 }
+
+/// The [text] of a sender without characters which change its direction. They
+/// can make one address, or one kind of file, look like another.
+String withoutDirections(@NonNls String text) =>
+    text.replaceAll(_directions, CharConstants.empty);
+
+final _directions = RegExp(
+  r'[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]', // NON-NLS
+);
 
 /// Whether [host] belongs to one of the [websites] of an entry. Null if those
 /// or the host say nothing about it.
@@ -182,10 +261,21 @@ final _announcesCode = RegExp(
 
 final _year = RegExp(r'^(?:19|20)\d\d$'); // NON-NLS
 
+/// A code is near the top, and never in the middle of a long paragraph.
+const _maxCodeLines = 300;
+const _maxCodeLine = 500;
+
 String? _findCode(String subject, List<String> body) {
   final lines = [
-    subject,
-    ...body.map((line) => line.replaceAll(_url, CharConstants.space).trim()),
+    _first(subject, _maxCodeLine),
+    ...body
+        .take(_maxCodeLines)
+        .map(
+          (line) => _first(
+            line.replaceAll(_url, CharConstants.space).trim(),
+            _maxCodeLine,
+          ),
+        ),
   ].where((line) => line.isNotEmpty).toList();
   final aboutCode = _isAboutCode(subject);
   String? best;
@@ -321,18 +411,79 @@ Iterable<_Link> _textLinks(List<String> lines) sync* {
   }
 }
 
+final _tag = RegExp(r'</?[a-zA-Z][^<>]*>'); // NON-NLS
+
+final _tagName = RegExp(r'</?([a-zA-Z][^\s/>]*)'); // NON-NLS
+
+/// Nobody has to close these, so they are not nested.
+final Set<String> _neverNested = nonNls({
+  ...{'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link'},
+  ...{'meta', 'param', 'source', 'track', 'wbr'},
+  ...{'p', 'li', 'dt', 'dd', 'td', 'th', 'tr', 'tbody', 'thead', 'tfoot'},
+  'option',
+});
+
+/// Real newsletters stay far below these.
+const _maxNesting = 2000000;
+const _maxDepth = 250;
+const _maxTagName = 100;
+const _maxElements = 20000;
+
+/// Whether it takes very long to parse [html], because it has so many elements
+/// inside of each other. Only a guess, which [_isTooLarge] makes exact, but in
+/// the browser nothing else stops the parser.
+bool _isTooNested(String html) {
+  var depth = 0;
+  var sum = 0;
+  var start = html.indexOf('<'); // NON-NLS
+  while (start >= 0) {
+    final name = _tagName.matchAsPrefix(html, start)?[1]?.toLowerCase();
+    if (name != null && name.length > _maxTagName) {
+      return true;
+    }
+    if (name != null && !_neverNested.contains(name)) {
+      if (html[start + 1] == nonNls('/')) {
+        depth = depth > 0 ? depth - 1 : 0;
+      } else {
+        depth++;
+      }
+    }
+    sum += depth;
+    if (sum > _maxNesting) {
+      return true;
+    }
+    final end = html.indexOf('>', start); // NON-NLS
+    if (end < 0) {
+      return false;
+    }
+    start = html.indexOf('<', end); // NON-NLS
+  }
+  return false;
+}
+
+/// Whether it takes very long to show [body], or is not possible at all.
+bool _isTooLarge(dom.Element body) {
+  var elements = 0;
+  var level = [body];
+  for (var depth = 0; level.isNotEmpty; depth++) {
+    elements += level.length;
+    if (depth > _maxDepth || elements > _maxElements) {
+      return true;
+    }
+    level = [
+      for (final element in level) ...[
+        ...element.children,
+      ],
+    ];
+  }
+  return false;
+}
+
 /// The text of a mail which has only a designed version.
 class _HtmlText {
   _HtmlText._();
 
-  factory _HtmlText.read(String html) {
-    final result = _HtmlText._();
-    final body = html_parser.parse(html).body;
-    if (body != null) {
-      result._visit(body);
-    }
-    return result;
-  }
+  factory _HtmlText.read(dom.Element body) => _HtmlText._().._visit(body);
 
   static final Set<String> _hidden = nonNls({
     'script',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -11,6 +13,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass/utils/mail_content.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:diac_client/diac_client.dart';
 import 'package:enough_mail/enough_mail.dart' show MimeMessage;
@@ -98,6 +101,12 @@ class FakeMailCloud extends Fake
   bool offline = false;
   int loads = 0;
 
+  /// What is on the next page.
+  final older = <EmailMessage>[];
+
+  /// Set to let the next page wait.
+  Completer<void>? slow;
+
   void _checkOnline() {
     if (offline) {
       throw StateError('offline');
@@ -168,18 +177,30 @@ class FakeMailCloud extends Fake
   void _show() => messageList.add(
     EmailMessageList(
       messages: mails.toList(),
-      hasMore: false,
+      hasMore: older.isNotEmpty,
       nextPageToken: null,
     ),
   );
 
   @override
-  Future<EmailMessageList> refreshMessageList() => loadMessageListMore();
+  Future<EmailMessageList> refreshMessageList() async {
+    loads++;
+    _checkOnline();
+    _show();
+    return messageList.value;
+  }
 
   @override
-  Future<MimeMessage> loadMail(EmailMessage message) async {
+  Future<EmailMessageList> reloadMessageList() => refreshMessageList();
+
+  @override
+  Future<LoadedMail> loadMail(EmailMessage message) async {
     _checkOnline();
-    return MimeMessage.parseFromText(texts[message.id]!);
+    final mime = MimeMessage.parseFromText(texts[message.id]!);
+    return (
+      mime: mime,
+      content: MailContent.read(mime, subject: message.subject),
+    );
   }
 
   @override
@@ -248,9 +269,11 @@ class FakeMailCloud extends Fake
   }
 
   @override
-  Future<EmailMessageList> loadMessageListMore({bool reload = false}) async {
-    loads++;
+  Future<EmailMessageList> loadMessageListMore() async {
     _checkOnline();
+    await slow?.future;
+    mails.addAll(older);
+    older.clear();
     _show();
     return messageList.value;
   }

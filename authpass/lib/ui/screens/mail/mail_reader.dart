@@ -11,6 +11,7 @@ import 'package:authpass/ui/screens/mail/mail_actions.dart';
 import 'package:authpass/ui/screens/mail/mail_overview.dart';
 import 'package:authpass/ui/screens/mail/mail_time.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/mail_content.dart';
@@ -47,7 +48,7 @@ class MailReader extends StatefulWidget {
 }
 
 class _MailReaderState extends State<MailReader> {
-  late Future<(MimeMessage, MailContent)> _loading;
+  late Future<LoadedMail> _loading;
   bool _designed = false;
   bool _forwarding = false;
 
@@ -61,14 +62,14 @@ class _MailReaderState extends State<MailReader> {
     _loading = _read()..ignore();
   }
 
-  Future<(MimeMessage, MailContent)> _read() async {
+  Future<LoadedMail> _read() async {
     final bloc = context.read<AuthPassCloudBloc>();
     final message = widget.message;
     final mail = await bloc.loadMail(message);
     if (!message.isRead) {
       unawaited(_markRead(bloc, message));
     }
-    return (mail, MailContent.read(mail, subject: message.subject));
+    return mail;
   }
 
   static Future<void> _markRead(
@@ -146,7 +147,9 @@ class _MailReaderState extends State<MailReader> {
                     Semantics(
                       header: true,
                       child: SelectableText(
-                        message.subject.trim().nullIfBlank() ??
+                        withoutDirections(
+                              message.subject,
+                            ).trim().nullIfBlank() ??
                             loc.mailNoSubject,
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w600,
@@ -157,11 +160,11 @@ class _MailReaderState extends State<MailReader> {
                     _From(
                       message: message,
                       address: address,
-                      content: snapshot.data?.$2,
+                      content: snapshot.data?.content,
                     ),
                     const SizedBox(height: 16),
-                    if (snapshot.data case (final mail, final content)?) ...[
-                      ..._content(context, mail, content, address),
+                    if (snapshot.data case final mail?) ...[
+                      ..._content(context, mail, address),
                     ] else if (snapshot.hasError) ...[
                       LoadingFailed(
                         error: snapshot.error!,
@@ -205,26 +208,36 @@ class _MailReaderState extends State<MailReader> {
 
   Iterable<Widget> _content(
     BuildContext context,
-    MimeMessage mail,
-    MailContent content,
+    LoadedMail mail,
     OwnAddress? address,
   ) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final content = mail.content;
     final html = content.html;
     final from = content.from?.email;
+    final websites = address?.websites ?? const <String>[];
+    final isStranger =
+        address?.entry != null &&
+        from != null &&
+        senderBelongsToWebsites(from, websites) == false;
+    // The band looks like advice to open it.
+    final link = switch (content.link) {
+      final link?
+          when !isStranger && belongsToWebsites(link.host, websites) != false =>
+        link,
+      _ => null,
+    };
     return [
-      if (address?.entry != null &&
-          from != null &&
-          senderBelongsToWebsites(from, address!.websites) == false) ...[
-        _Stranger(domain: domainOf(from), address: address),
+      if (isStranger) ...[
+        _Stranger(domain: domainOf(from), address: address!),
         const SizedBox(height: 16),
       ],
       if (content.code case final code?) ...[
         FoundBand.code(code),
         const SizedBox(height: 16),
-      ] else if (content.link case final link?) ...[
+      ] else if (link != null) ...[
         FoundBand.link(link),
         const SizedBox(height: 16),
       ],
@@ -275,11 +288,15 @@ class _MailReaderState extends State<MailReader> {
             fontFeatures: AuthPassTheme.exactCharacters,
           ),
         ),
+        if (content.isCut) ...[
+          const SizedBox(height: 12),
+          Text(loc.mailTextCut, style: theme.textTheme.labelLarge),
+        ],
       ],
       if (content.attachments.isNotEmpty) ...[
         _Heading(loc.mailAttachments),
         for (final attachment in content.attachments) ...[
-          _Attachment(mail: mail, info: attachment),
+          _Attachment(mail: mail.mime, info: attachment),
         ],
       ],
     ];
@@ -358,7 +375,10 @@ class _From extends StatelessWidget {
     final secondary = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final name = from?.personalName?.trim().nullIfBlank();
+    final email = withoutDirections(from?.email ?? CharConstants.empty);
+    final name = withoutDirections(
+      from?.personalName ?? CharConstants.empty,
+    ).trim().nullIfBlank();
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -379,8 +399,9 @@ class _From extends StatelessWidget {
               ],
               if (from != null) ...[
                 // The address is always there, because the name can be anything.
+                // Its letters must not change the order of the address.
                 SelectableText(
-                  name == null ? from.email : nonNls('$name <${from.email}>'),
+                  name == null ? email : nonNls('\u2068$name\u2069 <$email>'),
                   style: secondary,
                 ),
               ],
@@ -464,11 +485,16 @@ class _Attachment extends StatelessWidget {
   final ContentInfo info;
 
   /// Without a folder, which the sender could have put there.
-  String get _name =>
-      path.windows
-          .basename(path.posix.basename(info.fileName ?? nonNls('')))
-          .nullIfBlank() ??
-      nonNls('attachment');
+  String get _name {
+    final name = path.windows.basename(
+      path.posix.basename(
+        withoutDirections(info.fileName ?? CharConstants.empty),
+      ),
+    );
+    return _noName.hasMatch(name) ? nonNls('attachment') : name;
+  }
+
+  static final _noName = RegExp(r'^[.\s]*$'); // NON-NLS
 
   Future<void> _open() async {
     final file = await PathUtils().saveToTempDirectory(

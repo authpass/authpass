@@ -30,7 +30,66 @@ MailContent _html(String html, {String subject = 'Hello'}) => MailContent.read(
   subject: subject,
 );
 
+Future<LoadedMail> _load(String type, String text) => readMail(
+  [
+    'From: Example <no-reply@example.com>',
+    'Content-Type: $type; charset=utf-8',
+    'Content-Transfer-Encoding: 8bit',
+    '',
+    text,
+  ].join('\r\n'),
+  subject: 'Your code',
+);
+
 void main() {
+  group('does not take long for', () {
+    final numbers = 'code 123456 ' * 40000;
+    final nested = '${'<div>' * 60000}Text${'</div>' * 60000}';
+    for (final (name, type, text) in [
+      ('a long line', 'text/plain', numbers),
+      ('many lines', 'text/plain', numbers.replaceAll(' code', '\ncode')),
+      ('open brackets', 'text/html', '<a' * 200000),
+      ('nested elements', 'text/html', nested),
+      (
+        'hidden nesting',
+        'text/html',
+        '${'<div></b>' * 5000}Text',
+      ),
+      ('many elements', 'text/html', '<b>Text</b>' * 50000),
+      ('links', 'text/plain', 'https://' * 60000),
+    ]) {
+      test(name, () async {
+        final watch = Stopwatch()..start();
+        final (mime: _, :content) = await _load(type, text);
+        printOnFailure('${watch.elapsed}');
+        expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+        expect(content.text, isNotEmpty);
+        expect(content.text.length, lessThanOrEqualTo(MailContent.maxText));
+      });
+    }
+  });
+
+  test('reads a mail beside the user interface', () async {
+    final (:mime, :content) = await _load('text/plain', 'Your code: 482913');
+    expect(content.code, '482913');
+    expect(content.from?.email, 'no-reply@example.com');
+    expect(content.isCut, isFalse);
+    expect(mime.decodeTextPlainPart(), contains('482913'));
+  });
+
+  test('shows the text of a mail which nests too much', () async {
+    final (mime: _, :content) = await _load(
+      'text/html',
+      '${'<div>' * 3000}Read this${'</div>' * 3000}',
+    );
+    expect(content.text, 'Read this');
+    expect(content.html, isNull);
+  });
+
+  test('removes what turns a text around', () {
+    expect(withoutDirections('photo\u202Egpj.exe'), 'photogpj.exe');
+  });
+
   group('finds the code', () {
     for (final (text, code) in [
       ('Your verification code is 482913.', '482913'),

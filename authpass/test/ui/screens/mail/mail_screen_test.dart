@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
@@ -221,9 +223,49 @@ void main() {
     await show(tester, () async {
       expect(cards, findsOneWidget);
       expect(find.text('id.shop.example.com'), findsOneWidget);
-      // It has to be opened to see where it leads to.
+      final reader = find.byType(MailReader);
+      final band = find.descendant(
+        of: reader,
+        matching: find.byType(FoundBand),
+      );
+      await tap(tester, find.text('Good'));
+      expect(band, findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+      // Only its text has it, which doesn't suggest to open it.
       await tap(tester, find.text('Bad'));
-      expect(find.text('https://shop.example.org/c2'), findsOneWidget);
+      expect(reader, findsOneWidget);
+      expect(band, findsNothing);
+      expect(find.textContaining('shop.example.org/c2'), findsOneWidget);
+    });
+  });
+
+  testWidgets('looks for older mail to an address', (tester) async {
+    await prepare(tester);
+    for (var number = 0; number < 20; number++) {
+      // The inbox loads the next page at its end.
+      cloud.receive(rental, 'Keys $number', at: ago(days: 1));
+    }
+    cloud
+      ..older.add(cloud.receive(shop, 'Parcel', at: ago(days: 9)))
+      ..mails.removeWhere((mail) => mail.subject == 'Parcel');
+    await show(tester, () async {
+      await tap(tester, find.byTooltip(loc.mailShowPlaces));
+      await tap(tester, find.text('Shop').last);
+      expect(find.text('Parcel'), findsNothing);
+
+      cloud.offline = true;
+      await tap(tester, find.text(loc.mailOlder));
+      expect(find.byType(LoadingFailed), findsOneWidget);
+
+      cloud.offline = false;
+      cloud.slow = Completer();
+      await tester.tap(find.text(loc.retryDialogActionLabel));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      cloud.slow!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Parcel'), findsOneWidget);
+      expect(find.text(loc.mailOlder), findsNothing);
     });
   });
 
