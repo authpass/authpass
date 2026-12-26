@@ -24,6 +24,25 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chromeRemoved => 'Helper registration removed.';
 
   @override
+  String get chromeAskLinux => 'Ask for your password before filling in Chrome';
+
+  @override
+  String get chromeResetLinux =>
+      'Check that your keyring is unlocked. Reset the pairing to connect again.';
+
+  @override
+  String get chromePolkitUnavailable =>
+      'AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.';
+
+  @override
+  String get chromeNotFoundLinux =>
+      'AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.';
+
+  @override
+  String get chromeRepairDetailsLinux =>
+      'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?';
+
+  @override
   String get chromeAskWindows =>
       'Ask for Windows Hello before filling in Chrome';
 
