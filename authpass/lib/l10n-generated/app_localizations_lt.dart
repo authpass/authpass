@@ -1378,6 +1378,12 @@ class AppLocalizationsLt extends AppLocalizations {
   String get swipeCopyUsername => 'Kopijuoti naudotojo vardą';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists => 'Entry has no username defined.';
 
   @override

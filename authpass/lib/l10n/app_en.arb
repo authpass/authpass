@@ -1462,6 +1462,14 @@
   "@swipeCopyUsername": {
     "description": "swipe action in password list to copy username"
   },
+  "copyMenuSwipeLeft": "Swipe left",
+  "@copyMenuSwipeLeft": {
+    "description": "Hint below 'Copy Username' or 'Copy Password' in the copy menu of an entry in the list: swiping the entry to the left does the same."
+  },
+  "copyMenuSwipeRight": "Swipe right",
+  "@copyMenuSwipeRight": {
+    "description": "Hint below 'Copy Username' or 'Copy Password' in the copy menu of an entry in the list: swiping the entry to the right does the same."
+  },
   "copyUsernameNotExists": "Entry has no username defined.",
   "@copyUsernameNotExists": {
     "description": "Error message when trying to copy username from an entry which has none."

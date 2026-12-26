@@ -2413,6 +2413,18 @@ abstract class AppLocalizations {
   /// **'Copy Username'**
   String get swipeCopyUsername;
 
+  /// Hint below 'Copy Username' or 'Copy Password' in the copy menu of an entry in the list: swiping the entry to the left does the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get copyMenuSwipeLeft;
+
+  /// Hint below 'Copy Username' or 'Copy Password' in the copy menu of an entry in the list: swiping the entry to the right does the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get copyMenuSwipeRight;
+
   /// Error message when trying to copy username from an entry which has none.
   ///
   /// In en, this message translates to:

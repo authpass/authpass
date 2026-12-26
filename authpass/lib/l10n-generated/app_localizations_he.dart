@@ -1377,6 +1377,12 @@ class AppLocalizationsHe extends AppLocalizations {
   String get swipeCopyUsername => 'העתקת שם משתמש';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists => 'Entry has no username defined.';
 
   @override
