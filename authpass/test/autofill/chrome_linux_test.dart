@@ -1,0 +1,89 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:authpass/browser/linux/registration.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+void main() {
+  late Directory root;
+
+  setUp(() => root = Directory.systemTemp.createTempSync('chrome_linux'));
+  tearDown(() => root.deleteSync(recursive: true));
+
+  HostRegistration install(String name) {
+    final directory = Directory(p.join(root.path, name))..createSync();
+    File(p.join(directory.path, 'authpass-bridge')).createSync();
+    File(p.join(directory.path, 'app.authpass.demo.json')).writeAsStringSync(
+      jsonEncode({
+        'name': 'app.authpass.demo',
+        'path': 'authpass-bridge',
+        'allowed_origins': ['chrome-extension://test/'],
+      }),
+    );
+    return HostRegistration(directory.path, {'HOME': root.path});
+  }
+
+  test('registers and removes itself', () {
+    final host = install('a');
+    expect(host.status(), 3);
+    expect(host.update(0), 1);
+    expect(host.status(), 1);
+    expect(
+      host.file.path,
+      endsWith(
+        '/.config/google-chrome/NativeMessagingHosts/app.authpass.demo.json',
+      ),
+    );
+    final manifest = jsonDecode(host.file.readAsStringSync()) as Map;
+    expect(manifest['path'], p.join(root.path, 'a', 'authpass-bridge'));
+    expect(manifest['allowed_origins'], ['chrome-extension://test/']);
+    expect(host.file.parent.listSync(), hasLength(1));
+    expect(host.update(0), 1);
+    expect(host.update(1), 1);
+    expect(host.status(), 3);
+    expect(host.update(1), 1);
+  });
+
+  test('leaves another copy alone while it exists', () {
+    final first = install('a')..update(0);
+    final second = install('b');
+    expect(second.status(), 0);
+    for (final operation in [0, 1, 2]) {
+      expect(second.update(operation), 0);
+    }
+    expect(first.status(), 1);
+
+    Directory(first.directory).deleteSync(recursive: true);
+    expect(second.status(), 2);
+    expect(second.update(0), 2);
+    expect(second.update(1), 0);
+    expect(second.status(), 2);
+    expect(second.update(2), 1);
+    expect(second.status(), 1);
+  });
+
+  test('does not touch what it does not understand', () {
+    final host = install('a')..update(0);
+    for (final content in ['', '[]', '{}', '{"path":"relative"}']) {
+      host.file.writeAsStringSync(content);
+      expect(host.status(), 0, reason: content);
+      expect(host.update(0), 0);
+      expect(host.update(1), 0);
+      expect(host.file.readAsStringSync(), content);
+    }
+  });
+
+  test('uses the folder that Chrome uses', () {
+    String path(Map<String, String> environment) =>
+        HostRegistration('/opt/a', environment).file.path;
+    const end = 'google-chrome/NativeMessagingHosts/app.authpass.demo.json';
+    expect(path({'HOME': '/h'}), '/h/.config/$end');
+    expect(path({'HOME': '/h', 'XDG_CONFIG_HOME': '/x'}), '/x/$end');
+    expect(path({'HOME': '/h', 'XDG_CONFIG_HOME': 'x'}), '/h/.config/$end');
+    expect(
+      path({'HOME': '/h', 'XDG_CONFIG_HOME': '/x', 'CHROME_CONFIG_HOME': '/c'}),
+      '/c/$end',
+    );
+  });
+}

@@ -266,8 +266,10 @@ dependencies:
     git:
       url: https://github.com/authpass/window_manager.git
       ref: remove-web
-  # AutoFill in Chrome on Windows. The Mac app uses CryptoKit.
+  # AutoFill in Chrome on Linux and Windows. The Mac app uses CryptoKit.
   cryptography: ^2.7.0
+  # Notices when the session is locked on Linux.
+  dbus: ^0.8.1
   material_symbols_icons: ^4.2960.0
 
 dev_dependencies:
