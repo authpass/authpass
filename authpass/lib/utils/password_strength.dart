@@ -72,7 +72,7 @@ bool isEasyToGuess(String password) =>
 final _zxcvbn = Zxcvbn();
 
 /// More takes long, and even fails from about 300 characters on.
-const _maxLength = 100;
+const _maxLength = 64;
 
 Result _evaluate(String password, List<String> known) => _zxcvbn.evaluate(
   password.substring(0, min(password.length, _maxLength)),

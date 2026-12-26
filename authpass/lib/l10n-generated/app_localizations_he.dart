@@ -2461,7 +2461,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get vaultFineBody =>
-      'Every entry has its own password, and none of them is easy to guess.';
+      'None is used more than once or easy to guess. Short PINs don’t count.';
 
   @override
   String get vaultSectionFile => 'If somebody gets the file';
@@ -2526,7 +2526,8 @@ class AppLocalizationsHe extends AppLocalizations {
       'Nobody can reset your master password. Write it down and keep it somewhere safe.';
 
   @override
-  String get vaultCopySaved => 'Copy saved. The same master password opens it.';
+  String get vaultCopySaved =>
+      'Copy saved. It opens the same way as this vault.';
 
   @override
   String get vaultCopyFailed => 'The copy could not be saved.';

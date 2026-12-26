@@ -2910,7 +2910,7 @@
   "@vaultFineTitle": {
     "description": "Heading on the page about a vault, if there is nothing to improve."
   },
-  "vaultFineBody": "Every entry has its own password, and none of them is easy to guess.",
+  "vaultFineBody": "None is used more than once or easy to guess. Short PINs don’t count.",
   "@vaultFineBody": {
     "description": "Below vaultFineTitle."
   },
@@ -2990,7 +2990,7 @@
   "@vaultCopyNote": {
     "description": "Below vaultCopy."
   },
-  "vaultCopySaved": "Copy saved. The same master password opens it.",
+  "vaultCopySaved": "Copy saved. It opens the same way as this vault.",
   "@vaultCopySaved": {
     "description": "After saving a second copy of the vault."
   },

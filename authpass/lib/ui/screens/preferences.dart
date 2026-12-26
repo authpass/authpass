@@ -17,7 +17,9 @@ import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -54,13 +56,25 @@ class PreferencesScreen extends HookWidget {
     final chosenVault = navigation == null
         ? ownVault.value
         : navigation.settingsVault;
-    // It can have been closed meanwhile.
-    final vault =
-        context.watch<OpenedKdbxFiles>().values.any(
-          (opened) => opened.fileSource == chosenVault,
-        )
-        ? chosenVault
+    final opened = context.watch<OpenedKdbxFiles>().values;
+    final lastShown = useRef<({FileSource chosen, KdbxFile file})?>(null);
+    // Saving it somewhere else gives it another source before anybody says so.
+    final shownFile = lastShown.value?.chosen == chosenVault
+        ? lastShown.value?.file
         : null;
+    // Null if it was closed meanwhile.
+    final openedVault = chosenVault == null
+        ? null
+        : opened.firstWhereOrNull(
+                (vault) => identical(vault.kdbxFile, shownFile),
+              ) ??
+              opened.firstWhereOrNull(
+                (vault) => vault.fileSource == chosenVault,
+              );
+    lastShown.value = chosenVault == null || openedVault == null
+        ? null
+        : (chosen: chosenVault, file: openedVault.kdbxFile);
+    final vault = openedVault?.fileSource;
 
     void show(SettingsPage? page) {
       if (navigation == null) {
@@ -85,7 +99,7 @@ class PreferencesScreen extends HookWidget {
     final vaultScreen = vault == null
         ? null
         : ManageFileScreen(
-            key: ValueKey(vault.uuid),
+            key: ObjectKey(openedVault!.kdbxFile),
             fileSource: vault,
             navigation: navigation,
             onLeave: navigation == null

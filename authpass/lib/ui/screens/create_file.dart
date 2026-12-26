@@ -22,8 +22,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:recase/recase.dart';
 
-// ignore: implementation_imports
-
 final _logger = Logger('create_file');
 
 class CreateFile extends StatefulWidget {

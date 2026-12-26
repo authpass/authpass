@@ -7,6 +7,7 @@ import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/settings/vault_settings.dart';
 import 'package:authpass/ui/screens/vault/vault_passwords.dart';
 import 'package:authpass/utils/password_strength.dart';
@@ -137,6 +138,25 @@ void main() {
       ]);
       expect(passwords.sharedCount, 5);
       expect(labels(passwords.easy), ['Printer', 'Router']);
+    });
+
+    test('are not looked at in one go', () async {
+      final file = createFile();
+      for (var number = 0; number < 1000; number++) {
+        add(file, 'Entry $number', 'admin$number and some more words');
+      }
+      expect(VaultPasswords.ifFast(file), isNull);
+      await VaultPasswords.prepare(file, isCanceled: () => false);
+      // Loading the vault again replaces the values, but not the passwords.
+      for (final entry in file.body.rootGroup.getAllEntries()) {
+        entry.setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString(
+            entry.getString(KdbxKeyCommon.PASSWORD)!.getText()!,
+          ),
+        );
+      }
+      expect(VaultPasswords.ifFast(file)?.shared, isEmpty);
     });
 
     test('are looked at again after a change', () {
@@ -345,6 +365,51 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
+    });
+
+    for (final standalone in [false, true]) {
+      testWidgets('stays when its vault moves '
+          '${standalone ? 'without' : 'with'} navigation', (tester) async {
+        final harness = await show(tester);
+        if (standalone) {
+          await pumpMainApp(
+            tester,
+            harness.bloc,
+            home: const PreferencesScreen(initialPage: SettingsPage.vaults),
+          );
+          await tap(tester, find.byType(ListTile).first);
+        }
+        expect(find.byType(ManageFileScreen), findsOneWidget);
+        // Nobody tells the settings about it: before AuthPass gets to that,
+        // it can wait for Quick Unlock.
+        final moved = UpgradeFileSource(
+          harness.source.stored,
+          uuid: 'elsewhere',
+        );
+        await tester.runAsync(
+          () => harness.bloc.saveAs(harness.opened, moved),
+        );
+        expect(harness.bloc.openedFiles.values.single.fileSource, moved);
+        await tester.pumpAndSettle();
+        expect(find.byType(ManageFileScreen), findsOneWidget);
+        await tap(tester, find.text(loc.vaultEasy));
+        expect(find.widgetWithText(ListTile, 'Router'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('checks many passwords in small steps', (tester) async {
+      await show(
+        tester,
+        change: (file) {
+          for (var number = 0; number < 400; number++) {
+            add(file, 'Entry $number', 'admin$number and some more words');
+          }
+        },
+      );
+      AppNavigation.current!.showVaultPage(VaultPage.shared);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.vaultSharedNone), findsOneWidget);
     });
 
     testWidgets('goes away with its vault', (tester) async {

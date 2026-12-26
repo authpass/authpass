@@ -41,7 +41,7 @@ class _MasterPasswordCheckState extends State<_MasterPasswordCheck> {
   }
 
   Future<void> _check() async {
-    if (_isRunning) {
+    if (_isRunning || _password.text.isEmpty) {
       return;
     }
     final matches = MasterPasswordRating.matches(widget.file, _password.text);

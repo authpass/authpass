@@ -33,6 +33,7 @@ import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:intl/intl.dart';
@@ -77,6 +78,9 @@ class ManageFileScreen extends StatefulWidget {
 class _ManageFileScreenState extends State<ManageFileScreen>
     with StreamSubscriberMixin {
   FileSource? _currentFileSource;
+
+  /// Stays the same after the vault was saved somewhere else.
+  KdbxFile? _kdbxFile;
   VaultPage _ownPage = VaultPage.overview;
 
   @override
@@ -91,12 +95,15 @@ class _ManageFileScreenState extends State<ManageFileScreen>
     // when changing the database name, we have to refresh the file source.
     final kdbxBloc = Provider.of<KdbxBloc>(context);
     _currentFileSource = widget.fileSource;
+    _kdbxFile = kdbxBloc.fileForFileSource(widget.fileSource)?.kdbxFile;
     handleSubscription(
       kdbxBloc.openedFilesChanged.listen((event) {
         setState(() {
-          final newFile = kdbxBloc.fileForFileSource(widget.fileSource);
-          if (newFile != null) {
-            _currentFileSource = newFile.fileSource;
+          final vault = event.values.firstWhereOrNull(
+            (vault) => identical(vault.kdbxFile, _kdbxFile),
+          );
+          if (vault != null) {
+            _currentFileSource = vault.fileSource;
           }
         });
       }),
@@ -169,13 +176,10 @@ class _ManageFileScreenState extends State<ManageFileScreen>
             });
           },
         ),
-        VaultPage.shared => _VaultScrollView(
-          name: page.name,
-          child: VaultPasswordList(file: file, shared: true),
-        ),
-        VaultPage.easy => _VaultScrollView(
-          name: page.name,
-          child: VaultPasswordList(file: file, shared: false),
+        VaultPage.shared || VaultPage.easy => VaultPasswordList(
+          key: PageStorageKey(page.name),
+          file: file,
+          shared: page == VaultPage.shared,
         ),
         VaultPage.format => _VaultScrollView(
           name: page.name,
@@ -244,9 +248,6 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
   late KdbxBloc _kdbxBloc;
   KdbxOpenedFile? _file;
 
-  /// The file whose passwords were checked, so that this is fast now.
-  KdbxFile? _lookedAt;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -267,17 +268,6 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
     _logger.fine('Updating widget. _init()');
     _kdbxBloc = Provider.of<KdbxBloc>(context);
     _file = _kdbxBloc.fileForFileSource(widget.fileSource);
-    unawaited(_lookAtPasswords(_file!.kdbxFile));
-  }
-
-  Future<void> _lookAtPasswords(KdbxFile file) async {
-    await VaultPasswords.prepare(
-      file,
-      isCanceled: () => !mounted || _file?.kdbxFile != file,
-    );
-    if (mounted && _file?.kdbxFile == file) {
-      setState(() => _lookedAt = file);
-    }
   }
 
   @override
@@ -295,12 +285,9 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       task: task,
       child: _VaultScrollView(
         name: VaultPage.overview.name,
-        child: StreamBuilder<void>(
-          stream: file.dirtyObjectsChanged,
-          builder: (context, _) {
-            final passwords = _lookedAt == file
-                ? VaultPasswords.of(file)
-                : null;
+        child: VaultPasswordsBuilder(
+          file: file,
+          builder: (context, passwords) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -554,7 +541,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
     databaseName.set(name);
     await asyncRunTask((progress) async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      await _kdbxBloc.saveAs(
+      _file = await _kdbxBloc.saveAs(
         _file!,
         _file!.fileSource.copyWithDatabaseName(name),
       );
@@ -575,7 +562,12 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
           suffix: DateFormat('yyyy-MM-dd').format(clock.now()), // NON-NLS
         );
       } catch (error, stackTrace) {
-        _logger.severe('Unable to make a copy.', error, stackTrace);
+        // Without details, which can have the path.
+        _logger.severe(
+          'Unable to make a copy. ${error.runtimeType}',
+          null,
+          stackTrace,
+        );
         result = SaveCopyResult.failed;
       }
     }, label: loc.saving);

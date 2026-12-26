@@ -4115,7 +4115,7 @@ abstract class AppLocalizations {
   /// Below vaultFineTitle.
   ///
   /// In en, this message translates to:
-  /// **'Every entry has its own password, and none of them is easy to guess.'**
+  /// **'None is used more than once or easy to guess. Short PINs don’t count.'**
   String get vaultFineBody;
 
   /// Heading above how good the master password is. The file is that of the vault.
@@ -4235,7 +4235,7 @@ abstract class AppLocalizations {
   /// After saving a second copy of the vault.
   ///
   /// In en, this message translates to:
-  /// **'Copy saved. The same master password opens it.'**
+  /// **'Copy saved. It opens the same way as this vault.'**
   String get vaultCopySaved;
 
   /// After trying to save a second copy of the vault.
