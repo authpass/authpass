@@ -94,11 +94,23 @@ One day I have to automate this...
   * [`CHANGELOG.md`](./CHANGELOG.md)
   * copy&paste current build to fdroid changelog `../metadata/android/en-US/changelogs/XXX.txt`
 * push to `stable` branch `git push origin HEAD:stable` and wait for github builds
-  * Generates all artifacts, macos included — `ios.yaml` builds and uploads
-    both Apple platforms, and no longer needs `MATCH_PASSWORD`
-  * The macOS **direct download** zip is a local step — see below. CI uploads
-    the `.pkg` to the Mac App Store, but notarizing needs a *team* App Store
-    Connect key, so it deliberately stays off CI
+  (`tool/train.sh internal` does this push, and the laptop builds below — see
+  the header of `../.cux-train.yaml` for the two commands)
+  * Generates the Android apks, Windows, Linux, snap and web — but **not** iOS,
+    macOS or the Play Store bundle. A `stable` push no longer builds those;
+    they are built and uploaded from the laptop:
+    ```
+    _tools/ship.sh secrets exec --keystore upload --api-key upload -- \
+      env FORCE_BUILDNUMBER=<build> _tools/release.sh playstore
+    env FORCE_BUILDNUMBER=<build> _tools/release.sh ios
+    env FORCE_BUILDNUMBER=<build> _tools/release.sh macos
+    ```
+    `<build>` is the number CI allocated for the pushed commit
+    (`_tools/ship.sh buildnumber get`). If the laptop cannot, `ios.yaml` can
+    still be started by hand for both Apple platforms.
+  * The macOS **direct download** zip is a local step — see "The macOS direct
+    download" above; it re-signs the archive `release.sh macos` just built.
+    Notarizing needs a *team* App Store Connect key, so it stays off CI
   * `_tools/upload-artifact.sh /Users/herbert/Downloads/tmp/AuthPass.app-1.7.7_1519.zip`
 * create tag called `v1.2.3` and `fdroid-v1.2.3`
 * data.authpass.app
