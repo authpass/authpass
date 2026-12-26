@@ -4976,6 +4976,12 @@ abstract class AppLocalizations {
   /// **'Entries'**
   String get navEntries;
 
+  /// Main navigation: leads to the mails of AuthPass Cloud. As short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail'**
+  String get navMail;
+
   /// Main navigation: leads to the password generator. As short as possible.
   ///
   /// In en, this message translates to:

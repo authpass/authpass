@@ -32,7 +32,7 @@ class BottomNavigation extends StatelessWidget {
         (
           section: AppSection.mail,
           icon: const CloudBadge(child: Icon(AppIcons.email)),
-          label: loc.mailTabBarTitleMail,
+          label: loc.navMail,
         ),
       ],
       (
@@ -147,7 +147,7 @@ class NavigationSideRail extends StatelessWidget {
                     if (hasMail(context)) ...[
                       _RailButton(
                         icon: AppIcons.email,
-                        label: loc.mailTabBarTitleMail,
+                        label: loc.navMail,
                         selected: section == AppSection.mail,
                         badge: true,
                         onTap: () => navigation.showSection(AppSection.mail),
@@ -292,7 +292,7 @@ class NavigationSidePanel extends StatelessWidget {
                       if (hasMail(context)) ...[
                         PlaceTile(
                           icon: const CloudBadge(child: Icon(AppIcons.email)),
-                          name: loc.mailTabBarTitleMail,
+                          name: loc.navMail,
                           selected: navigation.section == AppSection.mail,
                           onTap: () => navigation.showSection(AppSection.mail),
                         ),

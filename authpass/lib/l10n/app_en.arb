@@ -3547,6 +3547,10 @@
   "@navEntries": {
     "description": "Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone."
   },
+  "navMail": "Mail",
+  "@navMail": {
+    "description": "Main navigation: leads to the mails of AuthPass Cloud. As short as possible."
+  },
   "navGenerator": "Generator",
   "@navGenerator": {
     "description": "Main navigation: leads to the password generator. As short as possible."

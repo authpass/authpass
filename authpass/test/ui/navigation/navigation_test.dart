@@ -567,7 +567,7 @@ void main() {
       expect(find.text(loc.searchInPlace('Work')), findsOneWidget);
       await search(tester, 'nothing');
       for (final section in [
-        loc.mailTabBarTitleMail,
+        loc.navMail,
         loc.navGenerator,
         loc.navSettings,
       ]) {
@@ -597,7 +597,7 @@ void main() {
               widget is NavigationSideRail ||
               widget is NavigationSidePanel,
         ),
-        matching: find.text(loc.mailTabBarTitleMail),
+        matching: find.text(loc.navMail),
       );
       expect(mail, findsNothing);
 
@@ -625,6 +625,37 @@ void main() {
       expect(titles(tester), contains('Bank'));
     });
   }
+
+  testWidgets('mail which did not load can be loaded again', (tester) async {
+    final cloud = FakeMailCloud(available: true, signedIn: true)
+      ..offline = true
+      ..messageList.add(const EmailMessageList.empty());
+    await show(tester, cloud: cloud);
+    await tap(tester, find.byIcon(AppIcons.email));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    // Another size of the window is no reason to try again.
+    tester.view.physicalSize = const Size(420, 900);
+    await tester.pumpAndSettle();
+    expect(cloud.loads, 1);
+
+    cloud.offline = false;
+    await tap(tester, find.text(loc.retryDialogActionLabel));
+    expect(find.text(loc.mailListNoMail), findsOneWidget);
+  });
+
+  testWidgets('a page can open above the mailboxes', (tester) async {
+    await show(tester, cloud: FakeMailCloud(available: true, signedIn: true));
+    await tap(tester, find.byIcon(AppIcons.email));
+    await tap(tester, find.text(loc.mailTabBarTitleMailbox));
+    expect(find.byIcon(AppIcons.add), findsOneWidget);
+    // Fails if two buttons have the same hero tag.
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(PreferencesScreen.route())
+        .ignore();
+    await tester.pumpAndSettle();
+    expect(find.byType(PreferencesScreen), findsOneWidget);
+  });
 
   testWidgets('the bar at the bottom ignores the status bar', (tester) async {
     tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);

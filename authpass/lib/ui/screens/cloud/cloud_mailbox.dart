@@ -118,6 +118,8 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
       ),
       floatingActionButton: _tabController!.index == 0
           ? FloatingActionButton.extended(
+              // The list of entries below has a button with the default tag.
+              heroTag: null,
               onPressed: () async {
                 final result = await (SimplePromptDialog(
                   title: loc.mailboxNameInputDialogTitle,
@@ -305,6 +307,10 @@ class CloudMailList extends StatelessWidget {
 
   final AuthPassCloudBloc bloc;
 
+  /// Always the same function, because another one would load again.
+  static Future<EmailMessageList> _loadFirst(BuildContext context) =>
+      context.read<AuthPassCloudBloc>().loadMessageListMore()!;
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -318,8 +324,13 @@ class CloudMailList extends StatelessWidget {
         builder: (context, data) {
           if (data.messages.isEmpty) {
             if (data.hasMore) {
-              bloc.loadMessageListMore();
-              return const Center(child: CircularProgressIndicator());
+              // Offers to try again if it fails, for example while offline.
+              return RetryFutureBuilder<EmailMessageList>(
+                key: ObjectKey(data),
+                produceFuture: _loadFirst,
+                builder: (context, _) =>
+                    const Center(child: CircularProgressIndicator()),
+              );
             }
             return Center(
               child: Text(loc.mailListNoMail),

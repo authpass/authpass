@@ -2980,6 +2980,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get navEntries => 'Entries';
 
   @override
+  String get navMail => 'Mail';
+
+  @override
   String get navGenerator => 'Generator';
 
   @override

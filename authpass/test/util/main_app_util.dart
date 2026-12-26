@@ -58,9 +58,32 @@ class FakeMailCloud extends Fake
       _signedIn ? TokenStatus.confirmed : TokenStatus.none;
 
   @override
-  final ValueStream<EmailMessageList> messageList = BehaviorSubject.seeded(
+  final BehaviorSubject<EmailMessageList> messageList = BehaviorSubject.seeded(
     const EmailMessageList(messages: [], hasMore: false, nextPageToken: null),
   );
+
+  @override
+  final ReloadableValueStream<MailboxList> mailboxList = LazyBehaviorSubject(
+    () async => const MailboxList(mailboxes: []),
+  ).streamReloadable();
+
+  bool offline = false;
+  int loads = 0;
+
+  @override
+  Future<EmailMessageList> loadMessageListMore({bool reload = false}) async {
+    loads++;
+    if (offline) {
+      throw StateError('offline');
+    }
+    const none = EmailMessageList(
+      messages: [],
+      hasMore: false,
+      nextPageToken: null,
+    );
+    messageList.add(none);
+    return none;
+  }
 
   @override
   final BehaviorSubject<CloudStatus?> cloudStatus =
