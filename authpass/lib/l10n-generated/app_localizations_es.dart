@@ -2522,9 +2522,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Autenticar con AuthPass Cloud';
 
   @override
-  String get menuItemAuthPassCloudMailboxes => 'Buzones de AuthPass';
-
-  @override
   String changesWithoutSaving(Object fileName) {
     return 'Has realizado cambios en \"$fileName\", que no soporta realizar cambios.';
   }
@@ -3000,10 +2997,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
-  String get placeCodes => 'Codes';
+  String get navEntries => 'Entries';
 
   @override
-  String get navEntries => 'Entries';
+  String get navMail => 'Mail';
 
   @override
   String get navGenerator => 'Generator';
@@ -3055,9 +3052,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get placeGroupEmpty => 'This group has no entries.';
-
-  @override
-  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
 
   @override
   String searchInPlace(String placeName) {

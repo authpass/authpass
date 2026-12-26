@@ -17,7 +17,7 @@ class VaultSettings extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final appData = context.watch<AppData>();
     final vaults = context.watch<OpenedKdbxFiles>().values;
-    final cloud = cloudAction(context);
+    final cloudSignIn = cloudSignInAction(context);
     return Column(
       children: [
         if (vaults.isNotEmpty) ...[
@@ -34,11 +34,11 @@ class VaultSettings extends StatelessWidget {
             title: Text(loc.menuItemOpenAnotherFile),
             onTap: () => openAnotherVault(context),
           ),
-          if (cloud != null) ...[
+          if (cloudSignIn != null) ...[
             ListTile(
-              leading: CloudBadge(child: Icon(cloud.icon)),
-              title: Text(cloud.title),
-              onTap: cloud.onSelected,
+              leading: Icon(cloudSignIn.icon),
+              title: Text(cloudSignIn.title),
+              onTap: cloudSignIn.onSelected,
             ),
           ],
         ],
