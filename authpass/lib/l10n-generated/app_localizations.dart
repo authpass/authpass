@@ -3944,6 +3944,24 @@ abstract class AppLocalizations {
   /// **'Unable to save file: {errorMessage}'**
   String errorWhileSavingBody(Object errorMessage);
 
+  /// Title of a dialog. A vault in AuthPass Cloud could not be saved, because the user is signed out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to save'**
+  String get saveSignInTitle;
+
+  /// Shown if a vault in AuthPass Cloud could not be saved, because the user is signed out. After signing in, the vault is saved without asking again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.'**
+  String get saveSignInBody;
+
+  /// Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get saveSignInButton;
+
   /// Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.
   ///
   /// In en, this message translates to:

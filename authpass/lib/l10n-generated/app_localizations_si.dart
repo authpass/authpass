@@ -2349,6 +2349,16 @@ class AppLocalizationsSi extends AppLocalizations {
   }
 
   @override
+  String get saveSignInTitle => 'Sign in to save';
+
+  @override
+  String get saveSignInBody =>
+      'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.';
+
+  @override
+  String get saveSignInButton => 'Sign in';
+
+  @override
   String errorWhileSavingUnreadable(String fileName, String saveAs) {
     return '$fileName was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"$saveAs\".';
   }

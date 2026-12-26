@@ -2781,6 +2781,18 @@
       "errorMessage": {}
     }
   },
+  "saveSignInTitle": "Sign in to save",
+  "@saveSignInTitle": {
+    "description": "Title of a dialog. A vault in AuthPass Cloud could not be saved, because the user is signed out."
+  },
+  "saveSignInBody": "Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.",
+  "@saveSignInBody": {
+    "description": "Shown if a vault in AuthPass Cloud could not be saved, because the user is signed out. After signing in, the vault is saved without asking again."
+  },
+  "saveSignInButton": "Sign in",
+  "@saveSignInButton": {
+    "description": "Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault."
+  },
   "errorWhileSavingUnreadable": "{fileName} was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"{saveAs}\".",
   "@errorWhileSavingUnreadable": {
     "description": "Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.",
