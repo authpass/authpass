@@ -229,7 +229,7 @@ class _VaultPasswordsBuilderState extends State<VaultPasswordsBuilder> {
     unawaited(
       VaultPasswords.prepare(file, isCanceled: isCanceled).then((_) {
         if (!isCanceled()) {
-          setState(_look);
+          setState(() => _passwords = VaultPasswords.of(file));
         }
       }),
     );
