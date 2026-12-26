@@ -2878,6 +2878,10 @@
   "@mailNoText": {
     "description": "Instead of the text of a mail which has none."
   },
+  "mailUnreadable": "This mail can’t be shown. You can forward it, and read it in another app.",
+  "@mailUnreadable": {
+    "description": "Instead of the text of a mail which is too complex or broken."
+  },
   "mailTextCut": "This mail is too long to show all of it. Forward it to read the rest.",
   "@mailTextCut": {
     "description": "Below the beginning of a very long mail."

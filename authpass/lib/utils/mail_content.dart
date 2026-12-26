@@ -4,11 +4,21 @@ import 'package:collection/collection.dart';
 import 'package:enough_mail/enough_mail.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:html/dom.dart' as dom;
-import 'package:html/parser.dart' as html_parser;
+import 'package:html/parser.dart' show HtmlParser;
+// Only this can stop the parser.
+// ignore: implementation_imports
+import 'package:html/src/token.dart' show StartTagToken;
+// ignore: implementation_imports
+import 'package:html/src/treebuilder.dart' show TreeBuilder;
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// A mail and what [MailContent] found in it.
 typedef LoadedMail = ({MimeMessage mime, MailContent content});
+
+/// Instead of what went wrong, which can quote the mail.
+class UnreadableMail implements Exception {
+  const UnreadableMail();
+}
 
 /// Reads what the server sent. Everybody can write a mail which takes long to
 /// understand, so this doesn't happen on the thread of the user interface, and
@@ -18,7 +28,6 @@ Future<LoadedMail> readMail(
   required String subject,
   Duration limit = const Duration(seconds: 5),
 }) async {
-  // The errors are not passed on, because they can quote the mail.
   try {
     return await compute(_read, (source, subject)).timeout(limit);
   } catch (_) {
@@ -27,7 +36,7 @@ Future<LoadedMail> readMail(
   try {
     return await compute(_readSimple, source).timeout(limit);
   } catch (_) {
-    throw const FormatException('Unable to read this mail.'); // NON-NLS
+    throw const UnreadableMail();
   }
 }
 
@@ -55,17 +64,14 @@ class MailContent {
   });
 
   factory MailContent.read(MimeMessage mail, {required String subject}) {
-    final html = _notBlank(mail.decodeTextHtmlPart());
-    if (html != null && _isTooNested(html)) {
-      return MailContent.simple(mail);
-    }
-    final body = html == null ? null : html_parser.parse(html).body;
-    if (body != null && _isTooLarge(body)) {
-      return MailContent.simple(mail);
-    }
+    final source = _notBlank(mail.decodeTextHtmlPart());
+    final body = source == null ? null : _parse(source);
+    final html = body == null ? null : source;
     final designed = body == null ? null : _HtmlText.read(body);
     final plain = _notBlank(mail.decodeTextPlainPart());
-    final text = _readable(plain ?? designed?.text);
+    final text = _readable(
+      plain ?? designed?.text ?? _withoutTags(source),
+    );
     final lines = _lines(text);
     return MailContent._(
       text: text,
@@ -86,10 +92,7 @@ class MailContent {
   factory MailContent.simple(MimeMessage mail) => MailContent._(
     text: _readable(
       _notBlank(mail.decodeTextPlainPart()) ??
-          mail
-              .decodeTextHtmlPart()
-              ?.replaceAll(_tag, CharConstants.space)
-              .replaceAll(_HtmlText._spaces, CharConstants.space),
+          _withoutTags(mail.decodeTextHtmlPart()),
     ),
     html: null,
     from: _from(mail),
@@ -97,6 +100,10 @@ class MailContent {
     code: null,
     link: null,
   );
+
+  static String? _withoutTags(String? html) => html
+      ?.replaceAll(_tag, CharConstants.space)
+      .replaceAll(_HtmlText._spaces, CharConstants.space);
 
   static String _readable(String? text) => _first(
     (text ?? CharConstants.empty)
@@ -307,7 +314,9 @@ String? _findCode(String subject, List<String> body) {
         if (near == 0 && !(alone && aboutCode)) {
           continue;
         }
-        if (pattern == _mixed && !alone && !_announcesCode.hasMatch(before)) {
+        if (pattern == _mixed &&
+            !alone &&
+            !_announcesCode.hasMatch(_last(before, 40))) {
           continue;
         }
         final score =
@@ -390,15 +399,22 @@ Uri? _webAddress(String? link) {
       : null;
 }
 
-final _endOfSentence = RegExp(r'[.,;:!?)\]]+$'); // NON-NLS
+@NonNls
+const _endOfSentence = '.,;:!?)]';
+
+String _withoutEndOfSentence(@NonNls String link) {
+  var end = link.length;
+  while (end > 0 && _endOfSentence.contains(link[end - 1])) {
+    end--;
+  }
+  return link.substring(0, end);
+}
 
 /// The links in a plain text, with what is written before them.
 Iterable<_Link> _textLinks(List<String> lines) sync* {
   for (final (index, line) in lines.indexed) {
     for (final match in _url.allMatches(line)) {
-      final uri = _webAddress(
-        match[0]!.replaceFirst(_endOfSentence, CharConstants.empty),
-      );
+      final uri = _webAddress(_withoutEndOfSentence(match[0]!));
       if (uri == null) {
         continue;
       }
@@ -413,70 +429,42 @@ Iterable<_Link> _textLinks(List<String> lines) sync* {
 
 final _tag = RegExp(r'</?[a-zA-Z][^<>]*>'); // NON-NLS
 
-final _tagName = RegExp(r'</?([a-zA-Z][^\s/>]*)'); // NON-NLS
+/// The parser takes very long for these, and nobody writes them.
+final _longName = RegExp(r'</?[a-zA-Z][^\s/>]{100}'); // NON-NLS
 
-/// Nobody has to close these, so they are not nested.
-final Set<String> _neverNested = nonNls({
-  ...{'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link'},
-  ...{'meta', 'param', 'source', 'track', 'wbr'},
-  ...{'p', 'li', 'dt', 'dd', 'td', 'th', 'tr', 'tbody', 'thead', 'tfoot'},
-  'option',
-});
-
-/// Real newsletters stay far below these.
-const _maxNesting = 2000000;
-const _maxDepth = 250;
-const _maxTagName = 100;
-const _maxElements = 20000;
-
-/// Whether it takes very long to parse [html], because it has so many elements
-/// inside of each other. Only a guess, which [_isTooLarge] makes exact, but in
-/// the browser nothing else stops the parser.
-bool _isTooNested(String html) {
-  var depth = 0;
-  var sum = 0;
-  var start = html.indexOf('<'); // NON-NLS
-  while (start >= 0) {
-    final name = _tagName.matchAsPrefix(html, start)?[1]?.toLowerCase();
-    if (name != null && name.length > _maxTagName) {
-      return true;
-    }
-    if (name != null && !_neverNested.contains(name)) {
-      if (html[start + 1] == nonNls('/')) {
-        depth = depth > 0 ? depth - 1 : 0;
-      } else {
-        depth++;
-      }
-    }
-    sum += depth;
-    if (sum > _maxNesting) {
-      return true;
-    }
-    final end = html.indexOf('>', start); // NON-NLS
-    if (end < 0) {
-      return false;
-    }
-    start = html.indexOf('<', end); // NON-NLS
+/// Null if it takes too long to read [html] or to show it.
+dom.Element? _parse(String html) {
+  if (_longName.hasMatch(html)) {
+    return null;
   }
-  return false;
+  try {
+    return HtmlParser(html, tree: _LimitedTree()).parse().body;
+  } on _TooLarge {
+    return null;
+  }
 }
 
-/// Whether it takes very long to show [body], or is not possible at all.
-bool _isTooLarge(dom.Element body) {
-  var elements = 0;
-  var level = [body];
-  for (var depth = 0; level.isNotEmpty; depth++) {
-    elements += level.length;
-    if (depth > _maxDepth || elements > _maxElements) {
-      return true;
+class _TooLarge implements Exception {
+  const _TooLarge();
+}
+
+/// Stops at limits which real newsletters don't reach. A short mail can have
+/// millions of elements, because the parser repeats those which are not closed.
+class _LimitedTree extends TreeBuilder {
+  _LimitedTree() : super(true);
+
+  static const _maxElements = 20000;
+  static const _maxDepth = 250;
+
+  int _elements = 0;
+
+  @override
+  dom.Element insertElement(StartTagToken token) {
+    if (++_elements > _maxElements || openElements.length > _maxDepth) {
+      throw const _TooLarge();
     }
-    level = [
-      for (final element in level) ...[
-        ...element.children,
-      ],
-    ];
+    return super.insertElement(token);
   }
-  return false;
 }
 
 /// The text of a mail which has only a designed version.

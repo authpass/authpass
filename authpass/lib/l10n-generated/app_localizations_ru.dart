@@ -2440,6 +2440,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mailNoText => 'This mail has no text.';
 
   @override
+  String get mailUnreadable =>
+      'This mail can’t be shown. You can forward it, and read it in another app.';
+
+  @override
   String get mailTextCut =>
       'This mail is too long to show all of it. Forward it to read the rest.';
 

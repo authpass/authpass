@@ -165,6 +165,8 @@ class _MailReaderState extends State<MailReader> {
                     const SizedBox(height: 16),
                     if (snapshot.data case final mail?) ...[
                       ..._content(context, mail, address),
+                    ] else if (snapshot.error is UnreadableMail) ...[
+                      Text(loc.mailUnreadable),
                     ] else if (snapshot.hasError) ...[
                       LoadingFailed(
                         error: snapshot.error!,
@@ -231,7 +233,10 @@ class _MailReaderState extends State<MailReader> {
     };
     return [
       if (isStranger) ...[
-        _Stranger(domain: domainOf(from), address: address!),
+        _Stranger(
+          domain: withoutDirections(domainOf(from)),
+          address: address!,
+        ),
         const SizedBox(height: 16),
       ],
       if (content.code case final code?) ...[

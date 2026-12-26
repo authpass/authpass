@@ -4064,6 +4064,12 @@ abstract class AppLocalizations {
   /// **'This mail has no text.'**
   String get mailNoText;
 
+  /// Instead of the text of a mail which is too complex or broken.
+  ///
+  /// In en, this message translates to:
+  /// **'This mail can’t be shown. You can forward it, and read it in another app.'**
+  String get mailUnreadable;
+
   /// Below the beginning of a very long mail.
   ///
   /// In en, this message translates to:

@@ -427,6 +427,19 @@ void main() {
       });
     });
 
+    test('brings back the oldest mail which is loaded', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        final message = bloc.messageList.value.messages.last;
+        bloc
+          ..hideMail(message)
+          ..restoreMail(message);
+        expect(shown(bloc), [8, 7, 6]);
+        await bloc.loadMessageListMore();
+        expect(shown(bloc), [8, 7, 6, 5, 4, 3]);
+      });
+    });
+
     test('new mail does not get in the way of the next page', () async {
       await withBloc((bloc) async {
         await bloc.loadMessageListMore();

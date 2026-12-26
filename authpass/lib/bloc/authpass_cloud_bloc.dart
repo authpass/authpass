@@ -618,7 +618,10 @@ class AuthPassCloudBloc with ChangeNotifier {
       return;
     }
     _changedMail[message.id] = message;
-    _messageList.add(_messageList.value.withMessage(message));
+    _messageList.add(
+      // It was there before, so the older ones are not loaded.
+      _messageList.value.withMessage(message, wasLoaded: true),
+    );
   }
 
   /// Deletes what [hideMail] took out of the list.
@@ -672,14 +675,17 @@ class EmailMessageList {
       );
 
   /// This list with [message], unless its page is not loaded yet.
-  EmailMessageList withMessage(EmailMessage message) {
+  EmailMessageList withMessage(
+    EmailMessage message, {
+    bool wasLoaded = false,
+  }) {
     if (messages.any((other) => other.id == message.id)) {
       return this;
     }
     final after = messages.indexWhere(
       (other) => !other.createdAt.isAfter(message.createdAt),
     );
-    if (after < 0 && hasMore) {
+    if (after < 0 && hasMore && !wasLoaded) {
       return this;
     }
     return withMessages(

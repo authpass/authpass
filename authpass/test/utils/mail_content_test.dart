@@ -56,6 +56,28 @@ void main() {
         '${'<div></b>' * 5000}Text',
       ),
       ('many elements', 'text/html', '<b>Text</b>' * 50000),
+      ('nesting behind a bracket', 'text/html', '${'< <div>' * 60000}Text'),
+      (
+        'nesting in an attribute',
+        'text/html',
+        '${'<i a="></i>">' * 30000}Text',
+      ),
+      (
+        'formatting which is repeated',
+        'text/html',
+        '<p>${[
+          for (var number = 0; number < 2000; number++) ...['<b a=$number>'],
+        ].join()}${'<p>Text' * 20000}',
+      ),
+      ('a long attribute', 'text/html', 'Text<b ${'x' * 400000}'),
+      ('a long style', 'text/html', '<b style="${'display ' * 50000}">Text'),
+      ('a link with dots', 'text/plain', 'https://example.com/${'.' * 90000}a'),
+      ('almost a code', 'text/plain', 'code${'.' * 400}x A1B2C\n' * 1000),
+      (
+        'text about codes',
+        'text/plain',
+        '${'code${'.' * 30}' * 14}A1B2C\n' * 800,
+      ),
       ('links', 'text/plain', 'https://' * 60000),
     ]) {
       test(name, () async {
