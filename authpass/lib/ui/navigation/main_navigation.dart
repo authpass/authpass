@@ -4,8 +4,10 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/navigation/mail_places.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/mail/new_address_dialog.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -64,6 +66,9 @@ class BottomNavigation extends StatelessWidget {
         }
         if (section == AppSection.settings && navigation.section == section) {
           navigation.showSettingsPage(null);
+        }
+        if (section == AppSection.mail && navigation.section == section) {
+          navigation.showMail();
         }
         navigation.showSection(section);
       },
@@ -264,13 +269,18 @@ class NavigationSidePanel extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final cloudSignIn = cloudSignInAction(context);
+    final inMail = navigation.section == AppSection.mail && hasMail(context);
     return Material(
       color: colors.surfaceContainer,
       child: _StartSafeArea(
         child: SizedBox(
           width: width,
           child: _ScrollIfLow(
-            minHeight: 240 + MediaQuery.textScalerOf(context).scale(160),
+            minHeight:
+                240 +
+                MediaQuery.textScalerOf(context).scale(160) +
+                // One more row, which leads back to the entries.
+                (inMail ? 48 + MediaQuery.textScalerOf(context).scale(32) : 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -285,16 +295,29 @@ class NavigationSidePanel extends StatelessWidget {
                       ),
                     ),
                     icon: const Icon(AppIcons.add),
-                    label: Text(loc.newEntryAction),
-                    onPressed: () => _addEntry(context),
+                    label: Text(
+                      inMail ? loc.mailNewAddress : loc.newEntryAction,
+                    ),
+                    onPressed: () =>
+                        inMail ? showNewAddress(context) : _addEntry(context),
                   ),
                 ),
-                const Expanded(child: PlacesList()),
+                Expanded(
+                  child: inMail ? const MailPlacesList() : const PlacesList(),
+                ),
                 const Divider(height: 1, indent: 12, endIndent: 12),
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Column(
                     children: [
+                      // Their groups are not above this meanwhile.
+                      if (inMail) ...[
+                        PlaceTile(
+                          icon: const Icon(AppIcons.key),
+                          name: loc.navEntries,
+                          onTap: navigation.showEntries,
+                        ),
+                      ],
                       if (hasMail(context)) ...[
                         PlaceTile(
                           icon: const CloudBadge(child: Icon(AppIcons.email)),
