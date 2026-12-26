@@ -3890,6 +3890,24 @@ abstract class AppLocalizations {
   /// **'AuthPass Mail'**
   String get mailScreenTitle;
 
+  /// Menu of the mail screen, and the button which confirms it: signs out of AuthPass Cloud on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get mailSignOut;
+
+  /// Title of the question before signing out. AuthPass Cloud is a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of AuthPass Cloud?'**
+  String get mailSignOutTitle;
+
+  /// Explains what signing out of AuthPass Cloud means. The link comes in an email to the address the user signs in with.
+  ///
+  /// In en, this message translates to:
+  /// **'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.'**
+  String get mailSignOutBody;
+
   /// title for the tab showing list of mailboxes.
   ///
   /// In en, this message translates to:

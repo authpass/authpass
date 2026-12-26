@@ -643,6 +643,48 @@ void main() {
     expect(find.text(loc.mailListNoMail), findsOneWidget);
   });
 
+  testWidgets('signs out from the mail after asking', (tester) async {
+    final cloud = FakeMailCloud(available: true, signedIn: true);
+    await show(tester, cloud: cloud);
+    await tap(tester, find.byIcon(AppIcons.email));
+    final menu = find.descendant(
+      of: find.byType(CloudMailboxTabScreen),
+      matching: find.byType(PopupMenuButton<VoidCallback>),
+    );
+
+    // Back only closes the menu.
+    await tap(tester, menu);
+    expect(find.text(loc.mailSignOut), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(loc.mailSignOut), findsNothing);
+    expect(find.byType(CloudMailboxTabScreen), findsOneWidget);
+
+    await tap(tester, menu);
+    await tap(tester, find.text(loc.mailSignOut));
+    expect(find.text(loc.mailSignOutBody), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    expect(cloud.tokenStatus, TokenStatus.confirmed);
+    expect(find.byType(CloudMailboxTabScreen), findsOneWidget);
+
+    // Tells if it did not work.
+    cloud.offline = true;
+    await tap(tester, menu);
+    await tap(tester, find.text(loc.mailSignOut));
+    await tap(tester, find.text(loc.mailSignOut));
+    expect(find.text(loc.genericErrorDialogTitle), findsOneWidget);
+    await tap(tester, find.text('OK'));
+    expect(find.byType(CloudMailboxTabScreen), findsOneWidget);
+
+    cloud.offline = false;
+    await tap(tester, menu);
+    await tap(tester, find.text(loc.mailSignOut));
+    await tap(tester, find.text(loc.mailSignOut));
+    expect(cloud.tokenStatus, TokenStatus.none);
+    expect(find.byType(CloudMailboxTabScreen), findsNothing);
+    expect(titles(tester), contains('Bank'));
+  });
+
   testWidgets('a page can open above the mailboxes', (tester) async {
     await show(tester, cloud: FakeMailCloud(available: true, signedIn: true));
     await tap(tester, find.byIcon(AppIcons.email));
