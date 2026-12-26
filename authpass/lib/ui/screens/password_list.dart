@@ -7,6 +7,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -78,6 +79,7 @@ class EntryViewModel implements Comparable<EntryViewModel> {
 
   /// Read on demand, because only the entry details show it.
   late final EntryPasskey? passkey = EntryPasskey.of(entry);
+  late final bool isFavorite = entry.isFavorite;
   final String? label;
   final String _sortedLabel;
 
@@ -864,7 +866,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         !showsTree &&
         navigation != null &&
         navigation.canGoBack &&
-        place is GroupPlace;
+        place is! AllEntries;
     final title = Text(
       // The tree already has the name of the vault.
       showsTree && place is AllEntries
@@ -1318,6 +1320,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
     return switch (_place) {
       GroupPlace(subgroups: []) => loc.placeGroupEmpty,
+      Favorites() => loc.placeFavoritesEmpty,
       _ => null,
     };
   }
@@ -1409,6 +1412,10 @@ class _PasswordListContentState extends State<PasswordListContent>
     // Only this order is that of the letters.
     final showSections =
         place is AllEntries && !picking && identical(entries, _allEntries);
+    // They are also below their letter, where somebody may look for them.
+    final favorites = [
+      if (showSections) ...[...entries.where((entry) => entry.isFavorite)],
+    ];
     final suffix = _buildListSuffix(loc);
     final showAddButton =
         widget.layout == MainLayout.phone &&
@@ -1447,7 +1454,11 @@ class _PasswordListContentState extends State<PasswordListContent>
                             (showAddButton ? 88 : 0),
                       ),
                       itemCount:
-                          1 + subgroups.length + entries.length + suffix.length,
+                          1 +
+                          subgroups.length +
+                          favorites.length +
+                          entries.length +
+                          suffix.length,
                       itemBuilder: (context, index) {
                         // handle [listPrefix]
                         if (index == 0) {
@@ -1473,11 +1484,17 @@ class _PasswordListContentState extends State<PasswordListContent>
                           );
                         }
                         index -= subgroups.length;
-                        if (index >= entries.length) {
+                        final isInFavorites = index < favorites.length;
+                        if (!isInFavorites) {
+                          index -= favorites.length;
+                        }
+                        if (!isInFavorites && index >= entries.length) {
                           return suffix[index - entries.length];
                         }
 
-                        final entry = entries[index];
+                        final entry = isInFavorites
+                            ? favorites[index]
+                            : entries[index];
 
                         final row = PasswordEntryListTileWrapper(
                           key: picking && entry.entry == widget.selectedEntry
@@ -1505,7 +1522,9 @@ class _PasswordListContentState extends State<PasswordListContent>
                         );
                         if (!showSections ||
                             (index > 0 &&
-                                entries[index - 1].section == entry.section)) {
+                                (isInFavorites ||
+                                    entries[index - 1].section ==
+                                        entry.section))) {
                           return row;
                         }
                         return Column(
@@ -1513,7 +1532,9 @@ class _PasswordListContentState extends State<PasswordListContent>
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _SectionHeading(
-                              entry.section.isEmpty
+                              isInFavorites
+                                  ? loc.placeFavorites
+                                  : entry.section.isEmpty
                                   ? loc.entriesWithoutTitle
                                   : entry.section,
                             ),

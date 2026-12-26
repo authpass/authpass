@@ -100,6 +100,16 @@ class PlacesList extends StatelessWidget {
                 const AllEntries(),
               ),
             ],
+            // The sheet of a phone is short, and the list there starts with
+            // the favorites.
+            if (!showVaults ||
+                const Favorites().entries(kdbxFiles).isNotEmpty) ...[
+              entriesTile(
+                AppIcons.favorite,
+                loc.placeFavorites,
+                const Favorites(),
+              ),
+            ],
             _Header(
               title: withVaults ? loc.placesVaults : loc.groupListAppBarTitle,
               actions: [

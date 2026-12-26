@@ -5012,6 +5012,30 @@ abstract class AppLocalizations {
   /// **'All entries'**
   String get placeAllEntries;
 
+  /// Name of the list with the entries which somebody marked with a star, and heading above them in the list of all entries. Also on a narrow button.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get placeFavorites;
+
+  /// Shown in place of the list of favorites. The star is a button above an open entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark an entry with the star to find it here.'**
+  String get placeFavoritesEmpty;
+
+  /// Button with a star above an open entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get favoriteAdd;
+
+  /// Button with a filled star above an open entry which is a favorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get favoriteRemove;
+
   /// Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone.
   ///
   /// In en, this message translates to:

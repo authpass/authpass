@@ -1,3 +1,4 @@
+import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
@@ -63,6 +64,25 @@ class AllEntries extends Place {
 
   @override
   int get hashCode => (AllEntries).hashCode;
+}
+
+/// The entries with a star in all open vaults.
+class Favorites extends Place {
+  const Favorites();
+
+  @override
+  Iterable<KdbxEntry> entries(List<KdbxFile> files) =>
+      files.expand(Place._notDeleted).where((entry) => entry.isFavorite);
+
+  @override
+  String name(AppLocalizations loc, OpenedKdbxFiles files) =>
+      loc.placeFavorites;
+
+  @override
+  bool operator ==(Object other) => other is Favorites;
+
+  @override
+  int get hashCode => (Favorites).hashCode;
 }
 
 /// A group, or with its root group a whole vault.

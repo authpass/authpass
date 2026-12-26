@@ -139,6 +139,12 @@ class NavigationSideRail extends StatelessWidget {
                       onTap: () => navigation.go(const AllEntries()),
                     ),
                     _RailButton(
+                      icon: AppIcons.favorite,
+                      label: loc.placeFavorites,
+                      selected: inEntries && place is Favorites,
+                      onTap: () => navigation.go(const Favorites()),
+                    ),
+                    _RailButton(
                       icon: AppIcons.folder,
                       label: loc.groupListAppBarTitle,
                       selected: inEntries && place is GroupPlace,

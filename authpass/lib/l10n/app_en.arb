@@ -3571,6 +3571,22 @@
   "@placeAllEntries": {
     "description": "Name of the list with every entry of all open vaults."
   },
+  "placeFavorites": "Favorites",
+  "@placeFavorites": {
+    "description": "Name of the list with the entries which somebody marked with a star, and heading above them in the list of all entries. Also on a narrow button."
+  },
+  "placeFavoritesEmpty": "Mark an entry with the star to find it here.",
+  "@placeFavoritesEmpty": {
+    "description": "Shown in place of the list of favorites. The star is a button above an open entry."
+  },
+  "favoriteAdd": "Add to favorites",
+  "@favoriteAdd": {
+    "description": "Button with a star above an open entry."
+  },
+  "favoriteRemove": "Remove from favorites",
+  "@favoriteRemove": {
+    "description": "Button with a filled star above an open entry which is a favorite."
+  },
   "navEntries": "Entries",
   "@navEntries": {
     "description": "Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone."
