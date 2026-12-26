@@ -21,6 +21,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
   int _revision = 0;
   bool? _enabled;
   bool? _previews;
+  bool? _inline;
   bool? _passkeys;
   bool _checking = true;
 
@@ -60,6 +61,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       // Keep the retry visible even if device policy blocks the query.
     }
     final previews = await AndroidPopupSession.previews();
+    final inline = await AndroidPopupSession.inline();
     final passkeys = await AndroidPopupSession.passkeyStatus();
     List<BrowserAutofillStatus> browsers;
     try {
@@ -74,6 +76,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       _checking = false;
       _enabled = enabled;
       _previews = previews;
+      _inline = inline;
       _passkeys = passkeys;
       _browsers = browsers;
     });
@@ -199,6 +202,24 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
               if (!saved) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(loc.androidAutofillPreviewsFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.keyboard),
+            title: Text(loc.androidAutofillInline),
+            subtitle: Text(loc.androidAutofillInlineHelp),
+            value: _inline == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setInline(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidAutofillInlineFailed)),
                 );
               }
               await _refresh();

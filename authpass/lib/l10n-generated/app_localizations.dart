@@ -1798,6 +1798,24 @@ abstract class AppLocalizations {
   /// **'Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.'**
   String get androidAutofillPreviewsHelp;
 
+  /// Switch in the Android autofill settings. Shows AuthPass in the bar above the keys of the keyboard, not in a dropdown at the login field.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions in the keyboard'**
+  String get androidAutofillInline;
+
+  /// Below androidAutofillInline. Some keyboards ask for suggestions but do not show them.
+  ///
+  /// In en, this message translates to:
+  /// **'Show AuthPass above the keys instead of in Android’s dropdown. If nothing appears there, your keyboard may not support it. Turn this off again.'**
+  String get androidAutofillInlineHelp;
+
+  /// Android could not change the preference androidAutofillInline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change suggestions in the keyboard.'**
+  String get androidAutofillInlineFailed;
+
   /// Per-database Android autofill switch. Applies to suggestions and manual search.
   ///
   /// In en, this message translates to:

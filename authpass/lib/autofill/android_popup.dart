@@ -77,6 +77,15 @@ class AndroidPopupSession {
   static Future<bool> setPreviews(bool enabled) async =>
       await _channel.invokeMethod<bool>('setPreviews', enabled) == true;
 
+  /// Whether to offer suggestions in the keyboard instead of the dropdown.
+  @NonNls
+  static Future<bool> inline() async =>
+      await _channel.invokeMethod<bool>('inline') == true;
+
+  @NonNls
+  static Future<bool> setInline(bool enabled) async =>
+      await _channel.invokeMethod<bool>('setInline', enabled) == true;
+
   /// Null if this Android version has no passkey providers.
   @NonNls
   static Future<bool?> passkeyStatus() =>
