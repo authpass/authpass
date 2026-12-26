@@ -10,6 +10,7 @@ import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -446,6 +447,16 @@ void main() {
     // Still in the sheet, with the edit below it.
     expect(find.byType(PlacesList), findsOneWidget);
     expect(find.text('Edited'), findsWidgets);
+
+    await tap(
+      tester,
+      find.widgetWithText(PlaceTile, loc.menuItemOpenAnotherFile),
+    );
+    await tap(tester, find.text(loc.unsavedChangesDiscardActionLabel));
+    // Asks only once.
+    expect(find.text(loc.unsavedChangesWarningTitle), findsNothing);
+    expect(find.byType(PlacesList), findsNothing);
+    expect(find.byType(SelectFileScreen), findsOneWidget);
   });
 
   testWidgets('shortcuts leave a hidden form and search alone', (tester) async {

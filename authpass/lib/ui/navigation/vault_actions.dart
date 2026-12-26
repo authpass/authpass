@@ -46,15 +46,18 @@ void openVaultDetails(BuildContext context, FileSource vault) {
 }
 
 /// Opening a vault starts again with the list, and closes the open entry.
-Future<void> openAnotherVault(BuildContext context) async {
+/// [onLeave] closes what [context] is in, once nothing keeps the user there.
+Future<void> openAnotherVault(
+  BuildContext context, {
+  VoidCallback? onLeave,
+}) async {
   if (!await confirmLeavingEdit(context) || !context.mounted) {
     return;
   }
   context.read<Analytics>().events.trackActionPressed(action: 'openFile');
-  await Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push(SelectFileScreen.route());
+  final navigator = Navigator.of(context, rootNavigator: true);
+  onLeave?.call();
+  await navigator.push(SelectFileScreen.route());
 }
 
 /// What AuthPass Cloud offers, if it is available.
