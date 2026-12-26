@@ -1843,36 +1843,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editAction => '编辑';
 
   @override
-  String get mailboxEnableLabel => '(重新)启用';
-
-  @override
-  String get mailboxEnableHint => '继续接收邮件';
-
-  @override
-  String get mailboxDisableLabel => '停用';
-
-  @override
-  String get mailboxDisableHint => '停止接收邮件';
-
-  @override
-  String get mailListNoMail => '您还没有部署任何代理邮箱';
-
-  @override
-  String mailboxLabelPrefixForEntry(Object entryLabel) {
-    return '条目: $entryLabel';
-  }
-
-  @override
-  String mailboxLabelPrefixUnknownEntry(Object entryUuid) {
-    return '未知条目: $entryUuid';
-  }
-
-  @override
-  String mailboxLabelPrefixCreatedAt(Object dateTime) {
-    return '创建于： $dateTime';
-  }
-
-  @override
   String get masterPasswordDescription => '主密码用于加密您的密码数据库。请务必记住它，因为此密码无法恢复。';
 
   @override
@@ -2271,34 +2241,241 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get mailSubject => '主题';
+  String get mailInbox => 'Inbox';
 
   @override
-  String get mailFrom => '发件人：';
+  String get mailShowPlaces => 'Choose which mail to show';
 
   @override
-  String get mailDate => '日期:';
+  String mailNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get mailMailbox => '全部代理邮箱';
+  String get mailUnread => 'New';
 
   @override
-  String get mailNoData => '没有内容，或被加密/已损坏';
+  String get mailAddresses => 'Addresses';
 
   @override
-  String get mailMailboxesTitle => '全部代理邮箱';
+  String get mailNewAddress => 'New address';
 
   @override
-  String get mailboxCreateButtonLabel => '新建';
+  String get mailAddressOff => 'Off';
 
   @override
-  String get mailboxNameInputDialogTitle => '为新邮箱命名（可选）';
+  String get mailToday => 'Today';
 
   @override
-  String get mailboxNameInputLabel => '（内部）名称';
+  String get mailYesterday => 'Yesterday';
 
   @override
-  String get mailScreenTitle => 'AuthPass - 代理邮箱';
+  String get mailJustArrived => 'Just arrived';
+
+  @override
+  String get mailCode => 'Code in this mail';
+
+  @override
+  String get mailLink => 'Link in this mail';
+
+  @override
+  String get mailOpenLink => 'Open';
+
+  @override
+  String get mailCopyLink => 'Copy link';
+
+  @override
+  String get mailReceives => 'Receives mail';
+
+  @override
+  String get mailReceivesOn => 'On';
+
+  @override
+  String get mailReceivesOff => 'Off. Whoever writes to it gets an error.';
+
+  @override
+  String mailAddressCreated(String date) {
+    return 'Created $date';
+  }
+
+  @override
+  String get mailOpenEntry => 'Open entry';
+
+  @override
+  String get mailDeleteAddress => 'Delete address';
+
+  @override
+  String mailDeleteAddressTitle(String name) {
+    return 'Delete the address of $name?';
+  }
+
+  @override
+  String mailDeleteAddressMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Its $count messages are deleted, too.',
+      one: 'Its mail is deleted, too.',
+      zero: 'No mail has come to it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mailDeleteAddressAllMail => 'All mail to it is deleted, too.';
+
+  @override
+  String get mailDeleteAddressFinal =>
+      'This can’t be undone. If you only want no more mail, turn the address off.';
+
+  @override
+  String get mailDeleteAddressFinalOff => 'This can’t be undone.';
+
+  @override
+  String get mailTurnOffInstead => 'Turn off instead';
+
+  @override
+  String mailAddressTurnedOff(String name) {
+    return '$name: address turned off';
+  }
+
+  @override
+  String mailAddressTurnedOn(String name) {
+    return '$name: receives mail again';
+  }
+
+  @override
+  String get mailAddressDeleted => 'Address deleted';
+
+  @override
+  String get mailEmptyTitle => 'No mail yet';
+
+  @override
+  String get mailEmptyBody =>
+      'Give a website one of your addresses. What it sends arrives here, and your own address stays private.';
+
+  @override
+  String get mailAddressEmptyTitle => 'Nothing here yet';
+
+  @override
+  String get mailAddressEmptyBody => 'No mail has come to this address.';
+
+  @override
+  String get mailOlder => 'Look for older mail';
+
+  @override
+  String mailUnreadCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new messages',
+      one: '1 new message',
+      zero: 'No new mail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mailChoose => 'Choose a mail from the list to read it.';
+
+  @override
+  String get mailForward => 'Forward to me';
+
+  @override
+  String get mailForwarded => 'Forwarded to your own address';
+
+  @override
+  String get mailMarkUnread => 'Mark as unread';
+
+  @override
+  String get mailSwipeHint => 'Or swipe the mail to the side';
+
+  @override
+  String get mailMenu => 'Actions for this mail';
+
+  @override
+  String get mailAccountMenu => 'Addresses and account';
+
+  @override
+  String get mailDeleted => 'Mail deleted';
+
+  @override
+  String get mailNoSubject => 'No subject';
+
+  @override
+  String get mailNoText => 'This mail has no text.';
+
+  @override
+  String get mailTextCut =>
+      'This mail is too long to show all of it. Forward it to read the rest.';
+
+  @override
+  String mailWarningTitle(String name) {
+    return 'Not from the website of $name';
+  }
+
+  @override
+  String mailWarningBody(String domain, String name) {
+    return '$domain wrote to the address you use for $name. If you don’t know them, the address was probably passed on.';
+  }
+
+  @override
+  String get mailTurnOff => 'Turn address off';
+
+  @override
+  String get mailIsOff => 'This address is turned off.';
+
+  @override
+  String get mailPlainText =>
+      'The designed version can load pictures from the sender, who then knows that you opened it.';
+
+  @override
+  String get mailDesigned => 'Designed version';
+
+  @override
+  String get mailShowPlainText => 'Show plain text';
+
+  @override
+  String get mailShowDesigned => 'Show designed version';
+
+  @override
+  String get mailAttachments => 'Attachments';
+
+  @override
+  String get mailSentTo => 'Sent to';
+
+  @override
+  String get mailAllToAddress => 'All mail to this address';
+
+  @override
+  String get mailNewAddressBody =>
+      'You get a random address. Mail to it arrives here.';
+
+  @override
+  String get mailNewAddressLabel => 'What is it for?';
+
+  @override
+  String get mailNewAddressExample => 'For example: Holiday rental';
+
+  @override
+  String get mailNewAddressMissing => 'Give it a name, so you know it later.';
+
+  @override
+  String get mailNewAddressTip =>
+      'For a login, make the address in the entry instead, in the menu of the username field. Then its mail shows the entry.';
+
+  @override
+  String get mailCreateAddress => 'Create address';
+
+  @override
+  String mailAddressFor(String name) {
+    return 'Address for $name';
+  }
 
   @override
   String get mailSignOut => 'Sign out';
@@ -2309,20 +2486,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get mailSignOutBody =>
       'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
-
-  @override
-  String get mailTabBarTitleMailbox => '邮箱列表';
-
-  @override
-  String get mailTabBarTitleMail => '邮件列表';
-
-  @override
-  String get mailMailboxListEmpty => '还没有部署任何代理邮箱';
-
-  @override
-  String mailMailboxAddressCopied(Object mailboxAddress) {
-    return '已复制邮箱地址到剪贴板: $mailboxAddress';
-  }
 
   @override
   String get errorWhileSavingTitle => '保存时出错！';
@@ -3694,31 +3857,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get editAction => '編輯';
 
   @override
-  String get mailboxEnableLabel => '（重新）啟用';
-
-  @override
-  String get mailboxEnableHint => '繼續接收電子郵件';
-
-  @override
-  String get mailboxDisableLabel => '禁用';
-
-  @override
-  String get mailboxDisableHint => '不再接收電子郵件';
-
-  @override
-  String get mailListNoMail => '您還沒有任何電子郵件。';
-
-  @override
-  String mailboxLabelPrefixUnknownEntry(Object entryUuid) {
-    return '未知條目: $entryUuid';
-  }
-
-  @override
-  String mailboxLabelPrefixCreatedAt(Object dateTime) {
-    return '創建於: $dateTime';
-  }
-
-  @override
   String get masterPasswordDescription => '主密碼用於安全地加密您的密碼數據庫。 請務必記住它，它無法被恢復。';
 
   @override
@@ -4003,44 +4141,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get cloudStorageSearchBoxLabel => '搜索查詢';
-
-  @override
-  String get mailSubject => '主題';
-
-  @override
-  String get mailFrom => '發件人';
-
-  @override
-  String get mailDate => '日期';
-
-  @override
-  String get mailMailbox => '郵箱';
-
-  @override
-  String get mailNoData => '沒有數據';
-
-  @override
-  String get mailMailboxesTitle => '郵箱';
-
-  @override
-  String get mailboxCreateButtonLabel => '創建';
-
-  @override
-  String get mailScreenTitle => 'AuthPass 郵箱';
-
-  @override
-  String get mailTabBarTitleMailbox => '郵箱';
-
-  @override
-  String get mailTabBarTitleMail => '郵件';
-
-  @override
-  String get mailMailboxListEmpty => '您還沒有任何郵箱。';
-
-  @override
-  String mailMailboxAddressCopied(Object mailboxAddress) {
-    return '成功將郵箱地址複製到剪貼板： $mailboxAddress';
-  }
 
   @override
   String get errorWhileSavingTitle => '保存時出錯';

@@ -3104,54 +3104,6 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'(re)enable'**
-  String get mailboxEnableLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Continue receiving emails'**
-  String get mailboxEnableHint;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Disable'**
-  String get mailboxDisableLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Receive no more emails'**
-  String get mailboxDisableHint;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'You do not have any emails yet.'**
-  String get mailListNoMail;
-
-  /// when a mailbox was created for a (password) entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Entry: {entryLabel}'**
-  String mailboxLabelPrefixForEntry(Object entryLabel);
-
-  /// when a mailbox was created for password entry which has been deleted or is otherwise not in the currently opened password files.
-  ///
-  /// In en, this message translates to:
-  /// **'Unknown Entry: {entryUuid}'**
-  String mailboxLabelPrefixUnknownEntry(Object entryUuid);
-
-  /// When a mailbox was not created for an entry and has no label, the creation date is shown.
-  ///
-  /// In en, this message translates to:
-  /// **'Created at: {dateTime}'**
-  String mailboxLabelPrefixCreatedAt(Object dateTime);
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'The master password is used to securely encrypt your vault. Make sure to remember it, it can not be restored.'**
   String get masterPasswordDescription;
 
@@ -3842,65 +3794,389 @@ abstract class AppLocalizations {
   /// **'{itemCount} items in this folder.'**
   String cloudStorageItemsInFolder(Object itemCount);
 
-  ///
+  /// Title of the list with all mail. Also the first of the places which show mail, above the addresses.
   ///
   /// In en, this message translates to:
-  /// **'Subject'**
-  String get mailSubject;
+  /// **'Inbox'**
+  String get mailInbox;
 
-  ///
+  /// Tooltip of the title above the list of mail. It opens a list with the inbox and with every address.
   ///
   /// In en, this message translates to:
-  /// **'From'**
-  String get mailFrom;
+  /// **'Choose which mail to show'**
+  String get mailShowPlaces;
 
-  ///
+  /// Beside the inbox or an address: how much mail is unread. As short as possible.
   ///
   /// In en, this message translates to:
-  /// **'Date'**
-  String get mailDate;
+  /// **'{count, plural, other{{count} new}}'**
+  String mailNew(int count);
 
-  ///
+  /// Read out by screen readers before a mail which was not read yet.
   ///
   /// In en, this message translates to:
-  /// **'Mailbox'**
-  String get mailMailbox;
+  /// **'New'**
+  String get mailUnread;
 
-  /// Message shown when email text body is empty (or can't be decoded)
+  /// Heading above the list of email addresses which AuthPass Cloud made for somebody.
   ///
   /// In en, this message translates to:
-  /// **'No Data'**
-  String get mailNoData;
+  /// **'Addresses'**
+  String get mailAddresses;
 
-  /// Title of the screen showing all available mailboxes.
+  /// Button and title of the dialog which makes a new email address.
   ///
   /// In en, this message translates to:
-  /// **'Mailboxes'**
-  String get mailMailboxesTitle;
+  /// **'New address'**
+  String get mailNewAddress;
 
-  /// FAB label to create a new mailbox.
+  /// Beside an email address which receives no mail. As short as possible.
   ///
   /// In en, this message translates to:
-  /// **'Create'**
-  String get mailboxCreateButtonLabel;
+  /// **'Off'**
+  String get mailAddressOff;
 
-  /// title of the dialog asking for a mailbox label/name
+  /// Heading above the mail which arrived today.
   ///
   /// In en, this message translates to:
-  /// **'Optionally label for new mailbox'**
-  String get mailboxNameInputDialogTitle;
+  /// **'Today'**
+  String get mailToday;
 
-  /// Label for the text field asking for a label for a mailbox, while creating it.
+  /// Heading above the mail which arrived yesterday.
   ///
   /// In en, this message translates to:
-  /// **'(Internal) Label'**
-  String get mailboxNameInputLabel;
+  /// **'Yesterday'**
+  String get mailYesterday;
 
-  /// title for the screen showing available emails
+  /// Heading above new mail with a code or a link, at the top of the inbox.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass Mail'**
-  String get mailScreenTitle;
+  /// **'Just arrived'**
+  String get mailJustArrived;
+
+  /// Above the code which AuthPass found in a mail, for example to sign in to a website.
+  ///
+  /// In en, this message translates to:
+  /// **'Code in this mail'**
+  String get mailCode;
+
+  /// Above the most important link of a mail, for example to confirm an email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Link in this mail'**
+  String get mailLink;
+
+  /// Button beside mailLink, which opens the link in the browser. The tooltip shows where it leads to.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get mailOpenLink;
+
+  /// Tooltip of the button which copies the link of a mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get mailCopyLink;
+
+  /// Name of the switch for an email address. Below it is mailReceivesOn or mailReceivesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Receives mail'**
+  String get mailReceives;
+
+  /// Below mailReceives while an email address receives mail.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get mailReceivesOn;
+
+  /// Below mailReceives while an email address receives no mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Whoever writes to it gets an error.'**
+  String get mailReceivesOff;
+
+  /// When an email address was made.
+  ///
+  /// In en, this message translates to:
+  /// **'Created {date}'**
+  String mailAddressCreated(String date);
+
+  /// Button which shows the entry to which an email address belongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Open entry'**
+  String get mailOpenEntry;
+
+  /// Button which deletes an email address, after asking.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete address'**
+  String get mailDeleteAddress;
+
+  /// Title of the question before an email address is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the address of {name}?'**
+  String mailDeleteAddressTitle(String name);
+
+  /// Part of the question before an email address is deleted. mailDeleteAddressFinal follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No mail has come to it.} =1{Its mail is deleted, too.} other{Its {count} messages are deleted, too.}}'**
+  String mailDeleteAddressMail(int count);
+
+  /// Like mailDeleteAddressMail, if the number is not known.
+  ///
+  /// In en, this message translates to:
+  /// **'All mail to it is deleted, too.'**
+  String get mailDeleteAddressAllMail;
+
+  /// The end of the question before an email address is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This can’t be undone. If you only want no more mail, turn the address off.'**
+  String get mailDeleteAddressFinal;
+
+  /// Like mailDeleteAddressFinal, for an address which is turned off already.
+  ///
+  /// In en, this message translates to:
+  /// **'This can’t be undone.'**
+  String get mailDeleteAddressFinalOff;
+
+  /// Button of the question before an email address is deleted. The address stays, but receives no more mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off instead'**
+  String get mailTurnOffInstead;
+
+  /// Confirmation that an email address receives no more mail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: address turned off'**
+  String mailAddressTurnedOff(String name);
+
+  /// Confirmation that an email address receives mail again.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: receives mail again'**
+  String mailAddressTurnedOn(String name);
+
+  /// Confirmation that an email address was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Address deleted'**
+  String get mailAddressDeleted;
+
+  /// Title of the inbox while there is no mail.
+  ///
+  /// In en, this message translates to:
+  /// **'No mail yet'**
+  String get mailEmptyTitle;
+
+  /// Below mailEmptyTitle. The button mailNewAddress follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a website one of your addresses. What it sends arrives here, and your own address stays private.'**
+  String get mailEmptyBody;
+
+  /// Title of the mail to one address while there is none.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get mailAddressEmptyTitle;
+
+  /// Below mailAddressEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No mail has come to this address.'**
+  String get mailAddressEmptyBody;
+
+  /// Button below the mail to one address, which loads more of all mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Look for older mail'**
+  String get mailOlder;
+
+  /// Beside the list of mail, while none is open.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No new mail} =1{1 new message} other{{count} new messages}}'**
+  String mailUnreadCount(int count);
+
+  /// Below mailUnreadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a mail from the list to read it.'**
+  String get mailChoose;
+
+  /// Button which sends a copy of a mail to the own email address of the user.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward to me'**
+  String get mailForward;
+
+  /// Confirmation that a mail was forwarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarded to your own address'**
+  String get mailForwarded;
+
+  /// Menu item for a mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get mailMarkUnread;
+
+  /// Below the menu item which deletes a mail, on phones. It teaches a faster way.
+  ///
+  /// In en, this message translates to:
+  /// **'Or swipe the mail to the side'**
+  String get mailSwipeHint;
+
+  /// Tooltip of the button which opens the menu of a mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for this mail'**
+  String get mailMenu;
+
+  /// Tooltip of the button which opens the menu above the list of mail, to make a new address or to sign out.
+  ///
+  /// In en, this message translates to:
+  /// **'Addresses and account'**
+  String get mailAccountMenu;
+
+  /// Confirmation that a mail was deleted. The button undoButtonLabel is beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail deleted'**
+  String get mailDeleted;
+
+  /// Instead of the subject of a mail which has none.
+  ///
+  /// In en, this message translates to:
+  /// **'No subject'**
+  String get mailNoSubject;
+
+  /// Instead of the text of a mail which has none.
+  ///
+  /// In en, this message translates to:
+  /// **'This mail has no text.'**
+  String get mailNoText;
+
+  /// Below the beginning of a very long mail.
+  ///
+  /// In en, this message translates to:
+  /// **'This mail is too long to show all of it. Forward it to read the rest.'**
+  String get mailTextCut;
+
+  /// Title of the warning above a mail from somebody who doesn't belong to the entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Not from the website of {name}'**
+  String mailWarningTitle(String name);
+
+  /// Below mailWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{domain} wrote to the address you use for {name}. If you don’t know them, the address was probably passed on.'**
+  String mailWarningBody(String domain, String name);
+
+  /// Button of the warning mailWarningBody. The address then receives no more mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn address off'**
+  String get mailTurnOff;
+
+  /// Instead of the button mailTurnOff, if somebody turned the address off already.
+  ///
+  /// In en, this message translates to:
+  /// **'This address is turned off.'**
+  String get mailIsOff;
+
+  /// Above the plain text of a mail which also has a designed version, beside the button mailShowDesigned.
+  ///
+  /// In en, this message translates to:
+  /// **'The designed version can load pictures from the sender, who then knows that you opened it.'**
+  String get mailPlainText;
+
+  /// Above a mail as its sender designed it.
+  ///
+  /// In en, this message translates to:
+  /// **'Designed version'**
+  String get mailDesigned;
+
+  /// Button beside mailDesigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Show plain text'**
+  String get mailShowPlainText;
+
+  /// Button beside mailPlainText.
+  ///
+  /// In en, this message translates to:
+  /// **'Show designed version'**
+  String get mailShowDesigned;
+
+  /// Heading above the files in a mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get mailAttachments;
+
+  /// Heading above the address to which a mail was sent, below its text.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to'**
+  String get mailSentTo;
+
+  /// Button below the address to which a mail was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'All mail to this address'**
+  String get mailAllToAddress;
+
+  /// In the dialog mailNewAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'You get a random address. Mail to it arrives here.'**
+  String get mailNewAddressBody;
+
+  /// Label of the text field in the dialog mailNewAddress. The answer is the name of the address.
+  ///
+  /// In en, this message translates to:
+  /// **'What is it for?'**
+  String get mailNewAddressLabel;
+
+  /// Hint in the empty text field mailNewAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'For example: Holiday rental'**
+  String get mailNewAddressExample;
+
+  /// Error of the text field mailNewAddressLabel if it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it a name, so you know it later.'**
+  String get mailNewAddressMissing;
+
+  /// Tip in the dialog mailNewAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'For a login, make the address in the entry instead, in the menu of the username field. Then its mail shows the entry.'**
+  String get mailNewAddressTip;
+
+  /// Button of the dialog mailNewAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Create address'**
+  String get mailCreateAddress;
+
+  /// Title of the dialog with the address which was just made.
+  ///
+  /// In en, this message translates to:
+  /// **'Address for {name}'**
+  String mailAddressFor(String name);
 
   /// Menu of the mail screen, and the button which confirms it: signs out of AuthPass Cloud on this device.
   ///
@@ -3919,30 +4195,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.'**
   String get mailSignOutBody;
-
-  /// title for the tab showing list of mailboxes.
-  ///
-  /// In en, this message translates to:
-  /// **'Mailbox'**
-  String get mailTabBarTitleMailbox;
-
-  /// title for the tab showing list of mails.
-  ///
-  /// In en, this message translates to:
-  /// **'Mail'**
-  String get mailTabBarTitleMail;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'You do not have any mailboxes yet.'**
-  String get mailMailboxListEmpty;
-
-  /// Success message when mailbox email address was copied to clipboard.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied mailbox address to clipboard: {mailboxAddress}'**
-  String mailMailboxAddressCopied(Object mailboxAddress);
 
   /// title for error dialog shown when an error occurs while saving
   ///
