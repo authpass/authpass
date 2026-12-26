@@ -1918,6 +1918,12 @@ abstract class AppLocalizations {
   /// **'Fields to search'**
   String get preferencesSearchFields;
 
+  /// What is searched if the user chose no fields. Stands alone, and also as defaultSearchFields in preferencesSearchFieldPromptHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything except passwords and other hidden fields'**
+  String get preferencesSearchFieldsDefault;
+
   ///
   ///
   /// In en, this message translates to:
@@ -5137,6 +5143,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing found.'**
   String get searchNoResults;
+
+  /// Shown below searchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords and other hidden fields are not searched.'**
+  String get searchNotHidden;
+
+  /// Shown in small letters below a result of a search, if what somebody searched for is neither in its title nor in its username.
+  ///
+  /// In en, this message translates to:
+  /// **'Found in {fieldName}'**
+  String searchFoundIn(String fieldName);
 
   /// Tooltip of the button which ends the search and shows the list again.
   ///
