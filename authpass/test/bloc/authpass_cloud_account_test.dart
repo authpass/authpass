@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,11 +35,15 @@ void main() {
   const channel = MethodChannel('biometric_storage');
 
   late String? storedToken;
+  late bool deleteFails;
   late List<http.Request> requests;
-  late http.Response Function() respond;
+  late FutureOr<http.Response> Function() respond;
+  late Map<String, FutureOr<http.Response>> responses;
 
   setUp(() {
     requests = [];
+    responses = {};
+    deleteFails = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'init':
@@ -43,6 +51,9 @@ void main() {
         case 'read':
           return storedToken;
         case 'delete':
+          if (deleteFails) {
+            throw PlatformException(code: 'test');
+          }
           storedToken = null;
           return true;
       }
@@ -82,7 +93,7 @@ void main() {
         },
         () => MockClient((request) async {
           requests.add(request);
-          return respond();
+          return responses[request.url.path] ?? respond();
         }),
       );
 
@@ -112,11 +123,228 @@ void main() {
     );
   });
 
+  http.Response mails() => http.Response(
+    json.encode({
+      'page': <String, dynamic>{},
+      'data': [
+        {
+          'id': '00000000-0000-4000-8000-000000000001',
+          'subject': 'Synthetic',
+          'sender': 'sender@example.com',
+          'mailboxEntryUuid': '00000000-0000-4000-8000-000000000002',
+          'createdAt': '2026-01-01T00:00:00.000Z',
+          'size': 1,
+          'isRead': false,
+        },
+      ],
+    }),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
+
+  test('forgets the mail on sign out', () async {
+    storedToken = token(confirmed: true);
+    respond = mails;
+    await withBloc((bloc) async {
+      await bloc.loadMessageListMore();
+      expect(bloc.messageList.value.messages, hasLength(1));
+
+      await bloc.clearToken();
+      expect(bloc.tokenStatus, TokenStatus.none);
+      expect(bloc.messageList.value.messages, isEmpty);
+    });
+  });
+
+  http.Response ok(Object body) => http.Response(
+    json.encode(body),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
+
+  test('forgets mailboxes and unread mail on sign out', () async {
+    storedToken = token(confirmed: true);
+    responses = {
+      '/status': ok({
+        'mail': {'messagesUnread': 3},
+      }),
+      '/mailbox': ok({
+        'data': [
+          {
+            'id': '00000000-0000-4000-8000-000000000003',
+            'address': 'mailbox@example.com',
+            'label': '',
+            'entryUuid': '',
+            'createdAt': '2026-01-01T00:00:00.000Z',
+            'isDisabled': false,
+          },
+        ],
+      }),
+    };
+    await withBloc((bloc) async {
+      await bloc.loadAccountEmail();
+      final mailboxes = bloc.mailboxList;
+      final status = bloc.cloudStatus;
+      await pumpEventQueue();
+      expect(mailboxes.value.mailboxes, hasLength(1));
+      expect(status.value?.messagesUnread, 3);
+
+      await bloc.clearToken();
+      expect(mailboxes.value.mailboxes, isEmpty);
+      expect(status.value, isNull);
+    });
+  });
+
+  test('loads nothing if a mail was marked after signing out', () async {
+    storedToken = token(confirmed: true);
+    const id = '00000000-0000-4000-8000-000000000001';
+    final marked = Completer<http.Response>();
+    responses = {
+      '/mailbox/message/$id': http.Response(
+        'Subject: Synthetic\r\n\r\nText',
+        200,
+        headers: {'content-type': 'text/plain'},
+      ),
+      '/mailbox/message/$id/read': marked.future,
+    };
+    respond = mails;
+    await withBloc((bloc) async {
+      final list = await bloc.loadMessageListMore()!;
+      await bloc.loadMail(list.messages.single);
+      await pumpEventQueue();
+      expect(requests.last.url.path, '/mailbox/message/$id/read');
+
+      final sent = requests.length;
+      await bloc.clearToken();
+      marked.complete(http.Response('', 200));
+      await pumpEventQueue();
+      expect(requests, hasLength(sent));
+    });
+  });
+
+  test('ignores mail which arrives after signing out', () async {
+    storedToken = token(confirmed: true);
+    final response = Completer<http.Response>();
+    respond = () => response.future;
+    await withBloc((bloc) async {
+      final loading = bloc.loadMessageListMore()!;
+      await pumpEventQueue();
+      expect(requests, hasLength(1));
+
+      await bloc.clearToken();
+      response.complete(mails());
+      expect((await loading).messages, isEmpty);
+      expect(bloc.messageList.value.messages, isEmpty);
+    });
+  });
+
+  test('stays signed in if the sign-in can not be deleted', () async {
+    storedToken = token(confirmed: true);
+    deleteFails = true;
+    await withBloc((bloc) async {
+      expect(await bloc.loadAccountEmail(), _email);
+      await expectLater(
+        bloc.clearToken(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(bloc.tokenStatus, TokenStatus.confirmed);
+    });
+  });
+
+  test('replaces what is just loading', () async {
+    final results = [Completer<int>(), Completer<int>()];
+    var loads = 0;
+    final subject = LazyBehaviorSubject(() => results[loads++].future);
+    final stream = subject.streamReloadable();
+    subject.reset(0);
+    results.first.complete(1);
+    await pumpEventQueue();
+    expect(stream.value, 0);
+
+    // The next one who needs it loads again.
+    subject.streamReloadable();
+    results.last.complete(2);
+    await pumpEventQueue();
+    expect(stream.value, 2);
+  });
+
   test('sends no request before the address is confirmed', () async {
     storedToken = token(confirmed: false);
     await withBloc((bloc) async {
       expect(await bloc.loadAccountEmail(), isNull);
       expect(requests, isEmpty);
+    });
+  });
+
+  test('a vault tells apart that the sign in is missing', () async {
+    storedToken = null;
+    await withBloc((bloc) async {
+      final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+        ..authPassCloudBloc = bloc;
+      final entity = CloudStorageEntity(
+        (b) => b
+          ..id = 'synthetic'
+          ..name = 'vault.kdbx'
+          ..type = CloudStorageEntityType.file,
+      );
+      Future<Object?> save() => provider.saveEntity(entity, Uint8List(0), {
+        'name': 'vault.kdbx',
+        'fileToken': 'synthetic',
+        'versionToken': 'synthetic',
+      });
+
+      respond = () => http.Response('', 401);
+      final signInRequired = throwsA(isA<CloudSignInRequiredException>());
+      await expectLater(save(), signInRequired);
+      await expectLater(provider.loadEntity(entity), signInRequired);
+      expect(requests, hasLength(2));
+
+      respond = () => http.Response('', 409);
+      await expectLater(save(), throwsA(isA<StorageConflictException>()));
+
+      respond = () => http.Response('', 500);
+      await expectLater(save(), throwsA(isNot(isA<StorageException>())));
+
+      // The server has no other answer for a download.
+      respond = () => http.Response('', 404);
+      requests.clear();
+      await expectLater(provider.loadEntity(entity), signInRequired);
+      expect(requests, hasLength(1));
+    });
+
+    storedToken = token(confirmed: true);
+    await withBloc((bloc) async {
+      final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+        ..authPassCloudBloc = bloc;
+      final entity = CloudStorageEntity(
+        (b) => b
+          ..id = 'synthetic'
+          ..name = 'vault.kdbx'
+          ..type = CloudStorageEntityType.file,
+      );
+      respond = () => http.Response('', 404);
+
+      // The server no longer accepts the token.
+      responses['/email/status'] = http.Response('', 401);
+      await expectLater(
+        provider.loadEntity(entity),
+        throwsA(isA<CloudSignInRequiredException>()),
+      );
+
+      // The file is really gone, or nobody knows better.
+      for (final status in [
+        http.Response(
+          json.encode({'status': 'confirmed'}),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+        http.Response('', 500),
+      ]) {
+        responses['/email/status'] = status;
+        await expectLater(
+          provider.loadEntity(entity),
+          throwsA(isNot(isA<StorageException>())),
+        );
+      }
     });
   });
 

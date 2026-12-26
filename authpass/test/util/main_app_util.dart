@@ -36,9 +36,62 @@ class _Analytics extends Fake implements Analytics {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
+/// AuthPass Cloud is not available, or somebody without mail is signed in.
+class FakeMailCloud extends Fake
+    with ChangeNotifier
+    implements AuthPassCloudBloc {
+  FakeMailCloud({bool available = false, bool signedIn = false})
+    : featureFlags = FeatureFlags((b) => b.authpassCloud = available),
+      _signedIn = signedIn;
+
   @override
-  final FeatureFlags featureFlags = FeatureFlags();
+  final FeatureFlags featureFlags;
+
+  bool _signedIn;
+  set signedIn(bool value) {
+    _signedIn = value;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> clearToken() async {
+    if (offline) {
+      throw StateError('offline');
+    }
+    signedIn = false;
+  }
+
+  @override
+  TokenStatus get tokenStatus =>
+      _signedIn ? TokenStatus.confirmed : TokenStatus.none;
+
+  @override
+  final BehaviorSubject<EmailMessageList> messageList = BehaviorSubject.seeded(
+    const EmailMessageList(messages: [], hasMore: false, nextPageToken: null),
+  );
+
+  @override
+  final ReloadableValueStream<MailboxList> mailboxList = LazyBehaviorSubject(
+    () async => const MailboxList(mailboxes: []),
+  ).streamReloadable();
+
+  bool offline = false;
+  int loads = 0;
+
+  @override
+  Future<EmailMessageList> loadMessageListMore({bool reload = false}) async {
+    loads++;
+    if (offline) {
+      throw StateError('offline');
+    }
+    const none = EmailMessageList(
+      messages: [],
+      hasMore: false,
+      nextPageToken: null,
+    );
+    messageList.add(none);
+    return none;
+  }
 
   @override
   final BehaviorSubject<CloudStatus?> cloudStatus =
@@ -79,9 +132,10 @@ Future<void> pumpMainApp(
   AppData? appData,
   Locale? locale,
   TextScaler? textScaler,
+  FakeMailCloud? cloud,
 }) async {
   await initializeDateFormatting('en');
-  final cloud = _Cloud();
+  cloud ??= FakeMailCloud();
   final analytics = _Analytics();
   addTearDown(cloud.cloudStatus.close);
   await tester.pumpWidget(

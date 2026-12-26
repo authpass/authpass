@@ -40,6 +40,9 @@ class UpgradeFileSource extends FileSource {
   int revision = 1;
   bool offline = false;
   bool failWrite = false;
+
+  /// Like a vault in AuthPass Cloud after signing out.
+  bool signedOut = false;
   bool readOnly = false;
   bool conflictOnWrite = false;
 
@@ -69,6 +72,9 @@ class UpgradeFileSource extends FileSource {
 
   @override
   Stream<FileContent> load() async* {
+    if (signedOut) {
+      throw CloudSignInRequiredException();
+    }
     if (offline) {
       throw StateError('offline');
     }
@@ -83,6 +89,9 @@ class UpgradeFileSource extends FileSource {
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
+    if (signedOut) {
+      throw CloudSignInRequiredException();
+    }
     if (failWrite) {
       throw StateError('offline');
     }
@@ -208,6 +217,9 @@ class RecordingMirror extends Fake implements AutofillMirror {
 
   @override
   Future<void> markLocked() async {}
+
+  @override
+  Future<bool> clear() async => true;
 
   @override
   Future<AutofillManifest> readManifest() async =>

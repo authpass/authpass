@@ -87,15 +87,55 @@ class AuthPassCloudProvider extends CloudStorageProvider
   @override
   AuthPassCloudBloc getAuthPassCloudBloc() => _authPassCloudBloc;
 
+  /// Tells apart a request which failed only because of the sign in.
+  Future<T> _requireSignIn<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on UnexpectedResponseException catch (e, stackTrace) {
+      final signInRequired = switch (e.status) {
+        OpenApiHttpStatus.unauthorized => true,
+        // Shared files can be downloaded without a sign in. So the server does
+        // not tell that it is missing, only that there is no such file.
+        OpenApiHttpStatus.notFound => !await _isSignInValid(),
+        _ => false,
+      };
+      if (!signInRequired) {
+        rethrow;
+      }
+      Error.throwWithStackTrace(CloudSignInRequiredException(), stackTrace);
+    }
+  }
+
+  /// Asks the server too, as it can stop accepting the stored sign in. If it
+  /// cannot be asked, the sign in counts as valid.
+  Future<bool> _isSignInValid() async {
+    if (!isAuthenticated) {
+      return false;
+    }
+    try {
+      final c = await getClient();
+      await c.emailStatusGet();
+      return true;
+    } on UnexpectedResponseException catch (e) {
+      return e.status != OpenApiHttpStatus.unauthorized;
+    } catch (e) {
+      // Only log the type, the message can contain the response.
+      _logger.info('Unable to check the sign in. (${e.runtimeType})');
+      return true;
+    }
+  }
+
   @override
   Future<FileSource> createEntity(
     CloudStorageSelectorSaveResult saveAs,
     Uint8List bytes,
   ) async {
     final c = await getClient();
-    final saved = await c
-        .filecloudFilePost(bytes, fileName: saveAs.fileName)
-        .requireSuccess();
+    final saved = await _requireSignIn(
+      () => c
+          .filecloudFilePost(bytes, fileName: saveAs.fileName)
+          .requireSuccess(),
+    );
     final metadata = _FileMetadata(
       name: saveAs.fileName,
       fileToken: saved.fileToken,
@@ -139,8 +179,8 @@ class AuthPassCloudProvider extends CloudStorageProvider
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
     final c = await getClient();
-    final response = await c.filecloudFileRetrievePost(
-      FileId(fileToken: file.id),
+    final response = await _requireSignIn(
+      () => c.filecloudFileRetrievePost(FileId(fileToken: file.id)),
     );
     final fileContent = response.requireSuccess();
     // FIXME there must be a better solution than to hard code `etag` here.
@@ -181,10 +221,12 @@ class AuthPassCloudProvider extends CloudStorageProvider
     }
     final c = await getClient();
     final metadata = _FileMetadata.fromJson(previousMetadata);
-    final response = await c.filecloudFilePut(
-      bytes,
-      fileToken: file.id,
-      versionToken: metadata.versionToken,
+    final response = await _requireSignIn(
+      () => c.filecloudFilePut(
+        bytes,
+        fileToken: file.id,
+        versionToken: metadata.versionToken,
+      ),
     );
     final ret = response.map(
       on200: (r) => _FileMetadata(

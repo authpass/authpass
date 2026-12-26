@@ -632,9 +632,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get noFilesHaveBeenOpenYet => 'Не було відкрито жодного файлу.';
 
   @override
-  String get preferenceSelectLanguage => 'Оберіть мову';
-
-  @override
   String get preferenceLanguage => 'Мова';
 
   @override
@@ -642,6 +639,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get preferenceVisualDensity => 'Візуальна щільність';
+
+  @override
+  String get preferenceRowsCompact => 'Compact';
+
+  @override
+  String get preferenceRowsNormal => 'Normal';
+
+  @override
+  String get preferenceRowsSpacious => 'Spacious';
 
   @override
   String get preferenceTheme => 'Тема';
@@ -990,9 +996,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get preferenceAllowScreenshots => 'Дозволити знімки екрану';
 
   @override
-  String get preferenceEnableAutoFill => 'Увімкнути автозаповнення';
-
-  @override
   String get androidAutofillTitle => 'Use AuthPass for Android autofill';
 
   @override
@@ -1002,6 +1005,9 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get androidAutofillOn =>
       'Android is using AuthPass. Tap a login field to get started.';
+
+  @override
+  String get androidAutofillUnsupported => 'AutoFill needs Android 8 or later.';
 
   @override
   String get androidAutofillUnknown =>
@@ -1052,11 +1058,39 @@ class AppLocalizationsUk extends AppLocalizations {
   String get enableAutofillSuggestionBannerButton => 'ВВІМКНУТИ!';
 
   @override
-  String get preferenceAutoFillDescription =>
-      'Підтримується лише на Android Oreo (8.0) або новіше.';
+  String get preferenceTitle => 'Налаштування';
 
   @override
-  String get preferenceTitle => 'Налаштування';
+  String get settingsSecurity => 'Security and privacy';
+
+  @override
+  String get settingsSecuritySummary => 'Locking, website icons and statistics';
+
+  @override
+  String get settingsAutofillSummary => 'Fill logins in apps and websites';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceSummary => 'Theme, text size and language';
+
+  @override
+  String get settingsSearch => 'Search';
+
+  @override
+  String get settingsSearchSummary => 'Where the search looks';
+
+  @override
+  String get settingsVaultsNoneOpen => 'No vault is open';
+
+  @override
+  String get settingsHelp => 'Help and about';
+
+  @override
+  String appVersion(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get preferenceEnableSystemWideShortcuts =>
@@ -1068,6 +1102,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get preferencesSearchFields => 'Налаштувати поля пошуку';
+
+  @override
+  String get preferencesSearchFieldsDefault =>
+      'Everything except passwords and other hidden fields';
 
   @override
   String get preferencesSearchFieldPromptTitle => 'Поля пошуку';
@@ -1356,10 +1394,19 @@ class AppLocalizationsUk extends AppLocalizations {
   String get noUsername => '(нема ім\'я користувача)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Копіювати пароль';
 
   @override
   String get swipeCopyUsername => 'Копіювати ім\'я користувача';
+
+  @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
 
   @override
   String get copyUsernameNotExists => 'Цей запис не має ім\'я користувача.';
@@ -2005,6 +2052,13 @@ class AppLocalizationsUk extends AppLocalizations {
   String get closePasswordFiles => 'закрити файли паролів';
 
   @override
+  String get clearQuickUnlockConfirm =>
+      'All vaults close. After that, you need the master password to open them again.';
+
+  @override
+  String get clearQuickUnlockAction => 'Remove';
+
+  @override
   String get clearQuickUnlockSuccess =>
       'Збережені майстер-паролі з біометричного сховища вилучено.';
 
@@ -2024,14 +2078,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String browserAutofillThirdPartyModeSubtitle(String browserName) {
     return '$browserName currently uses its own password manager. Tap to open its settings and select “Autofill using another service”, then restart $browserName.';
   }
-
-  @override
-  String get enableAutofillDebug =>
-      'Автозаповнення: увімкнути налагодження (debug)';
-
-  @override
-  String get enableAutofillDebugSubtitle =>
-      'Показує інформаційні шари для кожного поля введення';
 
   @override
   String get nameNewPasswordDatabase => 'Назва нової бази паролів';
@@ -2226,15 +2272,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get saving => 'Збереження';
 
   @override
-  String get increaseValue => 'Збільшити';
-
-  @override
-  String get decreaseValue => 'Зменшити';
-
-  @override
-  String get resetValue => 'Скинути';
-
-  @override
   String cloudStorageAppBarTitle(Object cloudStorageName) {
     return 'Хмарне сховище - $cloudStorageName';
   }
@@ -2315,6 +2352,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String get mailScreenTitle => 'Електронна пошта AuthPass';
 
   @override
+  String get mailSignOut => 'Sign out';
+
+  @override
+  String get mailSignOutTitle => 'Sign out of AuthPass Cloud?';
+
+  @override
+  String get mailSignOutBody =>
+      'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
+
+  @override
   String get mailTabBarTitleMailbox => 'Поштова скринька';
 
   @override
@@ -2335,6 +2382,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String errorWhileSavingBody(Object errorMessage) {
     return 'Неможливо зберегти файл: $errorMessage';
   }
+
+  @override
+  String get saveSignInTitle => 'Sign in to save';
+
+  @override
+  String get saveSignInBody =>
+      'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.';
+
+  @override
+  String get saveSignInButton => 'Sign in';
 
   @override
   String errorWhileSavingUnreadable(String fileName, String saveAs) {
@@ -2505,9 +2562,6 @@ class AppLocalizationsUk extends AppLocalizations {
       'Авторизуватись з AuthPass Cloud';
 
   @override
-  String get menuItemAuthPassCloudMailboxes => 'Електронні скриньки AuthPass';
-
-  @override
   String changesWithoutSaving(Object fileName) {
     return 'У вас є зміни в \"$fileName\", який не підтримує запис змін.';
   }
@@ -2566,7 +2620,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+      'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>
@@ -2977,10 +3031,23 @@ class AppLocalizationsUk extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
-  String get placeCodes => 'Codes';
+  String get placeFavorites => 'Favorites';
+
+  @override
+  String get placeFavoritesEmpty =>
+      'Mark an entry with the star to find it here.';
+
+  @override
+  String get favoriteAdd => 'Add to favorites';
+
+  @override
+  String get favoriteRemove => 'Remove from favorites';
 
   @override
   String get navEntries => 'Entries';
+
+  @override
+  String get navMail => 'Mail';
 
   @override
   String get navGenerator => 'Generator';
@@ -3034,9 +3101,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get placeGroupEmpty => 'This group has no entries.';
 
   @override
-  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
-
-  @override
   String searchInPlace(String placeName) {
     return 'Search in $placeName';
   }
@@ -3046,6 +3110,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get searchNoResults => 'Nothing found.';
+
+  @override
+  String get searchNotHidden =>
+      'Passwords and other hidden fields are not searched.';
+
+  @override
+  String searchFoundIn(String fieldName) {
+    return 'Found in $fieldName';
+  }
 
   @override
   String get searchClear => 'End search';

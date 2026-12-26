@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:authpass/autofill/android_autofill.dart';
@@ -7,6 +8,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -15,6 +17,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/entry_search.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
@@ -24,6 +27,7 @@ import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
+import 'package:authpass/ui/widgets/entry_avatar.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/notice.dart';
@@ -32,6 +36,7 @@ import 'package:authpass/ui/widgets/savefile/save_changed_files.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
+import 'package:authpass/ui/widgets/swipe_to_copy.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -40,6 +45,7 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/predefined_icons.dart';
+import 'package:authpass/utils/text_sort.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:built_collection/built_collection.dart';
@@ -62,7 +68,7 @@ final _logger = Logger('password_list');
 class EntryViewModel implements Comparable<EntryViewModel> {
   EntryViewModel(this.entry, this.kdbxBloc)
     : label = entry.label,
-      _labelComparable = entry.label?.toLowerCase() ?? CharConstants.empty,
+      _sortedLabel = foldForSorting(entry.label ?? CharConstants.empty),
       groupNames = _createGroupNames(entry.parent),
       fileColor = kdbxBloc.fileForKdbxFile(entry.file).openedFile.color;
 
@@ -75,10 +81,30 @@ class EntryViewModel implements Comparable<EntryViewModel> {
 
   /// Read on demand, because only the entry details show it.
   late final EntryPasskey? passkey = EntryPasskey.of(entry);
+  late final bool isFavorite = entry.isFavorite;
   final String? label;
-  final String _labelComparable;
+  final String _sortedLabel;
+
+  /// The heading above this in a sorted list, empty without a title.
+  late final String section = sectionOf(_sortedLabel);
+
+  /// First what doesn't start with a letter, last what has no title.
+  late final int _sectionOrder = switch (section) {
+    otherSection => 0,
+    CharConstants.empty => 2,
+    _ => 1,
+  };
+
   final List<String> groupNames;
   final Color? fileColor;
+
+  /// Prepared for [EntrySearch], which asks again for every letter typed. The
+  /// first name is that of the vault, which no row shows.
+  late final List<String> foldedGroupNames = groupNames
+      .skip(1)
+      .map(foldForSorting)
+      .toList(growable: false);
+  late final Map<KdbxKey, String> usualFields = EntrySearch.usualFields(entry);
 
   static final hasSchemaRegexp = RegExp(r'^https?://');
   static final hasNewline = RegExp('[\r\n]');
@@ -119,8 +145,14 @@ class EntryViewModel implements Comparable<EntryViewModel> {
     if (entry == other.entry) {
       return 0;
     }
-    return _labelComparable
-        .compareTo(other._labelComparable)
+    return _sectionOrder
+        .compareTo(other._sectionOrder)
+        .unlessZero(() => _sortedLabel.compareTo(other._sortedLabel))
+        .unlessZero(
+          () => (label ?? CharConstants.empty).compareTo(
+            other.label ?? CharConstants.empty,
+          ),
+        )
         .unlessZero(() => entry.uuid.uuid.compareTo(other.entry.uuid.uuid));
   }
 }
@@ -128,6 +160,9 @@ class EntryViewModel implements Comparable<EntryViewModel> {
 extension on int {
   int unlessZero(int Function() cb) => this == 0 ? cb() : this;
 }
+
+/// Puts the icon and the text of other rows below those of the entries.
+const _besideEntries = EdgeInsetsDirectional.only(start: 20, end: 24);
 
 typedef OnEntrySelected =
     void Function(KdbxEntry entry, EntrySelectionType type);
@@ -253,71 +288,6 @@ class PasswordListContent extends StatefulWidget {
 
   @override
   _PasswordListContentState createState() => _PasswordListContentState();
-}
-
-class PasswordListFilterIsolateRunner {
-  static List<EntryViewModel> filterEntries(
-    AppData appData,
-    List<EntryViewModel> allEntries,
-    String query, {
-    int maxResults = 30,
-  }) {
-    final searchKeys = appData.searchFields == CharConstants.star
-        ? null
-        : (appData.searchFields
-                  ?.split(CharConstants.comma)
-                  .map((e) => KdbxKey(e))
-                  .toSet() ??
-              searchFields);
-    final terms = query.toLowerCase().split(CharConstants.space);
-    return allEntries
-        .where((entry) => matches(searchKeys, entry, terms))
-        // take no more than 30 for now.
-        .take(maxResults)
-        .toList(growable: false);
-  }
-
-  static final searchFields = CommonFields.defaultSearchFields;
-
-  static bool matches(
-    Set<KdbxKey>? searchFields,
-    EntryViewModel entry,
-    List<String> filterTerms,
-  ) {
-    for (final term in filterTerms) {
-      final matchesNoGroupName = entry.groupNames
-          .where((string) => string.toLowerCase().contains(term))
-          .isEmpty;
-      if (searchFields == null) {
-        if (entry.entry.stringEntries
-                .where(
-                  (element) =>
-                      element.value?.getText()?.toLowerCase().contains(term) ==
-                      true,
-                )
-                .isEmpty &&
-            matchesNoGroupName) {
-          return false;
-        }
-        continue;
-      }
-      if (searchFields
-              .where(
-                (field) =>
-                    entry.entry
-                        .getString(field)
-                        ?.getText()
-                        ?.toLowerCase()
-                        .contains(term) ==
-                    true,
-              )
-              .isEmpty &&
-          matchesNoGroupName) {
-        return false;
-      }
-    }
-    return true;
-  }
 }
 
 class _CancelSearchFilterAction extends Action<CancelSearchFilterIntent> {
@@ -544,9 +514,20 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
   }
 
+  /// Somebody who searches chooses where, so the search goes on there.
+  Future<void> _choosePlace() async {
+    _keepSearch = _isSearching;
+    await showPlaces(context, readOnly: widget.isAutofillSelector);
+    _keepSearch = false;
+    if (mounted && _isSearching) {
+      _updateFilterQuery(_filterQuery!);
+    }
+  }
+
   void _searchEverywhere() {
     _keepSearch = true;
     widget.navigation!.go(const AllEntries());
+    _updateFilterQuery(_filterQuery!);
   }
 
   void _updateAllEntries() {
@@ -577,11 +558,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       final query = _filterQuery;
       _filteredEntries = query == null || query.isEmpty
           ? _allEntries
-          : PasswordListFilterIsolateRunner.filterEntries(
-              widget.appData,
-              _searchedEntries,
-              query,
-            );
+          : _searchFor(query).filter(_searchedEntries);
     }
     watch.stop();
     _logger.finer(
@@ -786,15 +763,39 @@ class _PasswordListContentState extends State<PasswordListContent>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  /// Whether the list has a heading for every letter. Only its usual order is
+  /// that of the letters.
+  bool get _showsSections =>
+      _place is AllEntries &&
+      widget.picker == null &&
+      (_filteredEntries == null || identical(_filteredEntries, _allEntries));
+
+  /// What stands above the first letter. These entries are also below their
+  /// letter, where somebody may look for them.
+  List<EntryViewModel> _favorites() => [
+    if (_showsSections) ...[..._allEntries!.where((e) => e.isFavorite)],
+  ];
+
+  /// Which row of the entries was selected last, because a favorite has two.
+  int? _selectedRow;
+
   void _selectNextEntry(int next) {
-    final entries = _filteredEntries ?? _allEntries!;
+    final entries = [..._favorites(), ...(_filteredEntries ?? _allEntries!)];
     if (entries.isEmpty) {
       return;
     }
-    final idx = entries.indexWhere((a) => a.entry == widget.selectedEntry);
+    _openedBySearch = null;
+    final selectedRow = _selectedRow;
+    final idx =
+        selectedRow != null &&
+            selectedRow < entries.length &&
+            entries[selectedRow].entry == widget.selectedEntry
+        ? selectedRow
+        : entries.indexWhere((a) => a.entry == widget.selectedEntry);
     // right now we ignore the fact that the user might select a list item which is not in view.
     // https://github.com/flutter/flutter/issues/12319
     if (idx < 0) {
+      _selectedRow = 0;
       _selectEntry(entries.first.entry, EntrySelectionType.passiveHighlight);
     } else if (widget.picker != null) {
       _selectEntry(
@@ -804,6 +805,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     } else {
       // new Index, modulo entry length to make sure we wrap around the end..
       final newIndex = (idx + next) % entries.length;
+      _selectedRow = newIndex;
       _selectEntry(
         entries[newIndex].entry,
         EntrySelectionType.passiveHighlight,
@@ -841,7 +843,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         !showsTree &&
         navigation != null &&
         navigation.canGoBack &&
-        place is GroupPlace;
+        place is! AllEntries;
     final title = Text(
       // The tree already has the name of the vault.
       showsTree && place is AllEntries
@@ -857,7 +859,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       titleSpacing: canGoBack ? 0 : 8,
       scrolledUnderElevation: 0,
       leading: canGoBack ? BackButton(onPressed: navigation.back) : null,
-      title: showsTree || place is CodeEntries || navigation == null
+      title: showsTree || navigation == null
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
@@ -882,8 +884,7 @@ class _PasswordListContentState extends State<PasswordListContent>
               message: loc.placesShow,
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
-                onTap: () =>
-                    showPlaces(context, readOnly: widget.isAutofillSelector),
+                onTap: _choosePlace,
                 child: Padding(
                   padding: const EdgeInsets.all(8),
                   child: Row(
@@ -991,6 +992,16 @@ class _PasswordListContentState extends State<PasswordListContent>
   /// Whether the list shows what somebody searched for.
   bool get _isSearching => _filterQuery?.isNotEmpty == true;
 
+  /// Android asks the search first, even while the keyboard is open, because
+  /// the search started later.
+  void _backFromSearch() {
+    if (_filterFocusNode.hasFocus && View.of(context).viewInsets.bottom > 0) {
+      _filterFocusNode.unfocus();
+    } else {
+      _endSearch();
+    }
+  }
+
   void _endSearch() {
     _cancelFilter();
     if (widget.picker == null) {
@@ -1030,6 +1041,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       });
       return;
     }
+    _openedBySearch = null;
     setState(() {
       _autofillMatchedByUrl = false;
       _filterTextEditingController.clear();
@@ -1077,6 +1089,9 @@ class _PasswordListContentState extends State<PasswordListContent>
     );
   }
 
+  EntrySearch _searchFor(String query) =>
+      EntrySearch(query, fields: widget.appData.searchFields);
+
   int _updateFilterQuery(String newQuery) {
     if (newQuery.isEmpty) {
       _cancelFilter();
@@ -1084,11 +1099,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
     // a text search replaces whatever the url matcher put on screen.
     _autofillMatchedByUrl = false;
-    final entries = PasswordListFilterIsolateRunner.filterEntries(
-      widget.appData,
-      _searchedEntries,
-      newQuery,
-    );
+    final entries = _searchFor(newQuery).filter(_searchedEntries);
     if (!mounted) {
       _logger.severe(
         'No longer mounted after updating filter query.',
@@ -1100,6 +1111,10 @@ class _PasswordListContentState extends State<PasswordListContent>
     return _showFilteredEntries(newQuery, entries);
   }
 
+  /// What the search opened last, instead of the user. It makes way for a
+  /// better result.
+  KdbxEntry? _openedBySearch;
+
   int _showFilteredEntries(String query, List<EntryViewModel> entries) {
     setState(() {
       _filterQuery = query;
@@ -1107,13 +1122,13 @@ class _PasswordListContentState extends State<PasswordListContent>
       if (_filteredEntries!.isNotEmpty &&
           (widget.picker != null ||
               widget.selectedEntry == null ||
+              widget.selectedEntry == _openedBySearch ||
               !_filteredEntries!
                   .map((e) => e.entry)
                   .contains(widget.selectedEntry))) {
-        _selectEntry(
-          _filteredEntries!.first.entry,
-          EntrySelectionType.passiveHighlight,
-        );
+        final best = _filteredEntries!.first.entry;
+        _openedBySearch = best;
+        _selectEntry(best, EntrySelectionType.passiveHighlight);
         //                  // TODO this looks a bit like a workaround. But on MacOS we lose focus when
         //                  //      we show another password entry.
         //                  WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1266,7 +1281,9 @@ class _PasswordListContentState extends State<PasswordListContent>
             if (AuthPassPlatform.isIOS) {
               await context.read<KdbxBloc>().autofillIdentities.requestEnable();
             } else if (AndroidPopupSession.isLauncher) {
-              await Navigator.of(context).push(PreferencesScreen.route());
+              await Navigator.of(context).push(
+                PreferencesScreen.route(page: SettingsPage.autofill),
+              );
             } else {
               await AutofillService().requestSetAutofillService();
             }
@@ -1284,17 +1301,20 @@ class _PasswordListContentState extends State<PasswordListContent>
   }
 
   /// What to say while there is nothing in the list.
-  String? _emptyText(AppLocalizations loc) {
+  List<String> _emptyTexts(AppLocalizations loc) {
     if (widget.isAutofillSelector || widget.picker != null) {
-      return loc.autofillSearchEmpty;
+      return [loc.autofillSearchEmpty];
     }
     if (_isSearching) {
-      return loc.searchNoResults;
+      return [
+        loc.searchNoResults,
+        if (widget.appData.searchFields == null) ...[loc.searchNotHidden],
+      ];
     }
     return switch (_place) {
-      CodeEntries() => loc.placeCodesEmpty,
-      GroupPlace(subgroups: []) => loc.placeGroupEmpty,
-      _ => null,
+      GroupPlace(subgroups: []) => [loc.placeGroupEmpty],
+      Favorites() => [loc.placeFavoritesEmpty],
+      _ => const [],
     };
   }
 
@@ -1302,9 +1322,10 @@ class _PasswordListContentState extends State<PasswordListContent>
   List<Widget> _buildListSuffix(AppLocalizations loc) => [
     if (_autofillMatchedByUrl) ...[
       ListTile(
-        // As wide as the icons of the logins above.
+        contentPadding: _besideEntries,
+        horizontalTitleGap: 14,
         leading: const SizedBox(
-          width: 36,
+          width: 40,
           child: Icon(AppIcons.search),
         ),
         title: Text(loc.chromeSearch),
@@ -1314,8 +1335,10 @@ class _PasswordListContentState extends State<PasswordListContent>
         widget.navigation != null &&
         _place is! AllEntries) ...[
       ListTile(
+        contentPadding: _besideEntries,
+        horizontalTitleGap: 14,
         leading: const SizedBox(
-          width: 36,
+          width: 40,
           child: Icon(AppIcons.search),
         ),
         title: Text(loc.searchEverywhere),
@@ -1361,16 +1384,23 @@ class _PasswordListContentState extends State<PasswordListContent>
         !widget.isAutofillSelector &&
         !picking;
     if (entries.isEmpty) {
-      if (_emptyText(loc) case final text?) {
+      if (_emptyTexts(loc) case final texts when texts.isNotEmpty) {
         listPrefix.add(
           Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            child: Column(
+              spacing: 8,
+              children: [
+                for (final text in texts) ...[
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         );
@@ -1379,6 +1409,9 @@ class _PasswordListContentState extends State<PasswordListContent>
     final subgroups = place is GroupPlace && !_isSearching && !picking
         ? place.subgroups
         : const <KdbxGroup>[];
+    final showSections = _showsSections;
+    final search = _isSearching ? _searchFor(_filterQuery!) : null;
+    final favorites = _favorites();
     final suffix = _buildListSuffix(loc);
     final showAddButton =
         widget.layout == MainLayout.phone &&
@@ -1393,7 +1426,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       },
       child: BackStep(
         enabled: _isSearching && !picking && _isShown,
-        onBack: _endSearch,
+        onBack: _backFromSearch,
         child: Scaffold(
           appBar: picking
               ? _buildPickerAppBar(context)
@@ -1417,7 +1450,11 @@ class _PasswordListContentState extends State<PasswordListContent>
                             (showAddButton ? 88 : 0),
                       ),
                       itemCount:
-                          1 + subgroups.length + entries.length + suffix.length,
+                          1 +
+                          subgroups.length +
+                          favorites.length +
+                          entries.length +
+                          suffix.length,
                       itemBuilder: (context, index) {
                         // handle [listPrefix]
                         if (index == 0) {
@@ -1443,32 +1480,67 @@ class _PasswordListContentState extends State<PasswordListContent>
                           );
                         }
                         index -= subgroups.length;
-                        if (index >= entries.length) {
+                        final entryRow = index;
+                        final isInFavorites = index < favorites.length;
+                        if (!isInFavorites) {
+                          index -= favorites.length;
+                        }
+                        if (!isInFavorites && index >= entries.length) {
                           return suffix[index - entries.length];
                         }
 
-                        final entry = entries[index];
+                        final entry = isInFavorites
+                            ? favorites[index]
+                            : entries[index];
 
-                        final openedFile = kdbxBloc.fileForKdbxFile(
-                          entry.entry.file,
-                        );
-                        final fileColor = openedFile.openedFile.color;
-                        return PasswordEntryListTileWrapper(
+                        final row = PasswordEntryListTileWrapper(
                           key: picking && entry.entry == widget.selectedEntry
                               ? _selectedKey
                               : null,
                           entry: entry,
-                          fileColor: fileColor,
-                          filterQuery: _filterQuery,
+                          vaultColor: widget.openedKdbxFiles.length > 1
+                              ? kdbxBloc
+                                    .fileForKdbxFile(entry.entry.file)
+                                    .openedFile
+                                    .color
+                              : null,
+                          search: search,
                           selectedEntry: widget.selectedEntry,
-                          onEntrySelected: _selectEntry,
+                          onEntrySelected: (entry, type) {
+                            _selectedRow = entryRow;
+                            _openedBySearch = null;
+                            _selectEntry(entry, type);
+                          },
                           canCopy: !picking,
                           showCopyButtons:
                               !picking && !widget.isAutofillSelector,
-                          showCode: place is CodeEntries,
                           showGroup:
-                              place is! GroupPlace ||
-                              place.group != entry.entry.parent,
+                              (_isSearching ||
+                                  picking ||
+                                  widget.isAutofillSelector) &&
+                              (place is! GroupPlace ||
+                                  place.group != entry.entry.parent),
+                        );
+                        if (!showSections ||
+                            (index > 0 &&
+                                (isInFavorites ||
+                                    entries[index - 1].section ==
+                                        entry.section))) {
+                          return row;
+                        }
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _SectionHeading(
+                              isInFavorites
+                                  ? loc.placeFavorites
+                                  : entry.section.isEmpty
+                                  ? loc.entriesWithoutTitle
+                                  : entry.section,
+                            ),
+                            row,
+                          ],
                         );
                       },
                     ),
@@ -1556,6 +1628,32 @@ class SearchAction extends Action<SearchIntent> {
   }
 }
 
+/// Says which letter the entries below it start with.
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+      child: Semantics(
+        // Screen readers read it by itself, not with the entry below.
+        container: true,
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A group in the group which the list shows.
 class _SubgroupTile extends StatelessWidget {
   const _SubgroupTile({
@@ -1575,7 +1673,9 @@ class _SubgroupTile extends StatelessWidget {
     return GestureDetector(
       onSecondaryTap: onMenu,
       child: ListTile(
-        leading: SizedBox(width: 36, child: GroupIcon(group: group)),
+        contentPadding: _besideEntries,
+        horizontalTitleGap: 14,
+        leading: SizedBox(width: 40, child: GroupIcon(group: group)),
         title: Text(groupName(loc, group)),
         subtitle: Text(loc.placeEntryCount(group.getAllEntries().length)),
         trailing: const Icon(AppIcons.chevronRight),
@@ -1591,28 +1691,26 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     super.key,
     required this.entry,
     required this.selectedEntry,
-    required this.fileColor,
-    required String? filterQuery,
+    this.vaultColor,
+    required this.search,
     required this.onEntrySelected,
     this.canCopy = true,
     this.showCopyButtons = true,
-    this.showCode = false,
     this.showGroup = true,
-  }) : _filterQuery = filterQuery;
+  });
 
   final EntryViewModel entry;
   final KdbxEntry? selectedEntry;
-  final Color? fileColor;
-  final String? _filterQuery;
+
+  /// The color of its vault, where there are entries of several.
+  final Color? vaultColor;
+  final EntrySearch? search;
   final OnEntrySelected onEntrySelected;
 
   /// Whether swiping copies the password or username.
   final bool canCopy;
 
   final bool showCopyButtons;
-
-  /// Whether the row shows the one-time code itself.
-  final bool showCode;
 
   /// Whether the row says in which group the entry is.
   final bool showGroup;
@@ -1621,132 +1719,107 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final commonFields = Provider.of<CommonFields>(context);
-    final theme = Theme.of(context);
-    final row = Padding(
-      padding: const EdgeInsets.only(right: 8.0),
-      child: Container(
-        decoration: selectedEntry != entry.entry
-            ? (fileColor == null
-                  ? null
-                  : BoxDecoration(
-                      border: BorderDirectional(
-                        start: BorderSide(color: fileColor!, width: 4),
-                      ),
-                    ))
-            : BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                border: BorderDirectional(
-                  end: BorderSide(
-                    color: theme.colorScheme.primary,
-                    width: 4,
-                  ),
-                  start: fileColor == null
-                      ? BorderSide.none
-                      : BorderSide(color: fileColor!, width: 4),
-                ),
-              ),
-        child: PasswordEntryTile(
-          vm: entry,
-          isSelected: entry.entry == selectedEntry,
-          filterQuery: _filterQuery,
-          showGroup: showGroup,
-          onTap: () {
-            //                      Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
-            onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
-          },
-          trailing: showCopyButtons
-              ? (hovered) => _copyButtons(
-                  context,
-                  showUsername: hovered || entry.entry == selectedEntry,
-                )
-              : null,
-        ),
+    Widget row([ShowSwipe? showSwipe]) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: PasswordEntryTile(
+        vm: entry,
+        isSelected: entry.entry == selectedEntry,
+        vaultColor: vaultColor,
+        search: search,
+        showGroup: showGroup,
+        semanticsActions: canCopy
+            ? {
+                CustomSemanticsAction(label: loc.swipeCopyPassword): () =>
+                    _copyPassword(
+                      context,
+                      commonFields,
+                      loc,
+                      analyticsAction: 'semantic',
+                    ),
+                CustomSemanticsAction(label: loc.swipeCopyUsername): () =>
+                    _copyUsername(
+                      context,
+                      commonFields,
+                      loc,
+                      analyticsAction: 'semantic',
+                    ),
+              }
+            : null,
+        onTap: () {
+          //                      Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
+          onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
+        },
+        trailing: showCopyButtons
+            ? (hovered) => _copyButtons(
+                context,
+                hovered: hovered,
+                showSwipe: showSwipe,
+              )
+            : null,
       ),
     );
     if (!canCopy) {
-      return row;
+      return row();
     }
-    return Semantics(
-      customSemanticsActions: {
-        CustomSemanticsAction(label: loc.swipeCopyPassword): () =>
-            _copyPassword(
-              context,
-              commonFields,
-              loc,
-              analyticsAction: 'semantic',
-            ),
-        CustomSemanticsAction(label: loc.swipeCopyUsername): () =>
-            _copyUsername(
-              context,
-              commonFields,
-              loc,
-              analyticsAction: 'semantic',
-            ),
-      },
-      child: Dismissible(
-        key: ValueKey(entry.entry.uuid),
-        resizeDuration: null,
-        background: Container(
-          alignment: Alignment.centerLeft,
-          color: theme.colorScheme.primaryContainer,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(AppIcons.key),
-              const SizedBox(height: 4),
-              Text(loc.swipeCopyPassword),
-            ],
-          ),
-        ),
-        secondaryBackground: Container(
-          alignment: Alignment.centerRight,
-          color: theme.colorScheme.secondaryContainer,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(AppIcons.user),
-              const SizedBox(height: 4),
-              Text(loc.swipeCopyUsername),
-            ],
-          ),
-        ),
-        confirmDismiss: (direction) async {
-          if (direction == DismissDirection.endToStart) {
-            await _copyUsername(context, commonFields, loc);
-          } else {
-            await _copyPassword(context, commonFields, loc);
-          }
-          return false;
-        },
-        child: row,
-      ),
+    return SwipeToCopy(
+      key: ValueKey(entry.entry.uuid),
+      onCopy: (direction) => direction == SwipeToCopy.username
+          ? _copyUsername(context, commonFields, loc)
+          : _copyPassword(context, commonFields, loc),
+      builder: (context, showSwipe) => row(showSwipe),
     );
   }
 
+  /// One menu for all values, or a button for each while the mouse is over the
+  /// row.
+  ///
+  /// The menu is there to teach the swipe, so it plays it with [showSwipe].
   List<Widget> _copyButtons(
     BuildContext context, {
-    required bool showUsername,
+    required bool hovered,
+    required ShowSwipe? showSwipe,
   }) {
     final loc = AppLocalizations.of(context);
     final commonFields = Provider.of<CommonFields>(context);
     final getString = entry.entry.getString;
-    if (showCode) {
+    final hasUsername = !getString(commonFields.userName.key).isNullOrEmpty();
+    final hasPassword = !getString(commonFields.password.key).isNullOrEmpty();
+    final codeKey = KdbxTotp.preferredField(getString);
+    if (!hovered) {
       return [
-        if (KdbxTotp.preferredField(getString) case final key?) ...[
-          _CodeButton(
-            entry: entry.entry,
-            fieldKey: key,
-            onCopy: () => _copyCode(context, key),
+        if (hasUsername || hasPassword || codeKey != null) ...[
+          _CopyMenu(
+            copyUsername: hasUsername
+                ? () {
+                    showSwipe?.call(SwipeToCopy.username);
+                    _copyUsername(
+                      context,
+                      commonFields,
+                      loc,
+                      analyticsAction: 'menu',
+                    );
+                  }
+                : null,
+            copyPassword: hasPassword
+                ? () {
+                    showSwipe?.call(SwipeToCopy.password);
+                    _copyPassword(
+                      context,
+                      commonFields,
+                      loc,
+                      analyticsAction: 'menu',
+                    );
+                  }
+                : null,
+            copyCode: codeKey != null
+                ? () => _copyCode(context, codeKey)
+                : null,
           ),
-          const SizedBox(width: 4),
         ],
       ];
     }
     return [
-      if (showUsername &&
-          !getString(commonFields.userName.key).isNullOrEmpty()) ...[
+      if (hasUsername) ...[
         IconButton(
           icon: const Icon(AppIcons.user),
           tooltip: loc.swipeCopyUsername,
@@ -1758,14 +1831,14 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
           ),
         ),
       ],
-      if (KdbxTotp.preferredField(getString) case final key?) ...[
+      if (codeKey != null) ...[
         IconButton(
           icon: const Icon(AppIcons.timer),
           tooltip: loc.entryCopyValue(loc.entryCode),
-          onPressed: () => _copyCode(context, key),
+          onPressed: () => _copyCode(context, codeKey),
         ),
       ],
-      if (!getString(commonFields.password.key).isNullOrEmpty()) ...[
+      if (hasPassword) ...[
         IconButton(
           icon: const Icon(AppIcons.copy),
           tooltip: loc.swipeCopyPassword,
@@ -1835,67 +1908,114 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
   }
 }
 
-/// The current code of an entry, and copies it.
-class _CodeButton extends StatelessWidget {
-  const _CodeButton({
-    required this.entry,
-    required this.fieldKey,
-    required this.onCopy,
+/// Copies a value of an entry, and teaches the swipe which does the same.
+///
+/// Swiping is the quick way, but nobody finds it without being told.
+class _CopyMenu extends StatelessWidget {
+  const _CopyMenu({
+    required this.copyUsername,
+    required this.copyPassword,
+    required this.copyCode,
   });
 
-  final KdbxEntry entry;
-  final KdbxKey fieldKey;
-  final VoidCallback onCopy;
+  /// Null if the entry has none. The same goes for the others.
+  final VoidCallback? copyUsername;
+  final VoidCallback? copyPassword;
+  final VoidCallback? copyCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final canSwipe = SwipeToCopy.isUsual(context);
+    return PopupMenuButton<VoidCallback>(
+      icon: const Icon(AppIcons.copy),
+      tooltip: loc.entryCopyAction,
+      onSelected: (copy) => copy(),
+      itemBuilder: (context) => [
+        if (copyUsername case final copy?) ...[
+          PopupMenuItem(
+            value: copy,
+            child: _CopyMenuRow(
+              icon: AppIcons.user,
+              label: loc.swipeCopyUsername,
+              swipeRight: canSwipe ? !ltr : null,
+            ),
+          ),
+        ],
+        if (copyPassword case final copy?) ...[
+          PopupMenuItem(
+            value: copy,
+            child: _CopyMenuRow(
+              icon: AppIcons.key,
+              label: loc.swipeCopyPassword,
+              swipeRight: canSwipe ? ltr : null,
+            ),
+          ),
+        ],
+        if (copyCode case final copy?) ...[
+          PopupMenuItem(
+            value: copy,
+            child: _CopyMenuRow(
+              icon: AppIcons.timer,
+              label: loc.entryCopyValue(loc.entryCode),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CopyMenuRow extends StatelessWidget {
+  const _CopyMenuRow({
+    required this.icon,
+    required this.label,
+    this.swipeRight,
+  });
+
+  final IconData icon;
+  final String label;
+
+  /// The direction of the swipe which does the same, null if there is none.
+  final bool? swipeRight;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    return EntryCodeBuilder(
-      getString: entry.getString,
-      fieldKey: fieldKey,
-      builder: (context, code) {
-        final totp = code.totp;
-        if (totp == null) {
-          return IconButton(
-            icon: Icon(AppIcons.warning, color: colors.error),
-            tooltip: code.errorText(loc),
-            onPressed: () => context.showSnackBar(code.errorText(loc)),
-          );
-        }
-        return Tooltip(
-          message: loc.entryCopyValue(loc.entryCode),
-          child: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: colors.onSurface,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(48, 48),
-            ),
-            onPressed: onCopy,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Very large text would leave no room for the title.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 120),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: CodeText(
-                      code: totp.code,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
+    final swipeRight = this.swipeRight;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon),
+      title: Text(label),
+      subtitle: swipeRight == null
+          ? null
+          // Screen readers use swipes for themselves, and offer the same
+          // actions for the row.
+          : ExcludeSemantics(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(
+                        swipeRight ? AppIcons.swipeRight : AppIcons.swipeLeft,
+                        size: 18,
+                        color: colors.primary,
                       ),
                     ),
-                  ),
+                    const TextSpan(text: CharConstants.space),
+                    TextSpan(
+                      text: swipeRight
+                          ? loc.copyMenuSwipeRight
+                          : loc.copyMenuSwipeLeft,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                CodeRing(totp: totp, color: colors.primary),
-              ],
+                style: TextStyle(color: colors.primary),
+              ),
             ),
-          ),
-        );
-      },
     );
   }
 }
@@ -1913,11 +2033,12 @@ class NoPasswordsEmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.max,
-      children: <Widget>[
-        ...?listPrefix,
-        Expanded(
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverList.list(children: listPrefix ?? const []),
+        // Scrolls if there is not enough room, for example with large text.
+        SliverFillRemaining(
+          hasScrollBody: false,
           child: Padding(
             padding: const EdgeInsets.all(32.0),
             child: Align(
@@ -2010,16 +2131,26 @@ class PasswordEntryTile extends StatefulWidget {
     super.key,
     required this.vm,
     required this.isSelected,
-    required this.filterQuery,
+    required this.search,
     this.showGroup = true,
+    this.vaultColor,
+    this.semanticsActions,
     this.onTap,
     this.trailing,
   });
 
   final EntryViewModel vm;
   final bool isSelected;
-  final String? filterQuery;
+
+  /// What the row marks and explains, if it is a result.
+  final EntrySearch? search;
   final bool showGroup;
+
+  /// The color of its vault, where there are entries of several.
+  final Color? vaultColor;
+
+  /// What a screen reader offers for the row.
+  final Map<CustomSemanticsAction, VoidCallback>? semanticsActions;
   final VoidCallback? onTap;
 
   /// The buttons of the row, which can depend on whether the mouse is over it.
@@ -2035,9 +2166,6 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
   EntryViewModel get vm => widget.vm;
   bool get isSelected => widget.isSelected;
 
-  Widget _defaultIcon(Color? fgColor, ThemeData theme, double size) =>
-      EntryIcon.defaultIcon(vm, fgColor, theme, size);
-
   @override
   Widget build(BuildContext context) {
     final commonFields = Provider.of<CommonFields>(context);
@@ -2050,29 +2178,34 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
     final theme = Theme.of(context);
     final fgColor = isSelected ? theme.colorScheme.onPrimaryContainer : null;
     final secondaryColor = fgColor ?? theme.colorScheme.onSurfaceVariant;
-    final iconTheme = IconTheme.of(context);
-    final size = iconTheme.size! * 1.5;
     final loc = AppLocalizations.of(context);
-    _logger.info(
-      'devicePixelRatio: ${MediaQuery.of(context).devicePixelRatio}',
-    );
+    const shape = BorderRadius.all(Radius.circular(12));
 
-    final icon = EntryIcon(
-      vm: vm,
-      size: size,
-      fallback: (context) => _defaultIcon(fgColor, theme, size),
-    );
-
-    return InkWell(
+    final row = InkWell(
       onTap: widget.onTap,
       onHover: (hovered) => setState(() => _hovered = hovered),
+      borderRadius: shape,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16),
-            child: icon,
+          SizedBox(
+            width: 12,
+            child: widget.vaultColor == null
+                ? null
+                : Center(
+                    heightFactor: 1,
+                    child: Container(
+                      width: 4,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: widget.vaultColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
           ),
+          EntryAvatar(vm: vm, isSelected: isSelected),
+          const SizedBox(width: 14),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -2082,12 +2215,13 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                 children: <Widget>[
                   DefaultTextStyle(
                     style: theme.textTheme.titleMedium!.copyWith(
-                      fontWeight: FontWeight.normal,
+                      fontWeight: FontWeight.w600,
                       color: fgColor,
                     ),
                     child: Text.rich(
-                      _highlightFilterQuery(
-                            vm.label?.nullIfBlank(),
+                      _highlightMatches(
+                            // Only spaces are no title either.
+                            vm.section.isEmpty ? null : vm.label,
                             theme.colorScheme,
                           ) ??
                           TextSpan(text: loc.noTitle),
@@ -2101,7 +2235,7 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                       color: secondaryColor,
                     ),
                     child: Text.rich(
-                      _highlightFilterQuery(
+                      _highlightMatches(
                             displayUsername,
                             theme.colorScheme,
                           ) ??
@@ -2113,34 +2247,30 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                       ),
                     ),
                   ),
-                  ...?!widget.showGroup || vm.groupNames.length < 2
-                      ? null
-                      : [
-                          Row(
-                            children: [
-                              Icon(
-                                AppIcons.folder,
-                                size: 12,
-                                color: secondaryColor,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  vm.groupNames
-                                      .sublist(1)
-                                      .join(CharConstants.chevronRight),
-                                  overflow: TextOverflow.fade,
-                                  softWrap: false,
-                                  maxLines: 1,
-                                  style: theme.textTheme.bodySmall!.copyWith(
-                                    fontSize: 10,
-                                    color: secondaryColor,
-                                  ),
-                                ),
-                              ),
-                            ],
+                  if (_thirdLine(commonFields)
+                      case (
+                            final icon,
+                            final text,
+                          )?) ...[
+                    Row(
+                      children: [
+                        Icon(icon, size: 12, color: secondaryColor),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text.rich(
+                            text,
+                            overflow: TextOverflow.fade,
+                            softWrap: false,
+                            maxLines: 1,
+                            style: theme.textTheme.bodySmall!.copyWith(
+                              fontSize: 10,
+                              color: secondaryColor,
+                            ),
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -2149,41 +2279,99 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
         ],
       ),
     );
+    return Semantics(
+      container: true,
+      selected: isSelected,
+      customSemanticsActions: widget.semanticsActions,
+      child: Material(
+        color: isSelected
+            ? theme.colorScheme.primaryContainer
+            : Colors.transparent,
+        borderRadius: shape,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            // Fingers need more room than a mouse.
+            minHeight: SwipeToCopy.isUsual(context) ? 68 : 58,
+          ),
+          child: row,
+        ),
+      ),
+    );
   }
 
-  InlineSpan? _highlightFilterQuery(String? text, ColorScheme colors) {
+  /// Why this is a result, if that is not visible yet, or the group.
+  (IconData, InlineSpan)? _thirdLine(CommonFields commonFields) {
+    final loc = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final search = widget.search;
+    if (search?.reason(vm) case final key?) {
+      final value = vm.entry.getString(key);
+      return key == KdbxKeyCommon.URL && value is PlainValue
+          ? (
+              AppIcons.link,
+              _highlightMatches(
+                _matchingLine(
+                  search!,
+                  EntrySearch.withoutScheme(value.getText()!.trim()),
+                ),
+                colors,
+              )!,
+            )
+          : (
+              AppIcons.search,
+              TextSpan(
+                text: loc.searchFoundIn(
+                  commonFields[key]?.displayName ?? key.key,
+                ),
+              ),
+            );
+    }
+    return widget.showGroup && vm.groupNames.length > 1
+        ? (
+            AppIcons.folder,
+            _highlightMatches(
+              vm.groupNames.sublist(1).join(CharConstants.chevronRight),
+              colors,
+            )!,
+          )
+        : null;
+  }
+
+  /// An entry can have several websites, one per line.
+  static String _matchingLine(EntrySearch search, String text) =>
+      LineSplitter.split(text).firstWhere(
+        (line) => search.matchesIn(line).isNotEmpty,
+        orElse: () => text,
+      );
+
+  InlineSpan? _highlightMatches(String? text, ColorScheme colors) {
     if (text == null) {
       return null;
     }
-    final filterQuery = widget.filterQuery;
-    if (filterQuery == null || filterQuery.isEmpty) {
-      return TextSpan(text: text);
-    }
-    final lcText = text.toLowerCase();
-    final lcFilterTerms = filterQuery.toLowerCase().split(CharConstants.space);
-    final filterRegexp = RegExp(
-      lcFilterTerms.map((e) => RegExp.escape(e)).join('|'),
-    );
-    var previousMatchEnd = 0;
+    var end = 0;
     final spans = <TextSpan>[];
-    for (final match in filterRegexp.allMatches(lcText)) {
-      spans.add(TextSpan(text: text.substring(previousMatchEnd, match.start)));
-      spans.add(
-        TextSpan(
-          text: text.substring(match.start, match.end),
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: colors.onSearchMatch,
-            backgroundColor: colors.searchMatch,
+    for (final (from, to)
+        in widget.search?.matchesIn(text) ?? const <(int, int)>[]) {
+      spans
+        ..add(TextSpan(text: text.substring(end, from)))
+        ..add(
+          TextSpan(
+            text: text.substring(from, to),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: colors.onSearchMatch,
+              backgroundColor: colors.searchMatch,
+            ),
           ),
-        ),
-      );
-      previousMatchEnd = match.end;
+        );
+      end = to;
     }
-    if (previousMatchEnd < text.length) {
-      spans.add(TextSpan(text: text.substring(previousMatchEnd)));
-    }
-    return TextSpan(children: spans);
+    return TextSpan(
+      children: [
+        ...spans,
+        TextSpan(text: text.substring(end)),
+      ],
+    );
   }
 }
 
@@ -2193,10 +2381,14 @@ class EntryIcon extends StatelessWidget {
     required this.vm,
     required this.fallback,
     required this.size,
+    this.frame,
   });
 
   final EntryViewModel vm;
   final double size;
+
+  /// Puts something around the icon of the website.
+  final Widget Function(Widget image)? frame;
   final Widget Function(BuildContext context) fallback;
 
   static final newLineRegexp = RegExp(r'[\r\n]');
@@ -2231,6 +2423,9 @@ class EntryIcon extends StatelessWidget {
       imageUrl: authPassCloudBloc.imageBaseUrl
           .replace(queryParameters: <String, String>{nonNls('url'): url})
           .toString(),
+      imageBuilder: frame == null
+          ? null
+          : (context, image) => frame!(Image(image: image)),
       errorWidget: (context, _, dynamic _) {
         return fallback(context);
       },
