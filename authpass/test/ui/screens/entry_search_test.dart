@@ -189,6 +189,12 @@ void main() {
     ],
   ];
 
+  List<String?> titlesOf(WidgetTester tester) => [
+    for (final row in tester.widgetList<PasswordEntryTile>(
+      find.byType(PasswordEntryTile),
+    )) ...[row.vm.label],
+  ];
+
   testWidgets('a result says why it is one', (tester) async {
     await show(tester, await open(tester, fields));
     await search(tester, 'mail');
@@ -274,14 +280,16 @@ void main() {
     await search(tester, 'mail jane');
     expect(selected(), 'Mailbox');
 
+    // It counts even if the search opened the same one before.
     await tester.tap(
       find.byWidgetPredicate(
-        (row) => row is PasswordEntryTile && row.vm.label == 'Bank',
+        (row) => row is PasswordEntryTile && row.vm.label == 'Mailbox',
       ),
     );
     await tester.pumpAndSettle();
-    await search(tester, 'mail');
-    expect(selected(), 'Bank');
+    await search(tester, 'jane');
+    expect(titlesOf(tester).first, 'Bank');
+    expect(selected(), 'Mailbox');
   });
 
   testWidgets('nothing found says what was not searched', (tester) async {

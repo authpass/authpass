@@ -784,6 +784,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (entries.isEmpty) {
       return;
     }
+    _openedBySearch = null;
     final selectedRow = _selectedRow;
     final idx =
         selectedRow != null &&
@@ -1497,6 +1498,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                           selectedEntry: widget.selectedEntry,
                           onEntrySelected: (entry, type) {
                             _selectedRow = entryRow;
+                            _openedBySearch = null;
                             _selectEntry(entry, type);
                           },
                           canCopy: !picking,
