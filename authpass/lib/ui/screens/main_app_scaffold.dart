@@ -174,6 +174,9 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
                 key: _listKey,
                 onEntrySelected: (entry, type) {
                   if (type == EntrySelectionType.activeOpen) {
+                    // Otherwise the keyboard comes back with the list, and
+                    // covers the results.
+                    FocusManager.instance.primaryFocus?.unfocus();
                     Navigator.of(context).push(_openEntry.open(entry));
                   }
                 },

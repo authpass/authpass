@@ -213,10 +213,12 @@ void main() {
     expect(appData.dismissedBackupLocalFiles, [harness.source.uuid]);
   });
 
-  testWidgets('going to another place ends the search', (tester) async {
-    await show(tester);
+  testWidgets('going to another place at the side ends the search', (
+    tester,
+  ) async {
+    await show(tester, size: computer);
     await search(tester, 'bank');
-    await open(tester, 'Work');
+    await tap(tester, find.widgetWithText(PlaceTile, 'Work'));
     expect(titles(tester), ['Mail']);
     expect(find.text('bank'), findsNothing);
   });
