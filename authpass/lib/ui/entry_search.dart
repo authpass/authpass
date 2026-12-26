@@ -13,6 +13,7 @@ class EntrySearch {
   EntrySearch(this.query, {String? fields})
     : _terms = foldForSorting(query)
           .split(CharConstants.space)
+          .map(withoutScheme)
           .where((term) => term.isNotEmpty)
           .toList(growable: false),
       _all = fields == CharConstants.star,
@@ -29,6 +30,21 @@ class EntrySearch {
   final bool _all;
   final Set<KdbxKey>? _fields;
 
+  static final _scheme = RegExp(
+    '^https?://', // NON-NLS
+    caseSensitive: false,
+    multiLine: true,
+  );
+
+  /// The website [url] as the rows show it. There can be several, one per line.
+  static String withoutScheme(String url) =>
+      url.replaceAll(_scheme, CharConstants.empty);
+
+  static String _fold(KdbxKey key, StringValue? value) {
+    final text = foldForSorting(value?.getText() ?? CharConstants.empty);
+    return key == KdbxKeyCommon.URL ? withoutScheme(text) : text;
+  }
+
   /// Searched even if somebody hides them, because they tell entries apart.
   static final _main = {
     KdbxKeyCommon.TITLE,
@@ -36,16 +52,15 @@ class EntrySearch {
     KdbxKeyCommon.URL,
   };
 
-  /// What people know to be in [entry]. The rest is hidden, or only means
-  /// something to programs.
+  /// What people see in [entry]. The rest is hidden, or only means something
+  /// to programs.
   static Map<KdbxKey, String> usualFields(KdbxEntry entry) => {
     for (final MapEntry(:key, :value) in entry.stringEntries) ...{
-      if (_main.contains(key) ||
-          value is PlainValue &&
-              !KdbxPasskey.isField(key) &&
-              !KdbxTotp.fields.contains(key) &&
-              key != KdbxTotp.settings) ...{
-        key: foldForSorting(value?.getText() ?? CharConstants.empty),
+      if (value is PlainValue &&
+          !KdbxPasskey.isField(key) &&
+          !KdbxTotp.fields.contains(key) &&
+          key != KdbxTotp.settings) ...{
+        key: _fold(key, value),
       },
     },
   };
@@ -53,16 +68,18 @@ class EntrySearch {
   Iterable<MapEntry<KdbxKey, String>> _searched(EntryViewModel vm) {
     final fields = _fields;
     if (fields == null && !_all) {
-      return vm.usualFields.entries;
+      return vm.usualFields.entries.followedBy([
+        for (final key in _main) ...[
+          // Read each time, to not keep something hidden in memory.
+          if (vm.entry.getString(key) case final ProtectedValue value) ...[
+            MapEntry(key, _fold(key, value)),
+          ],
+        ],
+      ]);
     }
     return vm.entry.stringEntries
         .where((field) => fields == null || fields.contains(field.key))
-        .map(
-          (field) => MapEntry(
-            field.key,
-            foldForSorting(field.value?.getText() ?? CharConstants.empty),
-          ),
-        );
+        .map((field) => MapEntry(field.key, _fold(field.key, field.value)));
   }
 
   static const _groupRank = 4;
@@ -130,9 +147,12 @@ class EntrySearch {
         ],
       ];
       final isVisible =
-          keys.contains(KdbxKeyCommon.TITLE) ||
-          keys.contains(KdbxKeyCommon.USER_NAME) &&
-              vm.entry.getString(KdbxKeyCommon.USER_NAME) is PlainValue ||
+          keys.any(
+            (key) =>
+                (key == KdbxKeyCommon.TITLE ||
+                    key == KdbxKeyCommon.USER_NAME) &&
+                vm.entry.getString(key) is PlainValue,
+          ) ||
           _isInGroup(vm, term);
       if (!isVisible && keys.isNotEmpty) {
         return keys.contains(KdbxKeyCommon.URL)

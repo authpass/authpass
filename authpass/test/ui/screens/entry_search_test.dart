@@ -202,6 +202,88 @@ void main() {
     expect(texts(tester, 'Host'), contains('[Work]'));
   });
 
+  testWidgets('a website is found by what the row shows of it', (
+    tester,
+  ) async {
+    final harness = await open(tester, (root, work) {
+      add(root, 'One', {
+        KdbxKeyCommon.URL: 'https://a.example\nHTTP://b.test/x',
+      });
+      add(root, 'Two', {KdbxKeyCommon.URL: 'c.example'});
+    });
+    expect(found(harness, 'http'), isEmpty);
+    expect(found(harness, 'https://c.example'), ['Two']);
+    await show(tester, harness);
+    await search(tester, 'http://b.test');
+    expect(texts(tester, 'One'), contains('[b.test]/x'));
+  });
+
+  testWidgets('something hidden is never shown as the reason', (tester) async {
+    final harness = await open(tester, (root, work) {
+      add(root, 'One', {
+        KdbxKeyCommon.USER_NAME: ProtectedValue.fromString('jane-hidden'),
+        KdbxKeyCommon.URL: ProtectedValue.fromString(
+          'https://site-hidden.test',
+        ),
+      });
+      add(root, 'Two', {
+        KdbxKey('otp'): 'otpauth://totp/a?secret=JBSWY3DPEHPK3PXP',
+        KdbxKeyCommon.OTP: 'otpauth://totp/a?secret=JBSWY3DPEHPK3PXP',
+        KdbxKey('TOTP Seed'): 'JBSWY3DPEHPK3PXP',
+        KdbxKey('KPEX_PASSKEY_PRIVATE_KEY_PEM'): 'JBSWY3DPEHPK3PXP',
+      });
+    });
+    expect(found(harness, 'jbsw'), isEmpty);
+    expect(
+      all(harness).first.usualFields.keys,
+      isNot(contains(KdbxKeyCommon.USER_NAME)),
+    );
+    await show(tester, harness);
+    for (final (query, field) in [
+      ('jane', loc.fieldUserName),
+      ('site', loc.fieldWebsite),
+    ]) {
+      await search(tester, query);
+      final row = texts(tester, 'One');
+      expect(row, contains(loc.searchFoundIn(field)));
+      expect(row.join(), isNot(contains('hidden')));
+    }
+  });
+
+  testWidgets('the best result is open, unless somebody opened another', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      await open(tester, fields),
+      size: const Size(1300, 1000),
+    );
+    String? selected() => tester
+        .widgetList<PasswordEntryTile>(find.byType(PasswordEntryTile))
+        .where((row) => row.isSelected)
+        .single
+        .vm
+        .label;
+    // The first letter finds others than the whole word.
+    await search(tester, 'o');
+    expect(selected(), 'Öffi');
+    await search(tester, 'oo');
+    expect(selected(), 'Zoo mail');
+    await search(tester, 'mail');
+    expect(selected(), 'Mailbox');
+    await search(tester, 'mail jane');
+    expect(selected(), 'Mailbox');
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (row) => row is PasswordEntryTile && row.vm.label == 'Bank',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await search(tester, 'mail');
+    expect(selected(), 'Bank');
+  });
+
   testWidgets('nothing found says what was not searched', (tester) async {
     await show(tester, await open(tester, fields));
     await search(tester, 'mail-secret');

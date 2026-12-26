@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:authpass/autofill/android_autofill.dart';
@@ -518,11 +519,15 @@ class _PasswordListContentState extends State<PasswordListContent>
     _keepSearch = _isSearching;
     await showPlaces(context, readOnly: widget.isAutofillSelector);
     _keepSearch = false;
+    if (mounted && _isSearching) {
+      _updateFilterQuery(_filterQuery!);
+    }
   }
 
   void _searchEverywhere() {
     _keepSearch = true;
     widget.navigation!.go(const AllEntries());
+    _updateFilterQuery(_filterQuery!);
   }
 
   void _updateAllEntries() {
@@ -1025,6 +1030,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       });
       return;
     }
+    _openedBySearch = null;
     setState(() {
       _autofillMatchedByUrl = false;
       _filterTextEditingController.clear();
@@ -1094,6 +1100,10 @@ class _PasswordListContentState extends State<PasswordListContent>
     return _showFilteredEntries(newQuery, entries);
   }
 
+  /// What the search opened last, instead of the user. It makes way for a
+  /// better result.
+  KdbxEntry? _openedBySearch;
+
   int _showFilteredEntries(String query, List<EntryViewModel> entries) {
     setState(() {
       _filterQuery = query;
@@ -1101,13 +1111,13 @@ class _PasswordListContentState extends State<PasswordListContent>
       if (_filteredEntries!.isNotEmpty &&
           (widget.picker != null ||
               widget.selectedEntry == null ||
+              widget.selectedEntry == _openedBySearch ||
               !_filteredEntries!
                   .map((e) => e.entry)
                   .contains(widget.selectedEntry))) {
-        _selectEntry(
-          _filteredEntries!.first.entry,
-          EntrySelectionType.passiveHighlight,
-        );
+        final best = _filteredEntries!.first.entry;
+        _openedBySearch = best;
+        _selectEntry(best, EntrySelectionType.passiveHighlight);
         //                  // TODO this looks a bit like a workaround. But on MacOS we lose focus when
         //                  //      we show another password entry.
         //                  WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2236,7 +2246,7 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text.rich(
-                            _highlightMatches(text, theme.colorScheme)!,
+                            text,
                             overflow: TextOverflow.fade,
                             softWrap: false,
                             maxLines: 1,
@@ -2277,33 +2287,50 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
     );
   }
 
-  static final _scheme = RegExp('^https?://', caseSensitive: false);
-
   /// Why this is a result, if that is not visible yet, or the group.
-  (IconData, String)? _thirdLine(CommonFields commonFields) {
+  (IconData, InlineSpan)? _thirdLine(CommonFields commonFields) {
     final loc = AppLocalizations.of(context);
-    if (widget.search?.reason(vm) case final key?) {
+    final colors = Theme.of(context).colorScheme;
+    final search = widget.search;
+    if (search?.reason(vm) case final key?) {
       final value = vm.entry.getString(key);
       return key == KdbxKeyCommon.URL && value is PlainValue
           ? (
               AppIcons.link,
-              value.getText()!.trim().replaceFirst(
-                _scheme,
-                CharConstants.empty,
-              ),
+              _highlightMatches(
+                _matchingLine(
+                  search!,
+                  EntrySearch.withoutScheme(value.getText()!.trim()),
+                ),
+                colors,
+              )!,
             )
           : (
               AppIcons.search,
-              loc.searchFoundIn(commonFields[key]?.displayName ?? key.key),
+              TextSpan(
+                text: loc.searchFoundIn(
+                  commonFields[key]?.displayName ?? key.key,
+                ),
+              ),
             );
     }
     return widget.showGroup && vm.groupNames.length > 1
         ? (
             AppIcons.folder,
-            vm.groupNames.sublist(1).join(CharConstants.chevronRight),
+            _highlightMatches(
+              vm.groupNames.sublist(1).join(CharConstants.chevronRight),
+              colors,
+            )!,
           )
         : null;
   }
+
+  /// An entry can have several websites, one per line.
+  static String _matchingLine(EntrySearch search, String text) =>
+      LineSplitter.split(text).firstWhere(
+        (line) => search.matchesIn(line).isNotEmpty,
+        orElse: () => text,
+      );
 
   InlineSpan? _highlightMatches(String? text, ColorScheme colors) {
     if (text == null) {
