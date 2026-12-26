@@ -239,8 +239,7 @@ void main() {
       expect(find.text('nothing'), findsOneWidget);
       expect(handlesBack, isTrue);
 
-      tester.view.viewInsets = FakeViewPadding.zero;
-      await tester.pumpAndSettle();
+      // Even while the keyboard still slides away.
       await goBack(tester);
       expect(find.text('nothing'), findsNothing);
       expect(closed, 0);

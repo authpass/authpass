@@ -995,7 +995,7 @@ class _PasswordListContentState extends State<PasswordListContent>
   /// Android asks the search first, even while the keyboard is open, because
   /// the search started later.
   void _backFromSearch() {
-    if (View.of(context).viewInsets.bottom > 0) {
+    if (_filterFocusNode.hasFocus && View.of(context).viewInsets.bottom > 0) {
       _filterFocusNode.unfocus();
     } else {
       _endSearch();
