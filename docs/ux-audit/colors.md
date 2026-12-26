@@ -57,4 +57,4 @@ Used by the logo, and by the entry view if the key design is built. Top is the u
 - The app uses `material_ui` since [authpass/authpass#634](https://github.com/authpass/authpass/pull/634), so one theme can reach the app, the Chrome pages in `lib/browser/`, `flutter_speed_dial` and `badges`.
 - Packages that still use the old library get only the color scheme, text theme, visual density and platform, through `OldMaterialBridge`. Component themes do not reach them. The bridge depends on a deprecated class, so replace or update these packages when a redesign step touches their screens: `percent_indicator` (entry), `filesystem_picker` (setup), `flutter_colorpicker` (settings). `flutter_linkify` (cloud mail) belongs to no step yet.
 - High contrast mode is not defined yet.
-- The new app icon waits for a test of the logo. The roles above do not depend on it.
+- The app icon is the key on `#20245C`, with a simpler key at 32 px and below. The files are in [brand/](brand/README.md).
