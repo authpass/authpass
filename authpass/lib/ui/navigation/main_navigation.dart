@@ -42,6 +42,9 @@ class BottomNavigation extends StatelessWidget {
           case 2:
             navigation.showSection(AppSection.generator);
           case 3:
+            if (navigation.section == AppSection.settings) {
+              navigation.showSettingsPage(null);
+            }
             navigation.showSection(AppSection.settings);
         }
       },
