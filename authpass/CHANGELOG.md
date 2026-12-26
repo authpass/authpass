@@ -4,25 +4,16 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
-## Unreleased
+## 2.0.0
 
-* New navigation: entries, one-time codes, the password generator and the settings are always one tap away. Wide windows show vaults and groups beside the entries.
-* Groups show what is in them. The groups in a group come first, and a search in a group can go on in all entries.
-* The search is always visible. The new page Codes shows all one-time codes at once.
-* The settings also have the details of each vault, AuthPass Cloud and help.
-* An entry opens for reading. Username, password and one-time code are copied with one tap, and nothing changes by accident. Use the new Edit button, or Ctrl+E (⌘E on a Mac), to change it.
-* Copy the password and the one-time code directly from the list.
-* A clearer start: create a vault, or open an existing one from this device, a cloud or a web address. Your vaults show where they are in plain words. The exact path is in their details.
-* Creating a vault asks for the master password twice, says how strong it is, and then offers to unlock with fingerprint or face where the device can do that.
-* A wrong master password stays in the field, so you can correct it.
-* A new look, the same on every platform: new colors in light and dark, one font, and one set of icons. Passwords and codes use letters which can be told apart, like 0 and O.
-* What was called database or password file is now called vault.
-* [linux, macos, windows] Ctrl+N (⌘N on a Mac) adds an entry. If no entry is selected, the app shows the most useful shortcuts.
-* [linux, macos, windows] Ctrl+G (⌘G on a Mac) fills an empty password with a new one.
-* [linux, macos, windows] Ctrl+C (⌘C on a Mac) in an entry copies the selected text, if there is some, and otherwise the password.
-* One-time codes: say so when AuthPass does not support a token, for example a counter-based one, instead of showing wrong codes.
-* One-time codes: fix wrong codes for some tokens with SHA256 or SHA512, for example from KeeOTP.
-* [android] AutoFill: fix unreadable text in the menu when the phone is in dark mode. The search and the question before sharing a login are now dark too.
+* A new look, the same on every platform, in light and dark.
+* New navigation: entries, one-time codes, groups, generator and settings are always one tap away. The search is always visible.
+* Entries open for reading. One tap copies a username, password or code.
+* A clearer start for creating, opening and unlocking a vault.
+* Databases are now called vaults.
+* Fix wrong one-time codes for some tokens.
+* [android] Fix unreadable AutoFill menus in dark mode.
+* [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 
 ## 1.10.1
