@@ -210,6 +210,9 @@ class RecordingMirror extends Fake implements AutofillMirror {
   Future<void> markLocked() async {}
 
   @override
+  Future<bool> clear() async => true;
+
+  @override
   Future<AutofillManifest> readManifest() async =>
       AutofillManifest(entries: []);
 }
