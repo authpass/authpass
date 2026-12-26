@@ -1,7 +1,7 @@
 name: authpass
 description: Password Manager with support for kdbx 3.x and 4.x
 publish_to: none
-version: 1.10.1+170
+version: 2.0.0+171
 
 environment:
   # Keep the app's Dart language version. Flutter 3.50 supplies Dart 3.14
@@ -30,7 +30,8 @@ dependencies:
   # 2.9.0 converts all dates in an upgrade to KDBX 4, and reads such files
   # without compression.
   # 2.10.0 keeps the data added by KDBX 4.1 and the protection of empty fields.
-  kdbx: ^2.10.0
+  # 2.11.1 logs no names, and opens KDBX 3 files with attachments on the web.
+  kdbx: ^2.11.1
 #  argon2_ffi: ^1.0.0+2
   argon2_ffi:
     git:
@@ -43,7 +44,7 @@ dependencies:
 #      path: packages/simple_form_field_validator
 #      ref: 4158191244681ac259a7bb060ef0b8a98db502d2
   logging: ^1.2.0
-  logging_appenders: ^1.3.0-dev.2
+  logging_appenders: ^2.0.0
   openapi_base: ^2.0.0
   diac_client:
     path: ../deps/diac/diac_client
@@ -98,7 +99,6 @@ dependencies:
     path: ../deps/autofill_service
 
   flutter_colorpicker: ^1.1.0
-  flutter_speed_dial: ^8.0.0
   flutter_email_sender: ^11.2.0
   # 2.x returns a StoreListingOutcome rather than a bool, so a call site can
   # tell "no store on this platform" from "could not resolve the id" from "the
@@ -143,7 +143,6 @@ dependencies:
 
 
   # UI Utilities and Widgets
-  badges: ^4.0.1
   qr_flutter: ^4.0.0
   another_flushbar: ^2.2.4
   filesystem_picker: ^4.1.0
@@ -169,7 +168,7 @@ dependencies:
 
   # WebDAV
   http_auth: ^1.0.0
-  xml: ">=5.5.0 <7.0.0"
+  xml: ^7.0.0
 
   # google drive
   googleapis: ^19.0.0

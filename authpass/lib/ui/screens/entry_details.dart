@@ -8,6 +8,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
@@ -16,7 +17,6 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
-import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/barcodescan_screen.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
@@ -263,21 +263,28 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
       appBar: AppBar(
         actions: <Widget>[
           // After moving the entry, for example, or if saving did not work.
-          if (isDirty || entry.isDirty) ...[
+          // The star saves by itself.
+          if ((isDirty || entry.isDirty) && task == null) ...[
             IconButton(
               icon: const Icon(AppIcons.save),
               tooltip: loc.saveButtonLabel,
               onPressed: saveCallback,
             ),
           ],
+          if (_fields.isAttached && !entry.isInRecycleBin()) ...[
+            _favoriteButton(loc),
+          ],
           TextButton.icon(
             icon: const Icon(AppIcons.edit),
             label: Text(loc.editAction),
             onPressed: _startEditing,
           ),
-          AppBarMenu.createOverflowMenuButton(
-            context,
-            builder: (context) => [
+          PopupMenuButton<VoidCallback>(
+            key: const ValueKey('appBarOverflowMenu'),
+            icon: const Icon(AppIcons.more),
+            enabled: _fields.isAttached || env.isDebug,
+            onSelected: (action) => action(),
+            itemBuilder: (context) => [
               if (_fields.isAttached && entry.isInRecycleBin()) ...[
                 PopupMenuItem(
                   value: () async {
@@ -412,6 +419,31 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
         key: formKey,
         child: EntryView(vm: vm, onEdit: _startEditing),
       ),
+    );
+  }
+
+  Widget _favoriteButton(AppLocalizations loc) {
+    final entry = widget.entry;
+    final isFavorite = entry.isFavorite;
+    final colors = Theme.of(context).colorScheme;
+    final color = isFavorite ? colors.primary : colors.onSurfaceVariant;
+    final save = saveCallback;
+    return IconButton(
+      icon: Icon(AppIcons.favorite, fill: isFavorite ? 1 : 0),
+      color: color,
+      // It keeps its color while the vault is saved.
+      disabledColor: color,
+      tooltip: isFavorite ? loc.favoriteRemove : loc.favoriteAdd,
+      onPressed: save == null
+          ? null
+          : () {
+              final source = _kdbxBloc!.fileForKdbxFile(file).fileSource;
+              if (source.supportsWrite) {
+                entry.setFavorite(!isFavorite);
+              }
+              // Otherwise this only says that the vault can't be changed.
+              save();
+            },
     );
   }
 
@@ -560,21 +592,24 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
         }
         _releaseRefresh?.call();
         setState(() => _releaseRefresh = null);
-        try {
-          await kdbxBloc.saveFile(file);
-        } on StorageException catch (e, stackTrace) {
-          _logger.warning('Error while saving database.', e, stackTrace);
-          if (!mounted) {
+        var saveAgain = true;
+        while (saveAgain) {
+          saveAgain = false;
+          try {
+            await kdbxBloc.saveFile(file);
+          } on StorageException catch (e, stackTrace) {
+            _logger.warning('Error while saving database.', e, stackTrace);
+            if (!mounted) {
+              rethrow;
+            }
+            saveAgain = await DialogUtils.showSaveError(context, e);
+          } catch (e, stackTrace) {
+            _logger.severe('Error while saving database.', e, stackTrace);
+            if (mounted) {
+              await DialogUtils.showSaveError(context, e);
+            }
             rethrow;
           }
-          await DialogUtils.showSaveError(context, e);
-          return;
-        } catch (e, stackTrace) {
-          _logger.severe('Error while saving database.', e, stackTrace);
-          if (mounted) {
-            await DialogUtils.showSaveError(context, e);
-          }
-          rethrow;
         }
       } else {
         await DialogUtils.showSimpleAlertDialog(
@@ -761,8 +796,7 @@ class _EntryDetailsState extends State<EntryDetails> {
         )
         .map(
           (f) => Tuple3<GlobalKey<_EntryFieldState>, KdbxKey, CommonField?>(
-            oldKeys[f.key] ??
-                GlobalKey<_EntryFieldState>(debugLabel: f.key.toString()),
+            oldKeys[f.key] ?? GlobalKey<_EntryFieldState>(),
             f.key,
             f,
           ),
@@ -770,8 +804,7 @@ class _EntryDetailsState extends State<EntryDetails> {
         .followedBy(
           nonCommonKeys.map(
             (key) => Tuple3(
-              oldKeys[key] ??
-                  GlobalKey<_EntryFieldState>(debugLabel: key.toString()),
+              oldKeys[key] ?? GlobalKey<_EntryFieldState>(),
               key,
               null,
             ),

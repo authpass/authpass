@@ -130,8 +130,9 @@ void main() {
 }
 
 Future<void> _downloadFileAndOpen(FlutterDriver driver, String url) async {
-  await driver.tap(find.byValueKey('appBarOverflowMenu'));
+  await driver.tap(find.byValueKey('openVault'));
   final downloadButton = find.byValueKey('downloadFromUrl');
+  await driver.scrollIntoView(downloadButton);
   await driver.tap(downloadButton);
   await driver.waitUntilNoTransientCallbacks();
   await driver.enterText(url);

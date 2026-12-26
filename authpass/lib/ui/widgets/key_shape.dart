@@ -22,6 +22,11 @@ class KeyShape extends StatelessWidget {
   /// Without it, only the teeth of the key are left.
   final KeyBand? bottom;
 
+  /// The width of the key around [context].
+  static double widthOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_KeyStyle>()?.width ??
+      double.infinity;
+
   static const _teeth = Size(35, 36);
   static const _minWidth = 300.0;
   static const _maxTextScale = 1.5;
@@ -65,6 +70,7 @@ class KeyShape extends StatelessWidget {
       );
       return _KeyStyle(
         plain: plain,
+        width: constraints.maxWidth,
         child: plain
             ? ClipRRect(borderRadius: BorderRadius.circular(12), child: bands)
             : bands,
@@ -74,15 +80,21 @@ class KeyShape extends StatelessWidget {
 }
 
 class _KeyStyle extends InheritedWidget {
-  const _KeyStyle({required this.plain, required super.child});
+  const _KeyStyle({
+    required this.plain,
+    required this.width,
+    required super.child,
+  });
 
   final bool plain;
+  final double width;
 
   static bool isPlain(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_KeyStyle>()?.plain ?? true;
 
   @override
-  bool updateShouldNotify(_KeyStyle oldWidget) => plain != oldWidget.plain;
+  bool updateShouldNotify(_KeyStyle oldWidget) =>
+      plain != oldWidget.plain || width != oldWidget.width;
 }
 
 /// One band of a [KeyShape], which does something when it is tapped.

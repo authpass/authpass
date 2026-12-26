@@ -52,11 +52,9 @@ class CloudMailboxScreen extends StatelessWidget {
   }
 }
 
+/// The mail of AuthPass Cloud, as a section of the main screen.
 class CloudMailboxTabScreen extends StatefulWidget {
-  static MaterialPageRoute<void> route() => MaterialPageRoute<void>(
-    settings: const RouteSettings(name: '/cloud_mailbox_tab/'),
-    builder: (_) => CloudMailboxTabScreen(),
-  );
+  const CloudMailboxTabScreen({super.key});
 
   @override
   _CloudMailboxTabScreenState createState() => _CloudMailboxTabScreenState();
@@ -85,6 +83,34 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
 
   void _tabChanged() => setState(() {});
 
+  /// Afterwards there is no mail, and the main screen shows the entries.
+  Future<void> _signOut(AuthPassCloudBloc bloc) async {
+    final loc = AppLocalizations.of(context);
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.mailSignOutTitle,
+        content: loc.mailSignOutBody,
+        positiveButtonText: loc.mailSignOut,
+      ),
+    );
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await bloc.clearToken();
+    } catch (error, stackTrace) {
+      _logger.warning('Unable to sign out.', error, stackTrace);
+      if (mounted) {
+        await DialogUtils.showErrorDialog(
+          context,
+          loc.genericErrorDialogTitle,
+          loc.genericErrorDialogBody(error),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bloc = context.watch<AuthPassCloudBloc>();
@@ -94,18 +120,35 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
     return Scaffold(
       appBar: AppBar(
         title: Text(loc.mailScreenTitle),
+        actions: [
+          PopupMenuButton<VoidCallback>(
+            icon: const Icon(AppIcons.more),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: () => _signOut(bloc),
+                child: ListTile(
+                  leading: const Icon(AppIcons.signOut),
+                  title: Text(loc.mailSignOut),
+                ),
+              ),
+            ],
+            onSelected: (action) => action(),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: theme.colorScheme.onSurfaceVariant,
           tabs: [
-            Tab(
-              text: loc.mailTabBarTitleMailbox,
-              icon: const Icon(AppIcons.mailbox),
-            ),
-            Tab(
-              text: loc.mailTabBarTitleMail,
-              icon: const Icon(AppIcons.mailboxes),
-            ),
+            for (final title in [
+              loc.mailTabBarTitleMailbox,
+              loc.mailTabBarTitleMail,
+            ]) ...[
+              Tab(
+                text: title,
+                // Fits large text, too.
+                height: 28 + MediaQuery.textScalerOf(context).scale(20),
+              ),
+            ],
           ],
         ),
       ),
@@ -118,6 +161,8 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
       ),
       floatingActionButton: _tabController!.index == 0
           ? FloatingActionButton.extended(
+              // The list of entries below has a button with the default tag.
+              heroTag: null,
               onPressed: () async {
                 final result = await (SimplePromptDialog(
                   title: loc.mailboxNameInputDialogTitle,
@@ -305,6 +350,10 @@ class CloudMailList extends StatelessWidget {
 
   final AuthPassCloudBloc bloc;
 
+  /// Always the same function, because another one would load again.
+  static Future<EmailMessageList> _loadFirst(BuildContext context) =>
+      context.read<AuthPassCloudBloc>().loadMessageListMore()!;
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -318,8 +367,13 @@ class CloudMailList extends StatelessWidget {
         builder: (context, data) {
           if (data.messages.isEmpty) {
             if (data.hasMore) {
-              bloc.loadMessageListMore();
-              return const Center(child: CircularProgressIndicator());
+              // Offers to try again if it fails, for example while offline.
+              return RetryFutureBuilder<EmailMessageList>(
+                key: ObjectKey(data),
+                produceFuture: _loadFirst,
+                builder: (context, _) =>
+                    const Center(child: CircularProgressIndicator()),
+              );
             }
             return Center(
               child: Text(loc.mailListNoMail),
@@ -337,6 +391,8 @@ class CloudMailList extends StatelessWidget {
                 onTap: () async {
                   await Navigator.of(
                     context,
+                    // Stays open when the layout changes.
+                    rootNavigator: true,
                   ).push(EmailReadScreen.route(bloc, message));
                 },
               );

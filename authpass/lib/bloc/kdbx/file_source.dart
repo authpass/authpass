@@ -56,6 +56,21 @@ abstract class FileSource {
   /// Exact path to the file source.
   String get displayPath;
 
+  /// Where the file is, in words. People recognize it by this, while
+  /// [displayPath] is exact.
+  String location(AppLocalizations loc) =>
+      storageName(loc) ?? loc.vaultLocationOther;
+
+  /// [storage] with the [folder] in there, if there is one.
+  @protected
+  static String locationInFolder(
+    AppLocalizations loc,
+    String storage,
+    String? folder,
+  ) => folder == null || folder.isEmpty
+      ? storage
+      : loc.vaultLocationFolder(storage, folder);
+
   /// Where the file is stored, for example the name of a cloud storage.
   /// Returns null if this is not known.
   String? storageName(AppLocalizations loc) => null;
@@ -230,6 +245,10 @@ class FileSourceUrl extends FileSource {
 
   @override
   String storageName(AppLocalizations loc) => loc.databaseStorageUrl;
+
+  @override
+  String location(AppLocalizations loc) =>
+      url!.host.isEmpty ? storageName(loc) : loc.vaultLocationUrl(url!.host);
 
   @override
   String get displayNameFromPath => path.basenameWithoutExtension(url!.path);

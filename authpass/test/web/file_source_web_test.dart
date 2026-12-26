@@ -287,11 +287,18 @@ void main() {
     // First, because this makes the kdbx package work in a browser.
     final bloc = createBloc();
     final credentials = Credentials(ProtectedValue.fromString('synthetic'));
-    final vault = await KdbxFormat()
-        .create(credentials, 'Synthetic', header: KdbxHeader.createV3())
-        .save();
+    final created = KdbxFormat().create(
+      credentials,
+      'Synthetic',
+      header: KdbxHeader.createV3(),
+    );
+    // KDBX 3 compresses attachments on their own.
+    final entry = KdbxEntry.create(created, created.body.rootGroup)
+      ..setString(KdbxKeyCommon.TITLE, PlainValue('With attachment'));
+    created.body.rootGroup.addEntry(entry);
+    entry.createBinary(isProtected: false, name: 'note.txt', bytes: bytes);
     final source = await FileSourceWeb.fromPickedFile(
-      _picked(vault),
+      _picked(await created.save()),
       uuid: 'vault',
     );
 
@@ -309,11 +316,15 @@ void main() {
     final reopened = await createBloc()
         .openFile(recent.toFileSource(_CloudStorage()), credentials)
         .last;
+    final entries = {
+      for (final entry
+          in reopened.kdbxOpenedFile!.kdbxFile.body.rootGroup.getAllEntries())
+        entry.getString(KdbxKeyCommon.TITLE)?.getText(): entry,
+    };
+    expect(entries, contains('Added in the browser'));
     expect(
-      reopened.kdbxOpenedFile!.kdbxFile.body.rootGroup.getAllEntries().map(
-        (entry) => entry.getString(KdbxKeyCommon.TITLE)?.getText(),
-      ),
-      contains('Added in the browser'),
+      entries['With attachment']!.binaryEntries.single.value.value,
+      bytes,
     );
   });
 
@@ -399,7 +410,9 @@ void main() {
     });
   }
 
-  testWidgets('Open Local File leads to the unlock screen', (tester) async {
+  testWidgets('a file on this device leads to the unlock screen', (
+    tester,
+  ) async {
     final picker = FileSelectorPlatform.instance;
     FileSelectorPlatform.instance = _Picker(_picked(bytes));
     addTearDown(() => FileSelectorPlatform.instance = picker);
@@ -426,14 +439,14 @@ void main() {
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SelectFileWidget(skipQuickUnlock: true)),
+          home: SelectFileWidget(skipQuickUnlock: true),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text(loc.loadFromDropdownMenu));
+    await tester.tap(find.text(loc.setupOpen));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(loc.openLocalFile));
+    await tester.tap(find.text(loc.databaseStorageDevice));
     await tester.pumpAndSettle();
 
     // The browser reads the file outside of the fake clock.
@@ -448,7 +461,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(unlockScreen, findsOneWidget);
-    expect(find.text('my-vault.kdbx'), findsOneWidget);
+    expect(find.text('my-vault'), findsOneWidget);
+    expect(find.text(loc.databaseStorageDevice), findsOneWidget);
     expect(find.text(loc.fileSavedInBrowserOnly), findsOneWidget);
   });
 }

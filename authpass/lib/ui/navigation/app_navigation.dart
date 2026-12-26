@@ -1,0 +1,283 @@
+import 'package:authpass/bloc/kdbx/entry_favorite.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/extension_methods.dart';
+import 'package:flutter/foundation.dart';
+import 'package:kdbx/kdbx.dart';
+
+/// Somewhere in the open vaults, whose entries the list shows.
+@immutable
+sealed class Place {
+  const Place();
+
+  /// What the list shows here.
+  Iterable<KdbxEntry> entries(List<KdbxFile> files);
+
+  /// What a search here goes through.
+  Iterable<KdbxEntry> searched(List<KdbxFile> files) => entries(files);
+
+  /// Where a new entry goes. Null if somebody has to choose a vault first.
+  KdbxGroup? get target => null;
+
+  /// Whether this place still exists.
+  bool isIn(List<KdbxFile> files) => true;
+
+  String name(AppLocalizations loc, OpenedKdbxFiles files);
+
+  static Iterable<KdbxEntry> _notDeleted(KdbxFile file) {
+    final bin = file.recycleBin;
+    return file.body.rootGroup
+        .getAllGroups()
+        .where((group) => !isInRecycleBin(group, bin))
+        .expand((group) => group.entries);
+  }
+
+  static bool isInRecycleBin(KdbxGroup group, KdbxGroup? bin) {
+    if (bin == null) {
+      return false;
+    }
+    for (KdbxGroup? g = group; g != null; g = g.parent) {
+      if (g == bin) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+/// Everything in all open vaults which was not deleted.
+class AllEntries extends Place {
+  const AllEntries();
+
+  @override
+  Iterable<KdbxEntry> entries(List<KdbxFile> files) =>
+      files.expand(Place._notDeleted);
+
+  @override
+  String name(AppLocalizations loc, OpenedKdbxFiles files) => files.length == 1
+      ? files.values.single.fileSource.displayName
+      : loc.placeAllEntries;
+
+  @override
+  bool operator ==(Object other) => other is AllEntries;
+
+  @override
+  int get hashCode => (AllEntries).hashCode;
+}
+
+/// The entries with a star in all open vaults.
+class Favorites extends Place {
+  const Favorites();
+
+  @override
+  Iterable<KdbxEntry> entries(List<KdbxFile> files) =>
+      files.expand(Place._notDeleted).where((entry) => entry.isFavorite);
+
+  @override
+  String name(AppLocalizations loc, OpenedKdbxFiles files) =>
+      loc.placeFavorites;
+
+  @override
+  bool operator ==(Object other) => other is Favorites;
+
+  @override
+  int get hashCode => (Favorites).hashCode;
+}
+
+/// A group, or with its root group a whole vault.
+class GroupPlace extends Place {
+  const GroupPlace(this.group);
+
+  final KdbxGroup group;
+
+  bool get isVault => group.parent == null;
+
+  bool get isDeleted => Place.isInRecycleBin(group, group.file.recycleBin);
+
+  /// The groups which the list shows before the entries. A vault shows all
+  /// its entries instead.
+  List<KdbxGroup> get subgroups => isVault ? const [] : sortedGroups(group);
+
+  @override
+  Iterable<KdbxEntry> entries(List<KdbxFile> files) =>
+      isVault ? Place._notDeleted(group.file) : group.entries;
+
+  @override
+  Iterable<KdbxEntry> searched(List<KdbxFile> files) =>
+      isVault ? entries(files) : group.getAllEntries();
+
+  @override
+  KdbxGroup get target => isDeleted ? group.file.body.rootGroup : group;
+
+  @override
+  bool isIn(List<KdbxFile> files) =>
+      !group.isRemovedByMerge &&
+      files.contains(group.file) &&
+      // Something which was deleted permanently has no parent either.
+      (group.parent != null || group == group.file.body.rootGroup);
+
+  @override
+  String name(AppLocalizations loc, OpenedKdbxFiles files) => isVault
+      ? files.entries
+                .where((file) => file.value.kdbxFile == group.file)
+                .firstOrNull
+                ?.key
+                .displayName ??
+            loc.unnamedGroupPlaceholder
+      : groupName(loc, group);
+
+  @override
+  bool operator ==(Object other) => other is GroupPlace && other.group == group;
+
+  @override
+  int get hashCode => group.hashCode;
+}
+
+String groupName(AppLocalizations loc, KdbxGroup group) =>
+    group.name.get()?.nullIfBlank() ?? loc.unnamedGroupPlaceholder;
+
+/// The groups in [parent] by name, with the recycle bin at the end.
+List<KdbxGroup> sortedGroups(KdbxGroup parent) {
+  final bin = parent.file.recycleBin;
+  String key(KdbxGroup group) =>
+      group.name.get()?.toLowerCase() ?? CharConstants.empty;
+  return parent.groups.toList()..sort(
+    (a, b) => (a == bin) != (b == bin)
+        ? (a == bin ? 1 : -1)
+        : key(a).compareTo(key(b)),
+  );
+}
+
+/// How much of the main navigation is always visible.
+enum MainLayout {
+  /// Tabs at the bottom, and one thing at a time.
+  phone,
+
+  /// A bar at the side, and the entry beside the list.
+  rail,
+
+  /// Also all vaults and groups.
+  panel,
+}
+
+/// What fills the app beside or above the main navigation.
+enum AppSection {
+  entries,
+
+  /// Only for somebody who is signed in to AuthPass Cloud.
+  mail,
+  generator,
+  settings,
+}
+
+/// What the settings are divided into.
+enum SettingsPage { security, autofill, appearance, search, vaults, help }
+
+/// Where in the app somebody is. All layouts share it, so that turning the
+/// device or resizing the window changes nothing.
+class AppNavigation extends ChangeNotifier {
+  AppNavigation({this.hasUnsavedEdit});
+
+  /// The one of the main screen, if that is there. A route above it needs this
+  /// before it locks the vaults, for example the settings which the menu of a
+  /// Mac opens.
+  static AppNavigation? current;
+
+  /// Whether the open entry has changes which going away would lose.
+  final bool Function()? hasUnsavedEdit;
+
+  AppSection get section => _section;
+  AppSection _section = AppSection.entries;
+
+  Place get place => _place;
+  Place _place = const AllEntries();
+
+  /// The places which Back leads to, the next one last.
+  final List<Place> _history = [];
+
+  /// The open page of the settings, or null for their overview.
+  SettingsPage? get settingsPage => _settingsPage;
+  SettingsPage? _settingsPage;
+
+  void showSettingsPage(SettingsPage? page) {
+    if (_settingsPage != page) {
+      _settingsPage = page;
+      notifyListeners();
+    }
+  }
+
+  bool get canGoBack => _section != AppSection.entries || _history.isNotEmpty;
+
+  void showSection(AppSection section) {
+    if (_section != section) {
+      _section = section;
+      notifyListeners();
+    }
+  }
+
+  void go(Place place) {
+    if (place != _place) {
+      final visited = _history.indexOf(place);
+      if (place is AllEntries) {
+        _history.clear();
+      } else if (visited >= 0) {
+        _history.removeRange(visited, _history.length);
+      } else {
+        _history.add(_place);
+      }
+      _place = place;
+      if (place is GroupPlace) {
+        // Shows where this is.
+        for (var g = place.group.parent; g != null; g = g.parent) {
+          _expanded.add(g.uuid);
+        }
+      }
+    } else if (_section == AppSection.entries) {
+      return;
+    }
+    _section = AppSection.entries;
+    notifyListeners();
+  }
+
+  /// Leads to the entries, and from there to all of them.
+  void showEntries() {
+    if (_section != AppSection.entries) {
+      showSection(AppSection.entries);
+    } else {
+      go(const AllEntries());
+    }
+  }
+
+  final Set<KdbxUuid> _expanded = {};
+
+  /// Whether the tree shows the groups in [group].
+  bool isExpanded(KdbxGroup group) => _expanded.contains(group.uuid);
+
+  void toggleExpanded(KdbxGroup group) {
+    if (!_expanded.remove(group.uuid)) {
+      _expanded.add(group.uuid);
+    }
+    notifyListeners();
+  }
+
+  /// First from another section to the entries, then to the previous place.
+  void back() {
+    if (_section != AppSection.entries) {
+      _section = AppSection.entries;
+    } else if (_history.isNotEmpty) {
+      _place = _history.removeLast();
+    }
+    notifyListeners();
+  }
+
+  /// Leaves the places which went away with their vault, or which another
+  /// device deleted.
+  void leaveMissing(List<KdbxFile> files) {
+    _history.removeWhere((place) => !place.isIn(files));
+    if (!_place.isIn(files)) {
+      _place = _history.isEmpty ? const AllEntries() : _history.removeLast();
+      notifyListeners();
+    }
+  }
+}

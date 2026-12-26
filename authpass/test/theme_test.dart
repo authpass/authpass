@@ -79,9 +79,25 @@ void main() {
           'success': (colors.onSuccess, colors.success),
           'warning': (colors.warning, colors.warningContainer),
           'searchMatch': (colors.onSearchMatch, colors.searchMatch),
+          'text while locked': (colors.onSurface, colors.lockedSurface),
+          'an error while locked': (colors.error, colors.lockedSurface),
+          'a button while locked': (colors.primary, colors.lockedSurface),
+          'the setup page': (Colors.white, AuthPassTheme.brandColor),
         };
         for (final MapEntry(:key, value: (text, fill)) in pairs.entries) {
           expect(_contrast(text, fill), greaterThanOrEqualTo(4.5), reason: key);
+        }
+      });
+
+      test('the letter of every tile is readable', () {
+        final tiles = {
+          for (var i = 0; i < 100; i++) ...{colors.letterTile('entry $i')},
+        };
+        expect(tiles, hasLength(6));
+        for (final (background, letter) in tiles) {
+          expect(_contrast(letter, background), greaterThanOrEqualTo(4.5));
+          // While the entry is selected.
+          expect(_contrast(letter, colors.surface), greaterThanOrEqualTo(4.5));
         }
       });
 

@@ -4,18 +4,19 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
-## Unreleased
+## 2.0.0
 
-* An entry opens for reading. Username, password and one-time code are copied with one tap, and nothing changes by accident. Use the new Edit button, or Ctrl+E (⌘E on a Mac), to change it.
-* Copy the password and the one-time code directly from the list.
-* A new look, the same on every platform: new colors in light and dark, one font, and one set of icons. Passwords and codes use letters which can be told apart, like 0 and O.
-* What was called database or password file is now called vault.
-* [linux, macos, windows] Ctrl+N (⌘N on a Mac) adds an entry. If no entry is selected, the app shows the most useful shortcuts.
-* [linux, macos, windows] Ctrl+G (⌘G on a Mac) fills an empty password with a new one.
-* [linux, macos, windows] Ctrl+C (⌘C on a Mac) in an entry copies the selected text, if there is some, and otherwise the password.
-* One-time codes: say so when AuthPass does not support a token, for example a counter-based one, instead of showing wrong codes.
-* One-time codes: fix wrong codes for some tokens with SHA256 or SHA512, for example from KeeOTP.
-* [web] A vault saved in one browser tab no longer disappears from the recent files when another tab is open.
+* A new look and app icon, the same on every platform, in light and dark.
+* New navigation: entries, groups, generator and settings are one tap away. Search is always visible.
+* Entries open for reading. One tap copies a username, password or code.
+* [android, ios] Swipe an entry right to copy its password, left for the username.
+* Clearer screens to create, open and unlock a vault.
+* Databases are now called vaults.
+* Fix wrong one-time codes for some tokens.
+* [android] Fix unreadable AutoFill menus in dark mode.
+* [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
+* [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
+* [web] Keep vaults saved in one browser tab when another tab is open.
 
 ## 1.10.1
 

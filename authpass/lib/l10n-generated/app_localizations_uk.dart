@@ -585,22 +585,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get selectItem => 'Вибрати';
 
   @override
-  String get selectKeepassFile => 'AuthPass - виберіть KeePass файл';
-
-  @override
-  String get selectKeepassFileLabel => 'Оберіть файл KeePass (.kdbx).';
-
-  @override
   String get createNewFile => 'Створити новий файл';
 
   @override
-  String get openLocalFile => 'Відкрити\nлокальний файл';
-
-  @override
   String get openFile => 'Відкрити файл';
-
-  @override
-  String get loadFromDropdownMenu => 'Завантажити з …';
 
   @override
   String get quickUnlockingFiles => 'Швидке розблокування файлів …';
@@ -618,25 +606,11 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String loadFrom(String cloudStorageName) {
-    return 'Завантажити з $cloudStorageName';
-  }
-
-  @override
-  String get loadFromRemoteUrl => 'Відкрити kdbx з URL-адреси';
-
-  @override
   String get createNewKeepass =>
       'Вперше у KeePass?\nСтворити нову базу паролів';
 
   @override
-  String get labelLastOpenFiles => 'Останні відкриті файли:';
-
-  @override
   String get noFilesHaveBeenOpenYet => 'Не було відкрито жодного файлу.';
-
-  @override
-  String get preferenceSelectLanguage => 'Оберіть мову';
 
   @override
   String get preferenceLanguage => 'Мова';
@@ -646,6 +620,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get preferenceVisualDensity => 'Візуальна щільність';
+
+  @override
+  String get preferenceRowsCompact => 'Compact';
+
+  @override
+  String get preferenceRowsNormal => 'Normal';
+
+  @override
+  String get preferenceRowsSpacious => 'Spacious';
 
   @override
   String get preferenceTheme => 'Тема';
@@ -994,9 +977,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get preferenceAllowScreenshots => 'Дозволити знімки екрану';
 
   @override
-  String get preferenceEnableAutoFill => 'Увімкнути автозаповнення';
-
-  @override
   String get androidAutofillTitle => 'Use AuthPass for Android autofill';
 
   @override
@@ -1006,6 +986,9 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get androidAutofillOn =>
       'Android is using AuthPass. Tap a login field to get started.';
+
+  @override
+  String get androidAutofillUnsupported => 'AutoFill needs Android 8 or later.';
 
   @override
   String get androidAutofillUnknown =>
@@ -1056,11 +1039,39 @@ class AppLocalizationsUk extends AppLocalizations {
   String get enableAutofillSuggestionBannerButton => 'ВВІМКНУТИ!';
 
   @override
-  String get preferenceAutoFillDescription =>
-      'Підтримується лише на Android Oreo (8.0) або новіше.';
+  String get preferenceTitle => 'Налаштування';
 
   @override
-  String get preferenceTitle => 'Налаштування';
+  String get settingsSecurity => 'Security and privacy';
+
+  @override
+  String get settingsSecuritySummary => 'Locking, website icons and statistics';
+
+  @override
+  String get settingsAutofillSummary => 'Fill logins in apps and websites';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceSummary => 'Theme, text size and language';
+
+  @override
+  String get settingsSearch => 'Search';
+
+  @override
+  String get settingsSearchSummary => 'Where the search looks';
+
+  @override
+  String get settingsVaultsNoneOpen => 'No vault is open';
+
+  @override
+  String get settingsHelp => 'Help and about';
+
+  @override
+  String appVersion(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get preferenceEnableSystemWideShortcuts =>
@@ -1072,6 +1083,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get preferencesSearchFields => 'Налаштувати поля пошуку';
+
+  @override
+  String get preferencesSearchFieldsDefault =>
+      'Everything except passwords and other hidden fields';
 
   @override
   String get preferencesSearchFieldPromptTitle => 'Поля пошуку';
@@ -1233,9 +1248,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get searchButtonLabel => 'Пошук';
 
   @override
-  String get filterButtonLabel => 'Фільтрувати за групою';
-
-  @override
   String get clear => 'Очистити';
 
   @override
@@ -1363,13 +1375,19 @@ class AppLocalizationsUk extends AppLocalizations {
   String get noUsername => '(нема ім\'я користувача)';
 
   @override
-  String get filterCustomize => 'Налаштувати …';
+  String get entriesWithoutTitle => 'Without a title';
 
   @override
   String get swipeCopyPassword => 'Копіювати пароль';
 
   @override
   String get swipeCopyUsername => 'Копіювати ім\'я користувача';
+
+  @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
 
   @override
   String get copyUsernameNotExists => 'Цей запис не має ім\'я користувача.';
@@ -1427,12 +1445,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get filePickerSubtitle => 'Відкрити файл з пристрою.';
 
   @override
-  String get credentialsAppBarTitle => 'Облікові дані';
-
-  @override
-  String get credentialLabel => 'Введіть пароль для:';
-
-  @override
   String get masterPasswordInputLabel => 'Пароль';
 
   @override
@@ -1443,10 +1455,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get useKeyFile => 'Використати файл-ключ';
-
-  @override
-  String get saveMasterPasswordBiometric =>
-      'Зберегти пароль із біометричним сховищем ключів?';
 
   @override
   String get close => 'Закрити';
@@ -2025,6 +2033,13 @@ class AppLocalizationsUk extends AppLocalizations {
   String get closePasswordFiles => 'закрити файли паролів';
 
   @override
+  String get clearQuickUnlockConfirm =>
+      'All vaults close. After that, you need the master password to open them again.';
+
+  @override
+  String get clearQuickUnlockAction => 'Remove';
+
+  @override
   String get clearQuickUnlockSuccess =>
       'Збережені майстер-паролі з біометричного сховища вилучено.';
 
@@ -2046,17 +2061,6 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get enableAutofillDebug =>
-      'Автозаповнення: увімкнути налагодження (debug)';
-
-  @override
-  String get enableAutofillDebugSubtitle =>
-      'Показує інформаційні шари для кожного поля введення';
-
-  @override
-  String get createPasswordDatabase => 'Створити базу паролів';
-
-  @override
   String get nameNewPasswordDatabase => 'Назва нової бази паролів';
 
   @override
@@ -2075,9 +2079,6 @@ class AppLocalizationsUk extends AppLocalizations {
       'Будь ласка, введіть надійний пароль, що легко запам\'ятовується.';
 
   @override
-  String get createDatabaseAction => 'Створити базу даних';
-
-  @override
   String get databaseExistsError => 'Файл вже існує';
 
   @override
@@ -2094,11 +2095,6 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName) {
     return 'Буде робити http-запити зі значенням у полі $urlFieldName для завантаження іконок сайтів.';
-  }
-
-  @override
-  String passwordScore(Object score) {
-    return 'Міцність: $score з 4';
   }
 
   @override
@@ -2240,19 +2236,6 @@ class AppLocalizationsUk extends AppLocalizations {
       'Переживіть досвід першого запуску 😅️';
 
   @override
-  String get onboardingHeadline => 'Зробимо ваші паролі безпечними!';
-
-  @override
-  String get onboardingQuestion =>
-      'Чи користувалися ви раніше менеджером паролів?';
-
-  @override
-  String get onboardingYesOpenPasswords => 'Так, відкрити мої паролі';
-
-  @override
-  String get onboardingNoCreate => 'Я зовсім новачок! Нумо почнімо.';
-
-  @override
   String get backupButton => 'ЗБЕРЕГТИ В КЛАУД';
 
   @override
@@ -2268,15 +2251,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get saving => 'Збереження';
-
-  @override
-  String get increaseValue => 'Збільшити';
-
-  @override
-  String get decreaseValue => 'Зменшити';
-
-  @override
-  String get resetValue => 'Скинути';
 
   @override
   String cloudStorageAppBarTitle(Object cloudStorageName) {
@@ -2359,6 +2333,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String get mailScreenTitle => 'Електронна пошта AuthPass';
 
   @override
+  String get mailSignOut => 'Sign out';
+
+  @override
+  String get mailSignOutTitle => 'Sign out of AuthPass Cloud?';
+
+  @override
+  String get mailSignOutBody =>
+      'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
+
+  @override
   String get mailTabBarTitleMailbox => 'Поштова скринька';
 
   @override
@@ -2379,6 +2363,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String errorWhileSavingBody(Object errorMessage) {
     return 'Неможливо зберегти файл: $errorMessage';
   }
+
+  @override
+  String get saveSignInTitle => 'Sign in to save';
+
+  @override
+  String get saveSignInBody =>
+      'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.';
+
+  @override
+  String get saveSignInButton => 'Sign in';
 
   @override
   String errorWhileSavingUnreadable(String fileName, String saveAs) {
@@ -2545,27 +2539,8 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get passwordFilterHideDeleted => 'Приховати вилучені записи';
-
-  @override
-  String get passwordFilterOnlyDeleted => 'Вилучені Записи';
-
-  @override
-  String passwordFilterPrefixForOneGroup(Object groupName) {
-    return 'Група: $groupName';
-  }
-
-  @override
-  String passwordFilterPrefixForMultipleGroups(Object groupCount) {
-    return 'Власний фільтр ($groupCount груп(и))';
-  }
-
-  @override
   String get menuItemAuthPassCloudAuthenticate =>
       'Авторизуватись з AuthPass Cloud';
-
-  @override
-  String get menuItemAuthPassCloudMailboxes => 'Електронні скриньки AuthPass';
 
   @override
   String changesWithoutSaving(Object fileName) {
@@ -2626,7 +2601,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+      'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>
@@ -3032,4 +3007,295 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get duplicateEntriesRepairNotSavedMessage =>
       'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.';
+
+  @override
+  String get placeAllEntries => 'All entries';
+
+  @override
+  String get placeFavorites => 'Favorites';
+
+  @override
+  String get placeFavoritesEmpty =>
+      'Mark an entry with the star to find it here.';
+
+  @override
+  String get favoriteAdd => 'Add to favorites';
+
+  @override
+  String get favoriteRemove => 'Remove from favorites';
+
+  @override
+  String get navEntries => 'Entries';
+
+  @override
+  String get navMail => 'Mail';
+
+  @override
+  String get navGenerator => 'Generator';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get navNew => 'New';
+
+  @override
+  String get newEntryAction => 'New entry';
+
+  @override
+  String get newEntryWhere => 'Where should the new entry go?';
+
+  @override
+  String get placesShow => 'Show vaults and groups';
+
+  @override
+  String get placesVaults => 'Vaults';
+
+  @override
+  String placesVaultDetails(String vaultName) {
+    return 'Details of $vaultName';
+  }
+
+  @override
+  String placesShowSubgroups(String groupName) {
+    return 'Show groups in $groupName';
+  }
+
+  @override
+  String placesHideSubgroups(String groupName) {
+    return 'Hide groups in $groupName';
+  }
+
+  @override
+  String placeEntryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: 'One entry',
+      zero: 'No entries',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeGroupEmpty => 'This group has no entries.';
+
+  @override
+  String searchInPlace(String placeName) {
+    return 'Search in $placeName';
+  }
+
+  @override
+  String get searchEverywhere => 'Search all entries';
+
+  @override
+  String get searchNoResults => 'Nothing found.';
+
+  @override
+  String get searchNotHidden =>
+      'Passwords and other hidden fields are not searched.';
+
+  @override
+  String searchFoundIn(String fieldName) {
+    return 'Found in $fieldName';
+  }
+
+  @override
+  String get searchClear => 'End search';
+
+  @override
+  String get lockAction => 'Lock';
+
+  @override
+  String get generatorDefaultSaved => 'New passwords now start like this one.';
+
+  @override
+  String get placesNewGroup => 'New group';
+
+  @override
+  String get setupHeadline => 'Your passwords, in one file you own.';
+
+  @override
+  String get setupLead =>
+      'AuthPass keeps your logins in an encrypted vault. No account needed.';
+
+  @override
+  String get setupCreate => 'Create a vault';
+
+  @override
+  String get setupCreateHint =>
+      'You are new to password managers, or starting over.';
+
+  @override
+  String get setupOpen => 'Open an existing vault';
+
+  @override
+  String get setupOpenHint =>
+      'It is on this device or in the cloud. KeePass files (.kdbx) work too.';
+
+  @override
+  String get recentVaultsTitle => 'Your vaults';
+
+  @override
+  String recentVaultDetails(String name) {
+    return 'About $name';
+  }
+
+  @override
+  String get openVaultTitle => 'Where is your vault?';
+
+  @override
+  String get openVaultDeviceHint => 'Pick a .kdbx file';
+
+  @override
+  String get openVaultWebDav => 'WebDAV or Nextcloud';
+
+  @override
+  String get openVaultWebDavHint => 'Your own server';
+
+  @override
+  String get openVaultCloudHint => 'Hosted by the AuthPass project';
+
+  @override
+  String get openVaultUrlHint =>
+      'Opens a vault from a link. Changes cannot be saved there.';
+
+  @override
+  String vaultLocationFolder(String storage, String folder) {
+    return '$storage, $folder folder';
+  }
+
+  @override
+  String get vaultLocationDownloads => 'This device, Downloads folder';
+
+  @override
+  String get vaultLocationApp => 'This device, in AuthPass';
+
+  @override
+  String get vaultLocationFilesApp => 'In the Files app';
+
+  @override
+  String get vaultLocationBrowser => 'This browser';
+
+  @override
+  String get vaultLocationOther => 'From another app';
+
+  @override
+  String vaultLocationUrl(String host) {
+    return 'Web address, $host';
+  }
+
+  @override
+  String vaultOpenedToday(String location) {
+    return '$location, last opened today';
+  }
+
+  @override
+  String vaultOpenedYesterday(String location) {
+    return '$location, last opened yesterday';
+  }
+
+  @override
+  String vaultOpenedOn(String location, String date) {
+    return '$location, last opened $date';
+  }
+
+  @override
+  String get createVaultName => 'Name';
+
+  @override
+  String get createVaultRepeat => 'Repeat it';
+
+  @override
+  String get createVaultRepeatSemantics => 'Repeat the master password';
+
+  @override
+  String get createVaultMismatch => 'The two passwords are not the same.';
+
+  @override
+  String get createVaultWarning =>
+      'Nobody can reset this password, not even us. Write it down and keep it somewhere safe.';
+
+  @override
+  String get createVaultAction => 'Create vault';
+
+  @override
+  String get masterPasswordLabel => 'Master password';
+
+  @override
+  String get passwordStrengthHint => 'At least 12 characters';
+
+  @override
+  String get passwordStrengthWeak => 'Weak';
+
+  @override
+  String get passwordStrengthFair => 'Fair';
+
+  @override
+  String get passwordStrengthGood => 'Good';
+
+  @override
+  String get passwordStrengthStrong => 'Strong';
+
+  @override
+  String get weakPasswordTitle => 'Use a weak password?';
+
+  @override
+  String get weakPasswordBody =>
+      'Somebody who gets hold of your vault could guess it. Several random words are stronger, and easy to remember.';
+
+  @override
+  String get weakPasswordChange => 'Choose another';
+
+  @override
+  String get weakPasswordUse => 'Use it anyway';
+
+  @override
+  String get unlockVaultAction => 'Unlock';
+
+  @override
+  String get unlockWrongPassword =>
+      'That is not the right password. Nothing was cleared, check it and try again.';
+
+  @override
+  String get unlockWrongPasswordOrKeyFile =>
+      'The password or the key file is not right. Nothing was cleared, check both and try again.';
+
+  @override
+  String get unlockOtherVault => 'Choose another vault';
+
+  @override
+  String get keyFileLabel => 'Key file';
+
+  @override
+  String get keyFileNone => 'None, tap to add';
+
+  @override
+  String get keyFileRemove => 'Remove the key file';
+
+  @override
+  String get quickUnlockTitle => 'Type it less often';
+
+  @override
+  String get quickUnlockBiometric => 'Unlock with fingerprint or face';
+
+  @override
+  String get quickUnlockTouchId => 'Unlock with Touch ID';
+
+  @override
+  String get quickUnlockComputer => 'Unlock without the master password';
+
+  @override
+  String get quickUnlockHint => 'Your master password still works.';
+
+  @override
+  String get quickUnlockComputerHint =>
+      'This computer keeps it safe. Your master password still works.';
+
+  @override
+  String get quickUnlockNotNow => 'Not now';
+
+  @override
+  String get lockedTitle => 'AuthPass is locked';
 }
