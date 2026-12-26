@@ -11,10 +11,13 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:diac_client/diac_client.dart';
+import 'package:enough_mail/enough_mail.dart' show MimeMessage;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openapi_base/openapi_base.dart' show ApiUuid;
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -36,7 +39,8 @@ class _Analytics extends Fake implements Analytics {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-/// AuthPass Cloud is not available, or somebody without mail is signed in.
+/// AuthPass Cloud is not available, or somebody is signed in, who has no mail
+/// until [receive].
 class FakeMailCloud extends Fake
     with ChangeNotifier
     implements AuthPassCloudBloc {
@@ -70,27 +74,185 @@ class FakeMailCloud extends Fake
     const EmailMessageList(messages: [], hasMore: false, nextPageToken: null),
   );
 
+  /// The addresses which the server has.
+  final List<Mailbox> mailboxes = [];
+
+  /// The mail which the server has, the newest first.
+  final List<EmailMessage> mails = [];
+
+  /// What the mails contain, by their id.
+  final Map<ApiUuid, String> texts = {};
+
+  /// What the server was told to do.
+  final List<String> told = [];
+
+  late final _mailboxList = LazyBehaviorSubject(() async {
+    _checkOnline();
+    return MailboxList(mailboxes: mailboxes.toList());
+  });
+
   @override
-  final ReloadableValueStream<MailboxList> mailboxList = LazyBehaviorSubject(
-    () async => const MailboxList(mailboxes: []),
-  ).streamReloadable();
+  ReloadableValueStream<MailboxList> get mailboxList =>
+      _mailboxList.streamReloadable();
 
   bool offline = false;
   int loads = 0;
 
-  @override
-  Future<EmailMessageList> loadMessageListMore({bool reload = false}) async {
-    loads++;
+  void _checkOnline() {
     if (offline) {
       throw StateError('offline');
     }
-    const none = EmailMessageList(
-      messages: [],
+  }
+
+  Mailbox addMailbox(String label, {String entryUuid = '', bool off = false}) {
+    final mailbox = Mailbox(
+      id: ApiUuid.secure(),
+      address: 'x${mailboxes.length}@example.com',
+      label: label,
+      entryUuid: entryUuid,
+      createdAt: DateTime.utc(2026),
+      isDisabled: off,
+    );
+    mailboxes.add(mailbox);
+    return mailbox;
+  }
+
+  /// Something arrives at the server. The app doesn't know that yet.
+  EmailMessage receive(
+    Mailbox mailbox,
+    String subject, {
+    required DateTime at,
+    String text = 'Hello',
+    String from = 'someone@example.org',
+    String type = 'text/plain',
+    bool isRead = false,
+  }) {
+    final message = EmailMessage(
+      id: ApiUuid.secure(),
+      subject: subject,
+      sender: from,
+      mailboxEntryUuid: mailbox.id,
+      createdAt: at,
+      size: text.length,
+      isRead: isRead,
+    );
+    mails
+      ..add(message)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    texts[message.id] =
+        'From: $from\r\nSubject: $subject\r\n'
+        'Content-Type: $type; charset=utf-8\r\n\r\n$text';
+    return message;
+  }
+
+  void _replaceMail(EmailMessage message, {bool? isRead}) {
+    mails.removeWhere((other) => other.id == message.id);
+    if (isRead != null) {
+      mails
+        ..add(
+          EmailMessage(
+            id: message.id,
+            subject: message.subject,
+            sender: message.sender,
+            mailboxEntryUuid: message.mailboxEntryUuid,
+            createdAt: message.createdAt,
+            size: message.size,
+            isRead: isRead,
+          ),
+        )
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }
+    _show();
+  }
+
+  void _show() => messageList.add(
+    EmailMessageList(
+      messages: mails.toList(),
       hasMore: false,
       nextPageToken: null,
+    ),
+  );
+
+  @override
+  Future<EmailMessageList> refreshMessageList() => loadMessageListMore();
+
+  @override
+  Future<MimeMessage> loadMail(EmailMessage message) async {
+    _checkOnline();
+    return MimeMessage.parseFromText(texts[message.id]!);
+  }
+
+  @override
+  Future<void> markMail(EmailMessage message, {required bool isRead}) async {
+    _checkOnline();
+    told.add('${isRead ? 'read' : 'unread'} ${message.subject}');
+    _replaceMail(message, isRead: isRead);
+  }
+
+  @override
+  Future<void> forwardMail(EmailMessage message) async {
+    _checkOnline();
+    told.add('forward ${message.subject}');
+  }
+
+  @override
+  void hideMail(EmailMessage message) => _replaceMail(message);
+
+  @override
+  void restoreMail(EmailMessage message) =>
+      _replaceMail(message, isRead: message.isRead);
+
+  @override
+  Future<void> deleteMail(EmailMessage message) async {
+    if (offline) {
+      restoreMail(message);
+    }
+    _checkOnline();
+    told.add('delete ${message.subject}');
+  }
+
+  @override
+  Future<String?> createMailbox({
+    String label = '',
+    String entryUuid = '',
+  }) async {
+    _checkOnline();
+    final mailbox = addMailbox(label, entryUuid: entryUuid);
+    await _mailboxList.reload();
+    return mailbox.address;
+  }
+
+  @override
+  Future<void> updateMailbox(Mailbox mailbox, {bool? isDisabled}) async {
+    _checkOnline();
+    told.add('${isDisabled! ? 'off' : 'on'} ${mailbox.address}');
+    mailboxes[mailboxes.indexOf(mailbox)] = Mailbox(
+      id: mailbox.id,
+      address: mailbox.address,
+      label: mailbox.label,
+      entryUuid: mailbox.entryUuid,
+      createdAt: mailbox.createdAt,
+      isDisabled: isDisabled,
     );
-    messageList.add(none);
-    return none;
+    await _mailboxList.reload();
+  }
+
+  @override
+  Future<void> deleteMailbox(Mailbox mailbox) async {
+    _checkOnline();
+    told.add('delete ${mailbox.address}');
+    mailboxes.remove(mailbox);
+    mails.removeWhere((mail) => mail.mailboxEntryUuid == mailbox.id);
+    _show();
+    await _mailboxList.reload();
+  }
+
+  @override
+  Future<EmailMessageList> loadMessageListMore({bool reload = false}) async {
+    loads++;
+    _checkOnline();
+    _show();
+    return messageList.value;
   }
 
   @override

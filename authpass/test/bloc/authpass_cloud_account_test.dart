@@ -39,10 +39,12 @@ void main() {
   late List<http.Request> requests;
   late FutureOr<http.Response> Function() respond;
   late Map<String, FutureOr<http.Response>> responses;
+  http.Response Function(http.Request request)? server;
 
   setUp(() {
     requests = [];
     responses = {};
+    server = null;
     deleteFails = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
@@ -93,7 +95,8 @@ void main() {
         },
         () => MockClient((request) async {
           requests.add(request);
-          return responses[request.url.path] ?? respond();
+          return server?.call(request) ??
+              await (responses[request.url.path] ?? respond());
         }),
       );
 
@@ -199,24 +202,19 @@ void main() {
     const id = '00000000-0000-4000-8000-000000000001';
     final marked = Completer<http.Response>();
     responses = {
-      '/mailbox/message/$id': http.Response(
-        'Subject: Synthetic\r\n\r\nText',
-        200,
-        headers: {'content-type': 'text/plain'},
-      ),
       '/mailbox/message/$id/read': marked.future,
     };
     respond = mails;
     await withBloc((bloc) async {
-      final list = await bloc.loadMessageListMore()!;
-      await bloc.loadMail(list.messages.single);
+      final list = await bloc.loadMessageListMore();
+      final marking = bloc.markMail(list.messages.single, isRead: true);
       await pumpEventQueue();
       expect(requests.last.url.path, '/mailbox/message/$id/read');
 
       final sent = requests.length;
       await bloc.clearToken();
       marked.complete(http.Response('', 200));
-      await pumpEventQueue();
+      await marking;
       expect(requests, hasLength(sent));
     });
   });
@@ -226,7 +224,7 @@ void main() {
     final response = Completer<http.Response>();
     respond = () => response.future;
     await withBloc((bloc) async {
-      final loading = bloc.loadMessageListMore()!;
+      final loading = bloc.loadMessageListMore();
       await pumpEventQueue();
       expect(requests, hasLength(1));
 
@@ -234,6 +232,180 @@ void main() {
       response.complete(mails());
       expect((await loading).messages, isEmpty);
       expect(bloc.messageList.value.messages, isEmpty);
+    });
+  });
+
+  group('the list of mail', () {
+    String id(int number) =>
+        '00000000-0000-4000-8000-${'$number'.padLeft(12, '0')}';
+
+    /// What the server has, the newest first. A page has three of them.
+    late List<int> stored;
+    late Set<int> read;
+    late Set<String> broken;
+
+    http.Response serve(http.Request request) {
+      final path = request.url.path;
+      if (broken.contains('${request.method} $path')) {
+        return http.Response('', 500);
+      }
+      if (path == '/status') {
+        return ok({
+          'mail': {'messagesUnread': stored.length - read.length},
+        });
+      }
+      if (path == '/mailbox') {
+        return ok({'data': <Object>[]});
+      }
+      if (path == '/mailbox/list') {
+        final offset = int.parse(
+          request.url.queryParameters['page_token'] ?? '0',
+        );
+        final page = stored.skip(offset).take(3);
+        return ok({
+          'page': {
+            if (page.length == 3) ...{
+              'nextPageToken': '${offset + 3}',
+            },
+          },
+          'data': [
+            for (final number in page) ...[
+              {
+                'id': id(number),
+                'subject': '$number',
+                'sender': 'sender@example.com',
+                'mailboxEntryUuid': id(number.isEven ? 1000 : 1001),
+                'createdAt': DateTime.utc(2026, 1, number).toIso8601String(),
+                'size': 1,
+                'isRead': read.contains(number),
+              },
+            ],
+          ],
+        });
+      }
+      final number = int.parse(request.url.pathSegments[2].split('-').last);
+      switch (request.method) {
+        case 'DELETE':
+          stored.remove(number);
+        case 'PUT' when path.endsWith('/read'):
+          read.add(number);
+        case 'GET':
+          return http.Response(
+            'Subject: $number\r\n\r\nText',
+            200,
+            headers: {'content-type': 'text/plain'},
+          );
+      }
+      return http.Response('', 200);
+    }
+
+    setUp(() {
+      storedToken = token(confirmed: true);
+      stored = [for (var number = 8; number > 0; number--) number];
+      read = {};
+      broken = {};
+      server = serve;
+    });
+
+    List<int> shown(AuthPassCloudBloc bloc) => [
+      for (final message in bloc.messageList.value.messages) ...[
+        int.parse(message.subject),
+      ],
+    ];
+
+    test('keeps the older pages while it looks for new mail', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        await bloc.loadMessageListMore();
+        expect(shown(bloc), [8, 7, 6, 5, 4, 3]);
+
+        stored.insert(0, 9);
+        read.add(7);
+        await bloc.refreshMessageList();
+        expect(shown(bloc), [9, 8, 7, 6, 5, 4, 3]);
+        expect(bloc.messageList.value.messages[2].isRead, isTrue);
+
+        await bloc.loadMessageListMore();
+        expect(shown(bloc), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
+      });
+    });
+
+    test('starts again if there is a gap', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        stored = [12, 11, 10, 9, ...stored];
+        await bloc.refreshMessageList();
+        expect(shown(bloc), [12, 11, 10]);
+        await bloc.loadMessageListMore();
+        expect(shown(bloc), [12, 11, 10, 9, 8, 7]);
+      });
+    });
+
+    test('misses nothing after something was deleted', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        await bloc.deleteMail(bloc.messageList.value.messages[1]);
+        expect(shown(bloc), [8, 6]);
+        await bloc.refreshMessageList();
+        // The next page starts one earlier now.
+        await bloc.loadMessageListMore();
+        expect(shown(bloc), [8, 6, 5, 4, 3, 2]);
+      });
+    });
+
+    test('hides a mail until it is deleted', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        final message = bloc.messageList.value.messages[1];
+        bloc.hideMail(message);
+        expect(shown(bloc), [8, 6]);
+        await bloc.refreshMessageList();
+        expect(shown(bloc), isNot(contains(7)));
+        expect(stored, contains(7));
+
+        bloc.restoreMail(message);
+        expect(shown(bloc).take(3), [8, 7, 6]);
+
+        broken.add('DELETE /mailbox/message/${id(7)}');
+        await expectLater(bloc.deleteMail(message), throwsA(anything));
+        expect(shown(bloc).take(3), [8, 7, 6]);
+
+        broken.clear();
+        await bloc.deleteMail(message);
+        expect(shown(bloc), isNot(contains(7)));
+        expect(stored, isNot(contains(7)));
+      });
+    });
+
+    test('loads a text once, and does not mark it as read', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        final message = bloc.messageList.value.messages.first;
+        broken.add('GET /mailbox/message/${id(8)}');
+        await expectLater(bloc.loadMail(message), throwsA(anything));
+        broken.clear();
+        await bloc.loadMail(message);
+        final sent = requests.length;
+        final mail = await bloc.loadMail(message);
+        expect(mail.decodeTextPlainPart(), contains('Text'));
+        expect(requests, hasLength(sent));
+        expect(read, isEmpty);
+
+        await bloc.markMail(message, isRead: true);
+        expect(read, {8});
+        expect(bloc.messageList.value.messages.first.isRead, isTrue);
+        expect(bloc.cloudStatus.value?.messagesUnread, 7);
+      });
+    });
+
+    test('tells if the server refuses to forward', () async {
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        final message = bloc.messageList.value.messages.first;
+        await bloc.forwardMail(message);
+        broken.add('POST /mailbox/message/${id(8)}/forward');
+        await expectLater(bloc.forwardMail(message), throwsA(anything));
+      });
     });
   });
 

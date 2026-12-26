@@ -9,9 +9,9 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
-import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/mail/mail_screen.dart';
 import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -243,8 +243,9 @@ class _SectionShortcuts extends StatelessWidget {
 /// Shows the section of the app which was chosen. The [entries] stay as they
 /// are meanwhile, with their search and an unsaved edit.
 class _Sections extends StatefulWidget {
-  const _Sections({required this.entries});
+  const _Sections({required this.layout, required this.entries});
 
+  final MainLayout layout;
   final Widget entries;
 
   @override
@@ -262,13 +263,14 @@ class _SectionsState extends State<_Sections> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final navigation = context.watch<AppNavigation>();
-    final signedOut =
-        navigation.section == AppSection.mail && !hasMail(context);
-    final section = signedOut ? AppSection.entries : navigation.section;
+    final signedOut = !hasMail(context);
+    final section = signedOut && navigation.section == AppSection.mail
+        ? AppSection.entries
+        : navigation.section;
     if (signedOut) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && navigation.section == AppSection.mail) {
-          navigation.showSection(AppSection.entries);
+        if (mounted) {
+          navigation.forgetMail();
         }
       });
     }
@@ -303,7 +305,7 @@ class _SectionsState extends State<_Sections> {
           child: widget.entries,
         ),
         if (_section == AppSection.mail) ...[
-          const CloudMailboxTabScreen(),
+          MailScreen(layout: widget.layout),
         ],
         if (_section == AppSection.generator) ...[
           const PasswordGeneratorScreen(),
@@ -328,7 +330,10 @@ class _PhoneHome extends StatelessWidget {
     final navigation = context.watch<AppNavigation>();
     // The keyboard covers the bar, but the content must end above the keyboard.
     final showBar =
-        hasNavigation && MediaQuery.viewInsetsOf(context).bottom == 0;
+        hasNavigation &&
+        MediaQuery.viewInsetsOf(context).bottom == 0 &&
+        // An open mail covers everything, like an entry.
+        (navigation.section != AppSection.mail || navigation.openMail == null);
     return BackStep(
       enabled: navigation.canGoBack,
       onBack: navigation.back,
@@ -338,7 +343,7 @@ class _PhoneHome extends StatelessWidget {
             child: MediaQuery.removePadding(
               context: context,
               removeBottom: showBar,
-              child: _Sections(entries: list),
+              child: _Sections(layout: MainLayout.phone, entries: list),
             ),
           ),
           if (showBar) ...[
@@ -549,6 +554,7 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
                     widget.hasNavigation &&
                     Directionality.of(context) == TextDirection.rtl,
                 child: _Sections(
+                  layout: widget.layout,
                   entries: NestedPageTransitions(
                     sideBySide: true,
                     child: panes,
