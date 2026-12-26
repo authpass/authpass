@@ -613,9 +613,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get noFilesHaveBeenOpenYet => 'Файлы ещё не были открыты.';
 
   @override
-  String get preferenceSelectLanguage => 'Выберите язык';
-
-  @override
   String get preferenceLanguage => 'Язык';
 
   @override
@@ -623,6 +620,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get preferenceVisualDensity => 'Плотность';
+
+  @override
+  String get preferenceRowsCompact => 'Compact';
+
+  @override
+  String get preferenceRowsNormal => 'Normal';
+
+  @override
+  String get preferenceRowsSpacious => 'Spacious';
 
   @override
   String get preferenceTheme => 'Тема';
@@ -972,9 +978,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Разрешить делать скриншоты приложения';
 
   @override
-  String get preferenceEnableAutoFill => 'Включить автозаполнение';
-
-  @override
   String get androidAutofillTitle => 'Use AuthPass for Android autofill';
 
   @override
@@ -984,6 +987,9 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get androidAutofillOn =>
       'Android is using AuthPass. Tap a login field to get started.';
+
+  @override
+  String get androidAutofillUnsupported => 'AutoFill needs Android 8 or later.';
 
   @override
   String get androidAutofillUnknown =>
@@ -1034,11 +1040,39 @@ class AppLocalizationsRu extends AppLocalizations {
   String get enableAutofillSuggestionBannerButton => 'Включить!';
 
   @override
-  String get preferenceAutoFillDescription =>
-      'Поддерживается с Android Oreo (8.0) или более поздней версии.';
+  String get preferenceTitle => 'Настройки';
 
   @override
-  String get preferenceTitle => 'Настройки';
+  String get settingsSecurity => 'Security and privacy';
+
+  @override
+  String get settingsSecuritySummary => 'Locking, website icons and statistics';
+
+  @override
+  String get settingsAutofillSummary => 'Fill logins in apps and websites';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceSummary => 'Theme, text size and language';
+
+  @override
+  String get settingsSearch => 'Search';
+
+  @override
+  String get settingsSearchSummary => 'Where the search looks';
+
+  @override
+  String get settingsVaultsNoneOpen => 'No vault is open';
+
+  @override
+  String get settingsHelp => 'Help and about';
+
+  @override
+  String appVersion(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get preferenceEnableSystemWideShortcuts =>
@@ -1990,6 +2024,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get closePasswordFiles => 'закрыть базу';
 
   @override
+  String get clearQuickUnlockConfirm =>
+      'All vaults close. After that, you need the master password to open them again.';
+
+  @override
+  String get clearQuickUnlockAction => 'Remove';
+
+  @override
   String get clearQuickUnlockSuccess =>
       'Сохраненные мастер-пароли удалены из биометрического хранилища.';
 
@@ -2009,13 +2050,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String browserAutofillThirdPartyModeSubtitle(String browserName) {
     return '$browserName currently uses its own password manager. Tap to open its settings and select “Autofill using another service”, then restart $browserName.';
   }
-
-  @override
-  String get enableAutofillDebug => 'Автозаполнение: Включить отладку';
-
-  @override
-  String get enableAutofillDebugSubtitle =>
-      'Показывает информационные слои для каждого поля ввода';
 
   @override
   String get nameNewPasswordDatabase => 'Имя вашей новой базы данных';
@@ -2208,15 +2242,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get saving => 'Сохранение';
-
-  @override
-  String get increaseValue => 'Увеличить';
-
-  @override
-  String get decreaseValue => 'Уменьшить';
-
-  @override
-  String get resetValue => 'Сбросить';
 
   @override
   String cloudStorageAppBarTitle(Object cloudStorageName) {
@@ -2551,7 +2576,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+      'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>

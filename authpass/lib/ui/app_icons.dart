@@ -9,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 abstract final class AppIcons {
   static const IconData add = Symbols.add_rounded;
   static const IconData addField = Symbols.add_circle_rounded;
+  static const IconData appearance = Symbols.palette_rounded;
   static const IconData attachment = Symbols.attach_file_rounded;
   static const IconData autofill = Symbols.password_rounded;
   static const IconData autofillOff = Symbols.block_rounded;
@@ -75,14 +76,17 @@ abstract final class AppIcons {
   static const IconData refresh = Symbols.refresh_rounded;
   static const IconData remove = Symbols.remove_circle_rounded;
   static const IconData restore = Symbols.restore_from_trash_rounded;
+  static const IconData rowSize = Symbols.density_medium_rounded;
   static const IconData save = Symbols.save_rounded;
   static const IconData screenshots = Symbols.photo_camera_rounded;
   static const IconData search = Symbols.search_rounded;
+  static const IconData security = Symbols.shield_rounded;
   static const IconData selected = Symbols.radio_button_checked_rounded;
   static const IconData settings = Symbols.settings_rounded;
   static const IconData share = Symbols.share_rounded;
   static const IconData signIn = Symbols.login_rounded;
   static const IconData signOut = Symbols.logout_rounded;
+  static const IconData statistics = Symbols.bar_chart_rounded;
   static const IconData support = Symbols.support_rounded;
   static const IconData swap = Symbols.swap_vert_rounded;
   static const IconData swipeLeft = Symbols.arrow_left_alt_rounded;
@@ -103,7 +107,6 @@ abstract final class AppIcons {
   static const IconData visible = Symbols.visibility_rounded;
   static const IconData warning = Symbols.warning_rounded;
   static const IconData website = Symbols.language_rounded;
-  static const IconData width = Symbols.width_rounded;
 }
 
 /// Keeps about 19 MB out of every release.

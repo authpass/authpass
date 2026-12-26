@@ -1126,29 +1126,41 @@ abstract class AppLocalizations {
   /// **'No vaults have been opened yet.'**
   String get noFilesHaveBeenOpenYet;
 
-  /// No description provided for @preferenceSelectLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Select Language'**
-  String get preferenceSelectLanguage;
-
   /// No description provided for @preferenceLanguage.
   ///
   /// In en, this message translates to:
   /// **'Language'**
   String get preferenceLanguage;
 
-  /// No description provided for @preferenceTextScaleFactor.
+  /// Setting: how large all texts are, for example 125%
   ///
   /// In en, this message translates to:
-  /// **'Text Scale Factor'**
+  /// **'Text size'**
   String get preferenceTextScaleFactor;
 
-  /// No description provided for @preferenceVisualDensity.
+  /// Setting: how much room the rows of a list and the buttons take
   ///
   /// In en, this message translates to:
-  /// **'Visual Density'**
+  /// **'Row size'**
   String get preferenceVisualDensity;
+
+  /// Value of the setting “Row size”: little room between rows
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get preferenceRowsCompact;
+
+  /// Value of the setting “Row size”
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get preferenceRowsNormal;
+
+  /// Value of the setting “Row size”: a lot of room between rows
+  ///
+  /// In en, this message translates to:
+  /// **'Spacious'**
+  String get preferenceRowsSpacious;
 
   /// No description provided for @preferenceTheme.
   ///
@@ -1720,12 +1732,6 @@ abstract class AppLocalizations {
   /// **'Allow Screenshots of the App'**
   String get preferenceAllowScreenshots;
 
-  /// No description provided for @preferenceEnableAutoFill.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable autofill'**
-  String get preferenceEnableAutoFill;
-
   /// Android switch to choose AuthPass as the system autofill provider.
   ///
   /// In en, this message translates to:
@@ -1743,6 +1749,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Android is using AuthPass. Tap a login field to get started.'**
   String get androidAutofillOn;
+
+  /// On the AutoFill page of the settings on Android 7, instead of the switch for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill needs Android 8 or later.'**
+  String get androidAutofillUnsupported;
 
   /// Retry action after Android cannot report the selected provider.
   ///
@@ -1822,17 +1834,71 @@ abstract class AppLocalizations {
   /// **'Turn on'**
   String get enableAutofillSuggestionBannerButton;
 
-  /// No description provided for @preferenceAutoFillDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Only supported on Android Oreo (8.0) or later.'**
-  String get preferenceAutoFillDescription;
-
   /// No description provided for @preferenceTitle.
   ///
   /// In en, this message translates to:
   /// **'Settings'**
   String get preferenceTitle;
+
+  /// Page of the settings: when vaults lock, and what others can see
+  ///
+  /// In en, this message translates to:
+  /// **'Security and privacy'**
+  String get settingsSecurity;
+
+  /// In the settings below “Security and privacy”: what is on that page
+  ///
+  /// In en, this message translates to:
+  /// **'Locking, website icons and statistics'**
+  String get settingsSecuritySummary;
+
+  /// In the settings of the Android app below “AutoFill”: what that page is for
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in apps and websites'**
+  String get settingsAutofillSummary;
+
+  /// Page of the settings: how the app looks
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// In the settings below “Appearance”: what is on that page
+  ///
+  /// In en, this message translates to:
+  /// **'Theme, text size and language'**
+  String get settingsAppearanceSummary;
+
+  /// Page of the settings: how the search works
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get settingsSearch;
+
+  /// In the settings below “Search”: what is on that page
+  ///
+  /// In en, this message translates to:
+  /// **'Where the search looks'**
+  String get settingsSearchSummary;
+
+  /// In the settings below “Vaults”, instead of the names of the open vaults
+  ///
+  /// In en, this message translates to:
+  /// **'No vault is open'**
+  String get settingsVaultsNoneOpen;
+
+  /// Page of the settings: where to get help, and information about the app
+  ///
+  /// In en, this message translates to:
+  /// **'Help and about'**
+  String get settingsHelp;
+
+  /// Version of the app in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String appVersion(String version);
 
   ///
   ///
@@ -1849,7 +1915,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Customize Search fields'**
+  /// **'Fields to search'**
   String get preferencesSearchFields;
 
   ///
@@ -3323,6 +3389,18 @@ abstract class AppLocalizations {
   /// **'Close vaults'**
   String get closePasswordFiles;
 
+  /// Asks before the master passwords which were saved for fingerprint or face unlock are removed
+  ///
+  /// In en, this message translates to:
+  /// **'All vaults close. After that, you need the master password to open them again.'**
+  String get clearQuickUnlockConfirm;
+
+  /// Button which removes the saved master passwords
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get clearQuickUnlockAction;
+
   ///
   ///
   /// In en, this message translates to:
@@ -3352,18 +3430,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{browserName} currently uses its own password manager. Tap to open its settings and select “Autofill using another service”, then restart {browserName}.'**
   String browserAutofillThirdPartyModeSubtitle(String browserName);
-
-  /// only visible in debug build. Preference to enable Auto-Fill Debugging.
-  ///
-  /// In en, this message translates to:
-  /// **'AutoFill: Enable debug'**
-  String get enableAutofillDebug;
-
-  /// only visible in debug build. Preference to enable Auto-Fill Debugging.
-  ///
-  /// In en, this message translates to:
-  /// **'Shows information overlays for every input field'**
-  String get enableAutofillDebugSubtitle;
 
   /// creating new kdbx file, prompt
   ///
@@ -3416,13 +3482,13 @@ abstract class AppLocalizations {
   /// preferences: dynamically load website icons
   ///
   /// In en, this message translates to:
-  /// **'Dynamically load Icons'**
+  /// **'Load website icons'**
   String get preferenceDynamicLoadIcons;
 
   /// preferences: dynamically load website icons help text.
   ///
   /// In en, this message translates to:
-  /// **'Will make http requests with the value in {urlFieldName} field to load website icons.'**
+  /// **'Asks the address in the field {urlFieldName} for its icon. The website can see that request.'**
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName);
 
   /// Title of the form which changes an entry. Also the name of its shortcut.
@@ -3694,24 +3760,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving'**
   String get saving;
-
-  /// Preferences value modifier (Text Scale Factor/Visual Density)
-  ///
-  /// In en, this message translates to:
-  /// **'Increase'**
-  String get increaseValue;
-
-  /// Preferences value modifier (Text Scale Factor/Visual Density)
-  ///
-  /// In en, this message translates to:
-  /// **'Decrease'**
-  String get decreaseValue;
-
-  /// Preferences value modifier (Text Scale Factor/Visual Density)
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get resetValue;
 
   /// app bar title for opening/saving to cloud storage.
   ///
@@ -4265,7 +4313,7 @@ abstract class AppLocalizations {
   /// Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle
   ///
   /// In en, this message translates to:
-  /// **'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.'**
+  /// **'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.'**
   String get databaseAutofillChrome;
 
   /// Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle
