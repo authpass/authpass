@@ -3719,6 +3719,42 @@ abstract class AppLocalizations {
   /// **'Enter code'**
   String get cloudStorageLogInCode;
 
+  /// Shown on Windows and Linux while the login page of a cloud storage is open in the browser. 'This window' is the dialog in AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your browser. This window closes when you’re done.'**
+  String get cloudStorageBrowserLogInMessage;
+
+  /// Button which copies the address of the login page, for users who want to open it in another browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get cloudStorageBrowserLogInCopyLink;
+
+  /// Shown instead of cloudStorageBrowserLogInMessage if no browser could be started. The link is copied with the button cloudStorageBrowserLogInCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t open your browser. Copy the link and open it there. This window closes when you’re done.'**
+  String get cloudStorageBrowserLogInNoBrowser;
+
+  /// Shown when the user opens a recent vault from a cloud storage, but is not signed in there, or no longer. The button below it is cloudStorageLogInActionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To open this vault, sign in to {cloudStorageName}.'**
+  String cloudStorageLogInAgain(Object cloudStorageName);
+
+  /// Shown in the browser after the user signed in to a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Done. You can close this page and go back to AuthPass.'**
+  String get cloudStorageBrowserLogInDone;
+
+  /// Shown in the browser if the user refused access to the cloud storage, or if the login failed.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re not signed in. Go back to AuthPass to try again.'**
+  String get cloudStorageBrowserLogInFailed;
+
   ///
   ///
   /// In en, this message translates to:

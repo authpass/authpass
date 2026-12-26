@@ -53,12 +53,19 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
   @override
   void initState() {
     super.initState();
-    widget.provider.loadSavedAuth().then((val) => setState(() {}));
+    widget.provider.loadSavedAuth().then((_) => _signedOut());
     if (widget.browserConfig is CloudStorageBrowserConfig ||
         !(widget.provider.supportSearch)) {
       _isSearch = false;
     } else {
       _isSearch = true;
+    }
+  }
+
+  /// Shows the login button again.
+  void _signedOut() {
+    if (mounted) {
+      setState(() {});
     }
   }
 
@@ -148,21 +155,32 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
               child: !_isSearch
                   ? CloudStorageBrowser(
                       onFolderChanged: (folder) => _folder = folder,
+                      onSignedOut: _signedOut,
                       provider: widget.provider,
                       config: config is CloudStorageBrowserConfig
                           ? config
                           : CloudStorageBrowserConfig(isSave: false),
                     )
-                  : CloudStorageSearch(provider: widget.provider),
+                  : CloudStorageSearch(
+                      provider: widget.provider,
+                      onSignedOut: _signedOut,
+                    ),
             ),
     );
   }
 }
 
 class CloudStorageSearch extends StatefulWidget {
-  const CloudStorageSearch({super.key, required this.provider});
+  const CloudStorageSearch({
+    super.key,
+    required this.provider,
+    required this.onSignedOut,
+  });
 
   final CloudStorageProvider provider;
+
+  /// The storage no longer accepts the sign-in.
+  final VoidCallback onSignedOut;
 
   @override
   _CloudStorageSearchState createState() => _CloudStorageSearchState();
@@ -236,9 +254,13 @@ class _CloudStorageSearchState extends State<CloudStorageSearch>
 
   Future<void> _search() => asyncRunTask(
     () async {
-      final results = await widget.provider.search(
-        name: _searchController.text,
-      );
+      final SearchResponse results;
+      try {
+        results = await widget.provider.search(name: _searchController.text);
+      } on CloudSignInRequiredException {
+        widget.onSignedOut();
+        return;
+      }
       _logger.fine('Got results:');
       for (final result in results.results) {
         _logger.fine('${result!.name} (${result.id}');
@@ -349,10 +371,14 @@ class CloudStorageBrowser extends StatefulWidget {
     required this.provider,
     required this.config,
     required this.onFolderChanged,
+    required this.onSignedOut,
   });
   final CloudStorageProvider provider;
   final CloudStorageBrowserConfig config;
   final void Function(CloudStorageEntity? folder) onFolderChanged;
+
+  /// The storage no longer accepts the sign-in.
+  final VoidCallback onSignedOut;
 
   @override
   _CloudStorageBrowserState createState() => _CloudStorageBrowserState();
@@ -385,7 +411,13 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
     final loc = AppLocalizations.of(context);
     widget.onFolderChanged(_folder);
     await asyncRunTask((progress) async {
-      final response = await widget.provider.list(parent: _folder);
+      final SearchResponse response;
+      try {
+        response = await widget.provider.list(parent: _folder);
+      } on CloudSignInRequiredException {
+        widget.onSignedOut();
+        return;
+      }
       setState(() {
         _response = response.rebuild(
           (b) => b.results

@@ -3,11 +3,13 @@ import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dar
 import 'package:authpass/cloud_storage/cloud_storage_helper.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/dropbox/dropbox_provider.dart';
+import 'package:authpass/cloud_storage/google_drive/google_drive_browser_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_provider.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 
 /// manages available cloud storages.
@@ -18,13 +20,20 @@ class CloudStorageBloc {
       availableCloudStorage = {} {
     availableCloudStorage.add(AuthPassCloudProvider(helper: _helper));
     if (env.featureCloudStorageProprietary) {
-      availableCloudStorage.addAll(
-        {
-          DropboxProvider(env: env, helper: _helper),
+      final providers = <CloudStorageProvider>[
+        DropboxProvider(env: env, helper: _helper),
+        if (AuthPassPlatform.isWindows || AuthPassPlatform.isLinux) ...[
+          GoogleDriveBrowserProvider(env: env, helper: _helper),
+        ] else ...[
           GoogleDriveProvider(env: env, helper: _helper),
-          OneDriveProvider(env: env, helper: _helper),
-        }.where((element) => element.isSupported()),
-      );
+        ],
+        OneDriveProvider(env: env, helper: _helper),
+      ];
+      for (final provider in providers) {
+        (provider.isSupported() ? availableCloudStorage : _notOffered).add(
+          provider,
+        );
+      }
     }
     if (env.featureCloudStorageWebDav) {
       availableCloudStorage.add(WebDavProvider(helper: _helper));
@@ -35,6 +44,13 @@ class CloudStorageBloc {
   final CloudStorageHelper _helper;
   final Set<CloudStorageProvider> availableCloudStorage;
 
-  CloudStorageProvider? providerById(String? id) =>
-      availableCloudStorage.firstWhereOrNull((p) => p.id == id);
+  /// Can't be used on this platform. The list of recent vaults can still
+  /// contain some of their files, for example from an earlier version.
+  final Set<CloudStorageProvider> _notOffered = {};
+
+  CloudStorageProvider? providerById(String? id) => availableCloudStorage
+      .followedBy(_notOffered)
+      .firstWhereOrNull(
+        (p) => p.id == id,
+      );
 }

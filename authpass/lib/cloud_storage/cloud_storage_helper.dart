@@ -7,6 +7,7 @@ import 'package:authpass/utils/path_util.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:logging/logging.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+import 'package:synchronized/synchronized.dart';
 
 final _logger = Logger('authpass.cloud_storage_helper');
 
@@ -21,6 +22,9 @@ class CloudStorageHelper implements CloudStorageHelperBase {
   @override
   final Analytics analytics;
   BiometricStorageFile? _storageFile;
+
+  /// All providers share one record, so changes must not overlap.
+  final _lock = Lock();
 
   Future<BiometricStorageFile> _getStorageFile() async =>
       _storageFile ??= await BiometricStorage().getStorage(
@@ -57,7 +61,9 @@ class CloudStorageHelper implements CloudStorageHelperBase {
 
   @override
   Future<String?> loadCredentials(String cloudStorageId) async {
-    final Object? credentials = (await _readDataMap())[cloudStorageId];
+    final Object? credentials = (await _lock.synchronized(
+      _readDataMap,
+    ))[cloudStorageId];
     if (credentials is String?) {
       return credentials;
     }
@@ -69,9 +75,20 @@ class CloudStorageHelper implements CloudStorageHelperBase {
   }
 
   @override
-  Future<void> saveCredentials(String cloudStorageId, String data) async {
-    final dataMap = await _readDataMap();
-    dataMap[cloudStorageId] = data;
-    await _writeDataMap(dataMap);
-  }
+  Future<void> saveCredentials(String cloudStorageId, String data) =>
+      _lock.synchronized(() async {
+        final dataMap = await _readDataMap();
+        dataMap[cloudStorageId] = data;
+        await _writeDataMap(dataMap);
+      });
+
+  @override
+  Future<void> deleteCredentials(String cloudStorageId) =>
+      _lock.synchronized(() async {
+        final dataMap = await _readDataMap();
+        if (dataMap.containsKey(cloudStorageId)) {
+          dataMap.remove(cloudStorageId);
+          await _writeDataMap(dataMap);
+        }
+      });
 }

@@ -4,6 +4,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/cloud_storage/oauth_loopback.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:built_collection/built_collection.dart';
@@ -33,6 +34,11 @@ class ExceptionWithMessage implements Exception {
 
 class LoadFileException extends ExceptionWithMessage implements Exception {
   LoadFileException(super.message);
+}
+
+/// The user has to sign in to the cloud storage, for the first time or again.
+class CloudSignInRequiredException extends LoadFileException {
+  CloudSignInRequiredException(super.message);
 }
 
 class LoadFileNotFoundException extends LoadFileException {
@@ -97,6 +103,7 @@ abstract class SearchResponse
 
 enum PromptType {
   oauthTokenFlow,
+  oauthBrowser,
   urlUsernamePassword,
   authPassCloudAuth,
 }
@@ -127,6 +134,18 @@ class OAuthTokenFlowPromptData
   @override
   PromptType get type => PromptType.oauthTokenFlow;
   final String openUri;
+}
+
+/// The user signs in with the browser on this computer, which hands the code to
+/// [redirect].
+class OAuthBrowserPromptData
+    extends UserAuthenticationPromptData<OAuthTokenResult> {
+  OAuthBrowserPromptData(this.openUri, this.redirect);
+
+  @override
+  PromptType get type => PromptType.oauthBrowser;
+  final String openUri;
+  final OAuthLoopbackRedirect redirect;
 }
 
 /// Right now this is a pretty WebDAV specific prompt. But anyway.
@@ -277,6 +296,9 @@ abstract class CloudStorageProvider {
   Future<void> logout();
 
   bool isSupported() => true;
+
+  /// Whether the user can copy a code from the login page into AuthPass.
+  bool get supportsEnteringCode => true;
 }
 
 abstract class CloudStorageHelperBase {
@@ -285,6 +307,8 @@ abstract class CloudStorageHelperBase {
   Future<String?> loadCredentials(String cloudStorageId);
 
   Future<void> saveCredentials(String cloudStorageId, String data);
+
+  Future<void> deleteCredentials(String cloudStorageId);
 }
 
 abstract class CloudStorageProviderClientBase<CLIENT>
@@ -343,7 +367,9 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   Future<CLIENT> requireAuthenticatedClient() async {
     return (_client ??= await _loadStoredCredentials().then((client) async {
       if (client == null) {
-        throw LoadFileException('Unable to load cloud storage credentials.');
+        throw CloudSignInRequiredException(
+          'Unable to load cloud storage credentials.',
+        );
       }
       return client;
     }))!;
@@ -378,7 +404,8 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     RESULT extends UserAuthenticationPromptResult,
     DATA extends UserAuthenticationPromptData<RESULT>
   >(PromptUserForCode<RESULT, DATA> prompt) async {
-    _client = await clientFromAuthenticationFlow(prompt);
+    // Cancelling must not sign out somebody who was signed in.
+    _client = await clientFromAuthenticationFlow(prompt) ?? _client;
     return isAuthenticated;
   }
 

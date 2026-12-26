@@ -2228,6 +2228,30 @@ class AppLocalizationsUk extends AppLocalizations {
   String get cloudStorageLogInCode => 'Введіть код';
 
   @override
+  String get cloudStorageBrowserLogInMessage =>
+      'Sign in with your browser. This window closes when you’re done.';
+
+  @override
+  String get cloudStorageBrowserLogInCopyLink => 'Copy link';
+
+  @override
+  String get cloudStorageBrowserLogInNoBrowser =>
+      'AuthPass can’t open your browser. Copy the link and open it there. This window closes when you’re done.';
+
+  @override
+  String cloudStorageLogInAgain(Object cloudStorageName) {
+    return 'To open this vault, sign in to $cloudStorageName.';
+  }
+
+  @override
+  String get cloudStorageBrowserLogInDone =>
+      'Done. You can close this page and go back to AuthPass.';
+
+  @override
+  String get cloudStorageBrowserLogInFailed =>
+      'You’re not signed in. Go back to AuthPass to try again.';
+
+  @override
   String launchUrlError(Object url) {
     return 'Не вдалося відкрити URL-адресу. Будь ласка, перейдіть за посиланням $url';
   }
