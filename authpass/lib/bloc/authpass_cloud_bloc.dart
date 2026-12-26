@@ -7,7 +7,6 @@ import 'package:authpass/utils/platform.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:clock/clock.dart';
-import 'package:collection/collection.dart' show IterableExtension;
 import 'package:enough_mail/enough_mail.dart' as enough;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -120,6 +119,16 @@ class AuthPassCloudBloc with ChangeNotifier {
   ValueStream<EmailMessageList> get messageList => _messageList.stream;
   final _messageListFetch = JoinRun<EmailMessageList>();
 
+  /// What was deleted here, but may still be on the server.
+  final _hiddenMail = <ApiUuid>{};
+
+  /// Whether mail went away, so that the next page starts earlier than
+  /// [EmailMessageList.nextPageToken] says.
+  bool _pagesMoved = false;
+
+  /// The text of mail which was loaded last. It never changes.
+  final _loadedMail = <ApiUuid, Future<enough.MimeMessage>>{};
+
   Future<void> _init() async {
     if (!featureFlags.authpassCloud!) {
       return;
@@ -166,7 +175,8 @@ class AuthPassCloudBloc with ChangeNotifier {
       }
       notifyListeners();
       if (token.isConfirmed) {
-        unawaited(_dirtyAll());
+        _messageListReload();
+        unawaited(_reload(mailboxes: true, status: true));
       }
     });
   }
@@ -318,8 +328,7 @@ class AuthPassCloudBloc with ChangeNotifier {
           ),
         )
         .requireSuccess();
-    _logger.finer('Created mail box with ${ret.address}');
-    unawaited(_dirtyAll());
+    unawaited(_reload(mailboxes: true));
     return ret.address;
   }
 
@@ -331,7 +340,13 @@ class AuthPassCloudBloc with ChangeNotifier {
           mailboxAddress: mailbox.address,
         )
         .requireSuccess();
-    unawaited(_dirtyAll());
+    // The server deletes the mail to it, too.
+    _changeMessages(
+      (messages) => messages.where(
+        (message) => message.mailboxEntryUuid != mailbox.id,
+      ),
+    );
+    await _reload(mailboxes: true, status: true);
   }
 
   Future<void> updateMailbox(Mailbox mailbox, {bool? isDisabled}) async {
@@ -342,58 +357,111 @@ class AuthPassCloudBloc with ChangeNotifier {
           mailboxAddress: mailbox.address,
         )
         .requireSuccess();
-    unawaited(_dirtyAll());
+    await _reload(mailboxes: true);
   }
 
-  Future<EmailMessageList>? loadMessageListMore({bool reload = false}) async {
-    return _messageListFetch.joinRun(() async {
-      final client = await _getClient();
-      final authToken = _storedToken?.authToken;
-      final lastMessages = reload
-          ? const EmailMessageList.empty()
-          : _messageList.value;
-      if (!lastMessages.hasMore) {
-        return lastMessages;
-      }
-      final mailList = await client
-          .mailboxListGet(pageToken: lastMessages.nextPageToken)
-          .requireSuccess();
-      final list = EmailMessageList(
-        messages: [...lastMessages.messages, ...mailList.data],
-        hasMore: mailList.page.nextPageToken != null,
-        nextPageToken: mailList.page.nextPageToken,
-      );
-      if (authToken != _storedToken?.authToken) {
-        // Signed out meanwhile.
-        return const EmailMessageList.empty();
-      }
-      _messageList.add(list);
-      return list;
-    });
+  /// Loads the next page, or with [reload] only the first one.
+  Future<EmailMessageList> loadMessageListMore({bool reload = false}) =>
+      _messageListFetch.joinRun(() async {
+        final old = _messageList.value;
+        if (!reload && !old.hasMore) {
+          return old;
+        }
+        var list = reload || _pagesMoved ? const EmailMessageList.empty() : old;
+        final wanted = reload ? 0 : old.messages.length;
+        final authToken = (await _loadToken())?.authToken;
+        do {
+          final page = await _loadPage(list.nextPageToken);
+          list = list.followedBy(page);
+        } while (list.hasMore && list.messages.length <= wanted);
+        _pagesMoved = false;
+        return _loaded(list, authToken);
+      });
+
+  /// Looks for new mail, and keeps the pages which are loaded already.
+  Future<EmailMessageList> refreshMessageList() =>
+      _messageListFetch.joinRun(() async {
+        final authToken = (await _loadToken())?.authToken;
+        final newest = await _loadPage(null);
+        final old = _messageList.value;
+        final list = _loaded(old.refreshedWith(newest), authToken);
+        if (list.nextPageToken == newest.nextPageToken) {
+          _pagesMoved = false;
+        }
+        final known = {for (final message in old.messages) message.id};
+        if (list.messages.any((message) => !known.contains(message.id)) ||
+            list.unread != old.unread) {
+          // It can be for an address which was made on another device.
+          unawaited(
+            _reload(mailboxes: old.messages.isNotEmpty, status: true),
+          );
+        }
+        return list;
+      });
+
+  Future<EmailMessageList> _loadPage(String? pageToken) async {
+    final client = await _getClient();
+    final page = await client
+        .mailboxListGet(pageToken: pageToken)
+        .requireSuccess();
+    return EmailMessageList(
+      messages: page.data
+          .where((message) => !_hiddenMail.contains(message.id))
+          .toList(),
+      hasMore: page.page.nextPageToken != null,
+      nextPageToken: page.page.nextPageToken,
+    );
   }
 
-  Future<void> _dirtyAll({
-    bool mailboxList = true,
-    bool messageList = true,
-    bool status = true,
-  }) async {
+  EmailMessageList _loaded(EmailMessageList list, String? authToken) {
+    if (authToken != _storedToken?.authToken) {
+      // Signed out meanwhile.
+      return const EmailMessageList.empty();
+    }
+    // Something can have been deleted while this was loading.
+    final visible = list.withMessages(
+      list.messages.where((message) => !_hiddenMail.contains(message.id)),
+    );
+    _messageList.add(visible);
+    return visible;
+  }
+
+  void _changeMessages(
+    Iterable<EmailMessage> Function(List<EmailMessage> messages) change,
+  ) {
+    final old = _messageList.value;
+    final list = old.withMessages(change(old.messages));
+    if (list.messages.length < old.messages.length) {
+      _pagesMoved = true;
+    }
+    _messageList.add(list);
+  }
+
+  /// Loads again what a change on the server affects. That worked, even if this
+  /// doesn't.
+  Future<void> _reload({bool mailboxes = false, bool status = false}) async {
     if (tokenStatus != TokenStatus.confirmed) {
       // Signed out while a request was running.
       return;
     }
-    if (mailboxList) {
-      await _mailboxList.reload();
-    }
-    if (messageList) {
-      _messageListReload();
-    }
-    if (status) {
-      await _cloudStatus.reload();
+    try {
+      await Future.wait([
+        if (mailboxes) ...[
+          _mailboxList.reload(),
+        ],
+        if (status) ...[
+          _cloudStatus.reload(),
+        ],
+      ]);
+    } catch (error, stackTrace) {
+      _logger.warning('Unable to update the mail.', error, stackTrace);
     }
   }
 
   /// The next user must not see anything of the previous one.
   void _forgetMail() {
+    _hiddenMail.clear();
+    _loadedMail.clear();
     _messageListReload();
     _mailboxList.reset(const MailboxList(mailboxes: []));
     _cloudStatus.reset(null);
@@ -403,37 +471,103 @@ class AuthPassCloudBloc with ChangeNotifier {
     _messageList.add(const EmailMessageList.empty());
   }
 
-  Future<enough.MimeMessage> loadMail(EmailMessage message) async {
-    final client = await _getClient();
-    final body = await client
-        .mailboxMessageGet(messageId: message.id)
-        .requireSuccess();
-    if (!message.isRead) {
-      unawaited(
-        (() async {
-          await client
-              .mailboxMessageMarkRead(messageId: message.id)
-              .requireSuccess();
-          await _dirtyAll();
-          _logger.finer('Marked mail as read.');
-        })(),
-      );
+  /// Loads the text of [message]. That doesn't mark it as read, see
+  /// [markMail].
+  Future<enough.MimeMessage> loadMail(EmailMessage message) {
+    final loaded = _loadedMail.remove(message.id) ?? _loadMail(message);
+    // The one which was used last is at the end.
+    _loadedMail[message.id] = loaded;
+    if (_loadedMail.length > _maxLoadedMail) {
+      _loadedMail.remove(_loadedMail.keys.first);
     }
-    return enough.MimeMessage.parseFromText(body);
+    return loaded;
+  }
+
+  static const _maxLoadedMail = 20;
+
+  Future<enough.MimeMessage> _loadMail(EmailMessage message) async {
+    try {
+      final client = await _getClient();
+      final body = await client
+          .mailboxMessageGet(messageId: message.id)
+          .requireSuccess();
+      return enough.MimeMessage.parseFromText(body);
+    } catch (_) {
+      // The next one tries again.
+      _loadedMail.remove(message.id)?.ignore();
+      rethrow;
+    }
+  }
+
+  Future<void> markMail(EmailMessage message, {required bool isRead}) async {
+    final client = await _getClient();
+    if (isRead) {
+      await client
+          .mailboxMessageMarkRead(messageId: message.id)
+          .requireSuccess();
+    } else {
+      await client
+          .mailboxMessageMarkUnRead(messageId: message.id)
+          .requireSuccess();
+    }
+    _changeMessages(
+      (messages) => messages.map(
+        (other) => other.id == message.id ? other.marked(isRead) : other,
+      ),
+    );
+    await _reload(status: true);
   }
 
   Future<void> forwardMail(EmailMessage message) async {
     final client = await _getClient();
-    await client.mailboxMessageForward(
-      MailboxMessageForwardSchema(),
-      messageId: message.id,
+    await client
+        .mailboxMessageForward(
+          MailboxMessageForwardSchema(),
+          messageId: message.id,
+        )
+        .requireSuccess();
+  }
+
+  /// Takes [message] out of the list, until [deleteMail] or [restoreMail]. The
+  /// server can't bring back what it deleted.
+  void hideMail(EmailMessage message) {
+    _hiddenMail.add(message.id);
+    _changeMessages(
+      (messages) => messages.where((other) => other.id != message.id),
+    );
+  }
+
+  void restoreMail(EmailMessage message) {
+    if (!_hiddenMail.remove(message.id)) {
+      // Somebody signed out meanwhile.
+      return;
+    }
+    _changeMessages(
+      (messages) => [
+        ...messages.where(
+          (other) => other.createdAt.isAfter(message.createdAt),
+        ),
+        message,
+        ...messages.where(
+          (other) =>
+              !other.createdAt.isAfter(message.createdAt) &&
+              other.id != message.id,
+        ),
+      ],
     );
   }
 
   Future<void> deleteMail(EmailMessage message) async {
-    final client = await _getClient();
-    await client.mailboxMessageDelete(messageId: message.id);
-    await _dirtyAll();
+    hideMail(message);
+    try {
+      final client = await _getClient();
+      await client.mailboxMessageDelete(messageId: message.id).requireSuccess();
+      _pagesMoved = true;
+    } catch (_) {
+      restoreMail(message);
+      rethrow;
+    }
+    await _reload(status: true);
   }
 
   @override
@@ -445,11 +579,6 @@ class AuthPassCloudBloc with ChangeNotifier {
 
   Future<void> clearToken() async {
     await _saveToken(null);
-  }
-
-  Future<Mailbox?> findMailboxByUuid(ApiUuid uuid) async {
-    final list = await mailboxList.load();
-    return list.mailboxes!.firstWhereOrNull((element) => uuid == element.id);
   }
 }
 
@@ -464,6 +593,54 @@ class EmailMessageList {
   final List<EmailMessage> messages;
   final bool hasMore;
   final String? nextPageToken;
+
+  int get unread => messages.where((message) => !message.isRead).length;
+
+  EmailMessageList withMessages(Iterable<EmailMessage> messages) =>
+      EmailMessageList(
+        messages: messages.toList(),
+        hasMore: hasMore,
+        nextPageToken: nextPageToken,
+      );
+
+  EmailMessageList followedBy(EmailMessageList page) {
+    final ids = {for (final message in messages) message.id};
+    return page.withMessages([
+      ...messages,
+      ...page.messages.where((message) => !ids.contains(message.id)),
+    ]);
+  }
+
+  /// This list with the page of the [newest] mail instead of what was there.
+  EmailMessageList refreshedWith(EmailMessageList newest) {
+    if (!newest.hasMore || newest.messages.isEmpty) {
+      return newest;
+    }
+    final ids = {for (final message in newest.messages) message.id};
+    final end = messages.indexWhere(
+      (message) => message.id == newest.messages.last.id,
+    );
+    if (end < 0) {
+      // Something may be missing between them.
+      return newest;
+    }
+    return withMessages([
+      ...newest.messages,
+      ...messages.skip(end + 1).where((message) => !ids.contains(message.id)),
+    ]);
+  }
+}
+
+extension on EmailMessage {
+  EmailMessage marked(bool isRead) => EmailMessage(
+    id: id,
+    subject: subject,
+    sender: sender,
+    mailboxEntryUuid: mailboxEntryUuid,
+    createdAt: createdAt,
+    size: size,
+    isRead: isRead,
+  );
 }
 
 class MailboxList {
@@ -546,7 +723,8 @@ class LazyBehaviorSubject<T> {
 
   ReloadableValueStream<T> streamReloadable() {
     if (_dirty) {
-      load();
+      // The stream has the error, too.
+      load().ignore();
     }
     // TODO do we really need to return a new stream each time?
     return ReloadableValueStream(this);

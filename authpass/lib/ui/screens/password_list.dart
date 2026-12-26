@@ -499,6 +499,9 @@ class _PasswordListContentState extends State<PasswordListContent>
   void _navigated() {
     final navigation = widget.navigation!;
     cancelSearchFilterAction.updateEnabled();
+    if (navigation.takeEntryToOpen() case final entry?) {
+      _selectEntry(entry, EntrySelectionType.activeOpen);
+    }
     if (navigation.place == _place) {
       // Another section hides the list, or shows it again.
       setState(() {});
@@ -880,26 +883,10 @@ class _PasswordListContentState extends State<PasswordListContent>
                 ],
               ),
             )
-          : Tooltip(
-              message: loc.placesShow,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: _choosePlace,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(child: title),
-                      const SizedBox(width: 4),
-                      Icon(
-                        AppIcons.expandMore,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+          : PlaceTitle(
+              title: title,
+              tooltip: loc.placesShow,
+              onTap: _choosePlace,
             ),
       actions: [
         if (isDirty) ...[

@@ -5,9 +5,9 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
-import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/group_edit.dart';
+import 'package:authpass/ui/screens/mail/mail_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
@@ -611,18 +611,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(Badge, '3'), findsOneWidget);
       await tap(tester, mail);
-      expect(find.byType(CloudMailboxTabScreen), findsOneWidget);
-      expect(find.text(loc.mailListNoMail), findsOneWidget);
+      expect(find.byType(MailScreen), findsOneWidget);
+      expect(find.text(loc.mailEmptyTitle), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byType(CloudMailboxTabScreen), findsNothing);
+      expect(find.byType(MailScreen), findsNothing);
       expect(titles(tester), contains('Bank'));
 
       // Signing out hides the mail, wherever that happens.
       await tap(tester, mail);
       cloud.signedIn = false;
       await tester.pumpAndSettle();
-      expect(find.byType(CloudMailboxTabScreen), findsNothing);
+      expect(find.byType(MailScreen), findsNothing);
       expect(mail, findsNothing);
       expect(titles(tester), contains('Bank'));
     });
@@ -642,7 +642,7 @@ void main() {
 
     cloud.offline = false;
     await tap(tester, find.text(loc.retryDialogActionLabel));
-    expect(find.text(loc.mailListNoMail), findsOneWidget);
+    expect(find.text(loc.mailEmptyTitle), findsOneWidget);
   });
 
   testWidgets('signs out from the mail after asking', (tester) async {
@@ -650,7 +650,7 @@ void main() {
     await show(tester, cloud: cloud);
     await tap(tester, find.byIcon(AppIcons.email));
     final menu = find.descendant(
-      of: find.byType(CloudMailboxTabScreen),
+      of: find.byType(MailScreen),
       matching: find.byType(PopupMenuButton<VoidCallback>),
     );
 
@@ -660,14 +660,14 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text(loc.mailSignOut), findsNothing);
-    expect(find.byType(CloudMailboxTabScreen), findsOneWidget);
+    expect(find.byType(MailScreen), findsOneWidget);
 
     await tap(tester, menu);
     await tap(tester, find.text(loc.mailSignOut));
     expect(find.text(loc.mailSignOutBody), findsOneWidget);
     await tap(tester, find.text('Cancel'));
     expect(cloud.tokenStatus, TokenStatus.confirmed);
-    expect(find.byType(CloudMailboxTabScreen), findsOneWidget);
+    expect(find.byType(MailScreen), findsOneWidget);
 
     // Tells if it did not work.
     cloud.offline = true;
@@ -676,29 +676,15 @@ void main() {
     await tap(tester, find.text(loc.mailSignOut));
     expect(find.text(loc.genericErrorDialogTitle), findsOneWidget);
     await tap(tester, find.text('OK'));
-    expect(find.byType(CloudMailboxTabScreen), findsOneWidget);
+    expect(find.byType(MailScreen), findsOneWidget);
 
     cloud.offline = false;
     await tap(tester, menu);
     await tap(tester, find.text(loc.mailSignOut));
     await tap(tester, find.text(loc.mailSignOut));
     expect(cloud.tokenStatus, TokenStatus.none);
-    expect(find.byType(CloudMailboxTabScreen), findsNothing);
+    expect(find.byType(MailScreen), findsNothing);
     expect(titles(tester), contains('Bank'));
-  });
-
-  testWidgets('a page can open above the mailboxes', (tester) async {
-    await show(tester, cloud: FakeMailCloud(available: true, signedIn: true));
-    await tap(tester, find.byIcon(AppIcons.email));
-    await tap(tester, find.text(loc.mailTabBarTitleMailbox));
-    expect(find.byIcon(AppIcons.add), findsOneWidget);
-    // Fails if two buttons have the same hero tag.
-    tester
-        .state<NavigatorState>(find.byType(Navigator).first)
-        .push(PreferencesScreen.route())
-        .ignore();
-    await tester.pumpAndSettle();
-    expect(find.byType(PreferencesScreen), findsOneWidget);
   });
 
   testWidgets('the bar at the bottom ignores the status bar', (tester) async {
