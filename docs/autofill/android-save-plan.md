@@ -1,7 +1,8 @@
 # Android: saving logins, and asking less often
 
-Status: [decided](#decisions) on 2026-12-26, after two reviews. Part 1 is being
-built.
+Status: [decided](#decisions) on 2026-12-26, after two reviews. Part 1 is built
+and tested on the Galaxy A54. The [test app](#what-the-test-app-showed) answered
+the open questions there.
 It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
 writing from [passkeys.md](passkeys.md#android) and
 [autofill-and-save.md](../agent-access/autofill-and-save.md).
@@ -206,9 +207,11 @@ It goes with every answer: suggestions, "Unlock", and no match. Android decides
 whether to ask. It doesn't ask if the fields still have what AuthPass filled.
 
 - Required: the password. Optional: the username.
-- `FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE` only for apps, which can change the form
-  without closing the screen. It may also ask after a failed login, so test it.
-  Chrome and Firefox report a submitted form themselves.
+- `FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE` for apps, which can change the form without
+  closing the screen. Without it Android never asks in those. It didn't ask after
+  a failed login either way. Browsers report a submitted form themselves.
+- A website that loads a new page after a wrong password looks like a successful
+  login. Android asks then, too. The window can't know, so **Undo** has to be easy.
 - A locked vault gets the same `SaveInfo`, so nobody can tell from it whether a
   login exists. The user may be asked about a login that is already saved.
 - Username and password on separate screens come later, with `FLAG_DELAY_SAVE`.
@@ -233,6 +236,10 @@ The rule in `popupPlan` to never read what is in a field stays. Only
 travel in the client state. The request contains all changed fields of the form.
 Never pass it to Flutter.
 
+- In a browser, use only fields inside a web page. Firefox shows its own "Save
+  password?" with two login fields, and Android asked a second time for those.
+- Never save a password that is only bullets. That is all Edge hands over.
+
 ### Never lose a login silently
 
 After "Save", Android hands over and forgets. It gets no result and can't ask
@@ -240,7 +247,9 @@ again. The website may have accepted a password that is stored nowhere else.
 
 - `onSaveRequest` keeps the values in memory under a random token and answers
   right away with `SaveCallback.onSuccess(IntentSender)`, which opens the window
-  on top of the app. The intent has only the token.
+  on top of the app. The intent has only the token. It must not wait for Flutter
+  or a file: Android disconnects the service at once, and Samsung then freezes the
+  process. In the test, the window didn't open after a delay of one second.
 - The **application** owns the values and the write, not the window. If the app
   can write by itself, it saves even if the window never appears.
 - The values stay as long as the window is open or a save runs. That includes
@@ -346,9 +355,9 @@ closed vault was opened.
 
 - It is offered only for an entry with that exact website or app link and the same
   username, and always shows which entry it is.
-- There is no update in Edge and Samsung Internet for now. They run in the
-  compatibility mode, where the website is that of the address bar and not of the
-  form.
+- Edge and Samsung Internet can't save or update. Edge runs in the compatibility
+  mode, which hides the password. Samsung Internet doesn't ask AuthPass at all.
+  So there is no `SaveInfo` in the compatibility mode.
 - The old password goes to the entry's history. Save without merging, like
   `_addAutofillUrl` does for a link. On a conflict, load the vault and ask again.
   A failed update puts back the old password, time and history.
@@ -386,24 +395,37 @@ Saving and updating are built one after the other, but released together. Later:
 forms to change a password, username and password on separate screens, "Never for
 this app", and password rules.
 
-**Questions for step 1.** Ask them on the A54 and on emulators with Android 12,
-13 and 14, for Chrome, Firefox, Samsung Internet, Brave, Edge and two apps:
+### What the test app showed
 
-- When does Android ask to save? Does it ask on forms that aren't logins, or
-  after a failed login?
-- Does the save request contain the text? In the compatibility mode it may be
-  missing
-  ([docs](https://developer.android.com/identity/autofill/autofill-services#compatibility-mode)).
-- Does our window still open if the app has already closed its login screen?
-- Does Android ask to save after AuthPass itself filled the form, and after such a
-  login was corrected?
-- How long may `onSaveRequest` take?
-- Can AuthPass read the name and certificate of the app? Android shows an app to
-  us once it has opened our window
-  ([rules](https://developer.android.com/training/package-visibility/automatic)),
-  but the window is started through our own `PendingIntent`. If it can't, try a
-  `<queries>` entry for apps in the launcher. Don't ask for
-  `QUERY_ALL_PACKAGES`.
+A small autofill service, an app with several ways to end a login, an app with a
+web view and a local website, on 27 December 2026 on the Galaxy A54 with Android
+17. Android 12, 13 and 14 are still open, as no emulators are installed.
+
+| Where | Typed login | Text in the request |
+| --- | --- | --- |
+| App that opens a new screen, closes, or calls `commit()` | Asks | Complete |
+| App that hides or removes the fields | Asks only with `FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE` | Complete |
+| App that shows "wrong password" | Doesn't ask | |
+| Web view | Asks, also after a wrong password | Complete |
+| Chrome 159 and Brave 1.101, set to use another service | Asks, also after a wrong password and on a page that doesn't reload | Complete |
+| Firefox 162 | The same, together with Firefox's own question | Complete |
+| Edge 159 | The same | Username only. The password is bullets |
+| Samsung Internet 31 | No request at all | |
+
+- **After a fill.** Android doesn't ask if the text is unchanged. It asks after a
+  correction, with the new text. Tested with a plain row, not yet with one that
+  AuthPass confirms first.
+- **Other forms.** Without a password field there is no `SaveInfo`, and Android
+  doesn't ask.
+- **Our window** opened within 0.1 seconds, also when the app had closed its login
+  screen or itself.
+- **Time.** An immediate answer opened the window. With a delay of 1, 2.5, 3.5, 4
+  or 6.5 seconds it never opened. Samsung had frozen the process, and Android gives
+  up after five seconds.
+- **Who is asking.** AuthPass can't read the name or certificate of an ordinary
+  app, not even with its window open. With a `<queries>` entry for apps in the
+  launcher it can, already when it fills. Browsers were visible before. So
+  [Always allow](#2-always-allow) and saving in apps need this entry.
 
 Later steps are tested with synthetic logins, with the dropdown and with the
 keyboard, and once with a release build.
