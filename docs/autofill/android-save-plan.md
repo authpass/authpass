@@ -12,7 +12,7 @@ that somebody typed into an app or website, or make one while signing up.
 
 | Part | What the user gets | Android |
 | --- | --- | --- |
-| 1. Old suggestions | A tap always does something | 12+ |
+| 1. Old suggestions | A tap continues with that login, instead of doing nothing | 12+ |
 | 2. Always allow | No question for an app or website that was confirmed once | 12+ |
 | 3. Save after signing in | "Save to AuthPass?" after typing a login | 12+ |
 | 4. Create login | A strong password while signing up | 12+ |
@@ -48,6 +48,9 @@ dialog for autofill on a screen that uses Credential Manager
 
    Store the choice as unset, on or off, so that the default can change without
    overriding anyone. A card in the app mentions the switch once.
+4. **An old suggestion continues with the login that was tapped, and always asks
+   first.** Opening the search instead would make people look for a login they had
+   already chosen.
 
 ## 1. Old suggestions
 
@@ -58,19 +61,44 @@ remove them. `PopupSelectionActivity` doesn't know the token any more and
 closes. This also happens with an open vault, and the code does the same for
 "Unlock AuthPass" and for the dropdown.
 
-**Solution.** Keep the tokens and the field plan of the last request after it
-expired. Keep no titles, usernames or entries. On a tap:
+**Solution.** Continue with the login that was tapped, but always ask before
+filling it. After the request expired, keep its tokens, its field plan and, for
+each row with an account, a hash of the vault and the entry. Keep no titles,
+usernames or passwords. The hash has to be kept in Kotlin, because the Flutter
+engine with the entries may be gone. On a tap:
 
 1. Read the form again from the structure Android passes along. It must have
    the same app, website and fields as before. Otherwise close, as today.
-2. If the vault is still available, start a new request and open the private
-   search. If it isn't, continue with "Unlock AuthPass".
-3. Never fill directly from an old row. The entry may have changed since.
+2. Start a new request, which is valid for 60 seconds again. It doesn't extend
+   the time the vault stays available.
+3. If the vault isn't available any more, unlock first.
+4. Look for the entry in its current version. It must still match the app or
+   website, have the needed fields, and belong to a vault that AutoFill may use.
+5. Show "Share this login?" with this login, and fill it after the confirmation.
+   If it wasn't found, open the private search, or the list after an unlock.
 
-The app with the form holds these rows and could open them by itself. So keep
-only the last request, only in memory, for ten minutes at most. Drop it when the
-screen turns off, and accept each token once. An unknown token still does
-nothing.
+An old "Search" opens the search, and an old "Unlock AuthPass" the unlock.
+
+The app with the form holds these rows and could open them by itself. So an old
+row never fills without the confirmation, not even with an exact website match or
+[Always allow](#2-always-allow). Keep only the last request, only in memory, for
+ten minutes at most. Drop it when the screen turns off, and accept each token
+once. An unknown token still does nothing. That includes all rows from before
+Android ended the AuthPass process.
+
+**How others do it.** Read in their code on 2026-12-26, not tested. For 1Password
+only its documentation is public.
+
+| | Vault open | Locked since |
+| --- | --- | --- |
+| [Dashlane](https://github.com/Dashlane/android-apps/blob/HEAD/dashlane-project/modules/features/inappautofill/src/main/java/com/dashlane/autofill/unlockfill/AutofillAuthActivity.kt) | Loads the login and fills | Unlock, then the tapped login |
+| [1Password](https://support.1password.com/android-autofill-security/) | Fills | Unlock first |
+| [Bitwarden](https://github.com/bitwarden/android/blob/5065b15ffa/app/src/main/kotlin/com/x8bit/bitwarden/AutofillCallbackViewModel.kt) | Loads the login and fills | Closes, as we do today |
+| [Proton Pass](https://github.com/protonpass/android-pass/blob/3d036c26f0/pass/autofill/impl/src/main/kotlin/proton/android/pass/autofill/PendingIntentUtils.kt) | Fills | Seems to fill, as the lock is checked only when the row is made |
+| [KeePassDX](https://github.com/Kunzisoft/KeePassDX/blob/e0500775e1/app/src/main/java/com/kunzisoft/keepass/credentialprovider/autofill/AutofillHelper.kt), [Keepass2Android](https://github.com/PhilippC/keepass2android/blob/f08f906fa1/src/keepass2android-app/services/AutofillBase/AutofillServiceBase.cs) | Fills | Usually fills, as Android already has the password |
+
+We found no fixed time limit in the five with public code. This follows Dashlane,
+with the confirmation added.
 
 ## 2. Always allow
 
@@ -320,8 +348,8 @@ This differs from the desktop, where an agent could trigger a save.
 | Step | Size | Done when |
 | --- | --- | --- |
 | 1. Test app for the questions below | S | They are answered for the listed browsers and apps |
-| 2. Old suggestions | S | Rows older than 60 seconds lead to search or unlock |
-| 3. Always allow in apps | M | A second fill asks nothing, also after an unlock. An app with another certificate asks again |
+| 2. Old suggestions | M | After 60 seconds, a tap shows the same login and fills it after a confirmation, with the vault open and locked. A changed login fills its new password, a deleted one leads to the search. After ten minutes or with the screen off in between, nothing is filled |
+| 3. Always allow in apps | M | A second fill asks nothing, also after an unlock. An old suggestion still asks. An app with another certificate asks again |
 | 4. Always allow on websites | S | The website is added. A login of another domain has no checkbox |
 | 5. Save and update logins | XL | Both work with an open and a closed vault, and with a real cloud file, on Android 12 and 17. A failed update changes nothing |
 | 6. Create login | M | A sign-up fills all fields after the entry was stored. Correcting the username makes no second entry |
