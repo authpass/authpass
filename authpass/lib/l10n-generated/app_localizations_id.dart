@@ -613,9 +613,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get noFilesHaveBeenOpenYet => 'Belum ada file yang dibuka.';
 
   @override
-  String get preferenceSelectLanguage => 'Pilih Bahasa';
-
-  @override
   String get preferenceLanguage => 'Bahasa';
 
   @override
@@ -623,6 +620,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get preferenceVisualDensity => 'Kepadatan Visual';
+
+  @override
+  String get preferenceRowsCompact => 'Compact';
+
+  @override
+  String get preferenceRowsNormal => 'Normal';
+
+  @override
+  String get preferenceRowsSpacious => 'Spacious';
 
   @override
   String get preferenceTheme => 'Tema';
@@ -972,9 +978,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Izinkan Menangkap Layar di aplikasi ini';
 
   @override
-  String get preferenceEnableAutoFill => 'Izinkan Isi Otomatis';
-
-  @override
   String get androidAutofillTitle => 'Use AuthPass for Android autofill';
 
   @override
@@ -984,6 +987,9 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get androidAutofillOn =>
       'Android is using AuthPass. Tap a login field to get started.';
+
+  @override
+  String get androidAutofillUnsupported => 'AutoFill needs Android 8 or later.';
 
   @override
   String get androidAutofillUnknown =>
@@ -1034,11 +1040,39 @@ class AppLocalizationsId extends AppLocalizations {
   String get enableAutofillSuggestionBannerButton => 'AKTIFKAN!';
 
   @override
-  String get preferenceAutoFillDescription =>
-      'Hanya didukung di Android Oreo (8.0) atau keatas.';
+  String get preferenceTitle => 'Preferensi';
 
   @override
-  String get preferenceTitle => 'Preferensi';
+  String get settingsSecurity => 'Security and privacy';
+
+  @override
+  String get settingsSecuritySummary => 'Locking, website icons and statistics';
+
+  @override
+  String get settingsAutofillSummary => 'Fill logins in apps and websites';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceSummary => 'Theme, text size and language';
+
+  @override
+  String get settingsSearch => 'Search';
+
+  @override
+  String get settingsSearchSummary => 'Where the search looks';
+
+  @override
+  String get settingsVaultsNoneOpen => 'No vault is open';
+
+  @override
+  String get settingsHelp => 'Help and about';
+
+  @override
+  String appVersion(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get preferenceEnableSystemWideShortcuts =>
@@ -1049,7 +1083,7 @@ class AppLocalizationsId extends AppLocalizations {
       'Registers ctrl+alt+f as system wide shortcut to open search.';
 
   @override
-  String get preferencesSearchFields => 'Customize Search fields';
+  String get preferencesSearchFields => 'Fields to search';
 
   @override
   String get preferencesSearchFieldPromptTitle => 'Search fields';
@@ -1341,6 +1375,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get swipeCopyUsername => 'Salin Nama Pengguna';
+
+  @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
 
   @override
   String get copyUsernameNotExists => 'Entry has no username defined.';
@@ -1982,6 +2022,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get closePasswordFiles => 'tutup file kata sandi';
 
   @override
+  String get clearQuickUnlockConfirm =>
+      'All vaults close. After that, you need the master password to open them again.';
+
+  @override
+  String get clearQuickUnlockAction => 'Remove';
+
+  @override
   String get clearQuickUnlockSuccess =>
       'Hapus Kata Sandi utama yang tersimpan dari penyimpanan biometrik.';
 
@@ -2001,13 +2048,6 @@ class AppLocalizationsId extends AppLocalizations {
   String browserAutofillThirdPartyModeSubtitle(String browserName) {
     return '$browserName currently uses its own password manager. Tap to open its settings and select “Autofill using another service”, then restart $browserName.';
   }
-
-  @override
-  String get enableAutofillDebug => 'Isi otomatis: Hidupkan debug';
-
-  @override
-  String get enableAutofillDebugSubtitle =>
-      'Menunjukkan hamparan informasi untuk semua kolom masukan';
 
   @override
   String get nameNewPasswordDatabase => 'Nama Database baru anda';
@@ -2201,15 +2241,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get saving => 'Menyimpan';
-
-  @override
-  String get increaseValue => 'Tambah';
-
-  @override
-  String get decreaseValue => 'Kurangi';
-
-  @override
-  String get resetValue => 'Reset';
 
   @override
   String cloudStorageAppBarTitle(Object cloudStorageName) {
@@ -2480,9 +2511,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Otentikasi dengan AuthPass Cloud';
 
   @override
-  String get menuItemAuthPassCloudMailboxes => 'AuthPass Mailboxes';
-
-  @override
   String changesWithoutSaving(Object fileName) {
     return 'You have changes in \"$fileName\", which does not support writing of changes.';
   }
@@ -2541,7 +2569,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+      'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>
@@ -2950,10 +2978,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
-  String get placeCodes => 'Codes';
+  String get navEntries => 'Entries';
 
   @override
-  String get navEntries => 'Entries';
+  String get navMail => 'Mail';
 
   @override
   String get navGenerator => 'Generator';
@@ -3005,9 +3033,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get placeGroupEmpty => 'This group has no entries.';
-
-  @override
-  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
 
   @override
   String searchInPlace(String placeName) {

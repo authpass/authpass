@@ -786,14 +786,28 @@
   },
   "noFilesHaveBeenOpenYet": "No vaults have been opened yet.",
   "@noFilesHaveBeenOpenYet": {},
-  "preferenceSelectLanguage": "Select Language",
-  "@preferenceSelectLanguage": {},
   "preferenceLanguage": "Language",
   "@preferenceLanguage": {},
-  "preferenceTextScaleFactor": "Text Scale Factor",
-  "@preferenceTextScaleFactor": {},
-  "preferenceVisualDensity": "Visual Density",
-  "@preferenceVisualDensity": {},
+  "preferenceTextScaleFactor": "Text size",
+  "@preferenceTextScaleFactor": {
+    "description": "Setting: how large all texts are, for example 125%"
+  },
+  "preferenceVisualDensity": "Row size",
+  "@preferenceVisualDensity": {
+    "description": "Setting: how much room the rows of a list and the buttons take"
+  },
+  "preferenceRowsCompact": "Compact",
+  "@preferenceRowsCompact": {
+    "description": "Value of the setting “Row size”: little room between rows"
+  },
+  "preferenceRowsNormal": "Normal",
+  "@preferenceRowsNormal": {
+    "description": "Value of the setting “Row size”"
+  },
+  "preferenceRowsSpacious": "Spacious",
+  "@preferenceRowsSpacious": {
+    "description": "Value of the setting “Row size”: a lot of room between rows"
+  },
   "preferenceTheme": "Theme",
   "@preferenceTheme": {},
   "preferenceThemeLight": "Light",
@@ -1002,14 +1016,16 @@
   "@unlockDrafts": {"description": "After Android auto-lock, confirm each open vault before resuming an edit or save."},
   "preferenceAllowScreenshots": "Allow Screenshots of the App",
   "@preferenceAllowScreenshots": {},
-  "preferenceEnableAutoFill": "Enable autofill",
-  "@preferenceEnableAutoFill": {},
   "androidAutofillTitle": "Use AuthPass for Android autofill",
   "@androidAutofillTitle": {"description": "Android switch to choose AuthPass as the system autofill provider."},
   "androidAutofillOff": "Choose AuthPass in Android settings. Chrome also needs its own setting.",
   "@androidAutofillOff": {"description": "Setup instructions while AuthPass is not the selected Android provider."},
   "androidAutofillOn": "Android is using AuthPass. Tap a login field to get started.",
   "@androidAutofillOn": {"description": "Android has confirmed AuthPass as the current provider."},
+  "androidAutofillUnsupported": "AutoFill needs Android 8 or later.",
+  "@androidAutofillUnsupported": {
+    "description": "On the AutoFill page of the settings on Android 7, instead of the switch for AutoFill."
+  },
   "androidAutofillUnknown": "Couldn’t check Android autofill. Tap to try again.",
   "@androidAutofillUnknown": {"description": "Retry action after Android cannot report the selected provider."},
   "androidAutofillBrowserOn": "Set to use Android’s autofill service",
@@ -1042,10 +1058,54 @@
   "@enableAutofillSuggestionBannerButton": {
     "description": "Button that is displayed in autofill suggestion warnings to enable autofill"
   },
-  "preferenceAutoFillDescription": "Only supported on Android Oreo (8.0) or later.",
-  "@preferenceAutoFillDescription": {},
   "preferenceTitle": "Settings",
   "@preferenceTitle": {},
+  "settingsSecurity": "Security and privacy",
+  "@settingsSecurity": {
+    "description": "Page of the settings: when vaults lock, and what others can see"
+  },
+  "settingsSecuritySummary": "Locking, website icons and statistics",
+  "@settingsSecuritySummary": {
+    "description": "In the settings below “Security and privacy”: what is on that page"
+  },
+  "settingsAutofillSummary": "Fill logins in apps and websites",
+  "@settingsAutofillSummary": {
+    "description": "In the settings of the Android app below “AutoFill”: what that page is for"
+  },
+  "settingsAppearance": "Appearance",
+  "@settingsAppearance": {
+    "description": "Page of the settings: how the app looks"
+  },
+  "settingsAppearanceSummary": "Theme, text size and language",
+  "@settingsAppearanceSummary": {
+    "description": "In the settings below “Appearance”: what is on that page"
+  },
+  "settingsSearch": "Search",
+  "@settingsSearch": {
+    "description": "Page of the settings: how the search works"
+  },
+  "settingsSearchSummary": "Where the search looks",
+  "@settingsSearchSummary": {
+    "description": "In the settings below “Search”: what is on that page"
+  },
+  "settingsVaultsNoneOpen": "No vault is open",
+  "@settingsVaultsNoneOpen": {
+    "description": "In the settings below “Vaults”, instead of the names of the open vaults"
+  },
+  "settingsHelp": "Help and about",
+  "@settingsHelp": {
+    "description": "Page of the settings: where to get help, and information about the app"
+  },
+  "appVersion": "Version {version}",
+  "@appVersion": {
+    "description": "Version of the app in the settings",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "2.0.0+171"
+      }
+    }
+  },
   "preferenceEnableSystemWideShortcuts": "Enable system wide shortcuts",
   "@preferenceEnableSystemWideShortcuts": {
     "description": ""
@@ -1054,7 +1114,7 @@
   "@preferenceEnableSystemWideShortcutsHelp": {
     "description": ""
   },
-  "preferencesSearchFields": "Customize Search fields",
+  "preferencesSearchFields": "Fields to search",
   "@preferencesSearchFields": {
     "description": ""
   },
@@ -1401,6 +1461,14 @@
   "swipeCopyUsername": "Copy Username",
   "@swipeCopyUsername": {
     "description": "swipe action in password list to copy username"
+  },
+  "copyMenuSwipeLeft": "Swipe left",
+  "@copyMenuSwipeLeft": {
+    "description": "Hint below 'Copy Username' or 'Copy Password' in the copy menu of an entry in the list: swiping the entry to the left does the same."
+  },
+  "copyMenuSwipeRight": "Swipe right",
+  "@copyMenuSwipeRight": {
+    "description": "Hint below 'Copy Username' or 'Copy Password' in the copy menu of an entry in the list: swiping the entry to the right does the same."
   },
   "copyUsernameNotExists": "Entry has no username defined.",
   "@copyUsernameNotExists": {
@@ -2244,6 +2312,14 @@
   "@closePasswordFiles": {
     "description": "delete quick unlock (passwords stored in biometric storage)"
   },
+  "clearQuickUnlockConfirm": "All vaults close. After that, you need the master password to open them again.",
+  "@clearQuickUnlockConfirm": {
+    "description": "Asks before the master passwords which were saved for fingerprint or face unlock are removed"
+  },
+  "clearQuickUnlockAction": "Remove",
+  "@clearQuickUnlockAction": {
+    "description": "Button which removes the saved master passwords"
+  },
   "clearQuickUnlockSuccess": "Removed saved master passwords from biometric storage.",
   "@clearQuickUnlockSuccess": {
     "description": ""
@@ -2273,14 +2349,6 @@
         "example": "Chrome"
       }
     }
-  },
-  "enableAutofillDebug": "AutoFill: Enable debug",
-  "@enableAutofillDebug": {
-    "description": "only visible in debug build. Preference to enable Auto-Fill Debugging."
-  },
-  "enableAutofillDebugSubtitle": "Shows information overlays for every input field",
-  "@enableAutofillDebugSubtitle": {
-    "description": "only visible in debug build. Preference to enable Auto-Fill Debugging."
   },
   "nameNewPasswordDatabase": "Name of your new vault",
   "@nameNewPasswordDatabase": {
@@ -2319,11 +2387,11 @@
   "@databaseCreateDefaultName": {
     "description": "Default database name when creating a new database file. (WITHOUT .kdbx extension)"
   },
-  "preferenceDynamicLoadIcons": "Dynamically load Icons",
+  "preferenceDynamicLoadIcons": "Load website icons",
   "@preferenceDynamicLoadIcons": {
     "description": "preferences: dynamically load website icons"
   },
-  "preferenceDynamicLoadIconsSubtitle": "Will make http requests with the value in {urlFieldName} field to load website icons.",
+  "preferenceDynamicLoadIconsSubtitle": "Asks the address in the field {urlFieldName} for its icon. The website can see that request.",
   "@preferenceDynamicLoadIconsSubtitle": {
     "description": "preferences: dynamically load website icons help text.",
     "placeholders": {
@@ -2557,18 +2625,6 @@
   "saving": "Saving",
   "@saving": {
     "description": "Saving text"
-  },
-  "increaseValue": "Increase",
-  "@increaseValue": {
-    "description": "Preferences value modifier (Text Scale Factor/Visual Density)"
-  },
-  "decreaseValue": "Decrease",
-  "@decreaseValue": {
-    "description": "Preferences value modifier (Text Scale Factor/Visual Density)"
-  },
-  "resetValue": "Reset",
-  "@resetValue": {
-    "description": "Preferences value modifier (Text Scale Factor/Visual Density)"
   },
   "cloudStorageAppBarTitle": "CloudStorage - {cloudStorageName}",
   "@cloudStorageAppBarTitle": {
@@ -2929,10 +2985,6 @@
   "@menuItemAuthPassCloudAuthenticate": {
     "description": "menu entry in password list to allow users to authenticate with AuthPass Cloud"
   },
-  "menuItemAuthPassCloudMailboxes": "AuthPass Mailboxes",
-  "@menuItemAuthPassCloudMailboxes": {
-    "description": ""
-  },
   "changesWithoutSaving": "You have changes in \"{fileName}\", which does not support writing of changes.",
   "@changesWithoutSaving": {
     "description": "",
@@ -3006,7 +3058,7 @@
   "@databaseAutofillNeedsKdbx4": {
     "description": "Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension."
   },
-  "databaseAutofillChrome": "Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.",
+  "databaseAutofillChrome": "Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.",
   "@databaseAutofillChrome": {
     "description": "Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle"
   },
@@ -3491,13 +3543,13 @@
   "@placeAllEntries": {
     "description": "Name of the list with every entry of all open vaults."
   },
-  "placeCodes": "Codes",
-  "@placeCodes": {
-    "description": "Name of the list of all entries which have a one-time code, in the main navigation and as its title."
-  },
   "navEntries": "Entries",
   "@navEntries": {
     "description": "Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone."
+  },
+  "navMail": "Mail",
+  "@navMail": {
+    "description": "Main navigation: leads to the mails of AuthPass Cloud. As short as possible."
   },
   "navGenerator": "Generator",
   "@navGenerator": {
@@ -3570,10 +3622,6 @@
   "placeGroupEmpty": "This group has no entries.",
   "@placeGroupEmpty": {
     "description": "Shown in place of the list of entries."
-  },
-  "placeCodesEmpty": "Entries with a one-time code appear here.",
-  "@placeCodesEmpty": {
-    "description": "Shown in place of the list of codes, while there are none."
   },
   "searchInPlace": "Search in {placeName}",
   "@searchInPlace": {

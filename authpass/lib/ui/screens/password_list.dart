@@ -857,7 +857,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       titleSpacing: canGoBack ? 0 : 8,
       scrolledUnderElevation: 0,
       leading: canGoBack ? BackButton(onPressed: navigation.back) : null,
-      title: showsTree || place is CodeEntries || navigation == null
+      title: showsTree || navigation == null
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
@@ -1266,7 +1266,9 @@ class _PasswordListContentState extends State<PasswordListContent>
             if (AuthPassPlatform.isIOS) {
               await context.read<KdbxBloc>().autofillIdentities.requestEnable();
             } else if (AndroidPopupSession.isLauncher) {
-              await Navigator.of(context).push(PreferencesScreen.route());
+              await Navigator.of(context).push(
+                PreferencesScreen.route(page: SettingsPage.autofill),
+              );
             } else {
               await AutofillService().requestSetAutofillService();
             }
@@ -1292,7 +1294,6 @@ class _PasswordListContentState extends State<PasswordListContent>
       return loc.searchNoResults;
     }
     return switch (_place) {
-      CodeEntries() => loc.placeCodesEmpty,
       GroupPlace(subgroups: []) => loc.placeGroupEmpty,
       _ => null,
     };
@@ -1465,7 +1466,6 @@ class _PasswordListContentState extends State<PasswordListContent>
                           canCopy: !picking,
                           showCopyButtons:
                               !picking && !widget.isAutofillSelector,
-                          showCode: place is CodeEntries,
                           showGroup:
                               place is! GroupPlace ||
                               place.group != entry.entry.parent,
@@ -1596,7 +1596,6 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     required this.onEntrySelected,
     this.canCopy = true,
     this.showCopyButtons = true,
-    this.showCode = false,
     this.showGroup = true,
   }) : _filterQuery = filterQuery;
 
@@ -1610,9 +1609,6 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
   final bool canCopy;
 
   final bool showCopyButtons;
-
-  /// Whether the row shows the one-time code itself.
-  final bool showCode;
 
   /// Whether the row says in which group the entry is.
   final bool showGroup;
@@ -1655,10 +1651,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
             onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
           },
           trailing: showCopyButtons
-              ? (hovered) => _copyButtons(
-                  context,
-                  showUsername: hovered || entry.entry == selectedEntry,
-                )
+              ? (hovered) => _copyButtons(context, hovered: hovered)
               : null,
         ),
       ),
@@ -1687,29 +1680,37 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
         key: ValueKey(entry.entry.uuid),
         resizeDuration: null,
         background: Container(
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           color: theme.colorScheme.primaryContainer,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(AppIcons.key),
-              const SizedBox(height: 4),
-              Text(loc.swipeCopyPassword),
-            ],
+          // Large text can be higher than the row.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Icon(AppIcons.copy),
+                const SizedBox(height: 4),
+                Text(loc.fieldPassword),
+              ],
+            ),
           ),
         ),
         secondaryBackground: Container(
-          alignment: Alignment.centerRight,
+          alignment: AlignmentDirectional.centerEnd,
           color: theme.colorScheme.secondaryContainer,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(AppIcons.user),
-              const SizedBox(height: 4),
-              Text(loc.swipeCopyUsername),
-            ],
+          // Large text can be higher than the row.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Icon(AppIcons.copy),
+                const SizedBox(height: 4),
+                Text(loc.fieldUserName),
+              ],
+            ),
           ),
         ),
         confirmDismiss: (direction) async {
@@ -1725,28 +1726,44 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     );
   }
 
-  List<Widget> _copyButtons(
-    BuildContext context, {
-    required bool showUsername,
-  }) {
+  /// One menu for all values, or a button for each while the mouse is over the
+  /// row.
+  List<Widget> _copyButtons(BuildContext context, {required bool hovered}) {
     final loc = AppLocalizations.of(context);
     final commonFields = Provider.of<CommonFields>(context);
     final getString = entry.entry.getString;
-    if (showCode) {
+    final hasUsername = !getString(commonFields.userName.key).isNullOrEmpty();
+    final hasPassword = !getString(commonFields.password.key).isNullOrEmpty();
+    final codeKey = KdbxTotp.preferredField(getString);
+    if (!hovered) {
       return [
-        if (KdbxTotp.preferredField(getString) case final key?) ...[
-          _CodeButton(
-            entry: entry.entry,
-            fieldKey: key,
-            onCopy: () => _copyCode(context, key),
+        if (hasUsername || hasPassword || codeKey != null) ...[
+          _CopyMenu(
+            copyUsername: hasUsername
+                ? () => _copyUsername(
+                    context,
+                    commonFields,
+                    loc,
+                    analyticsAction: 'menu',
+                  )
+                : null,
+            copyPassword: hasPassword
+                ? () => _copyPassword(
+                    context,
+                    commonFields,
+                    loc,
+                    analyticsAction: 'menu',
+                  )
+                : null,
+            copyCode: codeKey != null
+                ? () => _copyCode(context, codeKey)
+                : null,
           ),
-          const SizedBox(width: 4),
         ],
       ];
     }
     return [
-      if (showUsername &&
-          !getString(commonFields.userName.key).isNullOrEmpty()) ...[
+      if (hasUsername) ...[
         IconButton(
           icon: const Icon(AppIcons.user),
           tooltip: loc.swipeCopyUsername,
@@ -1758,14 +1775,14 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
           ),
         ),
       ],
-      if (KdbxTotp.preferredField(getString) case final key?) ...[
+      if (codeKey != null) ...[
         IconButton(
           icon: const Icon(AppIcons.timer),
           tooltip: loc.entryCopyValue(loc.entryCode),
-          onPressed: () => _copyCode(context, key),
+          onPressed: () => _copyCode(context, codeKey),
         ),
       ],
-      if (!getString(commonFields.password.key).isNullOrEmpty()) ...[
+      if (hasPassword) ...[
         IconButton(
           icon: const Icon(AppIcons.copy),
           tooltip: loc.swipeCopyPassword,
@@ -1835,67 +1852,122 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
   }
 }
 
-/// The current code of an entry, and copies it.
-class _CodeButton extends StatelessWidget {
-  const _CodeButton({
-    required this.entry,
-    required this.fieldKey,
-    required this.onCopy,
+/// Copies a value of an entry, and teaches the swipe which does the same.
+///
+/// Swiping is the quick way, but nobody finds it without being told.
+class _CopyMenu extends StatelessWidget {
+  const _CopyMenu({
+    required this.copyUsername,
+    required this.copyPassword,
+    required this.copyCode,
   });
 
-  final KdbxEntry entry;
-  final KdbxKey fieldKey;
-  final VoidCallback onCopy;
+  /// Null if the entry has none. The same goes for the others.
+  final VoidCallback? copyUsername;
+  final VoidCallback? copyPassword;
+  final VoidCallback? copyCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    // A mouse gets buttons instead, so a computer needs no swiping.
+    final canSwipe = switch (Theme.of(context).platform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => true,
+      TargetPlatform.linux ||
+      TargetPlatform.macOS ||
+      TargetPlatform.windows => false,
+    };
+    return PopupMenuButton<VoidCallback>(
+      icon: const Icon(AppIcons.copy),
+      tooltip: loc.entryCopyAction,
+      onSelected: (copy) => copy(),
+      itemBuilder: (context) => [
+        if (copyUsername case final copy?) ...[
+          PopupMenuItem(
+            value: copy,
+            child: _CopyMenuRow(
+              icon: AppIcons.user,
+              label: loc.swipeCopyUsername,
+              swipeRight: canSwipe ? !ltr : null,
+            ),
+          ),
+        ],
+        if (copyPassword case final copy?) ...[
+          PopupMenuItem(
+            value: copy,
+            child: _CopyMenuRow(
+              icon: AppIcons.key,
+              label: loc.swipeCopyPassword,
+              swipeRight: canSwipe ? ltr : null,
+            ),
+          ),
+        ],
+        if (copyCode case final copy?) ...[
+          PopupMenuItem(
+            value: copy,
+            child: _CopyMenuRow(
+              icon: AppIcons.timer,
+              label: loc.entryCopyValue(loc.entryCode),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CopyMenuRow extends StatelessWidget {
+  const _CopyMenuRow({
+    required this.icon,
+    required this.label,
+    this.swipeRight,
+  });
+
+  final IconData icon;
+  final String label;
+
+  /// The direction of the swipe which does the same, null if there is none.
+  final bool? swipeRight;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    return EntryCodeBuilder(
-      getString: entry.getString,
-      fieldKey: fieldKey,
-      builder: (context, code) {
-        final totp = code.totp;
-        if (totp == null) {
-          return IconButton(
-            icon: Icon(AppIcons.warning, color: colors.error),
-            tooltip: code.errorText(loc),
-            onPressed: () => context.showSnackBar(code.errorText(loc)),
-          );
-        }
-        return Tooltip(
-          message: loc.entryCopyValue(loc.entryCode),
-          child: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: colors.onSurface,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(48, 48),
-            ),
-            onPressed: onCopy,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Very large text would leave no room for the title.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 120),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: CodeText(
-                      code: totp.code,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
+    final swipeRight = this.swipeRight;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon),
+      title: Text(label),
+      subtitle: swipeRight == null
+          ? null
+          // Screen readers use swipes for themselves, and offer the same
+          // actions for the row.
+          : ExcludeSemantics(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(
+                        swipeRight ? AppIcons.swipeRight : AppIcons.swipeLeft,
+                        size: 18,
+                        color: colors.primary,
                       ),
                     ),
-                  ),
+                    const TextSpan(text: CharConstants.space),
+                    TextSpan(
+                      text: swipeRight
+                          ? loc.copyMenuSwipeRight
+                          : loc.copyMenuSwipeLeft,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                CodeRing(totp: totp, color: colors.primary),
-              ],
+                style: TextStyle(color: colors.primary),
+              ),
             ),
-          ),
-        );
-      },
     );
   }
 }
@@ -1913,11 +1985,12 @@ class NoPasswordsEmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.max,
-      children: <Widget>[
-        ...?listPrefix,
-        Expanded(
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverList.list(children: listPrefix ?? const []),
+        // Scrolls if there is not enough room, for example with large text.
+        SliverFillRemaining(
+          hasScrollBody: false,
           child: Padding(
             padding: const EdgeInsets.all(32.0),
             child: Align(

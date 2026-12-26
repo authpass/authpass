@@ -12,7 +12,7 @@ import 'package:authpass/env/fdroid.dart';
 import 'package:authpass/env/web.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/screens/preferences.dart';
+import 'package:authpass/ui/screens/settings/security_settings.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

@@ -9,7 +9,6 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
-import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
@@ -19,7 +18,7 @@ import 'package:provider/provider.dart';
 
 /// Asks before something closes the open entry, if it has an unsaved edit.
 Future<bool> confirmLeavingEdit(BuildContext context) async =>
-    context.read<AppNavigation?>()?.hasUnsavedEdit?.call() != true ||
+    AppNavigation.current?.hasUnsavedEdit?.call() != true ||
     await EntryDetailsScreen.confirmDiscard(context);
 
 /// Closes all vaults. They can be opened again with Quick Unlock.
@@ -46,35 +45,41 @@ void openVaultDetails(BuildContext context, FileSource vault) {
 }
 
 /// Opening a vault starts again with the list, and closes the open entry.
-Future<void> openAnotherVault(BuildContext context) async {
+/// [onLeave] closes what [context] is in, once nothing keeps the user there.
+Future<void> openAnotherVault(
+  BuildContext context, {
+  VoidCallback? onLeave,
+}) async {
   if (!await confirmLeavingEdit(context) || !context.mounted) {
     return;
   }
   context.read<Analytics>().events.trackActionPressed(action: 'openFile');
-  await Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push(SelectFileScreen.route());
+  final navigator = Navigator.of(context, rootNavigator: true);
+  onLeave?.call();
+  await navigator.push(SelectFileScreen.route());
 }
 
-/// What AuthPass Cloud offers, if it is available.
-AppMenuAction? cloudAction(BuildContext context) {
+/// Whether AuthPass Cloud receives mail for somebody who is signed in.
+bool hasMail(BuildContext context) {
   final bloc = context.watch<AuthPassCloudBloc>();
-  if (bloc.featureFlags.authpassCloud != true) {
+  return bloc.featureFlags.authpassCloud == true &&
+      bloc.tokenStatus == TokenStatus.confirmed;
+}
+
+/// Signs in to AuthPass Cloud, if it is available and nobody is signed in.
+AppMenuAction? cloudSignInAction(BuildContext context) {
+  final available =
+      context.watch<AuthPassCloudBloc>().featureFlags.authpassCloud == true;
+  if (!available || hasMail(context)) {
     return null;
   }
-  final loc = AppLocalizations.of(context);
-  final signedIn = bloc.tokenStatus == TokenStatus.confirmed;
   return AppMenuAction(
     icon: AppIcons.cloud,
-    title: signedIn
-        ? loc.menuItemAuthPassCloudMailboxes
-        : loc.menuItemAuthPassCloudAuthenticate,
-    onSelected: () => Navigator.of(context, rootNavigator: true).push(
-      signedIn
-          ? CloudMailboxTabScreen.route()
-          : AuthPassCloudAuthScreen.route(),
-    ),
+    title: AppLocalizations.of(context).menuItemAuthPassCloudAuthenticate,
+    onSelected: () => Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(AuthPassCloudAuthScreen.route()),
   );
 }
 

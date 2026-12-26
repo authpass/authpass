@@ -45,7 +45,7 @@ class _BackButtonNavigatorDelegateState
 }
 
 /// Hands Back to the first of the nested [navigators] which has something to
-/// pop, before the surrounding route can be popped.
+/// pop, before the surrounding route can be popped. An open menu comes first.
 class NestedBackHandler extends StatefulWidget {
   const NestedBackHandler({
     super.key,
@@ -112,11 +112,25 @@ class _NestedPopEntry extends PopEntry<Object?>
   final ValueGetter<List<GlobalKey<NavigatorState>>> _navigators;
 
   /// The navigator which gets the next Back.
-  NavigatorState? get _next => _navigators()
-      .map((key) => key.currentState)
-      .nonNulls
-      .where((navigator) => navigator.canPop())
-      .firstOrNull;
+  NavigatorState? get _next {
+    final navigators = _navigators()
+        .map((key) => key.currentState)
+        .nonNulls
+        .where((navigator) => navigator.canPop());
+    return navigators.where(_showsPopup).firstOrNull ?? navigators.firstOrNull;
+  }
+
+  /// Whether a menu or dialog is open in [navigator]. It is above everything
+  /// else, also above what is open in the other navigators.
+  static bool _showsPopup(NavigatorState navigator) {
+    Route<Object?>? top;
+    // The only way to see the top route. Pops nothing.
+    navigator.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top is PopupRoute;
+  }
 
   @override
   ValueListenable<bool> get canPopNotifier => this;
