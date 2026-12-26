@@ -32,6 +32,7 @@ import 'package:authpass/ui/widgets/savefile/save_changed_files.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
+import 'package:authpass/ui/widgets/swipe_to_copy.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -1618,7 +1619,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final commonFields = Provider.of<CommonFields>(context);
     final theme = Theme.of(context);
-    final row = Padding(
+    Widget row([ShowSwipe? showSwipe]) => Padding(
       padding: const EdgeInsets.only(right: 8.0),
       child: Container(
         decoration: selectedEntry != entry.entry
@@ -1651,13 +1652,17 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
             onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
           },
           trailing: showCopyButtons
-              ? (hovered) => _copyButtons(context, hovered: hovered)
+              ? (hovered) => _copyButtons(
+                  context,
+                  hovered: hovered,
+                  showSwipe: showSwipe,
+                )
               : null,
         ),
       ),
     );
     if (!canCopy) {
-      return row;
+      return row();
     }
     return Semantics(
       customSemanticsActions: {
@@ -1676,59 +1681,25 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
               analyticsAction: 'semantic',
             ),
       },
-      child: Dismissible(
+      child: SwipeToCopy(
         key: ValueKey(entry.entry.uuid),
-        resizeDuration: null,
-        background: Container(
-          alignment: AlignmentDirectional.centerStart,
-          color: theme.colorScheme.primaryContainer,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          // Large text can be higher than the row.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Icon(AppIcons.copy),
-                const SizedBox(height: 4),
-                Text(loc.fieldPassword),
-              ],
-            ),
-          ),
-        ),
-        secondaryBackground: Container(
-          alignment: AlignmentDirectional.centerEnd,
-          color: theme.colorScheme.secondaryContainer,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          // Large text can be higher than the row.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Icon(AppIcons.copy),
-                const SizedBox(height: 4),
-                Text(loc.fieldUserName),
-              ],
-            ),
-          ),
-        ),
-        confirmDismiss: (direction) async {
-          if (direction == DismissDirection.endToStart) {
-            await _copyUsername(context, commonFields, loc);
-          } else {
-            await _copyPassword(context, commonFields, loc);
-          }
-          return false;
-        },
-        child: row,
+        onCopy: (direction) => direction == SwipeToCopy.username
+            ? _copyUsername(context, commonFields, loc)
+            : _copyPassword(context, commonFields, loc),
+        builder: (context, showSwipe) => row(showSwipe),
       ),
     );
   }
 
   /// One menu for all values, or a button for each while the mouse is over the
   /// row.
-  List<Widget> _copyButtons(BuildContext context, {required bool hovered}) {
+  ///
+  /// The menu is there to teach the swipe, so it plays it with [showSwipe].
+  List<Widget> _copyButtons(
+    BuildContext context, {
+    required bool hovered,
+    required ShowSwipe? showSwipe,
+  }) {
     final loc = AppLocalizations.of(context);
     final commonFields = Provider.of<CommonFields>(context);
     final getString = entry.entry.getString;
@@ -1740,20 +1711,26 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
         if (hasUsername || hasPassword || codeKey != null) ...[
           _CopyMenu(
             copyUsername: hasUsername
-                ? () => _copyUsername(
-                    context,
-                    commonFields,
-                    loc,
-                    analyticsAction: 'menu',
-                  )
+                ? () {
+                    showSwipe?.call(SwipeToCopy.username);
+                    _copyUsername(
+                      context,
+                      commonFields,
+                      loc,
+                      analyticsAction: 'menu',
+                    );
+                  }
                 : null,
             copyPassword: hasPassword
-                ? () => _copyPassword(
-                    context,
-                    commonFields,
-                    loc,
-                    analyticsAction: 'menu',
-                  )
+                ? () {
+                    showSwipe?.call(SwipeToCopy.password);
+                    _copyPassword(
+                      context,
+                      commonFields,
+                      loc,
+                      analyticsAction: 'menu',
+                    );
+                  }
                 : null,
             copyCode: codeKey != null
                 ? () => _copyCode(context, codeKey)
@@ -1871,15 +1848,7 @@ class _CopyMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final ltr = Directionality.of(context) == TextDirection.ltr;
-    // A mouse gets buttons instead, so a computer needs no swiping.
-    final canSwipe = switch (Theme.of(context).platform) {
-      TargetPlatform.android ||
-      TargetPlatform.iOS ||
-      TargetPlatform.fuchsia => true,
-      TargetPlatform.linux ||
-      TargetPlatform.macOS ||
-      TargetPlatform.windows => false,
-    };
+    final canSwipe = SwipeToCopy.isUsual(context);
     return PopupMenuButton<VoidCallback>(
       icon: const Icon(AppIcons.copy),
       tooltip: loc.entryCopyAction,
