@@ -1,22 +1,32 @@
+import 'dart:math' as math;
+
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/main.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/navigation/main_navigation.dart';
+import 'package:authpass/ui/screens/entry_actions.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
+import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
+import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/unfinished_save.dart';
 import 'package:authpass/ui/widgets/utils/back_button_navigator_delegate.dart';
+import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/ui/widgets/utils/nested_page_transitions.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('main_app_scaffold');
 
@@ -84,11 +94,32 @@ class OpenEntry extends ValueNotifier<KdbxEntry?> {
 
 class _MainAppScaffoldState extends State<MainAppScaffold> {
   final _openEntry = OpenEntry();
+  late final _navigation = AppNavigation(
+    hasUnsavedEdit: () => _openEntry.hasUnsavedEdit,
+  );
+
+  /// Moves the list between the layouts, together with its search.
+  final _listKey = GlobalKey();
 
   @override
   void dispose() {
     _openEntry.dispose();
+    _navigation.dispose();
     super.dispose();
+  }
+
+  /// A phone shows an entry above everything else. So this leaves the other
+  /// sections, or else the entry would seem to belong to them.
+  Route<void>? _takeOverOnPhone() {
+    final route = _openEntry.takeOver();
+    if (route != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _navigation.showSection(AppSection.entries);
+        }
+      });
+    }
+    return route;
   }
 
   @override
@@ -97,10 +128,26 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
     final systemWideShortcuts = context.select<AppData, bool>(
       (appData) => appData.systemWideShortcuts,
     );
-    _logger.finer('size.width: ${mediaQuery.size.width}');
+    final Size(:width, :height) = mediaQuery.size;
+    _logger.finer('size.width: $width');
+    // Filling a login only needs the list.
+    final hasNavigation =
+        View.of(context).platformDispatcher.defaultRouteName !=
+        nonNls('/autofill');
     final Widget scaffold;
-    if (mediaQuery.size.width >= Breakpoints.TABLET_WIDTH) {
-      scaffold = MainAppTabletScaffold(openEntry: _openEntry);
+    final twoColumns = height < Breakpoints.low
+        ? Breakpoints.twoColumnsIfLow
+        : Breakpoints.twoColumns;
+    if (width >= twoColumns) {
+      final layout = width >= Breakpoints.threeColumns
+          ? MainLayout.panel
+          : MainLayout.rail;
+      scaffold = MainAppTabletScaffold(
+        openEntry: _openEntry,
+        listKey: _listKey,
+        layout: layout,
+        hasNavigation: hasNavigation,
+      );
     } else {
       scaffold = BackButtonNavigatorDelegate(
         observers: [
@@ -108,17 +155,30 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
         ],
         onGenerateRoute: null,
         onGenerateInitialRoutes: (navigator, initialRoute) => [
-          PasswordList.route(
-            onOpen: (context, entry) =>
-                Navigator.of(context).push(_openEntry.open(entry)),
+          MaterialPageRoute<void>(
+            settings: PasswordList.routeSettings,
+            builder: (context) => _PhoneHome(
+              hasNavigation: hasNavigation,
+              list: PasswordList(
+                key: _listKey,
+                onEntrySelected: (entry, type) {
+                  if (type == EntrySelectionType.activeOpen) {
+                    Navigator.of(context).push(_openEntry.open(entry));
+                  }
+                },
+              ),
+            ),
           ),
-          ?_openEntry.takeOver(),
+          ?_takeOverOnPhone(),
         ],
       );
     }
-    final content = KeyboardHandler(
-      systemWideShortcuts: systemWideShortcuts,
-      child: scaffold,
+    final content = ChangeNotifierProvider.value(
+      value: _navigation,
+      child: KeyboardHandler(
+        systemWideShortcuts: systemWideShortcuts,
+        child: _SectionShortcuts(child: scaffold),
+      ),
     );
     // Unlocking a database lands here, which makes this the first route which
     // can hold a dialog about what opening it turned up - anything pushed
@@ -132,10 +192,162 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
   }
 }
 
+/// Turns off what the shortcuts do with the list and with the open entry while
+/// another section hides both.
+class _SectionShortcuts extends StatelessWidget {
+  const _SectionShortcuts({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final hidden = context.select<AppNavigation, bool>(
+      (navigation) => navigation.section != AppSection.entries,
+    );
+    final nothing = DoNothingAction(consumesKey: false);
+    return Actions(
+      actions: {
+        if (hidden) ...{
+          CopyPasswordIntent: CallbackAction<CopyPasswordIntent>(
+            onInvoke: (_) => copySelectedText(context),
+          ),
+          CopyUsernameIntent: nothing,
+          CopyTotpIntent: nothing,
+          CopyUrlIntent: nothing,
+          OpenUrlIntent: nothing,
+          EditEntryIntent: nothing,
+          GeneratePasswordIntent: nothing,
+          MoveUpIntent: nothing,
+          MoveDownIntent: nothing,
+        },
+      },
+      child: child,
+    );
+  }
+}
+
+/// Shows the section of the app which was chosen. The [entries] stay as they
+/// are meanwhile, with their search and an unsaved edit.
+class _Sections extends StatefulWidget {
+  const _Sections({required this.entries});
+
+  final Widget entries;
+
+  @override
+  State<_Sections> createState() => _SectionsState();
+}
+
+class _SectionsState extends State<_Sections> {
+  final _focusNode = FocusNode(
+    debugLabel: nonNls('section'),
+    skipTraversal: true,
+  );
+  AppSection? _section;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final section = context.watch<AppNavigation>().section;
+    if (_section != null && _section != section) {
+      // The focus was in what is hidden now, and shortcuts need one.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // A search can have asked for it just now.
+        FocusManager.instance.applyFocusChangesIfNeeded();
+        if (mounted && !_focusNode.hasFocus) {
+          _focusNode.requestFocus();
+        }
+      });
+    }
+    _section = section;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: _focusNode,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        Visibility(
+          visible: _section == AppSection.entries,
+          maintainState: true,
+          child: widget.entries,
+        ),
+        if (_section == AppSection.generator) ...[
+          const PasswordGeneratorScreen(),
+        ],
+        if (_section == AppSection.settings) ...[
+          PreferencesScreen(),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Everything but the open entry, which covers this.
+class _PhoneHome extends StatelessWidget {
+  const _PhoneHome({required this.list, required this.hasNavigation});
+
+  final Widget list;
+  final bool hasNavigation;
+
+  @override
+  Widget build(BuildContext context) {
+    final navigation = context.watch<AppNavigation>();
+    // The keyboard covers the bar, but the content must end above the keyboard.
+    final showBar =
+        hasNavigation && MediaQuery.viewInsetsOf(context).bottom == 0;
+    return BackStep(
+      enabled: navigation.canGoBack,
+      onBack: navigation.back,
+      child: Column(
+        children: [
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: showBar,
+              child: _Sections(entries: list),
+            ),
+          ),
+          if (showBar) ...[
+            const BottomNavigation(),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Every page hides what was painted before it from screen readers. This limits
+/// that to the pages in [child], and not to what is beside them.
+class _OwnSemantics extends StatelessWidget {
+  const _OwnSemantics({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, explicitChildNodes: true, child: child);
+}
+
 class MainAppTabletScaffold extends StatefulWidget {
-  const MainAppTabletScaffold({super.key, required this.openEntry});
+  const MainAppTabletScaffold({
+    super.key,
+    required this.openEntry,
+    required this.listKey,
+    required this.layout,
+    required this.hasNavigation,
+  });
 
   final OpenEntry openEntry;
+  final GlobalKey listKey;
+  final MainLayout layout;
+  final bool hasNavigation;
 
   @override
   _MainAppTabletScaffoldState createState() => _MainAppTabletScaffoldState();
@@ -226,46 +438,95 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final navigation = context.watch<AppNavigation>();
+    final available =
+        MediaQuery.sizeOf(context).width -
+        MediaQuery.paddingOf(context).horizontal -
+        (widget.hasNavigation ? NavigationSideRail.width : 0);
     final panes = Row(
       children: <Widget>[
         SizedBox(
-          width: 384,
-          child: Navigator(
-            key: _listNavigatorKey,
-            onGenerateRoute: (settings) {
-              assert(settings.name == Navigator.defaultRouteName);
-              return MaterialPageRoute<void>(
-                settings: settings,
-                builder: (context) => ValueListenableBuilder<KdbxEntry?>(
-                  valueListenable: widget.openEntry,
-                  builder: (context, selected, _) => PasswordList(
-                    selectedEntry: selected,
-                    onEntrySelected: _selectEntry,
+          // At most half on a phone held sideways.
+          width: math.min(384, available / 2),
+          child: _OwnSemantics(
+            child: Navigator(
+              key: _listNavigatorKey,
+              onGenerateRoute: (settings) {
+                assert(settings.name == Navigator.defaultRouteName);
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (context) => ValueListenableBuilder<KdbxEntry?>(
+                    valueListenable: widget.openEntry,
+                    builder: (context, selected, _) => PasswordList(
+                      key: widget.listKey,
+                      layout: widget.layout,
+                      selectedEntry: selected,
+                      onEntrySelected: _selectEntry,
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
+        const VerticalDivider(width: 1),
         Expanded(
-          child: Navigator(
-            key: _navigatorKey,
-            requestFocus: false,
-            onGenerateInitialRoutes: (navigator, initialRoute) => [
-              MaterialPageRoute<void>(
-                settings: RouteSettings(name: initialRoute),
-                builder: (context) => const NoEntrySelected(),
-              ),
-              ?widget.openEntry.takeOver(),
-            ],
+          child: _OwnSemantics(
+            child: Navigator(
+              key: _navigatorKey,
+              requestFocus: false,
+              onGenerateInitialRoutes: (navigator, initialRoute) => [
+                MaterialPageRoute<void>(
+                  settings: RouteSettings(name: initialRoute),
+                  builder: (context) => const NoEntrySelected(),
+                ),
+                ?widget.openEntry.takeOver(),
+              ],
+            ),
           ),
         ),
       ],
     );
     return NestedBackHandler(
-      // Whatever covers the list, like its drawer, closes before the entry.
-      navigators: [_listNavigatorKey, _navigatorKey],
-      child: NestedPageTransitions(sideBySide: true, child: panes),
+      // The entry closes first, then the search ends. Another section hides
+      // both, so Back has to leave that one.
+      navigators: [
+        if (navigation.section == AppSection.entries) ...[
+          _navigatorKey,
+          _listNavigatorKey,
+        ],
+      ],
+      child: BackStep(
+        enabled: navigation.canGoBack,
+        onBack: navigation.back,
+        child: Row(
+          children: [
+            if (widget.hasNavigation) ...[
+              switch (widget.layout) {
+                MainLayout.panel => const NavigationSidePanel(),
+                _ => const NavigationSideRail(),
+              },
+            ],
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft:
+                    widget.hasNavigation &&
+                    Directionality.of(context) == TextDirection.ltr,
+                removeRight:
+                    widget.hasNavigation &&
+                    Directionality.of(context) == TextDirection.rtl,
+                child: _Sections(
+                  entries: NestedPageTransitions(
+                    sideBySide: true,
+                    child: panes,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

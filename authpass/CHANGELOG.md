@@ -6,6 +6,10 @@ release notes. Untagged entries go everywhere.
 
 ## Unreleased
 
+* New navigation: entries, one-time codes, the password generator and the settings are always one tap away. Wide windows show vaults and groups beside the entries.
+* Groups show what is in them. The groups in a group come first, and a search in a group can go on in all entries.
+* The search is always visible. The new page Codes shows all one-time codes at once.
+* The settings also have the details of each vault, AuthPass Cloud and help.
 * An entry opens for reading. Username, password and one-time code are copied with one tap, and nothing changes by accident. Use the new Edit button, or Ctrl+E (⌘E on a Mac), to change it.
 * Copy the password and the one-time code directly from the list.
 * A clearer start: create a vault, or open an existing one from this device, a cloud or a web address. Your vaults show where they are in plain words. The exact path is in their details.

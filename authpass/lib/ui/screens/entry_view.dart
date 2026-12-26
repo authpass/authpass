@@ -22,7 +22,6 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
-import 'package:authpass_totp/totp.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show Bidi;
@@ -391,7 +390,7 @@ class _EntryViewState extends State<EntryView> {
             child: _bandText(
               key,
               loc.entryCodeSeconds(totp.period - totp.elapsed),
-              _CodeText(
+              CodeText(
                 code: totp.code,
                 style: const TextStyle(
                   fontSize: 22,
@@ -401,7 +400,10 @@ class _EntryViewState extends State<EntryView> {
               ),
             ),
           ),
-          _CodeRing(totp: totp),
+          CodeRing(
+            totp: totp,
+            color: Theme.of(context).colorScheme.onKeyBottom,
+          ),
           const SizedBox(width: 12),
           _copyIcon(key),
         ],
@@ -482,7 +484,7 @@ class _EntryViewState extends State<EntryView> {
             ],
             child: totp == null
                 ? Text(code.errorText(loc))
-                : _CodeText(code: totp.code),
+                : CodeText(code: totp.code),
           );
         },
       );
@@ -950,59 +952,6 @@ class _CopyLabel extends StatelessWidget {
               Text(word, style: style),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A code in two halves, which are easier to read and to type.
-class _CodeText extends StatelessWidget {
-  const _CodeText({required this.code, this.style});
-
-  final String code;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    final half = code.length.isEven ? code.length ~/ 2 : 0;
-    final style = AuthPassTheme.monoStyle.merge(this.style);
-    return Text.rich(
-      style: style,
-      TextSpan(
-        children: [
-          if (half > 0) ...[
-            TextSpan(text: code.substring(0, half - 1)),
-            // Not a space, because that would be read out and copied.
-            TextSpan(
-              text: code.substring(half - 1, half),
-              style: const TextStyle(letterSpacing: 7),
-            ),
-          ],
-          TextSpan(text: code.substring(half)),
-        ],
-      ),
-    );
-  }
-}
-
-/// How long a code is still valid.
-class _CodeRing extends StatelessWidget {
-  const _CodeRing({required this.totp});
-
-  final Totp totp;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onKeyBottom;
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: 24,
-        child: CircularProgressIndicator(
-          value: 1 - totp.elapsed / totp.period,
-          strokeWidth: 3,
-          color: color,
-          backgroundColor: color.withValues(alpha: 0.3),
         ),
       ),
     );

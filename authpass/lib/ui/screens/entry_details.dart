@@ -16,7 +16,6 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
-import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/barcodescan_screen.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
@@ -275,9 +274,12 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
             label: Text(loc.editAction),
             onPressed: _startEditing,
           ),
-          AppBarMenu.createOverflowMenuButton(
-            context,
-            builder: (context) => [
+          PopupMenuButton<VoidCallback>(
+            key: const ValueKey('appBarOverflowMenu'),
+            icon: const Icon(AppIcons.more),
+            enabled: _fields.isAttached || env.isDebug,
+            onSelected: (action) => action(),
+            itemBuilder: (context) => [
               if (_fields.isAttached && entry.isInRecycleBin()) ...[
                 PopupMenuItem(
                   value: () async {

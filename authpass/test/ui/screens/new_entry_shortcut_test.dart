@@ -1,14 +1,13 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/theme.dart';
-import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,16 +93,19 @@ void main() {
     testWidgets('a computer shows the shortcuts', (tester) async {
       await show(tester);
       expect(hint, findsOneWidget);
-      for (final keys in ['Ctrl+F', '↑ ↓', 'Ctrl+C', 'Ctrl+T', 'Ctrl+N']) {
+      for (final keys in ['↑ ↓', 'Ctrl+C', 'Ctrl+T', 'Ctrl+N']) {
         expect(find.text(keys), findsOneWidget, reason: keys);
       }
+      // Also in the search field.
+      expect(find.text('Ctrl+F'), findsNWidgets(2));
     });
 
     testWidgets('a Mac shows its own keys', (tester) async {
       await show(tester, platform: TargetPlatform.macOS);
-      for (final keys in ['⌘F', '⌘C', '⌘T', '⌘N']) {
+      for (final keys in ['⌘C', '⌘T', '⌘N']) {
         expect(find.text(keys), findsOneWidget, reason: keys);
       }
+      expect(find.text('⌘F'), findsNWidgets(2));
     });
 
     testWidgets('a tablet shows no shortcuts', (tester) async {
@@ -195,44 +197,40 @@ void main() {
       expect(count(harness), 2);
     });
 
-    testWidgets('asks for the database if there are several', (tester) async {
+    testWidgets('asks for the vault if there are several', (tester) async {
       final harness = await show(tester, secondFile: true);
-      // Also from a search, which hides the add button.
+      final question = find.byType(SimpleDialog);
+      // Both have the same name in this test.
+      final names = find.descendant(
+        of: question,
+        matching: find.text(harness.source.displayName),
+      );
+      // Also from a search.
       await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyF);
-      expect(find.byType(SpeedDial), findsNothing);
       await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyN);
       expect(details, findsNothing);
       expect(count(harness), 1);
-      // Both have the same name in this test.
-      expect(find.text(harness.source.displayName), findsNWidgets(2));
-      await tester.tap(find.text(harness.source.displayName).first);
-      await tester.pumpAndSettle();
-      expect(details, findsOneWidget);
-    });
-
-    testWidgets('asks again after a search closed the question', (
-      tester,
-    ) async {
-      final harness = await show(tester, secondFile: true);
-      final names = find.text(harness.source.displayName);
-      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyN);
       expect(names, findsNWidgets(2));
-      await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyF);
-      expect(names, findsNothing);
+
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byIcon(AppIcons.add), findsOneWidget);
+      expect(question, findsNothing);
+      expect(count(harness), 1);
+
       await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyN);
-      expect(names, findsNWidgets(2));
+      await tester.tap(names.first);
+      await tester.pumpAndSettle();
+      expect(details, findsOneWidget);
+      expect(count(harness), 2);
     });
 
-    testWidgets('closes the drawer', (tester) async {
+    testWidgets('leaves the settings', (tester) async {
       final harness = await show(tester);
-      await tester.tap(find.byType(DrawerButton));
+      await tester.tap(find.text(loc.navSettings));
       await tester.pumpAndSettle();
-      expect(find.byType(Drawer), findsOneWidget);
+      expect(find.byType(PreferencesScreen), findsOneWidget);
       await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyN);
-      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(PreferencesScreen), findsNothing);
       expect(details, findsOneWidget);
       expect(count(harness), 2);
     });
