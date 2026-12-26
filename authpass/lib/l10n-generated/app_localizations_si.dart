@@ -2079,7 +2079,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName) {
-    return 'Asks the address in the field $urlFieldName for its icon. The website can see that request.';
+    return 'Sends the address in the field $urlFieldName to the AuthPass server, which finds the icon.';
   }
 
   @override
@@ -2315,6 +2315,16 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get mailScreenTitle => 'AuthPass Mail';
+
+  @override
+  String get mailSignOut => 'Sign out';
+
+  @override
+  String get mailSignOutTitle => 'Sign out of AuthPass Cloud?';
+
+  @override
+  String get mailSignOutBody =>
+      'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
 
   @override
   String get mailTabBarTitleMailbox => 'Mailbox';

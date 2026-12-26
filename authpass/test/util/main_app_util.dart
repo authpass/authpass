@@ -54,6 +54,14 @@ class FakeMailCloud extends Fake
   }
 
   @override
+  Future<void> clearToken() async {
+    if (offline) {
+      throw StateError('offline');
+    }
+    signedIn = false;
+  }
+
+  @override
   TokenStatus get tokenStatus =>
       _signedIn ? TokenStatus.confirmed : TokenStatus.none;
 

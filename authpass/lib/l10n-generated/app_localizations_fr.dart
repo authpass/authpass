@@ -2337,6 +2337,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mailScreenTitle => 'Addresses mails AuthPass';
 
   @override
+  String get mailSignOut => 'Sign out';
+
+  @override
+  String get mailSignOutTitle => 'Sign out of AuthPass Cloud?';
+
+  @override
+  String get mailSignOutBody =>
+      'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
+
+  @override
   String get mailTabBarTitleMailbox => 'Boite mail';
 
   @override

@@ -3485,10 +3485,10 @@ abstract class AppLocalizations {
   /// **'Load website icons'**
   String get preferenceDynamicLoadIcons;
 
-  /// preferences: dynamically load website icons help text.
+  /// Setting “Load website icons”: tells what is sent to whom. The request goes to the server of AuthPass, not to the website.
   ///
   /// In en, this message translates to:
-  /// **'Asks the address in the field {urlFieldName} for its icon. The website can see that request.'**
+  /// **'Sends the address in the field {urlFieldName} to the AuthPass server, which finds the icon.'**
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName);
 
   /// Title of the form which changes an entry. Also the name of its shortcut.
@@ -3889,6 +3889,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AuthPass Mail'**
   String get mailScreenTitle;
+
+  /// Menu of the mail screen, and the button which confirms it: signs out of AuthPass Cloud on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get mailSignOut;
+
+  /// Title of the question before signing out. AuthPass Cloud is a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of AuthPass Cloud?'**
+  String get mailSignOutTitle;
+
+  /// Explains what signing out of AuthPass Cloud means. The link comes in an email to the address the user signs in with.
+  ///
+  /// In en, this message translates to:
+  /// **'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.'**
+  String get mailSignOutBody;
 
   /// title for the tab showing list of mailboxes.
   ///
