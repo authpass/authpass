@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/create_file.dart';
@@ -184,13 +185,26 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
       if (keyFile == null || !mounted) {
         return;
       }
-      await kdbxBloc.saveFile(
-        widget.file,
-        updateCredentials: KeyFileComposite(
-          password: password,
-          keyFile: keyFile.credentials,
-        ),
-      );
+      var saved = false;
+      while (!saved) {
+        try {
+          await kdbxBloc.saveFile(
+            widget.file,
+            updateCredentials: KeyFileComposite(
+              password: password,
+              keyFile: keyFile.credentials,
+            ),
+          );
+          saved = true;
+        } on CloudSignInRequiredException catch (e) {
+          if (!mounted) {
+            rethrow;
+          }
+          if (!await DialogUtils.showSaveError(context, e)) {
+            return;
+          }
+        }
+      }
       final chosen = keyFile.chosenName;
       // ignore: use_build_context_synchronously
       context.showSnackBar(
