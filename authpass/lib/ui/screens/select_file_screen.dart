@@ -512,7 +512,10 @@ class _RecentVaultTile extends StatelessWidget {
               TextButton(
                 onPressed: () async {
                   await context.read<AppDataBloc>().update((builder, data) {
-                    builder.previousFiles.remove(file);
+                    // Another tab can have changed its name.
+                    builder.previousFiles.removeWhere(
+                      (other) => other.uuid == file.uuid,
+                    );
                   });
                   if (context.mounted) {
                     Navigator.of(context).pop();
