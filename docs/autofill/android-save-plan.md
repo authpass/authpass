@@ -91,8 +91,9 @@ the unlock otherwise. Somebody can have opened AuthPass by hand in between.
   still lead to the search or the unlock, but don't name a login any more.
 - Remember the last four requests that showed rows. Every field that gets the
   focus makes a request, even in a messenger, and must not push out the login.
-- A row works until it filled something. Cancelling a fingerprint or the
-  confirmation must allow another try.
+- Cancelling a fingerprint or the confirmation allows another try. So does a
+  fill: after a wrong password Android can show the same rows again. A used row
+  is an old row, so it asks.
 - Everything is only in memory. An unknown token does nothing. That includes all
   rows from before Android ended the AuthPass process.
 - Protect the confirmation after an unlock against windows on top of it, as the
