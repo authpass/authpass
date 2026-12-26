@@ -3953,7 +3953,7 @@ abstract class AppLocalizations {
   /// Shown if a vault in AuthPass Cloud could not be saved, because the user is signed out. After signing in, the vault is saved without asking again.
   ///
   /// In en, this message translates to:
-  /// **'Your changes are not saved yet, because you have to sign in to AuthPass Cloud again. Keep the vault open until then, or they are lost.'**
+  /// **'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.'**
   String get saveSignInBody;
 
   /// Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault.

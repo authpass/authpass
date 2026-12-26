@@ -2785,7 +2785,7 @@
   "@saveSignInTitle": {
     "description": "Title of a dialog. A vault in AuthPass Cloud could not be saved, because the user is signed out."
   },
-  "saveSignInBody": "Your changes are not saved yet, because you have to sign in to AuthPass Cloud again. Keep the vault open until then, or they are lost.",
+  "saveSignInBody": "Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.",
   "@saveSignInBody": {
     "description": "Shown if a vault in AuthPass Cloud could not be saved, because the user is signed out. After signing in, the vault is saved without asking again."
   },

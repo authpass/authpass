@@ -303,6 +303,48 @@ void main() {
 
       respond = () => http.Response('', 500);
       await expectLater(save(), throwsA(isNot(isA<StorageException>())));
+
+      // The server has no other answer for a download.
+      respond = () => http.Response('', 404);
+      requests.clear();
+      await expectLater(provider.loadEntity(entity), signInRequired);
+      expect(requests, hasLength(1));
+    });
+
+    storedToken = token(confirmed: true);
+    await withBloc((bloc) async {
+      final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+        ..authPassCloudBloc = bloc;
+      final entity = CloudStorageEntity(
+        (b) => b
+          ..id = 'synthetic'
+          ..name = 'vault.kdbx'
+          ..type = CloudStorageEntityType.file,
+      );
+      respond = () => http.Response('', 404);
+
+      // The server no longer accepts the token.
+      responses['/email/status'] = http.Response('', 401);
+      await expectLater(
+        provider.loadEntity(entity),
+        throwsA(isA<CloudSignInRequiredException>()),
+      );
+
+      // The file is really gone, or nobody knows better.
+      for (final status in [
+        http.Response(
+          json.encode({'status': 'confirmed'}),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+        http.Response('', 500),
+      ]) {
+        responses['/email/status'] = status;
+        await expectLater(
+          provider.loadEntity(entity),
+          throwsA(isNot(isA<StorageException>())),
+        );
+      }
     });
   });
 

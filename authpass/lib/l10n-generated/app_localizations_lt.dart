@@ -2356,7 +2356,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get saveSignInBody =>
-      'Your changes are not saved yet, because you have to sign in to AuthPass Cloud again. Keep the vault open until then, or they are lost.';
+      'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.';
 
   @override
   String get saveSignInButton => 'Sign in';

@@ -92,10 +92,36 @@ class AuthPassCloudProvider extends CloudStorageProvider
     try {
       return await request();
     } on UnexpectedResponseException catch (e, stackTrace) {
-      if (e.status != OpenApiHttpStatus.unauthorized) {
+      final signInRequired = switch (e.status) {
+        OpenApiHttpStatus.unauthorized => true,
+        // Shared files can be downloaded without a sign in. So the server does
+        // not tell that it is missing, only that there is no such file.
+        OpenApiHttpStatus.notFound => !await _isSignInValid(),
+        _ => false,
+      };
+      if (!signInRequired) {
         rethrow;
       }
       Error.throwWithStackTrace(CloudSignInRequiredException(), stackTrace);
+    }
+  }
+
+  /// Asks the server too, as it can stop accepting the stored sign in. If it
+  /// cannot be asked, the sign in counts as valid.
+  Future<bool> _isSignInValid() async {
+    if (!isAuthenticated) {
+      return false;
+    }
+    try {
+      final c = await getClient();
+      await c.emailStatusGet();
+      return true;
+    } on UnexpectedResponseException catch (e) {
+      return e.status != OpenApiHttpStatus.unauthorized;
+    } catch (e) {
+      // Only log the type, the message can contain the response.
+      _logger.info('Unable to check the sign in. (${e.runtimeType})');
+      return true;
     }
   }
 

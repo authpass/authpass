@@ -1,4 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
@@ -10,6 +15,36 @@ import 'package:material_ui/material_ui.dart';
 import '../util/kdbx3_fixture.dart';
 import '../util/kdbx4_upgrade_util.dart';
 import '../util/main_app_util.dart';
+
+class _Provider extends Fake implements CloudStorageProvider {}
+
+/// A vault in AuthPass Cloud, as far as saving is concerned.
+class _CloudFileSource extends UpgradeFileSource
+    implements FileSourceCloudStorage {
+  _CloudFileSource(super.stored, {super.cached, required super.uuid});
+
+  int refusedWrites = 0;
+
+  @override
+  Future<Map<String, dynamic>> write(
+    Uint8List bytes,
+    Map<String, dynamic>? previousMetadata,
+  ) async {
+    if (signedOut) {
+      refusedWrites++;
+    }
+    return (await super.write(bytes, previousMetadata))!;
+  }
+
+  @override
+  final CloudStorageProvider provider = _Provider();
+
+  @override
+  String storageName(AppLocalizations loc) => 'AuthPass Cloud';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// Signs in with a new token, which the storage accepts again.
 class _Cloud extends FakeMailCloud {
@@ -38,26 +73,41 @@ void main() {
   final signInScreen = find.byType(AuthPassCloudAuthScreen);
 
   late UpgradeHarness harness;
-  late UpgradeFileSource second;
+  late _CloudFileSource second;
   late _Cloud cloud;
 
-  /// Two vaults in AuthPass Cloud, which cannot be saved.
-  Future<void> open(WidgetTester tester, {bool tokenRejected = false}) async {
+  /// Two vaults in AuthPass Cloud, which cannot be saved. With [fromCache] they
+  /// could not be downloaded either, like after a restart.
+  Future<void> open(
+    WidgetTester tester, {
+    bool tokenRejected = false,
+    bool fromCache = false,
+  }) async {
     await tester.runAsync(() async {
-      Future<UpgradeFileSource> source(String uuid) async {
+      Future<_CloudFileSource> source(String uuid) async {
         final file = KdbxFormat().create(kdbx3FixtureCredentials(), uuid);
         file.body.rootGroup.addEntry(
           KdbxEntry.create(file, file.body.rootGroup)
             ..setString(KdbxKeyCommon.TITLE, PlainValue('Entry $uuid')),
         );
-        return UpgradeFileSource(await file.save(), uuid: uuid)
-          ..signedOut = true;
+        final bytes = await file.save();
+        return _CloudFileSource(
+          bytes,
+          uuid: uuid,
+          cached: fromCache ? bytes : null,
+        )..signedOut = fromCache;
       }
 
       harness = await UpgradeHarness.create(await source('first'));
       second = await source('second');
       for (final source in [harness.source, second]) {
-        await harness.bloc.openFile(source, kdbx3FixtureCredentials()).last;
+        final opened = harness.bloc.openFile(source, kdbx3FixtureCredentials());
+        if (fromCache) {
+          await opened.handleError((Object _) {}).drain<void>();
+        } else {
+          await opened.last;
+        }
+        source.signedOut = true;
       }
     });
     cloud = _Cloud([harness.source, second], signedIn: tokenRejected);
@@ -114,10 +164,14 @@ void main() {
     await tester.pump();
   }
 
-  for (final tokenRejected in [false, true]) {
-    testWidgets('signing in saves all vaults '
-        '(token no longer valid: $tokenRejected)', (tester) async {
-      await open(tester, tokenRejected: tokenRejected);
+  for (final (tokenRejected, fromCache) in [
+    (false, false),
+    (true, false),
+    (false, true),
+  ]) {
+    testWidgets('signing in saves all vaults (token no longer valid: '
+        '$tokenRejected, opened from the cache: $fromCache)', (tester) async {
+      await open(tester, tokenRejected: tokenRejected, fromCache: fromCache);
       await show(tester);
       await edit(tester);
       await tester.tap(find.byIcon(AppIcons.save));
@@ -125,6 +179,8 @@ void main() {
       expect(find.text(loc.saveSignInBody), findsOneWidget);
       expect(find.textContaining('Exception'), findsNothing);
       expect(harness.source.written, isEmpty);
+      // What came from the cache can be outdated, so it is downloaded first.
+      expect(second.refusedWrites, fromCache ? 0 : 1);
 
       await signIn(tester);
       expect(cloud.cleared, tokenRejected ? 1 : 0);

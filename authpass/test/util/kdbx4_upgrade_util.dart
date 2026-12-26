@@ -72,6 +72,9 @@ class UpgradeFileSource extends FileSource {
 
   @override
   Stream<FileContent> load() async* {
+    if (signedOut) {
+      throw CloudSignInRequiredException();
+    }
     if (offline) {
       throw StateError('offline');
     }
