@@ -23,6 +23,9 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
   bool? _previews;
   bool? _passkeys;
   bool _checking = true;
+
+  /// Android has had AutoFill since version 8.
+  bool _supported = true;
   List<BrowserAutofillStatus> _browsers = [];
 
   @override
@@ -40,6 +43,16 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
 
   Future<void> _refresh() async {
     final revision = ++_revision;
+    if (!AndroidPopupSession.isLauncher &&
+        !await _service.hasAutofillServicesSupport) {
+      if (mounted) {
+        setState(() {
+          _checking = false;
+          _supported = false;
+        });
+      }
+      return;
+    }
     bool? enabled;
     try {
       enabled = await _service.hasEnabledAutofillServices;
@@ -98,6 +111,12 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     final loc = AppLocalizations.of(context);
     if (_checking) {
       return const LinearProgressIndicator();
+    }
+    if (!_supported) {
+      return ListTile(
+        leading: const Icon(AppIcons.autofillOff),
+        title: Text(loc.androidAutofillUnsupported),
+      );
     }
     return Column(
       children: [
@@ -165,24 +184,27 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
             },
           ),
         ],
-        SwitchListTile(
-          secondary: const Icon(AppIcons.identity),
-          title: Text(loc.androidAutofillPreviews),
-          subtitle: Text(loc.androidAutofillPreviewsHelp),
-          value: _previews == true,
-          onChanged: (value) async {
-            final saved = await AndroidPopupSession.setPreviews(value);
-            if (!context.mounted) {
-              return;
-            }
-            if (!saved) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(loc.androidAutofillPreviewsFailed)),
-              );
-            }
-            await _refresh();
-          },
-        ),
+        // Before Android 12, there is no menu which could show accounts.
+        if (AndroidPopupSession.isLauncher) ...[
+          SwitchListTile(
+            secondary: const Icon(AppIcons.identity),
+            title: Text(loc.androidAutofillPreviews),
+            subtitle: Text(loc.androidAutofillPreviewsHelp),
+            value: _previews == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setPreviews(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidAutofillPreviewsFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+        ],
       ],
     );
   }

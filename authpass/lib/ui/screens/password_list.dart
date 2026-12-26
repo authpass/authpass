@@ -1266,7 +1266,9 @@ class _PasswordListContentState extends State<PasswordListContent>
             if (AuthPassPlatform.isIOS) {
               await context.read<KdbxBloc>().autofillIdentities.requestEnable();
             } else if (AndroidPopupSession.isLauncher) {
-              await Navigator.of(context).push(PreferencesScreen.route());
+              await Navigator.of(context).push(
+                PreferencesScreen.route(page: SettingsPage.autofill),
+              );
             } else {
               await AutofillService().requestSetAutofillService();
             }
@@ -1913,11 +1915,12 @@ class NoPasswordsEmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.max,
-      children: <Widget>[
-        ...?listPrefix,
-        Expanded(
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverList.list(children: listPrefix ?? const []),
+        // Scrolls if there is not enough room, for example with large text.
+        SliverFillRemaining(
+          hasScrollBody: false,
           child: Padding(
             padding: const EdgeInsets.all(32.0),
             child: Align(

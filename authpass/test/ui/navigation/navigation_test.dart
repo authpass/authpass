@@ -406,19 +406,25 @@ void main() {
     expect(harness.bloc.openedFiles.values, isEmpty);
   });
 
-  testWidgets('the menu of the settings asks before it loses an edit', (
+  testWidgets('locking in the settings asks before it loses an edit', (
     tester,
   ) async {
     final harness = await show(tester, size: tablet);
     await edit(tester);
     await tap(tester, find.text(loc.navSettings));
-    await tap(
-      tester,
-      find.descendant(
-        of: find.byType(PreferencesScreen),
-        matching: find.byIcon(AppIcons.more),
-      ),
-    );
+    await tap(tester, find.text(loc.lockAllFiles));
+    expect(find.text(loc.unsavedChangesWarningTitle), findsOneWidget);
+    expect(harness.bloc.openedFiles.values, isNotEmpty);
+  });
+
+  testWidgets('the settings from the menu of a Mac ask, too', (tester) async {
+    final harness = await show(tester, size: tablet);
+    await edit(tester);
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(PreferencesScreen.route())
+        .ignore();
+    await tester.pumpAndSettle();
     await tap(tester, find.text(loc.lockAllFiles));
     expect(find.text(loc.unsavedChangesWarningTitle), findsOneWidget);
     expect(harness.bloc.openedFiles.values, isNotEmpty);
@@ -583,6 +589,12 @@ void main() {
       expect(find.byType(PreferencesScreen), findsOneWidget);
     });
   }
+
+  testWidgets('the bar at the bottom ignores the status bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    await show(tester);
+    expect(tester.getSize(find.byType(NavigationBar)).height, 72 + 34);
+  });
 
   for (final size in [phone, tablet, computer]) {
     testWidgets('filling a login only needs the list at ${size.width}', (

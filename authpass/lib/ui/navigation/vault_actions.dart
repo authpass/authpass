@@ -19,7 +19,7 @@ import 'package:provider/provider.dart';
 
 /// Asks before something closes the open entry, if it has an unsaved edit.
 Future<bool> confirmLeavingEdit(BuildContext context) async =>
-    context.read<AppNavigation?>()?.hasUnsavedEdit?.call() != true ||
+    AppNavigation.current?.hasUnsavedEdit?.call() != true ||
     await EntryDetailsScreen.confirmDiscard(context);
 
 /// Closes all vaults. They can be opened again with Quick Unlock.
