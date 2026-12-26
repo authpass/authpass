@@ -23,6 +23,34 @@ the instructions and a manual recheck remain available.
 reuse. Enabling previews allows up to two titles and masked usernames in
 Android's dropdown. Turning them off invalidates active selections.
 Android may still display an old label until it refreshes the form.
+
+**Suggestions in the keyboard** starts off too. With it on, the same rows
+appear as chips above the keys, if the keyboard asked for them. Tapping one
+goes through the same checks as the dropdown. Android draws the chips, so the
+keyboard can't read them. If there is not enough room, accounts are left out,
+never Search. Each row keeps its dropdown version, which Android uses if the
+keyboard supports no chips. Some keyboards ask for chips and don't show them.
+That is what the switch is for. While it is off, Android still asks the
+keyboard, because the service configuration is fixed, but AuthPass adds no
+chips and Android shows the dropdown.
+
+Checked with a debug build and synthetic logins on the Galaxy A54 with
+Android 17 and Samsung Keyboard, on 26 December 2026:
+
+| Case | Result |
+| --- | --- |
+| Switch off | The dropdown as before, 76 ms after the request |
+| Open vault, previews off | One chip, **Search AuthPass**. Search, confirm and fill worked |
+| Previews on, two matches in an app | Both accounts, and Search after scrolling the strip. Cancelling the second kept the chips and the empty form. Choosing the first then filled both fields |
+| Chrome 159 over HTTPS, exact match | One tap filled only the login form. The new password field got no chips |
+| AuthPass not running | **Unlock AuthPass** after about a second, then fill |
+| Dark mode | Readable, with the logo in its own colors |
+| Tap an account after the reuse time ended | Nothing was filled. The old chips stayed, and tapping one did nothing |
+
+Rows expire after 60 seconds, even with an open vault. Before the switch can be
+on by default, a tap on an old one should lead to search or unlock, see the
+[save plan](android-save-plan.md#1-old-suggestions). Other keyboards and browsers and a release build are untested.
+
 The database's **AutoFill** switch excludes it from direct matches,
 private search and automatic reopening in the picker. The legacy picker
 also checks exclusions, including before handing credentials to Android.
@@ -1169,5 +1197,5 @@ finishing. A cold process has no Dart vault to reuse.
    zero file chooser visits and zero repeat vault unlocks while eligible.
    Verify focus, keyboard, Back and another fill after clearing fields.
    Check API 30 fallback, API 31 and the A54 on API 37 in a release-like
-   build. Keep a feature flag for rollback. Add keyboard inline suggestions,
-   remembered account preferences and username-only forms separately.
+   build. Keep a feature flag for rollback. Add remembered account
+   preferences and username-only forms separately.

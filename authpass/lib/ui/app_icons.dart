@@ -54,6 +54,7 @@ abstract final class AppIcons {
   static const IconData identity = Symbols.badge_rounded;
   static const IconData info = Symbols.info_rounded;
   static const IconData key = Symbols.key_rounded;
+  static const IconData keyboard = Symbols.keyboard_rounded;
   static const IconData language = Symbols.translate_rounded;
   static const IconData link = Symbols.link_rounded;
   static const IconData linkOff = Symbols.link_off_rounded;

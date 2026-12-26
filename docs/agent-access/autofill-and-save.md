@@ -64,7 +64,7 @@ August 2025;
 | Browser-reported frame origin, documentId, form-action check | yes | yes; the frame origin is the url stored | the system supplies the origin | the system supplies the origin | yes |
 | Approval prompt with Mac presence | for saves, and for agent fills | yes | for saves | same design, native UI | yes |
 | `CredentialMatcher`, the shared TOTP utility | yes | no: updates compare the full origin against one stored url | yes | yes (already) | yes, to show existing entries in the prompt |
-| Password generator | — | — | for generate-password requests | for generate-password requests | yes, once moved and extended (below) |
+| Password generator | yes, for a new login | — | for generate-password requests | for generate-password requests | yes, once moved and extended (below) |
 
 iOS gets the shared logic but none of the transport: its extension cannot talk
 to the app ([research](../autofill/research.md)). iOS saving stays as
@@ -424,6 +424,83 @@ extension-plus-native-host designs in general. Defences:
 
 There is never a silent save, no standing grant covers writes, and offers are
 rate-limited per site.
+
+### Order for people
+
+Decided 2026-12-26. The list above describes the last of three steps. Each one
+is useful by itself and is released separately. None of them works in an agent
+tab, and P15 applies to all of them.
+
+**Step 1. New login on sign-up forms.** "New login" exists in the chooser of the
+app. It generates a password, saves the entry and fills it in. The extension
+skips every form with a `new-password` field, so many sign-ups don't get it.
+
+- Accept a form with one `new-password` field, or two for the confirmation, and
+  at most one field for the username. Refuse it if there is also a
+  `current-password` or `one-time-code` field.
+- Fill the username, the password and its confirmation, or nothing. A password
+  that is longer than the field's `maxlength` must not be saved, so the request
+  has to name that length.
+- For these forms the chooser opens with "New login". Never fill a saved
+  password there.
+- If the page has a username already, send it, and show it as page-chosen text
+  (below). Otherwise the person types it in AuthPass.
+- If there is a login for this website and username, show it and don't create
+  another one. Updating it comes with step 2.
+
+**Step 2. Save on click.** The person types a login and clicks the AuthPass
+button or uses the shortcut before submitting. Today that does nothing, because
+the extension only accepts empty fields.
+
+- AuthPass opens with "Save this login", and a way to choose a saved login
+  instead. If the page has a login that Chrome filled in, choosing comes first,
+  as today.
+- A new login is saved after the presence check. With the same username at this
+  exact origin, the only choices are **Update password** and cancel. A second
+  entry would only be hard to tell from the first one.
+- This includes forms to change a password. The rules for the candidates are
+  those of the list above.
+- No new permission is needed. The click gives access to the page, though not to
+  a sign-in frame from another host (*Embedded sign-in forms*).
+
+**Step 3. Offer after signing in.** The list above, as a switch that is off by
+default. It needs access to the websites beforehand. The extension already has
+an optional permission for that, for the button in login fields. Someone who
+allowed websites for the button hasn't agreed to this, so it needs its own
+switch. Turning it on asks for access to all websites, or uses the hosts that
+are allowed already.
+
+**For steps 2 and 3**
+
+- The extension sends a typed password to the app for the first time. It reads it
+  only for a request, or when the form is submitted, and keeps no copy.
+  [PRIVACY.md](../../browser_extensions/autofill/chrome/store/PRIVACY.md) and the
+  answers in the Chrome Web Store have to say so before the release.
+- An older app refuses a request with a key it doesn't know. So the status reply
+  has to say what the app can do, as with `frames`. Otherwise the extension asks
+  for an update of the app.
+- Changing the password of an entry is new in `KdbxBloc`. It is built once, for
+  [Android](../autofill/android-save-plan.md#writing-to-the-vault), with the old
+  password in the history, without merging, and taken back if saving fails.
+- If a login couldn't be saved, say so and keep it on screen, to try again or to
+  copy the password.
+
+### Remembering a website
+
+Decided 2026-12-26, the same rule as on
+[Android](../autofill/android-save-plan.md#websites). A remembered website is
+stored in the entry and then counts as a match on every device.
+
+- **Remember this website for this login** is offered only if the login has no
+  website yet, or one on the same registrable domain.
+- If it has a website on another domain, the login can still be filled once,
+  after the confirmation that shows both addresses. Otherwise one wrong choice on
+  a fake page would give it the login for good.
+- Such a website can still be added by editing the entry.
+
+Today the chooser does it the other way round: it has the checkbox for every
+other domain, and none on the same one. This is a small change of its own, which
+doesn't have to wait for the steps above.
 
 ### Text the page chose
 
@@ -886,7 +963,6 @@ kind of write undermines the origin binding itself.
 What users of other password-manager extensions will expect, and this doc does
 not yet design:
 
-- a password generator on sign-up forms for people;
 - a "never offer to save here" list;
 - HTTP basic-auth prompts;
 - filling logins in frames from another site.
@@ -947,7 +1023,8 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   pairing and socket at lower risk and is useful on its own; agent fills then
   add only the MCP bridge and the prompt; saving brings the write risks and
   comes after both. Mode B follows, then passkeys (design.md, *Phases*,
-  has the whole order).
+  has the whole order). **Open since 2026-12-26:** whether the steps for people
+  (*Order for people*) still wait for agent fills. They don't depend on them.
 - **P17. Staged edits at merge. Decided 2026-12-21: shown as a diff.**
   **It depends on the kdbx merge being safe first.** Decision 8 applies
   staged edits "via the existing kdbx merge", and issue #439 records
