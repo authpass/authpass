@@ -152,15 +152,7 @@ class PlacesList extends StatelessWidget {
               PlaceTile(
                 icon: const Icon(AppIcons.openFile),
                 name: loc.menuItemOpenAnotherFile,
-                onTap: () async {
-                  // Asks here, as nobody above the sheet knows of the edit.
-                  if (await confirmLeavingEdit(context) && context.mounted) {
-                    _leave(
-                      context,
-                      (navigator) => openAnotherVault(navigator.context),
-                    );
-                  }
-                },
+                onTap: () => openAnotherVault(context, onLeave: onLeave),
               ),
             ],
           ],
