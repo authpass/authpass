@@ -5246,6 +5246,24 @@ abstract class AppLocalizations {
   /// **'About {name}'**
   String recentVaultDetails(String name);
 
+  /// Only on the website web.authpass.app. Title of the question before a vault is deleted from the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String deleteStoredVaultTitle(String name);
+
+  /// Below deleteStoredVaultTitle. The buttons are Cancel, deleteStoredVaultDownload and Delete.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the vault from this browser. If you have no other copy, everything in it is lost. You can download it first.'**
+  String get deleteStoredVaultBody;
+
+  /// Button below deleteStoredVaultBody. Downloads the vault as a file, and leaves the question open.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get deleteStoredVaultDownload;
+
   /// Title of the screen with the places a vault can be opened from: this device, cloud storages, a web address.
   ///
   /// In en, this message translates to:

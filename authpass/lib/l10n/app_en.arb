@@ -3763,6 +3763,24 @@
       }
     }
   },
+  "deleteStoredVaultTitle": "Delete {name}?",
+  "@deleteStoredVaultTitle": {
+    "description": "Only on the website web.authpass.app. Title of the question before a vault is deleted from the browser.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "deleteStoredVaultBody": "This deletes the vault from this browser. If you have no other copy, everything in it is lost. You can download it first.",
+  "@deleteStoredVaultBody": {
+    "description": "Below deleteStoredVaultTitle. The buttons are Cancel, deleteStoredVaultDownload and Delete."
+  },
+  "deleteStoredVaultDownload": "Download",
+  "@deleteStoredVaultDownload": {
+    "description": "Button below deleteStoredVaultBody. Downloads the vault as a file, and leaves the question open."
+  },
   "openVaultTitle": "Where is your vault?",
   "@openVaultTitle": {
     "description": "Title of the screen with the places a vault can be opened from: this device, cloud storages, a web address."

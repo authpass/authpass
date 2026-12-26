@@ -86,6 +86,44 @@ class _Picker extends FileSelectorPlatform {
 XFile _picked(Uint8List bytes, {String name = 'my-vault.kdbx'}) =>
     XFile.fromData(bytes, name: name);
 
+/// Collects the downloads of the running test. Otherwise the browser running
+/// the tests saves the files.
+List<web.HTMLAnchorElement> _catchDownloads() {
+  final downloads = <web.HTMLAnchorElement>[];
+  final onClick = (web.Event event) {
+    final target = event.target;
+    if (target.isA<web.HTMLAnchorElement>()) {
+      event.preventDefault();
+      downloads.add(target! as web.HTMLAnchorElement);
+    }
+  }.toJS;
+  web.document.addEventListener('click', onClick);
+  addTearDown(() => web.document.removeEventListener('click', onClick));
+  return downloads;
+}
+
+/// Changes the app data like another tab, which this one does not notice.
+void _updateInOtherTab(void Function(AppDataBuilder b) updates) {
+  final storage = web.window.localStorage;
+  final data = serializers.deserializeWith(
+    AppData.serializer,
+    jsonDecode(storage.getItem('AppData')!),
+  )!;
+  storage.setItem('AppData', jsonEncode(data.rebuild(updates).toJson()));
+}
+
+/// The app data is saved outside of the fake clock, so this lets both run.
+Future<void> _waitFor(WidgetTester tester, bool Function() condition) async {
+  for (var i = 0; !condition() && i < 200; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+  await tester.pumpAndSettle();
+  expect(condition(), isTrue);
+}
+
 /// The web half of [FileSource]. See `autofill_mirror_test.dart` for why this
 /// has to run in a browser.
 void main() {
@@ -217,22 +255,12 @@ void main() {
       expect((await restored.content().last).content, edited);
     });
 
-    /// Changes the app data like another tab, which this one does not notice.
-    void updateInOtherTab(void Function(AppDataBuilder b) updates) {
-      final storage = web.window.localStorage;
-      final data = serializers.deserializeWith(
-        AppData.serializer,
-        jsonDecode(storage.getItem('AppData')!),
-      )!;
-      storage.setItem('AppData', jsonEncode(data.rebuild(updates).toJson()));
-    }
-
     test('keep what another tab added, removed or changed', () async {
       await (await open('kept')).contentWrite(edited, metadata: null);
       await (await open('removed')).contentWrite(edited, metadata: null);
       final other = FileSourceWeb(databaseName: 'Other', uuid: 'other');
       await other.contentWrite(edited, metadata: null);
-      updateInOtherTab(
+      _updateInOtherTab(
         (b) => b
           ..theme = AppDataTheme.dark
           ..previousFiles.removeWhere((file) => file.uuid == 'removed')
@@ -271,6 +299,252 @@ void main() {
 
         expect((await recent()).map((f) => f.uuid), ['kept']);
       }
+    });
+  });
+
+  group('vaults stored in the browser', () {
+    // How every KDBX file starts.
+    final vault = Uint8List.fromList([
+      ...[0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5],
+      ...bytes,
+    ]);
+
+    Future<void> store(String uuid) => FileSourceWeb(
+      databaseName: 'Family',
+      uuid: uuid,
+    ).contentWrite(vault, metadata: null);
+
+    OpenedFile record(String uuid, String name) => OpenedFile(
+      (b) => b
+        ..uuid = uuid
+        ..sourceType = OpenedFilesSourceType.LocalWeb
+        ..sourcePath = '$name.kdbx'
+        ..name = name,
+    );
+
+    /// Shows the list, which follows [AppDataBloc] as in the app.
+    Future<AppDataBloc> show(
+      WidgetTester tester,
+      List<OpenedFile> files,
+    ) async {
+      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final appDataBloc = AppDataBloc(_Env());
+      final cloudStorage = _CloudStorage();
+      final analytics = _Analytics();
+      await tester.runAsync(
+        () => appDataBloc.update((b, _) => b.previousFiles.replace(files)),
+      );
+      final appData = (await tester.runAsync(appDataBloc.load))!;
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<Env>.value(value: _Env()),
+            StreamProvider<AppData>.value(
+              value: appDataBloc.store.onValueChanged,
+              initialData: appData,
+            ),
+            Provider<AppDataBloc>.value(value: appDataBloc),
+            Provider<CloudStorageBloc>.value(value: cloudStorage),
+            Provider<Analytics>.value(value: analytics),
+            Provider<KdbxBloc>.value(
+              value: KdbxBloc(
+                env: _Env(),
+                appDataBloc: appDataBloc,
+                analytics: analytics,
+                cloudStorageBloc: cloudStorage,
+                quickUnlockStorage: _NoBiometrics(),
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: SelectFileWidget(skipQuickUnlock: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return appDataBloc;
+    }
+
+    Future<void> askToDelete(WidgetTester tester, String name) async {
+      await tester.tap(find.byTooltip(loc.recentVaultDetails(name)));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.removerecentfile), findsNothing);
+      await tester.tap(find.text(loc.deleteAction));
+      await _waitFor(
+        tester,
+        () => find.text(loc.deleteStoredVaultBody).evaluate().isNotEmpty,
+      );
+      expect(find.text(loc.deleteStoredVaultTitle(name)), findsOneWidget);
+    }
+
+    test('are told apart from the settings of the app', () async {
+      await store('vault');
+      web.window.localStorage.setItem('settings', '{"theme": null}');
+      expect(FileSourceWeb.storedUuids, ['vault']);
+    });
+
+    test('are listed without a record, and are no first run', () async {
+      expect(AppData().isFirstRun, isTrue);
+      await store('known');
+      await store('lost');
+      final data = AppData((b) => b.previousFiles.add(record('known', 'A')));
+      expect(data.lostWebUuids, ['lost']);
+      final source = OpenedFile.lostWebFile(
+        'lost',
+        name: 'Lost',
+      ).toFileSource(_CloudStorage());
+      expect(source.displayName, 'Lost');
+      expect((await source.content().last).content, vault);
+      expect(AppData().isFirstRun, isFalse);
+    });
+
+    testWidgets('are all listed, also more than five', (tester) async {
+      final files = [
+        for (var i = 0; i < 7; i++) ...[
+          record('uuid$i', 'Vault $i'),
+        ],
+      ];
+      for (final file in files) {
+        await tester.runAsync(() => store(file.uuid));
+      }
+      await tester.runAsync(() => store('lost'));
+      await show(tester, files);
+      await _waitFor(
+        tester,
+        () => find.text(loc.unnamedFilePlaceholder).evaluate().isNotEmpty,
+      );
+
+      for (final file in files) {
+        expect(find.text(file.name), findsOneWidget);
+      }
+    });
+
+    testWidgets('can be told apart without their names', (tester) async {
+      await tester.runAsync(() => store('3f2a91bc-1'));
+      await tester.runAsync(() => store('77e0d4aa-1'));
+      await show(tester, []);
+      await _waitFor(
+        tester,
+        () => find.text('(Unnamed) · 3f2a91bc').evaluate().isNotEmpty,
+      );
+      expect(find.text('(Unnamed) · 77e0d4aa'), findsOneWidget);
+    });
+
+    testWidgets('keep their name if another tab saved them', (tester) async {
+      await tester.runAsync(() => store('work'));
+      final appDataBloc = await show(tester, [record('work', 'Work')]);
+      expect(find.text('Work'), findsOneWidget);
+
+      await tester.runAsync(() => store('family'));
+      _updateInOtherTab((b) => b.previousFiles.add(record('family', 'Family')));
+      web.window.dispatchEvent(web.StorageEvent('storage'));
+      await _waitFor(tester, () => find.text('Family').evaluate().isNotEmpty);
+      expect(find.text('Work'), findsOneWidget);
+      expect(find.textContaining(loc.unnamedFilePlaceholder), findsNothing);
+
+      // Without an event, for example because this tab was asleep.
+      _updateInOtherTab((b) {
+        final index = b.previousFiles.build().indexWhere(
+          (file) => file.uuid == 'family',
+        );
+        b.previousFiles[index] = record('family', 'Renamed');
+      });
+      await tester.tap(find.byTooltip(loc.recentVaultDetails('Family')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(loc.deleteAction));
+      await _waitFor(
+        tester,
+        () => find.text(loc.deleteStoredVaultBody).evaluate().isNotEmpty,
+      );
+      expect(find.text(loc.deleteStoredVaultTitle('Renamed')), findsOneWidget);
+      expect(FileSourceWeb.storedUuids, unorderedEquals(['family', 'work']));
+      final data = (await tester.runAsync(appDataBloc.load))!;
+      expect(data.previousFiles.map((f) => f.uuid), ['work', 'family']);
+    });
+
+    test('get a name even if they have none of their own', () {
+      final file = OpenedFile.fromFileSource(
+        FileSourceWeb(databaseName: 'Placeholder', uuid: 'unnamed'),
+        '',
+      );
+      expect(file.name, 'Placeholder');
+      expect(file.sourcePath, 'Placeholder');
+    });
+
+    testWidgets('are deleted together with their record', (tester) async {
+      await tester.runAsync(() => store('family'));
+      await tester.runAsync(() => store('work'));
+      final appDataBloc = await show(tester, [
+        record('family', 'Family'),
+        record('work', 'Work'),
+      ]);
+
+      await askToDelete(tester, 'Family');
+      await tester.tap(find.text(loc.deleteAction));
+      await _waitFor(
+        tester,
+        () => appDataBloc.store.cachedValue!.previousFiles.length == 1,
+      );
+
+      expect(find.text('Family'), findsNothing);
+      expect(find.text('Work'), findsOneWidget);
+      expect(FileSourceWeb.storedUuids, ['work']);
+      final data = (await tester.runAsync(appDataBloc.load))!;
+      expect(data.previousFiles.map((f) => f.uuid), ['work']);
+    });
+
+    testWidgets('are deleted without a record', (tester) async {
+      await tester.runAsync(() => store('lost'));
+      await show(tester, []);
+      await _waitFor(
+        tester,
+        () => find.text(loc.unnamedFilePlaceholder).evaluate().isNotEmpty,
+      );
+
+      await askToDelete(tester, loc.unnamedFilePlaceholder);
+      await tester.tap(find.text(loc.deleteAction));
+      await _waitFor(
+        tester,
+        () => find.text(loc.unnamedFilePlaceholder).evaluate().isEmpty,
+      );
+
+      expect(find.text(loc.setupHeadline), findsOneWidget);
+      expect(FileSourceWeb.storedUuids, isEmpty);
+    });
+
+    testWidgets('can be downloaded first, and are kept after a cancel', (
+      tester,
+    ) async {
+      final downloads = _catchDownloads();
+      await tester.runAsync(() => store('family'));
+      await show(tester, [record('family', 'Family')]);
+
+      await askToDelete(tester, 'Family');
+      await tester.tap(find.text(loc.deleteStoredVaultDownload));
+      await _waitFor(tester, () => downloads.isNotEmpty);
+      final downloaded = await tester.runAsync(() async {
+        final response = await web.window
+            .fetch(downloads.single.href.toJS)
+            .toDart;
+        return (await response.arrayBuffer().toDart).toDart.asUint8List();
+      });
+      await tester.pumpAndSettle();
+      expect(downloads.single.download, 'Family.kdbx');
+      expect(downloaded, vault);
+      // The question is still open.
+      expect(find.text(loc.deleteStoredVaultBody), findsOneWidget);
+
+      final context = tester.element(find.text(loc.deleteStoredVaultBody));
+      await tester.tap(
+        find.text(MaterialLocalizations.of(context).cancelButtonLabel),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Family'), findsOneWidget);
+      expect(FileSourceWeb.storedUuids, ['family']);
     });
   });
 
@@ -333,17 +607,7 @@ void main() {
     ('Family 2.0', 'Family 2.0.kdbx'),
   ]) {
     testWidgets('Save In Local File downloads $stored', (tester) async {
-      // Otherwise the browser running the tests saves the file.
-      final downloads = <web.HTMLAnchorElement>[];
-      final onClick = (web.Event event) {
-        final target = event.target;
-        if (target.isA<web.HTMLAnchorElement>()) {
-          event.preventDefault();
-          downloads.add(target! as web.HTMLAnchorElement);
-        }
-      }.toJS;
-      web.document.addEventListener('click', onClick);
-      addTearDown(() => web.document.removeEventListener('click', onClick));
+      final downloads = _catchDownloads();
 
       final cloudStorage = _CloudStorage();
       final bloc = KdbxBloc(
