@@ -1019,6 +1019,17 @@ class AppLocalizationsTr extends AppLocalizations {
       'Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.';
 
   @override
+  String get androidAutofillInline => 'Suggestions in the keyboard';
+
+  @override
+  String get androidAutofillInlineHelp =>
+      'Show AuthPass above the keys instead of in Android’s dropdown. If nothing appears there, your keyboard may not support it. Turn this off again.';
+
+  @override
+  String get androidAutofillInlineFailed =>
+      'Couldn’t change suggestions in the keyboard.';
+
+  @override
   String get androidAutofillVault =>
       'Include this vault in Android autofill suggestions and Search AuthPass.';
 
