@@ -616,7 +616,7 @@ void main() {
       expect(find.byType(CloudMailboxTabScreen), findsNothing);
       expect(titles(tester), contains('Bank'));
 
-      // Another device can end this at any time.
+      // Signing out hides the mail, wherever that happens.
       await tap(tester, mail);
       cloud.signedIn = false;
       await tester.pumpAndSettle();
