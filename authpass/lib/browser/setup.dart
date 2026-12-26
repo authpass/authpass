@@ -124,7 +124,9 @@ class _SetupState extends State<Setup> {
           scrollable: true,
           title: Text(loc.chromeRepair),
           content: Text(
-            Platform.isWindows
+            Platform.isLinux
+                ? loc.chromeRepairDetailsLinux
+                : Platform.isWindows
                 ? loc.chromeRepairDetails
                 : loc.chromeRepairDetailsMac,
           ),
@@ -190,11 +192,14 @@ class _SetupState extends State<Setup> {
       await demoChannel.invokeMethod<void>('openGuide'); // NON-NLS
     } on Exception catch (_) {
       // The helper accepts the same Chrome only. Waiting would be in vain.
-      if (Platform.isWindows) {
+      if (!Platform.isMacOS) {
         if (mounted) {
           setState(() {
             installationFailed = true;
-            installation = AppLocalizations.of(context).chromeNotFoundWindows;
+            final loc = AppLocalizations.of(context);
+            installation = Platform.isLinux
+                ? loc.chromeNotFoundLinux
+                : loc.chromeNotFoundWindows;
           });
         }
         return false;
@@ -222,6 +227,8 @@ class _SetupState extends State<Setup> {
               Text(
                 smoke
                     ? 'Simulate authentication before filling in Chrome' // NON-NLS
+                    : Platform.isLinux
+                    ? loc.chromeAskLinux
                     : Platform.isWindows
                     ? loc.chromeAskWindows
                     : loc.chromeAskMac,
@@ -376,7 +383,9 @@ class _SetupState extends State<Setup> {
             title: loc.chromePairStep,
             details: loc.chromePairStepInfo,
             problem: !demo.configured
-                ? Platform.isWindows
+                ? Platform.isLinux
+                      ? loc.chromePolkitUnavailable
+                      : Platform.isWindows
                       ? loc.chromeHelloUnavailable
                       : loc.chromeTouchUnavailable
                 : demo.available.isEmpty
@@ -593,7 +602,9 @@ class _SetupState extends State<Setup> {
           StateHeader(
             AppIcons.error,
             loc.chromePairingUnavailable,
-            details: Platform.isWindows
+            details: Platform.isLinux
+                ? loc.chromeResetLinux
+                : Platform.isWindows
                 ? loc.chromeResetWindows
                 : loc.chromeResetMac,
           ),

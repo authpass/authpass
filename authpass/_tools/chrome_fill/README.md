@@ -32,7 +32,7 @@ removing registration or switching installations.
   Finish pairing at the new location. Disconnect before moving when possible
   because returning to the original path can restore its saved pairing.
   The Microsoft Store (MSIX) build omits Chrome integration pending
-  verification of registry access from outside the package. Linux has no host.
+  verification of registry access from outside the package.
 - On Apple Silicon with macOS 15 or later, select or create
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`
   when prompted. AuthPass remembers that folder as a security-scoped bookmark
@@ -42,11 +42,13 @@ removing registration or switching installations.
   signing keychain. [Checks](check_release.py) verify the archive, the
   unpacked Mac App Store package and the timestamped Developer ID export.
   The rest of the app retains its existing system requirements.
+- Linux x64 requires Google Chrome from google.com and polkit, see
+  [Linux](#linux).
 
-Both platforms use the [registered public key](../../../browser_extensions/autofill/README.md#registered-identity)
+All platforms use the [registered public key](../../../browser_extensions/autofill/README.md#registered-identity)
 and keep `app.authpass.demo` for compatibility with the extension. The
 release builds set `AUTHPASS_CHROME_BETA=true` and `AUTHPASS_CHROME_TEST=false`.
-Neither ships the unpacked extension, sample databases or launcher.
+None ships the unpacked extension, sample databases or launcher.
 
 ### Installed TestFlight and Mac App Store check
 
@@ -332,6 +334,64 @@ but simulates consent for the two pinned fixtures. It tests a native session
 lock notification, restart, policy restoration, denial, closing and reopening
 an app vault, revocation and failed deletion. Test real Hello approval and
 cancellation on an enrolled Windows device before release.
+
+### Linux
+
+It needs x64, Google Chrome from google.com (`/opt/google/chrome/chrome`, not a
+Snap or Flatpak), polkit and a keyring such as GNOME Keyring.
+
+The [release build](../release.sh) puts the helper and the polkit policy next
+to the app. The .deb installs the policy as well, see
+[build_deb.sh](../linux/build_deb.sh). Whoever uses the tarball has to do that
+once, in the folder of AuthPass:
+
+```bash
+sudo install -m 644 app.authpass.policy /usr/share/polkit-1/actions/
+```
+
+Without the policy, AuthPass can't ask for the password and refuses to pair.
+
+The Snap and Flatpak don't offer any of this. They can't write to the folder of
+Chrome, and don't see which program is at the other end of the socket.
+
+For a preview with synthetic vaults, install clang and Node 22+. From
+`authpass/`:
+
+```bash
+sudo install -m 644 _tools/chrome_fill/linux/app.authpass.policy /usr/share/polkit-1/actions/
+_tools/chrome_fill/linux/preview.sh /path/to/new-folder
+```
+
+Start `authpass` in there, and load its `extension` folder in Chrome.
+
+The parts that differ from Windows are in [lib/browser/linux](../../lib/browser/linux):
+
+- AuthPass listens on a Unix socket in `$XDG_RUNTIME_DIR`. Both ends ask the
+  kernel for the program at the other end and compare its path. The
+  [helper](linux/host.cpp) also requires Chrome as its parent. This keeps out
+  accidents and simple imitations. Any program of the same user can get around
+  it, for example by loading its own code into Chrome with `LD_PRELOAD`.
+- The pairing is in the keyring, under a name for the installation folder. An
+  unlocked keyring doesn't keep out other programs of the same user either.
+  They could read the keys in there, or change how often AuthPass asks.
+- Access ends when the screen locks, another user takes over the screen or the
+  computer sleeps, see [session.dart](../../lib/browser/linux/session.dart).
+  AuthPass asks the desktop every few seconds as well. It doesn't offer Chrome
+  autofill on desktops that can't answer, such as Sway or i3.
+- The desktop also needs a polkit agent, which shows the password prompt.
+- polkit shows the text of the policy, not the website. AuthPass shows that.
+
+For the automated test, use a disposable machine with a graphical session,
+D-Bus and an unlocked keyring:
+
+```bash
+_tools/chrome_fill/linux/preview.sh /path/to/smoke --smoke
+node _tools/chrome_fill/run.mjs /opt/google/chrome/chrome /path/to/smoke/authpass --smoke-headed
+node _tools/chrome_fill/run.mjs /opt/google/chrome/chrome /path/to/smoke/authpass --smoke-restart
+```
+
+It simulates the approval. Test the polkit dialog, a real screen lock and
+Wayland by hand before a release.
 
 ## Mac sample databases
 

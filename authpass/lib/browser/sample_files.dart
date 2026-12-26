@@ -76,7 +76,7 @@ class SampleFiles implements ChromeFiles {
 
   factory SampleFiles.bundled() {
     final binary = File(Platform.resolvedExecutable).parent;
-    final contents = Platform.isWindows ? binary : binary.parent;
+    final contents = Platform.isMacOS ? binary.parent : binary;
     final pins = const String.fromEnvironment(
       'DEMO_FILES', // NON-NLS
     ).split(':'); // NON-NLS

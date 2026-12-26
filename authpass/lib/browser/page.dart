@@ -9,6 +9,7 @@ import 'look.dart';
 import 'mac.dart';
 import 'open_files.dart';
 import 'pairing.dart';
+import 'settings.dart';
 import 'setup.dart';
 
 /// Everything about AutoFill: the databases first, then each place that fills.
@@ -149,7 +150,7 @@ class _AutofillPageState extends State<AutofillPage> {
               ],
               if (!chromeFirst) ...chrome,
               if (widget.chromeFailed) ...[
-                Notice(AppLocalizations.of(context).chromeUnavailable),
+                Notice(chromeUnavailable(AppLocalizations.of(context))),
               ],
             ],
           ),
