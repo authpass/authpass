@@ -8,33 +8,43 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// them after the "z".
 @NonNls
 const _plainLetters = {
-  'a': 'àáâãäåāăą',
+  'a': 'àáâãäåāăąạảấầẩẫậắằẳẵặ',
   'ae': 'æ',
   'c': 'çćĉċč',
   'd': 'ďđð',
-  'e': 'èéêëēĕėęě',
+  'e': 'èéêëēĕėęěẹẻẽếềểễệ',
   'g': 'ĝğġģ',
   'h': 'ĥħ',
-  'i': 'ìíîïĩīĭįı',
+  'i': 'ìíîïĩīĭįıỉị',
   'j': 'ĵ',
   'k': 'ķ',
   'l': 'ĺļľŀł',
   'n': 'ñńņňŉ',
-  'o': 'òóôõöøōŏő',
+  'o': 'òóôõöøōŏőơọỏốồổỗộớờởỡợ',
   'oe': 'œ',
   'r': 'ŕŗř',
-  's': 'śŝşšș',
+  's': 'śŝşšșſ',
   'ss': 'ß',
   't': 'ţťŧț',
-  'u': 'ùúûüũūŭůűų',
+  'u': 'ùúûüũūŭůűųưụủứừửữự',
   'w': 'ŵ',
-  'y': 'ýÿŷ',
+  'y': 'ýÿŷỳỵỷỹ',
   'z': 'źżž',
+  'α': 'ά',
+  'ε': 'έ',
+  'η': 'ή',
+  'ι': 'ίϊΐ',
+  'ο': 'ό',
+  'υ': 'ύϋΰ',
+  'ω': 'ώ',
+  'е': 'ёѐ',
 };
 
 final _replacements = {
-  for (final MapEntry(key: plain, value: accented) in _plainLetters.entries)
-    for (final rune in accented.runes) rune: plain,
+  for (final MapEntry(key: plain, value: accented)
+      in _plainLetters.entries) ...{
+    for (final rune in accented.runes) ...{rune: plain},
+  },
 };
 
 /// The combining marks, which some systems write after the plain letter.

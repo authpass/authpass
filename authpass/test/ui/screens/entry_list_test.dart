@@ -2,6 +2,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/entry_avatar.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -166,7 +167,19 @@ void main() {
         tester.getSemantics(find.bySemanticsLabel('M')),
         isSemantics(label: 'M', isHeader: true),
       );
-      expect(find.bySemanticsLabel(RegExp('^Mail')), findsOneWidget);
+      final entry = find.bySemanticsLabel(RegExp('^Mail'));
+      expect(entry, findsOneWidget);
+      // Where the screen reader is has to offer them.
+      expect(
+        tester.getSemantics(entry),
+        isSemantics(
+          hasTapAction: true,
+          customActions: [
+            CustomSemanticsAction(label: loc.swipeCopyPassword),
+            CustomSemanticsAction(label: loc.swipeCopyUsername),
+          ],
+        ),
+      );
     }
     handle.dispose();
   });

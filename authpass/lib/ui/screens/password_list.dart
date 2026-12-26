@@ -1606,7 +1606,6 @@ class SearchAction extends Action<SearchIntent> {
   }
 }
 
-/// A group in the group which the list shows.
 /// Says which letter the entries below it start with.
 class _SectionHeading extends StatelessWidget {
   const _SectionHeading(this.text);
@@ -1633,6 +1632,7 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
+/// A group in the group which the list shows.
 class _SubgroupTile extends StatelessWidget {
   const _SubgroupTile({
     super.key,
@@ -1705,6 +1705,24 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
         vaultColor: vaultColor,
         filterQuery: _filterQuery,
         showGroup: showGroup,
+        semanticsActions: canCopy
+            ? {
+                CustomSemanticsAction(label: loc.swipeCopyPassword): () =>
+                    _copyPassword(
+                      context,
+                      commonFields,
+                      loc,
+                      analyticsAction: 'semantic',
+                    ),
+                CustomSemanticsAction(label: loc.swipeCopyUsername): () =>
+                    _copyUsername(
+                      context,
+                      commonFields,
+                      loc,
+                      analyticsAction: 'semantic',
+                    ),
+              }
+            : null,
         onTap: () {
           //                      Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
           onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
@@ -1721,30 +1739,12 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     if (!canCopy) {
       return row();
     }
-    return Semantics(
-      customSemanticsActions: {
-        CustomSemanticsAction(label: loc.swipeCopyPassword): () =>
-            _copyPassword(
-              context,
-              commonFields,
-              loc,
-              analyticsAction: 'semantic',
-            ),
-        CustomSemanticsAction(label: loc.swipeCopyUsername): () =>
-            _copyUsername(
-              context,
-              commonFields,
-              loc,
-              analyticsAction: 'semantic',
-            ),
-      },
-      child: SwipeToCopy(
-        key: ValueKey(entry.entry.uuid),
-        onCopy: (direction) => direction == SwipeToCopy.username
-            ? _copyUsername(context, commonFields, loc)
-            : _copyPassword(context, commonFields, loc),
-        builder: (context, showSwipe) => row(showSwipe),
-      ),
+    return SwipeToCopy(
+      key: ValueKey(entry.entry.uuid),
+      onCopy: (direction) => direction == SwipeToCopy.username
+          ? _copyUsername(context, commonFields, loc)
+          : _copyPassword(context, commonFields, loc),
+      builder: (context, showSwipe) => row(showSwipe),
     );
   }
 
@@ -2112,6 +2112,7 @@ class PasswordEntryTile extends StatefulWidget {
     required this.filterQuery,
     this.showGroup = true,
     this.vaultColor,
+    this.semanticsActions,
     this.onTap,
     this.trailing,
   });
@@ -2123,6 +2124,9 @@ class PasswordEntryTile extends StatefulWidget {
 
   /// The color of its vault, where there are entries of several.
   final Color? vaultColor;
+
+  /// What a screen reader offers for the row.
+  final Map<CustomSemanticsAction, VoidCallback>? semanticsActions;
   final VoidCallback? onTap;
 
   /// The buttons of the row, which can depend on whether the mouse is over it.
@@ -2192,7 +2196,8 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                     ),
                     child: Text.rich(
                       _highlightFilterQuery(
-                            vm.label?.nullIfBlank(),
+                            // Only spaces are no title either.
+                            vm.section.isEmpty ? null : vm.label,
                             theme.colorScheme,
                           ) ??
                           TextSpan(text: loc.noTitle),
@@ -2257,6 +2262,7 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
     return Semantics(
       container: true,
       selected: isSelected,
+      customSemanticsActions: widget.semanticsActions,
       child: Material(
         color: isSelected
             ? theme.colorScheme.primaryContainer

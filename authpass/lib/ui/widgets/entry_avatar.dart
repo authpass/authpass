@@ -1,4 +1,5 @@
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/utils/predefined_icons.dart';
 import 'package:kdbx/kdbx.dart';
@@ -62,6 +63,8 @@ class EntryAvatar extends StatelessWidget {
           width: size * 0.7,
           height: size * 0.7,
           fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) =>
+              Icon(AppIcons.key, size: size * 0.6),
         ),
       );
     }
