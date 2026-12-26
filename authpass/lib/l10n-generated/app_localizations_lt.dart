@@ -2082,7 +2082,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName) {
-    return 'Asks the address in the field $urlFieldName for its icon. The website can see that request.';
+    return 'Sends the address in the field $urlFieldName to the AuthPass server, which finds the icon.';
   }
 
   @override

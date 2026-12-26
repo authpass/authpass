@@ -2391,9 +2391,9 @@
   "@preferenceDynamicLoadIcons": {
     "description": "preferences: dynamically load website icons"
   },
-  "preferenceDynamicLoadIconsSubtitle": "Asks the address in the field {urlFieldName} for its icon. The website can see that request.",
+  "preferenceDynamicLoadIconsSubtitle": "Sends the address in the field {urlFieldName} to the AuthPass server, which finds the icon.",
   "@preferenceDynamicLoadIconsSubtitle": {
-    "description": "preferences: dynamically load website icons help text.",
+    "description": "Setting “Load website icons”: tells what is sent to whom. The request goes to the server of AuthPass, not to the website.",
     "placeholders": {
       "urlFieldName": {
         "example": "Website"

@@ -3485,10 +3485,10 @@ abstract class AppLocalizations {
   /// **'Load website icons'**
   String get preferenceDynamicLoadIcons;
 
-  /// preferences: dynamically load website icons help text.
+  /// Setting “Load website icons”: tells what is sent to whom. The request goes to the server of AuthPass, not to the website.
   ///
   /// In en, this message translates to:
-  /// **'Asks the address in the field {urlFieldName} for its icon. The website can see that request.'**
+  /// **'Sends the address in the field {urlFieldName} to the AuthPass server, which finds the icon.'**
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName);
 
   /// Title of the form which changes an entry. Also the name of its shortcut.
