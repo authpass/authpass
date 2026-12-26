@@ -24,6 +24,7 @@ import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
+import 'package:authpass/ui/widgets/entry_avatar.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/notice.dart';
@@ -41,6 +42,7 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/predefined_icons.dart';
+import 'package:authpass/utils/text_sort.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:built_collection/built_collection.dart';
@@ -63,7 +65,7 @@ final _logger = Logger('password_list');
 class EntryViewModel implements Comparable<EntryViewModel> {
   EntryViewModel(this.entry, this.kdbxBloc)
     : label = entry.label,
-      _labelComparable = entry.label?.toLowerCase() ?? CharConstants.empty,
+      _sortedLabel = foldForSorting(entry.label ?? CharConstants.empty),
       groupNames = _createGroupNames(entry.parent),
       fileColor = kdbxBloc.fileForKdbxFile(entry.file).openedFile.color;
 
@@ -77,7 +79,18 @@ class EntryViewModel implements Comparable<EntryViewModel> {
   /// Read on demand, because only the entry details show it.
   late final EntryPasskey? passkey = EntryPasskey.of(entry);
   final String? label;
-  final String _labelComparable;
+  final String _sortedLabel;
+
+  /// The heading above this in a sorted list, empty without a title.
+  late final String section = sectionOf(_sortedLabel);
+
+  /// First what doesn't start with a letter, last what has no title.
+  late final int _sectionOrder = switch (section) {
+    otherSection => 0,
+    CharConstants.empty => 2,
+    _ => 1,
+  };
+
   final List<String> groupNames;
   final Color? fileColor;
 
@@ -120,8 +133,14 @@ class EntryViewModel implements Comparable<EntryViewModel> {
     if (entry == other.entry) {
       return 0;
     }
-    return _labelComparable
-        .compareTo(other._labelComparable)
+    return _sectionOrder
+        .compareTo(other._sectionOrder)
+        .unlessZero(() => _sortedLabel.compareTo(other._sortedLabel))
+        .unlessZero(
+          () => (label ?? CharConstants.empty).compareTo(
+            other.label ?? CharConstants.empty,
+          ),
+        )
         .unlessZero(() => entry.uuid.uuid.compareTo(other.entry.uuid.uuid));
   }
 }
@@ -129,6 +148,9 @@ class EntryViewModel implements Comparable<EntryViewModel> {
 extension on int {
   int unlessZero(int Function() cb) => this == 0 ? cb() : this;
 }
+
+/// Puts the icon and the text of other rows below those of the entries.
+const _besideEntries = EdgeInsetsDirectional.only(start: 20, end: 24);
 
 typedef OnEntrySelected =
     void Function(KdbxEntry entry, EntrySelectionType type);
@@ -1304,9 +1326,10 @@ class _PasswordListContentState extends State<PasswordListContent>
   List<Widget> _buildListSuffix(AppLocalizations loc) => [
     if (_autofillMatchedByUrl) ...[
       ListTile(
-        // As wide as the icons of the logins above.
+        contentPadding: _besideEntries,
+        horizontalTitleGap: 14,
         leading: const SizedBox(
-          width: 36,
+          width: 40,
           child: Icon(AppIcons.search),
         ),
         title: Text(loc.chromeSearch),
@@ -1316,8 +1339,10 @@ class _PasswordListContentState extends State<PasswordListContent>
         widget.navigation != null &&
         _place is! AllEntries) ...[
       ListTile(
+        contentPadding: _besideEntries,
+        horizontalTitleGap: 14,
         leading: const SizedBox(
-          width: 36,
+          width: 40,
           child: Icon(AppIcons.search),
         ),
         title: Text(loc.searchEverywhere),
@@ -1381,6 +1406,9 @@ class _PasswordListContentState extends State<PasswordListContent>
     final subgroups = place is GroupPlace && !_isSearching && !picking
         ? place.subgroups
         : const <KdbxGroup>[];
+    // Only this order is that of the letters.
+    final showSections =
+        place is AllEntries && !picking && identical(entries, _allEntries);
     final suffix = _buildListSuffix(loc);
     final showAddButton =
         widget.layout == MainLayout.phone &&
@@ -1451,16 +1479,17 @@ class _PasswordListContentState extends State<PasswordListContent>
 
                         final entry = entries[index];
 
-                        final openedFile = kdbxBloc.fileForKdbxFile(
-                          entry.entry.file,
-                        );
-                        final fileColor = openedFile.openedFile.color;
-                        return PasswordEntryListTileWrapper(
+                        final row = PasswordEntryListTileWrapper(
                           key: picking && entry.entry == widget.selectedEntry
                               ? _selectedKey
                               : null,
                           entry: entry,
-                          fileColor: fileColor,
+                          vaultColor: widget.openedKdbxFiles.length > 1
+                              ? kdbxBloc
+                                    .fileForKdbxFile(entry.entry.file)
+                                    .openedFile
+                                    .color
+                              : null,
                           filterQuery: _filterQuery,
                           selectedEntry: widget.selectedEntry,
                           onEntrySelected: _selectEntry,
@@ -1468,8 +1497,28 @@ class _PasswordListContentState extends State<PasswordListContent>
                           showCopyButtons:
                               !picking && !widget.isAutofillSelector,
                           showGroup:
-                              place is! GroupPlace ||
-                              place.group != entry.entry.parent,
+                              (_isSearching ||
+                                  picking ||
+                                  widget.isAutofillSelector) &&
+                              (place is! GroupPlace ||
+                                  place.group != entry.entry.parent),
+                        );
+                        if (!showSections ||
+                            (index > 0 &&
+                                entries[index - 1].section == entry.section)) {
+                          return row;
+                        }
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _SectionHeading(
+                              entry.section.isEmpty
+                                  ? loc.entriesWithoutTitle
+                                  : entry.section,
+                            ),
+                            row,
+                          ],
                         );
                       },
                     ),
@@ -1558,6 +1607,32 @@ class SearchAction extends Action<SearchIntent> {
 }
 
 /// A group in the group which the list shows.
+/// Says which letter the entries below it start with.
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+      child: Semantics(
+        // Screen readers read it by itself, not with the entry below.
+        container: true,
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SubgroupTile extends StatelessWidget {
   const _SubgroupTile({
     super.key,
@@ -1576,7 +1651,9 @@ class _SubgroupTile extends StatelessWidget {
     return GestureDetector(
       onSecondaryTap: onMenu,
       child: ListTile(
-        leading: SizedBox(width: 36, child: GroupIcon(group: group)),
+        contentPadding: _besideEntries,
+        horizontalTitleGap: 14,
+        leading: SizedBox(width: 40, child: GroupIcon(group: group)),
         title: Text(groupName(loc, group)),
         subtitle: Text(loc.placeEntryCount(group.getAllEntries().length)),
         trailing: const Icon(AppIcons.chevronRight),
@@ -1592,7 +1669,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     super.key,
     required this.entry,
     required this.selectedEntry,
-    required this.fileColor,
+    this.vaultColor,
     required String? filterQuery,
     required this.onEntrySelected,
     this.canCopy = true,
@@ -1602,7 +1679,9 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
 
   final EntryViewModel entry;
   final KdbxEntry? selectedEntry;
-  final Color? fileColor;
+
+  /// The color of its vault, where there are entries of several.
+  final Color? vaultColor;
   final String? _filterQuery;
   final OnEntrySelected onEntrySelected;
 
@@ -1618,47 +1697,25 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final commonFields = Provider.of<CommonFields>(context);
-    final theme = Theme.of(context);
     Widget row([ShowSwipe? showSwipe]) => Padding(
-      padding: const EdgeInsets.only(right: 8.0),
-      child: Container(
-        decoration: selectedEntry != entry.entry
-            ? (fileColor == null
-                  ? null
-                  : BoxDecoration(
-                      border: BorderDirectional(
-                        start: BorderSide(color: fileColor!, width: 4),
-                      ),
-                    ))
-            : BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                border: BorderDirectional(
-                  end: BorderSide(
-                    color: theme.colorScheme.primary,
-                    width: 4,
-                  ),
-                  start: fileColor == null
-                      ? BorderSide.none
-                      : BorderSide(color: fileColor!, width: 4),
-                ),
-              ),
-        child: PasswordEntryTile(
-          vm: entry,
-          isSelected: entry.entry == selectedEntry,
-          filterQuery: _filterQuery,
-          showGroup: showGroup,
-          onTap: () {
-            //                      Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
-            onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
-          },
-          trailing: showCopyButtons
-              ? (hovered) => _copyButtons(
-                  context,
-                  hovered: hovered,
-                  showSwipe: showSwipe,
-                )
-              : null,
-        ),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: PasswordEntryTile(
+        vm: entry,
+        isSelected: entry.entry == selectedEntry,
+        vaultColor: vaultColor,
+        filterQuery: _filterQuery,
+        showGroup: showGroup,
+        onTap: () {
+          //                      Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
+          onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
+        },
+        trailing: showCopyButtons
+            ? (hovered) => _copyButtons(
+                context,
+                hovered: hovered,
+                showSwipe: showSwipe,
+              )
+            : null,
       ),
     );
     if (!canCopy) {
@@ -2054,6 +2111,7 @@ class PasswordEntryTile extends StatefulWidget {
     required this.isSelected,
     required this.filterQuery,
     this.showGroup = true,
+    this.vaultColor,
     this.onTap,
     this.trailing,
   });
@@ -2062,6 +2120,9 @@ class PasswordEntryTile extends StatefulWidget {
   final bool isSelected;
   final String? filterQuery;
   final bool showGroup;
+
+  /// The color of its vault, where there are entries of several.
+  final Color? vaultColor;
   final VoidCallback? onTap;
 
   /// The buttons of the row, which can depend on whether the mouse is over it.
@@ -2077,9 +2138,6 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
   EntryViewModel get vm => widget.vm;
   bool get isSelected => widget.isSelected;
 
-  Widget _defaultIcon(Color? fgColor, ThemeData theme, double size) =>
-      EntryIcon.defaultIcon(vm, fgColor, theme, size);
-
   @override
   Widget build(BuildContext context) {
     final commonFields = Provider.of<CommonFields>(context);
@@ -2092,29 +2150,34 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
     final theme = Theme.of(context);
     final fgColor = isSelected ? theme.colorScheme.onPrimaryContainer : null;
     final secondaryColor = fgColor ?? theme.colorScheme.onSurfaceVariant;
-    final iconTheme = IconTheme.of(context);
-    final size = iconTheme.size! * 1.5;
     final loc = AppLocalizations.of(context);
-    _logger.info(
-      'devicePixelRatio: ${MediaQuery.of(context).devicePixelRatio}',
-    );
+    const shape = BorderRadius.all(Radius.circular(12));
 
-    final icon = EntryIcon(
-      vm: vm,
-      size: size,
-      fallback: (context) => _defaultIcon(fgColor, theme, size),
-    );
-
-    return InkWell(
+    final row = InkWell(
       onTap: widget.onTap,
       onHover: (hovered) => setState(() => _hovered = hovered),
+      borderRadius: shape,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16),
-            child: icon,
+          SizedBox(
+            width: 12,
+            child: widget.vaultColor == null
+                ? null
+                : Center(
+                    heightFactor: 1,
+                    child: Container(
+                      width: 4,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: widget.vaultColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
           ),
+          EntryAvatar(vm: vm, isSelected: isSelected),
+          const SizedBox(width: 14),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -2124,7 +2187,7 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                 children: <Widget>[
                   DefaultTextStyle(
                     style: theme.textTheme.titleMedium!.copyWith(
-                      fontWeight: FontWeight.normal,
+                      fontWeight: FontWeight.w600,
                       color: fgColor,
                     ),
                     child: Text.rich(
@@ -2191,6 +2254,23 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
         ],
       ),
     );
+    return Semantics(
+      container: true,
+      selected: isSelected,
+      child: Material(
+        color: isSelected
+            ? theme.colorScheme.primaryContainer
+            : Colors.transparent,
+        borderRadius: shape,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            // Fingers need more room than a mouse.
+            minHeight: SwipeToCopy.isUsual(context) ? 68 : 58,
+          ),
+          child: row,
+        ),
+      ),
+    );
   }
 
   InlineSpan? _highlightFilterQuery(String? text, ColorScheme colors) {
@@ -2235,10 +2315,14 @@ class EntryIcon extends StatelessWidget {
     required this.vm,
     required this.fallback,
     required this.size,
+    this.frame,
   });
 
   final EntryViewModel vm;
   final double size;
+
+  /// Puts something around the icon of the website.
+  final Widget Function(Widget image)? frame;
   final Widget Function(BuildContext context) fallback;
 
   static final newLineRegexp = RegExp(r'[\r\n]');
@@ -2273,6 +2357,9 @@ class EntryIcon extends StatelessWidget {
       imageUrl: authPassCloudBloc.imageBaseUrl
           .replace(queryParameters: <String, String>{nonNls('url'): url})
           .toString(),
+      imageBuilder: frame == null
+          ? null
+          : (context, image) => frame!(Image(image: image)),
       errorWidget: (context, _, dynamic _) {
         return fallback(context);
       },

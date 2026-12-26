@@ -1375,6 +1375,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noUsername => '(aucun nom d\'utilisateur)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Copier le mot de passe';
 
   @override

@@ -1365,6 +1365,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noUsername => '(空空如也)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => '复制密码';
 
   @override

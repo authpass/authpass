@@ -1371,6 +1371,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get noUsername => '(Tanpa nama pengguna)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Salin Kata Sandi';
 
   @override

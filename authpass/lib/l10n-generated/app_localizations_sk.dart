@@ -1373,6 +1373,9 @@ class AppLocalizationsSk extends AppLocalizations {
   String get noUsername => '(žiadne meno)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Kopírovať Heslo';
 
   @override
