@@ -1095,6 +1095,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get preferencesSearchFields => 'Fields to search';
 
   @override
+  String get preferencesSearchFieldsDefault =>
+      'Everything except passwords and other hidden fields';
+
+  @override
   String get preferencesSearchFieldPromptTitle => 'Search fields';
 
   @override
@@ -3085,6 +3089,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchNoResults => 'Nothing found.';
+
+  @override
+  String get searchNotHidden =>
+      'Passwords and other hidden fields are not searched.';
+
+  @override
+  String searchFoundIn(String fieldName) {
+    return 'Found in $fieldName';
+  }
 
   @override
   String get searchClear => 'End search';
