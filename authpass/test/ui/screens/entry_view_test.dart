@@ -843,7 +843,7 @@ void main() {
         await gesture.moveBy(Offset(passwordRight ? 40 : -40, 0));
         await gesture.moveBy(Offset(passwordRight ? 200 : -200, 0));
         await tester.pump();
-        final hint = tester.getCenter(find.text(loc.swipeCopyPassword)).dx;
+        final hint = tester.getCenter(find.text(loc.fieldPassword)).dx;
         expect(hint < 200, passwordRight);
         await gesture.up();
         await tester.pumpAndSettle();

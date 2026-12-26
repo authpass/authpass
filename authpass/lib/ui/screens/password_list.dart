@@ -1693,9 +1693,9 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const Icon(AppIcons.key),
+                const Icon(AppIcons.copy),
                 const SizedBox(height: 4),
-                Text(loc.swipeCopyPassword),
+                Text(loc.fieldPassword),
               ],
             ),
           ),
@@ -1710,9 +1710,9 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const Icon(AppIcons.user),
+                const Icon(AppIcons.copy),
                 const SizedBox(height: 4),
-                Text(loc.swipeCopyUsername),
+                Text(loc.fieldUserName),
               ],
             ),
           ),
