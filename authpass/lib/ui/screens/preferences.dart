@@ -12,7 +12,6 @@ import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/about.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
-import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
@@ -821,6 +820,9 @@ class PreferencesOverflowMenuAction extends HookWidget {
               AuthPassPlatform.isIOS) ...[
             PopupMenuItem(
               value: () async {
+                if (!await confirmLeavingEdit(context)) {
+                  return;
+                }
                 await kdbxBloc.closeAllFiles(clearQuickUnlock: true);
                 if (!context.mounted) {
                   return;
@@ -839,16 +841,7 @@ class PreferencesOverflowMenuAction extends HookWidget {
           ],
           if (kdbxBloc.openedFilesWithSources.isNotEmpty) ...[
             PopupMenuItem(
-              value: () async {
-                await kdbxBloc.closeAllFiles(clearQuickUnlock: false);
-                if (!context.mounted) {
-                  return;
-                }
-                await Navigator.of(
-                  context,
-                  rootNavigator: true,
-                ).pushAndRemoveUntil(LockedScreen.route(), (_) => false);
-              },
+              value: () => lockVaults(context),
               child: ListTile(
                 leading: const Icon(AppIcons.exit),
                 title: Text(loc.lockAllFiles),

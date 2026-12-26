@@ -406,6 +406,24 @@ void main() {
     expect(harness.bloc.openedFiles.values, isEmpty);
   });
 
+  testWidgets('the menu of the settings asks before it loses an edit', (
+    tester,
+  ) async {
+    final harness = await show(tester, size: tablet);
+    await edit(tester);
+    await tap(tester, find.text(loc.navSettings));
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byType(PreferencesScreen),
+        matching: find.byIcon(AppIcons.more),
+      ),
+    );
+    await tap(tester, find.text(loc.lockAllFiles));
+    expect(find.text(loc.unsavedChangesWarningTitle), findsOneWidget);
+    expect(harness.bloc.openedFiles.values, isNotEmpty);
+  });
+
   testWidgets('opening another vault asks before it loses an edit', (
     tester,
   ) async {
