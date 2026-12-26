@@ -992,6 +992,16 @@ class _PasswordListContentState extends State<PasswordListContent>
   /// Whether the list shows what somebody searched for.
   bool get _isSearching => _filterQuery?.isNotEmpty == true;
 
+  /// Android asks the search first, even while the keyboard is open, because
+  /// the search started later.
+  void _backFromSearch() {
+    if (View.of(context).viewInsets.bottom > 0) {
+      _filterFocusNode.unfocus();
+    } else {
+      _endSearch();
+    }
+  }
+
   void _endSearch() {
     _cancelFilter();
     if (widget.picker == null) {
@@ -1416,7 +1426,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       },
       child: BackStep(
         enabled: _isSearching && !picking && _isShown,
-        onBack: _endSearch,
+        onBack: _backFromSearch,
         child: Scaffold(
           appBar: picking
               ? _buildPickerAppBar(context)
