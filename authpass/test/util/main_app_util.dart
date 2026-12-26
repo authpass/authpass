@@ -3,6 +3,8 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
@@ -40,7 +42,23 @@ class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
       BehaviorSubject<CloudStatus?>();
 }
 
-class _Deps extends Fake implements Deps {}
+class _Deps extends Fake implements Deps {
+  _Deps(this.kdbxBloc, this.analytics);
+
+  @override
+  final KdbxBloc kdbxBloc;
+
+  @override
+  final Analytics analytics;
+}
+
+class _CloudStorage extends Fake implements CloudStorageBloc {
+  @override
+  final Set<CloudStorageProvider> availableCloudStorage = {};
+
+  @override
+  CloudStorageProvider? providerById(String? id) => null;
+}
 
 /// There are no announcements.
 class _Diac extends Fake implements DiacBloc {
@@ -48,25 +66,31 @@ class _Diac extends Fake implements DiacBloc {
   Stream<Never> messageForLabel(String label) => const Stream.empty();
 }
 
-/// Shows the list and the entry of the files which are open in [bloc].
+/// Shows the list and the entry of the files which are open in [bloc], or
+/// [home] instead.
 Future<void> pumpMainApp(
   WidgetTester tester,
   KdbxBloc bloc, {
   ThemeData? theme,
+  Widget? home,
+  AppData? appData,
+  Locale? locale,
   TextScaler? textScaler,
 }) async {
   await initializeDateFormatting('en');
   final cloud = _Cloud();
+  final analytics = _Analytics();
   addTearDown(cloud.cloudStatus.close);
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
-        Provider<Deps>.value(value: _Deps()),
-        Provider<Analytics>.value(value: _Analytics()),
+        Provider<Deps>.value(value: _Deps(bloc, analytics)),
+        Provider<CloudStorageBloc>.value(value: _CloudStorage()),
+        Provider<Analytics>.value(value: analytics),
         Provider<AppData>.value(
           // There is no cache for them.
-          value: AppData((b) => b.fetchWebsiteIcons = false),
+          value: appData ?? AppData((b) => b.fetchWebsiteIcons = false),
         ),
         Provider<AppDataBloc>.value(value: bloc.appDataBloc),
         Provider<KdbxBloc>.value(value: bloc),
@@ -80,11 +104,12 @@ Future<void> pumpMainApp(
         theme: theme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        home: home ?? MainAppScaffold(),
+        locale: locale,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: textScaler),
           child: child!,
         ),
-        home: MainAppScaffold(),
       ),
     ),
   );

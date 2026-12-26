@@ -71,15 +71,6 @@ class CharConstants {
 
 class AssetConstants {
   @NonNls
-  static const imageOnboardingHeader = 'assets/images/onboarding-header.webp';
-  @NonNls
-  static const imageOnboardingButtonOpen = 'assets/images/safe-filled-v2.webp';
-
-  @NonNls
-  static String imageOnboardingButtonCreate =
-      'assets/images/safe-empty-v2.webp';
-
-  @NonNls
   static const logoKey = 'assets/images/authpass-logo-fit-512w.webp';
 }
 

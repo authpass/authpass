@@ -354,7 +354,9 @@ void main() {
     });
   }
 
-  testWidgets('Open Local File leads to the unlock screen', (tester) async {
+  testWidgets('a file on this device leads to the unlock screen', (
+    tester,
+  ) async {
     final picker = FileSelectorPlatform.instance;
     FileSelectorPlatform.instance = _Picker(_picked(bytes));
     addTearDown(() => FileSelectorPlatform.instance = picker);
@@ -381,14 +383,14 @@ void main() {
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SelectFileWidget(skipQuickUnlock: true)),
+          home: SelectFileWidget(skipQuickUnlock: true),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text(loc.loadFromDropdownMenu));
+    await tester.tap(find.text(loc.setupOpen));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(loc.openLocalFile));
+    await tester.tap(find.text(loc.databaseStorageDevice));
     await tester.pumpAndSettle();
 
     // The browser reads the file outside of the fake clock.
@@ -403,7 +405,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(unlockScreen, findsOneWidget);
-    expect(find.text('my-vault.kdbx'), findsOneWidget);
+    expect(find.text('my-vault'), findsOneWidget);
+    expect(find.text(loc.databaseStorageDevice), findsOneWidget);
     expect(find.text(loc.fileSavedInBrowserOnly), findsOneWidget);
   });
 }

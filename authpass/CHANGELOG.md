@@ -8,6 +8,9 @@ release notes. Untagged entries go everywhere.
 
 * An entry opens for reading. Username, password and one-time code are copied with one tap, and nothing changes by accident. Use the new Edit button, or Ctrl+E (⌘E on a Mac), to change it.
 * Copy the password and the one-time code directly from the list.
+* A clearer start: create a vault, or open an existing one from this device, a cloud or a web address. Your vaults show where they are in plain words. The exact path is in their details.
+* Creating a vault asks for the master password twice, says how strong it is, and then offers to unlock with fingerprint or face where the device can do that.
+* A wrong master password stays in the field, so you can correct it.
 * A new look, the same on every platform: new colors in light and dark, one font, and one set of icons. Passwords and codes use letters which can be told apart, like 0 and O.
 * What was called database or password file is now called vault.
 * [linux, macos, windows] Ctrl+N (⌘N on a Mac) adds an entry. If no entry is selected, the app shows the most useful shortcuts.

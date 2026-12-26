@@ -79,6 +79,13 @@ class FileSourceWeb extends FileSource {
   @override
   String storageName(AppLocalizations loc) => loc.databaseStorageDevice;
 
+  /// A chosen file is not in the browser before it was saved.
+  @override
+  String location(AppLocalizations loc) =>
+      _pickedContent != null && !isStored(uuid)
+      ? storageName(loc)
+      : loc.vaultLocationBrowser;
+
   @override
   String saveNotice(AppLocalizations loc) => loc.fileSavedInBrowserOnly;
 

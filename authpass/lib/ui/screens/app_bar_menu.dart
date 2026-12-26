@@ -77,7 +77,7 @@ class AppBarMenu {
                     ),
                     title: Text(file.fileSource.displayName),
                     subtitle: Text(
-                      file.fileSource.displayPath,
+                      file.fileSource.location(loc),
                       overflow: TextOverflow.fade,
                       softWrap: false,
                       maxLines: 1,
