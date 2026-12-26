@@ -217,7 +217,9 @@ and the vault. "Save and fill" does what it says, in that order: a crash must no
 lose a password that the website accepted.
 
 - The form exists for Chrome on the desktop (`NewLogin` in
-  `lib/browser/chooser.dart`), with 20 letters and digits. Share it.
+  `lib/browser/chooser.dart`), with 20 letters and digits. Share it, and test
+  Chrome again. Chrome gets [the same features](../agent-access/autofill-and-save.md#order-for-people)
+  later, and uses the code for updating passwords from here.
 - Fill the username, the new password and its confirmation. Never fill a field
   for the current password.
 - Return the id of the new entry in the client state. If the user then corrects
