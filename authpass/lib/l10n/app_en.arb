@@ -2985,10 +2985,6 @@
   "@menuItemAuthPassCloudAuthenticate": {
     "description": "menu entry in password list to allow users to authenticate with AuthPass Cloud"
   },
-  "menuItemAuthPassCloudMailboxes": "AuthPass Mailboxes",
-  "@menuItemAuthPassCloudMailboxes": {
-    "description": ""
-  },
   "changesWithoutSaving": "You have changes in \"{fileName}\", which does not support writing of changes.",
   "@changesWithoutSaving": {
     "description": "",
@@ -3547,13 +3543,13 @@
   "@placeAllEntries": {
     "description": "Name of the list with every entry of all open vaults."
   },
-  "placeCodes": "Codes",
-  "@placeCodes": {
-    "description": "Name of the list of all entries which have a one-time code, in the main navigation and as its title."
-  },
   "navEntries": "Entries",
   "@navEntries": {
     "description": "Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone."
+  },
+  "navMail": "Mail",
+  "@navMail": {
+    "description": "Main navigation: leads to the mails of AuthPass Cloud. As short as possible."
   },
   "navGenerator": "Generator",
   "@navGenerator": {
@@ -3626,10 +3622,6 @@
   "placeGroupEmpty": "This group has no entries.",
   "@placeGroupEmpty": {
     "description": "Shown in place of the list of entries."
-  },
-  "placeCodesEmpty": "Entries with a one-time code appear here.",
-  "@placeCodesEmpty": {
-    "description": "Shown in place of the list of codes, while there are none."
   },
   "searchInPlace": "Search in {placeName}",
   "@searchInPlace": {

@@ -60,7 +60,6 @@ abstract final class AppIcons {
   static const IconData lock = Symbols.lock_rounded;
   static const IconData lockTimer = Symbols.lock_clock_rounded;
   static const IconData mailbox = Symbols.inbox_rounded;
-  static const IconData mailboxes = Symbols.all_inbox_rounded;
   static const IconData menu = Symbols.menu_rounded;
   static const IconData more = Symbols.more_vert_rounded;
   static const IconData mute = Symbols.volume_off_rounded;

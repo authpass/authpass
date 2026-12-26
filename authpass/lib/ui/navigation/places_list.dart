@@ -100,9 +100,6 @@ class PlacesList extends StatelessWidget {
                 const AllEntries(),
               ),
             ],
-            if (!showVaults) ...[
-              entriesTile(AppIcons.timer, loc.placeCodes, const CodeEntries()),
-            ],
             _Header(
               title: withVaults ? loc.placesVaults : loc.groupListAppBarTitle,
               actions: [

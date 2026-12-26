@@ -2512,9 +2512,6 @@ class AppLocalizationsFi extends AppLocalizations {
   String get menuItemAuthPassCloudAuthenticate => 'Todennus AuthPass Cloudilla';
 
   @override
-  String get menuItemAuthPassCloudMailboxes => 'AuthPass Postilaatikot';
-
-  @override
   String changesWithoutSaving(Object fileName) {
     return 'Sinulla on muutoksia kohteessa \"$fileName\", joka ei tue muutosten kirjoittamista.';
   }
@@ -2983,10 +2980,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
-  String get placeCodes => 'Codes';
+  String get navEntries => 'Entries';
 
   @override
-  String get navEntries => 'Entries';
+  String get navMail => 'Mail';
 
   @override
   String get navGenerator => 'Generator';
@@ -3038,9 +3035,6 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get placeGroupEmpty => 'This group has no entries.';
-
-  @override
-  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
 
   @override
   String searchInPlace(String placeName) {

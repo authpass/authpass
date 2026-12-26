@@ -2510,9 +2510,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Authenticate with AuthPass Cloud';
 
   @override
-  String get menuItemAuthPassCloudMailboxes => 'AuthPass Mailboxes';
-
-  @override
   String changesWithoutSaving(Object fileName) {
     return 'You have changes in \"$fileName\", which does not support writing of changes.';
   }
@@ -2980,10 +2977,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
-  String get placeCodes => 'Codes';
+  String get navEntries => 'Entries';
 
   @override
-  String get navEntries => 'Entries';
+  String get navMail => 'Mail';
 
   @override
   String get navGenerator => 'Generator';
@@ -3035,9 +3032,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get placeGroupEmpty => 'This group has no entries.';
-
-  @override
-  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
 
   @override
   String searchInPlace(String placeName) {
