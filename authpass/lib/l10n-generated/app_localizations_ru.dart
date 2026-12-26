@@ -1371,6 +1371,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get noUsername => '(без имени пользователя)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Копировать пароль';
 
   @override

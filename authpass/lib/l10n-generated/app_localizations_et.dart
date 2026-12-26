@@ -1368,6 +1368,9 @@ class AppLocalizationsEt extends AppLocalizations {
   String get noUsername => '(no username)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Copy Password';
 
   @override

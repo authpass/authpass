@@ -1454,6 +1454,10 @@
   "@noUsername": {
     "description": "Text to display in place of a user name in the password list if none is defined."
   },
+  "entriesWithoutTitle": "Without a title",
+  "@entriesWithoutTitle": {
+    "description": "Heading in the list of entries, below those from A to Z, above the entries which have no title."
+  },
   "swipeCopyPassword": "Copy Password",
   "@swipeCopyPassword": {
     "description": "swipe action in password list to copy password"
