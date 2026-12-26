@@ -319,7 +319,12 @@ class _PhoneHome extends StatelessWidget {
             ),
           ),
           if (showBar) ...[
-            const BottomNavigation(),
+            // It would also stay clear of the status bar, far above it.
+            MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: const BottomNavigation(),
+            ),
           ],
         ],
       ),

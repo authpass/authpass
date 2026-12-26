@@ -171,7 +171,8 @@ class _Pane extends StatelessWidget {
         controller: scrollController,
         padding: const EdgeInsets.only(bottom: 16),
         child: Align(
-          alignment: Alignment.topCenter,
+          // Below the title, however wide the window is.
+          alignment: AlignmentDirectional.topStart,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               maxWidth: Breakpoints.maxTextWidth,

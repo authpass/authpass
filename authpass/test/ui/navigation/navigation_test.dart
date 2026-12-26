@@ -577,6 +577,12 @@ void main() {
     });
   }
 
+  testWidgets('the bar at the bottom ignores the status bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    await show(tester);
+    expect(tester.getSize(find.byType(NavigationBar)).height, 72 + 34);
+  });
+
   for (final size in [phone, tablet, computer]) {
     testWidgets('filling a login only needs the list at ${size.width}', (
       tester,
