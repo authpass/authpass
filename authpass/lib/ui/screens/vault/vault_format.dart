@@ -51,8 +51,10 @@ class VaultFormat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context).textTheme;
     final header = file.header;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (name, value) in [
           (loc.vaultFormatVersion, _version(file)),
@@ -88,13 +90,20 @@ class VaultFormat extends StatelessWidget {
             ),
           ],
         ]) ...[
-          ListTile(
-            title: Text(name),
-            trailing: Text(
-              value,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.merge(AuthPassTheme.monoStyle),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            // Large text puts the value below its name.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              children: [
+                Text(name, style: theme.bodyLarge),
+                Text(
+                  value,
+                  style: theme.bodyMedium?.merge(AuthPassTheme.monoStyle),
+                ),
+              ],
             ),
           ),
         ],
