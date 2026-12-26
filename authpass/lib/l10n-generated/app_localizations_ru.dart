@@ -1343,6 +1343,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get swipeCopyUsername => 'Копировать имя пользователя';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists => 'Имя пользователя не определено.';
 
   @override

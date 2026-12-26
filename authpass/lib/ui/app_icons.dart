@@ -85,6 +85,8 @@ abstract final class AppIcons {
   static const IconData signOut = Symbols.logout_rounded;
   static const IconData support = Symbols.support_rounded;
   static const IconData swap = Symbols.swap_vert_rounded;
+  static const IconData swipeLeft = Symbols.arrow_left_alt_rounded;
+  static const IconData swipeRight = Symbols.arrow_right_alt_rounded;
   static const IconData sync = Symbols.sync_rounded;
   static const IconData tap = Symbols.touch_app_rounded;
   static const IconData textSize = Symbols.format_size_rounded;

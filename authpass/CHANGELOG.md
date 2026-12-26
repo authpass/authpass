@@ -10,6 +10,7 @@ release notes. Untagged entries go everywhere.
 * A new app icon.
 * New navigation: entries, one-time codes, groups, generator and settings are always one tap away. The search is always visible.
 * Entries open for reading. One tap copies a username, password or code.
+* [android, ios] In the list, swipe right to copy a password and left for the username.
 * A clearer start for creating, opening and unlocking a vault.
 * Databases are now called vaults.
 * Fix wrong one-time codes for some tokens.
