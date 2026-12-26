@@ -2999,6 +2999,19 @@ class AppLocalizationsLt extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
+  String get placeFavorites => 'Favorites';
+
+  @override
+  String get placeFavoritesEmpty =>
+      'Mark an entry with the star to find it here.';
+
+  @override
+  String get favoriteAdd => 'Add to favorites';
+
+  @override
+  String get favoriteRemove => 'Remove from favorites';
+
+  @override
   String get navEntries => 'Entries';
 
   @override
