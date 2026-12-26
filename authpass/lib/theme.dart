@@ -27,6 +27,17 @@ class AuthPassTheme {
   /// [authPassColorScheme], because this one has too little contrast for them.
   static const Color logoColor = Color(0xFF626bc6);
 
+  /// Behind the logo on the pages for setting up, the same in light and dark.
+  /// White text can be on it.
+  static const Color brandColor = Color(0xFF20245C);
+
+  /// The bands of the logo on [brandColor], from top to bottom.
+  static const keyOnBrand = [
+    Color(0xFF8790F0),
+    Color(0xFFCDD2FF),
+    Color(0xFF6871DA),
+  ];
+
   /// Stored in people's settings, so a color must not be changed.
   static const defaultFileColors = [
     Colors.red,
@@ -171,6 +182,9 @@ extension AuthPassColors on ColorScheme {
   Color get keyBottom =>
       _pick(const Color(0xFF3B4292), const Color(0xFF545CB4));
   Color get onKeyBottom => const Color(0xFFFFFFFF);
+
+  /// Behind the key while a vault is locked.
+  Color get lockedSurface => _pick(primaryContainer, surface);
 }
 
 final authPassLightTheme = _createTheme(Brightness.light);

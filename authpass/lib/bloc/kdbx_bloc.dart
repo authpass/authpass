@@ -1538,22 +1538,7 @@ class KdbxBloc {
 
     try {
       if (addToQuickUnlock) {
-        // A later save must not enroll a vault whose prompt was canceled.
-        try {
-          await _updateQuickUnlockStore(include: file);
-          if (_openedFileFor(kdbxFile) != null) {
-            _openedFilesQuickUnlock.add(file);
-          }
-        } on Exception catch (e, stackTrace) {
-          // The vault is open already. A keystore which cannot store the
-          // password must not lock the user out of it.
-          _quickUnlockNotSaved(
-            e,
-            stackTrace,
-            notify: epoch == _unlockEpoch && _openedFileFor(kdbxFile) != null,
-            onCanceled: () => delegate?.quickUnlockSetupCanceled(),
-          );
-        }
+        await _addToQuickUnlock(file, kdbxFile, epoch);
       }
       final current = _openedFileFor(kdbxFile);
       if (_hasAutofillMirror && current != null) {
@@ -2447,6 +2432,39 @@ class KdbxBloc {
     _storedQuickUnlockIds
       ..clear()
       ..addAll(credentials.keys.map((source) => source.uuid));
+  }
+
+  /// Stores the password of the open vault [source] for quick unlock. Returns
+  /// whether that worked. The [delegate] tells the user if it did not.
+  Future<bool> enableQuickUnlock(FileSource source) async {
+    final file = _openedFiles.value[source]?.kdbxFile;
+    return file != null && await _addToQuickUnlock(source, file, _unlockEpoch);
+  }
+
+  Future<bool> _addToQuickUnlock(
+    FileSource source,
+    KdbxFile file,
+    int epoch,
+  ) async {
+    // A later save must not enroll a vault whose prompt was canceled.
+    try {
+      await _updateQuickUnlockStore(include: source);
+      if (_openedFileFor(file) == null) {
+        return false;
+      }
+      _openedFilesQuickUnlock.add(source);
+      return true;
+    } on Exception catch (e, stackTrace) {
+      // The vault is open already. A keystore which cannot store the
+      // password must not lock the user out of it.
+      _quickUnlockNotSaved(
+        e,
+        stackTrace,
+        notify: epoch == _unlockEpoch && _openedFileFor(file) != null,
+        onCanceled: () => delegate?.quickUnlockSetupCanceled(),
+      );
+      return false;
+    }
   }
 
   /// Quick unlock is a shortcut into a vault which has already been opened,

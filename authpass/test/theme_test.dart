@@ -79,6 +79,10 @@ void main() {
           'success': (colors.onSuccess, colors.success),
           'warning': (colors.warning, colors.warningContainer),
           'searchMatch': (colors.onSearchMatch, colors.searchMatch),
+          'text while locked': (colors.onSurface, colors.lockedSurface),
+          'an error while locked': (colors.error, colors.lockedSurface),
+          'a button while locked': (colors.primary, colors.lockedSurface),
+          'the setup page': (Colors.white, AuthPassTheme.brandColor),
         };
         for (final MapEntry(:key, value: (text, fill)) in pairs.entries) {
           expect(_contrast(text, fill), greaterThanOrEqualTo(4.5), reason: key);
