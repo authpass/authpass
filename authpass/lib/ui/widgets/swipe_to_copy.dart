@@ -18,9 +18,10 @@ class SwipeToCopy extends StatefulWidget {
     required this.builder,
   });
 
-  /// Swiping towards the end of the line copies the password, the other way
-  /// the username.
+  /// Swiping towards the end of the line copies the password.
   static const password = DismissDirection.startToEnd;
+
+  /// Swiping towards the start of the line copies the username.
   static const username = DismissDirection.endToStart;
 
   /// Called with [password] or [username] after the user swiped.
@@ -106,6 +107,12 @@ class _SwipeToCopyState extends State<SwipeToCopy>
       secondaryBackground: const _SwipeBackground(
         direction: SwipeToCopy.username,
       ),
+      onUpdate: (_) {
+        // The user swipes, and needs no example any more.
+        if (_controller.isAnimating) {
+          _controller.reset();
+        }
+      },
       confirmDismiss: (direction) async {
         await widget.onCopy(direction);
         return false;
@@ -126,7 +133,16 @@ class _SwipeToCopyState extends State<SwipeToCopy>
                       : ClipRect(
                           clipper: _FreePart(moved),
                           child: ExcludeSemantics(
-                            child: _SwipeBackground(direction: _direction),
+                            // As wide as the row leaves free, so large text
+                            // shrinks to fit there.
+                            child: FractionallySizedBox(
+                              alignment: toRight
+                                  ? Alignment.centerLeft
+                                  : Alignment.centerRight,
+                              widthFactor: _distance,
+                              heightFactor: 1,
+                              child: _SwipeBackground(direction: _direction),
+                            ),
                           ),
                         ),
                 ),

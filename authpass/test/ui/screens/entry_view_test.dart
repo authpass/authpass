@@ -884,7 +884,12 @@ void main() {
       testWidgets('the menu plays the swipe in $language', (tester) async {
         tester.platformDispatcher.localesTestValue = [Locale(language)];
         addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-        await show(tester, login, platform: TargetPlatform.android);
+        await show(
+          tester,
+          login,
+          platform: TargetPlatform.android,
+          textScaler: const TextScaler.linear(2),
+        );
         final loc = lookupAppLocalizations(Locale(language));
         final row = find.text('Login');
         final place = tester.getCenter(row).dx;
@@ -908,6 +913,27 @@ void main() {
         }
       });
     }
+
+    testWidgets('a real swipe ends the one from the menu', (tester) async {
+      await show(tester, login, platform: TargetPlatform.android);
+      final row = find.text('Login');
+      final place = tester.getCenter(row).dx;
+      await copyFromMenu(tester, loc, loc.swipeCopyUsername);
+      expect(tester.getCenter(row).dx, lessThan(place));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(SwipeToCopy).first),
+      );
+      await gesture.moveBy(const Offset(40, 0));
+      await gesture.moveBy(const Offset(200, 0));
+      await tester.pump();
+      expect(find.text(loc.fieldUserName), findsNothing);
+      expect(find.text(loc.fieldPassword), findsOneWidget);
+      expect(tester.getCenter(row).dx, greaterThan(place));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(row).dx, place);
+      expect(copied, ['jane', 's3cret']);
+    });
 
     testWidgets('no swipe is played where it teaches nothing', (tester) async {
       await withClock(Clock.fixed(time), () async {
