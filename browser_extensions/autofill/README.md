@@ -41,8 +41,8 @@ Extracting it by hand produces an unrelated ID. The ZIP writer uses a
 seekable file so each stored entry has its size in the local header.
 
 The ZIP contains only the allowlisted client files with a root manifest.
-Run `bash browser_extensions/autofill/icons.sh` with librsvg after changing
-the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
+The icons are made by [make_icons.py](../../authpass/_tools/icons/make_icons.py)
+from the [brand files](../../docs/ux-audit/brand/README.md).
 
 ## Build a ZIP for manual installation
 
