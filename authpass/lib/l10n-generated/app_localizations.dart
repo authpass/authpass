@@ -1813,13 +1813,13 @@ abstract class AppLocalizations {
   /// Button that is displayed in autofill suggestion warnings to dismiss the warning
   ///
   /// In en, this message translates to:
-  /// **'DISMISS'**
+  /// **'Dismiss'**
   String get dismissAutofillSuggestionBannerButton;
 
   /// Button that is displayed in autofill suggestion warnings to enable autofill
   ///
   /// In en, this message translates to:
-  /// **'ENABLE!'**
+  /// **'Turn on'**
   String get enableAutofillSuggestionBannerButton;
 
   /// No description provided for @preferenceAutoFillDescription.
@@ -1831,7 +1831,7 @@ abstract class AppLocalizations {
   /// No description provided for @preferenceTitle.
   ///
   /// In en, this message translates to:
-  /// **'Preferences'**
+  /// **'Settings'**
   String get preferenceTitle;
 
   ///
@@ -1942,7 +1942,7 @@ abstract class AppLocalizations {
   /// No description provided for @menuItemPreferences.
   ///
   /// In en, this message translates to:
-  /// **'Preferences'**
+  /// **'Settings'**
   String get menuItemPreferences;
 
   /// No description provided for @menuItemOpenAnotherFile.
@@ -2112,12 +2112,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search'**
   String get searchButtonLabel;
-
-  /// tooltip/semantic label for filter app bar icon.
-  ///
-  /// In en, this message translates to:
-  /// **'Filter by group'**
-  String get filterButtonLabel;
 
   /// Remove existing group filter from password list
   ///
@@ -2340,12 +2334,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'(no username)'**
   String get noUsername;
-
-  /// Customize filter in password list
-  ///
-  /// In en, this message translates to:
-  /// **'Customize …'**
-  String get filterCustomize;
 
   /// swipe action in password list to copy password
   ///
@@ -3668,19 +3656,19 @@ abstract class AppLocalizations {
   /// Button that is displayed in backup warnings
   ///
   /// In en, this message translates to:
-  /// **'SAVE TO CLOUD'**
+  /// **'Save to cloud'**
   String get backupButton;
 
   /// Button that is displayed in backup warnings to dismiss the warning
   ///
   /// In en, this message translates to:
-  /// **'DISMISS'**
+  /// **'Dismiss'**
   String get dismissBackupButton;
 
   /// Warning message that is displayed in backup warnings
   ///
   /// In en, this message translates to:
-  /// **'Your passwords in {databasename} are only saved locally!'**
+  /// **'{databasename} is only on this device.'**
   String backupWarningMessage(Object databasename);
 
   /// Save as text
@@ -4153,30 +4141,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Error during api call. {errorMessage}'**
   String errorDuringNetworkCall(Object errorMessage);
-
-  /// filter name to show only password entries which are not deleted
-  ///
-  /// In en, this message translates to:
-  /// **'Hide Deleted Entries'**
-  String get passwordFilterHideDeleted;
-
-  /// filter name to show only deleted password entries
-  ///
-  /// In en, this message translates to:
-  /// **'Deleted Entries'**
-  String get passwordFilterOnlyDeleted;
-
-  /// The label for a password filter for one specific group
-  ///
-  /// In en, this message translates to:
-  /// **'Group: {groupName}'**
-  String passwordFilterPrefixForOneGroup(Object groupName);
-
-  /// The label for a password filter for multiple groups
-  ///
-  /// In en, this message translates to:
-  /// **'Custom Filter ({groupCount} Groups)'**
-  String passwordFilterPrefixForMultipleGroups(Object groupCount);
 
   /// menu entry in password list to allow users to authenticate with AuthPass Cloud
   ///
@@ -4945,6 +4909,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.'**
   String get duplicateEntriesRepairNotSavedMessage;
+
+  /// Name of the list with every entry of all open vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'All entries'**
+  String get placeAllEntries;
+
+  /// Name of the list of all entries which have a one-time code, in the main navigation and as its title.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes'**
+  String get placeCodes;
+
+  /// Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries'**
+  String get navEntries;
+
+  /// Main navigation: leads to the password generator. As short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'Generator'**
+  String get navGenerator;
+
+  /// Main navigation: leads to the settings. As short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// Button which adds an entry, where there is little room. The longer form is newEntryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get navNew;
+
+  /// Button which adds an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get newEntryAction;
+
+  /// Title of the dialog which asks for a vault, if several are open.
+  ///
+  /// In en, this message translates to:
+  /// **'Where should the new entry go?'**
+  String get newEntryWhere;
+
+  /// Tooltip of the title above the list of entries. It opens the list of vaults and groups to go to.
+  ///
+  /// In en, this message translates to:
+  /// **'Show vaults and groups'**
+  String get placesShow;
+
+  /// Title above the list of open vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults'**
+  String get placesVaults;
+
+  /// Tooltip of the button which opens the details of a vault, for example to change its password.
+  ///
+  /// In en, this message translates to:
+  /// **'Details of {vaultName}'**
+  String placesVaultDetails(String vaultName);
+
+  /// Tooltip of the arrow beside a group, which unfolds the groups in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Show groups in {groupName}'**
+  String placesShowSubgroups(String groupName);
+
+  /// Tooltip of the arrow beside a group, which folds the groups in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide groups in {groupName}'**
+  String placesHideSubgroups(String groupName);
+
+  /// How many entries a group or a list has.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0 {No entries} =1 {One entry} other {{count} entries}}'**
+  String placeEntryCount(int count);
+
+  /// Shown in place of the list of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'This group has no entries.'**
+  String get placeGroupEmpty;
+
+  /// Shown in place of the list of codes, while there are none.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries with a one-time code appear here.'**
+  String get placeCodesEmpty;
+
+  /// Hint in the search field while the list shows a single group, so the search only covers this group.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in {placeName}'**
+  String searchInPlace(String placeName);
+
+  /// Button below the results of a search in a single group. Repeats the search everywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all entries'**
+  String get searchEverywhere;
+
+  /// Shown in place of the results of a search.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found.'**
+  String get searchNoResults;
+
+  /// Tooltip of the button which ends the search and shows the list again.
+  ///
+  /// In en, this message translates to:
+  /// **'End search'**
+  String get searchClear;
+
+  /// Main navigation on tablets: locks all vaults. As short as possible. The longer form is lockFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get lockAction;
+
+  /// Shown after somebody chose the current length and characters of the password generator as the default.
+  ///
+  /// In en, this message translates to:
+  /// **'New passwords now start like this one.'**
+  String get generatorDefaultSaved;
+
+  /// Tooltip of the button which adds a group to the only open vault.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get placesNewGroup;
 
   /// Headline of the first screen, for people who have no vault yet.
   ///

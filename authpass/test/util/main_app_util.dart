@@ -30,6 +30,9 @@ class _Analytics extends Fake implements Analytics {
   final AnalyticsEvents events = _Events();
 
   @override
+  final enabled = ValueNotifier<bool?>(false);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 

@@ -1034,17 +1034,17 @@
   "@enableAutofillSuggestionBanner": {
     "description": "This text will shown as a banner on top of password list"
   },
-  "dismissAutofillSuggestionBannerButton": "DISMISS",
+  "dismissAutofillSuggestionBannerButton": "Dismiss",
   "@dismissAutofillSuggestionBannerButton": {
     "description": "Button that is displayed in autofill suggestion warnings to dismiss the warning"
   },
-  "enableAutofillSuggestionBannerButton": "ENABLE!",
+  "enableAutofillSuggestionBannerButton": "Turn on",
   "@enableAutofillSuggestionBannerButton": {
     "description": "Button that is displayed in autofill suggestion warnings to enable autofill"
   },
   "preferenceAutoFillDescription": "Only supported on Android Oreo (8.0) or later.",
   "@preferenceAutoFillDescription": {},
-  "preferenceTitle": "Preferences",
+  "preferenceTitle": "Settings",
   "@preferenceTitle": {},
   "preferenceEnableSystemWideShortcuts": "Enable system wide shortcuts",
   "@preferenceEnableSystemWideShortcuts": {
@@ -1124,7 +1124,7 @@
   },
   "menuItemGeneratePassword": "Generate Password",
   "@menuItemGeneratePassword": {},
-  "menuItemPreferences": "Preferences",
+  "menuItemPreferences": "Settings",
   "@menuItemPreferences": {},
   "menuItemOpenAnotherFile": "Open another vault",
   "@menuItemOpenAnotherFile": {},
@@ -1239,10 +1239,6 @@
   "searchButtonLabel": "Search",
   "@searchButtonLabel": {
     "description": "search button tooltip/semantic label"
-  },
-  "filterButtonLabel": "Filter by group",
-  "@filterButtonLabel": {
-    "description": "tooltip/semantic label for filter app bar icon."
   },
   "clear": "Clear",
   "@clear": {
@@ -1397,10 +1393,6 @@
   "noUsername": "(no username)",
   "@noUsername": {
     "description": "Text to display in place of a user name in the password list if none is defined."
-  },
-  "filterCustomize": "Customize …",
-  "@filterCustomize": {
-    "description": "Customize filter in password list"
   },
   "swipeCopyPassword": "Copy Password",
   "@swipeCopyPassword": {
@@ -2541,15 +2533,15 @@
   "@onboardingBackToOnboardingSubtitle": {
     "description": "Context menu entry which reverts to onboarding"
   },
-  "backupButton": "SAVE TO CLOUD",
+  "backupButton": "Save to cloud",
   "@backupButton": {
     "description": "Button that is displayed in backup warnings"
   },
-  "dismissBackupButton": "DISMISS",
+  "dismissBackupButton": "Dismiss",
   "@dismissBackupButton": {
     "description": "Button that is displayed in backup warnings to dismiss the warning"
   },
-  "backupWarningMessage": "Your passwords in {databasename} are only saved locally!",
+  "backupWarningMessage": "{databasename} is only on this device.",
   "@backupWarningMessage": {
     "description": "Warning message that is displayed in backup warnings",
     "placeholders": {
@@ -2933,28 +2925,6 @@
       "errorMessage": {}
     }
   },
-  "passwordFilterHideDeleted": "Hide Deleted Entries",
-  "@passwordFilterHideDeleted": {
-    "description": "filter name to show only password entries which are not deleted"
-  },
-  "passwordFilterOnlyDeleted": "Deleted Entries",
-  "@passwordFilterOnlyDeleted": {
-    "description": "filter name to show only deleted password entries"
-  },
-  "passwordFilterPrefixForOneGroup": "Group: {groupName}",
-  "@passwordFilterPrefixForOneGroup": {
-    "description": "The label for a password filter for one specific group",
-    "placeholders": {
-      "groupName": {}
-    }
-  },
-  "passwordFilterPrefixForMultipleGroups": "Custom Filter ({groupCount} Groups)",
-  "@passwordFilterPrefixForMultipleGroups": {
-    "description": "The label for a password filter for multiple groups",
-    "placeholders": {
-      "groupCount": {}
-    }
-  },
   "menuItemAuthPassCloudAuthenticate": "Authenticate with AuthPass Cloud",
   "@menuItemAuthPassCloudAuthenticate": {
     "description": "menu entry in password list to allow users to authenticate with AuthPass Cloud"
@@ -3298,7 +3268,6 @@
   "@preferenceAuthPassCloudAttachmentSubtitle": {
     "description": ""
   },
-
   "shareCodeInputDialogTitle": "Input Secret Share Code",
   "@shareCodeInputDialogTitle": {
     "description": "input dialog for inputting secret share code to access password file in AuthPassCloud"
@@ -3517,6 +3486,128 @@
   "duplicateEntriesRepairNotSavedMessage": "The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.",
   "@duplicateEntriesRepairNotSavedMessage": {
     "description": "Shown when the duplicate entries were repaired but saving the database afterwards failed. Deliberately different from duplicateEntriesRepairFailedMessage: the repair did happen, so telling the user it failed would send them looking for duplicates which are no longer there."
+  },
+  "placeAllEntries": "All entries",
+  "@placeAllEntries": {
+    "description": "Name of the list with every entry of all open vaults."
+  },
+  "placeCodes": "Codes",
+  "@placeCodes": {
+    "description": "Name of the list of all entries which have a one-time code, in the main navigation and as its title."
+  },
+  "navEntries": "Entries",
+  "@navEntries": {
+    "description": "Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone."
+  },
+  "navGenerator": "Generator",
+  "@navGenerator": {
+    "description": "Main navigation: leads to the password generator. As short as possible."
+  },
+  "navSettings": "Settings",
+  "@navSettings": {
+    "description": "Main navigation: leads to the settings. As short as possible."
+  },
+  "navNew": "New",
+  "@navNew": {
+    "description": "Button which adds an entry, where there is little room. The longer form is newEntryAction."
+  },
+  "newEntryAction": "New entry",
+  "@newEntryAction": {
+    "description": "Button which adds an entry."
+  },
+  "newEntryWhere": "Where should the new entry go?",
+  "@newEntryWhere": {
+    "description": "Title of the dialog which asks for a vault, if several are open."
+  },
+  "placesShow": "Show vaults and groups",
+  "@placesShow": {
+    "description": "Tooltip of the title above the list of entries. It opens the list of vaults and groups to go to."
+  },
+  "placesVaults": "Vaults",
+  "@placesVaults": {
+    "description": "Title above the list of open vaults."
+  },
+  "placesVaultDetails": "Details of {vaultName}",
+  "@placesVaultDetails": {
+    "description": "Tooltip of the button which opens the details of a vault, for example to change its password.",
+    "placeholders": {
+      "vaultName": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "placesShowSubgroups": "Show groups in {groupName}",
+  "@placesShowSubgroups": {
+    "description": "Tooltip of the arrow beside a group, which unfolds the groups in it.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "placesHideSubgroups": "Hide groups in {groupName}",
+  "@placesHideSubgroups": {
+    "description": "Tooltip of the arrow beside a group, which folds the groups in it.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "placeEntryCount": "{count, plural, =0 {No entries} =1 {One entry} other {{count} entries}}",
+  "@placeEntryCount": {
+    "description": "How many entries a group or a list has.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "Number of entries."
+      }
+    }
+  },
+  "placeGroupEmpty": "This group has no entries.",
+  "@placeGroupEmpty": {
+    "description": "Shown in place of the list of entries."
+  },
+  "placeCodesEmpty": "Entries with a one-time code appear here.",
+  "@placeCodesEmpty": {
+    "description": "Shown in place of the list of codes, while there are none."
+  },
+  "searchInPlace": "Search in {placeName}",
+  "@searchInPlace": {
+    "description": "Hint in the search field while the list shows a single group, so the search only covers this group.",
+    "placeholders": {
+      "placeName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "searchEverywhere": "Search all entries",
+  "@searchEverywhere": {
+    "description": "Button below the results of a search in a single group. Repeats the search everywhere."
+  },
+  "searchNoResults": "Nothing found.",
+  "@searchNoResults": {
+    "description": "Shown in place of the results of a search."
+  },
+  "searchClear": "End search",
+  "@searchClear": {
+    "description": "Tooltip of the button which ends the search and shows the list again."
+  },
+  "lockAction": "Lock",
+  "@lockAction": {
+    "description": "Main navigation on tablets: locks all vaults. As short as possible. The longer form is lockFiles."
+  },
+  "generatorDefaultSaved": "New passwords now start like this one.",
+  "@generatorDefaultSaved": {
+    "description": "Shown after somebody chose the current length and characters of the password generator as the default."
+  },
+  "placesNewGroup": "New group",
+  "@placesNewGroup": {
+    "description": "Tooltip of the button which adds a group to the only open vault."
   },
   "setupHeadline": "Your passwords, in one file you own.",
   "@setupHeadline": {

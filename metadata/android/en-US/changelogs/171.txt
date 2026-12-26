@@ -1,0 +1,1 @@
+A new look, the same on every platform. New navigation: entries, one-time codes, groups, generator and settings are always one tap away. Entries open for reading, and one tap copies a username, password or code. A clearer start for creating, opening and unlocking a vault. Fix wrong one-time codes for some tokens. Fix unreadable AutoFill menus in dark mode.

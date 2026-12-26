@@ -289,7 +289,13 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           (route) => false,
         );
         if (offerQuickUnlock) {
-          unawaited(navigator.push(QuickUnlockOffer.route(created)));
+          // The app takes the focus when it appears. The offer has to come
+          // after that, or else the keyboard would act on what it covers.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (navigator.mounted) {
+              unawaited(navigator.push(QuickUnlockOffer.route(created)));
+            }
+          });
         }
         await opened;
       } on FileExistsException catch (e, stackTrace) {

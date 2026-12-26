@@ -71,7 +71,20 @@ class AuthPassTheme {
 }
 
 abstract class Breakpoints {
-  static const TABLET_WIDTH = 720;
+  /// From here the entry has room beside the list, and the main navigation is
+  /// at the side.
+  static const twoColumns = 840;
+
+  /// A phone held sideways has little height for bars above and below, so there
+  /// the entry moves beside the list a bit earlier.
+  static const twoColumnsIfLow = 740;
+  static const low = 480;
+
+  /// From here the vaults and groups are always visible as well.
+  static const threeColumns = 1200;
+
+  /// Longer lines are hard to read, for example in the settings.
+  static const maxTextWidth = 720.0;
 }
 
 /// The colors for each brightness, as decided in `docs/ux-audit/colors.md`.
@@ -240,6 +253,14 @@ ThemeData _createTheme(Brightness brightness) {
         ),
         closeButtonIconBuilder: (_) => const Icon(AppIcons.close),
         drawerButtonIconBuilder: (_) => const Icon(AppIcons.menu),
+      ),
+      appBarTheme: AppBarThemeData(
+        titleTextStyle: TextStyle(
+          fontFamily: AuthPassTheme.fontFamily,
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          color: colors.onSurface,
+        ),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         fillColor: colors.surfaceContainer,
