@@ -52,11 +52,9 @@ class CloudMailboxScreen extends StatelessWidget {
   }
 }
 
+/// The mail of AuthPass Cloud, as a section of the main screen.
 class CloudMailboxTabScreen extends StatefulWidget {
-  static MaterialPageRoute<void> route() => MaterialPageRoute<void>(
-    settings: const RouteSettings(name: '/cloud_mailbox_tab/'),
-    builder: (_) => CloudMailboxTabScreen(),
-  );
+  const CloudMailboxTabScreen({super.key});
 
   @override
   _CloudMailboxTabScreenState createState() => _CloudMailboxTabScreenState();
@@ -98,14 +96,16 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
           controller: _tabController,
           labelColor: theme.colorScheme.onSurfaceVariant,
           tabs: [
-            Tab(
-              text: loc.mailTabBarTitleMailbox,
-              icon: const Icon(AppIcons.mailbox),
-            ),
-            Tab(
-              text: loc.mailTabBarTitleMail,
-              icon: const Icon(AppIcons.mailboxes),
-            ),
+            for (final title in [
+              loc.mailTabBarTitleMailbox,
+              loc.mailTabBarTitleMail,
+            ]) ...[
+              Tab(
+                text: title,
+                // Fits large text, too.
+                height: 28 + MediaQuery.textScalerOf(context).scale(20),
+              ),
+            ],
           ],
         ),
       ),
@@ -337,6 +337,8 @@ class CloudMailList extends StatelessWidget {
                 onTap: () async {
                   await Navigator.of(
                     context,
+                    // Stays open when the layout changes.
+                    rootNavigator: true,
                   ).push(EmailReadScreen.route(bloc, message));
                 },
               );

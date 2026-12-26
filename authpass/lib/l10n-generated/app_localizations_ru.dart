@@ -2514,9 +2514,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Авторизоваться с AuthPass Cloud';
 
   @override
-  String get menuItemAuthPassCloudMailboxes => 'Почтовые ящики AuthPass';
-
-  @override
   String changesWithoutSaving(Object fileName) {
     return 'У вас есть изменения в \"$fileName\", которые не поддерживают запись изменений.';
   }
@@ -2985,9 +2982,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
-  String get placeCodes => 'Codes';
-
-  @override
   String get navEntries => 'Entries';
 
   @override
@@ -3040,9 +3034,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get placeGroupEmpty => 'This group has no entries.';
-
-  @override
-  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
 
   @override
   String searchInPlace(String placeName) {

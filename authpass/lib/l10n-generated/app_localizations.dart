@@ -4211,12 +4211,6 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'AuthPass Mailboxes'**
-  String get menuItemAuthPassCloudMailboxes;
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'You have changes in \"{fileName}\", which does not support writing of changes.'**
   String changesWithoutSaving(Object fileName);
 
@@ -4976,12 +4970,6 @@ abstract class AppLocalizations {
   /// **'All entries'**
   String get placeAllEntries;
 
-  /// Name of the list of all entries which have a one-time code, in the main navigation and as its title.
-  ///
-  /// In en, this message translates to:
-  /// **'Codes'**
-  String get placeCodes;
-
   /// Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone.
   ///
   /// In en, this message translates to:
@@ -5059,12 +5047,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This group has no entries.'**
   String get placeGroupEmpty;
-
-  /// Shown in place of the list of codes, while there are none.
-  ///
-  /// In en, this message translates to:
-  /// **'Entries with a one-time code appear here.'**
-  String get placeCodesEmpty;
 
   /// Hint in the search field while the list shows a single group, so the search only covers this group.
   ///

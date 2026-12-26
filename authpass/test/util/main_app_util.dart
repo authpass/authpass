@@ -36,9 +36,31 @@ class _Analytics extends Fake implements Analytics {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
+/// AuthPass Cloud is not available, or somebody without mail is signed in.
+class FakeMailCloud extends Fake
+    with ChangeNotifier
+    implements AuthPassCloudBloc {
+  FakeMailCloud({bool available = false, bool signedIn = false})
+    : featureFlags = FeatureFlags((b) => b.authpassCloud = available),
+      _signedIn = signedIn;
+
   @override
-  final FeatureFlags featureFlags = FeatureFlags();
+  final FeatureFlags featureFlags;
+
+  bool _signedIn;
+  set signedIn(bool value) {
+    _signedIn = value;
+    notifyListeners();
+  }
+
+  @override
+  TokenStatus get tokenStatus =>
+      _signedIn ? TokenStatus.confirmed : TokenStatus.none;
+
+  @override
+  final ValueStream<EmailMessageList> messageList = BehaviorSubject.seeded(
+    const EmailMessageList(messages: [], hasMore: false, nextPageToken: null),
+  );
 
   @override
   final BehaviorSubject<CloudStatus?> cloudStatus =
@@ -79,9 +101,10 @@ Future<void> pumpMainApp(
   AppData? appData,
   Locale? locale,
   TextScaler? textScaler,
+  FakeMailCloud? cloud,
 }) async {
   await initializeDateFormatting('en');
-  final cloud = _Cloud();
+  cloud ??= FakeMailCloud();
   final analytics = _Analytics();
   addTearDown(cloud.cloudStatus.close);
   await tester.pumpWidget(

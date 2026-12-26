@@ -1,16 +1,16 @@
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
-import 'package:authpass/ui/screens/entry_code.dart';
+import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
-import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -44,6 +44,7 @@ void main() {
     TargetPlatform? platform,
     double textScale = 1,
     bool local = false,
+    FakeMailCloud? cloud,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -86,6 +87,7 @@ void main() {
       harness.bloc,
       theme: ThemeData(platform: platform),
       textScaler: TextScaler.linear(textScale),
+      cloud: cloud,
     );
     return harness;
   }
@@ -213,33 +215,9 @@ void main() {
   testWidgets('going to another place ends the search', (tester) async {
     await show(tester);
     await search(tester, 'bank');
-    await tap(tester, find.text(loc.placeCodes));
+    await open(tester, 'Work');
     expect(titles(tester), ['Mail']);
     expect(find.text('bank'), findsNothing);
-  });
-
-  testWidgets('Codes has the entries with a code, and copies it', (
-    tester,
-  ) async {
-    final copied = <String>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied.add((call.arguments as Map)['text'] as String);
-        }
-        return null;
-      },
-    );
-    await withClock(Clock.fixed(DateTime.utc(2026)), () async {
-      await show(tester);
-      await tap(tester, find.text(loc.placeCodes));
-      expect(titles(tester), ['Mail']);
-      final code = tester.widget<CodeText>(find.byType(CodeText)).code;
-      await tap(tester, find.byType(CodeText));
-      expect(copied, [code]);
-      expect(details, findsNothing);
-    });
   });
 
   testWidgets('a new entry goes into the group', (tester) async {
@@ -547,7 +525,12 @@ void main() {
     testWidgets('everything fits $size with text $scale times as large', (
       tester,
     ) async {
-      await show(tester, size: size, textScale: scale);
+      await show(
+        tester,
+        size: size,
+        textScale: scale,
+        cloud: FakeMailCloud(available: true, signedIn: true),
+      );
       if (size.width < 1200) {
         await tap(tester, find.byTooltip(loc.placesShow));
         await tester.binding.handlePopRoute();
@@ -573,7 +556,7 @@ void main() {
       expect(find.text(loc.searchInPlace('Work')), findsOneWidget);
       await search(tester, 'nothing');
       for (final section in [
-        loc.placeCodes,
+        loc.mailTabBarTitleMail,
         loc.navGenerator,
         loc.navSettings,
       ]) {
@@ -587,6 +570,48 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(find.byType(PreferencesScreen), findsOneWidget);
+    });
+  }
+
+  for (final size in [phone, tablet, computer]) {
+    testWidgets('mail is there while signed in at ${size.width}', (
+      tester,
+    ) async {
+      final cloud = FakeMailCloud(available: true);
+      await show(tester, size: size, cloud: cloud);
+      final mail = find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is BottomNavigation ||
+              widget is NavigationSideRail ||
+              widget is NavigationSidePanel,
+        ),
+        matching: find.text(loc.mailTabBarTitleMail),
+      );
+      expect(mail, findsNothing);
+
+      cloud
+        ..signedIn = true
+        ..cloudStatus.add(
+          CloudStatus(lastFetched: DateTime.utc(2026), messagesUnread: 3),
+        );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Badge, '3'), findsOneWidget);
+      await tap(tester, mail);
+      expect(find.byType(CloudMailboxTabScreen), findsOneWidget);
+      expect(find.text(loc.mailListNoMail), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(CloudMailboxTabScreen), findsNothing);
+      expect(titles(tester), contains('Bank'));
+
+      // Another device can end this at any time.
+      await tap(tester, mail);
+      cloud.signedIn = false;
+      await tester.pumpAndSettle();
+      expect(find.byType(CloudMailboxTabScreen), findsNothing);
+      expect(mail, findsNothing);
+      expect(titles(tester), contains('Bank'));
     });
   }
 
@@ -615,17 +640,20 @@ void main() {
 
   group('the way back', () {
     const all = AllEntries();
-    const codes = CodeEntries();
+    final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
+    final work = GroupPlace(
+      file.createGroup(parent: file.body.rootGroup, name: 'Work'),
+    );
 
     test('leads through the places', () {
       final navigation = AppNavigation();
       expect(navigation.canGoBack, isFalse);
       navigation
-        ..go(codes)
+        ..go(work)
         ..showSection(AppSection.settings)
         ..back();
       expect(navigation.section, AppSection.entries);
-      expect(navigation.place, codes);
+      expect(navigation.place, work);
       navigation.back();
       expect(navigation.place, all);
       expect(navigation.canGoBack, isFalse);
@@ -633,18 +661,20 @@ void main() {
 
     test('ends at all entries', () {
       final navigation = AppNavigation()
-        ..go(codes)
+        ..go(work)
         ..go(all);
       expect(navigation.canGoBack, isFalse);
     });
 
     test('of the tab leads from another section to the last place', () {
       final navigation = AppNavigation()
-        ..go(codes)
+        ..go(work)
         ..showSection(AppSection.generator)
         ..showEntries();
-      expect(navigation.place, all);
+      expect(navigation.place, work);
       expect(navigation.section, AppSection.entries);
+      navigation.showEntries();
+      expect(navigation.place, all);
     });
   });
 }

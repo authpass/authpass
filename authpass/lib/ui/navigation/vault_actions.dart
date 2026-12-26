@@ -9,7 +9,6 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
-import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
@@ -57,24 +56,27 @@ Future<void> openAnotherVault(BuildContext context) async {
   ).push(SelectFileScreen.route());
 }
 
-/// What AuthPass Cloud offers, if it is available.
-AppMenuAction? cloudAction(BuildContext context) {
+/// Whether AuthPass Cloud receives mail for somebody who is signed in.
+bool hasMail(BuildContext context) {
   final bloc = context.watch<AuthPassCloudBloc>();
-  if (bloc.featureFlags.authpassCloud != true) {
+  return bloc.featureFlags.authpassCloud == true &&
+      bloc.tokenStatus == TokenStatus.confirmed;
+}
+
+/// Signs in to AuthPass Cloud, if it is available and nobody is signed in.
+AppMenuAction? cloudSignInAction(BuildContext context) {
+  final available =
+      context.watch<AuthPassCloudBloc>().featureFlags.authpassCloud == true;
+  if (!available || hasMail(context)) {
     return null;
   }
-  final loc = AppLocalizations.of(context);
-  final signedIn = bloc.tokenStatus == TokenStatus.confirmed;
   return AppMenuAction(
     icon: AppIcons.cloud,
-    title: signedIn
-        ? loc.menuItemAuthPassCloudMailboxes
-        : loc.menuItemAuthPassCloudAuthenticate,
-    onSelected: () => Navigator.of(context, rootNavigator: true).push(
-      signedIn
-          ? CloudMailboxTabScreen.route()
-          : AuthPassCloudAuthScreen.route(),
-    ),
+    title: AppLocalizations.of(context).menuItemAuthPassCloudAuthenticate,
+    onSelected: () => Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(AuthPassCloudAuthScreen.route()),
   );
 }
 

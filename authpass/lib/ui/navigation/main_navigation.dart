@@ -22,49 +22,58 @@ class BottomNavigation extends StatelessWidget {
     final navigation = context.watch<AppNavigation>();
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    final isCodes = navigation.place is CodeEntries;
+    final destinations = [
+      (
+        section: AppSection.entries,
+        icon: const Icon(AppIcons.key) as Widget,
+        label: loc.navEntries,
+      ),
+      if (hasMail(context)) ...[
+        (
+          section: AppSection.mail,
+          icon: const CloudBadge(child: Icon(AppIcons.email)),
+          label: loc.mailTabBarTitleMail,
+        ),
+      ],
+      (
+        section: AppSection.generator,
+        icon: const Icon(AppIcons.generate),
+        label: loc.navGenerator,
+      ),
+      (
+        section: AppSection.settings,
+        icon: const Icon(AppIcons.settings),
+        label: loc.navSettings,
+      ),
+    ];
+    final selected = destinations.indexWhere(
+      (destination) => destination.section == navigation.section,
+    );
     return NavigationBar(
       height: 72,
       backgroundColor: colors.surfaceContainer,
       indicatorColor: colors.primaryContainer,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      selectedIndex: switch (navigation.section) {
-        AppSection.entries => isCodes ? 1 : 0,
-        AppSection.generator => 2,
-        AppSection.settings => 3,
-      },
+      // The mail leaves together with its tab, but only after this.
+      selectedIndex: math.max(selected, 0),
       onDestinationSelected: (index) {
-        switch (index) {
-          case 0:
-            navigation.showEntries();
-          case 1:
-            navigation.go(const CodeEntries());
-          case 2:
-            navigation.showSection(AppSection.generator);
-          case 3:
-            if (navigation.section == AppSection.settings) {
-              navigation.showSettingsPage(null);
-            }
-            navigation.showSection(AppSection.settings);
+        final section = destinations[index].section;
+        if (section == AppSection.entries) {
+          navigation.showEntries();
+          return;
         }
+        if (section == AppSection.settings && navigation.section == section) {
+          navigation.showSettingsPage(null);
+        }
+        navigation.showSection(section);
       },
       destinations: [
-        NavigationDestination(
-          icon: const Icon(AppIcons.key),
-          label: loc.navEntries,
-        ),
-        NavigationDestination(
-          icon: const Icon(AppIcons.timer),
-          label: loc.placeCodes,
-        ),
-        NavigationDestination(
-          icon: const Icon(AppIcons.generate),
-          label: loc.navGenerator,
-        ),
-        NavigationDestination(
-          icon: const CloudBadge(child: Icon(AppIcons.settings)),
-          label: loc.navSettings,
-        ),
+        for (final destination in destinations) ...[
+          NavigationDestination(
+            icon: destination.icon,
+            label: destination.label,
+          ),
+        ],
       ],
     );
   }
@@ -130,17 +139,20 @@ class NavigationSideRail extends StatelessWidget {
                       onTap: () => navigation.go(const AllEntries()),
                     ),
                     _RailButton(
-                      icon: AppIcons.timer,
-                      label: loc.placeCodes,
-                      selected: inEntries && place is CodeEntries,
-                      onTap: () => navigation.go(const CodeEntries()),
-                    ),
-                    _RailButton(
                       icon: AppIcons.folder,
                       label: loc.groupListAppBarTitle,
                       selected: inEntries && place is GroupPlace,
                       onTap: () => showPlaces(context),
                     ),
+                    if (hasMail(context)) ...[
+                      _RailButton(
+                        icon: AppIcons.email,
+                        label: loc.mailTabBarTitleMail,
+                        selected: section == AppSection.mail,
+                        badge: true,
+                        onTap: () => navigation.showSection(AppSection.mail),
+                      ),
+                    ],
                     const Spacer(),
                     _RailButton(
                       icon: AppIcons.generate,
@@ -152,7 +164,6 @@ class NavigationSideRail extends StatelessWidget {
                       icon: AppIcons.settings,
                       label: loc.navSettings,
                       selected: section == AppSection.settings,
-                      badge: true,
                       onTap: () => navigation.showSection(AppSection.settings),
                     ),
                     _RailButton(
@@ -246,7 +257,7 @@ class NavigationSidePanel extends StatelessWidget {
     final navigation = context.watch<AppNavigation>();
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    final cloud = cloudAction(context);
+    final cloudSignIn = cloudSignInAction(context);
     return Material(
       color: colors.surfaceContainer,
       child: _StartSafeArea(
@@ -278,11 +289,19 @@ class NavigationSidePanel extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   child: Column(
                     children: [
-                      if (cloud != null) ...[
+                      if (hasMail(context)) ...[
                         PlaceTile(
-                          icon: CloudBadge(child: Icon(cloud.icon)),
-                          name: cloud.title,
-                          onTap: cloud.onSelected,
+                          icon: const CloudBadge(child: Icon(AppIcons.email)),
+                          name: loc.mailTabBarTitleMail,
+                          selected: navigation.section == AppSection.mail,
+                          onTap: () => navigation.showSection(AppSection.mail),
+                        ),
+                      ],
+                      if (cloudSignIn != null) ...[
+                        PlaceTile(
+                          icon: Icon(cloudSignIn.icon),
+                          name: cloudSignIn.title,
+                          onTap: cloudSignIn.onSelected,
                         ),
                       ],
                       PlaceTile(

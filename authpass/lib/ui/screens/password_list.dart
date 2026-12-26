@@ -857,7 +857,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       titleSpacing: canGoBack ? 0 : 8,
       scrolledUnderElevation: 0,
       leading: canGoBack ? BackButton(onPressed: navigation.back) : null,
-      title: showsTree || place is CodeEntries || navigation == null
+      title: showsTree || navigation == null
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
@@ -1294,7 +1294,6 @@ class _PasswordListContentState extends State<PasswordListContent>
       return loc.searchNoResults;
     }
     return switch (_place) {
-      CodeEntries() => loc.placeCodesEmpty,
       GroupPlace(subgroups: []) => loc.placeGroupEmpty,
       _ => null,
     };
@@ -1467,7 +1466,6 @@ class _PasswordListContentState extends State<PasswordListContent>
                           canCopy: !picking,
                           showCopyButtons:
                               !picking && !widget.isAutofillSelector,
-                          showCode: place is CodeEntries,
                           showGroup:
                               place is! GroupPlace ||
                               place.group != entry.entry.parent,
@@ -1598,7 +1596,6 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     required this.onEntrySelected,
     this.canCopy = true,
     this.showCopyButtons = true,
-    this.showCode = false,
     this.showGroup = true,
   }) : _filterQuery = filterQuery;
 
@@ -1612,9 +1609,6 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
   final bool canCopy;
 
   final bool showCopyButtons;
-
-  /// Whether the row shows the one-time code itself.
-  final bool showCode;
 
   /// Whether the row says in which group the entry is.
   final bool showGroup;
@@ -1738,18 +1732,6 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final commonFields = Provider.of<CommonFields>(context);
     final getString = entry.entry.getString;
-    if (showCode) {
-      return [
-        if (KdbxTotp.preferredField(getString) case final key?) ...[
-          _CodeButton(
-            entry: entry.entry,
-            fieldKey: key,
-            onCopy: () => _copyCode(context, key),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ];
-    }
     final hasUsername = !getString(commonFields.userName.key).isNullOrEmpty();
     final hasPassword = !getString(commonFields.password.key).isNullOrEmpty();
     final codeKey = KdbxTotp.preferredField(getString);
@@ -1986,71 +1968,6 @@ class _CopyMenuRow extends StatelessWidget {
                 style: TextStyle(color: colors.primary),
               ),
             ),
-    );
-  }
-}
-
-/// The current code of an entry, and copies it.
-class _CodeButton extends StatelessWidget {
-  const _CodeButton({
-    required this.entry,
-    required this.fieldKey,
-    required this.onCopy,
-  });
-
-  final KdbxEntry entry;
-  final KdbxKey fieldKey;
-  final VoidCallback onCopy;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    return EntryCodeBuilder(
-      getString: entry.getString,
-      fieldKey: fieldKey,
-      builder: (context, code) {
-        final totp = code.totp;
-        if (totp == null) {
-          return IconButton(
-            icon: Icon(AppIcons.warning, color: colors.error),
-            tooltip: code.errorText(loc),
-            onPressed: () => context.showSnackBar(code.errorText(loc)),
-          );
-        }
-        return Tooltip(
-          message: loc.entryCopyValue(loc.entryCode),
-          child: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: colors.onSurface,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(48, 48),
-            ),
-            onPressed: onCopy,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Very large text would leave no room for the title.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 120),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: CodeText(
-                      code: totp.code,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                CodeRing(totp: totp, color: colors.primary),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }

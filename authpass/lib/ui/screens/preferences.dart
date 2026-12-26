@@ -5,7 +5,6 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
-import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/settings/appearance_settings.dart';
 import 'package:authpass/ui/screens/settings/help_settings.dart';
 import 'package:authpass/ui/screens/settings/search_settings.dart';
@@ -253,7 +252,7 @@ class _Overview extends StatelessWidget {
             ),
             tile(
               SettingsPage.vaults,
-              icon: const CloudBadge(child: Icon(AppIcons.file)),
+              icon: const Icon(AppIcons.file),
               subtitle: Text(
                 vaults.isEmpty ? loc.settingsVaultsNoneOpen : vaults,
               ),

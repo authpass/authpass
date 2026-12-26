@@ -2480,9 +2480,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get menuItemAuthPassCloudAuthenticate => '使用 AuthPass Cloud 验证';
 
   @override
-  String get menuItemAuthPassCloudMailboxes => 'AuthPass - 代理邮箱';
-
-  @override
   String changesWithoutSaving(Object fileName) {
     return '您对 \"$fileName\"进行了修改，但其不支持写入更改。';
   }
@@ -2940,9 +2937,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
-  String get placeCodes => 'Codes';
-
-  @override
   String get navEntries => 'Entries';
 
   @override
@@ -2995,9 +2989,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get placeGroupEmpty => 'This group has no entries.';
-
-  @override
-  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
 
   @override
   String searchInPlace(String placeName) {

@@ -2,7 +2,6 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
-import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -64,25 +63,6 @@ class AllEntries extends Place {
 
   @override
   int get hashCode => (AllEntries).hashCode;
-}
-
-/// Every entry with a one-time code.
-class CodeEntries extends Place {
-  const CodeEntries();
-
-  @override
-  Iterable<KdbxEntry> entries(List<KdbxFile> files) => files
-      .expand(Place._notDeleted)
-      .where((entry) => KdbxTotp.preferredField(entry.getString) != null);
-
-  @override
-  String name(AppLocalizations loc, OpenedKdbxFiles files) => loc.placeCodes;
-
-  @override
-  bool operator ==(Object other) => other is CodeEntries;
-
-  @override
-  int get hashCode => (CodeEntries).hashCode;
 }
 
 /// A group, or with its root group a whole vault.
@@ -162,7 +142,14 @@ enum MainLayout {
 }
 
 /// What fills the app beside or above the main navigation.
-enum AppSection { entries, generator, settings }
+enum AppSection {
+  entries,
+
+  /// Only for somebody who is signed in to AuthPass Cloud.
+  mail,
+  generator,
+  settings,
+}
 
 /// What the settings are divided into.
 enum SettingsPage { security, autofill, appearance, search, vaults, help }
@@ -235,11 +222,8 @@ class AppNavigation extends ChangeNotifier {
 
   /// Leads to the entries, and from there to all of them.
   void showEntries() {
-    if (_section != AppSection.entries && _place is! CodeEntries) {
+    if (_section != AppSection.entries) {
       showSection(AppSection.entries);
-    } else if (_place is CodeEntries && _history.isNotEmpty) {
-      _section = AppSection.entries;
-      back();
     } else {
       go(const AllEntries());
     }
