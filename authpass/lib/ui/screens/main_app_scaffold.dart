@@ -243,12 +243,15 @@ class _SectionsState extends State<_Sections> {
     skipTraversal: true,
   );
   AppSection? _section;
+  SettingsPage? _settingsPage;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final section = context.watch<AppNavigation>().section;
-    if (_section != null && _section != section) {
+    final AppNavigation(:section, :settingsPage) = context
+        .watch<AppNavigation>();
+    if (_section != null &&
+        (_section != section || _settingsPage != settingsPage)) {
       // The focus was in what is hidden now, and shortcuts need one.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // A search can have asked for it just now.
@@ -259,6 +262,7 @@ class _SectionsState extends State<_Sections> {
       });
     }
     _section = section;
+    _settingsPage = settingsPage;
   }
 
   @override
@@ -282,7 +286,7 @@ class _SectionsState extends State<_Sections> {
           const PasswordGeneratorScreen(),
         ],
         if (_section == AppSection.settings) ...[
-          PreferencesScreen(),
+          PreferencesScreen(navigation: context.read<AppNavigation>()),
         ],
       ],
     ),

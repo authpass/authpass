@@ -612,9 +612,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get noFilesHaveBeenOpenYet => 'Nie otwarto jeszcze żadnych plików.';
 
   @override
-  String get preferenceSelectLanguage => 'Wybierz język';
-
-  @override
   String get preferenceLanguage => 'Język';
 
   @override
@@ -622,6 +619,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get preferenceVisualDensity => 'Gęstość rozstawienia elementów';
+
+  @override
+  String get preferenceRowsCompact => 'Compact';
+
+  @override
+  String get preferenceRowsNormal => 'Normal';
+
+  @override
+  String get preferenceRowsSpacious => 'Spacious';
 
   @override
   String get preferenceTheme => 'Motyw';
@@ -971,9 +977,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zezwalaj na zrzuty ekranu w aplikacji';
 
   @override
-  String get preferenceEnableAutoFill => 'Włącz autouzupełnienie';
-
-  @override
   String get androidAutofillTitle => 'Use AuthPass for Android autofill';
 
   @override
@@ -1033,11 +1036,39 @@ class AppLocalizationsPl extends AppLocalizations {
   String get enableAutofillSuggestionBannerButton => 'AKTYWUJ!';
 
   @override
-  String get preferenceAutoFillDescription =>
-      'Obsługiwane tylko na Androidzie Oreo (8.0) lub nowszym.';
+  String get preferenceTitle => 'Ustawienia';
 
   @override
-  String get preferenceTitle => 'Ustawienia';
+  String get settingsSecurity => 'Security and privacy';
+
+  @override
+  String get settingsSecuritySummary => 'Locking, website icons and statistics';
+
+  @override
+  String get settingsAutofillSummary => 'Fill logins in apps and websites';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceSummary => 'Theme, text size and language';
+
+  @override
+  String get settingsSearch => 'Search';
+
+  @override
+  String get settingsSearchSummary => 'Where the search looks';
+
+  @override
+  String get settingsVaultsNoneOpen => 'No vault is open';
+
+  @override
+  String get settingsHelp => 'Help and about';
+
+  @override
+  String appVersion(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get preferenceEnableSystemWideShortcuts =>
@@ -1982,6 +2013,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get closePasswordFiles => 'Close vaults';
 
   @override
+  String get clearQuickUnlockConfirm =>
+      'All vaults close. After that, you need the master password to open them again.';
+
+  @override
+  String get clearQuickUnlockAction => 'Remove';
+
+  @override
   String get clearQuickUnlockSuccess =>
       'Removed saved master passwords from biometric storage.';
 
@@ -2001,13 +2039,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String browserAutofillThirdPartyModeSubtitle(String browserName) {
     return '$browserName currently uses its own password manager. Tap to open its settings and select “Autofill using another service”, then restart $browserName.';
   }
-
-  @override
-  String get enableAutofillDebug => 'AutoFill: Enable debug';
-
-  @override
-  String get enableAutofillDebugSubtitle =>
-      'Shows information overlays for every input field';
 
   @override
   String get nameNewPasswordDatabase => 'Nazwa Twojej nowej bazy danych';
@@ -2042,7 +2073,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName) {
-    return 'Will make http requests with the value in $urlFieldName field to load website icons.';
+    return 'Asks the address in the field $urlFieldName for its icon. The website can see that request.';
   }
 
   @override
@@ -2199,15 +2230,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get saving => 'Zapisywanie';
-
-  @override
-  String get increaseValue => 'Increase';
-
-  @override
-  String get decreaseValue => 'Decrease';
-
-  @override
-  String get resetValue => 'Reset';
 
   @override
   String cloudStorageAppBarTitle(Object cloudStorageName) {
@@ -2540,7 +2562,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+      'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>

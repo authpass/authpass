@@ -612,9 +612,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noFilesHaveBeenOpenYet => '尚未打开任何文件';
 
   @override
-  String get preferenceSelectLanguage => '选择界面语言';
-
-  @override
   String get preferenceLanguage => '界面语言';
 
   @override
@@ -622,6 +619,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get preferenceVisualDensity => '图标密度';
+
+  @override
+  String get preferenceRowsCompact => 'Compact';
+
+  @override
+  String get preferenceRowsNormal => 'Normal';
+
+  @override
+  String get preferenceRowsSpacious => 'Spacious';
 
   @override
   String get preferenceTheme => '应用程序主题';
@@ -970,9 +976,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get preferenceAllowScreenshots => '允许对本应用截屏';
 
   @override
-  String get preferenceEnableAutoFill => '启用密码自动填充';
-
-  @override
   String get androidAutofillTitle => 'Use AuthPass for Android autofill';
 
   @override
@@ -1031,10 +1034,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableAutofillSuggestionBannerButton => '启用！';
 
   @override
-  String get preferenceAutoFillDescription => '仅支持安卓 8.0 (Oreo) 或更高版本。';
+  String get preferenceTitle => '设置';
 
   @override
-  String get preferenceTitle => '设置';
+  String get settingsSecurity => 'Security and privacy';
+
+  @override
+  String get settingsSecuritySummary => 'Locking, website icons and statistics';
+
+  @override
+  String get settingsAutofillSummary => 'Fill logins in apps and websites';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceSummary => 'Theme, text size and language';
+
+  @override
+  String get settingsSearch => 'Search';
+
+  @override
+  String get settingsSearchSummary => 'Where the search looks';
+
+  @override
+  String get settingsVaultsNoneOpen => 'No vault is open';
+
+  @override
+  String get settingsHelp => 'Help and about';
+
+  @override
+  String appVersion(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get preferenceEnableSystemWideShortcuts => '启用全局快捷键';
@@ -1962,6 +1994,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get closePasswordFiles => '关闭密码文件';
 
   @override
+  String get clearQuickUnlockConfirm =>
+      'All vaults close. After that, you need the master password to open them again.';
+
+  @override
+  String get clearQuickUnlockAction => 'Remove';
+
+  @override
   String get clearQuickUnlockSuccess => '已取消生物识别解锁';
 
   @override
@@ -1979,12 +2018,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String browserAutofillThirdPartyModeSubtitle(String browserName) {
     return '$browserName currently uses its own password manager. Tap to open its settings and select “Autofill using another service”, then restart $browserName.';
   }
-
-  @override
-  String get enableAutofillDebug => '启用自动填充的调试模式';
-
-  @override
-  String get enableAutofillDebugSubtitle => '为每个输入字段显示调试信息叠加层';
 
   @override
   String get nameNewPasswordDatabase => '为您的新密码库命名';
@@ -2172,15 +2205,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get saving => '正在保存…';
-
-  @override
-  String get increaseValue => '增加';
-
-  @override
-  String get decreaseValue => '减少';
-
-  @override
-  String get resetValue => '重置';
 
   @override
   String cloudStorageAppBarTitle(Object cloudStorageName) {
@@ -2508,7 +2532,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+      'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>
@@ -3267,9 +3291,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get noFilesHaveBeenOpenYet => '尚未開啟任何檔案。';
 
   @override
-  String get preferenceSelectLanguage => '選擇語言';
-
-  @override
   String get preferenceLanguage => '語言設定';
 
   @override
@@ -3300,9 +3321,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get preferenceAllowScreenshots => '允許在 App 畫面截圖';
 
   @override
-  String get preferenceEnableAutoFill => '啟用自動填入';
-
-  @override
   String get enableAutofillSuggestionBanner => '您可以啟用自動填充來填寫其他應用程序中的字段！';
 
   @override
@@ -3310,9 +3328,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get enableAutofillSuggestionBannerButton => '啟用！';
-
-  @override
-  String get preferenceAutoFillDescription => '僅 Android Oreo（8.0）以上支援此功能。';
 
   @override
   String get preferenceTitle => '偏好設定';
@@ -3792,12 +3807,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get diacOptInSubtitle => '啟用後，軟體偶爾會連線擷取最新消息資料';
 
   @override
-  String get enableAutofillDebug => '自動填入：除錯模式';
-
-  @override
-  String get enableAutofillDebugSubtitle => '顯示每個輸入欄的資訊';
-
-  @override
   String get nameNewPasswordDatabase => '新資料庫名稱';
 
   @override
@@ -3917,15 +3926,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get saving => '儲存中';
-
-  @override
-  String get increaseValue => '增加';
-
-  @override
-  String get decreaseValue => '減少';
-
-  @override
-  String get resetValue => '重新設定';
 
   @override
   String get cloudStorageLogInCaption => '您將被重定向到驗證 AuthPass 以訪問您的數據。';

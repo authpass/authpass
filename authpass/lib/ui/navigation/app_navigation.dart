@@ -164,6 +164,9 @@ enum MainLayout {
 /// What fills the app beside or above the main navigation.
 enum AppSection { entries, generator, settings }
 
+/// What the settings are divided into.
+enum SettingsPage { security, autofill, appearance, search, vaults, help }
+
 /// Where in the app somebody is. All layouts share it, so that turning the
 /// device or resizing the window changes nothing.
 class AppNavigation extends ChangeNotifier {
@@ -180,6 +183,17 @@ class AppNavigation extends ChangeNotifier {
 
   /// The places which Back leads to, the next one last.
   final List<Place> _history = [];
+
+  /// The open page of the settings, or null for their overview.
+  SettingsPage? get settingsPage => _settingsPage;
+  SettingsPage? _settingsPage;
+
+  void showSettingsPage(SettingsPage? page) {
+    if (_settingsPage != page) {
+      _settingsPage = page;
+      notifyListeners();
+    }
+  }
 
   bool get canGoBack => _section != AppSection.entries || _history.isNotEmpty;
 
