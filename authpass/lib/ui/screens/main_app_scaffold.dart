@@ -8,6 +8,8 @@ import 'package:authpass/main.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
+import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/cloud/cloud_mailbox.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
@@ -102,7 +104,16 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
   final _listKey = GlobalKey();
 
   @override
+  void initState() {
+    super.initState();
+    AppNavigation.current = _navigation;
+  }
+
+  @override
   void dispose() {
+    if (AppNavigation.current == _navigation) {
+      AppNavigation.current = null;
+    }
     _openEntry.dispose();
     _navigation.dispose();
     super.dispose();
@@ -247,7 +258,17 @@ class _SectionsState extends State<_Sections> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final section = context.watch<AppNavigation>().section;
+    final navigation = context.watch<AppNavigation>();
+    final signedOut =
+        navigation.section == AppSection.mail && !hasMail(context);
+    final section = signedOut ? AppSection.entries : navigation.section;
+    if (signedOut) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && navigation.section == AppSection.mail) {
+          navigation.showSection(AppSection.entries);
+        }
+      });
+    }
     if (_section != null && _section != section) {
       // The focus was in what is hidden now, and shortcuts need one.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -278,11 +299,14 @@ class _SectionsState extends State<_Sections> {
           maintainState: true,
           child: widget.entries,
         ),
+        if (_section == AppSection.mail) ...[
+          const CloudMailboxTabScreen(),
+        ],
         if (_section == AppSection.generator) ...[
           const PasswordGeneratorScreen(),
         ],
         if (_section == AppSection.settings) ...[
-          PreferencesScreen(),
+          PreferencesScreen(navigation: context.read<AppNavigation>()),
         ],
       ],
     ),
@@ -315,7 +339,12 @@ class _PhoneHome extends StatelessWidget {
             ),
           ),
           if (showBar) ...[
-            const BottomNavigation(),
+            // It would also stay clear of the status bar, far above it.
+            MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: const BottomNavigation(),
+            ),
           ],
         ],
       ),

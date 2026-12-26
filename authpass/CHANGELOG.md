@@ -6,11 +6,11 @@ release notes. Untagged entries go everywhere.
 
 ## 2.0.0
 
-* A new look, the same on every platform, in light and dark.
-* A new app icon.
-* New navigation: entries, one-time codes, groups, generator and settings are always one tap away. The search is always visible.
+* A new look and app icon, the same on every platform, in light and dark.
+* New navigation: entries, groups, generator and settings are one tap away. Search is always visible.
 * Entries open for reading. One tap copies a username, password or code.
-* A clearer start for creating, opening and unlocking a vault.
+* [android, ios] Swipe an entry right to copy its password, left for the username.
+* Clearer screens to create, open and unlock a vault.
 * Databases are now called vaults.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.

@@ -613,9 +613,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get noFilesHaveBeenOpenYet => 'Keine Dateien bisher geöffnet.';
 
   @override
-  String get preferenceSelectLanguage => 'Sprache wählen';
-
-  @override
   String get preferenceLanguage => 'Sprache';
 
   @override
@@ -623,6 +620,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get preferenceVisualDensity => 'Visuelle Dichte';
+
+  @override
+  String get preferenceRowsCompact => 'Compact';
+
+  @override
+  String get preferenceRowsNormal => 'Normal';
+
+  @override
+  String get preferenceRowsSpacious => 'Spacious';
 
   @override
   String get preferenceTheme => 'Theme';
@@ -971,9 +977,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get preferenceAllowScreenshots => 'Screenshots der App zulassen';
 
   @override
-  String get preferenceEnableAutoFill => 'Autofill aktivieren';
-
-  @override
   String get androidAutofillTitle => 'Use AuthPass for Android autofill';
 
   @override
@@ -983,6 +986,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get androidAutofillOn =>
       'Android is using AuthPass. Tap a login field to get started.';
+
+  @override
+  String get androidAutofillUnsupported => 'AutoFill needs Android 8 or later.';
 
   @override
   String get androidAutofillUnknown =>
@@ -1033,11 +1039,39 @@ class AppLocalizationsDe extends AppLocalizations {
   String get enableAutofillSuggestionBannerButton => 'Aktivieren!';
 
   @override
-  String get preferenceAutoFillDescription =>
-      'Wird nur auf ab Android Oreo (8.0) unterstützt.';
+  String get preferenceTitle => 'Einstellungen';
 
   @override
-  String get preferenceTitle => 'Einstellungen';
+  String get settingsSecurity => 'Security and privacy';
+
+  @override
+  String get settingsSecuritySummary => 'Locking, website icons and statistics';
+
+  @override
+  String get settingsAutofillSummary => 'Fill logins in apps and websites';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceSummary => 'Theme, text size and language';
+
+  @override
+  String get settingsSearch => 'Search';
+
+  @override
+  String get settingsSearchSummary => 'Where the search looks';
+
+  @override
+  String get settingsVaultsNoneOpen => 'No vault is open';
+
+  @override
+  String get settingsHelp => 'Help and about';
+
+  @override
+  String appVersion(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get preferenceEnableSystemWideShortcuts =>
@@ -1339,6 +1373,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get swipeCopyUsername => 'Benutzername kopieren';
+
+  @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
 
   @override
   String get copyUsernameNotExists => 'Eintrag hat keinen Benutzernamen.';
@@ -1982,6 +2022,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get closePasswordFiles => 'schliesse Passwortdateien';
 
   @override
+  String get clearQuickUnlockConfirm =>
+      'All vaults close. After that, you need the master password to open them again.';
+
+  @override
+  String get clearQuickUnlockAction => 'Remove';
+
+  @override
   String get clearQuickUnlockSuccess =>
       'Lösche gespeicherte master Passwörter vom biometrischen Speicher.';
 
@@ -2001,13 +2048,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String browserAutofillThirdPartyModeSubtitle(String browserName) {
     return '$browserName currently uses its own password manager. Tap to open its settings and select “Autofill using another service”, then restart $browserName.';
   }
-
-  @override
-  String get enableAutofillDebug => 'AutoFill: Debugging aktivieren';
-
-  @override
-  String get enableAutofillDebugSubtitle =>
-      'Zeigt informationen für jedes Eingabefeld in einem overlay';
 
   @override
   String get nameNewPasswordDatabase => 'Name der neuen Datenbank';
@@ -2199,15 +2239,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get saving => 'Speichere';
-
-  @override
-  String get increaseValue => 'Vergrößern';
-
-  @override
-  String get decreaseValue => 'Verkleinern';
-
-  @override
-  String get resetValue => 'Zurücksetzen';
 
   @override
   String cloudStorageAppBarTitle(Object cloudStorageName) {
@@ -2483,9 +2514,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Mit AuthPass Cloud authentifizieren';
 
   @override
-  String get menuItemAuthPassCloudMailboxes => 'AuthPass Postfächer';
-
-  @override
   String changesWithoutSaving(Object fileName) {
     return 'Sie haben Änderungen in \"$fileName\", die das Schreiben von Änderungen nicht unterstützen.';
   }
@@ -2545,7 +2573,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.';
+      'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>
@@ -2955,9 +2983,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get placeAllEntries => 'All entries';
 
   @override
-  String get placeCodes => 'Codes';
-
-  @override
   String get navEntries => 'Entries';
 
   @override
@@ -3010,9 +3035,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get placeGroupEmpty => 'This group has no entries.';
-
-  @override
-  String get placeCodesEmpty => 'Entries with a one-time code appear here.';
 
   @override
   String searchInPlace(String placeName) {
