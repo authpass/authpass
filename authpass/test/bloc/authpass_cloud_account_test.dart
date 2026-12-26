@@ -35,9 +35,11 @@ void main() {
   late bool deleteFails;
   late List<http.Request> requests;
   late FutureOr<http.Response> Function() respond;
+  late Map<String, FutureOr<http.Response>> responses;
 
   setUp(() {
     requests = [];
+    responses = {};
     deleteFails = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
@@ -88,7 +90,7 @@ void main() {
         },
         () => MockClient((request) async {
           requests.add(request);
-          return respond();
+          return responses[request.url.path] ?? respond();
         }),
       );
 
@@ -147,6 +149,72 @@ void main() {
       await bloc.clearToken();
       expect(bloc.tokenStatus, TokenStatus.none);
       expect(bloc.messageList.value.messages, isEmpty);
+    });
+  });
+
+  http.Response ok(Object body) => http.Response(
+    json.encode(body),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
+
+  test('forgets mailboxes and unread mail on sign out', () async {
+    storedToken = token(confirmed: true);
+    responses = {
+      '/status': ok({
+        'mail': {'messagesUnread': 3},
+      }),
+      '/mailbox': ok({
+        'data': [
+          {
+            'id': '00000000-0000-4000-8000-000000000003',
+            'address': 'mailbox@example.com',
+            'label': '',
+            'entryUuid': '',
+            'createdAt': '2026-01-01T00:00:00.000Z',
+            'isDisabled': false,
+          },
+        ],
+      }),
+    };
+    await withBloc((bloc) async {
+      await bloc.loadAccountEmail();
+      final mailboxes = bloc.mailboxList;
+      final status = bloc.cloudStatus;
+      await pumpEventQueue();
+      expect(mailboxes.value.mailboxes, hasLength(1));
+      expect(status.value?.messagesUnread, 3);
+
+      await bloc.clearToken();
+      expect(mailboxes.value.mailboxes, isEmpty);
+      expect(status.value, isNull);
+    });
+  });
+
+  test('loads nothing if a mail was marked after signing out', () async {
+    storedToken = token(confirmed: true);
+    const id = '00000000-0000-4000-8000-000000000001';
+    final marked = Completer<http.Response>();
+    responses = {
+      '/mailbox/message/$id': http.Response(
+        'Subject: Synthetic\r\n\r\nText',
+        200,
+        headers: {'content-type': 'text/plain'},
+      ),
+      '/mailbox/message/$id/read': marked.future,
+    };
+    respond = mails;
+    await withBloc((bloc) async {
+      final list = await bloc.loadMessageListMore()!;
+      await bloc.loadMail(list.messages.single);
+      await pumpEventQueue();
+      expect(requests.last.url.path, '/mailbox/message/$id/read');
+
+      final sent = requests.length;
+      await bloc.clearToken();
+      marked.complete(http.Response('', 200));
+      await pumpEventQueue();
+      expect(requests, hasLength(sent));
     });
   });
 

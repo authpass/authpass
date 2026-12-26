@@ -377,6 +377,10 @@ class AuthPassCloudBloc with ChangeNotifier {
     bool messageList = true,
     bool status = true,
   }) async {
+    if (tokenStatus != TokenStatus.confirmed) {
+      // Signed out while a request was running.
+      return;
+    }
     if (mailboxList) {
       await _mailboxList.reload();
     }

@@ -122,6 +122,7 @@ class _CloudMailboxTabScreenState extends State<CloudMailboxTabScreen>
         title: Text(loc.mailScreenTitle),
         actions: [
           PopupMenuButton<VoidCallback>(
+            icon: const Icon(AppIcons.more),
             itemBuilder: (context) => [
               PopupMenuItem(
                 value: () => _signOut(bloc),
