@@ -850,6 +850,9 @@ sequenceDiagram
 | `resolve` | Accept only a live handle scoped to this request and authorized selection. Recheck the live vault, entry, target, consent and allowed roles before reading the selected fields. Return unavailable on any discrepancy. |
 | `cancel` and `invalidate` | Drop request state or revoke a session generation. Never log channel payloads, query strings or identifiers. |
 
+The [save plan](android-save-plan.md#1-old-suggestions) changes what happens with
+expired rows and who remembers the entry.
+
 Keep Android field IDs and request scope in Kotlin. Keep file UUID, live
 file instance identity, entry UUID and revision in Dart. Handles must not
 retain entry or vault objects. Bound the outstanding request count and

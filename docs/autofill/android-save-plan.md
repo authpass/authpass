@@ -1,6 +1,7 @@
 # Android: saving logins, and asking less often
 
-Status: reviewed and [decided](#decisions) on 2026-12-26. Nothing here is built.
+Status: [decided](#decisions) on 2026-12-26, after two reviews. Part 1 is being
+built.
 It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
 writing from [passkeys.md](passkeys.md#android) and
 [autofill-and-save.md](../agent-access/autofill-and-save.md).
@@ -67,8 +68,10 @@ each row with an account, a hash of the vault and the entry. Keep no titles,
 usernames or passwords. The hash has to be kept in Kotlin, because the Flutter
 engine with the entries may be gone. On a tap:
 
-1. Read the form again from the structure Android passes along. It must have
-   the same app, website and fields as before. Otherwise close, as today.
+1. Compare the form that Android passes along with the remembered plan: app,
+   website and fields. If they differ, close, as today. This is the form of the
+   first request, not a new reading, and the app relays it. The comparison stops
+   a forged tap. It doesn't notice a page that changed since.
 2. Start a new request, which is valid for 60 seconds again. It doesn't extend
    the time the vault stays available.
 3. If the vault isn't available any more, unlock first.
@@ -77,14 +80,28 @@ engine with the entries may be gone. On a tap:
 5. Show "Share this login?" with this login, and fill it after the confirmation.
    If it wasn't found, open the private search, or the list after an unlock.
 
-An old "Search" opens the search, and an old "Unlock AuthPass" the unlock.
+An old "Search" or "Unlock AuthPass" opens the search if the vault is open, and
+the unlock otherwise. Somebody can have opened AuthPass by hand in between.
 
-The app with the form holds these rows and could open them by itself. So an old
-row never fills without the confirmation, not even with an exact website match or
-[Always allow](#2-always-allow). Keep only the last request, only in memory, for
-ten minutes at most. Drop it when the screen turns off, and accept each token
-once. An unknown token still does nothing. That includes all rows from before
-Android ended the AuthPass process.
+**Limits.** The app with the form holds these rows and could open them by itself.
+
+- An old row never fills without the confirmation, not even with an exact website
+  match or [Always allow](#2-always-allow).
+- Forget the hashes after ten minutes and when the screen turns off. The rows then
+  still lead to the search or the unlock, but don't name a login any more.
+- Remember the last four requests that showed rows. Every field that gets the
+  focus makes a request, even in a messenger, and must not push out the login.
+- A row works until it filled something. Cancelling a fingerprint or the
+  confirmation must allow another try.
+- Everything is only in memory. An unknown token does nothing. That includes all
+  rows from before Android ended the AuthPass process.
+- Protect the confirmation after an unlock against windows on top of it, as the
+  native one is.
+
+This replaces two rules of the [suggestions plan](android-popup-plan.md): that
+only Dart knows which entry a row stands for, and that an old row asks to tap the
+field again. The hash uses a random key, which Kotlin makes for each process, so
+that it is useless anywhere else.
 
 **How others do it.** Read in their code on 2026-12-26, not tested. For 1Password
 only its documentation is public.
@@ -250,13 +267,21 @@ lose a password that the website accepted.
   later, and uses the code for updating passwords from here.
 - Fill the username, the new password and its confirmation. Never fill a field
   for the current password.
-- Return the id of the new entry in the client state. If the user then corrects
-  the username or password in the form, Android asks to save, and the window must
-  update this entry instead of making a second one.
+- Return a random token in the client state, and remember in memory which entry it
+  stands for. The app relays the client state, so an entry id there could be
+  swapped. If the user then corrects the username or password in the form,
+  Android asks to save, and the window must update this entry instead of making a
+  second one. The website or app must still be the same.
 - If there is already a login for this website and username, show it, and offer
   to update it only after a clear choice.
 - Password rules of a website come later. Letters and digits are accepted
   almost everywhere, but some sites want a symbol.
+
+**Two accounts that look the same.** A row shows the title and only the first
+letter of the username. `_matches` and `_search` in `android_popup.dart` leave out
+all rows with the same text. A saved login gets the website as title, so two
+Gmail accounts with the same first letter would both vanish. Tell such rows apart
+before anything is saved, for example with a second letter or a number.
 
 ## 5. Credential Manager
 
@@ -334,7 +359,8 @@ closed vault was opened.
 - AuthPass is locked with an unsaved edit, so nobody else may write
 
 **Undo** removes the new entry with a second save. If that fails, say so and show
-the entry.
+the entry. After an update, it puts the old password back from the history. The
+website may have refused the new one after AuthPass saved it.
 
 Never log or report values, titles, websites or app names. Analytics get only
 that a save worked or failed.
@@ -348,7 +374,7 @@ This differs from the desktop, where an agent could trigger a save.
 | Step | Size | Done when |
 | --- | --- | --- |
 | 1. Test app for the questions below | S | They are answered for the listed browsers and apps |
-| 2. Old suggestions | M | After 60 seconds, a tap shows the same login and fills it after a confirmation, with the vault open and locked. A changed login fills its new password, a deleted one leads to the search. After ten minutes or with the screen off in between, nothing is filled |
+| 2. Old suggestions | M | After 60 seconds, a tap shows the same login and fills it after a confirmation, with the vault open and locked. A changed login fills its new password, a deleted one leads to the search. After ten minutes or with the screen off in between, a tap leads to the search or the unlock |
 | 3. Always allow in apps | M | A second fill asks nothing, also after an unlock. An old suggestion still asks. An app with another certificate asks again |
 | 4. Always allow on websites | S | The website is added. A login of another domain has no checkbox |
 | 5. Save and update logins | XL | Both work with an open and a closed vault, and with a real cloud file, on Android 12 and 17. A failed update changes nothing |
@@ -368,6 +394,8 @@ this app", and password rules.
   missing
   ([docs](https://developer.android.com/identity/autofill/autofill-services#compatibility-mode)).
 - Does our window still open if the app has already closed its login screen?
+- Does Android ask to save after AuthPass itself filled the form, and after such a
+  login was corrected?
 - How long may `onSaveRequest` take?
 - Can AuthPass read the name and certificate of the app? Android shows an app to
   us once it has opened our window
