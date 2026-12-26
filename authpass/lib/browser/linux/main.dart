@@ -15,7 +15,10 @@ import 'system.dart';
 final _system = LinuxSystem();
 
 Future<void> initialize() async {
-  await _system.watchSession();
+  // The machine of the automated test has no desktop that locks the screen.
+  if (!smoke) {
+    await _system.watchSession();
+  }
   demoChannel = LocalChannel(
     'authpass/chrome-demo/linux', // NON-NLS
     KeyringPairingStore(),

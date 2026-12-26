@@ -3,6 +3,7 @@ import 'package:authpass/browser/stub.dart'
     if (dart.library.io) 'package:authpass/browser/panel.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +33,11 @@ class BrowserSettings extends InheritedWidget {
       open != oldWidget.open || failed != oldWidget.failed;
 }
 
+/// What Chrome needs, for when it can't be connected here.
+String chromeUnavailable(AppLocalizations loc) => AuthPassPlatform.isLinux
+    ? loc.chromeUnavailableLinux
+    : loc.chromeUnavailable;
+
 /// Leads to everything about AutoFill on a computer.
 class AutofillSettingsTile extends StatelessWidget {
   const AutofillSettingsTile({super.key});
@@ -54,7 +60,7 @@ class AutofillSettingsTile extends StatelessWidget {
         switch ((mac, chrome != null)) {
           (true, true) => loc.autofillPageMacChrome,
           (true, false) => loc.autofillPageMac,
-          (false, false) when bridge!.failed => loc.chromeUnavailable,
+          (false, false) when bridge!.failed => chromeUnavailable(loc),
           (false, _) => loc.autofillPageChrome,
         },
       ),

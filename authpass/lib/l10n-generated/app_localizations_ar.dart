@@ -524,6 +524,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.';
 
   @override
+  String get chromeUnavailableLinux =>
+      'Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.';
+
+  @override
   String get chromeBack => 'Back to AuthPass';
 
   @override

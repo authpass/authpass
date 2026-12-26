@@ -669,6 +669,10 @@
   "@chromeUnavailable": {
     "description": "Displayed when the local Chrome bridge cannot start or stops"
   },
+  "chromeUnavailableLinux": "Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.",
+  "@chromeUnavailableLinux": {
+    "description": "Like chromeUnavailable, on Linux. The names are desktop environments."
+  },
   "chromeBack": "Back to AuthPass",
   "@chromeBack": {
     "description": "Switch back from Chrome settings to the open AuthPass workspace"

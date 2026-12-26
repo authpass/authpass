@@ -1,9 +1,8 @@
 // Only Chrome launches this program. It passes one message to AuthPass and
 // one answer back. Linked statically, so that nothing can be preloaded.
 //
-// Other programs of the same user can still trace it or Chrome where the
-// system allows that. The pairing and the question in AuthPass don't rely on
-// these checks.
+// Other programs of the same user can still get around the checks, for example
+// by loading their own code into Chrome. See the README.
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -58,7 +57,12 @@ std::string socketPath(const std::string& folder) {
   return std::string(runtime) + "/authpass-chrome-" + id;
 }
 
-bool startedByChrome() { return program(getppid()) == kChrome; }
+// After an update, Linux calls the Chrome that still runs deleted. Only the
+// administrator can create a file with such a name in its folder.
+bool startedByChrome() {
+  const auto parent = program(getppid());
+  return parent == kChrome || parent == std::string(kChrome) + " (deleted)";
+}
 
 // Chrome sends nothing more while it waits. More input or a closed port both
 // withdraw the request.

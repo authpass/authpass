@@ -952,6 +952,12 @@ abstract class AppLocalizations {
   /// **'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.'**
   String get chromeUnavailable;
 
+  /// Like chromeUnavailable, on Linux. The names are desktop environments.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.'**
+  String get chromeUnavailableLinux;
+
   /// Switch back from Chrome settings to the open AuthPass workspace
   ///
   /// In en, this message translates to:

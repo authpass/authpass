@@ -369,11 +369,16 @@ The parts that differ from Windows are in [lib/browser/linux](../../lib/browser/
 - AuthPass listens on a Unix socket in `$XDG_RUNTIME_DIR`. Both ends ask the
   kernel for the program at the other end and compare its path. The
   [helper](linux/host.cpp) also requires Chrome as its parent. This keeps out
-  accidents and simple imitations. A program of the same user that may trace
-  others can get around it, as it can read Chrome's own memory.
-- The pairing is in the keyring, under a name for the installation folder.
-- Access ends when the screen locks or the computer sleeps (logind and the
-  ScreenSaver signals of the desktops).
+  accidents and simple imitations. Any program of the same user can get around
+  it, for example by loading its own code into Chrome with `LD_PRELOAD`.
+- The pairing is in the keyring, under a name for the installation folder. An
+  unlocked keyring doesn't keep out other programs of the same user either.
+  They could read the keys in there, or change how often AuthPass asks.
+- Access ends when the screen locks, another user takes over the screen or the
+  computer sleeps, see [session.dart](../../lib/browser/linux/session.dart).
+  AuthPass asks the desktop every few seconds as well. It doesn't offer Chrome
+  autofill on desktops that can't answer, such as Sway or i3.
+- The desktop also needs a polkit agent, which shows the password prompt.
 - polkit shows the text of the policy, not the website. AuthPass shows that.
 
 For the automated test, use a disposable machine with a graphical session,
