@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
@@ -756,32 +757,117 @@ void main() {
   });
 
   group('the list', () {
-    testWidgets('copies the password and the code', (tester) async {
+    final menu = find.byTooltip(loc.entryCopyAction);
+
+    /// How far the arrow of the menu which stands with [label] points.
+    IconData arrow(WidgetTester tester, String label) => tester
+        .widget<Icon>(
+          find.descendant(
+            of: find.widgetWithText(ListTile, label),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Icon &&
+                  (widget.icon == AppIcons.swipeLeft ||
+                      widget.icon == AppIcons.swipeRight),
+            ),
+          ),
+        )
+        .icon!;
+
+    testWidgets('one menu copies all values', (tester) async {
       await withClock(Clock.fixed(time), () async {
-        await show(tester, {...login, 'otp': ProtectedValue.fromString(token)});
-        // The other entry has neither.
-        await tester.tap(find.byTooltip(loc.swipeCopyPassword));
-        await tester.pump();
-        await tester.tap(
-          find.byTooltip(loc.entryCopyValue(loc.entryCode)),
+        await show(
+          tester,
+          {...login, 'otp': ProtectedValue.fromString(token)},
+          platform: TargetPlatform.android,
         );
-        await tester.pump();
-        expect(copied, ['s3cret', '287082']);
+        for (final label in [
+          loc.swipeCopyUsername,
+          loc.swipeCopyPassword,
+          loc.entryCopyValue(loc.entryCode),
+        ]) {
+          // The other entry has nothing to copy, and no menu.
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+        }
+        expect(copied, ['jane', 's3cret', '287082']);
         expect(view, findsNothing);
-        expect(find.byTooltip(loc.swipeCopyUsername), findsNothing);
       });
     });
 
-    testWidgets('offers the user name under the mouse', (tester) async {
+    testWidgets('the menu offers only what the entry has', (tester) async {
+      await show(tester, {'UserName': PlainValue('jane')});
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.swipeCopyUsername), findsOneWidget);
+      expect(find.text(loc.swipeCopyPassword), findsNothing);
+      expect(find.text(loc.entryCopyValue(loc.entryCode)), findsNothing);
+      // Nobody swipes on a computer.
+      expect(find.text(loc.copyMenuSwipeLeft), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(loc.swipeCopyUsername), findsNothing);
+      expect(find.text('Login'), findsOneWidget);
+      expect(copied, isEmpty);
+    });
+
+    for (final (language, passwordRight) in [('en', true), ('he', false)]) {
+      testWidgets('the menu names the right swipe in $language', (
+        tester,
+      ) async {
+        tester.platformDispatcher.localesTestValue = [Locale(language)];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+        await show(
+          tester,
+          login,
+          platform: TargetPlatform.android,
+          textScaler: const TextScaler.linear(2),
+        );
+        final loc = lookupAppLocalizations(Locale(language));
+        final (password, username) = passwordRight
+            ? (AppIcons.swipeRight, AppIcons.swipeLeft)
+            : (AppIcons.swipeLeft, AppIcons.swipeRight);
+        await tester.tap(find.byTooltip(loc.entryCopyAction));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(arrow(tester, loc.swipeCopyPassword), password);
+        expect(arrow(tester, loc.swipeCopyUsername), username);
+        await tester.tapAt(Offset.zero);
+        await tester.pumpAndSettle();
+
+        // The swipe does what the menu says, and shows it on the free side.
+        final row = find.text('Login');
+        final gesture = await tester.startGesture(tester.getCenter(row));
+        await gesture.moveBy(Offset(passwordRight ? 40 : -40, 0));
+        await gesture.moveBy(Offset(passwordRight ? 200 : -200, 0));
+        await tester.pump();
+        final hint = tester.getCenter(find.text(loc.swipeCopyPassword)).dx;
+        expect(hint < 200, passwordRight);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        await tester.drag(row, Offset(passwordRight ? -300 : 300, 0));
+        await tester.pumpAndSettle();
+        expect(copied, ['s3cret', 'jane']);
+      });
+    }
+
+    testWidgets('offers a button for each value under the mouse', (
+      tester,
+    ) async {
       await show(tester, login, size: wide);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
       await mouse.moveTo(tester.getCenter(find.text('Login')));
       await tester.pump();
+      expect(menu, findsNothing);
       await tester.tap(find.byTooltip(loc.swipeCopyUsername));
       await tester.pump();
-      expect(copied, ['jane']);
+      await tester.tap(find.byTooltip(loc.swipeCopyPassword));
+      await tester.pump();
+      expect(copied, ['jane', 's3cret']);
       await mouse.moveTo(tester.getCenter(find.text('Other')));
       await tester.pump();
       expect(find.byTooltip(loc.swipeCopyUsername), findsNothing);

@@ -1336,6 +1336,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get swipeCopyUsername => '复制登录帐号';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists => '此条目缺少用户名';
 
   @override
