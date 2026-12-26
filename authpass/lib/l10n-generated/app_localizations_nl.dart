@@ -1372,6 +1372,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get noUsername => '(geen gebruikersnaam)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Wachtwoord kopiëren';
 
   @override

@@ -1372,6 +1372,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get noUsername => '(ei käyttäjänimeä)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Kopioi Salasana';
 
   @override

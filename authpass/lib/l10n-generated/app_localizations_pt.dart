@@ -1370,6 +1370,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get noUsername => '(sem nome)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Copiar Senha';
 
   @override

@@ -1372,6 +1372,9 @@ class AppLocalizationsLt extends AppLocalizations {
   String get noUsername => '(nėra naudotojo vardo)';
 
   @override
+  String get entriesWithoutTitle => 'Without a title';
+
+  @override
   String get swipeCopyPassword => 'Kopijuoti slaptažodį';
 
   @override
