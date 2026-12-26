@@ -183,10 +183,14 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
           ..filePickerIdentifier = fileSource.filePickerIdentifier
           ..name = dbName;
       } else if (fileSource is FileSourceWeb) {
+        // A vault does not need to have a name.
+        final name = dbName == null || dbName.isEmpty
+            ? fileSource.displayName
+            : dbName;
         b
           ..sourceType = OpenedFilesSourceType.LocalWeb
-          ..sourcePath = fileSource.fileName ?? dbName
-          ..name = dbName;
+          ..sourcePath = fileSource.fileName ?? name
+          ..name = name;
       } else if (fileSource is FileSourceUrl) {
         b
           ..sourceType = OpenedFilesSourceType.Url
@@ -212,6 +216,17 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
       }
     },
   );
+
+  /// A vault stored in the browser of which only the [uuid] is known. It gets
+  /// the [name] until it is opened, because its own is inside of it.
+  static OpenedFile lostWebFile(String uuid, {required String name}) =>
+      OpenedFile(
+        (b) => b
+          ..uuid = uuid
+          ..sourceType = OpenedFilesSourceType.LocalWeb
+          ..sourcePath = name
+          ..name = name,
+      );
 
   FileSource toFileSource(CloudStorageBloc cloudStorageBloc) {
     switch (sourceType) {
@@ -282,20 +297,11 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
       previousFiles.reversed.where((file) => !file._isUnsavedWebFile);
 
   /// Vaults stored in the browser which are missing in [previousFiles], for
-  /// example because another tab replaced that list. Only the vault itself
-  /// knows its name, so they get the [name] until they are opened.
-  Iterable<OpenedFile> lostWebFiles({required String name}) => FileSourceWeb
-      .storedUuids
-      .where((uuid) => recentFileByUuid(uuid) == null)
-      .map(
-        (uuid) => OpenedFile(
-          (b) => b
-            ..uuid = uuid
-            ..sourceType = OpenedFilesSourceType.LocalWeb
-            ..sourcePath = name
-            ..name = name,
-        ),
-      );
+  /// example because an older version hid them. After [AppDataBloc.refresh],
+  /// because until then they can also come from another tab.
+  Iterable<String> get lostWebUuids => FileSourceWeb.storedUuids.where(
+    (uuid) => recentFileByUuid(uuid) == null,
+  );
 
   /// Whether nobody opened a vault here yet.
   bool get isFirstRun =>
@@ -486,6 +492,19 @@ class AppDataBloc {
     return await _webUpdateLock.synchronized(
       () async => await _update(await _loadFromBrowser(), updater),
     );
+  }
+
+  /// Takes over what another tab has changed since. Only the web has tabs.
+  Future<AppData> refresh() async {
+    if (kIsWeb) {
+      await _webUpdateLock.synchronized(() async {
+        final stored = await _loadFromBrowser();
+        if (stored != await store.load()) {
+          await store.save(stored);
+        }
+      });
+    }
+    return await store.load();
   }
 
   /// What the browser has stored now. Another tab can have changed it, but

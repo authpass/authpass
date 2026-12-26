@@ -57,6 +57,10 @@ class FileSourceWeb extends FileSource {
   static List<String> get storedUuids =>
       _SimpleKeyValueStore.instance.vaultKeys();
 
+  /// Another tab changed what the browser stores.
+  static Stream<void> get changesInOtherTabs =>
+      web.EventStreamProviders.storageEvent.forTarget(web.window);
+
   /// Deletes the copy in the browser. There may be no other one.
   static void deleteStored(String uuid) =>
       _SimpleKeyValueStore.instance.delete(uuid);

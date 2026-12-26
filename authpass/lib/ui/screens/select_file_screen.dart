@@ -206,6 +206,34 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
       'snap connect authpass:password-manager-service';
   int counter = 0;
 
+  /// Vaults in the browser without a record, not even one of another tab.
+  Set<String> _lostWebUuids = {};
+  StreamSubscription<void>? _changesInOtherTabs;
+
+  @override
+  void initState() {
+    super.initState();
+    if (AuthPassPlatform.isWeb) {
+      _refreshWebFiles();
+      _changesInOtherTabs = FileSourceWeb.changesInOtherTabs.listen(
+        (_) => _refreshWebFiles(),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _changesInOtherTabs?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshWebFiles() async {
+    final appData = await context.read<AppDataBloc>().refresh();
+    if (mounted) {
+      setState(() => _lostWebUuids = appData.lostWebUuids.toSet());
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -322,6 +350,10 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     final cloudStorageBloc = context.watch<CloudStorageBloc>();
     final loc = AppLocalizations.of(context);
     final appData = context.watch<AppData>();
+    // One can have been opened or deleted since.
+    final lostUuids = appData.lostWebUuids
+        .where(_lostWebUuids.contains)
+        .toList();
     final recentFiles = [
       for (final (index, file)
           in appData.recentFiles
@@ -336,7 +368,15 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
           file,
         ],
       ],
-      ...appData.lostWebFiles(name: loc.unnamedFilePlaceholder),
+      for (final uuid in lostUuids) ...[
+        OpenedFile.lostWebFile(
+          uuid,
+          // Several need something to tell them apart.
+          name: lostUuids.length > 1
+              ? '${loc.unnamedFilePlaceholder} · ${uuid.split('-').first}' // NON-NLS
+              : loc.unnamedFilePlaceholder,
+        ),
+      ],
     ];
     final isFirstRun = recentFiles.isEmpty && !AndroidPopupSession.isAutofill;
     return SetupScaffold(
@@ -535,7 +575,7 @@ class _RecentVaultTile extends StatelessWidget {
                 TextButton(
                   onPressed: () {
                     Navigator.of(dialogContext).pop();
-                    _delete(context);
+                    unawaited(_delete(context));
                   },
                   child: Text(loc.deleteAction),
                 ),
@@ -570,6 +610,12 @@ class _RecentVaultTile extends StatelessWidget {
   /// Deletes the copy in the browser, after offering to download it.
   Future<void> _delete(BuildContext context) async {
     final appDataBloc = context.read<AppDataBloc>();
+    // Never ask with an old name, or without one that another tab knows.
+    final stored = await appDataBloc.refresh();
+    if (!context.mounted) {
+      return;
+    }
+    final name = stored.recentFileByUuid(file.uuid)?.name ?? source.displayName;
     final confirmed = await showDialog<bool>(
       context: context,
       routeSettings: const RouteSettings(name: '/dialog/deleteStoredVault'),
@@ -577,7 +623,7 @@ class _RecentVaultTile extends StatelessWidget {
         final loc = AppLocalizations.of(context);
         return AlertDialog(
           scrollable: true,
-          title: Text(loc.deleteStoredVaultTitle(source.displayName)),
+          title: Text(loc.deleteStoredVaultTitle(name)),
           content: Text(loc.deleteStoredVaultBody),
           actions: [
             TextButton(
