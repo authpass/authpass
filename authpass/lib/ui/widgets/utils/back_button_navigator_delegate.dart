@@ -82,7 +82,18 @@ class _NestedBackHandlerState extends State<NestedBackHandler> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) =>
+      NotificationListener<NavigationNotification>(
+        onNotification: (notification) {
+          if (notification.canHandlePop || _popEntry.value) {
+            return false;
+          }
+          // One of the navigators has nothing to pop, but another one has.
+          const NavigationNotification(canHandlePop: true).dispatch(context);
+          return true;
+        },
+        child: widget.child,
+      );
 }
 
 /// Hands a pop of the surrounding route to a nested navigator for as long as

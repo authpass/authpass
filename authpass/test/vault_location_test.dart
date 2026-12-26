@@ -73,6 +73,15 @@ void main() {
     expect(source.location(loc), 'This device, My Files folder');
   }, testOn: 'posix');
 
+  test('an address which is no path', () {
+    final source = FileSourceLocal(
+      const LocalFileSystem().file('/tmp/copy.kdbx'),
+      uuid: AppDataBloc.createUuid(),
+      filePickerIdentifier: 'file:///Users/jane/vault.kdbx#x',
+    );
+    expect(source.location(loc), loc.vaultLocationFilesApp);
+  });
+
   group('chosen on a phone', () {
     for (final (uri, expected) in [
       (

@@ -115,6 +115,8 @@ Native analytics use a small allowlist in `lib/bloc/analytics.dart`. Declare eve
 
 Screens live in `lib/ui/screens/`, reusable widgets in `lib/ui/widgets/`. Screens expose a static `route()` factory that supplies **named** `RouteSettings` — `AnalyticsNavigatorObserver._screenNameFor` asserts (in debug) when a non-popup route has no name, so a new screen without a named route will trip that assert.
 
+`MainAppScaffold` (`lib/ui/screens/main_app_scaffold.dart`) picks one of three layouts by `Breakpoints` in `lib/theme.dart`: tabs at the bottom, a side rail with two columns, or a side panel with three. What they show comes from `AppNavigation` (`lib/ui/navigation/`): a section (entries, generator, settings) and a `Place` (all entries, codes, a group). A new filter of the list is a `Place`. Hidden sections keep their state, so an edit survives a visit to the settings. Whatever Back has to undo without leaving a page goes into a `BackStep`. The AutoFill selector shows the same list without navigation and must not write.
+
 An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with.
 
 Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.

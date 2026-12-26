@@ -2,7 +2,6 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
@@ -67,7 +66,6 @@ class _GroupEditScreenState extends State<GroupEditScreen>
                     onPressed: saveCallback,
                   ),
                 ],
-          AppBarMenu.createOverflowMenuButton(context),
         ],
       ),
       body: SingleChildScrollView(

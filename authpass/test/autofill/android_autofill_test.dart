@@ -1222,7 +1222,10 @@ void main() {
       add('Other');
       add('Account', 'https://login.example.com/');
       await picker(tester);
-      expect(find.byType(EditableText), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        isEmpty,
+      );
       expect(find.byType(PasswordEntryTile), findsNWidgets(2));
       await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
@@ -1288,7 +1291,6 @@ void main() {
       );
       add('Other');
       await picker(tester);
-      expect(find.byType(EditableText), findsNothing);
       expect(find.byType(PasswordEntryTile), findsNWidgets(2));
       await tester.tap(find.byIcon(AppIcons.search));
       await tester.pumpAndSettle();

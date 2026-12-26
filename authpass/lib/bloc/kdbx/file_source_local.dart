@@ -238,7 +238,9 @@ class FileSourceLocal extends FileSource {
       final uri = Uri.parse(filePickerInfo?.uri ?? filePickerIdentifier!);
       // On a Mac, a file which was opened in the Finder has this as well.
       final isFile = uri.isScheme('file') && uri.host.isEmpty; // NON-NLS
-      if (isFile && !AuthPassPlatform.isIOS) {
+      // Another app can send an address which is no path, with a `#` in it.
+      final isPath = isFile && !uri.hasQuery && !uri.hasFragment;
+      if (isPath && !AuthPassPlatform.isIOS) {
         return folderLocation(loc, uri.toFilePath());
       }
       return pickedLocation(loc, uri);

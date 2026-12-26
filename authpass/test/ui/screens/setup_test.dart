@@ -9,6 +9,7 @@ import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/open_vault_screen.dart';
 import 'package:authpass/ui/screens/quick_unlock_offer.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
@@ -223,6 +224,29 @@ void main() {
       expect(find.byType(QuickUnlockOffer), findsNothing);
       expect(bloc.quickUnlock.stored, isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('the keyboard reaches the offer', (tester) async {
+      await showCreate(tester);
+      await enter(tester, strong);
+      await tapText(tester, loc.createVaultAction);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        primaryFocus!.context!
+            .findAncestorWidgetOfExactType<QuickUnlockOffer>(),
+        isNotNull,
+      );
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pumpAndSettle();
+      expect(find.byType(QuickUnlockOffer), findsOneWidget);
+      expect(
+        bloc.openedFilesKdbx.single.body.rootGroup.getAllEntries(),
+        isEmpty,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('offers nothing without a key store', (tester) async {
       await showCreate(tester);

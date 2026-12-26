@@ -741,7 +741,13 @@ void main() {
       await press(tester, LogicalKeyboardKey.keyN);
       await tester.pumpAndSettle();
       expect(form, findsOneWidget);
-      expect(find.text(loc.entryNewTitle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(EntryDetailsScreen),
+          matching: find.text(loc.entryNewTitle),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byTooltip(loc.cancel));
       await tester.pumpAndSettle();
       expect(find.byType(EntryDetailsScreen), findsNothing);
