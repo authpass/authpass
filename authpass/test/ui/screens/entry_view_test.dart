@@ -813,6 +813,19 @@ void main() {
       expect(copied, isEmpty);
     });
 
+    testWidgets('Back closes the menu before the entry', (tester) async {
+      await show(tester, login, size: wide, platform: TargetPlatform.android);
+      await select(tester, 'Login');
+      expect(view, findsOneWidget);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.swipeCopyUsername), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(loc.swipeCopyUsername), findsNothing);
+      expect(view, findsOneWidget);
+    });
+
     for (final (language, passwordRight) in [('en', true), ('he', false)]) {
       testWidgets('the menu names the right swipe in $language', (
         tester,
