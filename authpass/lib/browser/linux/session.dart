@@ -18,7 +18,8 @@ class SessionWatch {
   static const _login = 'org.freedesktop.login1';
 
   // KDE has the first one. Others own that name too, but only to keep the
-  // screen on. They don't answer the question below.
+  // screen on. They don't answer the question below. With several desktops
+  // installed, more than one can run, and only one of them knows.
   @NonNls
   static const _screenSavers = [
     'org.freedesktop.ScreenSaver',
@@ -46,10 +47,11 @@ class SessionWatch {
   /// Fails if there is no way to notice, because access would stay open then.
   Future<void> start() async {
     await _watchLogin().timeout(const Duration(seconds: 10));
-    final screenSaver = await _findScreenSaver().timeout(
-      const Duration(seconds: 10),
-    );
-    _timer = Timer.periodic(interval, (_) => _check(screenSaver));
+    _watchScreenSavers();
+    if (await _isLocked().timeout(const Duration(seconds: 10))) {
+      onLocked();
+    }
+    _timer = Timer.periodic(interval, (_) => _check());
   }
 
   Future<void> stop() async {
@@ -129,19 +131,8 @@ class SessionWatch {
   }
 
   @NonNls
-  Future<DBusRemoteObject> _findScreenSaver() async {
+  void _watchScreenSavers() {
     for (final name in _screenSavers) {
-      final screenSaver = DBusRemoteObject(
-        session,
-        name: name,
-        path: DBusObjectPath('/${name.replaceAll('.', '/')}'),
-      );
-      final bool locked;
-      try {
-        locked = await _isLocked(screenSaver);
-      } on DBusMethodResponseException {
-        continue;
-      }
       _listen(
         DBusSignalStream(
           session,
@@ -151,33 +142,43 @@ class SessionWatch {
         ),
         (signal) => signal.values.firstOrNull == const DBusBoolean(true),
       );
-      if (locked) {
-        onLocked();
-      }
-      return screenSaver;
     }
-    throw const FormatException();
   }
 
+  /// Fails if no screen saver answers.
   @NonNls
-  Future<bool> _isLocked(DBusRemoteObject screenSaver) async {
-    final reply = await screenSaver.callMethod(
-      screenSaver.name,
-      'GetActive',
-      [],
-      replySignature: DBusSignature('b'),
-    );
-    return reply.returnValues.single.asBoolean();
+  Future<bool> _isLocked() async {
+    final answers = <bool>[];
+    for (final name in _screenSavers) {
+      try {
+        final reply = await session.callMethod(
+          destination: name,
+          path: DBusObjectPath('/${name.replaceAll('.', '/')}'),
+          interface: name,
+          name: 'GetActive',
+          replySignature: DBusSignature('b'),
+          // Asking must not start the one of another desktop.
+          noAutoStart: true,
+        );
+        answers.add(reply.returnValues.single.asBoolean());
+      } on DBusMethodResponseException {
+        // Not running, or it can't lock the screen.
+      }
+    }
+    if (answers.isEmpty) {
+      throw const FormatException();
+    }
+    return answers.contains(true);
   }
 
-  Future<void> _check(DBusRemoteObject screenSaver) async {
+  Future<void> _check() async {
     if (_checking) {
       return;
     }
     _checking = true;
     try {
       final (locked, watched) = await (
-        _isLocked(screenSaver),
+        _isLocked(),
         system.nameHasOwner(_login),
       ).wait.timeout(const Duration(seconds: 5));
       if (locked || !watched) {

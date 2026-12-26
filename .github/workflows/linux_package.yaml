@@ -28,6 +28,9 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y clang policykit-1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Build the package around a stand-in for the app
         run: |
           mkdir authpass-build && cd authpass-build

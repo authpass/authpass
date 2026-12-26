@@ -152,6 +152,21 @@ void main() {
     expect(locks, 1);
   });
 
+  // With MATE and Xfce installed, both can run.
+  test('asks every desktop that answers', () async {
+    await screenSaver('org.mate.ScreenSaver', locked: false);
+    final saver = await screenSaver('org.xfce.ScreenSaver', locked: false);
+    await start(interval: const Duration(milliseconds: 20));
+    await saver.emitSignal('org.xfce.ScreenSaver', 'ActiveChanged', [
+      const DBusBoolean(true),
+    ]);
+    await settle();
+    expect(locks, 1);
+    locks = 0;
+    saver.answers['GetActive'] = const DBusBoolean(true);
+    await waitForLock();
+  });
+
   test('notices sleep, a request to lock and another user', () async {
     await screenSaver('org.gnome.ScreenSaver', locked: false);
     await start();
