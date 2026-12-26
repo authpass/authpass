@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:authpass/autofill/android_autofill.dart';
@@ -16,6 +17,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/entry_search.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
@@ -95,6 +97,14 @@ class EntryViewModel implements Comparable<EntryViewModel> {
 
   final List<String> groupNames;
   final Color? fileColor;
+
+  /// Prepared for [EntrySearch], which asks again for every letter typed. The
+  /// first name is that of the vault, which no row shows.
+  late final List<String> foldedGroupNames = groupNames
+      .skip(1)
+      .map(foldForSorting)
+      .toList(growable: false);
+  late final Map<KdbxKey, String> usualFields = EntrySearch.usualFields(entry);
 
   static final hasSchemaRegexp = RegExp(r'^https?://');
   static final hasNewline = RegExp('[\r\n]');
@@ -278,71 +288,6 @@ class PasswordListContent extends StatefulWidget {
 
   @override
   _PasswordListContentState createState() => _PasswordListContentState();
-}
-
-class PasswordListFilterIsolateRunner {
-  static List<EntryViewModel> filterEntries(
-    AppData appData,
-    List<EntryViewModel> allEntries,
-    String query, {
-    int maxResults = 30,
-  }) {
-    final searchKeys = appData.searchFields == CharConstants.star
-        ? null
-        : (appData.searchFields
-                  ?.split(CharConstants.comma)
-                  .map((e) => KdbxKey(e))
-                  .toSet() ??
-              searchFields);
-    final terms = query.toLowerCase().split(CharConstants.space);
-    return allEntries
-        .where((entry) => matches(searchKeys, entry, terms))
-        // take no more than 30 for now.
-        .take(maxResults)
-        .toList(growable: false);
-  }
-
-  static final searchFields = CommonFields.defaultSearchFields;
-
-  static bool matches(
-    Set<KdbxKey>? searchFields,
-    EntryViewModel entry,
-    List<String> filterTerms,
-  ) {
-    for (final term in filterTerms) {
-      final matchesNoGroupName = entry.groupNames
-          .where((string) => string.toLowerCase().contains(term))
-          .isEmpty;
-      if (searchFields == null) {
-        if (entry.entry.stringEntries
-                .where(
-                  (element) =>
-                      element.value?.getText()?.toLowerCase().contains(term) ==
-                      true,
-                )
-                .isEmpty &&
-            matchesNoGroupName) {
-          return false;
-        }
-        continue;
-      }
-      if (searchFields
-              .where(
-                (field) =>
-                    entry.entry
-                        .getString(field)
-                        ?.getText()
-                        ?.toLowerCase()
-                        .contains(term) ==
-                    true,
-              )
-              .isEmpty &&
-          matchesNoGroupName) {
-        return false;
-      }
-    }
-    return true;
-  }
 }
 
 class _CancelSearchFilterAction extends Action<CancelSearchFilterIntent> {
@@ -569,9 +514,20 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
   }
 
+  /// Somebody who searches chooses where, so the search goes on there.
+  Future<void> _choosePlace() async {
+    _keepSearch = _isSearching;
+    await showPlaces(context, readOnly: widget.isAutofillSelector);
+    _keepSearch = false;
+    if (mounted && _isSearching) {
+      _updateFilterQuery(_filterQuery!);
+    }
+  }
+
   void _searchEverywhere() {
     _keepSearch = true;
     widget.navigation!.go(const AllEntries());
+    _updateFilterQuery(_filterQuery!);
   }
 
   void _updateAllEntries() {
@@ -602,11 +558,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       final query = _filterQuery;
       _filteredEntries = query == null || query.isEmpty
           ? _allEntries
-          : PasswordListFilterIsolateRunner.filterEntries(
-              widget.appData,
-              _searchedEntries,
-              query,
-            );
+          : _searchFor(query).filter(_searchedEntries);
     }
     watch.stop();
     _logger.finer(
@@ -931,8 +883,7 @@ class _PasswordListContentState extends State<PasswordListContent>
               message: loc.placesShow,
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
-                onTap: () =>
-                    showPlaces(context, readOnly: widget.isAutofillSelector),
+                onTap: _choosePlace,
                 child: Padding(
                   padding: const EdgeInsets.all(8),
                   child: Row(
@@ -1079,6 +1030,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       });
       return;
     }
+    _openedBySearch = null;
     setState(() {
       _autofillMatchedByUrl = false;
       _filterTextEditingController.clear();
@@ -1126,6 +1078,9 @@ class _PasswordListContentState extends State<PasswordListContent>
     );
   }
 
+  EntrySearch _searchFor(String query) =>
+      EntrySearch(query, fields: widget.appData.searchFields);
+
   int _updateFilterQuery(String newQuery) {
     if (newQuery.isEmpty) {
       _cancelFilter();
@@ -1133,11 +1088,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
     // a text search replaces whatever the url matcher put on screen.
     _autofillMatchedByUrl = false;
-    final entries = PasswordListFilterIsolateRunner.filterEntries(
-      widget.appData,
-      _searchedEntries,
-      newQuery,
-    );
+    final entries = _searchFor(newQuery).filter(_searchedEntries);
     if (!mounted) {
       _logger.severe(
         'No longer mounted after updating filter query.',
@@ -1149,6 +1100,10 @@ class _PasswordListContentState extends State<PasswordListContent>
     return _showFilteredEntries(newQuery, entries);
   }
 
+  /// What the search opened last, instead of the user. It makes way for a
+  /// better result.
+  KdbxEntry? _openedBySearch;
+
   int _showFilteredEntries(String query, List<EntryViewModel> entries) {
     setState(() {
       _filterQuery = query;
@@ -1156,13 +1111,13 @@ class _PasswordListContentState extends State<PasswordListContent>
       if (_filteredEntries!.isNotEmpty &&
           (widget.picker != null ||
               widget.selectedEntry == null ||
+              widget.selectedEntry == _openedBySearch ||
               !_filteredEntries!
                   .map((e) => e.entry)
                   .contains(widget.selectedEntry))) {
-        _selectEntry(
-          _filteredEntries!.first.entry,
-          EntrySelectionType.passiveHighlight,
-        );
+        final best = _filteredEntries!.first.entry;
+        _openedBySearch = best;
+        _selectEntry(best, EntrySelectionType.passiveHighlight);
         //                  // TODO this looks a bit like a workaround. But on MacOS we lose focus when
         //                  //      we show another password entry.
         //                  WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1335,17 +1290,20 @@ class _PasswordListContentState extends State<PasswordListContent>
   }
 
   /// What to say while there is nothing in the list.
-  String? _emptyText(AppLocalizations loc) {
+  List<String> _emptyTexts(AppLocalizations loc) {
     if (widget.isAutofillSelector || widget.picker != null) {
-      return loc.autofillSearchEmpty;
+      return [loc.autofillSearchEmpty];
     }
     if (_isSearching) {
-      return loc.searchNoResults;
+      return [
+        loc.searchNoResults,
+        if (widget.appData.searchFields == null) ...[loc.searchNotHidden],
+      ];
     }
     return switch (_place) {
-      GroupPlace(subgroups: []) => loc.placeGroupEmpty,
-      Favorites() => loc.placeFavoritesEmpty,
-      _ => null,
+      GroupPlace(subgroups: []) => [loc.placeGroupEmpty],
+      Favorites() => [loc.placeFavoritesEmpty],
+      _ => const [],
     };
   }
 
@@ -1415,16 +1373,23 @@ class _PasswordListContentState extends State<PasswordListContent>
         !widget.isAutofillSelector &&
         !picking;
     if (entries.isEmpty) {
-      if (_emptyText(loc) case final text?) {
+      if (_emptyTexts(loc) case final texts when texts.isNotEmpty) {
         listPrefix.add(
           Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            child: Column(
+              spacing: 8,
+              children: [
+                for (final text in texts) ...[
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         );
@@ -1434,6 +1399,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         ? place.subgroups
         : const <KdbxGroup>[];
     final showSections = _showsSections;
+    final search = _isSearching ? _searchFor(_filterQuery!) : null;
     final favorites = _favorites();
     final suffix = _buildListSuffix(loc);
     final showAddButton =
@@ -1527,7 +1493,7 @@ class _PasswordListContentState extends State<PasswordListContent>
                                     .openedFile
                                     .color
                               : null,
-                          filterQuery: _filterQuery,
+                          search: search,
                           selectedEntry: widget.selectedEntry,
                           onEntrySelected: (entry, type) {
                             _selectedRow = entryRow;
@@ -1714,19 +1680,19 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     required this.entry,
     required this.selectedEntry,
     this.vaultColor,
-    required String? filterQuery,
+    required this.search,
     required this.onEntrySelected,
     this.canCopy = true,
     this.showCopyButtons = true,
     this.showGroup = true,
-  }) : _filterQuery = filterQuery;
+  });
 
   final EntryViewModel entry;
   final KdbxEntry? selectedEntry;
 
   /// The color of its vault, where there are entries of several.
   final Color? vaultColor;
-  final String? _filterQuery;
+  final EntrySearch? search;
   final OnEntrySelected onEntrySelected;
 
   /// Whether swiping copies the password or username.
@@ -1747,7 +1713,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
         vm: entry,
         isSelected: entry.entry == selectedEntry,
         vaultColor: vaultColor,
-        filterQuery: _filterQuery,
+        search: search,
         showGroup: showGroup,
         semanticsActions: canCopy
             ? {
@@ -2153,7 +2119,7 @@ class PasswordEntryTile extends StatefulWidget {
     super.key,
     required this.vm,
     required this.isSelected,
-    required this.filterQuery,
+    required this.search,
     this.showGroup = true,
     this.vaultColor,
     this.semanticsActions,
@@ -2163,7 +2129,9 @@ class PasswordEntryTile extends StatefulWidget {
 
   final EntryViewModel vm;
   final bool isSelected;
-  final String? filterQuery;
+
+  /// What the row marks and explains, if it is a result.
+  final EntrySearch? search;
   final bool showGroup;
 
   /// The color of its vault, where there are entries of several.
@@ -2239,7 +2207,7 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                       color: fgColor,
                     ),
                     child: Text.rich(
-                      _highlightFilterQuery(
+                      _highlightMatches(
                             // Only spaces are no title either.
                             vm.section.isEmpty ? null : vm.label,
                             theme.colorScheme,
@@ -2255,7 +2223,7 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                       color: secondaryColor,
                     ),
                     child: Text.rich(
-                      _highlightFilterQuery(
+                      _highlightMatches(
                             displayUsername,
                             theme.colorScheme,
                           ) ??
@@ -2267,34 +2235,30 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                       ),
                     ),
                   ),
-                  ...?!widget.showGroup || vm.groupNames.length < 2
-                      ? null
-                      : [
-                          Row(
-                            children: [
-                              Icon(
-                                AppIcons.folder,
-                                size: 12,
-                                color: secondaryColor,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  vm.groupNames
-                                      .sublist(1)
-                                      .join(CharConstants.chevronRight),
-                                  overflow: TextOverflow.fade,
-                                  softWrap: false,
-                                  maxLines: 1,
-                                  style: theme.textTheme.bodySmall!.copyWith(
-                                    fontSize: 10,
-                                    color: secondaryColor,
-                                  ),
-                                ),
-                              ),
-                            ],
+                  if (_thirdLine(commonFields)
+                      case (
+                            final icon,
+                            final text,
+                          )?) ...[
+                    Row(
+                      children: [
+                        Icon(icon, size: 12, color: secondaryColor),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text.rich(
+                            text,
+                            overflow: TextOverflow.fade,
+                            softWrap: false,
+                            maxLines: 1,
+                            style: theme.textTheme.bodySmall!.copyWith(
+                              fontSize: 10,
+                              color: secondaryColor,
+                            ),
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -2323,39 +2287,79 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
     );
   }
 
-  InlineSpan? _highlightFilterQuery(String? text, ColorScheme colors) {
+  /// Why this is a result, if that is not visible yet, or the group.
+  (IconData, InlineSpan)? _thirdLine(CommonFields commonFields) {
+    final loc = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final search = widget.search;
+    if (search?.reason(vm) case final key?) {
+      final value = vm.entry.getString(key);
+      return key == KdbxKeyCommon.URL && value is PlainValue
+          ? (
+              AppIcons.link,
+              _highlightMatches(
+                _matchingLine(
+                  search!,
+                  EntrySearch.withoutScheme(value.getText()!.trim()),
+                ),
+                colors,
+              )!,
+            )
+          : (
+              AppIcons.search,
+              TextSpan(
+                text: loc.searchFoundIn(
+                  commonFields[key]?.displayName ?? key.key,
+                ),
+              ),
+            );
+    }
+    return widget.showGroup && vm.groupNames.length > 1
+        ? (
+            AppIcons.folder,
+            _highlightMatches(
+              vm.groupNames.sublist(1).join(CharConstants.chevronRight),
+              colors,
+            )!,
+          )
+        : null;
+  }
+
+  /// An entry can have several websites, one per line.
+  static String _matchingLine(EntrySearch search, String text) =>
+      LineSplitter.split(text).firstWhere(
+        (line) => search.matchesIn(line).isNotEmpty,
+        orElse: () => text,
+      );
+
+  InlineSpan? _highlightMatches(String? text, ColorScheme colors) {
     if (text == null) {
       return null;
     }
-    final filterQuery = widget.filterQuery;
-    if (filterQuery == null || filterQuery.isEmpty) {
-      return TextSpan(text: text);
-    }
-    final lcText = text.toLowerCase();
-    final lcFilterTerms = filterQuery.toLowerCase().split(CharConstants.space);
-    final filterRegexp = RegExp(
-      lcFilterTerms.map((e) => RegExp.escape(e)).join('|'),
-    );
-    var previousMatchEnd = 0;
+    var end = 0;
     final spans = <TextSpan>[];
-    for (final match in filterRegexp.allMatches(lcText)) {
-      spans.add(TextSpan(text: text.substring(previousMatchEnd, match.start)));
-      spans.add(
-        TextSpan(
-          text: text.substring(match.start, match.end),
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: colors.onSearchMatch,
-            backgroundColor: colors.searchMatch,
+    for (final (from, to)
+        in widget.search?.matchesIn(text) ?? const <(int, int)>[]) {
+      spans
+        ..add(TextSpan(text: text.substring(end, from)))
+        ..add(
+          TextSpan(
+            text: text.substring(from, to),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: colors.onSearchMatch,
+              backgroundColor: colors.searchMatch,
+            ),
           ),
-        ),
-      );
-      previousMatchEnd = match.end;
+        );
+      end = to;
     }
-    if (previousMatchEnd < text.length) {
-      spans.add(TextSpan(text: text.substring(previousMatchEnd)));
-    }
-    return TextSpan(children: spans);
+    return TextSpan(
+      children: [
+        ...spans,
+        TextSpan(text: text.substring(end)),
+      ],
+    );
   }
 }
 
