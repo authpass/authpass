@@ -500,22 +500,6 @@ packages:
       relative: true
     source: path
     version: "0.1.1"
-  dio:
-    dependency: transitive
-    description:
-      name: dio
-      sha256: "852ec3b48cc431ac04fff978413c541502b67ffc3e26921e74e3d994694192c1"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.11.1"
-  dio_web_adapter:
-    dependency: transitive
-    description:
-      name: dio_web_adapter
-      sha256: "3a1b2cd7be71086f38504956e3ebcd2837288d231ff454bafa78021244102bfc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.2.2"
   encrypter_plus:
     dependency: transitive
     description:
@@ -1204,10 +1188,10 @@ packages:
     dependency: "direct main"
     description:
       name: kdbx
-      sha256: e223321f472c8cf94ecc86924ea6f0019a7c592bfaaaa173b629c54fbe73ef0c
+      sha256: "67793acfb648f2acbce661deb83a305e44ea106b5f367b9e5472f918fe95b89f"
       url: "https://pub.dev"
     source: hosted
-    version: "2.10.0"
+    version: "2.11.1"
   leak_tracker:
     dependency: transitive
     description:
@@ -1268,10 +1252,10 @@ packages:
     dependency: "direct main"
     description:
       name: logging_appenders
-      sha256: "7fefa09636824f312432721c0bf77967ab19003116650729bd202bdf98142d70"
+      sha256: "3fa9192d4b6018b23c9effd3c87c738847fa0fb68e647dd2630c16207476817d"
       url: "https://pub.dev"
     source: hosted
-    version: "1.4.0+1"
+    version: "2.0.0+1"
   macos_secure_bookmarks:
     dependency: "direct main"
     description:
@@ -2405,10 +2389,10 @@ packages:
     dependency: "direct main"
     description:
       name: xml
-      sha256: "971043b3a0d3da28727e40ed3e0b5d18b742fa5a68665cca88e74b7876d5e025"
+      sha256: e50aca797a31e0cc84de6fad87088c28adc6ea9f0cc41528c4218024e2253f59
       url: "https://pub.dev"
     source: hosted
-    version: "6.6.1"
+    version: "7.2.0"
   yaml:
     dependency: "direct dev"
     description:

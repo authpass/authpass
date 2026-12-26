@@ -231,11 +231,18 @@ void main() {
     // First, because this makes the kdbx package work in a browser.
     final bloc = createBloc();
     final credentials = Credentials(ProtectedValue.fromString('synthetic'));
-    final vault = await KdbxFormat()
-        .create(credentials, 'Synthetic', header: KdbxHeader.createV3())
-        .save();
+    final created = KdbxFormat().create(
+      credentials,
+      'Synthetic',
+      header: KdbxHeader.createV3(),
+    );
+    // KDBX 3 compresses attachments on their own.
+    final entry = KdbxEntry.create(created, created.body.rootGroup)
+      ..setString(KdbxKeyCommon.TITLE, PlainValue('With attachment'));
+    created.body.rootGroup.addEntry(entry);
+    entry.createBinary(isProtected: false, name: 'note.txt', bytes: bytes);
     final source = await FileSourceWeb.fromPickedFile(
-      _picked(vault),
+      _picked(await created.save()),
       uuid: 'vault',
     );
 
@@ -253,11 +260,15 @@ void main() {
     final reopened = await createBloc()
         .openFile(recent.toFileSource(_CloudStorage()), credentials)
         .last;
+    final entries = {
+      for (final entry
+          in reopened.kdbxOpenedFile!.kdbxFile.body.rootGroup.getAllEntries())
+        entry.getString(KdbxKeyCommon.TITLE)?.getText(): entry,
+    };
+    expect(entries, contains('Added in the browser'));
     expect(
-      reopened.kdbxOpenedFile!.kdbxFile.body.rootGroup.getAllEntries().map(
-        (entry) => entry.getString(KdbxKeyCommon.TITLE)?.getText(),
-      ),
-      contains('Added in the browser'),
+      entries['With attachment']!.binaryEntries.single.value.value,
+      bytes,
     );
   });
 
