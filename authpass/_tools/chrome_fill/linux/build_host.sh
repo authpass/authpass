@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the helper which Chrome starts, next to the app in BUILD.
+# Builds the helper which Chrome starts, next to the app in BUILD. Also puts the
+# polkit policy there, which the .deb installs, see build_deb.sh.
 # build_host.sh BUILD [PREVIEW_ORIGIN]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -24,3 +25,4 @@ cat > "$build/app.authpass.demo.json" <<J
   "allowed_origins": ["$origin"]
 }
 J
+install -m 644 "$here/app.authpass.policy" "$build/"

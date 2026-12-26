@@ -32,7 +32,7 @@ removing registration or switching installations.
   Finish pairing at the new location. Disconnect before moving when possible
   because returning to the original path can restore its saved pairing.
   The Microsoft Store (MSIX) build omits Chrome integration pending
-  verification of registry access from outside the package. Linux has no host.
+  verification of registry access from outside the package.
 - On Apple Silicon with macOS 15 or later, select or create
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`
   when prompted. AuthPass remembers that folder as a security-scoped bookmark
@@ -42,11 +42,13 @@ removing registration or switching installations.
   signing keychain. [Checks](check_release.py) verify the archive, the
   unpacked Mac App Store package and the timestamped Developer ID export.
   The rest of the app retains its existing system requirements.
+- Linux x64 requires Google Chrome from google.com and polkit, see
+  [Linux](#linux).
 
-Both platforms use the [registered public key](../../../browser_extensions/autofill/README.md#registered-identity)
+All platforms use the [registered public key](../../../browser_extensions/autofill/README.md#registered-identity)
 and keep `app.authpass.demo` for compatibility with the extension. The
 release builds set `AUTHPASS_CHROME_BETA=true` and `AUTHPASS_CHROME_TEST=false`.
-Neither ships the unpacked extension, sample databases or launcher.
+None ships the unpacked extension, sample databases or launcher.
 
 ### Installed TestFlight and Mac App Store check
 
@@ -333,19 +335,34 @@ lock notification, restart, policy restoration, denial, closing and reopening
 an app vault, revocation and failed deletion. Test real Hello approval and
 cancellation on an enrolled Windows device before release.
 
-### Linux preview
+### Linux
 
-Not part of any release yet. It needs x64, Google Chrome from google.com
-(`/opt/google/chrome/chrome`, not a Snap or Flatpak), clang, Node 22+, polkit
-and a keyring such as GNOME Keyring. From `authpass/`:
+It needs x64, Google Chrome from google.com (`/opt/google/chrome/chrome`, not a
+Snap or Flatpak), polkit and a keyring such as GNOME Keyring.
+
+The [release build](../release.sh) puts the helper and the polkit policy next
+to the app. The .deb installs the policy as well, see
+[build_deb.sh](../linux/build_deb.sh). Whoever uses the tarball has to do that
+once, in the folder of AuthPass:
+
+```bash
+sudo install -m 644 app.authpass.policy /usr/share/polkit-1/actions/
+```
+
+Without the policy, AuthPass can't ask for the password and refuses to pair.
+
+The Snap and Flatpak don't offer any of this. They can't write to the folder of
+Chrome, and don't see which program is at the other end of the socket.
+
+For a preview with synthetic vaults, install clang and Node 22+. From
+`authpass/`:
 
 ```bash
 sudo install -m 644 _tools/chrome_fill/linux/app.authpass.policy /usr/share/polkit-1/actions/
 _tools/chrome_fill/linux/preview.sh /path/to/new-folder
 ```
 
-Start `authpass` in there, and load its `extension` folder in Chrome. Without
-the polkit file, AuthPass can't ask for the password and refuses to pair.
+Start `authpass` in there, and load its `extension` folder in Chrome.
 
 The parts that differ from Windows are in [lib/browser/linux](../../lib/browser/linux):
 
