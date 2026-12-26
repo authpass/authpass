@@ -1343,6 +1343,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get swipeCopyUsername => 'Копіювати ім\'я користувача';
 
   @override
+  String get copyMenuSwipeLeft => 'Swipe left';
+
+  @override
+  String get copyMenuSwipeRight => 'Swipe right';
+
+  @override
   String get copyUsernameNotExists => 'Цей запис не має ім\'я користувача.';
 
   @override
