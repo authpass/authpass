@@ -442,6 +442,20 @@ void main() {
         expect(button.onPressed, isNull);
       });
 
+      testWidgets('recommends more memory instead of many rounds', (
+        tester,
+      ) async {
+        const rounds = VaultProtection(
+          memory: VaultProtection.mebibyte,
+          rounds: 500,
+        );
+        await showProtection(tester, change: rounds.applyTo);
+        expect(find.text(loc.vaultProtectionRecommended), findsOneWidget);
+        expect(find.text(loc.vaultProtectionMoreMemory), findsNWidgets(2));
+        expect(find.text(loc.vaultProtectionLess), findsNothing);
+        expect(tester.widget<PrimaryButton>(use).onPressed, isNotNull);
+      });
+
       testWidgets('takes own values', (tester) async {
         final harness = await showProtection(tester);
         await tap(tester, find.text(loc.vaultProtectionOwn));

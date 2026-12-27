@@ -4430,6 +4430,12 @@ abstract class AppLocalizations {
   /// **'Every guess takes less work than now.'**
   String get vaultProtectionLess;
 
+  /// Compares a setting with the one which the vault has now, if that one has many rounds but little memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs more memory than now, which stops graphics cards from guessing quickly.'**
+  String get vaultProtectionMoreMemory;
+
   /// What a setting costs.
   ///
   /// In en, this message translates to:

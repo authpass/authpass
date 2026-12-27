@@ -48,7 +48,12 @@ class _ProtectionPageState extends State<ProtectionPage>
   /// More can be too much for the memory of an old phone.
   static const _mostForPhones = 64 * VaultProtection.mebibyte;
 
+  /// Settings with more work than this are not tried out. It would take too
+  /// long, and on the web nothing else happens meanwhile.
+  static const _mostToMeasure = 1024 * VaultProtection.mebibyte;
+
   VaultProtection? _chosen;
+  bool _unableToMeasure = false;
   bool _measuring = false;
 
   VaultProtection? get _current => VaultProtection.of(widget.file);
@@ -57,7 +62,7 @@ class _ProtectionPageState extends State<ProtectionPage>
   VaultProtection? get _selected {
     final current = _current;
     return _chosen ??
-        (current != null && current.work >= VaultProtection.standard.work
+        (current != null && current.reaches(VaultProtection.standard)
             ? current
             : VaultProtection.standard);
   }
@@ -70,30 +75,44 @@ class _ProtectionPageState extends State<ProtectionPage>
   }
 
   Future<void> _measure() async {
-    if (_measuring || widget.file.header.version < KdbxVersion.V4) {
+    if (_measuring ||
+        _unableToMeasure ||
+        widget.file.header.version < KdbxVersion.V4) {
       return;
     }
     _measuring = true;
     final kdbxBloc = context.read<KdbxBloc>();
     try {
-      while (mounted) {
-        final next = {
-          ?_current,
-          VaultProtection.light,
-          VaultProtection.standard,
-          ?_selected,
-        }.where((protection) => !_times.containsKey(protection)).firstOrNull;
+      // A save would make it look slower.
+      while (mounted && task == null) {
+        final next =
+            {
+                  ?_current,
+                  VaultProtection.light,
+                  VaultProtection.standard,
+                  ?_selected,
+                }
+                .where(
+                  (protection) =>
+                      protection.work <= _mostToMeasure &&
+                      !_times.containsKey(protection),
+                )
+                .firstOrNull;
         if (next == null) {
           break;
         }
         _times[next] = await kdbxBloc.measureProtection(next);
         if (mounted) {
           setState(() {});
+          await WidgetsBinding.instance.endOfFrame;
         }
       }
     } catch (error, stackTrace) {
       // Not enough memory, for example. Saving would fail as well.
       _logger.warning('Unable to measure.', error, stackTrace);
+      if (mounted) {
+        setState(() => _unableToMeasure = true);
+      }
     } finally {
       _measuring = false;
     }
@@ -130,12 +149,17 @@ class _ProtectionPageState extends State<ProtectionPage>
           }
           if (mounted) {
             saveAgain = await DialogUtils.showSaveError(context, error);
+          } else {
+            messenger.showSnackBar(
+              SnackBar(content: Text(loc.errorWhileSavingTitle)),
+            );
           }
         }
       }
     }, label: loc.saving);
     if (mounted) {
       setState(() => _chosen = null);
+      unawaited(_measure());
     }
   }
 
@@ -202,7 +226,7 @@ class _ProtectionPageState extends State<ProtectionPage>
     };
     final canSave = widget.fileSource.supportsWrite;
     final isRecommended =
-        current == null || current.work < VaultProtection.standard.work;
+        current == null || !current.reaches(VaultProtection.standard);
     return [
       if (!levels.containsKey(current)) ...[
         _Level(
@@ -345,11 +369,20 @@ class _ProtectionPageState extends State<ProtectionPage>
         choices: choices({1, 2, 4, threads}, _number),
         onChanged: (value) => change(threads: value),
       ),
-      ListTile(
-        leading: const Icon(AppIcons.time),
-        title: Text(time ?? loc.vaultProtectionMeasuring),
-        subtitle: work == null ? null : Text(work),
-      ),
+      if (time != null || work != null || !_unableToMeasure) ...[
+        ListTile(
+          leading: const Icon(AppIcons.time),
+          title: Text(
+            time ??
+                (_unableToMeasure && work != null
+                    ? work
+                    : loc.vaultProtectionMeasuring),
+          ),
+          subtitle: work == null || (time == null && _unableToMeasure)
+              ? null
+              : Text(work),
+        ),
+      ],
       if (memory > _mostForPhones) ...[
         ListTile(
           leading: Icon(
@@ -382,6 +415,11 @@ class _ProtectionPageState extends State<ProtectionPage>
     if (current == null || current.work == 0 || protection == current) {
       return null;
     }
+    if (!current.isEnough &&
+        protection.isEnough &&
+        protection.work <= current.work) {
+      return loc.vaultProtectionMoreMemory;
+    }
     final times = protection.work / current.work;
     // Only the threads differ, or it is not worth a number.
     if (times == 1) {
@@ -398,7 +436,15 @@ class _ProtectionPageState extends State<ProtectionPage>
 
   /// Null until this device has done it once.
   String? _time(AppLocalizations loc, VaultProtection? protection) {
-    final time = _times[protection];
+    const standard = VaultProtection.standard;
+    final measured = _times[standard];
+    final time =
+        _times[protection] ??
+        (protection != null &&
+                protection.work > _mostToMeasure &&
+                measured != null
+            ? measured * (protection.work / standard.work)
+            : null);
     if (time == null) {
       return null;
     }

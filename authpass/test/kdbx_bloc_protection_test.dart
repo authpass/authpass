@@ -92,6 +92,7 @@ void main() {
     );
     await harness.bloc.saveFile(harness.file, updateProtection: stronger);
     expect(await stored(harness), stronger);
+    expect(VaultProtection.of(harness.file), stronger);
     final entries = (await harness.readStored()).body.rootGroup.getAllEntries();
     expect(entries.map((entry) => entry.label), contains('Elsewhere'));
   });
@@ -108,6 +109,12 @@ void main() {
       );
       expect(VaultProtection.of(harness.file), before);
       expect(harness.file.hasChangesToSave, isFalse);
+      // The derived key is that of the failed save. It must not claim to fit
+      // what is stored, because the AutoFill extension would believe it.
+      expect(
+        harness.file.transformedKeyCredentials?.kdfFingerprint,
+        isNot((await harness.readStored()).kdfFingerprint),
+      );
 
       harness.source
         ..failWrite = false
@@ -135,6 +142,8 @@ void main() {
       editTitle(harness.file, 'Changed');
       await harness.bloc.saveFile(harness.file);
       expect(await stored(harness), stronger);
+      // The page shows what the open file has.
+      expect(VaultProtection.of(harness.file), stronger);
     });
   }
 
@@ -186,10 +195,12 @@ void main() {
   test('is enough from the minimum of OWASP on', () {
     for (final (mebibytes, rounds, isEnough) in [
       (1, 2, false),
-      (1, 100, false),
+      (1, 1000, false),
+      (6, 100, false),
       (7, 5, true),
       (19, 1, false),
       (19, 2, true),
+      (35, 1, false),
       (46, 1, true),
     ]) {
       expect(

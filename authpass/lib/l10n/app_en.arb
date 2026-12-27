@@ -3129,6 +3129,10 @@
   "@vaultProtectionLess": {
     "description": "A setting which protects less than the one which the vault has now."
   },
+  "vaultProtectionMoreMemory": "Needs more memory than now, which stops graphics cards from guessing quickly.",
+  "@vaultProtectionMoreMemory": {
+    "description": "Compares a setting with the one which the vault has now, if that one has many rounds but little memory."
+  },
   "vaultProtectionTime": "About {seconds} s for each unlock and save on this device",
   "@vaultProtectionTime": {
     "description": "What a setting costs.",

@@ -3439,6 +3439,12 @@ class KdbxBloc {
         }
         // Only once, because the next save can have written others since.
         storedKdf = null;
+        // The last derived key belongs to the salt of the failed save. With the
+        // salt from before, it would claim to fit the stored file.
+        KdfField.salt.write(
+          before,
+          ByteUtils.randomBytes(KdfField.salt.read(before)?.length ?? 32),
+        );
         file.header.writeKdfParameters(before);
         final opened = _openedFileFor(file);
         if (error is! StorageConflictException && opened != null) {

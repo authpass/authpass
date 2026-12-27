@@ -48,8 +48,23 @@ class VaultProtection {
   int get work => memory * rounds;
 
   /// Whether it reaches one of the minimums from the OWASP password storage
-  /// cheat sheet. Those are 7 MiB with 5 rounds, up to 46 MiB with 1.
-  bool get isEnough => memory >= 7 * mebibyte && work >= 35 * mebibyte;
+  /// cheat sheet. Many rounds can't replace memory, because a graphics card
+  /// does them for many guesses at once.
+  bool get isEnough {
+    final least = switch (rounds) {
+      <= 0 => null,
+      1 => 46,
+      2 => 19,
+      3 => 12,
+      4 => 9,
+      _ => 7,
+    };
+    return least != null && memory >= least * mebibyte;
+  }
+
+  /// Whether [other] would be no improvement.
+  bool reaches(VaultProtection other) =>
+      work >= other.work && (memory >= other.memory || isEnough);
 
   /// Used by the next save of [file], which has to be KDBX 4.
   void applyTo(KdbxFile file) {

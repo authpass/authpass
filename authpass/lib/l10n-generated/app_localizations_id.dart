@@ -2648,6 +2648,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get vaultProtectionLess => 'Every guess takes less work than now.';
 
   @override
+  String get vaultProtectionMoreMemory =>
+      'Needs more memory than now, which stops graphics cards from guessing quickly.';
+
+  @override
   String vaultProtectionTime(String seconds) {
     return 'About $seconds s for each unlock and save on this device';
   }
