@@ -143,6 +143,21 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  testWidgets('waits until nothing covers the page', (tester) async {
+    await pumpMain(tester);
+    unawaited(
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('practise')),
+      ),
+    );
+    bloc.report(copy);
+    await tester.pumpAndSettle();
+    expect(find.text(loc.interruptedSaveTitle), findsNothing);
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.text(loc.interruptedSaveTitle), findsOneWidget);
+  });
+
   testWidgets('cannot be closed without an answer', (tester) async {
     bloc.report(copy);
     await pumpMain(tester);
