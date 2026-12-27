@@ -1,0 +1,13 @@
+"Group","Title","Username","Password","URL","Notes","TOTP","Icon","Last Modified","Created"
+"Synthetic","Leading zeros","ann@example.com","007123","https://zeros.example.com/login","","otpauth://totp/Leading%20zeros:ann%40example.com?secret=JBSWY3DPEHPK3PXP&period=30&digits=6&issuer=Leading%20zeros","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
+"Synthetic","Backslash","DOMAIN\bob","back\slash\\two\""q","https://backslash.example.com/","C:\new\table","","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
+"Synthetic","Formula","=1+1","=1+1","https://formula.example.com/","+1","","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
+"Synthetic/Work","Spaces around","ann","  two before, one after ","https://spaces.example.com/","note","otpauth://totp/Spaces%20around:ann?secret=JBSWY3DPEHPK3PXP&period=60&digits=8&issuer=Spaces%20around&algorithm=SHA256","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
+"Synthetic/Work","Separators","c;d","com,ma;semi	tab|pipe","https://sep.example.com/a?x=1,2&y=3","one, two; three","","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
+"Synthetic/Work","Single quote","'x","'single' <b>&amp;%41","https://single.example.com:8443/","first line
+second, ""line""
+
+last line","","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
+"Synthetic/Work/Mail","Quote ""inside""","bob","a""b""""c","https://quote.example.com/","say ""hi""","","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
+"Synthetic/Work/Mail","Unicode Ü 日本 😀","jürgen","Übergrößé€😀 x","https://xn--bcher-kva.example.com/","Grüße","","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
+"Synthetic/Work/Mail","Ends with backslash","eve","ends\","https://ends.example.com/","ends\","","0","2026-12-27T07:19:50Z","2026-12-27T07:19:50Z"
