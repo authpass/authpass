@@ -2,8 +2,8 @@
 
 Status: [decided](#decisions) on 2026-12-26, after two reviews. Part 1 is built
 and tested on the Galaxy A54. The [test app](#what-the-test-app-showed) answered
-the open questions there. Parts 6 and 7 were added on 2026-12-27. They haven't been
-reviewed or tested yet.
+the open questions there. Parts 6 and 7 were added on 2026-12-27 and reviewed once.
+Nothing of them is built or tested yet.
 It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
 writing from [passkeys.md](passkeys.md#android) and
 [autofill-and-save.md](../agent-access/autofill-and-save.md).
@@ -337,27 +337,38 @@ The user pastes it on the next screen. Bitwarden has
 
 - **When.** Only after the password was handed to Android, never after "Cancel" or
   a refused fill. On [separate screens](#7-separate-screens) this is the password
-  screen. It applies to all ways to fill: a direct match, the question, the search
-  and after an unlock.
+  screen.
+- **Where.** Only if the destination was already known before this fill: the exact
+  website in one of the five browsers, or an app that is
+  [always allowed](#2-always-allow). It doesn't matter whether the login came from a
+  suggestion, the search or an unlock. If AuthPass had to ask "Share this login?",
+  it copies nothing, even if the user then allows it for good. The app in front can
+  read the clipboard without a paste. One wrong answer on a fake app would
+  otherwise give it the password and the code.
 - **Which code.** The one `KdbxTotp.preferredField` selects, made with `Totp.at` at
   the moment of the tap. If less than five seconds are left, copy the next one,
-  because the next screen takes longer to load.
+  because the next screen takes longer to load. Test this with real websites: a
+  server may refuse a code which is a few seconds early.
 - **If it doesn't work.** An invalid or unsupported code never blocks the login.
   Say that no code was copied, without details.
-- **Copy it as a secret.** Set `ClipDescription.EXTRA_IS_SENSITIVE`, so that
+- **Copy it as a secret,** with `ClipDescription.EXTRA_IS_SENSITIVE`, so that
   Android 13 and later hide it in their preview
   ([docs](https://developer.android.com/develop/ui/views/touch-and-input/copy-paste)).
-  Flutter's `Clipboard` doesn't set it, so copy in Kotlin, from the window that
-  handled the tap.
+  Use `SecretClipboard` from
+  [pull request 696](https://github.com/authpass/authpass/pull/696) for it.
 - **Tell the user.** Android 13 and later show their own message. On Android 12,
   show "One-time code copied", never the code.
 - **Don't clear it.** AuthPass can't read the clipboard in the background, so it
   could delete something that was copied since. The code expires by itself.
 
-It replaces what was in the clipboard, and the keyboard may keep or sync it. So
-there is a switch under Settings → AutoFill, **Copy one-time code after filling**.
-Proposal: on, because it only affects logins with a code, and only after a tap.
-This is not decided yet.
+It replaces what was in the clipboard, and the keyboard may keep or sync it. The
+Galaxy A54 said "copied to your connected devices" for passwords marked as a secret
+too. So there is a switch under Settings → AutoFill, **Copy one-time code after
+filling**. Store it as unset, on or off, like the switch for saving.
+
+Not decided yet: whether it starts on. Proposal: on, but only with the limit under
+*Where*. It is then of use without any setup, and never adds the code to a wrong
+answer. Without that limit it should start off.
 
 Later: a row in the field for the code itself. That needs no clipboard, but the
 form must be recognized safely, and the row must stand for the login that was just
@@ -378,34 +389,64 @@ password field. The second one works, but the user has to choose the login again
   signing up, codes and cards stay refused.
 - It shows the same rows and fills only the username. The password must not leave
   the vault at this step.
-- **Password screen.** Show the login that was just used first. Tapping it is still
-  necessary.
+- **Password screen.** The first row continues with the login that was just used.
+  Tapping it is still necessary. If "Show matching accounts" is off, which is the
+  default, it says **Continue with the same login**, without a title or username.
+- **Finding it again.** Remember that login in memory only, as a hash like for
+  [old suggestions](#1-old-suggestions). `findLogin` can't be used as it is: it
+  looks only at logins which match the app or website, and one from the search
+  usually doesn't. Skip that rule here, but not the others: the vault must still be
+  included in AutoFill, and the login must still have a username and a password.
+- **How long.** Only for the same app with the same certificate, or for exactly the
+  same website, with scheme and host as Android reports them. `a.github.io` and
+  `b.github.io` are two websites. Forget it after the password was filled, after
+  five minutes, and when the screen turns off. After that, or on another website,
+  it is a new request with a new question.
 - **Ask once.** If the first screen asked "Share this login?", say there that it
   covers the username and the password. The second screen then doesn't ask again.
-- Remember that login in memory only, as a hash like for
-  [old suggestions](#1-old-suggestions), and only for the same app with the same
-  certificate, or the same website. Forget it after the password was filled, after
-  five minutes, and when the screen turns off. If the page moved to another
-  domain, it is a new request with a new question.
+- **If the vault is locked by then,** the row is "Unlock AuthPass". After the unlock,
+  AuthPass continues with that login and doesn't ask again either. Today the window
+  always asks after an unlock, so this has to be passed along.
+- **An old row still asks.** If the row on the password screen is older than 60
+  seconds, the rules of [part 1](#1-old-suggestions) apply, also after an unlock.
 
 ### Saving
 
-Android has two ways to connect the screens, and it depends on the app which one
-applies:
+On the username screen, AuthPass can't know how the password will come: in a new
+activity, in the same one, or on the next page of a browser. So every username
+screen gets both:
 
-| The password comes | What to do |
-| --- | --- |
-| On another activity of the same task | `SaveInfo` with `FLAG_DELAY_SAVE` on the username screen ([docs](https://developer.android.com/reference/android/service/autofill/SaveInfo#FLAG_DELAY_SAVE)). Android then doesn't ask yet and passes the first screen along later |
-| In the same activity, or on the next page of a browser | Pass the id of the username field in the client state and add it to the `SaveInfo` of the password screen ([docs](https://developer.android.com/guide/topics/text/autofill-services)) |
+- a `SaveInfo` with `FLAG_DELAY_SAVE`
+  ([docs](https://developer.android.com/reference/android/service/autofill/SaveInfo#FLAG_DELAY_SAVE)).
+  Android then doesn't ask yet, and passes this screen along with later requests of
+  the same task. Without the flag it forgets the screen once a page was submitted.
+- the id of the username field in the client state, for a password which appears in
+  the same form ([docs](https://developer.android.com/guide/topics/text/autofill-services)).
+  The password screen adds it to its own `SaveInfo`.
+
+Rules:
 
 - A username alone never leads to a question.
-- Combine two screens only if the app and the website are the same. Otherwise the
+- Combine two screens only if the app and the website are the same, compared for
+  each screen, and if the username screen is at most five minutes old. Otherwise the
   username counts as missing, and the window asks for it, as in
   [part 3](#what-the-user-sees).
+- **The time limit is necessary.** Android keeps such a screen until its activity is
+  gone. In a browser that can take days, and a password could be saved with a
+  username from long ago. The request has no time in it. So keep the time in memory
+  for each request id, and treat an unknown id as too old.
 - If there are several usernames, use the last one before the password.
-- The docs don't say whether the client state reaches another activity. Don't
-  rely on it there.
+- Each answer replaces the client state. Parts 3, 4 and 7 all use it, so every
+  answer must contain all of it. The docs don't say whether it reaches another
+  activity. Don't rely on it there.
 - The rule to read values only in `onSaveRequest` stays.
+
+To test before building it, because it is only read in the docs and in the source of
+Android 14:
+
+- whether Chrome and Firefox end the request between the two pages
+- an app that closes its username screen, because Android may then forget it
+- how much time the old screens cost in a task with many of them
 
 ## Writing to the vault
 
@@ -470,8 +511,8 @@ This differs from the desktop, where an agent could trigger a save.
 | 3. Always allow in apps | M | A second fill asks nothing, also after an unlock. An old suggestion still asks. An app with another certificate asks again |
 | 4. Always allow on websites | S | The website is added. A login of another domain has no checkbox |
 | 5. Save and update logins | XL | Both work with an open and a closed vault, and with a real cloud file, on Android 12 and 17. A failed update changes nothing |
-| 6. One-time codes (part 6) | S | After a fill, the code can be pasted and is accepted, with an open and a closed vault. The preview hides it. A cancelled fill and a login without a code leave the clipboard alone |
-| 7. Separate screens (part 7) | L | The username is offered on the first screen and the password on the second, with one question at most. A typed login is saved with the right username. A newsletter field gets no offer. Checked in an app with two activities, an app with one, and Chrome and Firefox |
+| 6. One-time codes (part 6) | S | After a fill, the code can be pasted and is accepted, with an open and a closed vault. The preview hides it. A cancelled fill, a login without a code and a fill that needed the question leave the clipboard alone |
+| 7. Separate screens (part 7) | L | The username is offered on the first screen and the password on the second, with one question at most, also if the vault was locked in between and with "Show matching accounts" off. An old row still asks. A typed login is saved with the right username, never with one from more than five minutes ago. A newsletter field gets no offer. Checked in an app with two activities, one that closes the first, an app with one, and Chrome and Firefox |
 | 8. Create login (part 4) | M | A sign-up fills all fields after the entry was stored. Correcting the username makes no second entry |
 | 9. Credential Manager (part 5) | L | Saving and signing in from a test app and one real app |
 
