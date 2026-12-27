@@ -110,6 +110,38 @@ void main() {
       expect(await stored(), hasLength(1));
     });
 
+    test('a login for a website is saved', () async {
+      final site = {
+        'requester': 'com.android.chrome',
+        'webDomains': [
+          {'scheme': 'https', 'domain': 'shop.example.net'},
+        ],
+        'trustedBrowser': true,
+        'webTargetsCovered': true,
+        'appName': null,
+      };
+      final check = await ask('loginCheck', site);
+      expect(check!['outcome'], 'new');
+      expect(check['others'], isFalse);
+      final saved = await ask('loginSave', {
+        ...site,
+        'vault': await onlyVault(),
+      });
+      expect(saved!['outcome'], 'saved');
+      final entry = (await harness.readStored()).body.rootGroup
+          .getAllEntries()
+          .singleWhere(
+            (entry) =>
+                entry.getString(KdbxKeyCommon.URL)?.getText() ==
+                'https://shop.example.net',
+          );
+      expect(
+        entry.getString(KdbxKeyCommon.TITLE)?.getText(),
+        'shop.example.net',
+      );
+      expect((await ask('loginCheck', site))!['outcome'], 'same');
+    });
+
     test('a website which nobody can vouch for is refused', () async {
       final answer = await ask('loginCheck', {
         'webDomains': [
@@ -170,8 +202,13 @@ void main() {
       expect((await ask('loginCheck'))!['texts'], texts);
       // The native side has the same names for its own copies.
       final gradle = File('android/app/build.gradle').readAsStringSync();
+      final window = File(
+        'android/app/src/autofillPopup/java/design/codeux/authpass/'
+        'SaveActivity.kt',
+      ).readAsStringSync();
       for (final key in texts.keys) {
         expect(gradle, contains(RegExp('\\b$key: strings\\.')), reason: '$key');
+        expect(window, contains('"$key" to R.string.save_$key,'));
       }
     });
   });
@@ -225,6 +262,7 @@ void main() {
       await start(tester);
       expect(find.textContaining('wasn’t saved.'), findsOneWidget);
       expect(find.textContaining('was saved.'), findsOneWidget);
+      expect(find.text('Login not saved'), findsOneWidget);
       expect(forgotten(), isEmpty);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();

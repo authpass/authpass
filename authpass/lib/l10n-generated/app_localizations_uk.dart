@@ -1380,6 +1380,9 @@ class AppLocalizationsUk extends AppLocalizations {
       'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.';
 
   @override
+  String get saveLoginUsername => 'Username';
+
+  @override
   String get saveLoginStore => 'Save';
 
   @override
@@ -1417,7 +1420,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get saveLoginClosed =>
-      'Open AuthPass and unlock your vault there. Then come back and try again.';
+      'Open AuthPass and unlock your vault. This window then comes back.';
 
   @override
   String get saveLoginExcluded => 'This vault is excluded from AutoFill.';
@@ -1443,12 +1446,12 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String saveLoginLost(String time) {
-    return 'A login from $time wasn’t saved.';
+    return 'An earlier login from $time wasn’t saved.';
   }
 
   @override
   String saveLoginLate(String time) {
-    return 'A login from $time was saved.';
+    return 'An earlier login from $time was saved.';
   }
 
   @override

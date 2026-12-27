@@ -54,6 +54,11 @@ internal class PendingSaves(private val app: PopupApplication, private val marke
      * still has something to write does so, and the others wait for it. */
     fun next() = saves.values.filter { it.waiting }.forEach(PendingSave::resume)
 
+    /** Somebody opened AuthPass, maybe because the window asked for that. */
+    fun bringBack() {
+        saves.values.firstOrNull { it.canComeBack }?.bringBack()
+    }
+
     fun mark(token: String, saved: Boolean) {
         val time = markers.getString(token, null)?.substringBefore(' ') ?: System.currentTimeMillis().toString()
         markers.edit().putString(token, if (saved) "$time saved" else time).commit()
@@ -99,6 +104,8 @@ internal class PendingSave(
     /** Whether the user said that there is no username. */
     private var withoutUsername = false
     private var vaults = emptyList<PasskeyVault>()
+
+    /** The one the user picked. */
     private var vault: PasskeyVault? = null
 
     /** Whether the user has to pick the vault, even if only one is left. */
@@ -167,7 +174,7 @@ internal class PendingSave(
         "appName" to if (typed.site == null) app.permissions.name(typed.requester) else null,
         "username" to username,
         "password" to typed.password,
-        "vault" to vault?.id,
+        "vault" to target?.id,
     )
 
     private fun take(reply: Any?): Map<*, *>? {
@@ -187,29 +194,36 @@ internal class PendingSave(
                 if (vaults.isEmpty()) return fail("error")
                 // Never replace the one the user picked, if it can't take the login now.
                 val before = vault
-                if (before != null) {
-                    vault = vaults.firstOrNull { it.id == before.id }
-                    if (vault == null) pickVault = true
-                } else if (!pickVault) {
-                    vault = vaults.singleOrNull()
-                }
-                val question = question() ?: return write()
-                step = question
-                // Nobody can answer it.
-                if (closed) end(knows = false)
+                vault = vaults.firstOrNull { it.id == before?.id }
+                if (before != null && vault == null || data["others"] == true) pickVault = true
+                question()?.let { ask(it) } ?: write()
             }
-            "saved" -> done(app.saveText(texts, "saved").replace("{vault}", vault?.name.orEmpty()), saved = true)
-            "same" -> done(message ?: app.saveText(texts, "error"), saved = false)
-            "known", "refused" -> fail("error", message, retry = false)
+            "saved" -> done(app.saveText(texts, "saved").replace("{vault}", target?.name.orEmpty()), saved = true)
+            // It was compared without a username, so it can be another account.
+            "same", "known" -> if (needsUsername) ask(SaveStep.AskUsername)
+                else if (outcome == "same") done(message ?: app.saveText(texts, "error"), saved = false)
+                else fail("error", message, retry = false)
+            "refused" -> fail("error", message, retry = false)
             else -> fail("error", message)
         }
     }
 
-    /** The only place that decides whether a save asks anything. */
+    private val needsUsername get() = username == null && !withoutUsername
+
+    /** Where to save it. Null if the user has to decide. */
+    private val target get() = vault ?: vaults.singleOrNull().takeIf { !pickVault }
+
+    /** The only place that decides whether a new login asks anything. */
     private fun question(): SaveStep? = when {
-        username == null && !withoutUsername -> SaveStep.AskUsername
-        vault == null -> SaveStep.AskVault(vaults)
+        needsUsername -> SaveStep.AskUsername
+        target == null -> SaveStep.AskVault(vaults)
         else -> null
+    }
+
+    private fun ask(question: SaveStep) {
+        step = question
+        // Nobody can answer it.
+        if (closed) end(knows = false)
     }
 
     /** The account can be saved already, so this looks again. */
@@ -250,9 +264,12 @@ internal class PendingSave(
         window?.show()
         val stop = writer.channel.ask(app.handler, "loginSave", arguments(typed), SAVE_MS) {
             writing = false
-            // Before the next one gets its turn.
-            answer(take(it))
-            app.endVaultSave(this)
+            try {
+                // Before the next one gets its turn.
+                answer(take(it))
+            } finally {
+                app.endVaultSave(this)
+            }
         }
         app.beginVaultSave(this, writer.channel, stop)
     }
@@ -278,6 +295,18 @@ internal class PendingSave(
     fun attach(activity: SaveActivity) {
         window = activity
         app.handler.removeCallbacks(alone)
+    }
+
+    private var cameBack = false
+
+    /** Only once. Whoever leaves the window again wants to do something else. */
+    val canComeBack get() = !cameBack && step !== SaveStep.Working && window?.resumed == false
+
+    fun bringBack() {
+        cameBack = true
+        // The vault can be open by now.
+        if ((step as? SaveStep.Failed)?.retry == true) start()
+        window?.bringBack()
     }
 
     /** The user has seen how it ended. */

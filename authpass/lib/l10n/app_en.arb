@@ -1457,6 +1457,10 @@
   "@saveLoginNoUsername": {
     "description": "Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout."
   },
+  "saveLoginUsername": "Username",
+  "@saveLoginUsername": {
+    "description": "Hint in the field for the username, in the Android window that saves a login."
+  },
   "saveLoginStore": "Save",
   "@saveLoginStore": {
     "description": "Button in the Android window that saves the login with the username that was just typed."
@@ -1501,9 +1505,9 @@
   "@saveLoginRefused": {
     "description": "Reason in the Android window why a typed login was not saved."
   },
-  "saveLoginClosed": "Open AuthPass and unlock your vault there. Then come back and try again.",
+  "saveLoginClosed": "Open AuthPass and unlock your vault. This window then comes back.",
   "@saveLoginClosed": {
-    "description": "Reason in the Android window why a typed login was not saved: no vault is open. The window stays, with a button to try again."
+    "description": "Reason in the Android window why a typed login was not saved: no vault is open. Once the vault is open in AuthPass, this window appears again by itself and continues."
   },
   "saveLoginExcluded": "This vault is excluded from AutoFill.",
   "@saveLoginExcluded": {
@@ -1529,7 +1533,7 @@
   "@saveLoginError": {
     "description": "Reason in the Android window why a typed login was not saved, if AuthPass doesn’t know more. The login can be stored although an error was reported."
   },
-  "saveLoginLost": "A login from {time} wasn’t saved.",
+  "saveLoginLost": "An earlier login from {time} wasn’t saved.",
   "@saveLoginLost": {
     "description": "Shown the next time AuthPass or its save window is open, after a login which somebody wanted to save was lost. The time is a short date and time.",
     "placeholders": {
@@ -1539,7 +1543,7 @@
       }
     }
   },
-  "saveLoginLate": "A login from {time} was saved.",
+  "saveLoginLate": "An earlier login from {time} was saved.",
   "@saveLoginLate": {
     "description": "Shown the next time AuthPass or its save window is open, after a login was saved while no window could say so. The time is a short date and time.",
     "placeholders": {

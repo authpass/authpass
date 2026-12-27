@@ -179,9 +179,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     settings.edit().putBoolean(key, enabled).apply()
                     return@setMethodCallHandler result.success(true)
                 }
-                "lostLogins" -> return@setMethodCallHandler result.success(
-                    saves.lost().map { mapOf("id" to it.id, "time" to it.time, "saved" to it.saved) }
-                )
+                // Dart asks once somebody opened AuthPass and unlocked a vault.
+                "lostLogins" -> {
+                    result.success(saves.lost().map { mapOf("id" to it.id, "time" to it.time, "saved" to it.saved) })
+                    if (openVault() != null) saves.bringBack()
+                    return@setMethodCallHandler
+                }
                 "forgetLostLogins" -> saves.forget((call.arguments as? List<*>).orEmpty().filterIsInstance<String>())
                 "allowedApps" -> return@setMethodCallHandler result.success(permissions.apps())
                 "removeAllowedApp" -> {

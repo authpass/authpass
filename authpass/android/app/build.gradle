@@ -179,7 +179,7 @@ android {
         [
             title: strings.saveLoginTitle, saving: strings.saveLoginSaving,
             saved: strings.saveLoginSaved, no_username: strings.saveLoginNoUsername,
-            username: strings.fieldUserName, store: strings.saveLoginStore,
+            username: strings.saveLoginUsername, store: strings.saveLoginStore,
             without: strings.saveLoginWithout, vault: strings.saveLoginVault,
             failed: strings.saveLoginFailed, retry: strings.saveLoginRetry,
             other_vault: strings.saveLoginOtherVault, copy: strings.saveLoginCopy,

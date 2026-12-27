@@ -62,6 +62,7 @@ class AndroidLoginSaves {
     }
     return {
       'outcome': 'new',
+      'others': writer.hasOthers,
       'vaults': [
         for (final file in vaults) ...[
           {
@@ -115,7 +116,7 @@ class AndroidLoginSaves {
     'saving': loc.saveLoginSaving,
     'saved': loc.saveLoginSaved('{vault}'),
     'no_username': loc.saveLoginNoUsername,
-    'username': loc.fieldUserName,
+    'username': loc.saveLoginUsername,
     'store': loc.saveLoginStore,
     'without': loc.saveLoginWithout,
     'vault': loc.saveLoginVault,

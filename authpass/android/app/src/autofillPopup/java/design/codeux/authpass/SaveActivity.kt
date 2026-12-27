@@ -1,6 +1,7 @@
 package design.codeux.authpass
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -30,10 +31,13 @@ import android.window.OnBackInvokedDispatcher
 private const val SCHEME = "authpass-save"
 private const val SAVED_MS = 5_000
 
-/** Only the token leaves AuthPass. The app with the form starts the window. */
+/** Only the token leaves AuthPass. The app with the form starts the window. It always
+ * gets a task of its own. In the task of a browser, a tap on the browser's icon would
+ * close it. */
 internal fun Context.saveWindow(token: String): IntentSender = PendingIntent.getActivity(
     this, 0,
-    Intent(this, SaveActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.fromParts(SCHEME, token, null)),
+    Intent(this, SaveActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.fromParts(SCHEME, token, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT,
 ).intentSender
 
@@ -72,7 +76,8 @@ class SaveActivity : Activity() {
     private val app get() = application as PopupApplication
     private var save: PendingSave? = null
     private var lost = emptyList<LostLogin>()
-    private var resumed = false
+    var resumed = false
+        private set
     private val closeSaved = Runnable { close() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,6 +108,12 @@ class SaveActivity : Activity() {
     // Android 12 has no callbacks for Back.
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = close()
+
+    /** On top of AuthPass, which somebody just opened. */
+    fun bringBack() {
+        getSystemService(ActivityManager::class.java).appTasks
+            .firstOrNull { it.taskInfo?.taskId == taskId }?.moveToFront()
+    }
 
     private fun close() {
         if (save?.close() == false) return

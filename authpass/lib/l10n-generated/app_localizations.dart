@@ -2407,6 +2407,12 @@ abstract class AppLocalizations {
   /// **'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.'**
   String get saveLoginNoUsername;
 
+  /// Hint in the field for the username, in the Android window that saves a login.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get saveLoginUsername;
+
   /// Button in the Android window that saves the login with the username that was just typed.
   ///
   /// In en, this message translates to:
@@ -2473,10 +2479,10 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t tell which app or website this login is for.'**
   String get saveLoginRefused;
 
-  /// Reason in the Android window why a typed login was not saved: no vault is open. The window stays, with a button to try again.
+  /// Reason in the Android window why a typed login was not saved: no vault is open. Once the vault is open in AuthPass, this window appears again by itself and continues.
   ///
   /// In en, this message translates to:
-  /// **'Open AuthPass and unlock your vault there. Then come back and try again.'**
+  /// **'Open AuthPass and unlock your vault. This window then comes back.'**
   String get saveLoginClosed;
 
   /// Reason in the Android window why a typed login was not saved.
@@ -2518,13 +2524,13 @@ abstract class AppLocalizations {
   /// Shown the next time AuthPass or its save window is open, after a login which somebody wanted to save was lost. The time is a short date and time.
   ///
   /// In en, this message translates to:
-  /// **'A login from {time} wasn’t saved.'**
+  /// **'An earlier login from {time} wasn’t saved.'**
   String saveLoginLost(String time);
 
   /// Shown the next time AuthPass or its save window is open, after a login was saved while no window could say so. The time is a short date and time.
   ///
   /// In en, this message translates to:
-  /// **'A login from {time} was saved.'**
+  /// **'An earlier login from {time} was saved.'**
   String saveLoginLate(String time);
 
   /// Heading in the Android autofill settings, above the apps in which AuthPass fills a login without asking.

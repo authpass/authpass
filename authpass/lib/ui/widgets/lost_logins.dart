@@ -72,7 +72,11 @@ class _LostLoginsWatcherState extends State<LostLoginsWatcher> {
         barrierDismissible: false,
         routeSettings: const RouteSettings(name: '/lostLogins'), // NON-NLS
         builder: (context) => AlertDialog(
-          title: Text(loc.saveLoginTitle),
+          title: Text(
+            logins.any((login) => !login.saved)
+                ? loc.saveLoginFailed
+                : loc.saveLoginTitle,
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

@@ -196,7 +196,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val window = save?.let { runCatching { saveWindow(it.token) }.getOrNull() }
         Log.i(TAG, if (window != null) "save requested" else "save failed")
         // Android disconnects the service soon, so the answer comes first.
-        if (window != null) callback.onSuccess(window) else callback.onFailure("")
+        runCatching { if (window != null) callback.onSuccess(window) else callback.onFailure("") }
         save?.start()
     }
 
