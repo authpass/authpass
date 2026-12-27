@@ -3876,6 +3876,113 @@ class AppLocalizationsPa extends AppLocalizations {
   }
 
   @override
+  String get importPasswordsCompareHint =>
+      'See what is new before anything is changed.';
+
+  @override
+  String get importPasswordsUnsavedEdit =>
+      'Save or discard the entry you are editing first.';
+
+  @override
+  String importPasswordsUnchanged(int count, String file, String vault) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries from “$file” are already in “$vault”.',
+      one: '1 entry from “$file” is already in “$vault”.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPasswordsMatching =>
+      'An entry with the same website and username is changed instead of added twice.';
+
+  @override
+  String get importPasswordsHistory =>
+      'Its previous version stays in its history.';
+
+  @override
+  String get importPasswordsNoHistory =>
+      'This vault keeps no previous versions, so whatever is replaced is gone.';
+
+  @override
+  String importPasswordsInFile(String name) {
+    return 'In the file: $name';
+  }
+
+  @override
+  String get importPasswordsNotImported =>
+      'The vault could not be saved, so nothing was imported yet.';
+
+  @override
+  String importPasswordsReplaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count changes would replace something, for example a password. Select them only if the file has the newer ones.',
+      one:
+          '1 change would replace something, for example a password. Select it only if the file has the newer one.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPasswordsNothingNewTitle => 'Nothing new';
+
+  @override
+  String importPasswordsDelete(String file) {
+    return '“$file” still has your passwords, and anyone can read them there. Delete the file and empty the trash.';
+  }
+
+  @override
+  String importPasswordsImport(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Import $count',
+      zero: 'Import',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPasswordsVaultChanged =>
+      'The vault was changed in the meantime. Nothing was imported yet. Check the list again.';
+
+  @override
+  String get importPasswordsNotSaved =>
+      'The entries are in the open vault, but it could not be saved yet. Keep the CSV file until it is saved.';
+
+  @override
+  String importPasswordsDoneOpenBody(int count, String vault, String file) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries were',
+      one: '1 entry was',
+    );
+    return '$_temp0 imported into “$vault”. “$file” still has your passwords, and anyone can read them there. Delete the file and empty the trash.';
+  }
+
+  @override
+  String get importPasswordsLeftOutTitle => 'Before you delete the CSV file';
+
+  @override
+  String importPasswordsLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count entries were not selected. Their passwords or other details may be only in the file.',
+      one:
+          '1 entry was not selected. Its password or other details may be only in the file.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get placeAllEntries => 'All entries';
 
   @override

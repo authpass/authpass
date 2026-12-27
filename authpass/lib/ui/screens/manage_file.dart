@@ -14,6 +14,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/import_comparison_screen.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
@@ -398,6 +399,16 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                       subtitle: Text(loc.compareDatabasesActionSubtitle),
                       onTap: task == null ? _compare : null,
                     ),
+                    if (_file!.fileSource.supportsWrite) ...[
+                      ListTile(
+                        leading: const Icon(AppIcons.import),
+                        title: Text(loc.importPasswordsAction),
+                        subtitle: Text(loc.importPasswordsCompareHint),
+                        onTap: task == null
+                            ? () => importIntoOpenVault(context, _file!)
+                            : null,
+                      ),
+                    ],
                     if (file.header.version < KdbxVersion.V4) ...[
                       ListTile(
                         leading: const Icon(AppIcons.upgrade),
