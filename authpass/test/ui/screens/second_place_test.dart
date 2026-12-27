@@ -719,7 +719,16 @@ void main() {
         await waitFor(tester, find.text(loc.paperFilledIn));
         expect(String.fromCharCodes(printed.single.take(5)), '%PDF-');
         expect(find.text(loc.paperPrintedLead), findsOneWidget);
-        expect(find.text(loc.paperPrintAgain), findsOneWidget);
+        await tapText(tester, loc.paperPrintAgain);
+        await waitFor(tester, find.text(loc.paperPrintAgain));
+        for (var i = 0; i < 500 && printed.length < 2; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        await move(tester);
+        expect(printed, hasLength(2));
         expect(setup('local').paperAt, isNull);
 
         await tapText(tester, loc.paperFilledIn);
@@ -799,11 +808,18 @@ void main() {
         storage.accountName = name.future;
         await showSheet(tester);
         expect(find.byType(PaperSheetView), findsOneWidget);
+        expect(find.text(loc.paperAccount), findsNothing);
         expect(find.text(loc.paperByHand), findsNothing);
+        SetupTextButton printButton() => tester.widget(
+          find.widgetWithText(SetupTextButton, loc.paperPrint),
+        );
+        // A sheet printed now would lack the address.
+        expect(printButton().onPressed, isNull);
         name.complete(address);
         await move(tester);
         expect(find.text('AuthPass Cloud\n$address'), findsOneWidget);
         expect(find.text(loc.paperByHand), findsOneWidget);
+        expect(printButton().onPressed, isNotNull);
       });
     });
 

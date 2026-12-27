@@ -125,7 +125,12 @@ class _PaperScreenState extends State<PaperScreen> with FutureTaskStateMixin {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isBusy = task != null || _isLoadingAccount;
-    final sheet = PaperSheet.of(widget.progress, loc, account: _account);
+    final sheet = PaperSheet.of(
+      widget.progress,
+      loc,
+      account: _account,
+      isLoadingAccount: _isLoadingAccount,
+    );
     return SetupScaffold(
       keyParts: widget.progress.keyParts,
       title: loc.paperTitle,
@@ -149,8 +154,8 @@ class _PaperScreenState extends State<PaperScreen> with FutureTaskStateMixin {
         // Most people don't have a printer at hand, so a pen comes first.
         SetupButton(
           label: _wasPrinted ? loc.paperFilledIn : loc.paperByHand,
-          busy: isBusy,
-          onPressed: _finish,
+          busy: _isLoadingAccount,
+          onPressed: isBusy ? null : _finish,
         ),
         const SizedBox(height: 8),
         KeyedSubtree(

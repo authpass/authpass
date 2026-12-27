@@ -4780,7 +4780,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get paperLead =>
-      'Write this on any piece of paper, with your master password. It is your way back if you ever forget it.';
+      'Write this on any piece of paper, with your master password. It is your way back if you ever forget the password.';
 
   @override
   String get paperPrintedLead =>
@@ -4873,7 +4873,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get paperPrintHint =>
-      'Choose “Print” in the list which opens now, or send the sheet to a computer.';
+      'To print, choose “Print” in the list which opens, or send the sheet to a computer.';
 
   @override
   String get paperByHand => 'I wrote it down';
@@ -4893,7 +4893,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get oldPasswordPaper =>
-      'It is still on paper at home. Write down the new one, too.';
+      'It is still on paper at home. Replace it with the new one.';
 
   @override
   String get oldPasswordCopies =>

@@ -5732,7 +5732,7 @@
   "@paperTitle": {
     "description": "Title of a page with a sheet to write the master password on."
   },
-  "paperLead": "Write this on any piece of paper, with your master password. It is your way back if you ever forget it.",
+  "paperLead": "Write this on any piece of paper, with your master password. It is your way back if you ever forget the password.",
   "@paperLead": {
     "description": "Below the title paperTitle. \"This\" is what is shown below, for example the name of the vault."
   },
@@ -5847,7 +5847,7 @@
   "@paperPrint": {
     "description": "Second button on the page paperTitle, below paperByHand. \"It\" is the sheet of paper."
   },
-  "paperPrintHint": "Choose “Print” in the list which opens now, or send the sheet to a computer.",
+  "paperPrintHint": "To print, choose “Print” in the list which opens, or send the sheet to a computer.",
   "@paperPrintHint": {
     "description": "Below the button paperPrint on a phone. “Print” is the text which the phone uses for it."
   },
@@ -5871,7 +5871,7 @@
   "@oldPasswordTitle": {
     "description": "Title of a dialog after changing the master password."
   },
-  "oldPasswordPaper": "It is still on paper at home. Write down the new one, too.",
+  "oldPasswordPaper": "It is still on paper at home. Replace it with the new one.",
   "@oldPasswordPaper": {
     "description": "In the dialog oldPasswordTitle, if somebody has the old password on paper."
   },

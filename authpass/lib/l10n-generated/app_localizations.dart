@@ -7464,7 +7464,7 @@ abstract class AppLocalizations {
   /// Below the title paperTitle. "This" is what is shown below, for example the name of the vault.
   ///
   /// In en, this message translates to:
-  /// **'Write this on any piece of paper, with your master password. It is your way back if you ever forget it.'**
+  /// **'Write this on any piece of paper, with your master password. It is your way back if you ever forget the password.'**
   String get paperLead;
 
   /// Below the title paperTitle after printing the sheet, instead of paperLead.
@@ -7614,7 +7614,7 @@ abstract class AppLocalizations {
   /// Below the button paperPrint on a phone. “Print” is the text which the phone uses for it.
   ///
   /// In en, this message translates to:
-  /// **'Choose “Print” in the list which opens now, or send the sheet to a computer.'**
+  /// **'To print, choose “Print” in the list which opens, or send the sheet to a computer.'**
   String get paperPrintHint;
 
   /// Main button on the page paperTitle, for who copied the sheet by hand.
@@ -7650,7 +7650,7 @@ abstract class AppLocalizations {
   /// In the dialog oldPasswordTitle, if somebody has the old password on paper.
   ///
   /// In en, this message translates to:
-  /// **'It is still on paper at home. Write down the new one, too.'**
+  /// **'It is still on paper at home. Replace it with the new one.'**
   String get oldPasswordPaper;
 
   /// In the dialog oldPasswordTitle, if somebody saved a copy of the vault or has the old password on paper.

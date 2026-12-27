@@ -26,11 +26,13 @@ class PaperSheet {
   });
 
   /// [account] is the address of the account, if it is all somebody has to know
-  /// about it. Personal data, must never be logged.
+  /// about it. Personal data, must never be logged. There is no line for it while
+  /// [isLoadingAccount].
   factory PaperSheet.of(
     SetupProgress progress,
     AppLocalizations loc, {
     String? account,
+    bool isLoadingAccount = false,
   }) {
     final source = progress.vault.fileSource;
     final isElsewhere = !SetupProgress.isOnlyHere(source);
@@ -52,7 +54,7 @@ class PaperSheet {
           value: where.isEmpty ? null : where.join('\n'), // NON-NLS
           lines: isElsewhere ? 0 : 1,
         ),
-        if (isElsewhere && !hasAccount) ...[
+        if (isElsewhere && !hasAccount && !isLoadingAccount) ...[
           PaperField(loc.paperAccount, lines: 1),
         ],
         PaperField(loc.paperPassword, lines: 2),
