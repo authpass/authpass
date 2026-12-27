@@ -86,6 +86,24 @@ class AndroidPopupSession {
   static Future<bool> setInline(bool enabled) async =>
       await _channel.invokeMethod<bool>('setInline', enabled) == true;
 
+  /// The apps in which a login is always allowed. The name is null if Android
+  /// doesn't tell, for example once the app is gone.
+  @NonNls
+  static Future<List<({String package, String? name})>> allowedApps() async {
+    final apps = await _channel.invokeListMethod<Map<Object?, Object?>>(
+      'allowedApps',
+    );
+    return [
+      for (final app in apps ?? const <Map<Object?, Object?>>[]) ...[
+        (package: app['package'] as String, name: app['name'] as String?),
+      ],
+    ];
+  }
+
+  @NonNls
+  static Future<bool> removeAllowedApp(String package) async =>
+      await _channel.invokeMethod<bool>('removeAllowedApp', package) == true;
+
   /// Null if this Android version has no passkey providers.
   @NonNls
   static Future<bool?> passkeyStatus() =>
@@ -291,13 +309,11 @@ class AndroidPopupSession {
           }
           return null;
         case 'resolveSearch':
-          if (args['confirmed'] != true) {
-            return null;
-          }
           return _resolve(
             id,
             args['index'] as int,
             revision: args['revision'] as int,
+            confirmed: args['confirmed'] == true,
             remember: args['remember'] == true,
           );
         case 'remember':
@@ -358,12 +374,18 @@ class AndroidPopupSession {
     }
     _request = (id: id, target: request, username: username);
     final key = args['loginKey'] as Uint8List;
+    final (always, alwaysHint) = request.alwaysTexts(loc);
     return {
       'id': id,
       'labels': _choices.map((choice) => choice.label).toList(),
       'logins': [
         for (final choice in _choices) ...[
           autofillLoginHash(choice.reference.target!, key),
+        ],
+      ],
+      'permits': [
+        for (final choice in _choices) ...[
+          ?request.permit(choice.reference.target!),
         ],
       ],
       'search': loc.autofillSearch,
@@ -379,14 +401,15 @@ class AndroidPopupSession {
           ? loc.autofillWarning
           : loc.autofillPasswordOnlyWarning,
       'oldWarning': loc.autofillOldWarning,
+      'changedWarning': loc.autofillChangedWarning,
       'requester': loc.autofillRequester,
       'destination': loc.autofillDestination,
       'target': target,
       'share': loc.autofillConfirmOnce,
-      'remember': loc.autofillRememberApp,
-      'rememberHint': loc.autofillRememberHint,
-      'shareAndRemember': loc.autofillShareAndRemember,
-      'rememberFailed': loc.autofillRememberFailed,
+      'always': always,
+      'alwaysHint': alwaysHint,
+      'shareAlways': loc.autofillShareAlways,
+      'rememberFailed': loc.autofillLinkFailed,
       'cancel': loc.cancel,
     };
   }
@@ -416,12 +439,34 @@ class AndroidPopupSession {
       _results.add(_Choice(entry, label, destination: _saved(entry)));
     }
     return {
-      'rows': [
-        for (final result in _results) ...[
-          {'label': result.label, 'saved': result.destination!},
-        ],
-      ],
+      'rows': _results.map((result) => _row(request.target, result)).toList(),
     };
+  }
+
+  /// A result for the protected window, which decides whether to ask.
+  @NonNls
+  static Map<String, Object> _row(
+    AndroidAutofillRequest target,
+    _Choice result,
+  ) {
+    final entry = result.reference.target!;
+    return {
+      'label': result.label,
+      'saved': result.destination!,
+      'permit': ?target.permit(entry),
+      if (target.isVerified(entry)) ...{'verified': true},
+      if (result.link != null) ...{'canRemember': true},
+    };
+  }
+
+  /// The app or website that can be added to [entry] after a confirmation.
+  String? _newLink(AndroidAutofillRequest target, KdbxEntry entry) {
+    if (readOnly ||
+        target.matchesPreview(entry) ||
+        !_bloc.canAddAutofillLink(entry.file)) {
+      return null;
+    }
+    return target.nativeLink ?? target.newWebsite(entry);
   }
 
   // Only the protected activity can request a search. Never send the query
@@ -457,13 +502,7 @@ class AndroidPopupSession {
             entry,
             label,
             destination: destination,
-            link:
-                !readOnly &&
-                    request.target.nativeLink != null &&
-                    !request.target.matchesPreview(entry) &&
-                    _bloc.canAddAutofillLink(entry.file)
-                ? request.target.nativeLink
-                : null,
+            link: _newLink(request.target, entry),
           );
         } else {
           refine = true;
@@ -474,15 +513,7 @@ class AndroidPopupSession {
     return {
       'revision': revision,
       'refine': refine,
-      'rows': [
-        for (final result in _results) ...[
-          {
-            'label': result.label,
-            'saved': result.destination!,
-            if (result.link != null) ...{'canRemember': true},
-          },
-        ],
-      ],
+      'rows': _results.map((result) => _row(request.target, result)).toList(),
     };
   }
 
@@ -526,6 +557,7 @@ class AndroidPopupSession {
     int id,
     int index, {
     int? revision,
+    bool confirmed = false,
     bool remember = false,
   }) {
     final request = _request;
@@ -538,8 +570,15 @@ class AndroidPopupSession {
       return null;
     }
     final choice = choices[index];
-    _clear();
     final entry = choice.reference.target;
+    if (revision != null &&
+        !confirmed &&
+        (entry == null ||
+            !request.target.isVerified(entry) &&
+                !request.target.isAllowed(entry))) {
+      return null;
+    }
+    _clear();
     if (entry == null ||
         !_eligible(request.username).any((item) => identical(item, entry)) ||
         (revision == null
@@ -586,7 +625,9 @@ class AndroidPopupSession {
         _saved(entry) != choice.destination) {
       return false;
     }
-    return _bloc.addAutofillLink(entry, pending.link);
+    return pending.link.startsWith(nonNls('https://'))
+        ? _bloc.addAutofillWebsite(entry, pending.link)
+        : _bloc.addAutofillLink(entry, pending.link);
   }
 }
 

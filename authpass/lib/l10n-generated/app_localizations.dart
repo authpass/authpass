@@ -2347,29 +2347,71 @@ abstract class AppLocalizations {
   /// **'Share once'**
   String get autofillConfirmOnce;
 
-  /// Unchecked option in Android autofill to add the requesting app to this login’s saved destinations.
+  /// Android autofill confirmation when someone chose 'Always allow' for this login and app before, but the app has another signing certificate now. So it may come from somebody else.
   ///
   /// In en, this message translates to:
-  /// **'Remember this app for this login'**
-  String get autofillRememberApp;
+  /// **'This app is signed differently than when you always allowed it. It may be a fake. Only share this login if you trust it.'**
+  String get autofillChangedWarning;
 
-  /// Explanation under the Android checkbox for saving an app link. Future fills still need confirmation.
+  /// Unchecked option in the Android autofill confirmation. AuthPass then fills this login in this app without asking. The app can be the name of an app, or its package name.
   ///
   /// In en, this message translates to:
-  /// **'The link syncs with your vault. You’ll still confirm each fill.'**
-  String get autofillRememberHint;
+  /// **'Always allow in {app}'**
+  String autofillAlwaysApp(String app);
 
-  /// Button to fill once and save the app link for future suggestions.
+  /// Explanation under the checkbox autofillAlwaysApp.
   ///
   /// In en, this message translates to:
-  /// **'Share and remember'**
-  String get autofillShareAndRemember;
+  /// **'AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill.'**
+  String get autofillAlwaysAppHint;
 
-  /// Android notification when a requested app link could not be saved or the storage provider did not confirm the write.
+  /// Unchecked option in the Android autofill confirmation. Adds the website to the login, so that AuthPass fills it there without asking.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass couldn’t confirm the app link was saved. Check your vault.'**
-  String get autofillRememberFailed;
+  /// **'Always allow on {website}'**
+  String autofillAlwaysWebsite(String website);
+
+  /// Explanation under the checkbox autofillAlwaysWebsite. The website is saved in the vault, which can be on several devices.
+  ///
+  /// In en, this message translates to:
+  /// **'This adds the website to the login. AuthPass then fills it there without asking, on all your devices.'**
+  String get autofillAlwaysWebsiteHint;
+
+  /// Button of the Android autofill confirmation while the option to always allow the app or website is checked. Replaces autofillConfirmOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Share and always allow'**
+  String get autofillShareAlways;
+
+  /// Android notification after a login was filled with 'Always allow', but the app or website could not be saved in the vault, or the storage provider did not confirm it.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.'**
+  String get autofillLinkFailed;
+
+  /// Heading in the Android autofill settings, above the apps in which AuthPass fills a login without asking.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allowed apps'**
+  String get autofillAllowedApps;
+
+  /// Explanation below autofillAllowedApps.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass fills the logins you chose for these apps without asking.'**
+  String get autofillAllowedAppsHelp;
+
+  /// Tooltip of the button that removes an app from autofillAllowedApps. AuthPass then asks before it fills a login there.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask again in {app}'**
+  String autofillAllowedAppRemove(String app);
+
+  /// An app could not be removed from autofillAllowedApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t remove the app.'**
+  String get autofillAllowedAppFailed;
 
   /// Title for signing in with passkeys stored in AuthPass, in Android settings and on the unlock screen.
   ///

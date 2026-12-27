@@ -1,7 +1,8 @@
 # Android: saving logins, and asking less often
 
 Status: [decided](#decisions) on 2026-12-26, after two reviews. Part 1 is built
-and tested on the Galaxy A54. The [test app](#what-the-test-app-showed) answered
+and tested on the Galaxy A54. Part 2 is [built](#built), but not tested on a
+phone yet. The [test app](#what-the-test-app-showed) answered
 the open questions there.
 It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
 writing from [passkeys.md](passkeys.md#android) and
@@ -121,20 +122,19 @@ with the confirmation added.
 
 ## 2. Always allow
 
-Today an exact HTTPS match in a known browser fills without a question. These
-cases always ask "Share this login?":
+Before this, only an exact HTTPS match in a known browser filled without a
+question. These cases always asked "Share this login?":
 
 - every fill in an app, even for a login which is linked to it
 - every login chosen in the search, even if it is saved for that website
 
-One checkbox replaces "Remember this app for this login". It is off each time:
+One checkbox replaced "Remember this app for this login". It is off each time:
 **Always allow in *app*** or **Always allow on *website***.
 
 There are two windows which ask. The native one (`PopupSelectionActivity`)
 appears with an open vault. The Flutter dialog (`_confirm` in
-`android_autofill.dart`) appears after an unlock, has no checkbox today, and its
-vault is read-only. That is the usual case on a phone, so apps need the checkbox
-in both.
+`android_autofill.dart`) appears after an unlock, and its vault is read-only. That
+is the usual case on a phone, so apps have the checkbox in both.
 
 ### Apps
 
@@ -175,6 +175,44 @@ this exact website, fill it without a question.
 Settings → AutoFill lists allowed apps, with a remove button. Websites are in the
 entry, like today. Neither opens a locked vault: "always" only means without the
 question.
+
+### Built
+
+On 27 December 2026.
+
+- `AppPermissions` keeps the permissions and asks Android about the certificate:
+  for the suggestions, at the tap, and right before a fill after an unlock. Dart
+  gets hashes and decides which login they stand for.
+- The hash uses a key of its own, which is stored next to the permissions. The key
+  for old suggestions is new for each process and can't recognize a login later.
+- An app which Android hides from us has no checkbox, like one with several signers.
+- A website is compared by its registrable domain, over all addresses of the login,
+  also protected ones. An address that AuthPass can't read counts as another domain.
+- An old suggestion asks even if it only led to the search or the unlock, for every
+  login in that window. An allowed login then shows that the suggestion isn't new,
+  and no checkbox.
+- An app with another certificate shows the warning for every login, until one is
+  allowed again. That forgets the permissions with the old certificate.
+- The settings list each app once. Removing it asks again for all of its logins.
+  Permissions for a deleted login or vault stay in the list until then, because
+  they are only hashes.
+
+**Tested** with Kotlin and Dart tests: `AlwaysAllowTest` opens the real windows,
+with other certificates, properly replaced ones and several signers. Robolectric
+can't check a certificate itself, so a small replacement does it there.
+
+**Untested**
+
+- Everything on a phone: a second fill after allowing, also after an unlock, and
+  whether Android tells the name and certificate with the new `<queries>` entry.
+- An app that was really signed with another or a replaced certificate.
+- Adding a website in a real browser, and saving it to a cloud vault.
+- The window after an unlock as a whole. Its Flutter part and the native part which
+  fills have separate tests.
+- The time for a large vault. If a login is allowed in an app, each suggestion there
+  hashes all logins without a link. That took 12 ms for 2000 logins on a Mac, and
+  AuthPass has 300 ms to answer.
+- How the windows look with long names, large text and in landscape.
 
 ## 3. Save after signing in
 
@@ -427,6 +465,8 @@ untested.
   app, not even with its window open. With a `<queries>` entry for apps in the
   launcher it can, already when it fills. Browsers were visible before. So
   [Always allow](#2-always-allow) and saving in apps need this entry.
+
+Steps 3 and 4 are built. See [what is untested](#built).
 
 Of step 2, two cases are covered only by unit tests: a tap after ten minutes, and
 one after the screen was off.

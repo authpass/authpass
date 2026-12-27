@@ -22,6 +22,7 @@ import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/utils/passphrase.dart';
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -136,9 +137,24 @@ void main() {
   const service = MethodChannel('codeux.design/autofill_service');
   const site = {'scheme': 'https', 'domain': 'login.example.com'};
   final loginKey = Uint8List(32);
+  final permitKey = Uint8List(32)..first = 7;
   final sent = <MethodCall>[];
   late _Analytics analytics;
   late KdbxFile file;
+
+  String permit(KdbxEntry entry) => autofillLoginHash(entry, permitKey);
+
+  /// What the native side knows about the app which is asking.
+  Map<String, Object> permission({
+    List<KdbxEntry> allowed = const [],
+    bool changed = false,
+    bool offered = true,
+  }) => {
+    'key': permitKey,
+    'offered': offered,
+    'allowed': allowed.map(permit).toList(),
+    'changed': changed,
+  };
 
   void request({
     String? package = 'com.android.chrome',
@@ -147,19 +163,26 @@ void main() {
     List<Map<String, String?>> claims = const [site],
     bool? popupUsername,
     KdbxEntry? tapped,
+    bool? old,
+    String? appName,
+    Map<String, Object>? permission,
+    bool accepted = true,
   }) {
     messenger.setMockMethodCallHandler(identity, (call) async {
       if (popupUsername != null && call.method == 'fill') {
         sent.add(call);
-        return true;
+        return accepted;
       }
       expect(call.method, 'getRequest');
       return {
+        'appName': appName,
+        'permission': permission,
         if (popupUsername != null) ...{
           'popupPicker': true,
           'username': popupUsername,
           'loginKey': loginKey,
         },
+        'old': old ?? tapped != null,
         if (tapped != null) ...{
           'login': autofillLoginHash(tapped, loginKey),
         },
@@ -253,12 +276,26 @@ void main() {
       return response == null ? null : channel.codec.decodeEnvelope(response);
     }
 
-    Future<Object?> menu(int id, {bool username = true}) => invoke('matches', {
+    Future<Object?> menu(
+      int id, {
+      bool username = true,
+      Map<String, Object>? permission,
+    }) => invoke('matches', {
       'id': id,
       'previews': true,
       'username': username,
       'requester': 'app.fixture.login',
       'webDomains': <Object>[],
+      'appName': 'Fixture',
+      'permission': ?permission,
+    });
+
+    Future<Object?> siteMenu(int id) => invoke('matches', {
+      'id': id,
+      'requester': 'com.android.chrome',
+      'webDomains': [site],
+      'trustedBrowser': true,
+      'webTargetsCovered': true,
     });
 
     Future<Object?> choose(int id, int index) =>
@@ -597,6 +634,7 @@ void main() {
       var inline = false;
       var refuse = true;
       var enabled = false;
+      final allowed = ['app.fixture.login', 'app.fixture.gone'];
       addTearDown(() async {
         messenger.setMockMethodCallHandler(channel, null);
         messenger.setMockMethodCallHandler(service, null);
@@ -625,6 +663,19 @@ void main() {
           inline = call.arguments as bool;
           return true;
         }
+        if (call.method == 'allowedApps') {
+          return [
+            for (final app in allowed) ...[
+              {
+                'package': app,
+                'name': app == 'app.fixture.login' ? 'Fixture' : null,
+              },
+            ],
+          ];
+        }
+        if (call.method == 'removeAllowedApp') {
+          return !refuse && allowed.remove(call.arguments);
+        }
         return call.method == 'inline' ? inline : previews;
       });
       await AndroidPopupSession.initialize();
@@ -651,6 +702,30 @@ void main() {
       await tester.tap(find.text(loc.androidAutofillPreviews));
       await tester.pumpAndSettle();
       expect(previews, isTrue);
+
+      expect(find.text(loc.autofillAllowedApps), findsOneWidget);
+      expect(find.text('app.fixture.login'), findsOneWidget);
+      // Android doesn't know the name of an app which is gone.
+      expect(find.text('app.fixture.gone'), findsOneWidget);
+      final remove = find.byTooltip(loc.autofillAllowedAppRemove('Fixture'));
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.autofillAllowedAppFailed), findsOneWidget);
+      expect(remove, findsOneWidget);
+      ScaffoldMessenger.of(tester.element(remove)).clearSnackBars();
+      await tester.pumpAndSettle();
+      refuse = false;
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(allowed, ['app.fixture.gone']);
+      expect(find.text('Fixture'), findsNothing);
+      final gone = find.byIcon(AppIcons.remove);
+      await tester.ensureVisible(gone);
+      await tester.tap(gone);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.autofillAllowedApps), findsNothing);
+      refuse = true;
 
       final keyboard = find.widgetWithText(
         SwitchListTile,
@@ -773,6 +848,16 @@ void main() {
       expect(await share(2, 1, remember: true), isNotNull);
       expect(await remember(2), isFalse);
       verifyNever(bloc.addAutofillLink(any, any));
+      // An app can be allowed, because that needs no write to the vault.
+      final other = file.body.rootGroup.entries.last;
+      await menu(3, permission: permission());
+      expect((await search(3, 1, 'other'))!['rows'], [
+        {'label': 'Other · s•••', 'saved': '', 'permit': permit(other)},
+      ]);
+      await siteMenu(4);
+      expect((await search(4, 1, 'other'))!['rows'], [
+        {'label': 'Other · s•••', 'saved': ''},
+      ]);
     });
 
     testWidgets('an old row finds its login again, with its new password', (
@@ -1006,24 +1091,154 @@ void main() {
     testWidgets('manual HTTPS choices still require explicit confirmation', (
       tester,
     ) async {
-      add('Other', 'androidapp://app.fixture.other');
+      final entry = add('Other', 'androidapp://app.fixture.other');
       when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      when(bloc.addAutofillWebsite(any, any)).thenAnswer((_) async => true);
       await tester.pump();
-      await invoke('matches', {
-        'id': 1,
-        'requester': 'com.android.chrome',
-        'webDomains': [site],
-        'trustedBrowser': true,
-        'webTargetsCovered': true,
-      });
+      final matches = await siteMenu(1) as Map<Object?, Object?>;
+      final loc = AppLocalizationsEn();
+      expect(matches['always'], 'Always allow on login.example.com');
+      expect(matches['alwaysHint'], loc.autofillAlwaysWebsiteHint);
       final result = await search(1, 1, 'other');
       expect(result!['rows'], [
-        {'label': 'Other · s•••', 'saved': 'androidapp://app.fixture.other'},
+        {
+          'label': 'Other · s•••',
+          'saved': 'androidapp://app.fixture.other',
+          'canRemember': true,
+        },
+      ]);
+      expect(await share(1, 1, confirmed: false, remember: true), isNull);
+      expect(await remember(1), isFalse);
+      expect(await share(1, 1, remember: true), {'password': 'dummy'});
+      expect(await remember(1), isTrue);
+      verify(
+        bloc.addAutofillWebsite(entry, 'https://login.example.com'),
+      ).called(1);
+      verifyNever(bloc.addAutofillLink(any, any));
+    });
+
+    testWidgets('a website is never offered for a login of another domain', (
+      tester,
+    ) async {
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      Future<bool> offered(int id, List<String> urls) async {
+        final entry = add('Account $id');
+        for (final (index, url) in urls.indexed) {
+          entry.setString(KdbxKey('KP2A_URL_$index'), PlainValue(url));
+        }
+        await tester.pump();
+        await siteMenu(id);
+        final rows = (await search(id, 1, 'account $id'))!['rows']! as List;
+        return (rows.single as Map)['canRemember'] == true;
+      }
+
+      expect(await offered(1, []), isTrue);
+      expect(await offered(2, ['https://www.example.com/path']), isTrue);
+      expect(await offered(3, ['http://example.com:8080']), isTrue);
+      expect(await offered(4, ['https://example.org']), isFalse);
+      // One look at the first website is not enough.
+      expect(
+        await offered(5, ['https://example.com', 'https://example.org']),
+        isFalse,
+      );
+      expect(await offered(6, ['login.example.com.evil.test']), isFalse);
+      // Nobody can tell what this stands for.
+      expect(await offered(7, ['{REF:A@I:00}']), isFalse);
+      final hidden = add('Hidden')
+        ..setString(
+          KdbxKeyCommon.URL,
+          ProtectedValue.fromString('https://example.org'),
+        );
+      await tester.pump();
+      await siteMenu(8);
+      expect((await search(8, 1, 'hidden'))!['rows'], [
+        {'label': 'Hidden · s•••', 'saved': ''},
+      ]);
+      expect(hidden.autofillUrls, hasLength(1));
+    });
+
+    testWidgets('the search fills a verified website without a question', (
+      tester,
+    ) async {
+      add('Exact', 'https://login.example.com/path');
+      add('Related', 'https://www.example.com');
+      await tester.pump();
+      await siteMenu(1);
+      expect((await search(1, 1, 'exact'))!['rows'], [
+        {
+          'label': 'Exact · s•••',
+          'saved': 'https://login.example.com',
+          'verified': true,
+        },
+      ]);
+      expect(await share(1, 1, confirmed: false), {'password': 'dummy'});
+      await siteMenu(2);
+      await search(2, 1, 'related');
+      expect(await share(2, 1, confirmed: false), isNull);
+      expect(await share(2, 1), {'password': 'dummy'});
+    });
+
+    testWidgets('an allowed login matches its app without a link', (
+      tester,
+    ) async {
+      final entry = add('Allowed');
+      add('Other');
+      await tester.pump();
+      final allowed = permission(allowed: [entry]);
+      final matches =
+          await menu(1, permission: allowed) as Map<Object?, Object?>;
+      expect(matches['labels'], ['Allowed · s•••']);
+      expect(matches['permits'], [permit(entry)]);
+      expect(matches['always'], 'Always allow in Fixture');
+      expect(await choose(1, 0), isNotNull);
+
+      await menu(2, permission: allowed);
+      expect((await search(2, 1, 'allowed'))!['rows'], [
+        {'label': 'Allowed · s•••', 'saved': '', 'permit': permit(entry)},
+      ]);
+      expect(await share(2, 1, confirmed: false), isNotNull);
+      await menu(3, permission: allowed);
+      await search(3, 1, 'other');
+      expect(await share(3, 1, confirmed: false), isNull);
+      expect(await share(3, 1), isNotNull);
+
+      // An old suggestion still finds it, and none does once it is removed.
+      Future<Object?> find(int id) => invoke('find', {
+        'id': id,
+        'revision': 1,
+        'login': autofillLoginHash(entry, loginKey),
+        'loginKey': loginKey,
+      });
+      await menu(4, permission: allowed);
+      expect(((await find(4))! as Map)['rows'], hasLength(1));
+      final removed =
+          await menu(5, permission: permission()) as Map<Object?, Object?>;
+      expect(removed['labels'], isEmpty);
+      expect(await find(5), {'rows': <Object>[]});
+    });
+
+    testWidgets('a browser never uses the permission of an app', (
+      tester,
+    ) async {
+      final entry = add('Allowed');
+      await tester.pump();
+      final matches =
+          await invoke('matches', {
+                'id': 1,
+                'previews': true,
+                'requester': 'com.android.chrome',
+                'webDomains': [site],
+                'trustedBrowser': true,
+                'webTargetsCovered': true,
+                'permission': permission(allowed: [entry]),
+              })
+              as Map<Object?, Object?>;
+      expect(matches['labels'], isEmpty);
+      expect(matches['permits'], isEmpty);
+      expect((await search(1, 1, 'allowed'))!['rows'], [
+        {'label': 'Allowed · s•••', 'saved': ''},
       ]);
       expect(await share(1, 1, confirmed: false), isNull);
-      expect(await share(1, 1, remember: true), {'password': 'dummy'});
-      expect(await remember(1), isFalse);
-      verifyNever(bloc.addAutofillLink(any, any));
     });
 
     testWidgets(
@@ -1372,7 +1587,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, isEmpty);
     expect(find.byType(PasswordEntryTile), findsNWidgets(2));
-    await tester.tap(find.text('Account'));
+    // The list behind it belongs to the same old suggestion.
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.text(loc.autofillOldWarning), findsOneWidget);
+    await tester.tap(find.text('Share once'));
     await tester.pumpAndSettle();
     expect(sent.single.method, 'fill');
   });
@@ -1397,6 +1617,165 @@ void main() {
       'username': 'synthetic',
       'password': 'dummy',
     });
+  });
+
+  void appRequest(Map<String, Object> permission, {KdbxEntry? tapped}) =>
+      request(
+        package: 'app.example.reader',
+        trusted: false,
+        claims: [],
+        popupUsername: true,
+        appName: 'Reader',
+        permission: permission,
+        tapped: tapped,
+      );
+
+  testWidgets('an allowed login fills after an unlock without a question', (
+    tester,
+  ) async {
+    final entry = add('Account');
+    add('Other');
+    appRequest(permission(allowed: [entry]));
+    await picker(tester);
+    // It counts as a match, although nothing links it to the app.
+    expect(find.byType(PasswordEntryTile), findsOneWidget);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+      // The native side checks the certificate again.
+      'allowed': permit(entry),
+    });
+  });
+
+  testWidgets('always allow is off, and only sent after sharing', (
+    tester,
+  ) async {
+    final loc = AppLocalizationsEn();
+    final entry = add('Account');
+    appRequest(permission());
+    await picker(tester);
+    for (final accept in [false, true]) {
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reader'), findsOneWidget);
+      expect(find.text('app.example.reader'), findsOneWidget);
+      final box = find.byType(CheckboxListTile);
+      expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+      expect(find.text(loc.autofillConfirmOnce), findsOneWidget);
+      await tester.ensureVisible(box);
+      await tester.tap(find.text('Always allow in Reader'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      await tester.tap(
+        find.text(accept ? loc.autofillShareAlways : loc.cancel),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+      'always': permit(entry),
+    });
+  });
+
+  testWidgets('an app with another certificate asks with a warning', (
+    tester,
+  ) async {
+    add('Account', 'androidapp://app.example.reader');
+    appRequest(permission(changed: true));
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(AppLocalizationsEn().autofillChangedWarning),
+      findsOneWidget,
+    );
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
+
+  testWidgets('an old suggestion asks although its login is allowed', (
+    tester,
+  ) async {
+    final entry = add('Account');
+    appRequest(permission(allowed: [entry]), tapped: entry);
+    await picker(tester);
+    expect(sent, isEmpty);
+    expect(find.text(AppLocalizationsEn().autofillOldWarning), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
+
+  testWidgets('an old search asks after an unlock too', (tester) async {
+    final entry = add('Account');
+    request(
+      package: 'app.example.reader',
+      trusted: false,
+      claims: [],
+      popupUsername: true,
+      permission: permission(allowed: [entry]),
+      old: true,
+    );
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text(AppLocalizationsEn().autofillOldWarning), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an app that cannot be recognized has no checkbox', (
+    tester,
+  ) async {
+    add('Account');
+    appRequest(permission(offered: false));
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+  });
+
+  testWidgets('a website cannot be added after an unlock', (tester) async {
+    add('Account');
+    request(popupUsername: true, permission: permission());
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+  });
+
+  testWidgets('a fill refused by the native side is no submission', (
+    tester,
+  ) async {
+    final entry = add('Account');
+    request(
+      package: 'app.example.reader',
+      trusted: false,
+      claims: [],
+      popupUsername: true,
+      permission: permission(allowed: [entry]),
+      accepted: false,
+    );
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(analytics.outcomes, [AutofillOutcome.unavailable]);
   });
 
   testWidgets('an old suggestion without its login shows the list', (

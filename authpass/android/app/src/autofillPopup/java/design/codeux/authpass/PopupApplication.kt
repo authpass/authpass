@@ -47,6 +47,7 @@ private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChann
 internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>) {
     // The dropdown may only show the target of this request. Other saved
     // destinations stay in the private search activity.
+    // For an app this includes logins which are only allowed there, and not linked.
     val rows = labels.map {
         PopupRow(it, R.drawable.ic_logo, data["target"] as String)
     } + PopupRow(data["search"] as String, R.drawable.popup_search)
@@ -59,6 +60,9 @@ internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val l
             require(hashes.size == labels.size)
             return tokens.zip(hashes + null).toMap()
         }
+
+    /** The login of a row, as [AppPermissions] knows it. Null for a website. */
+    fun permit(index: Int) = (data["permits"] as? List<*>)?.getOrNull(index) as? String
     var revision = 0
     var selecting = false
     var consumed = false
@@ -87,6 +91,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
     private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }
+    internal val permissions by lazy { AppPermissions(this) }
     internal val previews get() = settings.getBoolean("previews", false)
 
     /** Suggestions in the keyboard instead of the dropdown. */
@@ -162,6 +167,15 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     invalidate()
                     val key = if (call.method == "setInline") "inline" else "previews"
                     settings.edit().putBoolean(key, enabled).apply()
+                    return@setMethodCallHandler result.success(true)
+                }
+                "allowedApps" -> return@setMethodCallHandler result.success(permissions.apps())
+                "removeAllowedApp" -> {
+                    val app = call.arguments as? String
+                    if (guard.locked || app == null) return@setMethodCallHandler result.success(false)
+                    // The current rows may be for a login which was only allowed.
+                    invalidate()
+                    permissions.remove(app)
                     return@setMethodCallHandler result.success(true)
                 }
                 "timeouts" -> return@setMethodCallHandler result.success(
@@ -420,7 +434,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     }
 
     /** [login] is the hash of the login that was tapped before, if any. */
-    internal fun offerUnlock(id: Int, plan: PopupPlan, login: String? = null): UnlockOffer? {
+    internal fun offerUnlock(
+        id: Int, plan: PopupPlan, login: String? = null, old: Boolean = false,
+    ): UnlockOffer? {
         if (sequence != id || !unlocked() || menu != null) return null
         // A timed-out lookup can still reply. Discard its Dart handles.
         channel?.invokeMethod("cancel", mapOf("id" to id))
@@ -428,7 +444,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         menuExpiry = null
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, WINDOW_MS)
-        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS, login).also { unlock = it }
+        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS, login, old).also { unlock = it }
     }
 
     internal fun canUnlock(offer: UnlockOffer) = unlock === offer && unlocked() &&
@@ -454,7 +470,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         fun failed() = Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
         val messenger = channel
         if (picker != null || messenger == null || !valid(active.id) || !active.consumed ||
-            active !== menu || active.plan.site != null) return failed()
+            active !== menu) return failed()
         messenger.invokeMethod("remember", mapOf("id" to active.id), object : MethodChannel.Result {
             override fun success(result: Any?) {
                 if (result != true) failed()
@@ -462,6 +478,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
             override fun error(code: String, message: String?, details: Any?) = failed()
             override fun notImplemented() = failed()
         })
+    }
+
+    /** Asks for the logins of this form. The reply is the data of a [Menu]. */
+    internal fun matches(id: Int, plan: PopupPlan, previews: Boolean, reply: (Map<*, *>?) -> Unit) {
+        val args = mapOf("previews" to previews, "loginKey" to loginKey)
+        call(id, "matches", plan.arguments(id) + args + permissions.arguments(plan), reply)
     }
 
     internal fun call(id: Int, method: String, args: Map<String, Any?>, reply: (Map<*, *>?) -> Unit) {
