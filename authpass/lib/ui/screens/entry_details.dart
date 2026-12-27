@@ -1982,26 +1982,24 @@ class _EntryFieldState extends State<EntryField>
           title: Text(loc.fieldRename),
         ),
       ),
-      ...?widget.onMove == null
-          ? null
-          : [
-              PopupMenuItem(
-                value: EntryAction.moveUp,
-                enabled: widget.canMoveUp,
-                child: ListTile(
-                  leading: const Icon(AppIcons.moveUp),
-                  title: Text(loc.fieldMoveUp),
-                ),
-              ),
-              PopupMenuItem(
-                value: EntryAction.moveDown,
-                enabled: widget.canMoveDown,
-                child: ListTile(
-                  leading: const Icon(AppIcons.moveDown),
-                  title: Text(loc.fieldMoveDown),
-                ),
-              ),
-            ],
+      if (widget.onMove != null) ...[
+        PopupMenuItem(
+          value: EntryAction.moveUp,
+          enabled: widget.canMoveUp,
+          child: ListTile(
+            leading: const Icon(AppIcons.moveUp),
+            title: Text(loc.fieldMoveUp),
+          ),
+        ),
+        PopupMenuItem(
+          value: EntryAction.moveDown,
+          enabled: widget.canMoveDown,
+          child: ListTile(
+            leading: const Icon(AppIcons.moveDown),
+            title: Text(loc.fieldMoveDown),
+          ),
+        ),
+      ],
       PopupMenuItem(
         value: EntryAction.passwordGenerator,
         child: ListTile(
