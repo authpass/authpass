@@ -16,6 +16,26 @@
   "@chromeRemoved": {
     "description": "Chrome autofill setup in AuthPass preferences for removed"
   },
+  "chromeAskLinux": "Ask for your password before filling in Chrome",
+  "@chromeAskLinux": {
+    "description": "Like chromeAskWindows, on Linux. The password is the one of the user account on the computer."
+  },
+  "chromeResetLinux": "Check that your keyring is unlocked. Reset the pairing to connect again.",
+  "@chromeResetLinux": {
+    "description": "Like chromeResetWindows, on Linux. The keyring is where the desktop keeps passwords, for example GNOME Keyring or KWallet."
+  },
+  "chromePolkitUnavailable": "AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.",
+  "@chromePolkitUnavailable": {
+    "description": "Like chromeHelloUnavailable, on Linux. Polkit is the name of the program which asks for the password."
+  },
+  "chromeNotFoundLinux": "AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.",
+  "@chromeNotFoundLinux": {
+    "description": "Like chromeNotFoundWindows, on Linux. Snap and Flatpak are package formats."
+  },
+  "chromeRepairDetailsLinux": "Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?",
+  "@chromeRepairDetailsLinux": {
+    "description": "Like chromeRepairDetails, on Linux."
+  },
   "chromeAskWindows": "Ask for Windows Hello before filling in Chrome",
   "@chromeAskWindows": {
     "description": "Chrome autofill setup in AuthPass preferences for ask windows"
@@ -649,6 +669,10 @@
   "@chromeUnavailable": {
     "description": "Displayed when the local Chrome bridge cannot start or stops"
   },
+  "chromeUnavailableLinux": "Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.",
+  "@chromeUnavailableLinux": {
+    "description": "Like chromeUnavailable, on Linux. The names are desktop environments."
+  },
   "chromeBack": "Back to AuthPass",
   "@chromeBack": {
     "description": "Switch back from Chrome settings to the open AuthPass workspace"
@@ -657,7 +681,7 @@
   "@shareUsageStatistics": {
     "description": "Preference for sending app statistics to AuthPass"
   },
-  "shareUsageStatisticsDetails": "Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.",
+  "shareUsageStatisticsDetails": "Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. On Linux, this includes the name of the Linux distribution and desktop. Vault contents, file names and error messages are excluded.",
   "@shareUsageStatisticsDetails": {
     "description": "Describes which data the optional app analytics include and exclude"
   },
@@ -1040,6 +1064,12 @@
   "@androidAutofillPreviews": {"description": "Opt in to account previews in Android’s autofill dropdown."},
   "androidAutofillPreviewsHelp": "Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.",
   "@androidAutofillPreviewsHelp": {"description": "Explains what Android can display while an unlocked vault is available."},
+  "androidAutofillInline": "Suggestions in the keyboard",
+  "@androidAutofillInline": {"description": "Switch in the Android autofill settings. Shows AuthPass in the bar above the keys of the keyboard, not in a dropdown at the login field."},
+  "androidAutofillInlineHelp": "Show AuthPass above the keys instead of in Android’s dropdown. If nothing appears there, your keyboard may not support it. Turn this off again.",
+  "@androidAutofillInlineHelp": {"description": "Below androidAutofillInline. Some keyboards ask for suggestions but do not show them."},
+  "androidAutofillInlineFailed": "Couldn’t change suggestions in the keyboard.",
+  "@androidAutofillInlineFailed": {"description": "Android could not change the preference androidAutofillInline."},
   "androidAutofillVault": "Include this vault in Android autofill suggestions and Search AuthPass.",
   "@androidAutofillVault": {"description": "Per-database Android autofill switch. Applies to suggestions and manual search."},
   "autofillExcludedVault": "Autofill is off for this vault. Open it in AuthPass to change that setting.",
@@ -1117,6 +1147,10 @@
   "preferencesSearchFields": "Fields to search",
   "@preferencesSearchFields": {
     "description": ""
+  },
+  "preferencesSearchFieldsDefault": "Everything except passwords and other hidden fields",
+  "@preferencesSearchFieldsDefault": {
+    "description": "What is searched if the user chose no fields. Stands alone, and also as defaultSearchFields in preferencesSearchFieldPromptHelp."
   },
   "preferencesSearchFieldPromptTitle": "Search fields",
   "@preferencesSearchFieldPromptTitle": {
@@ -1453,6 +1487,10 @@
   "noUsername": "(no username)",
   "@noUsername": {
     "description": "Text to display in place of a user name in the password list if none is defined."
+  },
+  "entriesWithoutTitle": "Without a title",
+  "@entriesWithoutTitle": {
+    "description": "Heading in the list of entries, below those from A to Z, above the entries which have no title."
   },
   "swipeCopyPassword": "Copy Password",
   "@swipeCopyPassword": {
@@ -2089,51 +2127,6 @@
   "@editAction": {
     "description": "menu action: edit item (e.g. delete a group)"
   },
-  "mailboxEnableLabel": "(re)enable",
-  "@mailboxEnableLabel": {
-    "description": ""
-  },
-  "mailboxEnableHint": "Continue receiving emails",
-  "@mailboxEnableHint": {
-    "description": ""
-  },
-  "mailboxDisableLabel": "Disable",
-  "@mailboxDisableLabel": {
-    "description": ""
-  },
-  "mailboxDisableHint": "Receive no more emails",
-  "@mailboxDisableHint": {
-    "description": ""
-  },
-  "mailListNoMail": "You do not have any emails yet.",
-  "@mailListNoMail": {
-    "description": ""
-  },
-  "mailboxLabelPrefixForEntry": "Entry: {entryLabel}",
-  "@mailboxLabelPrefixForEntry": {
-    "description": "when a mailbox was created for a (password) entry.",
-    "placeholders": {
-      "entryLabel": {
-        "description": "The label of the entry this mailbox was created for"
-      }
-    }
-  },
-  "mailboxLabelPrefixUnknownEntry": "Unknown Entry: {entryUuid}",
-  "@mailboxLabelPrefixUnknownEntry": {
-    "description": "when a mailbox was created for password entry which has been deleted or is otherwise not in the currently opened password files.",
-    "placeholders": {
-      "entryUuid": {
-        "description": "The internal id of the entry which was no tfound"
-      }
-    }
-  },
-  "mailboxLabelPrefixCreatedAt": "Created at: {dateTime}",
-  "@mailboxLabelPrefixCreatedAt": {
-    "description": "When a mailbox was not created for an entry and has no label, the creation date is shown.",
-    "placeholders": {
-      "dateTime": {}
-    }
-  },
   "masterPasswordDescription": "The master password is used to securely encrypt your vault. Make sure to remember it, it can not be restored.",
   "@masterPasswordDescription": {
     "description": ""
@@ -2724,45 +2717,796 @@
       "itemCount": {}
     }
   },
-  "mailSubject": "Subject",
-  "@mailSubject": {
-    "description": ""
+  "mailInbox": "Inbox",
+  "@mailInbox": {
+    "description": "Title of the list with all mail. Also the first of the places which show mail, above the addresses."
   },
-  "mailFrom": "From",
-  "@mailFrom": {
-    "description": ""
+  "mailShowPlaces": "Choose which mail to show",
+  "@mailShowPlaces": {
+    "description": "Tooltip of the title above the list of mail. It opens a list with the inbox and with every address."
   },
-  "mailDate": "Date",
-  "@mailDate": {
-    "description": ""
+  "mailNew": "{count, plural, other{{count} new}}",
+  "@mailNew": {
+    "description": "Beside the inbox or an address: how much mail is unread. As short as possible.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
-  "mailMailbox": "Mailbox",
-  "@mailMailbox": {
-    "description": ""
+  "mailUnread": "New",
+  "@mailUnread": {
+    "description": "Read out by screen readers before a mail which was not read yet."
   },
-  "mailNoData": "No Data",
-  "@mailNoData": {
-    "description": "Message shown when email text body is empty (or can't be decoded)"
+  "mailAddresses": "Addresses",
+  "@mailAddresses": {
+    "description": "Heading above the list of email addresses which AuthPass Cloud made for somebody."
   },
-  "mailMailboxesTitle": "Mailboxes",
-  "@mailMailboxesTitle": {
-    "description": "Title of the screen showing all available mailboxes."
+  "mailNewAddress": "New address",
+  "@mailNewAddress": {
+    "description": "Button and title of the dialog which makes a new email address."
   },
-  "mailboxCreateButtonLabel": "Create",
-  "@mailboxCreateButtonLabel": {
-    "description": "FAB label to create a new mailbox."
+  "mailAddressOff": "Off",
+  "@mailAddressOff": {
+    "description": "Beside an email address which receives no mail. As short as possible."
   },
-  "mailboxNameInputDialogTitle": "Optionally label for new mailbox",
-  "@mailboxNameInputDialogTitle": {
-    "description": "title of the dialog asking for a mailbox label/name"
+  "mailToday": "Today",
+  "@mailToday": {
+    "description": "Heading above the mail which arrived today."
   },
-  "mailboxNameInputLabel": "(Internal) Label",
-  "@mailboxNameInputLabel": {
-    "description": "Label for the text field asking for a label for a mailbox, while creating it."
+  "mailYesterday": "Yesterday",
+  "@mailYesterday": {
+    "description": "Heading above the mail which arrived yesterday."
   },
-  "mailScreenTitle": "AuthPass Mail",
-  "@mailScreenTitle": {
-    "description": "title for the screen showing available emails"
+  "mailJustArrived": "Just arrived",
+  "@mailJustArrived": {
+    "description": "Heading above new mail with a code or a link, at the top of the inbox."
+  },
+  "mailCode": "Code in this mail",
+  "@mailCode": {
+    "description": "Above the code which AuthPass found in a mail, for example to sign in to a website."
+  },
+  "mailLink": "Link in this mail",
+  "@mailLink": {
+    "description": "Above the most important link of a mail, for example to confirm an email address."
+  },
+  "mailOpenLink": "Open",
+  "@mailOpenLink": {
+    "description": "Button beside mailLink, which opens the link in the browser. The tooltip shows where it leads to."
+  },
+  "mailCopyLink": "Copy link",
+  "@mailCopyLink": {
+    "description": "Tooltip of the button which copies the link of a mail."
+  },
+  "mailReceives": "Receives mail",
+  "@mailReceives": {
+    "description": "Name of the switch for an email address. Below it is mailReceivesOn or mailReceivesOff."
+  },
+  "mailReceivesOn": "On",
+  "@mailReceivesOn": {
+    "description": "Below mailReceives while an email address receives mail."
+  },
+  "mailReceivesOff": "Off. Whoever writes to it gets an error.",
+  "@mailReceivesOff": {
+    "description": "Below mailReceives while an email address receives no mail."
+  },
+  "mailAddressCreated": "Created {date}",
+  "@mailAddressCreated": {
+    "description": "When an email address was made.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mailOpenEntry": "Open entry",
+  "@mailOpenEntry": {
+    "description": "Button which shows the entry to which an email address belongs."
+  },
+  "mailDeleteAddress": "Delete address",
+  "@mailDeleteAddress": {
+    "description": "Button which deletes an email address, after asking."
+  },
+  "mailDeleteAddressTitle": "Delete the address of {name}?",
+  "@mailDeleteAddressTitle": {
+    "description": "Title of the question before an email address is deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "My Bank"
+      }
+    }
+  },
+  "mailDeleteAddressMail": "{count, plural, =0{No mail has come to it.} =1{Its mail is deleted, too.} other{Its {count} messages are deleted, too.}}",
+  "@mailDeleteAddressMail": {
+    "description": "Part of the question before an email address is deleted. mailDeleteAddressFinal follows.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mailDeleteAddressAllMail": "All mail to it is deleted, too.",
+  "@mailDeleteAddressAllMail": {
+    "description": "Like mailDeleteAddressMail, if the number is not known."
+  },
+  "mailDeleteAddressFinal": "This can’t be undone. If you only want no more mail, turn the address off.",
+  "@mailDeleteAddressFinal": {
+    "description": "The end of the question before an email address is deleted."
+  },
+  "mailDeleteAddressFinalOff": "This can’t be undone.",
+  "@mailDeleteAddressFinalOff": {
+    "description": "Like mailDeleteAddressFinal, for an address which is turned off already."
+  },
+  "mailTurnOffInstead": "Turn off instead",
+  "@mailTurnOffInstead": {
+    "description": "Button of the question before an email address is deleted. The address stays, but receives no more mail."
+  },
+  "mailAddressTurnedOff": "{name}: address turned off",
+  "@mailAddressTurnedOff": {
+    "description": "Confirmation that an email address receives no more mail.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "My Bank"
+      }
+    }
+  },
+  "mailAddressTurnedOn": "{name}: receives mail again",
+  "@mailAddressTurnedOn": {
+    "description": "Confirmation that an email address receives mail again.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "My Bank"
+      }
+    }
+  },
+  "mailAddressDeleted": "Address deleted",
+  "@mailAddressDeleted": {
+    "description": "Confirmation that an email address was deleted."
+  },
+  "mailEmptyTitle": "No mail yet",
+  "@mailEmptyTitle": {
+    "description": "Title of the inbox while there is no mail."
+  },
+  "mailEmptyBody": "Give a website one of your addresses. What it sends arrives here, and your own address stays private.",
+  "@mailEmptyBody": {
+    "description": "Below mailEmptyTitle. The button mailNewAddress follows."
+  },
+  "mailAddressEmptyTitle": "Nothing here yet",
+  "@mailAddressEmptyTitle": {
+    "description": "Title of the mail to one address while there is none."
+  },
+  "mailAddressEmptyBody": "No mail has come to this address.",
+  "@mailAddressEmptyBody": {
+    "description": "Below mailAddressEmptyTitle."
+  },
+  "mailOlder": "Look for older mail",
+  "@mailOlder": {
+    "description": "Button below the mail to one address, which loads more of all mail."
+  },
+  "mailUnreadCount": "{count, plural, =0{No new mail} =1{1 new message} other{{count} new messages}}",
+  "@mailUnreadCount": {
+    "description": "Beside the list of mail, while none is open.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mailChoose": "Choose a mail from the list to read it.",
+  "@mailChoose": {
+    "description": "Below mailUnreadCount."
+  },
+  "mailForward": "Forward to me",
+  "@mailForward": {
+    "description": "Button which sends a copy of a mail to the own email address of the user."
+  },
+  "mailForwarded": "Forwarded to your own address",
+  "@mailForwarded": {
+    "description": "Confirmation that a mail was forwarded."
+  },
+  "mailMarkUnread": "Mark as unread",
+  "@mailMarkUnread": {
+    "description": "Menu item for a mail."
+  },
+  "mailSwipeHint": "Or swipe the mail to the side",
+  "@mailSwipeHint": {
+    "description": "Below the menu item which deletes a mail, on phones. It teaches a faster way."
+  },
+  "mailMenu": "Actions for this mail",
+  "@mailMenu": {
+    "description": "Tooltip of the button which opens the menu of a mail."
+  },
+  "mailAccountMenu": "Addresses and account",
+  "@mailAccountMenu": {
+    "description": "Tooltip of the button which opens the menu above the list of mail, to make a new address or to sign out."
+  },
+  "mailDeleted": "Mail deleted",
+  "@mailDeleted": {
+    "description": "Confirmation that a mail was deleted. The button undoButtonLabel is beside it."
+  },
+  "mailNoSubject": "No subject",
+  "@mailNoSubject": {
+    "description": "Instead of the subject of a mail which has none."
+  },
+  "mailNoText": "This mail has no text.",
+  "@mailNoText": {
+    "description": "Instead of the text of a mail which has none."
+  },
+  "vaultProtectedTitle": "Your master password protects this vault",
+  "@vaultProtectedTitle": {
+    "description": "Heading on the page about a vault, while AuthPass has not seen the master password."
+  },
+  "vaultProtectedBody": "It matters more than anything else here. Type it once to see how good it is.",
+  "@vaultProtectedBody": {
+    "description": "Below vaultProtectedTitle. There is a button to check the password."
+  },
+  "vaultCheckPassword": "Check your master password",
+  "@vaultCheckPassword": {
+    "description": "Button and title of the dialog where somebody types the master password to see how good it is."
+  },
+  "vaultPasswordLowTitle": "Your master password could be stronger",
+  "@vaultPasswordLowTitle": {
+    "description": "Heading on the page about a vault with a weak or fair master password."
+  },
+  "vaultPasswordLowBody": "A few more words help more than anything else here.",
+  "@vaultPasswordLowBody": {
+    "description": "Below vaultPasswordLowTitle. Means words in the master password."
+  },
+  "vaultChecking": "Checking the passwords…",
+  "@vaultChecking": {
+    "description": "While AuthPass looks for passwords which are used more than once or easy to guess."
+  },
+  "vaultCheckedHere": "Checked on this device. Nothing is sent anywhere.",
+  "@vaultCheckedHere": {
+    "description": "Below what AuthPass found out about the passwords in a vault."
+  },
+  "vaultFineTitle": "Your passwords look good",
+  "@vaultFineTitle": {
+    "description": "Heading on the page about a vault, if there is nothing to improve."
+  },
+  "vaultFineBody": "None is used more than once or easy to guess. Short PINs don’t count.",
+  "@vaultFineBody": {
+    "description": "Below vaultFineTitle."
+  },
+  "vaultSectionFile": "If somebody gets the file",
+  "@vaultSectionFile": {
+    "description": "Heading above how good the master password is. The file is that of the vault."
+  },
+  "vaultMasterPassword": "Master password",
+  "@vaultMasterPassword": {
+    "description": "How good the master password is, on the page about a vault."
+  },
+  "vaultMasterPasswordHint": "Rated the next time you type it, or check it now",
+  "@vaultMasterPasswordHint": {
+    "description": "Instead of what is good or bad about the master password, while AuthPass has not seen it."
+  },
+  "vaultMasterPasswordNone": "Only a key file opens this vault",
+  "@vaultMasterPasswordNone": {
+    "description": "Instead of what is good or bad about the master password, if the vault has none."
+  },
+  "vaultStatusUnknown": "Not checked",
+  "@vaultStatusUnknown": {
+    "description": "How good the master password is, while AuthPass doesn't know it."
+  },
+  "vaultStatusNone": "None",
+  "@vaultStatusNone": {
+    "description": "No passwords of this kind, for example none which is used more than once."
+  },
+  "vaultSectionPasswords": "The passwords inside",
+  "@vaultSectionPasswords": {
+    "description": "Heading above what AuthPass found out about the passwords in a vault."
+  },
+  "vaultShared": "Used more than once",
+  "@vaultShared": {
+    "description": "Passwords which several entries have. Also the title of the page with them."
+  },
+  "vaultSharedNone": "Every entry has its own password",
+  "@vaultSharedNone": {
+    "description": "Nothing to improve about vaultShared."
+  },
+  "vaultSharedShow": "See shared passwords",
+  "@vaultSharedShow": {
+    "description": "Button which leads to the entries which have the same password."
+  },
+  "vaultSharedWhy": "If one website loses its passwords, somebody can try yours on the others.",
+  "@vaultSharedWhy": {
+    "description": "Why no password should be used more than once."
+  },
+  "vaultEasy": "Easy to guess",
+  "@vaultEasy": {
+    "description": "Passwords which are easy to guess. Also the title of the page with them."
+  },
+  "vaultEasyNone": "No password is easy to guess",
+  "@vaultEasyNone": {
+    "description": "Nothing to improve about vaultEasy."
+  },
+  "vaultEasyShow": "See weak passwords",
+  "@vaultEasyShow": {
+    "description": "Button which leads to the entries whose password is easy to guess."
+  },
+  "vaultEasyWhy": "Somebody who guesses tries passwords like these first. The generator makes better ones.",
+  "@vaultEasyWhy": {
+    "description": "Why passwords which are easy to guess should be changed."
+  },
+  "vaultSectionLoss": "If you lose something",
+  "@vaultSectionLoss": {
+    "description": "Heading above saving a second copy of the vault."
+  },
+  "vaultCopy": "Save a second copy",
+  "@vaultCopy": {
+    "description": "Saves a copy of the vault to a place which the user chooses."
+  },
+  "vaultCopyHint": "For example on a USB stick, if you lose access to this one",
+  "@vaultCopyHint": {
+    "description": "Below vaultCopy."
+  },
+  "vaultCopyNote": "Nobody can reset your master password. Write it down and keep it somewhere safe.",
+  "@vaultCopyNote": {
+    "description": "Below vaultCopy."
+  },
+  "vaultCopySaved": "Copy saved. It opens the same way as this vault.",
+  "@vaultCopySaved": {
+    "description": "After saving a second copy of the vault."
+  },
+  "vaultCopyFailed": "The copy could not be saved.",
+  "@vaultCopyFailed": {
+    "description": "After trying to save a second copy of the vault."
+  },
+  "vaultCopySame": "This is the vault itself. Choose another name or place for the copy.",
+  "@vaultCopySame": {
+    "description": "After trying to save the second copy over the vault."
+  },
+  "vaultSectionContents": "In this vault",
+  "@vaultSectionContents": {
+    "description": "Heading above how many entries and other things the vault has."
+  },
+  "vaultCountCodes": "with a code",
+  "@vaultCountCodes": {
+    "description": "Below the number of entries which have a one-time code."
+  },
+  "vaultCountDeleted": "in the recycle bin",
+  "@vaultCountDeleted": {
+    "description": "Below the number of deleted entries."
+  },
+  "vaultSectionManage": "Manage",
+  "@vaultSectionManage": {
+    "description": "Heading above everything which changes the vault as a whole."
+  },
+  "vaultLocation": "Where it is",
+  "@vaultLocation": {
+    "description": "Above the path and the storage of the vault."
+  },
+  "vaultNameAndColor": "Name and color",
+  "@vaultNameAndColor": {
+    "description": "Changes the name and the color of a vault."
+  },
+  "vaultNameLabel": "Name",
+  "@vaultNameLabel": {
+    "description": "Label of the field with the name of a vault."
+  },
+  "vaultUpgradeHint": "The newer format protects better against guessing",
+  "@vaultUpgradeHint": {
+    "description": "Below the button which upgrades the vault to KDBX 4."
+  },
+  "vaultStatusBetter": "Can be better",
+  "@vaultStatusBetter": {
+    "description": "How well a vault is protected, if a setting could do more."
+  },
+  "vaultStatusGood": "Good",
+  "@vaultStatusGood": {
+    "description": "How well a vault is protected against guessing."
+  },
+  "vaultProtection": "Protection against guessing",
+  "@vaultProtection": {
+    "description": "How much work somebody has who tries out master passwords. Also the title of the page where this can be changed."
+  },
+  "vaultProtectionGood": "Every guess takes a lot of work",
+  "@vaultProtectionGood": {
+    "description": "Below vaultProtection, if the setting is good."
+  },
+  "vaultProtectionLow": "This vault uses an old, light setting",
+  "@vaultProtectionLow": {
+    "description": "Below vaultProtection, if a stronger setting is recommended."
+  },
+  "vaultProtectionOld": "This vault uses an older method",
+  "@vaultProtectionOld": {
+    "description": "Below vaultProtection, for a vault from before the current method. Also what the vault uses now, on the page itself."
+  },
+  "vaultProtectionAction": "Make guessing slower",
+  "@vaultProtectionAction": {
+    "description": "Button at the top of the page about a vault. Leads to the page vaultProtection."
+  },
+  "vaultProtectionWhy": "Whoever gets the file can only try to guess the master password. One change makes every guess much more work.",
+  "@vaultProtectionWhy": {
+    "description": "At the top of the page about a vault, above vaultProtectionAction."
+  },
+  "vaultProtectionIntro": "Whoever gets the file has to guess the master password. AuthPass makes every guess slow. Your devices do the same work each time you unlock or save.",
+  "@vaultProtectionIntro": {
+    "description": "At the top of the page vaultProtection."
+  },
+  "vaultProtectionNow": "Now",
+  "@vaultProtectionNow": {
+    "description": "What the vault uses now, above its values, if that is none of the suggested settings."
+  },
+  "vaultProtectionValues": "{memory}, {rounds, plural, =1{1 round} other{{rounds} rounds}}",
+  "@vaultProtectionValues": {
+    "description": "The values of a setting, for example \"1 MiB, 2 rounds\".",
+    "placeholders": {
+      "memory": {
+        "type": "String"
+      },
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultProtectionLight": "Light",
+  "@vaultProtectionLight": {
+    "description": "Name of a setting, less than vaultProtectionStandard."
+  },
+  "vaultProtectionLightHint": "For very old or slow devices.",
+  "@vaultProtectionLightHint": {
+    "description": "Who vaultProtectionLight is for."
+  },
+  "vaultProtectionStandard": "Standard",
+  "@vaultProtectionStandard": {
+    "description": "Name of the recommended setting."
+  },
+  "vaultProtectionStandardHint": "Right for almost everybody.",
+  "@vaultProtectionStandardHint": {
+    "description": "Who vaultProtectionStandard is for."
+  },
+  "vaultProtectionRecommended": "Recommended",
+  "@vaultProtectionRecommended": {
+    "description": "Beside vaultProtectionStandard."
+  },
+  "vaultProtectionInUse": "In use",
+  "@vaultProtectionInUse": {
+    "description": "Beside the setting which the vault has now, and on the button if there is nothing to change."
+  },
+  "vaultProtectionWork": "Every guess takes about {times} times as much work as now.",
+  "@vaultProtectionWork": {
+    "description": "Compares a setting with the one which the vault has now.",
+    "placeholders": {
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultProtectionLess": "Every guess takes less work than now.",
+  "@vaultProtectionLess": {
+    "description": "A setting which protects less than the one which the vault has now."
+  },
+  "vaultProtectionMoreMemory": "Needs more memory than now, which stops graphics cards from guessing quickly.",
+  "@vaultProtectionMoreMemory": {
+    "description": "Compares a setting with the one which the vault has now, if that one has many rounds but little memory."
+  },
+  "vaultProtectionTime": "About {seconds} s for each unlock and save on this device",
+  "@vaultProtectionTime": {
+    "description": "What a setting costs.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultProtectionFast": "Less than {seconds} s for each unlock and save on this device",
+  "@vaultProtectionFast": {
+    "description": "What a setting costs, if that is hardly noticeable.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultProtectionMeasuring": "Measuring how long this device needs …",
+  "@vaultProtectionMeasuring": {
+    "description": "Until vaultProtectionTime is known."
+  },
+  "vaultProtectionOwn": "Own values",
+  "@vaultProtectionOwn": {
+    "description": "For experts. Opens the list with memory, rounds and threads."
+  },
+  "vaultProtectionMemoryHelp": "More memory makes graphics cards less useful for guessing.",
+  "@vaultProtectionMemoryHelp": {
+    "description": "Explains vaultFormatMemory."
+  },
+  "vaultProtectionRoundsHelp": "More rounds take longer, but need no more memory.",
+  "@vaultProtectionRoundsHelp": {
+    "description": "Explains vaultFormatRounds."
+  },
+  "vaultProtectionThreadsHelp": "More threads are faster on most computers, but hardly on phones.",
+  "@vaultProtectionThreadsHelp": {
+    "description": "Explains vaultFormatThreads."
+  },
+  "vaultProtectionMemoryWarning": "More than 64 MiB can be too much for old phones, and for AutoFill of some other apps on an iPhone. They could not open the vault.",
+  "@vaultProtectionMemoryWarning": {
+    "description": "Warning if somebody chooses a lot of memory."
+  },
+  "vaultProtectionUse": "Use {name}",
+  "@vaultProtectionUse": {
+    "description": "Button which changes the setting, for example \"Use Standard\".",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultProtectionUseValues": "Use these values",
+  "@vaultProtectionUseValues": {
+    "description": "Button which changes the setting to values which somebody chose."
+  },
+  "vaultProtectionBack": "Change back",
+  "@vaultProtectionBack": {
+    "description": "Button which returns to the setting from before the last change."
+  },
+  "vaultProtectionSaved": "The new setting is saved",
+  "@vaultProtectionSaved": {
+    "description": "After the setting was changed."
+  },
+  "vaultProtectionNote": "You do this once for all your devices. Slower ones take longer. Copies of the file from before keep the old setting. A longer master password helps even more.",
+  "@vaultProtectionNote": {
+    "description": "At the end of the page vaultProtection."
+  },
+  "vaultProtectionUpgrade": "This vault uses an older version of its format. Upgrade it first, then you can change the setting.",
+  "@vaultProtectionUpgrade": {
+    "description": "On the page vaultProtection, above a button for the upgrade."
+  },
+  "vaultFormat": "Exact values",
+  "@vaultFormat": {
+    "description": "Leads to the technical details of the vault. Also the title of the page with them."
+  },
+  "vaultFormatVersion": "Format",
+  "@vaultFormatVersion": {
+    "description": "Technical detail of a vault, for example KDBX 4.0."
+  },
+  "vaultFormatCipher": "Encryption",
+  "@vaultFormatCipher": {
+    "description": "Technical detail of a vault, for example AES."
+  },
+  "vaultFormatInner": "Encryption of single passwords",
+  "@vaultFormatInner": {
+    "description": "Technical detail of a vault, for example ChaCha20."
+  },
+  "vaultFormatKdf": "Key derivation",
+  "@vaultFormatKdf": {
+    "description": "Technical detail of a vault, for example Argon2."
+  },
+  "vaultFormatMemory": "Memory",
+  "@vaultFormatMemory": {
+    "description": "How much memory the key derivation needs, for example 64 MiB."
+  },
+  "vaultFormatRounds": "Rounds",
+  "@vaultFormatRounds": {
+    "description": "How often the key derivation repeats its work."
+  },
+  "vaultFormatThreads": "Threads",
+  "@vaultFormatThreads": {
+    "description": "How many processor cores the key derivation uses at once."
+  },
+  "vaultCheckPrivate": "It stays on this device, and nothing about it is saved. The result is shown until you lock the vault.",
+  "@vaultCheckPrivate": {
+    "description": "In the dialog where somebody types the master password to see how good it is."
+  },
+  "vaultCheckAction": "Check",
+  "@vaultCheckAction": {
+    "description": "Button which checks the master password."
+  },
+  "vaultCheckWrong": "This isn’t the master password of this vault.",
+  "@vaultCheckWrong": {
+    "description": "After checking the master password."
+  },
+  "vaultCheckWrongOrKeyFile": "This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.",
+  "@vaultCheckWrongOrKeyFile": {
+    "description": "After checking the master password, if AuthPass can't tell whether the vault has a key file."
+  },
+  "vaultPasswordWords": "common words or names",
+  "@vaultPasswordWords": {
+    "description": "What makes a password easier to guess, after its length. For example: 14 characters · common words or names"
+  },
+  "vaultPasswordRepeats": "repetitions",
+  "@vaultPasswordRepeats": {
+    "description": "What makes a password easier to guess, after its length, like aaa or abcabc."
+  },
+  "vaultPasswordRows": "simple rows",
+  "@vaultPasswordRows": {
+    "description": "What makes a password easier to guess, after its length, like abc, 1234 or qwerty."
+  },
+  "vaultPasswordDates": "years or dates",
+  "@vaultPasswordDates": {
+    "description": "What makes a password easier to guess, after its length."
+  },
+  "vaultBetterTitle": "{count, plural, =1{1 thing can be better} other{{count} things can be better}}",
+  "@vaultBetterTitle": {
+    "description": "Heading on the page about a vault.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSharedGroup": "{count, plural, =1{1 entry has this password} other{These {count} have the same password}}",
+  "@vaultSharedGroup": {
+    "description": "Heading above entries which have the same password. There are always at least two.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultCountEntries": "{count, plural, =1{entry} other{entries}}",
+  "@vaultCountEntries": {
+    "description": "Below the number of entries, which is not part of this.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultCountGroups": "{count, plural, =1{group} other{groups}}",
+  "@vaultCountGroups": {
+    "description": "Below the number of groups, which is not part of this.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultCountPasskeys": "{count, plural, =1{passkey} other{passkeys}}",
+  "@vaultCountPasskeys": {
+    "description": "Below the number of passkeys, which is not part of this.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultCountAttachments": "{count, plural, =1{attachment} other{attachments}}",
+  "@vaultCountAttachments": {
+    "description": "Below the number of attachments, which is not part of this.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultPasswordLength": "{count, plural, =1{1 character} other{{count} characters}}",
+  "@vaultPasswordLength": {
+    "description": "How long a password is.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSharedCount": "{passwords, plural, =1{{entries} entries share a password} other{{entries} entries share {passwords} passwords}}",
+  "@vaultSharedCount": {
+    "description": "How many entries have the same password as others. There are always at least two.",
+    "placeholders": {
+      "passwords": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultEasyExample": "{count, plural, =1{{example}} other{{count} entries, for example {example}}}",
+  "@vaultEasyExample": {
+    "description": "The entries whose password is easy to guess, with the title of the first one.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "mailUnreadable": "This mail can’t be shown. You can forward it, and read it in another app.",
+  "@mailUnreadable": {
+    "description": "Instead of the text of a mail which is too complex or broken."
+  },
+  "mailTextCut": "This mail is too long to show all of it. Forward it to read the rest.",
+  "@mailTextCut": {
+    "description": "Below the beginning of a very long mail."
+  },
+  "mailWarningTitle": "Not from the website of {name}",
+  "@mailWarningTitle": {
+    "description": "Title of the warning above a mail from somebody who doesn't belong to the entry.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "My Bank"
+      }
+    }
+  },
+  "mailWarningBody": "{domain} wrote to the address you use for {name}. If you don’t know them, the address was probably passed on.",
+  "@mailWarningBody": {
+    "description": "Below mailWarningTitle.",
+    "placeholders": {
+      "domain": {
+        "type": "String",
+        "example": "example.com"
+      },
+      "name": {
+        "type": "String",
+        "example": "My Bank"
+      }
+    }
+  },
+  "mailTurnOff": "Turn address off",
+  "@mailTurnOff": {
+    "description": "Button of the warning mailWarningBody. The address then receives no more mail."
+  },
+  "mailIsOff": "This address is turned off.",
+  "@mailIsOff": {
+    "description": "Instead of the button mailTurnOff, if somebody turned the address off already."
+  },
+  "mailPlainText": "The designed version can load pictures from the sender, who then knows that you opened it.",
+  "@mailPlainText": {
+    "description": "Above the plain text of a mail which also has a designed version, beside the button mailShowDesigned."
+  },
+  "mailDesigned": "Designed version",
+  "@mailDesigned": {
+    "description": "Above a mail as its sender designed it."
+  },
+  "mailShowPlainText": "Show plain text",
+  "@mailShowPlainText": {
+    "description": "Button beside mailDesigned."
+  },
+  "mailShowDesigned": "Show designed version",
+  "@mailShowDesigned": {
+    "description": "Button beside mailPlainText."
+  },
+  "mailAttachments": "Attachments",
+  "@mailAttachments": {
+    "description": "Heading above the files in a mail."
+  },
+  "mailSentTo": "Sent to",
+  "@mailSentTo": {
+    "description": "Heading above the address to which a mail was sent, below its text."
+  },
+  "mailAllToAddress": "All mail to this address",
+  "@mailAllToAddress": {
+    "description": "Button below the address to which a mail was sent."
+  },
+  "mailNewAddressBody": "You get a random address. Mail to it arrives here.",
+  "@mailNewAddressBody": {
+    "description": "In the dialog mailNewAddress."
+  },
+  "mailNewAddressLabel": "What is it for?",
+  "@mailNewAddressLabel": {
+    "description": "Label of the text field in the dialog mailNewAddress. The answer is the name of the address."
+  },
+  "mailNewAddressExample": "For example: Holiday rental",
+  "@mailNewAddressExample": {
+    "description": "Hint in the empty text field mailNewAddressLabel."
+  },
+  "mailNewAddressMissing": "Give it a name, so you know it later.",
+  "@mailNewAddressMissing": {
+    "description": "Error of the text field mailNewAddressLabel if it is empty."
+  },
+  "mailNewAddressTip": "For a login, make the address in the entry instead, in the menu of the username field. Then its mail shows the entry.",
+  "@mailNewAddressTip": {
+    "description": "Tip in the dialog mailNewAddress."
+  },
+  "mailCreateAddress": "Create address",
+  "@mailCreateAddress": {
+    "description": "Button of the dialog mailNewAddress."
+  },
+  "mailAddressFor": "Address for {name}",
+  "@mailAddressFor": {
+    "description": "Title of the dialog with the address which was just made.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Holiday rental"
+      }
+    }
   },
   "mailSignOut": "Sign out",
   "@mailSignOut": {
@@ -2776,27 +3520,6 @@
   "@mailSignOutBody": {
     "description": "Explains what signing out of AuthPass Cloud means. The link comes in an email to the address the user signs in with."
   },
-  "mailTabBarTitleMailbox": "Mailbox",
-  "@mailTabBarTitleMailbox": {
-    "description": "title for the tab showing list of mailboxes."
-  },
-  "mailTabBarTitleMail": "Mail",
-  "@mailTabBarTitleMail": {
-    "description": "title for the tab showing list of mails."
-  },
-  "mailMailboxListEmpty": "You do not have any mailboxes yet.",
-  "@mailMailboxListEmpty": {
-    "description": ""
-  },
-  "mailMailboxAddressCopied": "Copied mailbox address to clipboard: {mailboxAddress}",
-  "@mailMailboxAddressCopied": {
-    "description": "Success message when mailbox email address was copied to clipboard.",
-    "placeholders": {
-      "mailboxAddress": {
-        "example": "dkasdfiasdfi@mail.authpass.app"
-      }
-    }
-  },
   "errorWhileSavingTitle": "Error while saving",
   "@errorWhileSavingTitle": {
     "description": "title for error dialog shown when an error occurs while saving"
@@ -2807,6 +3530,18 @@
     "placeholders": {
       "errorMessage": {}
     }
+  },
+  "saveSignInTitle": "Sign in to save",
+  "@saveSignInTitle": {
+    "description": "Title of a dialog. A vault in AuthPass Cloud could not be saved, because the user is signed out."
+  },
+  "saveSignInBody": "Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.",
+  "@saveSignInBody": {
+    "description": "Shown if a vault in AuthPass Cloud could not be saved, because the user is signed out. After signing in, the vault is saved without asking again."
+  },
+  "saveSignInButton": "Sign in",
+  "@saveSignInButton": {
+    "description": "Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault."
   },
   "errorWhileSavingUnreadable": "{fileName} was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"{saveAs}\".",
   "@errorWhileSavingUnreadable": {
@@ -3039,14 +3774,6 @@
   "@clearColor": {
     "description": "Action to remove a selected color and reset to default."
   },
-  "databaseRenameInputLabel": "Enter vault name",
-  "@databaseRenameInputLabel": {
-    "description": ""
-  },
-  "databasePath": "Path",
-  "@databasePath": {
-    "description": ""
-  },
   "databaseStorageDevice": "This device",
   "@databaseStorageDevice": {
     "description": "Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage."
@@ -3068,14 +3795,6 @@
         "example": "user@example.com"
       }
     }
-  },
-  "databaseColor": "Color",
-  "@databaseColor": {
-    "description": ""
-  },
-  "databaseColorChoose": "Select a color to distinguish between vaults.",
-  "@databaseColorChoose": {
-    "description": ""
   },
   "databaseAutofill": "AutoFill",
   "@databaseAutofill": {
@@ -3112,10 +3831,6 @@
   "databaseAutofillSystemHint": "Also turn AuthPass on in Settings › General › AutoFill & Passwords.",
   "@databaseAutofillSystemHint": {
     "description": "Reminder that iOS needs AuthPass enabled as a credential provider as well."
-  },
-  "databaseKdbxVersion": "KDBX File Version",
-  "@databaseKdbxVersion": {
-    "description": ""
   },
   "databaseKdbxUpgradeVersion": "Upgrade to {versionName}",
   "@databaseKdbxUpgradeVersion": {
@@ -3202,7 +3917,11 @@
   "@kdbx4UpgradeCopySameFile": {
     "description": "Reason why a database was not upgraded to KDBX 4: the user wanted to save a copy first, but chose the open file. The upgrade would overwrite that copy."
   },
-  "databaseReload": "Reload and Merge",
+  "databasePath": "Path",
+  "@databasePath": {
+    "description": "Above the path of a vault."
+  },
+  "databaseReload": "Reload and merge",
   "@databaseReload": {
     "description": ""
   },
@@ -3220,7 +3939,7 @@
       "status": {}
     }
   },
-  "closeAndLockFile": "Close/Lock",
+  "closeAndLockFile": "Close and lock",
   "@closeAndLockFile": {
     "description": ""
   },
@@ -3407,7 +4126,7 @@
   "@shareCodeOpenShowCodeButtonLabel": {
     "description": ""
   },
-  "changeMasterPasswordActionLabel": "Change Master Password",
+  "changeMasterPasswordActionLabel": "Change master password",
   "@changeMasterPasswordActionLabel": {
     "description": "label for the button to show the dialog for changing master password."
   },
@@ -3455,7 +4174,7 @@
       }
     }
   },
-  "changeMasterPasswordScreenTitle": "Change Master Password",
+  "changeMasterPasswordScreenTitle": "Change master password",
   "@changeMasterPasswordScreenTitle": {
     "description": "app bar title for change password screen."
   },
@@ -3582,6 +4301,22 @@
   "@placeAllEntries": {
     "description": "Name of the list with every entry of all open vaults."
   },
+  "placeFavorites": "Favorites",
+  "@placeFavorites": {
+    "description": "Name of the list with the entries which somebody marked with a star, and heading above them in the list of all entries. Also on a narrow button."
+  },
+  "placeFavoritesEmpty": "Mark an entry with the star to find it here.",
+  "@placeFavoritesEmpty": {
+    "description": "Shown in place of the list of favorites. The star is a button above an open entry."
+  },
+  "favoriteAdd": "Add to favorites",
+  "@favoriteAdd": {
+    "description": "Button with a star above an open entry."
+  },
+  "favoriteRemove": "Remove from favorites",
+  "@favoriteRemove": {
+    "description": "Button with a filled star above an open entry which is a favorite."
+  },
   "navEntries": "Entries",
   "@navEntries": {
     "description": "Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone."
@@ -3680,6 +4415,20 @@
   "@searchNoResults": {
     "description": "Shown in place of the results of a search."
   },
+  "searchNotHidden": "Passwords and other hidden fields are not searched.",
+  "@searchNotHidden": {
+    "description": "Shown below searchNoResults."
+  },
+  "searchFoundIn": "Found in {fieldName}",
+  "@searchFoundIn": {
+    "description": "Shown in small letters below a result of a search, if what somebody searched for is neither in its title nor in its username.",
+    "placeholders": {
+      "fieldName": {
+        "type": "String",
+        "description": "Name of the field, for example Notes. It can be one which the user created."
+      }
+    }
+  },
   "searchClear": "End search",
   "@searchClear": {
     "description": "Tooltip of the button which ends the search and shows the list again."
@@ -3733,6 +4482,24 @@
         "description": "Name of the vault."
       }
     }
+  },
+  "deleteStoredVaultTitle": "Delete {name}?",
+  "@deleteStoredVaultTitle": {
+    "description": "Only on the website web.authpass.app. Title of the question before a vault is deleted from the browser.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "deleteStoredVaultBody": "This deletes the vault from this browser. If you have no other copy, everything in it is lost. You can download it first.",
+  "@deleteStoredVaultBody": {
+    "description": "Below deleteStoredVaultTitle. The buttons are Cancel, deleteStoredVaultDownload and Delete."
+  },
+  "deleteStoredVaultDownload": "Download",
+  "@deleteStoredVaultDownload": {
+    "description": "Button below deleteStoredVaultBody. Downloads the vault as a file, and leaves the question open."
   },
   "openVaultTitle": "Where is your vault?",
   "@openVaultTitle": {

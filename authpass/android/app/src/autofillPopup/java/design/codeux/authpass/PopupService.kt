@@ -13,8 +13,10 @@ import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
 import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
+import android.service.autofill.InlinePresentation
 import android.util.Log
 import android.view.View
+import android.view.inputmethod.InlineSuggestionsRequest
 import android.widget.RemoteViews
 import design.codeux.autofill_service.AutofillDelegate
 
@@ -97,6 +99,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             return callback.onSuccess(null)
         }
 
+        val keyboard = if (app.inline) request.inlineSuggestionsRequest else null
         val lookup = app.beginLookup(id, start)
         val budget = lookup ?: WARM_BUDGET_MS
         var done = false
@@ -111,7 +114,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
                     val labels = (data["labels"] as List<*>).map { it as String }
                     require(labels.size <= 2 && (app.previews || labels.isEmpty()))
                     val menu = Menu(id, plan, data, labels)
-                    val result = offer(menu)
+                    val result = offer(menu, keyboard)
                     if (elapsed() < budget && !signal.isCanceled) {
                         app.publish(menu)
                         result
@@ -120,8 +123,9 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             } else null
             val fallback = if (response == null && !signal.isCanceled) {
                 app.offerUnlock(id, plan)?.let { offer ->
+                    val row = unlockRow()
                     FillResponse.Builder().addDataset(
-                        authenticated(plan, unlockRow(), offer.token)
+                        authenticated(plan, row, offer.token, chips(listOf(row), keyboard)[0])
                     ).build()
                 }
             } else null
@@ -131,7 +135,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
                 elapsed() >= budget -> "timeout"
                 else -> "empty"
             }
-            Log.i(TAG, "$outcome ${elapsed()}ms")
+            Log.i(TAG, "$outcome ${elapsed()}ms" + if (keyboard != null) " inline" else "")
             if (!signal.isCanceled) callback.onSuccess(response ?: fallback)
         }
 
@@ -166,19 +170,30 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         app.call(id, "matches", plan.arguments(id) + ("previews" to app.previews), ::complete)
     }
 
-    private fun offer(menu: Menu): FillResponse {
+    private fun offer(menu: Menu, keyboard: InlineSuggestionsRequest?): FillResponse {
         val response = FillResponse.Builder()
+        val chips = chips(menu.rows, keyboard)
         menu.rows.forEachIndexed { index, item ->
-            response.addDataset(authenticated(menu.plan, item, menu.tokens[index]))
+            response.addDataset(authenticated(menu.plan, item, menu.tokens[index], chips[index]))
         }
         return response.build()
     }
 
-    private fun authenticated(plan: PopupPlan, item: PopupRow, token: String): Dataset {
+    // A keyboard with a broken request must not cost the user the dropdown.
+    private fun chips(rows: List<PopupRow>, keyboard: InlineSuggestionsRequest?) =
+        runCatching { inlineChips(rows, keyboard) }.getOrElse {
+            Log.w(TAG, "inline failed ${it.javaClass.simpleName}")
+            emptyMap()
+        }
+
+    private fun authenticated(
+        plan: PopupPlan, item: PopupRow, token: String, chip: InlinePresentation?,
+    ): Dataset {
         val intent = Intent(this, PopupSelectionActivity::class.java)
             .setAction(Intent.ACTION_VIEW).setData(Uri.parse(token))
         val auth = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE)
         val dataset = Dataset.Builder(row(item)).setAuthentication(auth.intentSender)
+        chip?.let { dataset.setInlinePresentation(it) }
         plan.username?.let { dataset.setValue(it, null) }
         dataset.setValue(plan.password, null)
         return dataset.build()

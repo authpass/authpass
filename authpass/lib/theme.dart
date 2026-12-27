@@ -183,6 +183,32 @@ extension AuthPassColors on ColorScheme {
       _pick(const Color(0xFF3B4292), const Color(0xFF545CB4));
   Color get onKeyBottom => const Color(0xFFFFFFFF);
 
+  /// The background and the letter of the tile for an entry without an icon.
+  ///
+  /// The same [id] always gets the same colors, on every device.
+  (Color, Color) letterTile(String id) {
+    final tiles = brightness == Brightness.dark ? _darkTiles : _lightTiles;
+    final sum = id.codeUnits.fold(0, (sum, unit) => (sum * 31 + unit) & 0xffff);
+    return tiles[sum % tiles.length];
+  }
+
+  static const _lightTiles = [
+    (Color(0xFFD9DDFB), Color(0xFF2B3182)),
+    (Color(0xFFD3EBDD), Color(0xFF17543A)),
+    (Color(0xFFFBE0D2), Color(0xFF7A3413)),
+    (Color(0xFFDCE9F5), Color(0xFF1C4B74)),
+    (Color(0xFFF6DCE9), Color(0xFF7A1F4E)),
+    (Color(0xFFECE6CF), Color(0xFF574813)),
+  ];
+  static const _darkTiles = [
+    (Color(0xFF343B7E), Color(0xFFD9DDFB)),
+    (Color(0xFF1F4735), Color(0xFFC4EBD5)),
+    (Color(0xFF5A3020), Color(0xFFFBDCCB)),
+    (Color(0xFF234560), Color(0xFFCFE5F8)),
+    (Color(0xFF572940), Color(0xFFF8D3E5)),
+    (Color(0xFF454024), Color(0xFFEEE6C2)),
+  ];
+
   /// Behind the key while a vault is locked.
   Color get lockedSurface => _pick(primaryContainer, surface);
 }

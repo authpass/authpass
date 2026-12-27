@@ -167,8 +167,8 @@ class FileSourceCloudStorage extends FileSource {
       );
       final message =
           'Error while loading from cloud storage. ${toStringDisplay()} ${cachedVersion != null ? 'Using cached version!' : ''}'; // NON-NLS
-      throw (e is CloudSignInRequiredException
-              ? CloudSignInRequiredException(message)
+      throw (e is StorageSignInRequiredException
+              ? StorageSignInRequiredException(message)
               : LoadFileException(message))
           .causedBy(e, stackTrace);
     } catch (e, stackTrace) {

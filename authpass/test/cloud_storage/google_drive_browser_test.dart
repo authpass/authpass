@@ -286,7 +286,7 @@ void main() {
       tokenResponse = (_) => _json({'error': 'invalid_grant'}, status: 400);
       await expectLater(
         withGoogle(provider.list),
-        throwsA(isA<CloudSignInRequiredException>()),
+        throwsA(isA<StorageSignInRequiredException>()),
       );
       expect(provider.isAuthenticated, isFalse);
       expect(helper.credentials, isEmpty);
@@ -358,7 +358,7 @@ void main() {
       await expectLater(
         withGoogle(provider.list),
         throwsA(
-          isA<CloudSignInRequiredException>().having(
+          isA<StorageSignInRequiredException>().having(
             (e) => e.message,
             'message',
             contains('sign in to Google Drive again'),
@@ -375,7 +375,7 @@ void main() {
       for (var i = 0; i < 2; i++) {
         await expectLater(
           withGoogle(() => provider.loadFile({'id': '1', 'name': 'a.kdbx'})),
-          throwsA(isA<CloudSignInRequiredException>()),
+          throwsA(isA<StorageSignInRequiredException>()),
         );
       }
     });

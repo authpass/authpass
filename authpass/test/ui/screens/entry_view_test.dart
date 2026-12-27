@@ -7,6 +7,7 @@ import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
+import 'package:authpass/ui/widgets/swipe_to_copy.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
@@ -865,6 +866,114 @@ void main() {
         expect(copied, ['s3cret', 'jane']);
       });
     }
+
+    /// Copies [label] from the menu, and stops when the row is moved farthest.
+    Future<void> copyFromMenu(
+      WidgetTester tester,
+      AppLocalizations loc,
+      String label,
+    ) async {
+      await tester.tap(find.byTooltip(loc.entryCopyAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+    }
+
+    for (final (language, passwordRight) in [('en', true), ('he', false)]) {
+      testWidgets('the menu plays the swipe in $language', (tester) async {
+        tester.platformDispatcher.localesTestValue = [Locale(language)];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+        await show(
+          tester,
+          login,
+          platform: TargetPlatform.android,
+          textScaler: const TextScaler.linear(2),
+        );
+        final loc = lookupAppLocalizations(Locale(language));
+        final row = find.text('Login');
+        final place = tester.getCenter(row).dx;
+        final width = tester.getSize(find.byType(SwipeToCopy).first).width;
+        for (final (label, background, right) in [
+          (loc.swipeCopyPassword, loc.fieldPassword, passwordRight),
+          (loc.swipeCopyUsername, loc.fieldUserName, !passwordRight),
+        ]) {
+          copied.clear();
+          await copyFromMenu(tester, loc, label);
+          expect(find.text(label), findsNothing);
+          final moved = tester.getCenter(row).dx - place;
+          expect(moved, moreOrLessEquals((right ? 0.4 : -0.4) * width));
+          // The whole label is next to the row, not behind it.
+          final hint = tester.getRect(find.text(background));
+          expect(right ? hint.right : width - hint.left, lessThan(moved.abs()));
+          await tester.pumpAndSettle();
+          expect(find.text(background), findsNothing);
+          expect(tester.getCenter(row).dx, place);
+          expect(copied, [right == passwordRight ? 's3cret' : 'jane']);
+        }
+      });
+    }
+
+    testWidgets('a real swipe ends the one from the menu', (tester) async {
+      await show(tester, login, platform: TargetPlatform.android);
+      final row = find.text('Login');
+      final place = tester.getCenter(row).dx;
+      await copyFromMenu(tester, loc, loc.swipeCopyUsername);
+      expect(tester.getCenter(row).dx, lessThan(place));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(SwipeToCopy).first),
+      );
+      await gesture.moveBy(const Offset(40, 0));
+      await gesture.moveBy(const Offset(200, 0));
+      await tester.pump();
+      expect(find.text(loc.fieldUserName), findsNothing);
+      expect(find.text(loc.fieldPassword), findsOneWidget);
+      expect(tester.getCenter(row).dx, greaterThan(place));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(row).dx, place);
+      expect(copied, ['jane', 's3cret']);
+    });
+
+    testWidgets('no swipe is played where it teaches nothing', (tester) async {
+      await withClock(Clock.fixed(time), () async {
+        await show(
+          tester,
+          {...login, 'otp': ProtectedValue.fromString(token)},
+          platform: TargetPlatform.android,
+        );
+        final place = tester.getCenter(find.text('Login'));
+        // Codes have no swipe.
+        await copyFromMenu(tester, loc, loc.entryCopyValue(loc.entryCode));
+        expect(tester.getCenter(find.text('Login')), place);
+        await tester.pumpAndSettle();
+
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        for (final features in const [
+          FakeAccessibilityFeatures(disableAnimations: true),
+          FakeAccessibilityFeatures(reduceMotion: true),
+        ]) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+          await tester.pumpAndSettle();
+          await copyFromMenu(tester, loc, loc.swipeCopyPassword);
+          expect(tester.getCenter(find.text('Login')), place);
+          expect(find.text(loc.fieldPassword), findsNothing);
+          await tester.pumpAndSettle();
+        }
+        expect(copied, ['287082', 's3cret', 's3cret']);
+      });
+    });
+
+    testWidgets('a computer plays no swipe', (tester) async {
+      await show(tester, login);
+      final place = tester.getCenter(find.text('Login'));
+      await copyFromMenu(tester, loc, loc.swipeCopyPassword);
+      expect(tester.getCenter(find.text('Login')), place);
+      expect(find.text(loc.fieldPassword), findsNothing);
+      expect(copied, ['s3cret']);
+    });
 
     testWidgets('offers a button for each value under the mouse', (
       tester,

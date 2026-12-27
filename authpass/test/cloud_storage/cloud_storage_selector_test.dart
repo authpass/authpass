@@ -35,7 +35,7 @@ class _FakeProvider extends Fake implements CloudStorageProvider {
   @override
   Future<SearchResponse> search({String name = ''}) async {
     isAuthenticated = false;
-    throw CloudSignInRequiredException('test');
+    throw StorageSignInRequiredException('test');
   }
 
   @override

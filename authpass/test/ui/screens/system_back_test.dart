@@ -226,7 +226,43 @@ void main() {
       expect(closed, 0);
       expect(handlesBack, isFalse);
     }, variant: layouts);
+
+    testWidgets('$name hides the keyboard before it ends a search', (
+      tester,
+    ) async {
+      await show(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await search(tester);
+
+      await goBack(tester);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(find.text('nothing'), findsOneWidget);
+      expect(handlesBack, isTrue);
+
+      // Even while the keyboard still slides away.
+      await goBack(tester);
+      expect(find.text('nothing'), findsNothing);
+      expect(closed, 0);
+      expect(handlesBack, isFalse);
+    }, variant: layouts);
   }
+
+  testWidgets('the keyboard stays hidden after opening a result', (
+    tester,
+  ) async {
+    await show(tester, size: phone);
+    await tester.enterText(find.byType(TextField), 'login');
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.byType(PasswordEntryTile));
+    await tester.pumpAndSettle();
+    expect(details, findsOneWidget);
+
+    await back(tester);
+    expect(find.byType(PasswordEntryTile), findsOneWidget);
+    expect(find.text('login'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
 
   testWidgets('a swipe leaves an entry', (tester) async {
     await show(tester);

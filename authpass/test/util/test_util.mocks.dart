@@ -17,9 +17,10 @@ import 'package:authpass/bloc/kdbx/file_content.dart' as _i13;
 import 'package:authpass/bloc/kdbx/file_source.dart' as _i12;
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart' as _i11;
 import 'package:authpass/bloc/kdbx/unfinished_save.dart' as _i17;
+import 'package:authpass/bloc/kdbx/vault_protection.dart' as _i21;
 import 'package:authpass/bloc/kdbx_bloc.dart' as _i6;
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart'
-    as _i21;
+    as _i22;
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart' as _i5;
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart' as _i20;
 import 'package:authpass/env/_base.dart' as _i2;
@@ -123,14 +124,19 @@ class _FakeKdbxEntry_13 extends _i1.SmartFake implements _i9.KdbxEntry {
     : super(parent, parentInvocation);
 }
 
-class _FakeFileContent_14 extends _i1.SmartFake implements _i13.FileContent {
-  _FakeFileContent_14(Object parent, Invocation parentInvocation)
+class _FakeDuration_14 extends _i1.SmartFake implements Duration {
+  _FakeDuration_14(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeAttachmentProvider_15 extends _i1.SmartFake
+class _FakeFileContent_15 extends _i1.SmartFake implements _i13.FileContent {
+  _FakeFileContent_15(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
+class _FakeAttachmentProvider_16 extends _i1.SmartFake
     implements _i6.AttachmentProvider {
-  _FakeAttachmentProvider_15(Object parent, Invocation parentInvocation)
+  _FakeAttachmentProvider_16(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
@@ -753,10 +759,24 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i14.Future<bool>);
 
   @override
+  _i14.Future<Duration> measureProtection(_i21.VaultProtection? protection) =>
+      (super.noSuchMethod(
+            Invocation.method(#measureProtection, [protection]),
+            returnValue: _i14.Future<Duration>.value(
+              _FakeDuration_14(
+                this,
+                Invocation.method(#measureProtection, [protection]),
+              ),
+            ),
+          )
+          as _i14.Future<Duration>);
+
+  @override
   _i14.Future<_i13.FileContent> saveFile(
     _i9.KdbxFile? file, {
     _i12.FileSource? toFileSource,
     _i9.Credentials? updateCredentials,
+    _i21.VaultProtection? updateProtection,
   }) =>
       (super.noSuchMethod(
             Invocation.method(
@@ -765,10 +785,11 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               {
                 #toFileSource: toFileSource,
                 #updateCredentials: updateCredentials,
+                #updateProtection: updateProtection,
               },
             ),
             returnValue: _i14.Future<_i13.FileContent>.value(
-              _FakeFileContent_14(
+              _FakeFileContent_15(
                 this,
                 Invocation.method(
                   #saveFile,
@@ -776,6 +797,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
                   {
                     #toFileSource: toFileSource,
                     #updateCredentials: updateCredentials,
+                    #updateProtection: updateProtection,
                   },
                 ),
               ),
@@ -899,7 +921,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
       (super.noSuchMethod(
             Invocation.method(#attachmentProviderForFileSource, [file]),
             returnValue: _i14.Future<_i6.AttachmentProvider>.value(
-              _FakeAttachmentProvider_15(
+              _FakeAttachmentProvider_16(
                 this,
                 Invocation.method(#attachmentProviderForFileSource, [file]),
               ),
@@ -908,9 +930,9 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i14.Future<_i6.AttachmentProvider>);
 
   @override
-  _i21.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
+  _i22.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
       (super.noSuchMethod(Invocation.method(#attachmentInfo, [binary]))
-          as _i21.AuthPassExternalAttachment?);
+          as _i22.AuthPassExternalAttachment?);
 
   @override
   bool attachmentIsFromCloud(_i9.KdbxBinary? binary) =>

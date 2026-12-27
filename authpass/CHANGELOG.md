@@ -6,17 +6,22 @@ release notes. Untagged entries go everywhere.
 
 ## 2.0.0
 
-* A new look and app icon, the same on every platform, in light and dark.
-* New navigation: entries, groups, generator and settings are one tap away. Search is always visible.
-* Entries open for reading. One tap copies a username, password or code.
+* A new look on every platform, in light and dark.
+* Everything is one tap away. Better search, and favorites.
+* Entries open for reading. One tap copies.
 * [android, ios] Swipe an entry right to copy its password, left for the username.
-* Clearer screens to create, open and unlock a vault.
+* See how safe a vault is, and which passwords are weak or reused.
+* AuthPass Cloud mail shows codes and links right away.
 * Databases are now called vaults.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.
+* [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [linux, windows] Google Drive works again. You sign in with your browser.
+* [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
+* [web] Keep vaults saved in one browser tab when another tab is open.
+* [web] The start page lists every vault stored in the browser, and can delete one after offering to download it.
 
 ## 1.10.1
 

@@ -89,6 +89,18 @@ void main() {
         }
       });
 
+      test('the letter of every tile is readable', () {
+        final tiles = {
+          for (var i = 0; i < 100; i++) ...{colors.letterTile('entry $i')},
+        };
+        expect(tiles, hasLength(6));
+        for (final (background, letter) in tiles) {
+          expect(_contrast(letter, background), greaterThanOrEqualTo(4.5));
+          // While the entry is selected.
+          expect(_contrast(letter, colors.surface), greaterThanOrEqualTo(4.5));
+        }
+      });
+
       test('the border of a control is visible', () {
         for (final name in ['surface', 'surfaceContainer']) {
           expect(

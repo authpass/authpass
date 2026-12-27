@@ -1,0 +1,138 @@
+// Only Chrome launches this program. It passes one message to AuthPass and
+// one answer back. Linked statically, so that nothing can be preloaded.
+//
+// Other programs of the same user can still get around the checks, for example
+// by loading their own code into Chrome. See the README.
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+#include "identity.h"
+
+namespace {
+constexpr size_t kMax = 1024 + 4;
+
+// The program of a running process, empty if it belongs to another user, has
+// ended or was replaced.
+std::string program(pid_t pid) {
+  char path[4096];
+  const auto link = "/proc/" + std::to_string(pid) + "/exe";
+  const ssize_t length = readlink(link.c_str(), path, sizeof(path));
+  if (length <= 0 || length >= static_cast<ssize_t>(sizeof(path))) return {};
+  return std::string(path, static_cast<size_t>(length));
+}
+
+std::string directory() {
+  const auto path = program(getpid());
+  return path.empty() ? path : path.substr(0, path.rfind('/'));
+}
+
+// The same as in security.dart. Only for finding AuthPass, which is checked
+// below.
+std::string socketPath(const std::string& folder) {
+  const char* runtime = getenv("XDG_RUNTIME_DIR");
+  struct stat info {};
+  if (!runtime || runtime[0] != '/' || stat(runtime, &info) != 0 ||
+      !S_ISDIR(info.st_mode) || info.st_uid != getuid() || (info.st_mode & 077)) {
+    return {};
+  }
+  uint64_t hash = 0xcbf29ce484222325;
+  for (const char c : folder) {
+    hash = (hash ^ static_cast<unsigned char>(c)) * 0x100000001b3;
+  }
+  char id[17];
+  snprintf(id, sizeof(id), "%016llx", static_cast<unsigned long long>(hash));
+  return std::string(runtime) + "/authpass-chrome-" + id;
+}
+
+// After an update, Linux calls the Chrome that still runs deleted. Only the
+// administrator can create a file with such a name in its folder.
+bool startedByChrome() {
+  const auto parent = program(getppid());
+  return parent == kChrome || parent == std::string(kChrome) + " (deleted)";
+}
+
+// Chrome sends nothing more while it waits. More input or a closed port both
+// withdraw the request.
+bool silent(int fd) {
+  pollfd state{fd, POLLIN | POLLRDHUP, 0};
+  return poll(&state, 1, 0) == 0;
+}
+
+// One message with its length in front. Returns 0 for anything else.
+size_t readFrame(int from, unsigned char* bytes, int timeout, int watch = -1) {
+  using Clock = std::chrono::steady_clock;
+  const auto deadline = Clock::now() + std::chrono::milliseconds(timeout);
+  size_t used = 0;
+  while (true) {
+    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+        deadline - Clock::now()).count();
+    if (left <= 0) return 0;
+    pollfd states[2] = {{from, POLLIN, 0}, {watch, POLLIN | POLLRDHUP, 0}};
+    const int ready = poll(states, 2, static_cast<int>(left));
+    if (ready < 0 && errno == EINTR) continue;
+    if (ready <= 0 || states[1].revents) return 0;
+    const ssize_t count = read(from, bytes + used, kMax - used);
+    if (count <= 0) return 0;
+    used += static_cast<size_t>(count);
+    if (used < 4) continue;
+    uint32_t length;
+    memcpy(&length, bytes, 4);
+    if (!length || length > kMax - 4 || used > length + 4) return 0;
+    if (used == length + 4) return used;
+  }
+}
+
+bool writeAll(int to, const unsigned char* bytes, size_t size) {
+  while (size) {
+    const ssize_t count = write(to, bytes, size);
+    if (count < 0 && errno == EINTR) continue;
+    if (count <= 0) return false;
+    bytes += count;
+    size -= static_cast<size_t>(count);
+  }
+  return true;
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc != 2 || strcmp(argv[1], kOrigin) != 0) return 64;
+  if (!startedByChrome()) return 77;
+  signal(SIGPIPE, SIG_IGN);
+  unsigned char frame[kMax];
+  const size_t request = readFrame(STDIN_FILENO, frame, 3000);
+  if (!request) return 1;
+
+  const auto folder = directory();
+  const auto path = folder.empty() ? folder : socketPath(folder);
+  sockaddr_un address{};
+  address.sun_family = AF_UNIX;
+  if (path.empty() || path.size() >= sizeof(address.sun_path)) return 1;
+  memcpy(address.sun_path, path.c_str(), path.size() + 1);
+  const int app = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  if (app < 0 || connect(app, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+    return 1;
+  }
+  ucred server{};
+  socklen_t size = sizeof(server);
+  if (getsockopt(app, SOL_SOCKET, SO_PEERCRED, &server, &size) != 0 ||
+      server.uid != getuid() || program(server.pid) != folder + "/authpass" ||
+      !startedByChrome() || !silent(STDIN_FILENO) || !writeAll(app, frame, request)) {
+    return 1;
+  }
+  const size_t reply = readFrame(app, frame, 305000, STDIN_FILENO);
+  return reply && silent(STDIN_FILENO) && startedByChrome() &&
+      writeAll(STDOUT_FILENO, frame, reply) ? 0 : 1;
+}

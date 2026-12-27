@@ -163,7 +163,9 @@ class GoogleDriveBrowserProvider
     } on Exception catch (e) {
       _logger.severe('Unable to delete the sign-in (${e.runtimeType}).');
     }
-    throw CloudSignInRequiredException('Please sign in to Google Drive again.');
+    throw StorageSignInRequiredException(
+      'Please sign in to Google Drive again.',
+    );
   }
 
   /// Doesn't tell Google. That could also sign out AuthPass on the user's other

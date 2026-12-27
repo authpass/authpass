@@ -29,6 +29,7 @@ WHAT YOU NEED
 • The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/#download
 • Windows 11 with Windows Hello, and Chrome installed for all users. AuthPass from the Microsoft Store can’t connect to Chrome yet.
 • Or an Apple Silicon Mac with macOS 15 or later.
+• Or Linux x64 with AuthPass 2.0.0 or later, not from the Snap Store or Flathub, and Chrome from google.com/chrome.
 
 Try it with a made-up login at https://web.authpass.app/autofill-test.html
 
@@ -127,10 +128,11 @@ The field takes at most 500 characters. The installer link names the exact build
 that was tested, because every push to a `windows` branch moves the `latest`
 link. For each submission, link the newest build you tested. Extension 0.6.0
 pairs only with build 2654 or later, and 0.5.2 only with 2629 or earlier. The
-server deletes builds after 60 days unless the website or a `latest` or stable
-link refers to them, so check the link again if a review takes long. In step 3,
-use the menu name of the linked build: **Chrome autofill** in 1.10.0,
-**AutoFill** in later versions.
+server deletes builds after 3 days, except the 10 newest of each kind and those
+that the website or a `latest` or stable link refers to. Link a stable build if
+you can, and check the link again during the review. In step 3, use the menu
+names of the linked build: **Preferences > Chrome autofill** in 1.10.0,
+**Settings > AutoFill** from 2.0.0 on.
 
 ```text
 No account needed. Needs Windows 11 x64, Windows Hello (PIN is enough) and Chrome installed for all users.
@@ -148,6 +150,8 @@ Watch or, on a Mac with neither, the Mac password.
 
 ## Before submission
 
+- The texts mention Linux. Submit them only once an AuthPass for Linux that
+  works with Chrome is released, or take Linux out again for that version.
 - If an older version is still in review, choose **Cancel review** in the
   dashboard first. Only then can you upload the new package.
 - Publish 0.7.0 before or together with the first AuthPass release after

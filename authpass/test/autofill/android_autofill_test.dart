@@ -543,6 +543,8 @@ void main() {
     ) async {
       const service = MethodChannel('codeux.design/autofill_service');
       var previews = false;
+      var inline = false;
+      var refuse = true;
       var enabled = false;
       addTearDown(() async {
         messenger.setMockMethodCallHandler(channel, null);
@@ -564,7 +566,15 @@ void main() {
           previews = call.arguments as bool;
           return true;
         }
-        return previews;
+        if (call.method == 'setInline') {
+          // Android refuses while AuthPass is locked.
+          if (refuse) {
+            return false;
+          }
+          inline = call.arguments as bool;
+          return true;
+        }
+        return call.method == 'inline' ? inline : previews;
       });
       await AndroidPopupSession.initialize();
       final loc = AppLocalizationsEn();
@@ -590,6 +600,25 @@ void main() {
       await tester.tap(find.text(loc.androidAutofillPreviews));
       await tester.pumpAndSettle();
       expect(previews, isTrue);
+
+      final keyboard = find.widgetWithText(
+        SwitchListTile,
+        loc.androidAutofillInline,
+      );
+      bool shown() => tester.widget<SwitchListTile>(keyboard).value;
+      expect(shown(), isFalse);
+      await tester.ensureVisible(keyboard);
+      await tester.tap(keyboard);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidAutofillInlineFailed), findsOneWidget);
+      expect(shown(), isFalse);
+      refuse = false;
+      ScaffoldMessenger.of(tester.element(keyboard)).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(keyboard);
+      await tester.pumpAndSettle();
+      expect(inline, isTrue);
+      expect(shown(), isTrue);
     });
 
     testWidgets('only user input signals activity without sending text', (

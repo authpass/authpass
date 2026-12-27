@@ -37,8 +37,9 @@ class LoadFileException extends ExceptionWithMessage implements Exception {
 }
 
 /// The user has to sign in to the cloud storage, for the first time or again.
-class CloudSignInRequiredException extends LoadFileException {
-  CloudSignInRequiredException(super.message);
+/// AuthPass Cloud has its own exception for this.
+class StorageSignInRequiredException extends LoadFileException {
+  StorageSignInRequiredException(super.message);
 }
 
 class LoadFileNotFoundException extends LoadFileException {
@@ -367,7 +368,7 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   Future<CLIENT> requireAuthenticatedClient() async {
     return (_client ??= await _loadStoredCredentials().then((client) async {
       if (client == null) {
-        throw CloudSignInRequiredException(
+        throw StorageSignInRequiredException(
           'Unable to load cloud storage credentials.',
         );
       }

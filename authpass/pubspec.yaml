@@ -31,7 +31,8 @@ dependencies:
   # without compression.
   # 2.10.0 keeps the data added by KDBX 4.1 and the protection of empty fields.
   # 2.11.1 logs no names, and opens KDBX 3 files with attachments on the web.
-  kdbx: ^2.11.1
+  # 2.11.2 adds, moves and merges thousands of entries without long waits.
+  kdbx: ^2.11.2
 #  argon2_ffi: ^1.0.0+2
   argon2_ffi:
     git:
@@ -234,6 +235,7 @@ dependencies:
   # AuthPass Cloud email deps
   enough_mail: ^3.0.0
   flutter_widget_from_html: ^0.18.0
+  html: ^0.15.4
 #  flutter_html: #^2.0.0-nullsafety.1
 #    git:
 #      url: https://github.com/Sub6Resources/flutter_html.git
@@ -266,8 +268,10 @@ dependencies:
     git:
       url: https://github.com/authpass/window_manager.git
       ref: remove-web
-  # AutoFill in Chrome on Windows. The Mac app uses CryptoKit.
+  # AutoFill in Chrome on Linux and Windows. The Mac app uses CryptoKit.
   cryptography: ^2.7.0
+  # Notices when the session is locked on Linux.
+  dbus: ^0.8.1
   material_symbols_icons: ^4.2960.0
 
 dev_dependencies:

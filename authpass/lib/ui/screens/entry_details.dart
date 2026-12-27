@@ -8,6 +8,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
@@ -262,12 +263,16 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
       appBar: AppBar(
         actions: <Widget>[
           // After moving the entry, for example, or if saving did not work.
-          if (isDirty || entry.isDirty) ...[
+          // The star saves by itself.
+          if ((isDirty || entry.isDirty) && task == null) ...[
             IconButton(
               icon: const Icon(AppIcons.save),
               tooltip: loc.saveButtonLabel,
               onPressed: saveCallback,
             ),
+          ],
+          if (_fields.isAttached && !entry.isInRecycleBin()) ...[
+            _favoriteButton(loc),
           ],
           TextButton.icon(
             icon: const Icon(AppIcons.edit),
@@ -417,6 +422,31 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
     );
   }
 
+  Widget _favoriteButton(AppLocalizations loc) {
+    final entry = widget.entry;
+    final isFavorite = entry.isFavorite;
+    final colors = Theme.of(context).colorScheme;
+    final color = isFavorite ? colors.primary : colors.onSurfaceVariant;
+    final save = saveCallback;
+    return IconButton(
+      icon: Icon(AppIcons.favorite, fill: isFavorite ? 1 : 0),
+      color: color,
+      // It keeps its color while the vault is saved.
+      disabledColor: color,
+      tooltip: isFavorite ? loc.favoriteRemove : loc.favoriteAdd,
+      onPressed: save == null
+          ? null
+          : () {
+              final source = _kdbxBloc!.fileForKdbxFile(file).fileSource;
+              if (source.supportsWrite) {
+                entry.setFavorite(!isFavorite);
+              }
+              // Otherwise this only says that the vault can't be changed.
+              save();
+            },
+    );
+  }
+
   Widget _buildForm(EntryViewModel vm) {
     final loc = AppLocalizations.of(context);
     return Scaffold(
@@ -562,21 +592,24 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
         }
         _releaseRefresh?.call();
         setState(() => _releaseRefresh = null);
-        try {
-          await kdbxBloc.saveFile(file);
-        } on StorageException catch (e, stackTrace) {
-          _logger.warning('Error while saving database.', e, stackTrace);
-          if (!mounted) {
+        var saveAgain = true;
+        while (saveAgain) {
+          saveAgain = false;
+          try {
+            await kdbxBloc.saveFile(file);
+          } on StorageException catch (e, stackTrace) {
+            _logger.warning('Error while saving database.', e, stackTrace);
+            if (!mounted) {
+              rethrow;
+            }
+            saveAgain = await DialogUtils.showSaveError(context, e);
+          } catch (e, stackTrace) {
+            _logger.severe('Error while saving database.', e, stackTrace);
+            if (mounted) {
+              await DialogUtils.showSaveError(context, e);
+            }
             rethrow;
           }
-          await DialogUtils.showSaveError(context, e);
-          return;
-        } catch (e, stackTrace) {
-          _logger.severe('Error while saving database.', e, stackTrace);
-          if (mounted) {
-            await DialogUtils.showSaveError(context, e);
-          }
-          rethrow;
         }
       } else {
         await DialogUtils.showSimpleAlertDialog(

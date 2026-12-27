@@ -188,6 +188,7 @@ void main() {
             'e_a',
             'e_n',
             for (var i = 1; i <= 6; i++) 'dimension$i',
+            if (Platform.isLinux) ...['dimension7', 'dimension8'],
           ]),
         ),
       );

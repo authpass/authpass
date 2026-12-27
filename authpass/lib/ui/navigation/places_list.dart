@@ -100,7 +100,17 @@ class PlacesList extends StatelessWidget {
                 const AllEntries(),
               ),
             ],
-            _Header(
+            // The sheet of a phone is short, and the list there starts with
+            // the favorites.
+            if (!showVaults ||
+                const Favorites().entries(kdbxFiles).isNotEmpty) ...[
+              entriesTile(
+                AppIcons.favorite,
+                loc.placeFavorites,
+                const Favorites(),
+              ),
+            ],
+            PlacesHeading(
               title: withVaults ? loc.placesVaults : loc.groupListAppBarTitle,
               actions: [
                 if (!readOnly) ...[
@@ -250,8 +260,49 @@ class PlacesList extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.actions});
+/// The title of a list which opens the other places to go to.
+class PlaceTitle extends StatelessWidget {
+  const PlaceTitle({
+    super.key,
+    required this.title,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final Widget title;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: title),
+            const SizedBox(width: 4),
+            Icon(
+              AppIcons.expandMore,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class PlacesHeading extends StatelessWidget {
+  const PlacesHeading({
+    super.key,
+    required this.title,
+    this.actions = const [],
+  });
 
   final String title;
   final List<Widget> actions;

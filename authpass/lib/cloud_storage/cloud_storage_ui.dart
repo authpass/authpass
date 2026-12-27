@@ -257,7 +257,7 @@ class _CloudStorageSearchState extends State<CloudStorageSearch>
       final SearchResponse results;
       try {
         results = await widget.provider.search(name: _searchController.text);
-      } on CloudSignInRequiredException {
+      } on StorageSignInRequiredException {
         widget.onSignedOut();
         return;
       }
@@ -414,7 +414,7 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
       final SearchResponse response;
       try {
         response = await widget.provider.list(parent: _folder);
-      } on CloudSignInRequiredException {
+      } on StorageSignInRequiredException {
         widget.onSignedOut();
         return;
       }

@@ -37,6 +37,10 @@ jobs:
         libgtk-3-dev libx11-dev \
         libsecret-1-dev \
         keybinder-3.0
+    # Builds the helper for Chrome, see build_host.sh.
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
     - name: ci-install-deps
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
