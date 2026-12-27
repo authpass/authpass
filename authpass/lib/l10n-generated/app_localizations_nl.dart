@@ -554,6 +554,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get fieldTitle => 'Titel';
 
   @override
+  String get fieldNotes => 'Notes';
+
+  @override
   String get fieldTotp => 'Eenmalig wachtwoord (Tijd gebaseerd)';
 
   @override
@@ -2206,6 +2209,39 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get notPngError => 'Het gekozen bestand is geen PNG.';
+
+  @override
+  String get entryFormGroup => 'Group';
+
+  @override
+  String get entryFormMoreFields => 'More fields';
+
+  @override
+  String get entryFormGenerate => 'Generate';
+
+  @override
+  String get entryFormScanCode => 'Scan a QR code or type a key';
+
+  @override
+  String get entryFormTypeCode => 'Paste or type a key';
+
+  @override
+  String get entryFormTitleHint => 'For example the website name';
+
+  @override
+  String get entryFormHideValue => 'Hide value';
+
+  @override
+  String get entryFormRemoveField => 'Remove';
+
+  @override
+  String get generatorUse => 'Use password';
+
+  @override
+  String get entryFormReplaceCode => 'Set up a new code';
+
+  @override
+  String get entryFormDelete => 'Delete entry';
 
   @override
   String get entryAddField => 'Veld toevoegen';

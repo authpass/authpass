@@ -16,6 +16,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
@@ -28,6 +29,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
@@ -267,12 +269,13 @@ void _testTotp(
             ),
           ),
         );
-        final w = find
-            .descendant(
-              of: find.byType(EntryField),
-              matching: find.byType(Text),
-            )
-            .first;
+        final w = find.descendant(
+          of: find.byType(EntryField),
+          matching: find.descendant(
+            of: find.byType(OtpFieldEntryEditor),
+            matching: find.byType(Text),
+          ),
+        );
         expect(w, findsOneWidget);
         final otpCode = w.evaluate().single.widget as Text;
         expect(otpCode.data, expectCode);
@@ -394,7 +397,7 @@ void main() {
       expect(entry.getString(KdbxKey('OTPAuth')), isNull);
     });
 
-    testWidgets('add field menu offers a single TOTP entry, stored as otp', (
+    testWidgets('the button for a field asks for a name', (
       tester,
     ) async {
       KdbxKey? added;
@@ -413,11 +416,10 @@ void main() {
       );
       await tester.tap(find.byType(AddFieldButton));
       await tester.pumpAndSettle();
-      final totp = find.text(AppLocalizationsEn().fieldTotp);
-      expect(totp, findsOneWidget);
-      await tester.tap(totp);
+      await tester.enterText(find.byType(TextField), 'Security question');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(added?.key, 'otp');
+      expect(added?.key, 'Security question');
     });
   });
 
@@ -599,6 +601,26 @@ void main() {
       entry.reorderStrings([KdbxKey('Epsilon')]);
       draft.refresh(hasPendingEdit: (_) => false);
       expect(draftKeys(), ['Epsilon', 'Alpha', 'Beta', 'Gamma', 'Delta']);
+    });
+
+    test('a field takes the place of another one', () {
+      bool canMove(KdbxKey key) => key.key != 'Beta';
+      bool moveTo(String key, String target) =>
+          draft.moveTo(KdbxKey(key), KdbxKey(target), canMove: canMove);
+      expect(moveTo('Delta', 'Alpha'), isTrue);
+      // Beta can't be moved and stays the second one.
+      expect(draftKeys(), ['Delta', 'Beta', 'Alpha', 'Gamma']);
+      expect(moveTo('Delta', 'Gamma'), isTrue);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+      for (final (key, target) in [
+        ('Alpha', 'Alpha'),
+        ('Alpha', 'Beta'),
+        ('Beta', 'Alpha'),
+        ('Alpha', 'Missing'),
+      ]) {
+        expect(moveTo(key, target), isFalse);
+      }
+      expect(draftKeys(), entryKeys());
     });
 
     test('a move skips a field deleted in the draft', () {
@@ -1272,9 +1294,7 @@ void main() {
       testWidgets('a counter token is not added from an $name', (tester) async {
         final entry = await pumpEntry(tester);
         final loc = AppLocalizationsEn();
-        await tester.tap(find.byType(AddFieldButton));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(loc.fieldTotp));
+        await tester.tap(find.text(loc.entryFormTypeCode));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.descendant(
@@ -1294,6 +1314,19 @@ void main() {
         expect(entry.getString(KdbxKey('otp')), isNull);
       });
     }
+
+    testWidgets('a code is not listed among the other fields', (tester) async {
+      await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('TOTP Seed'): PlainValue('3TBQAZ2XLJ54LTUMVVLJTPAST5TZANMF'),
+        },
+      );
+      final loc = AppLocalizationsEn();
+      expect(fieldNamed('TOTP Seed'), findsOneWidget);
+      expect(find.text(loc.entryFormMoreFields), findsNothing);
+      expect(find.text(loc.entryFormTypeCode), findsNothing);
+    });
 
     testWidgets('unmounted preferred TOTP never copies a seed or legacy code', (
       tester,
@@ -1474,6 +1507,24 @@ void main() {
     }
 
     Future<void> menu(WidgetTester tester, Finder field, String label) async {
+      final loc = AppLocalizationsEn();
+      // A field of the user shows these without a menu.
+      final widget = tester.widget<EntryField>(field);
+      final direct = widget.commonField == null
+          ? {
+              loc.fieldRename: widget.fieldKey.key,
+              loc.fieldProtect: loc.entryFormHideValue,
+              loc.fieldUnprotect: loc.entryFormHideValue,
+              loc.deleteAction: loc.entryFormRemoveField,
+            }[label]
+          : null;
+      if (direct != null) {
+        await tester.tap(
+          find.descendant(of: field, matching: find.text(direct)),
+        );
+        await tester.pumpAndSettle();
+        return;
+      }
       await tester.tap(
         find.descendant(of: field, matching: find.byIcon(AppIcons.more)),
       );
@@ -1913,6 +1964,47 @@ void main() {
       expect(textOf(entry, 'Baz'), 'baz');
     });
 
+    testWidgets('the settings of a token stay where they are', (tester) async {
+      final loc = AppLocalizationsEn();
+      final entry = await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxTotp.settings: PlainValue('30;6'),
+          KdbxKey('Bar'): PlainValue('bar'),
+        },
+      );
+      await menu(tester, fieldNamed('Foo'), loc.fieldMoveDown);
+      await tester.tap(
+        find.descendant(
+          of: fieldNamed(KdbxTotp.settings.key),
+          matching: find.byIcon(AppIcons.more),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(loc.fieldPresent), findsOneWidget);
+      expect(find.text(loc.fieldMoveUp), findsNothing);
+      expect(
+        find.descendant(
+          of: fieldNamed(KdbxTotp.settings.key),
+          matching: find.byType(EntryFieldDragHandle),
+        ),
+        findsNothing,
+      );
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(entry.stringEntries.map((e) => e.key.key).toList(), [
+        'Password',
+        'Title',
+        'Bar',
+        KdbxTotp.settings.key,
+        'Foo',
+      ]);
+      expect(textOf(entry, 'Foo'), 'foo');
+      expect(textOf(entry, 'Bar'), 'bar');
+    });
+
     testWidgets('a move alone counts as an edit and is saved', (tester) async {
       final bloc = _FakeKdbxBloc();
       final entry = await pumpEntry(
@@ -2027,10 +2119,15 @@ void main() {
           extra: {KdbxKey('otp'): original},
         );
         expect(find.text('287082'), findsOneWidget);
-        await tester.tap(find.byType(AddFieldButton));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(AppLocalizationsEn().fieldTotp));
-        await tester.pumpAndSettle();
+        expect(
+          find.text(AppLocalizationsEn().entryFormTypeCode),
+          findsNothing,
+        );
+        await menu(
+          tester,
+          fieldNamed('otp'),
+          AppLocalizationsEn().entryFormReplaceCode,
+        );
         await tester.enterText(
           find.descendant(
             of: find.byType(SimplePromptDialog),
@@ -2415,8 +2512,6 @@ void main() {
 
     Future<void> addCustomField(WidgetTester tester, String name) async {
       await tester.tap(find.byType(AddFieldButton));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(AppLocalizationsEn().entryCustomField));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.descendant(

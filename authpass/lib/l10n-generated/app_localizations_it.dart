@@ -554,6 +554,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get fieldTitle => 'Nome';
 
   @override
+  String get fieldNotes => 'Notes';
+
+  @override
   String get fieldTotp => 'Password monouso (varia nel tempo)';
 
   @override
@@ -2208,6 +2211,39 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notPngError => 'Il file scelto non è nel formato PNG.';
+
+  @override
+  String get entryFormGroup => 'Group';
+
+  @override
+  String get entryFormMoreFields => 'More fields';
+
+  @override
+  String get entryFormGenerate => 'Generate';
+
+  @override
+  String get entryFormScanCode => 'Scan a QR code or type a key';
+
+  @override
+  String get entryFormTypeCode => 'Paste or type a key';
+
+  @override
+  String get entryFormTitleHint => 'For example the website name';
+
+  @override
+  String get entryFormHideValue => 'Hide value';
+
+  @override
+  String get entryFormRemoveField => 'Remove';
+
+  @override
+  String get generatorUse => 'Use password';
+
+  @override
+  String get entryFormReplaceCode => 'Set up a new code';
+
+  @override
+  String get entryFormDelete => 'Delete entry';
 
   @override
   String get entryAddField => 'Aggiungi Campo';

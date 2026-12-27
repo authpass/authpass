@@ -52,7 +52,7 @@ class AppBarMenu {
         value: () {
           analytics.events.trackActionPressed(action: 'generatePassword');
           Navigator.of(context).push(
-            PasswordGeneratorScreen.route(finishButton: FinishButtonStyle.save),
+            PasswordGeneratorScreen.route(),
           );
         },
         child: ListTile(
