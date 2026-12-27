@@ -6023,13 +6023,13 @@ abstract class AppLocalizations {
   /// Headline of the first screen, for people who have no vault yet.
   ///
   /// In en, this message translates to:
-  /// **'Your passwords, in one file you own.'**
+  /// **'Remember one password. AuthPass remembers the rest.'**
   String get setupHeadline;
 
   /// Below setupHeadline.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass keeps your logins in an encrypted vault. No account needed.'**
+  /// **'Your logins are in an encrypted vault that belongs to you. No account needed.'**
   String get setupLead;
 
   /// Main choice on the first screen and below the recent vaults. Also the title of the screen where a vault is created.
@@ -6182,6 +6182,216 @@ abstract class AppLocalizations {
   /// **'{location}, last opened {date}'**
   String vaultOpenedOn(String location, String date);
 
+  /// Title of the page which shows five random words as the suggested master password.
+  ///
+  /// In en, this message translates to:
+  /// **'These five words open your vault'**
+  String get passphraseTitle;
+
+  /// Below passphraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'They are the only password you have to remember. AuthPass drew them at random, so nobody can guess them.'**
+  String get passphraseLead;
+
+  /// Button below the five words: draws five new ones.
+  ///
+  /// In en, this message translates to:
+  /// **'Other words'**
+  String get passphraseOther;
+
+  /// First sentence of the hint below the five words of the master password, in bold. passphrasePaperDetails follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Write them on paper and keep it at home.'**
+  String get passphrasePaper;
+
+  /// After passphrasePaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in a photo, a note on the phone or an email. You can change them later. But if you forget them, nobody can reset them, not even us.'**
+  String get passphrasePaperDetails;
+
+  /// Main button below the five words. The next page asks to type them.
+  ///
+  /// In en, this message translates to:
+  /// **'I wrote them down'**
+  String get passphraseWritten;
+
+  /// Button below passphraseWritten, for a master password which people think of themselves.
+  ///
+  /// In en, this message translates to:
+  /// **'I’d rather use my own'**
+  String get passphraseOwn;
+
+  /// Title of the page after passphraseWritten, where the five words have to be typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Type them once'**
+  String get passphraseTypeTitle;
+
+  /// Below passphraseTypeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'From memory, or from your paper. Each word shows up here when it is right.'**
+  String get passphraseTypeLead;
+
+  /// Label of the text field on the page passphraseTypeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your five words'**
+  String get passphraseField;
+
+  /// Below the text field passphraseField.
+  ///
+  /// In en, this message translates to:
+  /// **'In small letters, with a space between the words.'**
+  String get passphraseFieldHint;
+
+  /// Button which shows the five words again, while they are being typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the words'**
+  String get passphraseShow;
+
+  /// Button which hides the five words again, see passphraseShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the words'**
+  String get passphraseHide;
+
+  /// Below the text field passphraseField.
+  ///
+  /// In en, this message translates to:
+  /// **'Word {position} is different.'**
+  String passphraseWrong(int position);
+
+  /// Below the text field passphraseField, when the words are right but written with capital letters or too many spaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Only small letters, one space between the words, and none at the end. AuthPass needs it exactly like that to open the vault.'**
+  String get passphraseInexact;
+
+  /// Below the text field passphraseField.
+  ///
+  /// In en, this message translates to:
+  /// **'These are more than five words.'**
+  String get passphraseTooMany;
+
+  /// Below the text field passphraseField.
+  ///
+  /// In en, this message translates to:
+  /// **'All five words are right.'**
+  String get passphraseRight;
+
+  /// Read by screen readers for one of the five words.
+  ///
+  /// In en, this message translates to:
+  /// **'Word {position}: {word}'**
+  String passphraseWord(int position, String word);
+
+  /// Read by screen readers for one of the five words which was typed correctly.
+  ///
+  /// In en, this message translates to:
+  /// **'Word {position}: {word}, right'**
+  String passphraseWordRight(int position, String word);
+
+  /// Read by screen readers for one of the five words which is not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Word {position}, hidden'**
+  String passphraseWordHidden(int position);
+
+  /// Title of the page to choose a master password without the suggested words.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own master password'**
+  String get ownPasswordTitle;
+
+  /// Below ownPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Long is better than complicated. Not one you use anywhere else.'**
+  String get ownPasswordLead;
+
+  /// First sentence of the hint below the master password, in bold. ownPasswordPaperDetails follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Write it on paper and keep it at home.'**
+  String get ownPasswordPaper;
+
+  /// After ownPasswordPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in a photo, a note on the phone or an email. You can change it later. But if you forget it, nobody can reset it, not even us.'**
+  String get ownPasswordPaperDetails;
+
+  /// Button on the page ownPasswordTitle, leads back to the five random words.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest words instead'**
+  String get ownPasswordSuggest;
+
+  /// Below the switch which turns on Quick Unlock for the new vault, for example with a fingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'You still need the master password now and then.'**
+  String get ownPasswordQuickUnlockHint;
+
+  /// On the page which creates a vault. A button to change the name follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Named {name}, saved on this device.'**
+  String createVaultNamedDevice(String name);
+
+  /// On the page which creates a vault. A button to change the name follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Named {name}, saved in this browser.'**
+  String createVaultNamedBrowser(String name);
+
+  /// On the page which creates a vault, when the place is already named above. A button to change the name follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Named {name}.'**
+  String createVaultNamed(String name);
+
+  /// Button after createVaultNamedDevice, to change the name of the new vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get createVaultChangeName;
+
+  /// Read by screen readers instead of createVaultChangeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the name of the vault'**
+  String get createVaultChangeNameSemantics;
+
+  /// At the bottom of the first screen. The button setupStatisticsOff follows.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass counts which steps people use, never what is in your vault.'**
+  String get setupStatistics;
+
+  /// Button after setupStatistics, stops sharing usage statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get setupStatisticsOff;
+
+  /// Replaces setupStatistics after setupStatisticsOff was pressed. The button setupStatisticsUndo follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off. Nothing is counted.'**
+  String get setupStatisticsIsOff;
+
+  /// Button after setupStatisticsIsOff, shares usage statistics again.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get setupStatisticsUndo;
+
   /// Label of the field for the name of a new vault.
   ///
   /// In en, this message translates to:
@@ -6205,12 +6415,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The two passwords are not the same.'**
   String get createVaultMismatch;
-
-  /// Shown when choosing a master password.
-  ///
-  /// In en, this message translates to:
-  /// **'Nobody can reset this password, not even us. Write it down and keep it somewhere safe.'**
-  String get createVaultWarning;
 
   /// Button which creates the vault.
   ///

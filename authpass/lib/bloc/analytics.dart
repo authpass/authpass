@@ -206,6 +206,10 @@ class Analytics {
             ? 'downgrade'
             : 'returning',
       );
+      final step = OnboardingStep.values.asNameMap()[data.onboardingStep];
+      if (step != null) {
+        _send('onboarding', 'stopped', step.name);
+      }
     } catch (_) {
       // Analytics failures must never enter the application's error reporter.
       _client?.close();
@@ -393,6 +397,11 @@ class Analytics {
     _lastAutofillState = state;
     _send('autofill', 'provider', state ? 'enabled' : 'disabled');
   }
+
+  /// Through `OnboardingProgress`, which counts only the first vault.
+  @NonNls
+  void trackOnboarding(OnboardingStep step, OnboardingOutcome outcome) =>
+      _send('onboarding', step.name, outcome.name);
 
   @NonNls
   void trackError(ErrorSource source) => _send('error', source.eventAction);
@@ -602,6 +611,25 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
   void trackBackupBanner(BannerAction action);
 
   void trackAutofillBanner(BannerAction action);
+}
+
+/// What is on the screen while somebody creates their first vault.
+enum OnboardingStep { words, typeWords, ownPassword, quickUnlock }
+
+enum OnboardingOutcome {
+  seen,
+  done,
+
+  /// Only after looking at the words again.
+  doneWithHelp,
+
+  /// Asked for other words.
+  changed,
+
+  /// Chose an own password instead.
+  own,
+  later,
+  back,
 }
 
 enum BannerAction {
