@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -50,6 +51,7 @@ class VaultSummary extends StatelessWidget {
     super.key,
     required this.file,
     required this.passwords,
+    this.canProtect = true,
     required this.onCheckPassword,
     required this.onChangePassword,
     required this.onShow,
@@ -59,6 +61,9 @@ class VaultSummary extends StatelessWidget {
 
   /// Null while AuthPass is still looking at them.
   final VaultPasswords? passwords;
+
+  /// Whether the vault can be saved with another [VaultProtection].
+  final bool canProtect;
   final VoidCallback onCheckPassword;
   final VoidCallback onChangePassword;
   final ValueChanged<VaultPage> onShow;
@@ -70,9 +75,15 @@ class VaultSummary extends StatelessWidget {
     final withoutPassword = MasterPasswordRating.isWithoutPassword(file);
     final isLow =
         rating != null && rating.strength.index < PasswordStrength.good.index;
+    final light = canProtect && !(VaultProtection.of(file)?.isEnough ?? false);
     final shared = passwords?.shared.isNotEmpty ?? false;
     final easy = passwords?.easy.isNotEmpty ?? false;
-    final things = [isLow, shared, easy].where((thing) => thing).length;
+    final things = [
+      isLow,
+      light,
+      shared,
+      easy,
+    ].where((thing) => thing).length;
 
     final (title, body) = switch (passwords) {
       _ when rating == null && !withoutPassword => (
@@ -86,7 +97,11 @@ class VaultSummary extends StatelessWidget {
       null => (loc.vaultChecking, loc.vaultCheckedHere),
       _ when things > 0 => (
         loc.vaultBetterTitle(things),
-        shared ? loc.vaultSharedWhy : loc.vaultEasyWhy,
+        light
+            ? loc.vaultProtectionWhy
+            : shared
+            ? loc.vaultSharedWhy
+            : loc.vaultEasyWhy,
       ),
       _ => (loc.vaultFineTitle, loc.vaultFineBody),
     };
@@ -96,6 +111,9 @@ class VaultSummary extends StatelessWidget {
       ],
       if (isLow) ...[
         (loc.changeMasterPasswordActionLabel, onChangePassword),
+      ],
+      if (light) ...[
+        (loc.vaultProtectionAction, () => onShow(VaultPage.protection)),
       ],
       if (shared) ...[
         (loc.vaultSharedShow, () => onShow(VaultPage.shared)),

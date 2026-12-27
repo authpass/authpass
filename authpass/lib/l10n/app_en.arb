@@ -3040,6 +3040,170 @@
   "@vaultUpgradeHint": {
     "description": "Below the button which upgrades the vault to KDBX 4."
   },
+  "vaultStatusBetter": "Can be better",
+  "@vaultStatusBetter": {
+    "description": "How well a vault is protected, if a setting could do more."
+  },
+  "vaultStatusGood": "Good",
+  "@vaultStatusGood": {
+    "description": "How well a vault is protected against guessing."
+  },
+  "vaultProtection": "Protection against guessing",
+  "@vaultProtection": {
+    "description": "How much work somebody has who tries out master passwords. Also the title of the page where this can be changed."
+  },
+  "vaultProtectionGood": "Every guess takes a lot of work",
+  "@vaultProtectionGood": {
+    "description": "Below vaultProtection, if the setting is good."
+  },
+  "vaultProtectionLow": "This vault uses an old, light setting",
+  "@vaultProtectionLow": {
+    "description": "Below vaultProtection, if a stronger setting is recommended."
+  },
+  "vaultProtectionOld": "This vault uses an older method",
+  "@vaultProtectionOld": {
+    "description": "Below vaultProtection, for a vault from before the current method. Also what the vault uses now, on the page itself."
+  },
+  "vaultProtectionAction": "Make guessing slower",
+  "@vaultProtectionAction": {
+    "description": "Button at the top of the page about a vault. Leads to the page vaultProtection."
+  },
+  "vaultProtectionWhy": "Whoever gets the file can only try to guess the master password. One change makes every guess much more work.",
+  "@vaultProtectionWhy": {
+    "description": "At the top of the page about a vault, above vaultProtectionAction."
+  },
+  "vaultProtectionIntro": "Whoever gets the file has to guess the master password. AuthPass makes every guess slow. Your devices do the same work each time you unlock or save.",
+  "@vaultProtectionIntro": {
+    "description": "At the top of the page vaultProtection."
+  },
+  "vaultProtectionNow": "Now",
+  "@vaultProtectionNow": {
+    "description": "What the vault uses now, above its values, if that is none of the suggested settings."
+  },
+  "vaultProtectionValues": "{memory}, {rounds, plural, =1{1 round} other{{rounds} rounds}}",
+  "@vaultProtectionValues": {
+    "description": "The values of a setting, for example \"1 MiB, 2 rounds\".",
+    "placeholders": {
+      "memory": {
+        "type": "String"
+      },
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultProtectionLight": "Light",
+  "@vaultProtectionLight": {
+    "description": "Name of a setting, less than vaultProtectionStandard."
+  },
+  "vaultProtectionLightHint": "For very old or slow devices.",
+  "@vaultProtectionLightHint": {
+    "description": "Who vaultProtectionLight is for."
+  },
+  "vaultProtectionStandard": "Standard",
+  "@vaultProtectionStandard": {
+    "description": "Name of the recommended setting."
+  },
+  "vaultProtectionStandardHint": "Right for almost everybody.",
+  "@vaultProtectionStandardHint": {
+    "description": "Who vaultProtectionStandard is for."
+  },
+  "vaultProtectionRecommended": "Recommended",
+  "@vaultProtectionRecommended": {
+    "description": "Beside vaultProtectionStandard."
+  },
+  "vaultProtectionInUse": "In use",
+  "@vaultProtectionInUse": {
+    "description": "Beside the setting which the vault has now, and on the button if there is nothing to change."
+  },
+  "vaultProtectionWork": "Every guess takes about {times} times as much work as now.",
+  "@vaultProtectionWork": {
+    "description": "Compares a setting with the one which the vault has now.",
+    "placeholders": {
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultProtectionLess": "Every guess takes less work than now.",
+  "@vaultProtectionLess": {
+    "description": "A setting which protects less than the one which the vault has now."
+  },
+  "vaultProtectionMoreMemory": "Needs more memory than now, which stops graphics cards from guessing quickly.",
+  "@vaultProtectionMoreMemory": {
+    "description": "Compares a setting with the one which the vault has now, if that one has many rounds but little memory."
+  },
+  "vaultProtectionTime": "About {seconds} s for each unlock and save on this device",
+  "@vaultProtectionTime": {
+    "description": "What a setting costs.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultProtectionFast": "Less than {seconds} s for each unlock and save on this device",
+  "@vaultProtectionFast": {
+    "description": "What a setting costs, if that is hardly noticeable.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultProtectionMeasuring": "Measuring how long this device needs …",
+  "@vaultProtectionMeasuring": {
+    "description": "Until vaultProtectionTime is known."
+  },
+  "vaultProtectionOwn": "Own values",
+  "@vaultProtectionOwn": {
+    "description": "For experts. Opens the list with memory, rounds and threads."
+  },
+  "vaultProtectionMemoryHelp": "More memory makes graphics cards less useful for guessing.",
+  "@vaultProtectionMemoryHelp": {
+    "description": "Explains vaultFormatMemory."
+  },
+  "vaultProtectionRoundsHelp": "More rounds take longer, but need no more memory.",
+  "@vaultProtectionRoundsHelp": {
+    "description": "Explains vaultFormatRounds."
+  },
+  "vaultProtectionThreadsHelp": "More threads are faster on most computers, but hardly on phones.",
+  "@vaultProtectionThreadsHelp": {
+    "description": "Explains vaultFormatThreads."
+  },
+  "vaultProtectionMemoryWarning": "More than 64 MiB can be too much for old phones, and for AutoFill of some other apps on an iPhone. They could not open the vault.",
+  "@vaultProtectionMemoryWarning": {
+    "description": "Warning if somebody chooses a lot of memory."
+  },
+  "vaultProtectionUse": "Use {name}",
+  "@vaultProtectionUse": {
+    "description": "Button which changes the setting, for example \"Use Standard\".",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultProtectionUseValues": "Use these values",
+  "@vaultProtectionUseValues": {
+    "description": "Button which changes the setting to values which somebody chose."
+  },
+  "vaultProtectionBack": "Change back",
+  "@vaultProtectionBack": {
+    "description": "Button which returns to the setting from before the last change."
+  },
+  "vaultProtectionSaved": "The new setting is saved",
+  "@vaultProtectionSaved": {
+    "description": "After the setting was changed."
+  },
+  "vaultProtectionNote": "You do this once for all your devices. Slower ones take longer. Copies of the file from before keep the old setting. A longer master password helps even more.",
+  "@vaultProtectionNote": {
+    "description": "At the end of the page vaultProtection."
+  },
+  "vaultProtectionUpgrade": "This vault uses an older version of its format. Upgrade it first, then you can change the setting.",
+  "@vaultProtectionUpgrade": {
+    "description": "On the page vaultProtection, above a button for the upgrade."
+  },
   "vaultFormat": "Exact values",
   "@vaultFormat": {
     "description": "Leads to the technical details of the vault. Also the title of the page with them."

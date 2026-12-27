@@ -1,6 +1,7 @@
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
@@ -10,11 +11,14 @@ import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/settings/vault_settings.dart';
 import 'package:authpass/ui/screens/vault/vault_passwords.dart';
+import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../util/fast_argon2.dart';
+import '../../util/kdbx3_fixture.dart';
 import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/main_app_util.dart';
 
@@ -29,7 +33,9 @@ void main() {
   final loc = AppLocalizationsEn();
   const masterPassword = 'uncle velvet anchor pickle';
 
-  KdbxFile createFile({KeyFileCredentials? keyFile}) => KdbxFormat().create(
+  final format = KdbxFormat(FastArgon2());
+
+  KdbxFile createFile({KeyFileCredentials? keyFile}) => format.create(
     KeyFileComposite(
       password: PasswordCredentials(ProtectedValue.fromString(masterPassword)),
       keyFile: keyFile,
@@ -199,6 +205,7 @@ void main() {
       double textScale = 1,
       void Function(KdbxFile file)? change,
       bool typed = false,
+      bool readOnly = false,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -207,7 +214,8 @@ void main() {
         final file = createFile();
         (change ?? fill)(file);
         final harness = await UpgradeHarness.create(
-          UpgradeFileSource(await file.save()),
+          UpgradeFileSource(await file.save())..readOnly = readOnly,
+          format: format,
           quickUnlock: _NoQuickUnlock(),
         );
         final KdbxBloc(:openFile, :openFileWithPassword) = harness.bloc;
@@ -292,7 +300,13 @@ void main() {
     });
 
     testWidgets('rates the right master password only', (tester) async {
-      await show(tester, change: (file) => add(file, 'Good', 'Zu4!pQ9x7LmV'));
+      await show(
+        tester,
+        change: (file) {
+          add(file, 'Good', 'Zu4!pQ9x7LmV');
+          VaultProtection.light.applyTo(file);
+        },
+      );
       expect(find.text(loc.vaultStatusUnknown), findsOneWidget);
       await tap(tester, find.text(loc.vaultCheckPassword));
       await tester.enterText(find.byType(EditableText).last, 'password');
@@ -320,9 +334,179 @@ void main() {
 
     testWidgets('says what is next once the password is known', (tester) async {
       await show(tester, typed: true);
-      expect(find.text(loc.vaultBetterTitle(2)), findsOneWidget);
+      expect(find.text(loc.vaultBetterTitle(3)), findsOneWidget);
+      expect(find.text(loc.vaultProtectionAction), findsOneWidget);
       expect(find.text(loc.vaultSharedShow), findsOneWidget);
       expect(find.text(loc.vaultCheckPassword), findsNothing);
+    });
+
+    group('about guessing', () {
+      final use = find.widgetWithText(
+        PrimaryButton,
+        loc.vaultProtectionUse(loc.vaultProtectionStandard),
+      );
+
+      /// Saving is a task which needs real time.
+      Future<void> tapAndSave(WidgetTester tester, Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        for (var step = 0; step < 5; step++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      Future<UpgradeHarness> showProtection(
+        WidgetTester tester, {
+        Size size = phone,
+        double textScale = 1,
+        void Function(KdbxFile file)? change,
+        bool readOnly = false,
+      }) async {
+        final harness = await show(
+          tester,
+          size: size,
+          textScale: textScale,
+          change: change,
+          readOnly: readOnly,
+        );
+        await tap(tester, find.text(loc.vaultProtection));
+        return harness;
+      }
+
+      Future<VaultProtection?> stored(
+        WidgetTester tester,
+        UpgradeHarness harness,
+      ) async {
+        final file = await tester.runAsync(
+          () => format.read(harness.source.stored, harness.file.credentials),
+        );
+        return VaultProtection.of(file!);
+      }
+
+      testWidgets('leads to a stronger setting and back', (tester) async {
+        final harness = await showProtection(tester);
+        final before = VaultProtection.of(harness.file);
+        expect(find.text(loc.vaultProtectionNow), findsOneWidget);
+        expect(find.text(loc.vaultProtectionValues('1 MiB', 2)), findsOne);
+        expect(find.text(loc.vaultProtectionWork('19')), findsOneWidget);
+        expect(find.text(loc.vaultProtectionWork('96')), findsOneWidget);
+        expect(find.text(loc.vaultProtectionFast('0.1')), findsNWidgets(3));
+        expect(find.text(loc.vaultProtectionBack), findsNothing);
+
+        await tapAndSave(tester, use);
+        expect(await stored(tester, harness), VaultProtection.standard);
+        expect(find.text(loc.vaultProtectionNow), findsNothing);
+        expect(find.text(loc.vaultProtectionInUse), findsNWidgets(2));
+        expect(find.text(loc.vaultProtectionRecommended), findsNothing);
+        expect(find.text(loc.vaultProtectionSaved), findsOneWidget);
+        expect(find.text(loc.vaultProtectionLess), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(loc.vaultProtectionGood), findsOneWidget);
+        expect(find.text(loc.vaultProtectionAction), findsNothing);
+
+        await tap(tester, find.text(loc.vaultProtection));
+        await tapAndSave(tester, find.text(loc.vaultProtectionBack));
+        expect(await stored(tester, harness), before);
+        expect(use, findsOneWidget);
+      });
+
+      testWidgets('keeps the setting if it was not saved', (tester) async {
+        final harness = await showProtection(tester);
+        harness.source.failWrite = true;
+        await tapAndSave(tester, use);
+        expect(find.text(loc.errorWhileSavingTitle), findsOneWidget);
+        await tester.tap(find.byType(TextButton).last);
+        await tester.pumpAndSettle();
+        expect(find.text(loc.vaultProtectionNow), findsOneWidget);
+        expect(find.text(loc.vaultProtectionSaved), findsNothing);
+        expect(find.text(loc.vaultProtectionBack), findsNothing);
+        expect(use, findsOneWidget);
+      });
+
+      testWidgets('never suggests less than there is', (tester) async {
+        const strong = VaultProtection(
+          memory: 128 * VaultProtection.mebibyte,
+          rounds: 10,
+          threads: 3,
+        );
+        await showProtection(tester, change: strong.applyTo);
+        expect(find.text(loc.vaultProtectionRecommended), findsNothing);
+        expect(find.text(loc.vaultProtectionLess), findsNWidgets(2));
+        final button = tester.widget<PrimaryButton>(find.byType(PrimaryButton));
+        expect(button.onPressed, isNull);
+      });
+
+      testWidgets('recommends more memory instead of many rounds', (
+        tester,
+      ) async {
+        const rounds = VaultProtection(
+          memory: VaultProtection.mebibyte,
+          rounds: 500,
+        );
+        await showProtection(tester, change: rounds.applyTo);
+        expect(find.text(loc.vaultProtectionRecommended), findsOneWidget);
+        expect(find.text(loc.vaultProtectionMoreMemory), findsNWidgets(2));
+        expect(find.text(loc.vaultProtectionLess), findsNothing);
+        expect(tester.widget<PrimaryButton>(use).onPressed, isNotNull);
+      });
+
+      testWidgets('takes own values', (tester) async {
+        final harness = await showProtection(tester);
+        await tap(tester, find.text(loc.vaultProtectionOwn));
+        await tap(tester, find.text(loc.vaultFormatMemory));
+        await tap(tester, find.text('128 MiB').last);
+        expect(find.text(loc.vaultProtectionMemoryWarning), findsOneWidget);
+        await tap(tester, find.text(loc.vaultFormatRounds));
+        await tap(tester, find.text('4').last);
+        await tapAndSave(tester, find.text(loc.vaultProtectionUseValues));
+        expect(
+          await stored(tester, harness),
+          const VaultProtection(
+            memory: 128 * VaultProtection.mebibyte,
+            rounds: 4,
+          ),
+        );
+      });
+
+      testWidgets('changes nothing which cannot be saved', (tester) async {
+        await showProtection(tester, readOnly: true);
+        expect(find.text(loc.databaseDoesNotSupportSaving), findsOneWidget);
+        expect(find.byType(PrimaryButton), findsNothing);
+        await tap(tester, find.text(loc.vaultProtectionLight));
+        expect(tester.takeException(), isNull);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        // There is nothing to do about it here.
+        expect(find.text(loc.vaultProtectionAction), findsNothing);
+      });
+
+      testWidgets('offers the upgrade for KDBX 3 first', (tester) async {
+        final harness = (await tester.runAsync(
+          () async => UpgradeHarness.open(await createKdbx3Fixture()),
+        ))!;
+        await pumpMainApp(tester, harness.bloc);
+        AppNavigation.current!.showVault(harness.source);
+        AppNavigation.current!.showVaultPage(VaultPage.protection);
+        await tester.pumpAndSettle();
+        expect(find.text(loc.vaultProtectionUpgrade), findsOneWidget);
+        expect(find.text(loc.vaultProtectionStandard), findsNothing);
+        expect(find.byType(PrimaryButton), findsOneWidget);
+      });
+
+      for (final (name, size) in [('phone', phone), ('computer', computer)]) {
+        testWidgets('has room for large text on a $name', (tester) async {
+          await showProtection(tester, size: size, textScale: 2.5);
+          await tap(tester, find.text(loc.vaultProtectionOwn));
+          expect(tester.takeException(), isNull);
+          expect(find.text(loc.vaultFormatThreads), findsOneWidget);
+        });
+      }
     });
 
     testWidgets('changes the name', (tester) async {

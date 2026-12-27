@@ -4316,6 +4316,210 @@ abstract class AppLocalizations {
   /// **'The newer format protects better against guessing'**
   String get vaultUpgradeHint;
 
+  /// How well a vault is protected, if a setting could do more.
+  ///
+  /// In en, this message translates to:
+  /// **'Can be better'**
+  String get vaultStatusBetter;
+
+  /// How well a vault is protected against guessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get vaultStatusGood;
+
+  /// How much work somebody has who tries out master passwords. Also the title of the page where this can be changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Protection against guessing'**
+  String get vaultProtection;
+
+  /// Below vaultProtection, if the setting is good.
+  ///
+  /// In en, this message translates to:
+  /// **'Every guess takes a lot of work'**
+  String get vaultProtectionGood;
+
+  /// Below vaultProtection, if a stronger setting is recommended.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault uses an old, light setting'**
+  String get vaultProtectionLow;
+
+  /// Below vaultProtection, for a vault from before the current method. Also what the vault uses now, on the page itself.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault uses an older method'**
+  String get vaultProtectionOld;
+
+  /// Button at the top of the page about a vault. Leads to the page vaultProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Make guessing slower'**
+  String get vaultProtectionAction;
+
+  /// At the top of the page about a vault, above vaultProtectionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever gets the file can only try to guess the master password. One change makes every guess much more work.'**
+  String get vaultProtectionWhy;
+
+  /// At the top of the page vaultProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever gets the file has to guess the master password. AuthPass makes every guess slow. Your devices do the same work each time you unlock or save.'**
+  String get vaultProtectionIntro;
+
+  /// What the vault uses now, above its values, if that is none of the suggested settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get vaultProtectionNow;
+
+  /// The values of a setting, for example "1 MiB, 2 rounds".
+  ///
+  /// In en, this message translates to:
+  /// **'{memory}, {rounds, plural, =1{1 round} other{{rounds} rounds}}'**
+  String vaultProtectionValues(String memory, int rounds);
+
+  /// Name of a setting, less than vaultProtectionStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get vaultProtectionLight;
+
+  /// Who vaultProtectionLight is for.
+  ///
+  /// In en, this message translates to:
+  /// **'For very old or slow devices.'**
+  String get vaultProtectionLightHint;
+
+  /// Name of the recommended setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get vaultProtectionStandard;
+
+  /// Who vaultProtectionStandard is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Right for almost everybody.'**
+  String get vaultProtectionStandardHint;
+
+  /// Beside vaultProtectionStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get vaultProtectionRecommended;
+
+  /// Beside the setting which the vault has now, and on the button if there is nothing to change.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get vaultProtectionInUse;
+
+  /// Compares a setting with the one which the vault has now.
+  ///
+  /// In en, this message translates to:
+  /// **'Every guess takes about {times} times as much work as now.'**
+  String vaultProtectionWork(String times);
+
+  /// A setting which protects less than the one which the vault has now.
+  ///
+  /// In en, this message translates to:
+  /// **'Every guess takes less work than now.'**
+  String get vaultProtectionLess;
+
+  /// Compares a setting with the one which the vault has now, if that one has many rounds but little memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs more memory than now, which stops graphics cards from guessing quickly.'**
+  String get vaultProtectionMoreMemory;
+
+  /// What a setting costs.
+  ///
+  /// In en, this message translates to:
+  /// **'About {seconds} s for each unlock and save on this device'**
+  String vaultProtectionTime(String seconds);
+
+  /// What a setting costs, if that is hardly noticeable.
+  ///
+  /// In en, this message translates to:
+  /// **'Less than {seconds} s for each unlock and save on this device'**
+  String vaultProtectionFast(String seconds);
+
+  /// Until vaultProtectionTime is known.
+  ///
+  /// In en, this message translates to:
+  /// **'Measuring how long this device needs …'**
+  String get vaultProtectionMeasuring;
+
+  /// For experts. Opens the list with memory, rounds and threads.
+  ///
+  /// In en, this message translates to:
+  /// **'Own values'**
+  String get vaultProtectionOwn;
+
+  /// Explains vaultFormatMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'More memory makes graphics cards less useful for guessing.'**
+  String get vaultProtectionMemoryHelp;
+
+  /// Explains vaultFormatRounds.
+  ///
+  /// In en, this message translates to:
+  /// **'More rounds take longer, but need no more memory.'**
+  String get vaultProtectionRoundsHelp;
+
+  /// Explains vaultFormatThreads.
+  ///
+  /// In en, this message translates to:
+  /// **'More threads are faster on most computers, but hardly on phones.'**
+  String get vaultProtectionThreadsHelp;
+
+  /// Warning if somebody chooses a lot of memory.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 64 MiB can be too much for old phones, and for AutoFill of some other apps on an iPhone. They could not open the vault.'**
+  String get vaultProtectionMemoryWarning;
+
+  /// Button which changes the setting, for example "Use Standard".
+  ///
+  /// In en, this message translates to:
+  /// **'Use {name}'**
+  String vaultProtectionUse(String name);
+
+  /// Button which changes the setting to values which somebody chose.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these values'**
+  String get vaultProtectionUseValues;
+
+  /// Button which returns to the setting from before the last change.
+  ///
+  /// In en, this message translates to:
+  /// **'Change back'**
+  String get vaultProtectionBack;
+
+  /// After the setting was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'The new setting is saved'**
+  String get vaultProtectionSaved;
+
+  /// At the end of the page vaultProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'You do this once for all your devices. Slower ones take longer. Copies of the file from before keep the old setting. A longer master password helps even more.'**
+  String get vaultProtectionNote;
+
+  /// On the page vaultProtection, above a button for the upgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault uses an older version of its format. Upgrade it first, then you can change the setting.'**
+  String get vaultProtectionUpgrade;
+
   /// Leads to the technical details of the vault. Also the title of the page with them.
   ///
   /// In en, this message translates to:

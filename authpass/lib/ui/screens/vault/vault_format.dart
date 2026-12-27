@@ -44,7 +44,7 @@ class VaultFormat extends StatelessWidget {
   static String _number(int? value) => value == null ? '?' : '$value';
 
   @NonNls
-  static String _memory(int bytes) => bytes < _kibibyte * _kibibyte
+  static String memory(int bytes) => bytes < _kibibyte * _kibibyte
       ? '${bytes ~/ _kibibyte} KiB'
       : '${bytes ~/ (_kibibyte * _kibibyte)} MiB';
 
@@ -68,7 +68,7 @@ class VaultFormat extends StatelessWidget {
             if (header.readKdfParameters case final parameters) ...[
               (
                 loc.vaultFormatMemory,
-                _memory(KdfField.memory.read(parameters) ?? 0),
+                memory(KdfField.memory.read(parameters) ?? 0),
               ),
               (
                 loc.vaultFormatRounds,
