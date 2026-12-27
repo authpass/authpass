@@ -156,6 +156,12 @@ class CommonFields {
 
   bool isTotp(KdbxKey key) => KdbxTotp.fields.contains(key);
 
+  /// Whether [value] of the field [key] is a secret, so that a preview of what
+  /// was copied must not show it. A password and a token always are, even if
+  /// another app stored them without protection.
+  bool isSecret(KdbxKey key, StringValue? value) =>
+      key == password.key || isTotp(key) || value is ProtectedValue;
+
   CommonField? operator [](KdbxKey key) =>
       fields.firstWhereOrNull((f) => f.key == key);
 

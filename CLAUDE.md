@@ -149,6 +149,8 @@ What is left to do after that is a `SetupTask` (`lib/bloc/kdbx/setup_progress.da
 
 Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.
 
+Copy a password, a code or a protected value with `copySecret` (`lib/utils/secret_clipboard.dart`), never with `Clipboard.setData`, as Android shows a preview of what was copied. `CommonFields.isSecret` knows which fields are secret. A text field with a secret goes into a `SecretTextField`. From Kotlin use `SecretClipboard`.
+
 Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.
 
 ## Conventions

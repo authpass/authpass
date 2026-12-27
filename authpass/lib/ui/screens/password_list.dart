@@ -48,6 +48,7 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/predefined_icons.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:authpass/utils/text_sort.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:built_collection/built_collection.dart';
@@ -56,7 +57,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:diac_client/diac_client.dart';
 import 'package:flinq/flinq.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
@@ -1853,7 +1853,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
       context.showSnackBar(code.errorText(loc));
       return;
     }
-    await Clipboard.setData(ClipboardData(text: totp.code));
+    await copySecret(totp.code);
     if (context.mounted) {
       context.showSnackBar(loc.doneCopiedCode);
     }
@@ -1871,8 +1871,9 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
       context.showSnackBar(loc.copyUsernameNotExists);
       return;
     }
-    await Clipboard.setData(
-      ClipboardData(text: stringValue.getText() ?? CharConstants.empty),
+    await copyText(
+      stringValue.getText() ?? CharConstants.empty,
+      isSecret: commonFields.isSecret(commonFields.userName.key, stringValue),
     );
     // ignore: use_build_context_synchronously
     context.showSnackBar(loc.doneCopiedUsername);
@@ -1890,9 +1891,7 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
       context.showSnackBar(loc.copyPasswordNotExists);
       return;
     }
-    await Clipboard.setData(
-      ClipboardData(text: stringValue.getText() ?? CharConstants.empty),
-    );
+    await copySecret(stringValue.getText() ?? CharConstants.empty);
     // ignore: use_build_context_synchronously
     context.showSnackBar(loc.doneCopiedPassword);
     // ignore: use_build_context_synchronously
