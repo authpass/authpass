@@ -676,7 +676,8 @@ class _FakeAnalytics extends Fake implements Analytics {
 const _title = KdbxKeyCommon.TITLE;
 
 /// Pure-dart argon2; the default kdf parameters (1 MiB, 2 iterations) are
-/// cheap enough for a unit test.
+/// cheap enough for a unit test. Only the vault which the bloc creates itself
+/// gets 64 MiB, which takes about a second here.
 final _format = KdbxFormat();
 final _credentials = Credentials(ProtectedValue.fromString('asdf'));
 

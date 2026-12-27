@@ -17,8 +17,8 @@ class VaultProtection {
   /// What new vaults get. The recommendation of RFC 9106 for devices with little
   /// memory, but with one thread. Few phones are faster with more.
   ///
-  /// Unlocking takes about 0.2 seconds longer than with the 1 MiB from before,
-  /// on an iPhone XR and on a Galaxy A54.
+  /// Every unlock and every save takes about 0.2 seconds longer than with the
+  /// 1 MiB from before, on an iPhone XR and on a Galaxy A54.
   static const standard = VaultProtection(memory: 64 * mebibyte, rounds: 3);
 
   static const mebibyte = 1024 * 1024;
