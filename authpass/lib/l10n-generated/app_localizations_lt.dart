@@ -1341,18 +1341,48 @@ class AppLocalizationsLt extends AppLocalizations {
   String get autofillConfirmOnce => 'Share once';
 
   @override
-  String get autofillRememberApp => 'Remember this app for this login';
+  String get autofillChangedWarning =>
+      'This app is signed differently than when you always allowed it. It may be a fake. Only share this login if you trust it.';
 
   @override
-  String get autofillRememberHint =>
-      'The link syncs with your vault. You’ll still confirm each fill.';
+  String autofillAlwaysApp(String app) {
+    return 'Always allow in $app';
+  }
 
   @override
-  String get autofillShareAndRemember => 'Share and remember';
+  String get autofillAlwaysAppHint =>
+      'AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill. The app may also be added to the login in your vault.';
 
   @override
-  String get autofillRememberFailed =>
-      'AuthPass couldn’t confirm the app link was saved. Check your vault.';
+  String autofillAlwaysWebsite(String website) {
+    return 'Always allow on $website';
+  }
+
+  @override
+  String get autofillAlwaysWebsiteHint =>
+      'This adds the website to the login. AuthPass then fills it there without asking, on all your devices.';
+
+  @override
+  String get autofillShareAlways => 'Share and always allow';
+
+  @override
+  String get autofillLinkFailed =>
+      'AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.';
+
+  @override
+  String get autofillAllowedApps => 'Always allowed apps';
+
+  @override
+  String get autofillAllowedAppsHelp =>
+      'AuthPass fills the logins you chose for these apps without asking.';
+
+  @override
+  String autofillAllowedAppRemove(String app) {
+    return 'Ask again in $app';
+  }
+
+  @override
+  String get autofillAllowedAppFailed => 'Couldn’t remove the app.';
 
   @override
   String get passkeys => 'Passkeys';

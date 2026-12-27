@@ -170,8 +170,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val remaining = budget - elapsed()
         if (remaining <= 0) return complete(null)
         app.handler.postDelayed({ complete(null) }, remaining)
-        app.call(id, "matches", plan.arguments(id) +
-            mapOf("previews" to app.previews, "loginKey" to app.loginKey), ::complete)
+        app.matches(id, plan, app.previews, ::complete)
     }
 
     private fun offer(menu: Menu, keyboard: InlineSuggestionsRequest?): FillResponse {

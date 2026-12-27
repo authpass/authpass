@@ -1,4 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- AutoFill shows the name of the app that asks, and checks its certificate
+         before it fills without a question. Android tells us neither about other
+         apps, so ask for those in the launcher. Never for all packages. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <application android:name=".PopupApplication">
         <activity android:name=".PopupSelectionActivity"
             android:exported="false"
