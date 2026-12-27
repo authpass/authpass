@@ -53,7 +53,7 @@ class _SetupSettingsState extends State<SetupSettings>
             for (final setupTask in vault.tasks) ...[
               _TaskTile(
                 task: setupTask,
-                isDone: vault.done.contains(setupTask),
+                progress: vault,
                 onTap: task != null
                     ? null
                     : () => startSetupTask(
@@ -77,18 +77,26 @@ class _SetupSettingsState extends State<SetupSettings>
 class _TaskTile extends StatelessWidget {
   const _TaskTile({
     required this.task,
-    required this.isDone,
+    required this.progress,
     required this.onTap,
   });
 
   final SetupTask task;
-  final bool isDone;
+  final SetupProgress progress;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    final isDone = progress.done.contains(task);
+    // Later changes are not in a copy. And paper gets lost.
+    final copySavedAt =
+        task == SetupTask.place &&
+            SetupProgress.isOnlyHere(progress.vault.fileSource)
+        ? progress.setup.copySavedAt
+        : null;
+    final canRepeat = copySavedAt != null || task == SetupTask.paper;
     final (icon, title, text) = switch (task) {
       SetupTask.login => (
         AppIcons.key,
@@ -104,6 +112,11 @@ class _TaskTile extends StatelessWidget {
         AppIcons.cloud,
         loc.setupPartPlace,
         onlyHereText(loc),
+      ),
+      SetupTask.paper => (
+        AppIcons.paper,
+        loc.setupPartPaper,
+        loc.setupPaperHint,
       ),
     };
     return ListTile(
@@ -124,9 +137,19 @@ class _TaskTile extends StatelessWidget {
         ),
       ),
       title: Text(title),
-      subtitle: Text(isDone ? loc.setupDone : text),
-      trailing: isDone ? null : const Icon(AppIcons.chevronRight),
-      onTap: isDone ? null : onTap,
+      subtitle: Text(
+        copySavedAt != null
+            ? loc.setupPlaceCopy(
+                MaterialLocalizations.of(
+                  context,
+                ).formatMediumDate(copySavedAt.toLocal()),
+              )
+            : isDone
+            ? loc.setupDone
+            : text,
+      ),
+      trailing: isDone && !canRepeat ? null : const Icon(AppIcons.chevronRight),
+      onTap: isDone && !canRepeat ? null : onTap,
     );
   }
 }

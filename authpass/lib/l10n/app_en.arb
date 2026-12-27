@@ -4846,6 +4846,339 @@
   "@setupPlaceText": {
     "description": "Below a title like setupPlacePhone."
   },
+  "setupPlaceCopy": "There is a copy from {date}. Later changes are not in it.",
+  "@setupPlaceCopy": {
+    "description": "In the list of things to do after creating a vault, if somebody only saved a copy of the vault somewhere else. The placeholder is a date.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "setupPartPaper": "On paper, at home",
+  "@setupPartPaper": {
+    "description": "One of the things to do after creating a vault: having the master password written on paper."
+  },
+  "setupPaperHint": "A sheet to fill in with a pen",
+  "@setupPaperHint": {
+    "description": "Below setupPartPaper, if there is no sheet yet."
+  },
+  "setupPaperTitle": "Is your master password on paper?",
+  "@setupPaperTitle": {
+    "description": "Title of a card which suggests to make a sheet of paper with the master password."
+  },
+  "setupPaperText": "A sheet to fill in helps if you ever forget it.",
+  "@setupPaperText": {
+    "description": "Below the title setupPaperTitle."
+  },
+  "setupPaperAction": "Make a sheet",
+  "@setupPaperAction": {
+    "description": "Button below setupPaperText. Shows the sheet, to print it or copy it by hand."
+  },
+  "placeTitle": "{device, select, phone{If you lose this phone} other{If you lose this computer}}",
+  "@placeTitle": {
+    "description": "Title of a page which suggests to keep the vault in AuthPass Cloud, too. The placeholder device is \"phone\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "placeLead": "AuthPass Cloud keeps your vault, too. Sign in on a new device, and your logins are there.",
+  "@placeLead": {
+    "description": "Below the title placeTitle."
+  },
+  "placePrivateTitle": "We can’t read it.",
+  "@placePrivateTitle": {
+    "description": "Start of a line on the page placeTitle, in bold. It goes on with placePrivateText. \"We\" are the people who make AuthPass."
+  },
+  "placePrivateText": "{device, select, phone{It is encrypted before it leaves this phone.} other{It is encrypted before it leaves this computer.}}",
+  "@placePrivateText": {
+    "description": "After placePrivateTitle. \"It\" is the vault. The placeholder device is \"phone\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "placeSignInTitle": "No new password.",
+  "@placeSignInTitle": {
+    "description": "Start of a line on the page placeTitle, in bold. It goes on with placeSignInText."
+  },
+  "placeSignInText": "Your email address is enough.",
+  "@placeSignInText": {
+    "description": "After placeSignInTitle."
+  },
+  "placeOfflineTitle": "Works offline.",
+  "@placeOfflineTitle": {
+    "description": "Start of a line on the page placeTitle, in bold. It goes on with placeOfflineText."
+  },
+  "placeOfflineText": "{device, select, phone{This phone keeps a copy.} other{This computer keeps a copy.}}",
+  "@placeOfflineText": {
+    "description": "After placeOfflineTitle. The placeholder device is \"phone\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "placeUseCloud": "Use AuthPass Cloud",
+  "@placeUseCloud": {
+    "description": "Main button on the page placeTitle. Don’t translate the name."
+  },
+  "placeOther": "Somewhere else",
+  "@placeOther": {
+    "description": "Button on the page placeTitle, and title of the page after it. Leads to other cloud storages, like Google Drive."
+  },
+  "placeLater": "Later",
+  "@placeLater": {
+    "description": "Button on the page placeTitle. Leaves the page without choosing anything."
+  },
+  "placeOtherLead": "{device, select, phone{AuthPass encrypts the vault before it leaves this phone.} other{AuthPass encrypts the vault before it leaves this computer.}}",
+  "@placeOtherLead": {
+    "description": "Below the title placeOther. The placeholder device is \"phone\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "placeOtherSignIn": "You sign in there once",
+  "@placeOtherSignIn": {
+    "description": "Below the name of a cloud storage, like Google Drive, on the page placeOther."
+  },
+  "placeOtherWebDav": "For example Nextcloud",
+  "@placeOtherWebDav": {
+    "description": "Below the name WebDAV on the page placeOther."
+  },
+  "placeCopy": "Only save a copy",
+  "@placeCopy": {
+    "description": "Last choice on the page placeOther. Saves a copy of the vault as a file."
+  },
+  "placeCopyHint": "For example on a USB stick. Later changes are not in it.",
+  "@placeCopyHint": {
+    "description": "Below placeCopy."
+  },
+  "cloudEmailTitle": "Your email address",
+  "@cloudEmailTitle": {
+    "description": "Title of the page for signing in to AuthPass Cloud."
+  },
+  "cloudEmailLead": "AuthPass sends you a link. There is no new password to remember.",
+  "@cloudEmailLead": {
+    "description": "Below the title cloudEmailTitle."
+  },
+  "cloudEmailLabel": "Email address",
+  "@cloudEmailLabel": {
+    "description": "Label of the field on the page cloudEmailTitle."
+  },
+  "cloudEmailSend": "Send the link",
+  "@cloudEmailSend": {
+    "description": "Button on the page cloudEmailTitle."
+  },
+  "cloudEmailFailed": "The link wasn’t sent. Check your connection and try again.",
+  "@cloudEmailFailed": {
+    "description": "Error below the field on the page cloudEmailTitle."
+  },
+  "cloudLinkTitle": "Open the link in the email",
+  "@cloudLinkTitle": {
+    "description": "Title of the page after sending a link by email."
+  },
+  "cloudLinkLead": "We sent it to {email}. You can leave AuthPass for that. It carries on by itself.",
+  "@cloudLinkLead": {
+    "description": "Below the title cloudLinkTitle. The placeholder is an email address.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLinkLeadAgain": "You can leave AuthPass for that. It carries on by itself.",
+  "@cloudLinkLeadAgain": {
+    "description": "Below the title cloudLinkTitle, if AuthPass was closed in the meantime and doesn’t know the email address any more."
+  },
+  "cloudLinkWaiting": "Waiting for you to open it",
+  "@cloudLinkWaiting": {
+    "description": "Next to a turning circle on the page cloudLinkTitle. \"It\" is the link."
+  },
+  "cloudLinkSpam": "Nothing there? Have a look into the spam folder, too.",
+  "@cloudLinkSpam": {
+    "description": "On the page cloudLinkTitle, after a while."
+  },
+  "cloudLinkAgain": "Send it again",
+  "@cloudLinkAgain": {
+    "description": "Button on the page cloudLinkTitle, after a while."
+  },
+  "cloudLinkSentAgain": "Sent again. Only the link in the newest email works.",
+  "@cloudLinkSentAgain": {
+    "description": "On the page cloudLinkTitle, after the button cloudLinkAgain."
+  },
+  "cloudLinkOther": "Another address",
+  "@cloudLinkOther": {
+    "description": "Button on the page cloudLinkTitle. Goes back to enter another email address."
+  },
+  "placeSaving": "Your vault is on its way",
+  "@placeSaving": {
+    "description": "Title of a page while the vault is being saved in another place."
+  },
+  "placeFailedTitle": "That didn’t work",
+  "@placeFailedTitle": {
+    "description": "Title of the page placeSaving, if saving failed."
+  },
+  "placeFailedText": "Your vault is still here, and nothing is lost. Check your connection and try again.",
+  "@placeFailedText": {
+    "description": "Below the title placeFailedTitle."
+  },
+  "placeTryAgain": "Try again",
+  "@placeTryAgain": {
+    "description": "Button on the page placeFailedTitle."
+  },
+  "placeSavedTitle": "Your vault is in {place}, too",
+  "@placeSavedTitle": {
+    "description": "Title of a page after saving the vault there. The placeholder is the name of a cloud storage.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeSavedCloud": "On a new device, install AuthPass, choose “{open}” and sign in with your email address. After that you need your master password.",
+  "@placeSavedCloud": {
+    "description": "Below the title placeSavedTitle, for AuthPass Cloud. The placeholder is the text of a button, setupOpen.",
+    "placeholders": {
+      "open": {
+        "type": "String"
+      }
+    }
+  },
+  "placeSavedOther": "On a new device, install AuthPass, choose “{open}” and sign in there. After that you need your master password.",
+  "@placeSavedOther": {
+    "description": "Below the title placeSavedTitle, for other storages. The placeholder is the text of a button, setupOpen.",
+    "placeholders": {
+      "open": {
+        "type": "String"
+      }
+    }
+  },
+  "placeCompleteTitle": "Your key is complete",
+  "@placeCompleteTitle": {
+    "description": "Title of a page after the last important step for a new vault. The logo of AuthPass, a key in three parts, is next to it."
+  },
+  "placeCompleteLead": "You know your master password, your first login is saved, and the vault is in {place}, too.",
+  "@placeCompleteLead": {
+    "description": "Below the title placeCompleteTitle. The placeholder is the name of a cloud storage.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeOldTitle": "{device, select, phone{There is an old copy on this phone.} other{There is an old copy on this computer.}}",
+  "@placeOldTitle": {
+    "description": "After saving a vault in a cloud, in bold. It goes on with placeOldText. The placeholder device is \"phone\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "placeOldText": "AuthPass doesn’t use it any more, so later changes are not in it.",
+  "@placeOldText": {
+    "description": "After placeOldTitle."
+  },
+  "placeOldRemove": "Delete the old copy",
+  "@placeOldRemove": {
+    "description": "Button below placeOldText."
+  },
+  "placeOldRemoved": "The old copy is deleted.",
+  "@placeOldRemoved": {
+    "description": "After the button placeOldRemove."
+  },
+  "placeOldFailed": "AuthPass couldn’t check that the vault in {place} is complete, so the old copy is still there.",
+  "@placeOldFailed": {
+    "description": "After the button placeOldRemove, if it didn’t work. The placeholder is the name of a cloud storage.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeDone": "Done",
+  "@placeDone": {
+    "description": "Main button on the page placeSavedTitle. Leaves it."
+  },
+  "paperTitle": "For your drawer at home",
+  "@paperTitle": {
+    "description": "Title of a page with a sheet to write the master password on."
+  },
+  "paperLead": "Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.",
+  "@paperLead": {
+    "description": "Below the title paperTitle."
+  },
+  "paperHeading": "My AuthPass vault",
+  "@paperHeading": {
+    "description": "Heading on the sheet of paper."
+  },
+  "paperVault": "Vault",
+  "@paperVault": {
+    "description": "On the sheet of paper, above the name of the vault."
+  },
+  "paperWhere": "Where it is",
+  "@paperWhere": {
+    "description": "On the sheet of paper, above the name of the cloud storage or a line to write on."
+  },
+  "paperAccount": "Account, and how to get into it",
+  "@paperAccount": {
+    "description": "On the sheet of paper, above a line to write on. About the account of the cloud storage."
+  },
+  "paperPassword": "Master password",
+  "@paperPassword": {
+    "description": "On the sheet of paper, above two lines to write on."
+  },
+  "paperHowTo": "How to open it: install AuthPass and choose “{open}”.",
+  "@paperHowTo": {
+    "description": "At the end of the sheet of paper. The placeholder is the text of a button, setupOpen.",
+    "placeholders": {
+      "open": {
+        "type": "String"
+      }
+    }
+  },
+  "paperPrint": "Print",
+  "@paperPrint": {
+    "description": "Button below the sheet on the page paperTitle."
+  },
+  "paperPrintHint": "Choose “Print” in the list which opens now, or send the sheet to a computer.",
+  "@paperPrintHint": {
+    "description": "Below the button paperPrint on a phone. “Print” is the text which the phone uses for it."
+  },
+  "paperByHand": "I wrote it by hand",
+  "@paperByHand": {
+    "description": "Button on the page paperTitle, instead of printing."
+  },
+  "paperFilledIn": "The password is on it",
+  "@paperFilledIn": {
+    "description": "Main button on the page paperTitle after printing the sheet. \"It\" is the sheet of paper."
+  },
+  "paperPrintAgain": "Print again",
+  "@paperPrintAgain": {
+    "description": "Button on the page paperTitle after printing the sheet."
+  },
+  "paperFailed": "The sheet couldn’t be printed. You can copy it by hand.",
+  "@paperFailed": {
+    "description": "Error below the sheet on the page paperTitle."
+  },
+  "oldPasswordTitle": "The old password still exists",
+  "@oldPasswordTitle": {
+    "description": "Title of a dialog after changing the master password."
+  },
+  "oldPasswordPaper": "It is still on your sheet at home. Make a new one, or write the new password on it.",
+  "@oldPasswordPaper": {
+    "description": "In the dialog oldPasswordTitle, if somebody has the old password on paper."
+  },
+  "oldPasswordCopies": "Copies of the vault from before still open with the old password.",
+  "@oldPasswordCopies": {
+    "description": "In the dialog oldPasswordTitle, if somebody saved a copy of the vault or has the old password on paper."
+  },
   "setupPlaceAction": "Choose a place",
   "@setupPlaceAction": {
     "description": "Button below setupPlaceText."

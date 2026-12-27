@@ -377,6 +377,34 @@ void main() {
       });
     }
 
+    for (final wanted in [true, false]) {
+      testWidgets(
+        'the sheet comes first unless a fingerprint works: $wanted',
+        (tester) async {
+          await showWords(tester);
+          final appDataBloc = bloc.appDataBloc as FakeAppDataBloc;
+          appDataBloc.appData = appDataBloc.appData.rebuild(
+            (b) => b.previousFiles.add(recentVault(bloc.source.uuid, '/new')),
+          );
+          await tapText(tester, loc.passphraseWritten);
+          await type(tester, words(tester).join(' '));
+          await tapText(tester, loc.createVaultAction);
+          bool? paperFirst() => appDataBloc.appData
+              .recentFileByUuid(bloc.source.uuid)!
+              .setup!
+              .paperFirst;
+          expect(paperFirst(), isNull);
+          await tapText(
+            tester,
+            wanted ? quickUnlockTexts(loc).title : loc.quickUnlockNotNow,
+          );
+          expect(find.byType(QuickUnlockOffer), findsNothing);
+          expect(paperFirst(), wanted ? isNull : isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+      );
+    }
+
     testWidgets('no step is kept without statistics', (tester) async {
       await showWords(tester);
       expect(storedStep(), isNull);

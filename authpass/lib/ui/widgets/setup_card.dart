@@ -7,7 +7,8 @@ import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
+import 'package:authpass/ui/screens/paper/paper_screen.dart';
+import 'package:authpass/ui/screens/second_place_screen.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
@@ -106,6 +107,11 @@ class _SetupCardState extends State<SetupCard> with FutureTaskStateMixin {
         loc.setupPlaceText,
         loc.setupPlaceAction,
       ),
+      SetupTask.paper => (
+        loc.setupPaperTitle,
+        loc.setupPaperText,
+        loc.setupPaperAction,
+      ),
     };
     return Semantics(
       container: true,
@@ -121,7 +127,7 @@ class _SetupCardState extends State<SetupCard> with FutureTaskStateMixin {
             children: [
               Stack(
                 children: [
-                  _KeyParts(done: widget.progress.done),
+                  _KeyParts(parts: widget.progress.keyParts),
                   // An empty vault has nothing else to show.
                   if (widget.task != SetupTask.login) ...[
                     PositionedDirectional(
@@ -186,12 +192,12 @@ String onlyHereText(AppLocalizations loc) {
       : loc.setupPlaceComputer;
 }
 
-/// Leads to [task]. If that saves the vault, [run] shows it and its errors.
+/// Leads to [task]. If that takes a moment, [run] shows it and its errors.
 void startSetupTask(
   BuildContext context,
   SetupProgress progress,
   SetupTask task, {
-  required void Function(Future<void> saving) run,
+  required void Function(Future<void> running) run,
 }) {
   switch (task) {
     case SetupTask.login:
@@ -199,38 +205,40 @@ void startSetupTask(
     case SetupTask.autofill:
       run(AutofillSwitch.turnOn(context));
     case SetupTask.place:
-      SaveFileAsDialogButton.show(
+      Navigator.of(
         context,
-        file: progress.vault,
-        onSave: run,
-      );
+        rootNavigator: true,
+      ).push(SecondPlaceScreen.route(progress));
+    case SetupTask.paper:
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(PaperScreen.route(progress));
   }
 }
 
 /// The key, and what its three parts stand for.
 class _KeyParts extends StatelessWidget {
-  const _KeyParts({required this.done});
+  const _KeyParts({required this.parts});
 
-  final Set<SetupTask> done;
+  final Set<KeyPart> parts;
 
   static const _maxTextScale = 1.6;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final hasLogin = done.contains(SetupTask.login);
-    final hasPlace = done.contains(SetupTask.place);
-    final parts = Column(
+    final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       spacing: 6,
       children: [
-        for (final (text, isDone) in [
-          (loc.setupPartPassword, true),
-          (loc.setupPartLogin, hasLogin),
-          (loc.setupPartPlace, hasPlace),
+        for (final (text, part) in [
+          (loc.setupPartPassword, KeyPart.top),
+          (loc.setupPartLogin, KeyPart.middle),
+          (loc.setupPartPlace, KeyPart.bottom),
         ]) ...[
-          _Part(text: text, isDone: isDone),
+          _Part(text: text, isDone: parts.contains(part)),
         ],
       ],
     );
@@ -247,17 +255,10 @@ class _KeyParts extends StatelessWidget {
           children: [
             // Beside large text there is no room for a picture.
             if (large <= _maxTextScale) ...[
-              KeyLogo(
-                height: 72,
-                parts: {
-                  KeyPart.top,
-                  if (hasLogin) ...{KeyPart.middle},
-                  if (hasPlace) ...{KeyPart.bottom},
-                },
-              ),
+              KeyLogo(height: 72, parts: parts),
               const SizedBox(width: 20),
             ],
-            Expanded(child: parts),
+            Expanded(child: texts),
           ],
         ),
       ),

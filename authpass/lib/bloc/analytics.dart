@@ -653,6 +653,13 @@ enum OnboardingStep {
   firstLogin,
   autofill,
   secondPlace,
+
+  /// The page which offers AuthPass Cloud.
+  placeChoice,
+  cloudEmail,
+  cloudLink,
+  placeSaved,
+  paper,
 }
 
 /// When to count how far somebody got with their first vault.
@@ -679,6 +686,13 @@ enum OnboardingOutcome {
   own,
   later,
   back,
+
+  /// Which second place.
+  cloud,
+  other,
+  copy,
+  printed,
+  failed,
 }
 
 enum BannerAction {

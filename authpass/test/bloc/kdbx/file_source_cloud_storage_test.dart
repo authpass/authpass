@@ -46,13 +46,20 @@ class _Provider extends Fake implements CloudStorageProvider {
 }
 
 class _CachePaths extends Fake implements PathUtil {
-  _CachePaths(this.directory);
+  _CachePaths(this.directory, this.old);
 
   final Directory directory;
 
+  /// Where older versions had the cache.
+  final Directory old;
+
   @override
-  Future<Directory> getTemporaryDirectory({String? subNamespace}) async =>
-      directory;
+  Future<Directory> getPersistentDirectory({
+    required String subNamespace,
+  }) async => directory;
+
+  @override
+  Future<Directory> getTemporaryDirectory({String? subNamespace}) async => old;
 }
 
 typedef _Rename = Future<File> Function(File file, String path);
@@ -101,10 +108,15 @@ class _CacheFile extends Fake implements File {
 
   @override
   Future<File> rename(String newPath) => publish(file, newPath);
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      file.delete(recursive: recursive);
 }
 
 void main() {
   late Directory directory;
+  late Directory old;
   late _Provider provider;
   late _Rename publish;
 
@@ -133,11 +145,14 @@ void main() {
   }
 
   setUp(() async {
-    directory = await MemoryFileSystem.test().currentDirectory.createTemp();
+    final files = MemoryFileSystem.test();
+    directory = await files.currentDirectory.createTemp();
+    old = await files.currentDirectory.createTemp();
     publish = (file, path) => file.rename(path);
     provider = _Provider(
       _CachePaths(
         _CacheDirectory(directory, (file, path) => publish(file, path)),
+        old,
       ),
     );
   });
@@ -297,9 +312,37 @@ void main() {
     });
   });
 
+  test('moves the copy of an older version with the next write', () async {
+    await source().contentWrite(Uint8List.fromList([1]), metadata: null);
+    final current = directory.childFile('local-test.cache-v2');
+    final record = await current.readAsBytes();
+    await current.delete();
+    final before = old.childFile('local-test.cache-v2');
+    await before.writeAsBytes(record);
+
+    expectSnapshot(await source().content().first, 1, 'initial');
+
+    provider.nextRevision = 'new';
+    await source().contentWrite(Uint8List.fromList([2]), metadata: null);
+
+    expectSnapshot(await source().content().first, 2, 'new');
+    expect(before.existsSync(), isFalse);
+  });
+
+  test('leaves nothing when nobody wants the vault here any more', () async {
+    await source().contentWrite(Uint8List.fromList([1]), metadata: null);
+    await old.childFile('local-test.kdbx').writeAsBytes([1]);
+
+    await source().deleteCache();
+
+    expect(directory.listSync(), isEmpty);
+    expect(old.listSync(), isEmpty);
+    await expectOfflineMiss();
+  });
+
   test('a legacy cache with the wrong size is a cache miss', () async {
-    await directory.childFile('local-test.kdbx').writeAsBytes([1, 2]);
-    await directory
+    await old.childFile('local-test.kdbx').writeAsBytes([1, 2]);
+    await old
         .childFile('local-test.kdbx.json')
         .writeAsString(json.encode({'cacheSize': 1}));
     await expectOfflineMiss();
@@ -308,8 +351,8 @@ void main() {
   test(
     'opens the legacy vault offline but never uploads using its revision',
     () async {
-      await directory.childFile('local-test.kdbx').writeAsBytes([1]);
-      await directory
+      await old.childFile('local-test.kdbx').writeAsBytes([1]);
+      await old
           .childFile('local-test.kdbx.json')
           .writeAsString(
             json.encode({

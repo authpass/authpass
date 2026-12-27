@@ -5,6 +5,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:logging/logging.dart';
@@ -181,5 +182,19 @@ extension SetupTaskStep on SetupTask {
     SetupTask.login => OnboardingStep.firstLogin,
     SetupTask.autofill => OnboardingStep.autofill,
     SetupTask.place => OnboardingStep.secondPlace,
+    SetupTask.paper => OnboardingStep.paper,
+  };
+}
+
+extension SetupKeyParts on SetupProgress {
+  /// How much of the key is there.
+  Set<KeyPart> get keyParts => {
+    KeyPart.top,
+    if (done.contains(SetupTask.login)) ...{
+      KeyPart.middle,
+    },
+    if (done.contains(SetupTask.place)) ...{
+      KeyPart.bottom,
+    },
   };
 }
