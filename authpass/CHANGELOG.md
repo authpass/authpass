@@ -16,12 +16,13 @@ release notes. Untagged entries go everywhere.
 * Help with your first vault.
 * CSV import and export. Thanks to 01000001x01001110x01010011x01001000.
 * Fix some one-time codes, and freezing with some passwords.
-* [android, ios, linux, macos, windows] Says if a vault needs too much memory.
+* [ios, linux, macos, windows] Says if a vault needs too much memory.
 * [android] Fix AutoFill menus in dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [linux, windows] Google Drive works again. You sign in with your browser.
+* [android] Google Drive: choose your vaults again.
 * [ios, linux, macos, windows] Google Drive: AuthPass only gets access to the vaults you choose. On an iPhone, iPad or Mac, choose the vaults you already use once more.
 * [ios, linux, macos, windows] Google Drive: a new vault shows its name, no longer a long ID.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
