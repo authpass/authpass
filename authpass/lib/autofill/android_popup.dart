@@ -269,6 +269,13 @@ class AndroidPopupSession {
           return _matches(id, args.cast<String, dynamic>());
         case 'search':
           return _search(id, args['revision'] as int, args['query'] as String);
+        case 'find':
+          return _find(
+            id,
+            args['revision'] as int,
+            args['login'] as String,
+            args['loginKey'] as Uint8List,
+          );
         case 'cancel':
           if (id == _pendingLink?.id) {
             _pendingLink = null;
@@ -350,9 +357,15 @@ class AndroidPopupSession {
       }
     }
     _request = (id: id, target: request, username: username);
+    final key = args['loginKey'] as Uint8List;
     return {
       'id': id,
       'labels': _choices.map((choice) => choice.label).toList(),
+      'logins': [
+        for (final choice in _choices) ...[
+          autofillLoginHash(choice.reference.target!, key),
+        ],
+      ],
       'search': loc.autofillSearch,
       'clear': loc.clear,
       'hint': loc.autofillSearchHint,
@@ -365,6 +378,7 @@ class AndroidPopupSession {
       'warning': username
           ? loc.autofillWarning
           : loc.autofillPasswordOnlyWarning,
+      'oldWarning': loc.autofillOldWarning,
       'requester': loc.autofillRequester,
       'destination': loc.autofillDestination,
       'target': target,
@@ -374,6 +388,39 @@ class AndroidPopupSession {
       'shareAndRemember': loc.autofillShareAndRemember,
       'rememberFailed': loc.autofillRememberFailed,
       'cancel': loc.cancel,
+    };
+  }
+
+  /// The login of an old row, as the only search result. No result if it is
+  /// gone, or doesn't belong to the app or website any more.
+  @NonNls
+  Map<String, Object>? _find(
+    int id,
+    int revision,
+    String login,
+    Uint8List key,
+  ) {
+    final request = _request;
+    if (request == null || request.id != id || revision <= _revision) {
+      return null;
+    }
+    _revision = revision;
+    _results.clear();
+    final entry = request.target.findLogin(
+      _eligible(request.username),
+      login,
+      key,
+    );
+    final label = entry == null ? null : _label(entry);
+    if (entry != null && label != null) {
+      _results.add(_Choice(entry, label, destination: _saved(entry)));
+    }
+    return {
+      'rows': [
+        for (final result in _results) ...[
+          {'label': result.label, 'saved': result.destination!},
+        ],
+      ],
     };
   }
 
