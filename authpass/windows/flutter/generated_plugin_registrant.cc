@@ -11,7 +11,6 @@
 #include <share_plus/share_plus_windows_plugin_c_api.h>
 #include <window_manager/window_manager_plugin.h>
 #include <winsparkle_flutter/winsparkle_flutter_plugin.h>
-#include <zx_camera/zx_camera_plugin_c_api.h>
 
 void RegisterPlugins(flutter::PluginRegistry* registry) {
   FileSelectorWindowsRegisterWithRegistrar(
@@ -24,6 +23,4 @@ void RegisterPlugins(flutter::PluginRegistry* registry) {
       registry->GetRegistrarForPlugin("WindowManagerPlugin"));
   WinsparkleFlutterPluginRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("WinsparkleFlutterPlugin"));
-  ZxCameraPluginCApiRegisterWithRegistrar(
-      registry->GetRegistrarForPlugin("ZxCameraPluginCApi"));
 }

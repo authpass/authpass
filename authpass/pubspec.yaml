@@ -197,6 +197,9 @@ dependencies:
   # A beta, so test scanning on a phone before updating it.
   flutter_zxing: 5.0.0-beta.2
   zx_camera: ^0.1.3
+  # No camera on Linux and Windows. See empty_plugins/README.md
+  zx_camera_desktop:
+    path: empty_plugins/zx_camera_desktop
   # https://github.com/crazecoder/open_file/pull/258
   open_file: ^4.0.0
 #  open_filex: ^4.7.0
