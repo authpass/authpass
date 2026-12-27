@@ -355,6 +355,26 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the name of an own field is a button of its own', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await edit(tester);
+    final name = tester.getSemantics(within('Alpha', find.text('Alpha')));
+    expect(
+      name,
+      isSemantics(
+        isButton: true,
+        hasTapAction: true,
+        label: 'Alpha',
+        tooltip: loc.fieldRename,
+      ),
+    );
+    // Not the whole field, which can be swiped.
+    expect(name.rect.height, lessThan(60));
+    semantics.dispose();
+  });
+
   testWidgets('leaves the list alone', (tester) async {
     await edit(tester, size: const Size(1200, 900));
     expect(find.byType(PasswordList), findsOneWidget);

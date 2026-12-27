@@ -141,19 +141,27 @@ class EntryFormPart extends StatelessWidget {
                       )
                     : Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Tooltip(
-                          message: AppLocalizations.of(context).fieldRename,
-                          child: InkWell(
-                            onTap: onRename,
-                            borderRadius: BorderRadius.circular(6),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Text(
-                                label,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  decoration: TextDecoration.underline,
-                                  decorationStyle: TextDecorationStyle.dashed,
-                                  decorationColor: theme.colorScheme.outline,
+                        // By itself, or it would be one with whatever is
+                        // around the part, as large as all of it.
+                        child: Semantics(
+                          container: true,
+                          button: true,
+                          child: Tooltip(
+                            message: AppLocalizations.of(context).fieldRename,
+                            child: InkWell(
+                              onTap: onRename,
+                              borderRadius: BorderRadius.circular(6),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Text(
+                                  label,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    decoration: TextDecoration.underline,
+                                    decorationStyle: TextDecorationStyle.dashed,
+                                    decorationColor: theme.colorScheme.outline,
+                                  ),
                                 ),
                               ),
                             ),
