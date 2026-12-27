@@ -32,8 +32,12 @@ class PractiseScreen extends StatefulWidget {
   );
 
   /// The first vault which opened without its password, and for which it is
-  /// time to type it.
+  /// time to type it. Not if there is a question about an interrupted save,
+  /// which comes first. Practising can wait for the next time.
   static SetupProgress? due(KdbxBloc kdbxBloc, AppData data) {
+    if (kdbxBloc.hasUnfinishedSaves) {
+      return null;
+    }
     final now = clock.now();
     for (final vault in kdbxBloc.openedWithQuickUnlock) {
       final progress = SetupProgress.of(vault, data, autofillOn: null);

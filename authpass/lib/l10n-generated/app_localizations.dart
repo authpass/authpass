@@ -3900,6 +3900,12 @@ abstract class AppLocalizations {
   /// **'“{fileName}” isn’t a vault. Choose another file. The names of vaults usually end in .kdbx.'**
   String cloudStorageChosenFileNotAVault(Object fileName);
 
+  /// Shown if the user was asked to choose a certain vault in a cloud storage again, to give AuthPass access to it, but chose another one.
+  ///
+  /// In en, this message translates to:
+  /// **'You chose a different vault. AuthPass still needs your permission for “{vaultName}”.'**
+  String cloudStorageChoseOtherVault(Object vaultName);
+
   /// Shown in the browser after the user signed in to a cloud storage.
   ///
   /// In en, this message translates to:
