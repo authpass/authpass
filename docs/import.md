@@ -20,6 +20,9 @@ The columns come from the source code of the app where it is public, otherwise
 from the importers of other apps or from documentation. LastPass, 1Password and
 Apple Passwords were not checked with an export of our own yet (December 2026).
 
+`authpass/test/import/exports/` has files which KeePass 2.62, KeePassXC 2.8.0
+and Firefox 162 wrote themselves from the made-up logins in `expected.json`.
+
 The sample files of
 [pass-import](https://github.com/roddhjav/pass-import/tree/master/tests/assets/db),
 [Proton Pass](https://github.com/ProtonMail/WebClients/tree/main/packages/pass/lib/import/providers)
@@ -58,6 +61,10 @@ passwords which somebody published by accident.
 Any other file needs a first line with English column names, one of them for
 the password. This works for Dashlane and NordPass, for example, but not for
 RoboForm, Enpass and Keeper, whose rows don't match their column names.
+
+KeePass is the only app known to write `\\` and `\"` for a backslash and a quote.
+Its file is recognized by its first line, because reading it like the others
+would change passwords. Its users can open the vault itself instead.
 
 Buttercup works, too. Its folders are rows of their own, which the entries refer
 to by an id.

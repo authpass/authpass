@@ -40,7 +40,11 @@ class CsvTable {
   factory CsvTable.decode(Uint8List bytes) => CsvTable.parse(_decode(bytes));
 
   factory CsvTable.parse(String text) {
-    final records = _Reader(text, _separatorOf(text)).read();
+    final records = _Reader(
+      text,
+      _separatorOf(text),
+      hasEscapes: text.startsWith(_keePassColumns),
+    ).read();
     if (records.length < 2) {
       throw const CsvException(CsvProblem.empty);
     }
@@ -129,6 +133,13 @@ String _decodeUtf16(Uint8List bytes, Endian endian) {
   ]);
 }
 
+/// How a file of KeePass starts. It is the only one known to write `\"` and
+/// `\\` for a quote and a backslash. Anywhere else, a backslash is just that.
+@NonNls
+const _keePassColumns =
+    '"Account","Login Name","Password","Web Site","Comments"';
+
+const _backslash = 0x5C;
 const _quote = 0x22;
 const _cr = 0x0D;
 const _lf = 0x0A;
@@ -159,10 +170,13 @@ int _separatorOf(String text) {
 typedef _Record = ({int line, List<String> values});
 
 class _Reader {
-  _Reader(this.text, this.separator);
+  _Reader(this.text, this.separator, {required this.hasEscapes});
 
   final String text;
   final int separator;
+
+  /// Whether a backslash inside of quotes belongs to the next character.
+  final bool hasEscapes;
 
   int _position = 0;
   int _line = 1;
@@ -228,6 +242,13 @@ class _Reader {
       _position++;
       if (unit == _lf) {
         _line++;
+      } else if (hasEscapes && unit == _backslash) {
+        value.write(text.substring(start, _position - 1));
+        if (_atEnd || (_next != _backslash && _next != _quote)) {
+          break;
+        }
+        start = _position;
+        _position++;
       } else if (unit == _quote) {
         value.write(text.substring(start, _position - 1));
         if (!_atEnd && _next == _quote) {

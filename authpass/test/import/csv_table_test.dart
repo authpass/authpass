@@ -197,6 +197,16 @@ void main() {
       );
     });
 
+    test('a backslash which KeePass would have doubled', () {
+      expect(
+        () => CsvTable.parse(
+          '"Account","Login Name","Password","Web Site","Comments"\r\n'
+          r'"A","","a\b","",""',
+        ),
+        throwsProblem(CsvProblem.malformed, line: 2),
+      );
+    });
+
     test('a row which ends too early', () {
       final table = CsvTable.parse('a,b,c\n1,2\n \n3\n')..requireColumn(0);
       expect(

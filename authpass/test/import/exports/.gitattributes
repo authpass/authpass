@@ -1,0 +1,2 @@
+# Written by the apps themselves, so git must not touch the line ends.
+*.csv -text

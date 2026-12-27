@@ -503,6 +503,35 @@ void main() {
     expect(entry.fields, isEmpty);
   });
 
+  test('KeePass', () {
+    // It is the only one with backslashes before quotes and backslashes.
+    final entries = read(
+      '"Account","Login Name","Password","Web Site","Comments"\r\n'
+      r'"Say \"hi\"","DOMAIN\\ann","a\\b\\\\c\\\"d\"\"","https://a.example","C:\\"'
+      '\r\n'
+      r'"","","ends\\","","\"'
+      '\n'
+      r'\""'
+      '\r\n',
+    ).entries;
+    expect(entries.first.title, 'Say "hi"');
+    expect(entries.first.username, r'DOMAIN\ann');
+    expect(entries.first.password, r'a\b\\c\"d""');
+    expect(entries.first.notes, r'C:\');
+    expect(entries.last.password, r'ends\');
+    expect(entries.last.notes, '"\n"');
+  });
+
+  test('a backslash is only special for KeePass', () {
+    final entry = read(
+      '"name","username","password"\n'
+      r'"A","DOMAIN\\ann","ends\"'
+      '\n',
+    ).entries.single;
+    expect(entry.username, r'DOMAIN\\ann');
+    expect(entry.password, r'ends\');
+  });
+
   test('Buttercup', () {
     final entries = read(
       '!type,!group_id,!group_name,!group_parent,title,username,password,URL,id\n'
