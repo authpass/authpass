@@ -45,3 +45,10 @@ extension EntryFavorite on KdbxEntry {
 /// Somebody who typed the tag in another app may have written it differently.
 bool _isFavoriteTag(String tag) =>
     tag.toLowerCase() == favoriteTag.toLowerCase();
+
+/// For the import, which adds tags to those which are there.
+extension EntryTagNames on KdbxEntry {
+  List<String> get tagNames => _tags;
+}
+
+String joinTagNames(Iterable<String> names) => names.join(_separator);

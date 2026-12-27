@@ -6141,6 +6141,108 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 entry is} other{{count} entries are}} in your new vault. “{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.'**
   String importPasswordsDoneBody(int count, String file);
 
+  /// Below “Import passwords from another app” on the page about a vault
+  ///
+  /// In en, this message translates to:
+  /// **'See what is new before anything is changed.'**
+  String get importPasswordsCompareHint;
+
+  /// Shown instead of the import into an open vault, while an entry has changes which were not saved
+  ///
+  /// In en, this message translates to:
+  /// **'Save or discard the entry you are editing first.'**
+  String get importPasswordsUnsavedEdit;
+
+  /// Above the list of what an import would change in a vault. An entry which is there, but would be changed, does not count
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry from “{file}” is already in “{vault}”.} other{{count} entries from “{file}” are already in “{vault}”.}}'**
+  String importPasswordsUnchanged(int count, String file, String vault);
+
+  /// Above the list of what an import would change in a vault
+  ///
+  /// In en, this message translates to:
+  /// **'An entry with the same website and username is changed instead of added twice.'**
+  String get importPasswordsMatching;
+
+  /// Follows “An entry with the same website and username is changed instead of added twice.”
+  ///
+  /// In en, this message translates to:
+  /// **'Its previous version stays in its history.'**
+  String get importPasswordsHistory;
+
+  /// Follows “An entry with the same website and username is changed instead of added twice.”, if the vault is set to keep no history
+  ///
+  /// In en, this message translates to:
+  /// **'This vault keeps no previous versions, so whatever is replaced is gone.'**
+  String get importPasswordsNoHistory;
+
+  /// Below an entry which would be changed, if it has another title in the CSV file
+  ///
+  /// In en, this message translates to:
+  /// **'In the file: {name}'**
+  String importPasswordsInFile(String name);
+
+  /// Shown if saving earlier changes failed, before the import
+  ///
+  /// In en, this message translates to:
+  /// **'The vault could not be saved, so nothing was imported yet.'**
+  String get importPasswordsNotImported;
+
+  /// Above the list of what an import would change in a vault. The user can select each change with a checkbox
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change would replace something, for example a password. Select it only if the file has the newer one.} other{{count} changes would replace something, for example a password. Select them only if the file has the newer ones.}}'**
+  String importPasswordsReplaces(int count);
+
+  /// Title of the page if everything from the CSV file is in the vault already
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing new'**
+  String get importPasswordsNothingNewTitle;
+
+  /// If everything from the CSV file is in the vault already
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.'**
+  String importPasswordsDelete(String file);
+
+  /// Button which imports the selected entries into the open vault, and saves it
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Import} other{Import {count}}}'**
+  String importPasswordsImport(int count);
+
+  /// Shown after the button to import, if another device changed one of the selected entries
+  ///
+  /// In en, this message translates to:
+  /// **'The vault was changed in the meantime. Nothing was imported yet. Check the list again.'**
+  String get importPasswordsVaultChanged;
+
+  /// Shown after the import if saving the vault failed. There is a button to save it again
+  ///
+  /// In en, this message translates to:
+  /// **'The entries are in the open vault, but it could not be saved yet. Keep the CSV file until it is saved.'**
+  String get importPasswordsNotSaved;
+
+  /// Text of a dialog after the import into an open vault. The title is “Now delete the CSV file”
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry was} other{{count} entries were}} imported into “{vault}”. “{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.'**
+  String importPasswordsDoneOpenBody(int count, String vault, String file);
+
+  /// Title of a dialog after the import, if some entries were not selected
+  ///
+  /// In en, this message translates to:
+  /// **'Before you delete the CSV file'**
+  String get importPasswordsLeftOutTitle;
+
+  /// A second paragraph in the dialog after the import into an open vault
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry was not selected. Its password or other details may be only in the file.} other{{count} entries were not selected. Their passwords or other details may be only in the file.}}'**
+  String importPasswordsLeftOut(int count);
+
   /// Name of the list with every entry of all open vaults.
   ///
   /// In en, this message translates to:

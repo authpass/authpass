@@ -1,7 +1,7 @@
 # Importing passwords from CSV files
 
 A CSV export of another password manager or a browser can be imported into a
-new vault. The code is in `authpass/lib/import/`:
+new vault, or into an open one. The code is in `authpass/lib/import/`:
 
 - `csv_table.dart` reads the file. It never trims or converts a value, and
   refuses a damaged file with the number of the line instead of guessing.
@@ -9,10 +9,36 @@ new vault. The code is in `authpass/lib/import/`:
   into entries.
 - `import_into_vault.dart` puts the entries into a `KdbxFile`, before it is
   saved for the first time.
+- `import_comparison.dart` finds out what an import would change in an open
+  vault, and applies what the user selected.
 
 Never log a value of the file, and never put one into an error message. The
-review page shows titles, usernames and folders only. Use made-up data in
-tests.
+review page shows titles, usernames and folders only. The comparison shows a
+password only after a tap on the eye. Use made-up data in tests.
+
+## Import into an open vault
+
+The page about a vault leads there. `ImportComparisonScreen` lists what is new
+or different, and nothing is changed before the user presses the button.
+
+- An exported entry belongs to the entry with the same username and website.
+  `www.`, the path and upper case do not matter, but the port does. Without any
+  address, the title and username have to be the same.
+- If several entries fit, the one with the same password is taken, then the one
+  with the same title. If that is still not clear, it becomes a new entry. No
+  entry is changed by two exported ones. The same row twice counts once.
+- Two logins with the same username on one host look like the same one. So the
+  list shows what the file calls it, if a change would replace something.
+- Entries in the recycle bin are not looked at.
+- Title, username and group of an entry stay as they are. Notes are added below
+  the ones which are there, and other addresses go into `KP2A_URL` fields.
+  Whatever the file does not have is kept.
+- A change which would replace a password, one-time code or other field is not
+  selected at first, because the file does not say which one is newer. The
+  previous version goes into the history of the entry. Changes which were not
+  saved yet are saved before that, because the history would not get them. The
+  page says so if a vault is set to keep no history.
+- Importing the same file again changes nothing.
 
 ## Known formats
 
