@@ -363,12 +363,16 @@ class ConfirmDialogParams {
     required this.content,
     this.positiveButtonText,
     this.negativeButtonText,
+    this.isDestructive = false,
   });
 
   final String? title;
   final String content;
   final String? positiveButtonText;
   final String? negativeButtonText;
+
+  /// Whether agreeing deletes something which can't be brought back.
+  final bool isDestructive;
 }
 
 class ConfirmDialog extends StatelessWidget {
@@ -387,6 +391,11 @@ class ConfirmDialog extends StatelessWidget {
           child: Text(params.negativeButtonText ?? matLoc.cancelButtonLabel),
         ),
         TextButton(
+          style: params.isDestructive
+              ? TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                )
+              : null,
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(params.positiveButtonText ?? matLoc.okButtonLabel),
         ),

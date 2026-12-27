@@ -10,7 +10,6 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
-import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:diac_client/diac_client.dart';
@@ -44,7 +43,6 @@ void main() {
   final screens = <String, Widget Function()>{
     'password list': () =>
         PasswordList(selectedEntry: null, onEntrySelected: (_, _) {}),
-    'group list': GroupListFlat.new,
   };
 
   Future<KdbxFile> createFile() async {
