@@ -8,6 +8,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/day_and_time.dart';
 import 'package:authpass/ui/widgets/notice.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -16,6 +17,8 @@ import 'package:provider/provider.dart';
 ///
 /// Nothing tells when a storage can be reached again, so this has to try: when
 /// somebody comes back to AuthPass, and less and less often while it is open.
+/// If a vault has another master password by now or needs a repair, waiting
+/// doesn't help. That ends it until AuthPass was in the background.
 class OfflineCopyWatcher extends StatefulWidget {
   const OfflineCopyWatcher({super.key, required this.child});
 
@@ -38,35 +41,47 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
   Timer? _timer;
   bool _isHidden = false;
 
+  /// Trying again would only decrypt the vault for nothing.
+  bool _hasGivenUp = false;
+
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onHide: () {
         _isHidden = true;
+        _hasGivenUp = false;
         _timer?.cancel();
         _timer = null;
       },
       onResume: () {
         _isHidden = false;
-        _wait = OfflineCopyWatcher.firstWait;
-        unawaited(_load());
+        // On a computer, this is every time the window gets the focus.
+        if (!_hasGivenUp) {
+          _wait = OfflineCopyWatcher.firstWait;
+          unawaited(_load());
+        }
       },
     );
-    _kdbxBloc.offlineCopies.addListener(_schedule);
+    _kdbxBloc.offlineCopies.addListener(_copiesChanged);
     _schedule();
   }
 
   @override
   void dispose() {
-    _kdbxBloc.offlineCopies.removeListener(_schedule);
+    _kdbxBloc.offlineCopies.removeListener(_copiesChanged);
     _lifecycle.dispose();
     _timer?.cancel();
     super.dispose();
   }
 
+  void _copiesChanged() {
+    _hasGivenUp = false;
+    _schedule();
+  }
+
   void _schedule() {
-    if (_kdbxBloc.offlineCopies.value.isEmpty) {
+    if (_kdbxBloc.offlineCopies.value.isEmpty || _hasGivenUp) {
       _timer?.cancel();
       _timer = null;
       _wait = OfflineCopyWatcher.firstWait;
@@ -87,14 +102,19 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
     if (_kdbxBloc.offlineCopies.value.isEmpty) {
       return;
     }
+    var hasGivenUp = false;
     try {
-      await _kdbxBloc.loadOfflineCopies();
-    } catch (_) {
-      // Is in the log. Nobody asked for this, and the notice stays.
-    } finally {
-      if (mounted) {
-        _schedule();
-      }
+      hasGivenUp =
+          await _kdbxBloc.loadOfflineCopies() == OfflineLoadResult.needsRepair;
+    } catch (e) {
+      // Is in the log. Nobody asked for this, and the notice stays. Other
+      // errors can pass, like the page for signing in to a wireless network.
+      hasGivenUp = e is KdbxInvalidKeyException;
+    }
+    if (mounted) {
+      // AuthPass can be in the background by now, which starts over.
+      _hasGivenUp = hasGivenUp && !_isHidden;
+      _schedule();
     }
   }
 
