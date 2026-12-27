@@ -6,15 +6,12 @@ release notes. Untagged entries go everywhere.
 
 ## 2.0.0
 
-* A new look and app icon, the same on every platform, in light and dark.
-* New navigation: entries, groups, generator and settings are one tap away. Search is always visible.
-* Entries open for reading. One tap copies a username, password or code.
+* A new look on every platform, in light and dark.
+* Everything is one tap away. Better search, and favorites.
+* Entries open for reading. One tap copies.
 * [android, ios] Swipe an entry right to copy its password, left for the username.
-* Mark entries as favorites, and find entries faster with the new search.
-* New page for each vault: how good the master password is, which passwords are weak or used more than once, and where the vault is.
-* Choose how much work it is to guess the master password of a vault.
-* Mail of AuthPass Cloud has its own screen, and shows codes and links from new mail right away.
-* Clearer screens to create, open and unlock a vault.
+* See how safe a vault is, and which passwords are weak or reused.
+* AuthPass Cloud mail shows codes and links right away.
 * Databases are now called vaults.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.
