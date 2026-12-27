@@ -30,6 +30,17 @@ supply dimension 1. Adding a dimension does not populate historical visits.
 | 4 | Distribution | Known store or package marker, otherwise the Flutter build variant |
 | 5 | Release track | stable, beta, development or unknown |
 | 6 | Architecture | CPU family reported by the Dart runtime, or unknown |
+| 7 | Linux distribution | Known `ID` from os-release, other or unknown. Linux only |
+| 8 | Linux desktop | Known name from `XDG_CURRENT_DESKTOP`, other or unknown. Linux only |
+
+Dimensions 7 and 8 are new in 2.0.0. Create them for site 2 with the scope
+"visit", in this order, and check that Matomo gives them the IDs 7 and 8.
+Matomo ignores them until then. They show which systems to test. The lists in
+`authpass/lib/utils/linux_system.dart` are fixed. A name outside of them is
+reported as other, because a rare system could point to one person. Versions
+of the distribution or desktop are never sent. A Flatpak reads the file of the
+computer. The Snap isn't allowed to, so it always reports an unknown
+distribution. The `system-observe` plug would allow it, but also much more.
 
 The release scripts source `authpass/_tools/analytics-flags.sh`. Branches
 outside the short allowlist and local builds without a ref use unknown.
