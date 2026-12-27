@@ -4,7 +4,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
-import 'package:authpass/cloud_storage/oauth_loopback.dart';
+import 'package:authpass/cloud_storage/oauth_redirect.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:built_collection/built_collection.dart';
@@ -50,6 +50,13 @@ class LoadFileNotFoundException extends LoadFileException {
   String toString() {
     return 'LoadFileNotFoundException{message: $message}';
   }
+}
+
+/// The storage only gives access to files the user chose there, and this one
+/// isn't one of them. It can also be gone, the storage doesn't tell. See
+/// [CloudStorageFileChooser].
+class StorageFileChoiceRequiredException extends LoadFileException {
+  StorageFileChoiceRequiredException(super.message);
 }
 
 enum CloudStorageEntityType {
@@ -116,6 +123,13 @@ class OAuthTokenResult extends UserAuthenticationPromptResult {
   final String? code;
 }
 
+class OAuthBrowserResult extends UserAuthenticationPromptResult {
+  OAuthBrowserResult(this.answer);
+
+  /// Null if the user cancelled.
+  final OAuthAnswer? answer;
+}
+
 class UrlUsernamePasswordResult extends UserAuthenticationPromptResult {
   UrlUsernamePasswordResult(this.url, this.username, this.password);
   final String url;
@@ -137,16 +151,16 @@ class OAuthTokenFlowPromptData
   final String openUri;
 }
 
-/// The user signs in with the browser on this computer, which hands the code to
+/// The user signs in with the browser on this device, which hands the answer to
 /// [redirect].
 class OAuthBrowserPromptData
-    extends UserAuthenticationPromptData<OAuthTokenResult> {
+    extends UserAuthenticationPromptData<OAuthBrowserResult> {
   OAuthBrowserPromptData(this.openUri, this.redirect);
 
   @override
   PromptType get type => PromptType.oauthBrowser;
   final String openUri;
-  final OAuthLoopbackRedirect redirect;
+  final OAuthRedirect redirect;
 }
 
 /// Right now this is a pretty WebDAV specific prompt. But anyway.
@@ -302,6 +316,20 @@ abstract class CloudStorageProvider {
   bool get supportsEnteringCode => true;
 }
 
+/// A storage which only gives AuthPass access to the files the user chose on a
+/// page of the storage, and to those AuthPass created. [CloudStorageProvider.list]
+/// has exactly these, without folders.
+abstract interface class CloudStorageFileChooser {
+  /// Lets the user choose a file, which also signs in. Returns null if the user
+  /// cancelled or chose nothing.
+  ///
+  /// With [again], only offers that file, to get access to it.
+  Future<CloudStorageEntity?> chooseFile<
+    RESULT extends UserAuthenticationPromptResult,
+    DATA extends UserAuthenticationPromptData<RESULT>
+  >(PromptUserForCode<RESULT, DATA> prompt, {CloudStorageEntity? again});
+}
+
 abstract class CloudStorageHelperBase {
   PathUtil get pathUtil;
   Analytics get analytics;
@@ -329,6 +357,10 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     }
     _client = null;
   }
+
+  /// Signs in with [client].
+  @protected
+  void useClient(CLIENT client) => _client = client;
 
   @protected
   Future<String?> oAuthTokenPrompt(PromptUserForCode prompt, String uri) async {

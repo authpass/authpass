@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
-import 'package:authpass/cloud_storage/oauth_loopback.dart';
+import 'package:authpass/cloud_storage/oauth_redirect.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _FakeRedirect extends Fake implements OAuthLoopbackRedirect {
-  final code = Completer<String?>();
+class _FakeRedirect extends Fake implements OAuthRedirect {
+  final code = Completer<OAuthAnswer?>();
 
   @override
-  Future<String?> waitForCode({
+  Future<OAuthAnswer?> waitForAnswer({
     required String doneMessage,
     required String failedMessage,
   }) => code.future;
@@ -27,7 +27,7 @@ class _FakeRedirect extends Fake implements OAuthLoopbackRedirect {
 
 void main() {
   late _FakeRedirect redirect;
-  late Future<String?> result;
+  late Future<OAuthAnswer?> result;
 
   Future<void> start(WidgetTester tester) async {
     redirect = _FakeRedirect();
@@ -60,10 +60,10 @@ void main() {
 
   testWidgets('closes when the browser is done', (tester) async {
     await start(tester);
-    redirect.code.complete('test-code');
+    redirect.code.complete(const OAuthAnswer('test-code'));
     await tester.pumpAndSettle();
     expect(find.byType(OAuthBrowserDialog), findsNothing);
-    expect(await result, 'test-code');
+    expect((await result)!.code, 'test-code');
   });
 
   testWidgets('closes and reports an error', (tester) async {

@@ -2300,6 +2300,39 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get cloudStorageChooseVault => 'Choose a vault';
+
+  @override
+  String cloudStorageChooseVaultCaption(Object cloudStorageName) {
+    return '$cloudStorageName opens in your browser. AuthPass only gets access to the vaults you choose there.';
+  }
+
+  @override
+  String get cloudStorageLogInWithoutChoosing =>
+      'Sign in without choosing a vault';
+
+  @override
+  String cloudStorageChosenVaults(Object cloudStorageName) {
+    return 'Your vaults in $cloudStorageName';
+  }
+
+  @override
+  String cloudStorageNoChosenVaults(Object cloudStorageName) {
+    return 'AuthPass doesn’t have access to a vault in $cloudStorageName yet. Choose one, or create a new one.';
+  }
+
+  @override
+  String get cloudStorageChooseAnotherVault => 'Choose another vault';
+
+  @override
+  String cloudStorageChooseVaultAgain(
+    Object vaultName,
+    Object cloudStorageName,
+  ) {
+    return 'AuthPass needs your permission to open “$vaultName”. Choose it in $cloudStorageName to allow that.';
+  }
+
+  @override
   String get cloudStorageBrowserLogInDone =>
       'Done. You can close this page and go back to AuthPass.';
 

@@ -1,32 +1,49 @@
 import 'dart:async';
 
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_adapt.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
+import 'package:authpass/cloud_storage/oauth_redirect.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/dialog_utils.dart';
+import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:simple_form_field_validator/simple_form_field_validator.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('cloud_storage_ui_auth');
+
+/// Knows how to ask for everything a [CloudStorageProvider] can need.
+typedef _PromptUser =
+    PromptUserForCode<
+      UserAuthenticationPromptResult,
+      UserAuthenticationPromptData<UserAuthenticationPromptResult>
+    >;
 
 class CloudStorageAuthentication extends StatefulWidget {
   const CloudStorageAuthentication({
     super.key,
     required this.provider,
     required this.onSuccess,
+    this.onFileChosen,
   });
 
   final CloudStorageProvider provider;
   final void Function() onSuccess;
+
+  /// If set, and the provider is a [CloudStorageFileChooser], the user can
+  /// choose a file and sign in at the same time.
+  final ValueChanged<CloudStorageEntity>? onFileChosen;
 
   @override
   State<CloudStorageAuthentication> createState() =>
@@ -37,10 +54,84 @@ class CloudStorageAuthentication extends StatefulWidget {
     BuildContext context,
     CloudStorageProvider provider, {
     bool forceNoOpenUrl = false,
+  }) async =>
+      await _run(
+        context,
+        provider,
+        provider.startAuth,
+        forceNoOpenUrl: forceNoOpenUrl,
+      ) ??
+      false;
+
+  /// Lets the user choose a file on a page of the storage, see
+  /// [CloudStorageFileChooser.chooseFile]. Returns null if there is none. Shows
+  /// errors itself.
+  static Future<CloudStorageEntity?> chooseFile(
+    BuildContext context,
+    CloudStorageProvider provider, {
+    CloudStorageEntity? again,
+  }) => _run<CloudStorageEntity?>(
+    context,
+    provider,
+    (prompt) => (provider as CloudStorageFileChooser).chooseFile(
+      prompt,
+      again: again,
+    ),
+  );
+
+  /// Asks for what is missing to access [source], for example a new sign-in.
+  /// Returns null if the user doesn't want to.
+  ///
+  /// The user can choose another vault instead, which is returned then.
+  static Future<FileSourceCloudStorage?> regainAccess(
+    BuildContext context,
+    FileSourceCloudStorage source,
+  ) async {
+    final loc = AppLocalizations.of(context);
+    final provider = source.provider;
+    final chooses = provider is CloudStorageFileChooser;
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        content: chooses
+            ? loc.cloudStorageChooseVaultAgain(
+                source.displayPath,
+                provider.displayName,
+              )
+            : loc.cloudStorageLogInAgain(provider.displayName),
+        positiveButtonText: chooses
+            ? loc.cloudStorageChooseVault
+            : loc.cloudStorageLogInActionLabel(provider.displayName),
+      ),
+    );
+    if (!confirmed || !context.mounted) {
+      return null;
+    }
+    if (!chooses) {
+      return await signIn(context, provider) ? source : null;
+    }
+    final file = CloudStorageEntity.fromSimpleFileInfo(source.fileInfo);
+    final chosen = await chooseFile(context, provider, again: file);
+    if (chosen == null || chosen.id == file.id) {
+      return chosen == null ? null : source;
+    }
+    return FileSourceCloudStorage(
+      provider: provider,
+      fileInfo: chosen.toSimpleFileInfo(),
+      uuid: AppDataBloc.createUuid(),
+    );
+  }
+
+  /// Shows whatever [start] needs from the user. Returns null after an error.
+  static Future<T?> _run<T>(
+    BuildContext context,
+    CloudStorageProvider provider,
+    Future<T> Function(_PromptUser prompt) start, {
+    bool forceNoOpenUrl = false,
   }) async {
     final loc = AppLocalizations.of(context);
     try {
-      final auth = await provider.startAuth((final prompt) async {
+      final result = await start((final prompt) async {
         if (prompt
             is UserAuthenticationPrompt<
               OAuthTokenResult,
@@ -76,15 +167,15 @@ class CloudStorageAuthentication extends StatefulWidget {
           prompt.result(OAuthTokenResult(code));
         } else if (prompt
             is UserAuthenticationPrompt<
-              OAuthTokenResult,
+              OAuthBrowserResult,
               OAuthBrowserPromptData
             >) {
-          final code = await OAuthBrowserDialog.signIn(
+          final answer = await OAuthBrowserDialog.signIn(
             context,
             providerName: provider.displayName,
             data: prompt.data,
           );
-          prompt.result(OAuthTokenResult(code));
+          prompt.result(OAuthBrowserResult(answer));
         } else if (prompt
             is UserAuthenticationPrompt<
               UrlUsernamePasswordResult,
@@ -106,19 +197,19 @@ class CloudStorageAuthentication extends StatefulWidget {
           throw StateError('Unsupported prompt: $prompt');
         }
       });
-      _logger.fine('finished launching. $auth');
-      return auth;
+      _logger.fine('finished launching.');
+      return result;
     } catch (e, stackTrace) {
       _logger.severe('Error while authenticating.', e, stackTrace);
       if (!context.mounted) {
-        return false;
+        return null;
       }
       await DialogUtils.showErrorDialog(
         context,
         loc.cloudStorageAuthErrorTitle,
         loc.cloudStorageAuthErrorMessage(provider.displayName, e),
       );
-      return false;
+      return null;
     }
   }
 }
@@ -128,21 +219,37 @@ class _CloudStorageAuthenticationState
   /// Only one sign-in at a time.
   bool _busy = false;
 
-  Future<void> _logIn({bool forceNoOpenUrl = false}) async {
+  Future<T> _whileBusy<T>(Future<T> Function() run) async {
     setState(() => _busy = true);
-    var signedIn = false;
     try {
-      signedIn = await CloudStorageAuthentication.signIn(
-        context,
-        widget.provider,
-        forceNoOpenUrl: forceNoOpenUrl,
-      );
+      return await run();
     } finally {
       if (mounted) {
         setState(() => _busy = false);
       }
     }
+  }
+
+  Future<void> _logIn({bool forceNoOpenUrl = false}) async {
+    final signedIn = await _whileBusy(
+      () => CloudStorageAuthentication.signIn(
+        context,
+        widget.provider,
+        forceNoOpenUrl: forceNoOpenUrl,
+      ),
+    );
     if (signedIn) {
+      widget.onSuccess();
+    }
+  }
+
+  Future<void> _chooseFile() async {
+    final file = await _whileBusy(
+      () => CloudStorageAuthentication.chooseFile(context, widget.provider),
+    );
+    if (file != null) {
+      widget.onFileChosen!(file);
+    } else if (widget.provider.isAuthenticated) {
       widget.onSuccess();
     }
   }
@@ -152,6 +259,35 @@ class _CloudStorageAuthenticationState
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final provider = widget.provider;
+    if (provider is CloudStorageFileChooser && widget.onFileChosen != null) {
+      return Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PrimaryButton(
+              icon: const Icon(AppIcons.openFile),
+              onPressed: _busy ? null : _chooseFile,
+              child: Text(loc.cloudStorageChooseVault),
+            ),
+            const SizedBox(height: 16),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Text(
+                loc.cloudStorageChooseVaultCaption(provider.displayName),
+                style: theme.textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 16),
+            LinkButton(
+              onPressed: _busy ? null : _logIn,
+              child: Text(loc.cloudStorageLogInWithoutChoosing),
+            ),
+          ],
+        ),
+      );
+    }
     final defaultLoginWidget = PrimaryButton(
       icon: const Icon(AppIcons.signIn),
       onPressed: _busy ? null : _logIn,
@@ -215,6 +351,7 @@ class OAuthBrowserDialog extends StatefulWidget {
     required this.openUri,
     required this.opened,
     required this.done,
+    this.onLink,
   });
 
   final String providerName;
@@ -224,14 +361,18 @@ class OAuthBrowserDialog extends StatefulWidget {
   final Future<bool> opened;
   final Future<void> done;
 
+  /// Gets the links which open AuthPass, see [OAuthLinkRedirect.handleLink].
+  final bool Function(Uri link)? onLink;
+
   /// Opens the browser. Returns null if the user cancelled, here or there.
-  static Future<String?> signIn(
+  static Future<OAuthAnswer?> signIn(
     BuildContext context, {
     required String providerName,
     required OAuthBrowserPromptData data,
   }) async {
     final loc = AppLocalizations.of(context);
-    final code = data.redirect.waitForCode(
+    final redirect = data.redirect;
+    final answer = redirect.waitForAnswer(
       doneMessage: loc.cloudStorageBrowserLogInDone,
       failedMessage: loc.cloudStorageBrowserLogInFailed,
     );
@@ -244,12 +385,13 @@ class OAuthBrowserDialog extends StatefulWidget {
         providerName: providerName,
         openUri: data.openUri,
         opened: opened,
-        done: code.then((_) {}, onError: (_) {}),
+        done: answer.then((_) {}, onError: (_) {}),
+        onLink: redirect is OAuthLinkRedirect ? redirect.handleLink : null,
       ),
     );
-    // Without effect if there already is a code.
-    await data.redirect.close();
-    return await code;
+    // Without effect if there already is an answer.
+    await redirect.close();
+    return await answer;
   }
 
   /// The dialog also offers the link, so a failure is not the end.
@@ -271,10 +413,23 @@ class OAuthBrowserDialog extends StatefulWidget {
 }
 
 class _OAuthBrowserDialogState extends State<OAuthBrowserDialog> {
+  FilePickerState? _links;
+
   @override
   void initState() {
     super.initState();
     widget.done.then((_) => _close());
+    if (widget.onLink case final onLink?) {
+      _links = context.read<FilePickerState>()..registerUriHandler(onLink);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.onLink case final onLink?) {
+      _links?.removeUriHandler(onLink);
+    }
+    super.dispose();
   }
 
   void _close() {

@@ -14,6 +14,7 @@ import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/utils/text_sort.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,6 +69,16 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
       setState(() {});
     }
   }
+
+  void _open(CloudStorageEntity file) => Navigator.of(context).pop(
+    CloudStorageSelectorLoadResult(
+      FileSourceCloudStorage(
+        provider: widget.provider,
+        fileInfo: file.toSimpleFileInfo(),
+        uuid: AppDataBloc.createUuid(),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -149,10 +160,19 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
               child: CloudStorageAuthentication(
                 provider: widget.provider,
                 onSuccess: () => setState(() {}),
+                onFileChosen: config is CloudStorageOpenConfig ? _open : null,
               ),
             )
           : Center(
-              child: !_isSearch
+              child:
+                  widget.provider is CloudStorageFileChooser &&
+                      config is CloudStorageOpenConfig
+                  ? CloudStorageChosenFiles(
+                      provider: widget.provider,
+                      onSignedOut: _signedOut,
+                      onChosen: _open,
+                    )
+                  : !_isSearch
                   ? CloudStorageBrowser(
                       onFolderChanged: (folder) => _folder = folder,
                       onSignedOut: _signedOut,
@@ -166,6 +186,126 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                       onSignedOut: _signedOut,
                     ),
             ),
+    );
+  }
+}
+
+/// The vaults of a [CloudStorageFileChooser] which AuthPass has access to, and a
+/// way to choose another one.
+class CloudStorageChosenFiles extends StatefulWidget {
+  const CloudStorageChosenFiles({
+    super.key,
+    required this.provider,
+    required this.onSignedOut,
+    required this.onChosen,
+  });
+
+  final CloudStorageProvider provider;
+
+  /// The storage no longer accepts the sign-in.
+  final VoidCallback onSignedOut;
+  final ValueChanged<CloudStorageEntity> onChosen;
+
+  @override
+  State<CloudStorageChosenFiles> createState() =>
+      _CloudStorageChosenFilesState();
+}
+
+class _CloudStorageChosenFilesState extends State<CloudStorageChosenFiles>
+    with TaskStateMixin {
+  List<CloudStorageEntity>? _files;
+
+  /// Only one browser at a time.
+  bool _choosing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() => asyncRunTask(() async {
+    final SearchResponse response;
+    try {
+      response = await widget.provider.list();
+    } on StorageSignInRequiredException {
+      widget.onSignedOut();
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _files = response.results.nonNulls.toList()
+        ..sort(
+          (a, b) => foldForSorting(
+            a.name ?? CharConstants.empty,
+          ).compareTo(foldForSorting(b.name ?? CharConstants.empty)),
+        );
+    });
+  });
+
+  Future<void> _choose() async {
+    setState(() => _choosing = true);
+    final CloudStorageEntity? file;
+    try {
+      file = await CloudStorageAuthentication.chooseFile(
+        context,
+        widget.provider,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _choosing = false);
+      }
+    }
+    if (file != null && mounted) {
+      widget.onChosen(file);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final files = _files;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              files != null && files.isEmpty
+                  ? loc.cloudStorageNoChosenVaults(widget.provider.displayName)
+                  : loc.cloudStorageChosenVaults(widget.provider.displayName),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (task != null) ...[
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ],
+          for (final file in files ?? const <CloudStorageEntity>[]) ...[
+            ListTile(
+              leading: const Icon(AppIcons.file),
+              title: Text(file.name ?? CharConstants.empty),
+              onTap: () => widget.onChosen(file),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Center(
+            child: LinkButton(
+              icon: const Icon(AppIcons.openFile),
+              onPressed: _choosing ? null : _choose,
+              child: Text(loc.cloudStorageChooseAnotherVault),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

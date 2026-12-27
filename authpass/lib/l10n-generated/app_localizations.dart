@@ -3827,6 +3827,51 @@ abstract class AppLocalizations {
   /// **'To open this vault, sign in to {cloudStorageName}.'**
   String cloudStorageLogInAgain(Object cloudStorageName);
 
+  /// Button which opens a page of the cloud storage, for example Google Drive, in the browser. The user signs in and chooses a vault there.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a vault'**
+  String get cloudStorageChooseVault;
+
+  /// Shown below the button cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'{cloudStorageName} opens in your browser. AuthPass only gets access to the vaults you choose there.'**
+  String cloudStorageChooseVaultCaption(Object cloudStorageName);
+
+  /// Link below cloudStorageChooseVaultCaption, for users who want to create their first vault, or have already chosen their vault on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in without choosing a vault'**
+  String get cloudStorageLogInWithoutChoosing;
+
+  /// Heading of the list of vaults which the user has given AuthPass access to.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults in {cloudStorageName}'**
+  String cloudStorageChosenVaults(Object cloudStorageName);
+
+  /// Shown instead of the list of vaults if it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass doesn’t have access to a vault in {cloudStorageName} yet. Choose one, or create a new one.'**
+  String cloudStorageNoChosenVaults(Object cloudStorageName);
+
+  /// Button below the list of vaults. Does the same as cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another vault'**
+  String get cloudStorageChooseAnotherVault;
+
+  /// Shown when the user opens a recent vault from a cloud storage, but has not given AuthPass access to it, or is not signed in. The button below it is cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass needs your permission to open “{vaultName}”. Choose it in {cloudStorageName} to allow that.'**
+  String cloudStorageChooseVaultAgain(
+    Object vaultName,
+    Object cloudStorageName,
+  );
+
   /// Shown in the browser after the user signed in to a cloud storage.
   ///
   /// In en, this message translates to:

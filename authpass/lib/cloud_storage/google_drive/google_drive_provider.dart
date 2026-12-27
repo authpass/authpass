@@ -124,7 +124,8 @@ class GoogleSignInWrapper {
 
 /// The files in Google Drive, however the user signed in.
 mixin GoogleDriveFiles on CloudStorageProvider {
-  static const scopes = [DriveApi.driveScope];
+  @NonNls
+  static const mimeTypeFolder = 'application/vnd.google-apps.folder';
 
   /// Vaults which were open before refer to it, so it is the same for every
   /// way to sign in.
@@ -150,14 +151,23 @@ mixin GoogleDriveFiles on CloudStorageProvider {
     );
   }
 
-  Future<SearchResponse> _search(SearchQueryTerm search) async {
+  Future<SearchResponse> _search(SearchQueryTerm search) =>
+      query(search.toQuery());
+
+  /// The files and folders which match [search], see
+  /// https://developers.google.com/workspace/drive/api/guides/ref-search-terms
+  @protected
+  Future<SearchResponse> query(@NonNls String search) async {
     final driveApi = DriveApi(await driveClient());
-    _logger.fine('Query: ${search.toQuery()}');
+    _logger.fine('Query: $search');
     final files = await driveApi.files.list(
-      q: search.toQuery(),
+      q: search,
+      includeItemsFromAllDrives: true,
+      supportsAllDrives: true,
     );
     _logger.fine(
-      'Got file results (incomplete:${files.incompleteSearch}): ${files.files!.map((f) => '${f.id}: ${f.name} (${f.mimeType})')}',
+      'Got ${files.files!.length} files. '
+      '(incomplete: ${files.incompleteSearch})',
     );
     return SearchResponse(
       (srb) => srb
@@ -167,9 +177,7 @@ mixin GoogleDriveFiles on CloudStorageProvider {
             (f) => CloudStorageEntity(
               (b) => b
                 ..id = f.id
-                ..type =
-                    f.mimeType ==
-                        'application/vnd.google-apps.folder' // NON-NLS
+                ..type = f.mimeType == mimeTypeFolder
                     ? CloudStorageEntityType.directory
                     : CloudStorageEntityType.file
                 ..name = f.name,
@@ -210,11 +218,13 @@ mixin GoogleDriveFiles on CloudStorageProvider {
               file.id,
               downloadOptions: DownloadOptions.metadata,
               $fields: GoogleDriveMetadata.fields,
+              supportsAllDrives: true,
             ))
             as File;
     final dynamic response = await driveApi.files.get(
       file.id,
       downloadOptions: DownloadOptions.fullMedia,
+      supportsAllDrives: true,
     );
     final media = response as Media;
     final bytes = BytesBuilder(copy: false);
@@ -246,6 +256,7 @@ mixin GoogleDriveFiles on CloudStorageProvider {
                 file.id,
                 downloadOptions: DownloadOptions.metadata,
                 $fields: GoogleDriveMetadata.fields,
+                supportsAllDrives: true,
               ))
               as File;
       if (compareMetadata.version != remoteMetadata.version) {
@@ -261,8 +272,9 @@ mixin GoogleDriveFiles on CloudStorageProvider {
       file.id,
       uploadMedia: Media(byteStream, bytes.lengthInBytes),
       $fields: GoogleDriveMetadata.fields,
+      supportsAllDrives: true,
     );
-    _logger.fine('Successfully saved file ${updatedFile.name}');
+    _logger.fine('Successfully saved the file.');
     return _metadataForFile(updatedFile);
   }
 
@@ -286,6 +298,7 @@ mixin GoogleDriveFiles on CloudStorageProvider {
       metadata,
       uploadMedia: Media(byteStream, bytes.lengthInBytes),
       $fields: GoogleDriveMetadata.fields,
+      supportsAllDrives: true,
     );
     return toFileSource(
       CloudStorageEntity(
@@ -306,8 +319,8 @@ mixin GoogleDriveFiles on CloudStorageProvider {
   };
 }
 
-/// Google Drive with the Google Sign-In plugin, which supports Android, iOS,
-/// macOS and the web. See `GoogleDriveBrowserProvider` for the others.
+/// Google Drive with the Google Sign-In plugin, and access to all files. For the
+/// web, and for builds without the client `GoogleDriveBrowserProvider` needs.
 class GoogleDriveProvider extends CloudStorageProvider
     with GoogleDriveFiles
     implements CloudStorageCustomLoginButtonAdapter {
@@ -337,7 +350,7 @@ class GoogleDriveProvider extends CloudStorageProvider
 
   late final googleSignIn = GoogleSignInWrapper(
     clientId: env.secrets?.googleClientId?.call(),
-    scopes: GoogleDriveFiles.scopes,
+    scopes: const [DriveApi.driveScope],
     // forceCodeForRefreshToken: true,
   );
   // GoogleSignIn(
@@ -372,7 +385,6 @@ class GoogleDriveProvider extends CloudStorageProvider
     DATA extends UserAuthenticationPromptData<RESULT>
   >(PromptUserForCode<RESULT, DATA> prompt) async {
     final user = await googleSignIn.signIn();
-    _logger.finer('Authenticated user: $user');
     return user != null;
   }
 
