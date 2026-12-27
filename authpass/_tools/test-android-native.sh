@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-cd "${0%/*}/.."
+cd "$(dirname "$0")/.."
 
 # Creates gradlew and local.properties, and fetches the packages.
 "${FLUTTER:-flutter}" build apk --config-only --debug \
