@@ -21,7 +21,7 @@ Run each Dart or Flutter command in the package that owns the code. Each package
 
 All packages lock the same version of `kdbx`, because the AutoFill extension has to read what the app writes. When updating it, change every package. CI checks this with `authpass/_tools/check_kdbx_versions.sh`.
 
-Note: `deps/` submodules are normally consumed as *published pub packages*, not path deps. `pubspec.yaml` has many commented-out `dependency_overrides` pointing at `../deps/...` and at absolute paths under `/Users/herbert/dev/`. Uncomment those only when deliberately developing against a local checkout; never commit them enabled.
+Note: `deps/` submodules are normally consumed as *published pub packages*, not path deps. `pubspec.yaml` has many commented-out `dependency_overrides` pointing at `../deps/...` and at absolute paths under `/Users/herbert/dev/`. Uncomment those only when deliberately developing against a local checkout; never commit them enabled. The overrides for `authpass/empty_plugins/` are the exception: they keep plugins out of the app which only other packages need, see its [README](authpass/empty_plugins/README.md).
 
 ## Commands
 
@@ -71,6 +71,10 @@ flutter run --target=lib/env/development.dart --flavor=playstore
 CI mirrors this via `_tools/run_analyse.sh` (analyze workflow) and `_tools/test-coverage.sh` (unit test workflow). The WebDAV-tagged tests need the container in `test/cloud_storage/docker-compose.yaml`; CI runs `bytemark/webdav` as a service on port 10280.
 
 Android builds run on Java 25 (Gradle needs 9.1 or later for it), and the app's own code always becomes Java 17 bytecode. Set the bytecode version explicitly instead of a `jvmToolchain`, which would also need that exact Java wherever the app is built.
+
+On Linux and Windows, `no_camera/no_camera.cmake` leaves out the camera plugin of the scanner. AuthPass links every plugin there, so it wouldn't start on systems without the libraries of each. Check what a new desktop plugin links before adding it.
+
+F-Droid builds the flavor `fdroid` itself, and refuses closed libraries, including the ones pub only downloads. `_tools/fdroid-prepare.sh` leaves them out before the build. It changes `pubspec.yaml` and `pubspec.lock`, so never commit its result. CI builds this apk and checks it with `_tools/fdroid-check-apk.py`. If that finds a library after adding a package, look for another package, or add an empty plugin.
 
 CI runs the Kotlin tests only when `authpass/android/` or `deps/autofill_service` changed. Start the workflow "android native tests" by hand for any other branch.
 

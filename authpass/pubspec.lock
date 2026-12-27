@@ -277,6 +277,44 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.6"
+  camera:
+    dependency: transitive
+    description:
+      name: camera
+      sha256: "4a0863bc142f6fbfdca19161205574fd8a8f00d4753b48d214c4dfbdcc534c51"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.12.2"
+  camera_android_camerax:
+    dependency: "direct overridden"
+    description:
+      path: "empty_plugins/camera_android_camerax"
+      relative: true
+    source: path
+    version: "0.7.6"
+  camera_avfoundation:
+    dependency: "direct overridden"
+    description:
+      path: "empty_plugins/camera_avfoundation"
+      relative: true
+    source: path
+    version: "0.11.1"
+  camera_platform_interface:
+    dependency: transitive
+    description:
+      name: camera_platform_interface
+      sha256: c22b8403d7925c6cc6a37fc0cf01f645c1400bdfb0e765f81373a3ac080d93e3
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.15.1"
+  camera_web:
+    dependency: transitive
+    description:
+      name: camera_web
+      sha256: "54183db5a296cf29478dd150d7685b761f9e8eeb4a11114bcbc2792adea7cb3b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.6"
   characters:
     dependency: transitive
     description:
@@ -787,6 +825,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
+  flutter_plugin_android_lifecycle:
+    dependency: transitive
+    description:
+      name: flutter_plugin_android_lifecycle
+      sha256: "3854fe5e3bff0b113c658f260b90c95dea17c92db0f2addeac2e343dd9969785"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.35"
   flutter_store_listing:
     dependency: "direct main"
     description:
@@ -838,6 +884,14 @@ packages:
       url: "https://github.com/authpass/flutter_windowmanager.git"
     source: git
     version: "0.3.0"
+  flutter_zxing:
+    dependency: "direct main"
+    description:
+      name: flutter_zxing
+      sha256: beafc62adf7ff801799fba9c3ea2dfb0eb3c768d90d4773b35ad81366b3a5a04
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.0.0-beta.2"
   font_awesome_flutter:
     dependency: "direct main"
     description:
@@ -1320,14 +1374,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
-  mobile_scanner:
-    dependency: "direct main"
-    description:
-      name: mobile_scanner
-      sha256: "6bd92deb23694c548139892cd061c5099898dbadfc95a507f69860317a71a6c6"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.5.1"
   mockito:
     dependency: "direct dev"
     description:
@@ -2409,6 +2455,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.4"
+  zx_camera:
+    dependency: "direct main"
+    description:
+      name: zx_camera
+      sha256: "3d0b853d651bdc5ce910fa50010778858124203e9dcedcb1cc585fa2c8085d47"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.3"
   zxcvbn:
     dependency: "direct main"
     description:
