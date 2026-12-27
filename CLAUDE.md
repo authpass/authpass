@@ -115,7 +115,7 @@ The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpas
 Google Drive has two providers with the same id. `GoogleDriveBrowserProvider` uses the user's browser, and only gets access to the vaults the user chooses there (`drive.file`) and to those AuthPass creates. Never ask for more: access to all files needs an approval by Google, and without it only 100 people can ever sign in. It needs an OAuth client:
 
 - Windows, Linux and macOS: `googleDesktopClientId` and `googleDesktopClientSecret` in `EnvSecrets`, of the type "Desktop app". The browser returns to `OAuthLoopbackRedirect`.
-- iOS: `Env.googleIosClientId`, of the type "iOS". It has no secret. The browser returns with a link, see `OAuthLinkRedirect`. `ios/Runner/Info.plist` has to contain its scheme.
+- iOS: `Env.googleIosClientId`, of the type "iOS". It has no secret. The page opens in the window iOS has for signing in, see `OAuthSignInWindow`. `ios/Runner/Info.plist` has to contain its scheme.
 
 Never use a client of the type "Web application" in a phone app, which Google forbids. Android needs Google Play services to choose files, which isn't built yet.
 

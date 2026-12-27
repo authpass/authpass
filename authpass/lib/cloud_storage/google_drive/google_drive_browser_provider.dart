@@ -8,7 +8,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_provider.dart';
 import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/cloud_storage/oauth_loopback.dart';
-import 'package:authpass/cloud_storage/oauth_redirect.dart';
+import 'package:authpass/cloud_storage/oauth_sign_in_window.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
@@ -31,8 +31,8 @@ final _logger = Logger('authpass.google_drive_browser_provider');
 /// 100 people can ever sign in.
 ///
 /// On computers, the browser returns to [OAuthLoopbackRedirect], which needs an
-/// OAuth client of the type "Desktop app". On iPhones it returns with a link,
-/// see [OAuthLinkRedirect], which needs one of the type "iOS".
+/// OAuth client of the type "Desktop app". iPhones have a window for the
+/// sign-in, see [OAuthSignInWindow], which needs a client of the type "iOS".
 ///
 /// Not for Android: Google no longer lets the browser return to an app there.
 class GoogleDriveBrowserProvider
@@ -208,7 +208,7 @@ class GoogleDriveBrowserProvider
       throw UnsupportedError('No client for Google Drive.'); // NON-NLS
     }
     final redirect = _isIOS
-        ? OAuthLinkRedirect(_iosRedirectUri(clientId))
+        ? OAuthSignInWindow(_iosRedirectUri(clientId))
         : await OAuthLoopbackRedirect.bind();
     try {
       final grant = oauth2.AuthorizationCodeGrant(
