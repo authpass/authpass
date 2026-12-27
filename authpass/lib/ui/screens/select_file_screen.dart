@@ -23,6 +23,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
+import 'package:authpass/ui/screens/practise_screen.dart';
 import 'package:authpass/ui/screens/quick_unlock_offer.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
@@ -330,9 +331,17 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
         //            await Future<int>.delayed(const Duration(seconds: 3));
         //          }
         _logger.finer('Pushing main app scaffold. (mounted: $mounted)');
-        unawaited(
-          Navigator.of(context).pushReplacement(MainAppScaffold.route()),
-        );
+        final navigator = Navigator.of(context);
+        final due =
+            AndroidPopupSession.isAutofill ||
+                // Something else came first, for example a file to open.
+                ModalRoute.of(context)?.isCurrent == false
+            ? null
+            : PractiseScreen.due(kdbxBloc, context.read<AppData>());
+        unawaited(navigator.pushReplacement(MainAppScaffold.route()));
+        if (due != null) {
+          unawaited(navigator.push(PractiseScreen.route(due)));
+        }
         //          WidgetsBinding.instance.scheduleFrameCallback((timeStamp) {
         //            _logger.fine('Frame Callback. adding post frame callback.');
         //            WidgetsBinding.instance.addPostFrameCallback((timeStamp) {

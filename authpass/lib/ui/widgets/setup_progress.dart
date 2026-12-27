@@ -160,6 +160,9 @@ class _SetupWatcherState extends State<SetupWatcher> {
         if (isNewCheck) {
           analytics.trackOnboardingCheck(check, [
             for (final task in done) ...[task.step],
+            if ((setup.practised ?? 0) > 0) ...[
+              OnboardingStep.practise,
+            ],
           ]);
         }
       }

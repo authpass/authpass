@@ -19,6 +19,7 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/unfinished_save.dart';
@@ -38,8 +39,10 @@ import 'package:authpass/utils/path_util.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:autofill_shared/credential_matcher.dart';
+import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
+import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/file.dart' show File;
 import 'package:file_picker_writable/file_picker_writable.dart';
@@ -549,9 +552,7 @@ class KdbxBloc {
   /// Whether AuthPass was turned on in System Settings, when last looked at.
   bool? _macAutofillOn;
 
-  /// Only set by tests. [FlutterArgon2] throws while looking up its symbols
-  /// outside a real app, which would otherwise make the bloc impossible to
-  /// construct in a unit test.
+  /// Only set by tests, for example to replace Argon2 where it takes too long.
   final KdbxFormat? _kdbxFormatOverride;
   late final KdbxFormat kdbxFormat =
       _kdbxFormatOverride ?? KdbxFormat(FlutterArgon2());
@@ -994,6 +995,7 @@ class KdbxBloc {
         )) {
           if (result.kdbxOpenedFile case final opened? when !yielded) {
             unawaited(MasterPasswordRating.rate(opened.kdbxFile, password));
+            unawaited(masterPasswordTyped(opened.fileSource));
           }
           yielded = true;
           yield result;
@@ -1009,6 +1011,21 @@ class KdbxBloc {
           '$file: Invalid key without password, trying with an empty password.',
         );
       }
+    }
+  }
+
+  /// Who types the master password of [source] anyway doesn't have to practise.
+  Future<void> masterPasswordTyped(FileSource source) async {
+    try {
+      final data = await appDataBloc.load();
+      if (data.recentFileByUuid(source.uuid)?.setup != null) {
+        await appDataBloc.updateSetup(
+          source.uuid,
+          (b) => Practise.typed(b, clock.now()),
+        );
+      }
+    } catch (error) {
+      _logger.warning('Unable to note the practise. ${error.runtimeType}');
     }
   }
 
@@ -2532,6 +2549,10 @@ class KdbxBloc {
     _logger.fine('load:$debugName finished.');
   }
 
+  /// The open vaults which open without typing the master password.
+  Iterable<KdbxOpenedFile> get openedWithQuickUnlock => openedFiles.values
+      .where((file) => _openedFilesQuickUnlock.contains(file.fileSource));
+
   bool hasQuickUnlockOpen() => _storedQuickUnlockIds.isNotEmpty;
 
   Future<int> reopenQuickUnlock(
@@ -2743,11 +2764,14 @@ class KdbxBloc {
 
   /// Creates a new file in the application document directory by the given name.
   /// Throws a [FileExistsException] if a file of the same name already exists.
+  /// With [fill], the file already has content when it is stored for the first
+  /// time.
   Future<FileSource> createFile({
     required String password,
     required String databaseName,
     bool openAfterCreate = false,
     CloudStorageSaveTarget? target,
+    void Function(KdbxFile file)? fill,
   }) async {
     final epoch = _unlockEpoch;
     assert(!(databaseName.endsWith(AppConstants.kdbxExtension)));
@@ -2757,6 +2781,7 @@ class KdbxBloc {
       databaseName,
       generator: Env.AuthPass,
     );
+    fill?.call(kdbxFile);
     final bytes = await _saveFileToBytes<Uint8List>(
       kdbxFile,
       (bytes) async => bytes,
@@ -2962,10 +2987,12 @@ class KdbxBloc {
   }
 
   /// Adds the website a person confirmed for [entry] in Chrome. It becomes
-  /// the main URL if there is none yet, and never replaces one.
+  /// the main URL if there is none yet, and never replaces one. A login of
+  /// another website is refused.
   @NonNls
   Future<bool> addAutofillWebsite(KdbxEntry entry, String origin) async {
-    if (!origin.startsWith('https://') || !_canLink(entry, origin)) {
+    if (!_canLink(entry, origin) ||
+        !HumanAutofillMatcher(frameOrigin: origin).canRemember(entry)) {
       return false;
     }
     return _addConfirmedUrl(

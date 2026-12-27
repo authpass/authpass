@@ -1,0 +1,11 @@
+[
+ {"title":"Leading zeros","user":"ann@example.com","password":"007123","url":"https://zeros.example.com/login","notes":""},
+ {"title":"Spaces around","user":"ann","password":"  two before, one after ","url":"https://spaces.example.com/","notes":"note"},
+ {"title":"Quote \"inside\"","user":"bob","password":"a\"b\"\"c","url":"https://quote.example.com/","notes":"say \"hi\""},
+ {"title":"Backslash","user":"DOMAIN\\bob","password":"back\\slash\\\\two\\\"q","url":"https://backslash.example.com/","notes":"C:\\new\\table"},
+ {"title":"Separators","user":"c;d","password":"com,ma;semi\ttab|pipe","url":"https://sep.example.com/a?x=1,2&y=3","notes":"one, two; three"},
+ {"title":"Unicode Ü 日本 😀","user":"jürgen","password":"Übergrößé€😀\u00a0x","url":"https://xn--bcher-kva.example.com/","notes":"Grüße"},
+ {"title":"Formula","user":"=1+1","password":"=1+1","url":"https://formula.example.com/","notes":"+1"},
+ {"title":"Single quote","user":"'x","password":"'single' <b>&amp;%41","url":"https://single.example.com:8443/","notes":"first line\nsecond, \"line\"\n\nlast line"},
+ {"title":"Ends with backslash","user":"eve","password":"ends\\","url":"https://ends.example.com/","notes":"ends\\"}
+]

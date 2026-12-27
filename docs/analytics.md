@@ -96,6 +96,7 @@ that steps are counted, and has a button to turn it off.
 | cloudLink | Waiting until the link in the email is opened |
 | placeSaved | Has no `seen`. The vault was saved in the second place |
 | paper | Suggestion to have the master password on paper |
+| practise | Typing the master password from memory, 1, 3, 7 and 14 days later and then monthly. `seen` is once for each time it asks, so again after locking. `later` is also Back. `other` is who forgot it and wants a new one, `doneWithHelp` is right after a wrong attempt |
 | after7days, after28days | How far somebody got by then, see below |
 | stopped | The app ended before the vault was there. The event name is the step |
 
@@ -111,7 +112,8 @@ that steps are counted, and has a button to turn it off.
 | cloud, other | Chose AuthPass Cloud or something else, or saved the vault there |
 | copy | Only saved a copy |
 | printed | Printed the sheet. `done` is when the password is on it |
-| failed | Sending the link, saving or printing didn't work |
+| failed | Sending the link, saving or printing didn't work, or the password typed from memory was wrong |
+| never | Does not want to practise any more |
 
 To see where people leave, compare `seen` with `done` for each step, and
 look at `stopped`.
@@ -120,7 +122,8 @@ The suggestions after creating the vault have `seen` once, `later` if somebody
 put them off, and `done` however it was done. A week and four weeks after
 creating the vault, its first use sends `opened` and the name of every step
 which is done by then. Compare those with `opened`, not with the vaults
-created: the rest did not come back.
+created: the rest did not come back. There, `practise` is who typed the master
+password at least once when it was time, on that page or to unlock.
 
 For AuthPass Cloud, the way is `placeChoice` cloud, `cloudEmail` done,
 `cloudLink` done and `placeSaved` cloud. On `cloudEmail`, `done` means that the

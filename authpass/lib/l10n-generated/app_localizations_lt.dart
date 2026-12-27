@@ -3652,6 +3652,125 @@ class AppLocalizationsLt extends AppLocalizations {
       'The duplicate entries were merged, but the vault could not be saved. The repair is still there and will be included the next time the vault is saved.';
 
   @override
+  String get importPasswordsAction => 'Import passwords from another app';
+
+  @override
+  String get importPasswordsTitle => 'Import passwords';
+
+  @override
+  String get importPasswordsIntro =>
+      'Export your passwords from your old password manager or browser as a CSV file. Then choose that file here.';
+
+  @override
+  String importPasswordsSources(String names) {
+    return 'AuthPass knows the files of $names. Any other CSV file works too, if its first line names the columns in English, for example title, username, password, url and notes.';
+  }
+
+  @override
+  String get importPasswordsUnencrypted =>
+      'The CSV file is not encrypted. Anyone who gets it can read your passwords, so delete it right after the import.';
+
+  @override
+  String get importPasswordsChoose => 'Choose CSV file…';
+
+  @override
+  String get importPasswordsChooseOther => 'Choose another file…';
+
+  @override
+  String get importPasswordsContinue => 'Continue';
+
+  @override
+  String importPasswordsFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries found',
+      one: '1 entry found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importPasswordsCodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count with one-time codes',
+      one: '1 with a one-time code',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importPasswordsUnreadableCodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'AuthPass can’t use $count of the one-time codes. They are kept as protected fields of their entries.',
+      one:
+          'AuthPass can’t use 1 of the one-time codes. It is kept as a protected field of its entry.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPasswordsNotInFile =>
+      'A CSV file never has everything. For example, passkeys and attachments are missing. Check what is missing before you delete anything in your old app.';
+
+  @override
+  String get importPasswordsErrorNotText =>
+      'This is not a CSV file AuthPass can read. If you saved it again in a spreadsheet, choose CSV with UTF-8 there.';
+
+  @override
+  String get importPasswordsErrorEmpty =>
+      'There are no passwords in this file.';
+
+  @override
+  String importPasswordsErrorLine(int line) {
+    return 'AuthPass can’t read the row which starts in line $line. A quotation mark or separator there is wrong, so passwords could be cut off. Correct the row or export the file again.';
+  }
+
+  @override
+  String get importPasswordsErrorColumns =>
+      'AuthPass doesn’t know the columns of this file. Its first line has to name them in English, and one of them has to be “password”.';
+
+  @override
+  String get importPasswordsErrorRead => 'The file could not be read.';
+
+  @override
+  String importPasswordsPending(int count, String file) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0 from “$file” will be in the new vault.';
+  }
+
+  @override
+  String get importPasswordsRemove => 'Don’t import';
+
+  @override
+  String get importPasswordsDropped =>
+      'AuthPass was locked and dropped the passwords to import. Choose the file again.';
+
+  @override
+  String get importPasswordsDoneTitle => 'Now delete the CSV file';
+
+  @override
+  String importPasswordsDoneBody(int count, String file) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries are',
+      one: '1 entry is',
+    );
+    return '$_temp0 in your new vault. “$file” still has your passwords, and anyone can read them there. Delete the file and empty the trash.';
+  }
+
+  @override
   String get placeAllEntries => 'All entries';
 
   @override
@@ -4447,6 +4566,68 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get paperPassword => 'Master password';
+
+  @override
+  String get practiseTitle => 'Do you still know your master password?';
+
+  @override
+  String get practiseLead =>
+      'Typing it now and then is how it sticks. Your vault is open already, so nothing can go wrong.';
+
+  @override
+  String get practiseCheck => 'Check it';
+
+  @override
+  String get practiseLater => 'Not today';
+
+  @override
+  String get practiseForgot => 'I don’t know it any more';
+
+  @override
+  String get practiseStop => 'Don’t ask again';
+
+  @override
+  String get practiseWrong =>
+      'That isn’t it. Try again, or choose a new one below while your vault is open.';
+
+  @override
+  String get practiseWrongPaper => 'That isn’t it. You also have it on paper.';
+
+  @override
+  String practiseRight(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Right. AuthPass asks again in $days days.',
+      one: 'Right. AuthPass asks again tomorrow.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get practiseRightWeek => 'Right. AuthPass asks again in a week.';
+
+  @override
+  String get practiseRightMonth => 'Right. AuthPass asks again in a month.';
+
+  @override
+  String get practiseStopped =>
+      'You can turn this on again in the settings, under “Getting set up”.';
+
+  @override
+  String get practisePart => 'In your head';
+
+  @override
+  String get practiseNever => 'AuthPass doesn’t ask for your master password.';
+
+  @override
+  String get practiseSoon =>
+      'AuthPass asks for your master password the next time you open the vault.';
+
+  @override
+  String practiseNext(String date) {
+    return 'AuthPass asks for your master password again after $date.';
+  }
 
   @override
   String paperHowTo(String open) {
