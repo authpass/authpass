@@ -17,6 +17,7 @@ release notes. Untagged entries go everywhere.
 * [android] Fix unreadable AutoFill menus in dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
+* [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 * [web] Keep vaults saved in one browser tab when another tab is open.
 * [web] The start page lists every vault stored in the browser, and can delete one after offering to download it.

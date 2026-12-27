@@ -87,6 +87,7 @@ export async function visitSample(chrome, build) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const chrome = process.platform === 'win32'
     ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+    : process.platform === 'linux' ? '/opt/google/chrome/chrome'
     : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   await visitSample(chrome, import.meta.dirname);
 }

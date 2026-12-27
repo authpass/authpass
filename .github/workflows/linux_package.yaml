@@ -1,0 +1,71 @@
+name: linux package
+
+# Builds and installs the .deb without the app itself, which takes a release
+# build. Checks the helper for Chrome and the polkit rule.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'debian/**'
+      - 'authpass/_tools/linux/**'
+      - 'authpass/_tools/chrome_fill/linux/**'
+      - 'browser_extensions/autofill/chrome/extension_key.mjs'
+      - 'browser_extensions/autofill/chrome/manifest.json'
+      - '.github/workflows/linux_package.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    # The same as in linux.yml, which builds the helper of the releases.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang policykit-1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the package around a stand-in for the app
+        run: |
+          mkdir authpass-build && cd authpass-build
+          mkdir authpass
+          cp /bin/true authpass/authpass
+          echo '0.0.1+1' > authpass/version.txt
+          ../authpass/_tools/chrome_fill/linux/build_host.sh authpass
+          tar -czf app.tar.gz authpass
+          filename=$(../authpass/_tools/linux/build_deb.sh app.tar.gz)
+          test "$filename" = authpass-linux-0.0.1_1.deb
+          dpkg-deb --info "$filename"
+          dpkg-deb --contents "$filename"
+      - name: Install it
+        run: |
+          sudo apt-get install -y ./authpass-build/authpass-linux-0.0.1_1.deb
+          test "$(readlink -f /usr/bin/authpass)" = /opt/authpass/authpass
+          test "$(stat -c '%U %a' /opt/authpass/authpass-bridge)" = 'root 755'
+          test "$(stat -c '%U %a' /usr/share/polkit-1/actions/app.authpass.policy)" = 'root 644'
+          jq -e '.allowed_origins | length == 1' /opt/authpass/app.authpass.demo.json
+          pkaction --verbose --action-id app.authpass.chrome | tee action.txt
+          grep -Eq 'implicit any: +no$' action.txt
+          grep -Eq 'implicit inactive: +no$' action.txt
+          grep -Eq 'implicit active: +auth_self$' action.txt
+      - name: The helper only answers Chrome
+        run: |
+          file /opt/authpass/authpass-bridge | grep 'statically linked'
+          origin=$(jq -r '.allowed_origins[0]' /opt/authpass/app.authpass.demo.json)
+          code=0
+          printf '\2\0\0\0{}' | timeout 10 /opt/authpass/authpass-bridge "$origin" > output || code=$?
+          # See host.cpp.
+          test "$code" = 77
+          test ! -s output
+      - name: Remove it
+        run: |
+          sudo apt-get remove -y authpass
+          test ! -e /usr/share/polkit-1/actions/app.authpass.policy
+          test ! -e /opt/authpass/authpass-bridge
+          test ! -L /usr/bin/authpass

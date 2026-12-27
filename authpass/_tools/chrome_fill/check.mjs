@@ -6,7 +6,7 @@ import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge
 import { embedding } from './sample.mjs';
 
 export async function until(label, probe) {
-  for (let attempt = 0; attempt < (process.platform === 'win32' ? 400 : 120); attempt++) {
+  for (let attempt = 0; attempt < (process.platform === 'darwin' ? 120 : 400); attempt++) {
     const value = await probe();
     if (value) return value;
     await delay(50);
@@ -56,7 +56,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   assert(await worker('DEMO_ORIGIN === ' + JSON.stringify(origin) + ' && typeof DEMO_RUN === "undefined"'),
     'Stale worker configuration');
   if (rejectParent) return checkUntrustedBrowser(worker, driver, screen, until);
-  const shortcut = process.platform === 'win32' ? 'Ctrl+Shift+Y' : '⇧⌘Y';
+  const shortcut = process.platform === 'darwin' ? '⇧⌘Y' : 'Ctrl+Shift+Y';
   assert(await worker(`chrome.commands.getAll().then(commands =>
     commands.some(c => c.name === '_execute_action' && c.shortcut === '${shortcut}'))`),
     'Missing Chrome action shortcut');

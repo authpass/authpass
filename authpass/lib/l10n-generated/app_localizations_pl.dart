@@ -24,6 +24,25 @@ class AppLocalizationsPl extends AppLocalizations {
   String get chromeRemoved => 'Helper registration removed.';
 
   @override
+  String get chromeAskLinux => 'Ask for your password before filling in Chrome';
+
+  @override
+  String get chromeResetLinux =>
+      'Check that your keyring is unlocked. Reset the pairing to connect again.';
+
+  @override
+  String get chromePolkitUnavailable =>
+      'AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.';
+
+  @override
+  String get chromeNotFoundLinux =>
+      'AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.';
+
+  @override
+  String get chromeRepairDetailsLinux =>
+      'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?';
+
+  @override
   String get chromeAskWindows =>
       'Ask for Windows Hello before filling in Chrome';
 
@@ -503,6 +522,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get chromeUnavailable =>
       'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.';
+
+  @override
+  String get chromeUnavailableLinux =>
+      'Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.';
 
   @override
   String get chromeBack => 'Back to AuthPass';
