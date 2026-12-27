@@ -34,12 +34,16 @@ public class MainActivity extends FlutterFragmentActivity {
         }
     }
 
-    // Only called before Android 13. LauncherLock has a callback for the others.
+    // Only called before Android 13. LauncherLock and VaultUnlockActivity have a
+    // callback for the others.
     @Override
     public void onBackPressed() {
-        if (getApplication() instanceof EngineObserver &&
-                ((EngineObserver) getApplication()).blocksBack(getFlutterEngine())) return;
-        super.onBackPressed();
+        if (!blocksBack()) super.onBackPressed();
+    }
+
+    protected boolean blocksBack() {
+        return getApplication() instanceof EngineObserver &&
+                ((EngineObserver) getApplication()).blocksBack(getFlutterEngine());
     }
 
     @Override

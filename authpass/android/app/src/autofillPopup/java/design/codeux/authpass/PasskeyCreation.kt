@@ -52,24 +52,6 @@ internal class PasskeyVault(val id: String, val name: String, val verified: Bool
     }
 }
 
-/** Who may write the vault now. Never two engines, or one would overwrite the
- * changes of the other. */
-internal sealed interface PasskeyWriter {
-    /** The app has a vault open, so only the app may save it. */
-    class Launcher(val channel: MethodChannel) : PasskeyWriter
-
-    /** No vault is open in the app. A new window may open and save one. */
-    object Window : PasskeyWriter
-
-    /** The app holds a vault but is locked, or runs twice. */
-    object Nobody : PasskeyWriter
-}
-
-/** An activity that must not be closed while it saves a vault. */
-internal interface PasskeySaver {
-    val saving: Boolean
-}
-
 internal class NewPasskey(val caller: CallingAppInfo, val request: CreatePublicKeyCredentialRequest, val site: String)
 
 @RequiresApi(34)
@@ -169,7 +151,7 @@ internal class PasskeyCreation(
             // The app may have read the vault before it was saved. Its next
             // save would then remove the passkey, so the site must not use it.
             val safe = undisturbed()
-            app.endPasskeySave(activity)
+            app.endVaultSave(activity)
             when {
                 gone -> Unit
                 json != null && safe -> {
@@ -184,7 +166,7 @@ internal class PasskeyCreation(
                 else -> fail(R.string.passkey_not_saved)
             }
         }
-        app.beginPasskeySave(activity, channel, stop)
+        app.beginVaultSave(activity, channel, stop)
     }
 
     private fun refuse(error: CreateCredentialException) {

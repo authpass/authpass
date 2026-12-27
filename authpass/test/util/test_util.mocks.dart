@@ -791,12 +791,41 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as bool);
 
   @override
+  _i6.SavedEntryProblem? savedEntryProblem(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(Invocation.method(#savedEntryProblem, [file]))
+          as _i6.SavedEntryProblem?);
+
+  @override
   _i14.Future<bool> refreshForSavedEntry(_i9.KdbxFile? file) =>
       (super.noSuchMethod(
             Invocation.method(#refreshForSavedEntry, [file]),
             returnValue: _i14.Future<bool>.value(false),
           )
           as _i14.Future<bool>);
+
+  @override
+  _i14.Future<_i6.SavedEntryProblem?> prepareSavedEntry(_i9.KdbxFile? file) =>
+      (super.noSuchMethod(
+            Invocation.method(#prepareSavedEntry, [file]),
+            returnValue: _i14.Future<_i6.SavedEntryProblem?>.value(),
+          )
+          as _i14.Future<_i6.SavedEntryProblem?>);
+
+  @override
+  _i14.Future<_i6.SavedEntryProblem?> updateSavedPassword(
+    _i9.KdbxEntry? entry,
+    String? password, {
+    required Duration? loadLimit,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #updateSavedPassword,
+              [entry, password],
+              {#loadLimit: loadLimit},
+            ),
+            returnValue: _i14.Future<_i6.SavedEntryProblem?>.value(),
+          )
+          as _i14.Future<_i6.SavedEntryProblem?>);
 
   @override
   _i14.Future<bool> addSavedEntry(
@@ -808,6 +837,17 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
             returnValue: _i14.Future<bool>.value(false),
           )
           as _i14.Future<bool>);
+
+  @override
+  _i14.Future<_i6.SavedEntryProblem?> addSavedLogin(
+    _i9.KdbxFile? file,
+    void Function(_i9.KdbxEntry)? fill,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#addSavedLogin, [file, fill]),
+            returnValue: _i14.Future<_i6.SavedEntryProblem?>.value(),
+          )
+          as _i14.Future<_i6.SavedEntryProblem?>);
 
   @override
   _i14.Future<Duration> measureProtection(_i22.VaultProtection? protection) =>

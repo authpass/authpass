@@ -119,5 +119,7 @@ class OpenPasskeys {
     }
   }
 
+  static String oneLine(String? text) => NewPasskeyRequest.oneLine(text);
+
   static String clean(String? text) => NewPasskeyRequest.cleanName(text);
 }
