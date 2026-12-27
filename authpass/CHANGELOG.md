@@ -27,6 +27,7 @@ release notes. Untagged entries go everywhere.
 * [ios, linux, macos, windows] Google Drive: a new vault shows its name, no longer a long ID.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [ios] Create passkeys and sign in with them, in Safari and apps. Needs iOS 17. A new passkey is added to your vault when you open AuthPass next.
+* [ios] AutoFill no longer says at times that it could not read your vaults.
 * [macos] AutoFill no longer offers a passkey as a password too.
 * [macos, windows] Chrome: AuthPass can remember another address of the same website, but no longer a different website. You can still add one to the entry.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
