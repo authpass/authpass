@@ -214,6 +214,7 @@ void main() {
       passwordOnly,
       setup: (b) => b
         ..paperAt = DateTime.utc(2026)
+        ..practised = 4
         ..done.add('paper'),
     );
     await waitForMessage(tester, loc.oldPasswordTitle);
@@ -222,6 +223,10 @@ void main() {
     // So a new sheet is suggested.
     final setup = appData().appData.previousFiles.single.setup!;
     expect(setup.paperAt, isNull);
+    // And the new one has to be learned.
+    expect(setup.practised, 0);
+    expect(setup.practiseOff, isNull);
+    expect(setup.practiseAt!.isAfter(DateTime.now()), isTrue);
   });
 
   testWidgets('says that a copy has the old one', (tester) async {
@@ -245,12 +250,18 @@ void main() {
         withKeyFile,
         hashOf(kdbx3FixtureCredentials()),
         picked: (name: 'secret.keyx', bytes: keyFile),
+        setup: (_) {},
       );
       expect(harness.source.written, isEmpty);
       await answer(tester, loc.changeMasterPasswordChooseKeyFile);
       await waitForMessage(
         tester,
         loc.changeMasterPasswordSuccessKeyFile('secret.keyx'),
+      );
+      // The password alone can't be checked after Quick Unlock.
+      expect(
+        appData().appData.previousFiles.single.setup!.practiseOff,
+        isTrue,
       );
       await expectStored(
         tester,

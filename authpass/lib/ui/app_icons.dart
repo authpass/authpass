@@ -72,6 +72,7 @@ abstract final class AppIcons {
   static const IconData passkey = Symbols.passkey_rounded;
   static const IconData paste = Symbols.content_paste_rounded;
   static const IconData people = Symbols.group_rounded;
+  static const IconData memorize = Symbols.psychology_rounded;
   static const IconData paper = Symbols.edit_note_rounded;
   static const IconData print = Symbols.print_rounded;
   static const IconData protect = Symbols.enhanced_encryption_rounded;

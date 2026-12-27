@@ -665,6 +665,9 @@ enum OnboardingStep {
   cloudLink,
   placeSaved,
   paper,
+
+  /// Typing the master password from memory some days later.
+  practise,
 }
 
 /// When to count how far somebody got with their first vault.
@@ -698,6 +701,9 @@ enum OnboardingOutcome {
   copy,
   printed,
   failed,
+
+  /// Doesn't want to be asked again.
+  never,
 }
 
 enum BannerAction {

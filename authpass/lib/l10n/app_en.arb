@@ -5437,6 +5437,80 @@
   "@paperPassword": {
     "description": "On the sheet of paper, above two lines to write on."
   },
+  "practiseTitle": "Do you still know your master password?",
+  "@practiseTitle": {
+    "description": "Title of a page some days after creating a vault, which opened with a fingerprint"
+  },
+  "practiseLead": "Typing it now and then is how it sticks. Your vault is open already, so nothing can go wrong.",
+  "@practiseLead": {
+    "description": "Explains why AuthPass asks for the master password although it doesn't need it"
+  },
+  "practiseCheck": "Check it",
+  "@practiseCheck": {
+    "description": "Button which checks the master password somebody typed from memory"
+  },
+  "practiseLater": "Not today",
+  "@practiseLater": {
+    "description": "Button which skips typing the master password. AuthPass asks again tomorrow"
+  },
+  "practiseForgot": "I don’t know it any more",
+  "@practiseForgot": {
+    "description": "Button which leads to choosing a new master password"
+  },
+  "practiseStop": "Don’t ask again",
+  "@practiseStop": {
+    "description": "Button which stops asking for the master password from time to time"
+  },
+  "practiseWrong": "That isn’t it. Try again, or choose a new one below while your vault is open.",
+  "@practiseWrong": {
+    "description": "The master password which was typed from memory is wrong"
+  },
+  "practiseWrongPaper": "That isn’t it. You also have it on paper.",
+  "@practiseWrongPaper": {
+    "description": "The master password which was typed from memory is wrong. Somebody told AuthPass before that it is on a sheet of paper"
+  },
+  "practiseRight": "{days, plural, =1{Right. AuthPass asks again tomorrow.} other{Right. AuthPass asks again in {days} days.}}",
+  "@practiseRight": {
+    "description": "Message after typing the master password from memory",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "practiseRightWeek": "Right. AuthPass asks again in a week.",
+  "@practiseRightWeek": {
+    "description": "Message after typing the master password from memory"
+  },
+  "practiseRightMonth": "Right. AuthPass asks again in a month.",
+  "@practiseRightMonth": {
+    "description": "Message after typing the master password from memory"
+  },
+  "practiseStopped": "You can turn this on again in the settings, under “Getting set up”.",
+  "@practiseStopped": {
+    "description": "Message after choosing not to be asked for the master password any more. “Getting set up” is setupPageTitle"
+  },
+  "practisePart": "In your head",
+  "@practisePart": {
+    "description": "Name of a setting: AuthPass asks for the master password from time to time, so that nobody forgets it"
+  },
+  "practiseNever": "AuthPass doesn’t ask for your master password.",
+  "@practiseNever": {
+    "description": "The setting practisePart is off"
+  },
+  "practiseSoon": "AuthPass asks for your master password the next time you open the vault.",
+  "@practiseSoon": {
+    "description": "The setting practisePart is on, and it is time to ask"
+  },
+  "practiseNext": "AuthPass asks for your master password again after {date}.",
+  "@practiseNext": {
+    "description": "The setting practisePart is on",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "paperHowTo": "How to open it: install AuthPass and choose “{open}”.",
   "@paperHowTo": {
     "description": "At the end of the sheet of paper. The placeholder is the text of a button, setupOpen.",

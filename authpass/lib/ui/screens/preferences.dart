@@ -308,7 +308,15 @@ class _Overview extends StatelessWidget {
                   final left = vaults
                       .map((vault) => vault.tasks.length - vault.done.length)
                       .sum;
-                  if (left == 0 && selected != SettingsPage.setup) {
+                  final kdbxBloc = context.read<KdbxBloc>();
+                  if (left == 0 &&
+                      selected != SettingsPage.setup &&
+                      // The switch for practising stays there.
+                      !vaults.any(
+                        (vault) => kdbxBloc.openedWithQuickUnlock.contains(
+                          vault.vault,
+                        ),
+                      )) {
                     return const SizedBox.shrink();
                   }
                   return tile(
