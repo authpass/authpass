@@ -95,7 +95,7 @@ class _StorageAccessWatcherState extends State<StorageAccessWatcher> {
     if (provider.isAuthenticated && await _load(source)) {
       return;
     }
-    if (!_canAsk) {
+    if (!mounted || !_canAsk) {
       _kdbxBloc.requireAccess(source);
       return;
     }
