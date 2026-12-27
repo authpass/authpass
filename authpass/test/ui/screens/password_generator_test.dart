@@ -17,6 +17,21 @@ import '../../util/kdbx3_fixture.dart';
 import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/main_app_util.dart';
 
+/// Stores a little later, like the real one, which writes a file.
+class _SlowAppData extends Fake implements AppDataBloc {
+  _SlowAppData(this._inner);
+
+  final AppDataBloc _inner;
+
+  @override
+  Future<T> update<T>(
+    T Function(AppDataBuilder builder, AppData data) updater,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    return _inner.update(updater);
+  }
+}
+
 void main() {
   final loc = AppLocalizationsEn();
 
@@ -32,6 +47,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(400, 900),
     TextScaler? textScaler,
+    bool isSlow = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -46,6 +62,12 @@ void main() {
       home: const PasswordGeneratorScreen(),
       textScaler: textScaler,
       liveAppData: true,
+      wrapApp: (app) => isSlow
+          ? Provider<AppDataBloc>.value(
+              value: _SlowAppData(harness.bloc.appDataBloc),
+              child: app,
+            )
+          : app,
     );
     await tester.pumpAndSettle();
     return harness.bloc.appDataBloc;
@@ -94,6 +116,23 @@ void main() {
     await tester.tap(find.text(loc.generatorAnother));
     await tester.pumpAndSettle();
     expect(find.text(loc.entryCopied), findsNothing);
+  });
+
+  testWidgets('keeps a change which follows a copy at once', (tester) async {
+    recordCopiesOnAndroid();
+    await show(tester, isSlow: true);
+    await tester.tap(find.text(loc.generatorWords));
+    await tester.pump();
+    await tester.tap(find.text(loc.entryCopyAction));
+    await tester.pump();
+    // Before the words are stored.
+    await tester.tap(find.text(loc.generatorCharacters));
+    await tester.pump();
+    final made = password(tester);
+    expect(made, hasLength(20));
+    await tester.pump(const Duration(seconds: 3));
+    expect(stored(tester), const PasswordRecipe(isWords: true));
+    expect(password(tester), made);
   });
 
   testWidgets('keeps the password if something else changes', (tester) async {

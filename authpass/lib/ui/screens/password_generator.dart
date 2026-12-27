@@ -69,6 +69,9 @@ class _GeneratePasswordState extends State<GeneratePassword> {
 
   /// The settings of the last password, wherever it was made.
   PasswordRecipe? _stored;
+
+  /// What this one asked to store, until that arrives.
+  final _remembered = <PasswordRecipe>[];
   late PasswordRecipe _recipe;
   late String _password;
 
@@ -82,6 +85,13 @@ class _GeneratePasswordState extends State<GeneratePassword> {
     }
     final isFirst = _stored == null;
     _stored = stored;
+    // Storing takes a moment, in which the user can have chosen something
+    // else already.
+    final own = _remembered.indexOf(stored);
+    if (own >= 0) {
+      _remembered.removeRange(0, own + 1);
+      return;
+    }
     if (isFirst || stored != _recipe) {
       _recipe = stored;
       _password = stored.generate();
@@ -98,10 +108,11 @@ class _GeneratePasswordState extends State<GeneratePassword> {
   }
 
   void _remember() {
-    if (_recipe == _stored) {
+    if (_recipe == (_remembered.lastOrNull ?? _stored)) {
       return;
     }
     final recipe = _recipe;
+    _remembered.add(recipe);
     context.read<AppDataBloc>().update(
       (b, appData) => b
         ..passwordGeneratorWords = recipe.isWords
