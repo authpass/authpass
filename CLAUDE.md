@@ -123,6 +123,8 @@ An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only rea
 
 The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
 
+A new vault starts with `CreateFile`, which suggests five words (`Passphrase` in `lib/utils/passphrase.dart`) and has them typed once. `OnboardingProgress` (`lib/bloc/onboarding_progress.dart`) counts the steps, only for the first vault. An event is a step and a fixed outcome, never anything about the password.
+
 Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.
 
 Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.

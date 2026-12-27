@@ -144,7 +144,7 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
                 },
               ),
               const SizedBox(height: 8),
-              PasswordStrengthDisplay(strength: _strength),
+              PasswordStrengthDisplay(strength: _strength, reasons: true),
               const SizedBox(height: 8),
               Text(
                 loc.masterPasswordDescription,

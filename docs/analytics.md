@@ -52,6 +52,8 @@ visitor counts are unsuitable for counting unique people or retention.
 * Onboarding records a choice. Vault creation and opening record success.
   An unlock attempt, a Quick Unlock attempt and a file open are different
   operations. One Quick Unlock can open multiple files.
+* Category `onboarding` follows the first vault of a profile, step by step.
+  The action is the step and the event name is what happened, see below.
 * AutoFill setup requests and provider state changes are separate.
   Android match and selection events describe the picker. On iOS the
   mirror result describes preparation of the extension's local copy.
@@ -59,6 +61,34 @@ visitor counts are unsuitable for counting unique people or retention.
 * Timings are ranges. Error events contain the reporting source only.
   Offline requests and events during initialization can be lost. There
   is no retry queue. Only a pending startup duration is held during setup.
+
+## Steps of the first vault
+
+Filter category `onboarding`. Only a profile without any vault is counted,
+so somebody who adds a second vault does not show up. The start screen says
+that steps are counted, and has a button to turn it off.
+
+| Action | Page |
+| --- | --- |
+| words | Five suggested words |
+| typeWords | Typing them once |
+| ownPassword | Choosing an own password instead |
+| quickUnlock | Offer to unlock with biometrics. For an own password it is a switch, so it has no `seen` |
+| stopped | The app ended before the vault was there. The event name is the step |
+
+| Event name | Meaning |
+| --- | --- |
+| seen | The page was shown, again after going back |
+| done | Went on, or created the vault |
+| doneWithHelp | Typed the words after looking at them again |
+| changed | Asked for other words |
+| later | Did not want it now |
+| back | Went back |
+
+To see where people leave, compare `seen` with `done` for each step, and
+look at `stopped`. The profile keeps the name of the last step until the
+next start, only while statistics are shared. The words, the strength of a
+password and the name of the vault are never part of an event.
 
 ## AutoFill handoffs
 

@@ -4,6 +4,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/open_vault_screen.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
+import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -29,7 +30,56 @@ class OnboardingScreen extends StatelessWidget {
           onCreate: events.trackOnboardingNew,
           onOpen: events.trackOnboardingExisting,
         ),
+        const _Statistics(),
       ],
+    );
+  }
+}
+
+/// Tells that steps are counted before the first one is, and can stop it.
+class _Statistics extends StatefulWidget {
+  const _Statistics();
+
+  @override
+  State<_Statistics> createState() => _StatisticsState();
+}
+
+class _StatisticsState extends State<_Statistics> with FutureTaskStateMixin {
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final analytics = context.read<Analytics>();
+    return ValueListenableBuilder(
+      valueListenable: analytics.enabled,
+      builder: (context, enabled, _) {
+        // This build has no statistics.
+        if (enabled == null) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                enabled ? loc.setupStatistics : loc.setupStatisticsIsOff,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              TextButton(
+                onPressed: asyncTaskCallback(
+                  (progress) => analytics.setEnabled(!enabled),
+                ),
+                child: Text(
+                  enabled ? loc.setupStatisticsOff : loc.setupStatisticsOn,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

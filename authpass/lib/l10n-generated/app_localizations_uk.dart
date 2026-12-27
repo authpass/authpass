@@ -3685,11 +3685,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get placesNewGroup => 'New group';
 
   @override
-  String get setupHeadline => 'Your passwords, in one file you own.';
+  String get setupHeadline =>
+      'Remember one password. AuthPass remembers the rest.';
 
   @override
   String get setupLead =>
-      'AuthPass keeps your logins in an encrypted vault. No account needed.';
+      'Your logins are in an encrypted vault that belongs to you. No account needed.';
 
   @override
   String get setupCreate => 'Create a vault';
@@ -3785,6 +3786,130 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get passphraseTitle => 'These five words open your vault';
+
+  @override
+  String get passphraseLead =>
+      'They are the only password you have to remember. AuthPass drew them at random, so nobody can guess them.';
+
+  @override
+  String get passphraseOther => 'Other words';
+
+  @override
+  String get passphrasePaper => 'Write them on paper and keep it at home.';
+
+  @override
+  String get passphrasePaperDetails =>
+      'Not in a photo, a note on the phone or an email. You can change them later. But if you forget them, nobody can reset them, not even us.';
+
+  @override
+  String get passphraseWritten => 'I wrote them down';
+
+  @override
+  String get passphraseOwn => 'I’d rather use my own';
+
+  @override
+  String get passphraseTypeTitle => 'Type them once';
+
+  @override
+  String get passphraseTypeLead =>
+      'From memory, or from your paper. Each word shows up here when it is right.';
+
+  @override
+  String get passphraseField => 'Your five words';
+
+  @override
+  String get passphraseFieldHint =>
+      'With a space between the words. Capital letters don’t matter.';
+
+  @override
+  String get passphraseShow => 'Show the words';
+
+  @override
+  String get passphraseHide => 'Hide the words';
+
+  @override
+  String passphraseWrong(int position) {
+    return 'Word $position is different.';
+  }
+
+  @override
+  String get passphraseTooMany => 'These are more than five words.';
+
+  @override
+  String get passphraseRight => 'All five words are right.';
+
+  @override
+  String passphraseWord(int position, String word) {
+    return 'Word $position: $word';
+  }
+
+  @override
+  String passphraseWordRight(int position, String word) {
+    return 'Word $position: $word, right';
+  }
+
+  @override
+  String passphraseWordHidden(int position) {
+    return 'Word $position, hidden';
+  }
+
+  @override
+  String get ownPasswordTitle => 'Your own master password';
+
+  @override
+  String get ownPasswordLead =>
+      'Long is better than complicated. Not one you use anywhere else.';
+
+  @override
+  String get ownPasswordPaper => 'Write it on paper and keep it at home.';
+
+  @override
+  String get ownPasswordPaperDetails =>
+      'Not in a photo, a note on the phone or an email. You can change it later. But if you forget it, nobody can reset it, not even us.';
+
+  @override
+  String get ownPasswordSuggest => 'Suggest words instead';
+
+  @override
+  String get ownPasswordQuickUnlockHint =>
+      'You still need the master password now and then.';
+
+  @override
+  String createVaultNamedDevice(String name) {
+    return 'Named $name, saved on this device.';
+  }
+
+  @override
+  String createVaultNamedBrowser(String name) {
+    return 'Named $name, saved in this browser.';
+  }
+
+  @override
+  String createVaultNamed(String name) {
+    return 'Named $name.';
+  }
+
+  @override
+  String get createVaultChangeName => 'Change';
+
+  @override
+  String get createVaultChangeNameSemantics => 'Change the name of the vault';
+
+  @override
+  String get setupStatistics =>
+      'AuthPass counts which steps people use, never what is in your vault.';
+
+  @override
+  String get setupStatisticsOff => 'Turn off';
+
+  @override
+  String get setupStatisticsIsOff => 'AuthPass doesn’t count anything.';
+
+  @override
+  String get setupStatisticsOn => 'Turn on';
+
+  @override
   String get createVaultName => 'Name';
 
   @override
@@ -3795,10 +3920,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get createVaultMismatch => 'The two passwords are not the same.';
-
-  @override
-  String get createVaultWarning =>
-      'Nobody can reset this password, not even us. Write it down and keep it somewhere safe.';
 
   @override
   String get createVaultAction => 'Create vault';
