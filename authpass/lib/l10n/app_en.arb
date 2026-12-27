@@ -1406,21 +1406,67 @@
   "@autofillConfirmOnce": {
     "description": "Confirm sending the selected login to the requesting Android app for this request only."
   },
-  "autofillRememberApp": "Remember this app for this login",
-  "@autofillRememberApp": {
-    "description": "Unchecked option in Android autofill to add the requesting app to this login’s saved destinations."
+  "autofillChangedWarning": "This app is signed differently than when you always allowed it. It may be a fake. Only share this login if you trust it.",
+  "@autofillChangedWarning": {
+    "description": "Android autofill confirmation when someone chose 'Always allow' for this login and app before, but the app has another signing certificate now. So it may come from somebody else."
   },
-  "autofillRememberHint": "The link syncs with your vault. You’ll still confirm each fill.",
-  "@autofillRememberHint": {
-    "description": "Explanation under the Android checkbox for saving an app link. Future fills still need confirmation."
+  "autofillAlwaysApp": "Always allow in {app}",
+  "@autofillAlwaysApp": {
+    "description": "Unchecked option in the Android autofill confirmation. AuthPass then fills this login in this app without asking. The app can be the name of an app, or its package name.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Example Reader"
+      }
+    }
   },
-  "autofillShareAndRemember": "Share and remember",
-  "@autofillShareAndRemember": {
-    "description": "Button to fill once and save the app link for future suggestions."
+  "autofillAlwaysAppHint": "AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill. The app may also be added to the login in your vault.",
+  "@autofillAlwaysAppHint": {
+    "description": "Explanation under the checkbox autofillAlwaysApp. The permission stays on the device. The login also gets a link to the app if the vault can be changed, and that syncs."
   },
-  "autofillRememberFailed": "AuthPass couldn’t confirm the app link was saved. Check your vault.",
-  "@autofillRememberFailed": {
-    "description": "Android notification when a requested app link could not be saved or the storage provider did not confirm the write."
+  "autofillAlwaysWebsite": "Always allow on {website}",
+  "@autofillAlwaysWebsite": {
+    "description": "Unchecked option in the Android autofill confirmation. Adds the website to the login, so that AuthPass fills it there without asking.",
+    "placeholders": {
+      "website": {
+        "type": "String",
+        "example": "login.example.com"
+      }
+    }
+  },
+  "autofillAlwaysWebsiteHint": "This adds the website to the login. AuthPass then fills it there without asking, on all your devices.",
+  "@autofillAlwaysWebsiteHint": {
+    "description": "Explanation under the checkbox autofillAlwaysWebsite. The website is saved in the vault, which can be on several devices."
+  },
+  "autofillShareAlways": "Share and always allow",
+  "@autofillShareAlways": {
+    "description": "Button of the Android autofill confirmation while the option to always allow the app or website is checked. Replaces autofillConfirmOnce."
+  },
+  "autofillLinkFailed": "AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.",
+  "@autofillLinkFailed": {
+    "description": "Android notification after a login was filled with 'Always allow', but the app or website could not be saved in the vault, or the storage provider did not confirm it."
+  },
+  "autofillAllowedApps": "Always allowed apps",
+  "@autofillAllowedApps": {
+    "description": "Heading in the Android autofill settings, above the apps in which AuthPass fills a login without asking."
+  },
+  "autofillAllowedAppsHelp": "AuthPass fills the logins you chose for these apps without asking.",
+  "@autofillAllowedAppsHelp": {
+    "description": "Explanation below autofillAllowedApps."
+  },
+  "autofillAllowedAppRemove": "Ask again in {app}",
+  "@autofillAllowedAppRemove": {
+    "description": "Tooltip of the button that removes an app from autofillAllowedApps. AuthPass then asks before it fills a login there.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Example Reader"
+      }
+    }
+  },
+  "autofillAllowedAppFailed": "Couldn’t remove the app.",
+  "@autofillAllowedAppFailed": {
+    "description": "An app could not be removed from autofillAllowedApps."
   },
   "passkeys": "Passkeys",
   "@passkeys": {

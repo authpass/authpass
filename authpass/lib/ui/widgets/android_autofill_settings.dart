@@ -23,6 +23,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
   bool? _previews;
   bool? _inline;
   bool? _passkeys;
+  List<({String package, String? name})> _allowed = [];
   bool _checking = true;
 
   /// Android has had AutoFill since version 8.
@@ -63,6 +64,9 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     final previews = await AndroidPopupSession.previews();
     final inline = await AndroidPopupSession.inline();
     final passkeys = await AndroidPopupSession.passkeyStatus();
+    final allowed = AndroidPopupSession.isLauncher
+        ? await AndroidPopupSession.allowedApps()
+        : _allowed;
     List<BrowserAutofillStatus> browsers;
     try {
       browsers = await _service.getBrowserAutofillStatus();
@@ -78,6 +82,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       _previews = previews;
       _inline = inline;
       _passkeys = passkeys;
+      _allowed = allowed;
       _browsers = browsers;
     });
   }
@@ -95,6 +100,21 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     if (mounted) {
       await _refresh();
     }
+  }
+
+  Future<void> _removeAllowed(String package) async {
+    final removed = await AndroidPopupSession.removeAllowedApp(package);
+    if (!mounted) {
+      return;
+    }
+    if (!removed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).autofillAllowedAppFailed),
+        ),
+      );
+    }
+    await _refresh();
   }
 
   void _settingsFailed() {
@@ -225,6 +245,30 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
               await _refresh();
             },
           ),
+          if (_allowed.isNotEmpty) ...[
+            ListTile(
+              leading: const Icon(AppIcons.checkCircle),
+              title: Text(loc.autofillAllowedApps),
+              subtitle: Text(loc.autofillAllowedAppsHelp),
+            ),
+          ],
+          for (final (:package, :name) in _allowed) ...[
+            ListTile(
+              // Below the text of the heading, which has the icon.
+              leading: const SizedBox.shrink(),
+              title: Text(
+                name ?? package,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: name == null ? null : Text(package),
+              trailing: IconButton(
+                icon: const Icon(AppIcons.remove),
+                tooltip: loc.autofillAllowedAppRemove(name ?? package),
+                onPressed: () => _removeAllowed(package),
+              ),
+            ),
+          ],
         ],
       ],
     );

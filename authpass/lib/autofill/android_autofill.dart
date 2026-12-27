@@ -6,6 +6,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:autofill_shared/credential_matcher.dart';
+import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +33,43 @@ String autofillLoginHash(KdbxEntry entry, Uint8List key) {
   return base64.encode(mac.bytes);
 }
 
+/// What somebody allowed the app which is asking. The native side keeps this on
+/// the device, with the certificate of the app, and checks that at every fill.
+@NonNls
+class _AppPermission {
+  _AppPermission(Map<Object?, Object?> data)
+    : offered = data['offered'] == true, // NON-NLS
+      _key = data['key'] as Uint8List, // NON-NLS
+      _allowed = {...(data[nonNls('allowed')] as List).cast<String>()},
+      changed = data['changed'] == true; // NON-NLS
+
+  /// Whether Android tells enough about the app to recognize it again.
+  final bool offered;
+
+  /// A login was allowed here, but the app is signed by somebody else now.
+  final bool changed;
+  final Uint8List _key;
+  final Set<String> _allowed;
+  late final Set<String> _starts = {
+    for (final hash in _allowed) ...{hash.split(':').first},
+  };
+
+  /// Unlike the hash of an old suggestion, this one stays the same. It starts
+  /// with a bit of the random id of the entry, see [allows].
+  String hash(KdbxEntry entry) =>
+      '${_start(entry)}:${autofillLoginHash(entry, _key)}';
+
+  // A damaged file can have an entry without an id.
+  static String _start(KdbxEntry entry) =>
+      (entry.uuidOrNull?.uuid ?? '').padRight(2, '-').substring(0, 2);
+
+  /// Hashing every login of a large vault takes over a second on a phone, and
+  /// Android gets no suggestions then. So leave out those which start
+  /// differently, which are nearly all.
+  bool allows(KdbxEntry entry) =>
+      _starts.contains(_start(entry)) && _allowed.contains(hash(entry));
+}
+
 /// One private AutofillActivity owns both this request and the result channel.
 /// A route name or a resource package from a view cannot establish identity.
 class AndroidAutofillRequest {
@@ -41,13 +79,17 @@ class AndroidAutofillRequest {
     this._webTargetsCovered,
     this._claims,
     this.popupNeedsUsername,
+    this._old,
     this._login,
     this._loginKey,
+    this._appName,
+    this._permission,
   );
 
   factory AndroidAutofillRequest.fromMetadata(Map<String, dynamic> data) {
     final package = data['requester'] as String?; // NON-NLS
     final domains = data['webDomains'] as List<dynamic>; // NON-NLS
+    final permission = data['permission']; // NON-NLS
     return AndroidAutofillRequest._(
       package != null && _package.hasMatch(package) ? package : null,
       data['trustedBrowser'] == true, // NON-NLS
@@ -59,8 +101,11 @@ class AndroidAutofillRequest {
         return _claim(domain);
       }).toList(),
       data['popupPicker'] == true ? data['username'] as bool : null, // NON-NLS
+      data['old'] == true, // NON-NLS
       data['login'] as String?, // NON-NLS
       data['loginKey'] as Uint8List?, // NON-NLS
+      data['appName'] as String?, // NON-NLS
+      permission is Map<Object?, Object?> ? _AppPermission(permission) : null,
     );
   }
 
@@ -83,9 +128,16 @@ class AndroidAutofillRequest {
   final List<String?> _claims;
   // Null selects the legacy plugin. Only the private picker supplies a plan.
   final bool? popupNeedsUsername;
+  // Somebody tapped an old suggestion before the vault was open. The app with
+  // the form could have sent that tap by itself, so every login needs a question.
+  final bool _old;
   // The login of an old suggestion, from [autofillLoginHash].
   final String? _login;
   final Uint8List? _loginKey;
+  // An app chooses its name freely. The native side shortens it to one line.
+  final String? _appName;
+  // Null for a website, and in the legacy plugin.
+  final _AppPermission? _permission;
   bool _busyOrSent = false;
 
   @NonNls
@@ -127,6 +179,63 @@ class AndroidAutofillRequest {
       ? 'androidapp://$requester'
       : null;
 
+  /// The website to add to [entry], if that is safe to offer. A fake page looks
+  /// like the real one, so a login for another domain never gets it here.
+  String? newWebsite(KdbxEntry entry) {
+    final site = _httpsSite;
+    if (site == null || matchesPreview(entry)) {
+      return null;
+    }
+    // [KdbxBloc.addAutofillWebsite] refuses some websites, such as an IP address.
+    if (!HumanAutofillMatcher(frameOrigin: site).canRemember(entry)) {
+      return null;
+    }
+    final websites = entry.autofillUrls
+        .where((url) => CredentialMatcher.applicationOf(url) == null)
+        .toList();
+    final domain = _domain(site);
+    return websites.isEmpty ||
+            (domain != null && websites.every((url) => _domain(url) == domain))
+        ? site
+        : null;
+  }
+
+  @NonNls
+  static String? _domain(String url) {
+    final destination = _destination(url);
+    if (destination == null) {
+      return null;
+    }
+    final bare = !destination.contains('://');
+    final uri = Uri.parse(bare ? 'https://$destination' : destination);
+    return CredentialMatcher.instance.registrableDomainOfHost(uri.host);
+  }
+
+  /// Whether [entry] is always allowed in the app which is asking.
+  bool isAllowed(KdbxEntry entry) =>
+      nativeLink != null && (_permission?.allows(entry) ?? false);
+
+  /// Whether [entry] is saved for exactly the website which is asking.
+  bool isVerified(KdbxEntry entry) =>
+      _httpsSite != null && savedDestinations(entry).contains(_httpsSite);
+
+  /// What the native side stores to always allow [entry] in this app.
+  String? permit(KdbxEntry entry) =>
+      nativeLink == null ? null : _permission?.hash(entry);
+
+  /// The text for the checkbox, and what it does.
+  (String, String) alwaysTexts(AppLocalizations loc) =>
+      switch ((_httpsSite, _appName ?? requester)) {
+        (final site?, _) => (
+          loc.autofillAlwaysWebsite(Uri.parse(site).host),
+          loc.autofillAlwaysWebsiteHint,
+        ),
+        (_, final app) => (
+          loc.autofillAlwaysApp(app ?? loc.autofillUnknown),
+          loc.autofillAlwaysAppHint,
+        ),
+      };
+
   /// Older Android versions may omit the scheme. A signed browser can
   /// suggest entries for that host, but still needs confirmation to fill.
   @NonNls
@@ -151,9 +260,7 @@ class AndroidAutofillRequest {
       return [];
     }
     if (!_browser) {
-      return entries.where((item) {
-        return entryOf(item).autofillUrls.contains('androidapp://$target');
-      }).toList();
+      return entries.where((item) => _isForApp(entryOf(item))).toList();
     }
     return CredentialMatcher.instance.rank(
       [CredentialRequest.web(target)],
@@ -164,7 +271,8 @@ class AndroidAutofillRequest {
   }
 
   /// The system menu exposes account labels before the user selects one.
-  /// Restrict previews to explicit package links or exact HTTPS matches.
+  /// Restrict previews to explicit package links, logins which are allowed in
+  /// the app, or exact HTTPS matches.
   @NonNls
   bool matchesPreview(KdbxEntry entry) {
     final target = matchTarget;
@@ -172,11 +280,16 @@ class AndroidAutofillRequest {
       return false;
     }
     if (!_browser) {
-      return entry.autofillUrls.contains('androidapp://$target');
+      return _isForApp(entry);
     }
     return _httpsSite != null &&
         entry.autofillUrls.map(_destination).contains(target);
   }
+
+  /// A login can be allowed without a link, because the vault can't be written
+  /// after an unlock.
+  bool _isForApp(KdbxEntry entry) =>
+      entry.autofillUrls.contains(nativeLink) || isAllowed(entry);
 
   /// The login of the suggestion that somebody tapped before the vault was
   /// open. Null if it is gone, or doesn't belong to this app or website now.
@@ -262,15 +375,15 @@ class AndroidAutofillRequest {
   /// A saved non-default port requires confirmation, but we cannot detect
   /// a non-default port on the requesting page.
   ///
-  /// [old] is for [tappedLogin]. The app with the form could have sent that
-  /// tap by itself, so it always leads to a question.
+  /// A login which is always allowed in the app needs no question either. The
+  /// native side then checks the certificate of the app again. After an old
+  /// suggestion there is always a question.
   Future<bool> fill(
     BuildContext context,
     KdbxEntry entry,
     CommonFields fields,
-    ValueChanged<AutofillOutcome> onOutcome, {
-    bool old = false,
-  }) async {
+    ValueChanged<AutofillOutcome> onOutcome,
+  ) async {
     final username = popupNeedsUsername;
     if (_busyOrSent || !_live(context, entry)) {
       return false;
@@ -281,22 +394,23 @@ class AndroidAutofillRequest {
     try {
       final urls = entry.autofillUrls.toList();
       final modified = entry.times.lastModificationTime.get();
-      final destinations = savedDestinations(entry);
-      final site = _httpsSite;
-      final verified = site != null && destinations.contains(site);
-      if (old || !verified) {
+      final allowed = isAllowed(entry);
+      final certain = allowed || isVerified(entry);
+      final ask = _old || !certain;
+      var always = false;
+      if (ask) {
         final approved = await _confirm(
           context,
           entry,
           fields.userName.stringValue(entry),
-          destinations,
-          verified: verified,
+          certain: certain,
         );
-        if (!approved ||
+        always = approved ?? false;
+        if (approved == null ||
             !context.mounted ||
             entry.isRemovedByMerge ||
             !listEquals(urls, entry.autofillUrls.toList())) {
-          if (!approved) {
+          if (approved == null) {
             outcome = AutofillOutcome.cancelled;
           }
           return false;
@@ -317,6 +431,8 @@ class AndroidAutofillRequest {
         final values = <String, String>{
           if (user != null) ...{'username': user}, // NON-NLS
           'password': password, // NON-NLS
+          if (allowed && !ask) ...{'allowed': permit(entry)!}, // NON-NLS
+          if (always) ...{'always': permit(entry)!}, // NON-NLS
         };
         const method = 'fill'; // NON-NLS
         sent = await _channel.invokeMethod<bool>(method, values) == true;
@@ -337,74 +453,100 @@ class AndroidAutofillRequest {
     }
   }
 
-  Future<bool> _confirm(
+  /// Returns whether to always allow it, or null to share nothing.
+  ///
+  /// Only an old suggestion asks although the match is [certain]. A website
+  /// can't be added here, because the vault is read-only after an unlock.
+  Future<bool?> _confirm(
     BuildContext context,
     KdbxEntry entry,
-    String? username,
-    Set<String> destinations, {
-    required bool verified,
-  }) async {
+    String? username, {
+    required bool certain,
+  }) {
     final loc = AppLocalizations.of(context);
     final heading = Theme.of(context).textTheme.titleSmall;
     final title = entry.label;
+    final destinations = savedDestinations(entry);
+    final permission = nativeLink == null ? null : _permission;
+    final offered = !certain && (permission?.offered ?? false);
+    final (alwaysLabel, alwaysHint) = alwaysTexts(loc);
+    final warning = switch (permission) {
+      _ when certain => loc.autofillOldWarning,
+      _AppPermission(changed: true) => loc.autofillChangedWarning,
+      _ when popupNeedsUsername == false => loc.autofillPasswordOnlyWarning,
+      _ => loc.autofillWarning,
+    };
+    var always = false;
     final claims = _claims.map((claim) => claim ?? loc.autofillUnknown).toSet();
-    final approved = await showDialog<bool>(
+    return showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text(loc.autofillConfirmTitle),
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (title != null) ...[
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          scrollable: true,
+          title: Text(loc.autofillConfirmTitle),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (title != null) ...[
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
+              ],
+              if (username != null && username.isNotEmpty) ...[
+                Text(username, textDirection: TextDirection.ltr),
+              ],
+              const SizedBox(height: 12),
+              Text(warning),
+              const SizedBox(height: 12),
+              Text(loc.autofillRequester, style: heading),
+              // On a line of its own, so that it can't look like the package.
+              if (_appName case final name?) ...[
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+              Text(
+                requester ?? loc.autofillUnknown,
+                textDirection: TextDirection.ltr,
+              ),
+              const SizedBox(height: 12),
+              Text(loc.autofillClaim, style: heading),
+              Text(
+                claims.isEmpty ? loc.autofillUnknown : claims.join(Nls.NL),
+                textDirection: TextDirection.ltr,
+              ),
+              const SizedBox(height: 12),
+              Text(loc.autofillDestination, style: heading),
+              Text(
+                destinations.isEmpty
+                    ? loc.autofillUnknown
+                    : destinations.join(Nls.NL),
+                textDirection: TextDirection.ltr,
+              ),
+              if (offered) ...[
+                const SizedBox(height: 12),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(alwaysLabel),
+                  subtitle: Text(alwaysHint),
+                  value: always,
+                  onChanged: (value) => setState(() => always = value == true),
+                ),
+              ],
             ],
-            if (username != null && username.isNotEmpty) ...[
-              Text(username, textDirection: TextDirection.ltr),
-            ],
-            const SizedBox(height: 12),
-            Text(
-              verified
-                  ? loc.autofillOldWarning
-                  : popupNeedsUsername == false
-                  ? loc.autofillPasswordOnlyWarning
-                  : loc.autofillWarning,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(loc.cancel),
             ),
-            const SizedBox(height: 12),
-            Text(loc.autofillRequester, style: heading),
-            Text(
-              requester ?? loc.autofillUnknown,
-              textDirection: TextDirection.ltr,
-            ),
-            const SizedBox(height: 12),
-            Text(loc.autofillClaim, style: heading),
-            Text(
-              claims.isEmpty ? loc.autofillUnknown : claims.join(Nls.NL),
-              textDirection: TextDirection.ltr,
-            ),
-            const SizedBox(height: 12),
-            Text(loc.autofillDestination, style: heading),
-            Text(
-              destinations.isEmpty
-                  ? loc.autofillUnknown
-                  : destinations.join(Nls.NL),
-              textDirection: TextDirection.ltr,
+            TextButton(
+              onPressed: () => Navigator.pop(context, always),
+              child: Text(
+                always ? loc.autofillShareAlways : loc.autofillConfirmOnce,
+              ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(loc.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(loc.autofillConfirmOnce),
-          ),
-        ],
       ),
     );
-    return approved == true;
   }
 }
