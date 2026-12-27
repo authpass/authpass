@@ -10,7 +10,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
 import java.util.UUID
 
-internal class UnlockOffer(val id: Int, val plan: PopupPlan, var expires: Long) {
+internal class UnlockOffer(val id: Int, val plan: PopupPlan, var expires: Long, val login: String?) {
     val token = "authpass-unlock:" + UUID.randomUUID()
     var started = false
 }
@@ -69,6 +69,8 @@ class PopupUnlockActivity : MainActivity(), EngineKeeper {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED, Intent().putExtras(Bundle.EMPTY))
         if (offer == null) return finish()
+        // Another app must not cover the question whether to share a login.
+        window.decorView.filterTouchesWhenObscured = true
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
@@ -86,7 +88,9 @@ class PopupUnlockActivity : MainActivity(), EngineKeeper {
             if (request == null || !app.canUnlock(request) || app.selection.get() !== this ||
                 isFinishing || isDestroyed) return@setMethodCallHandler result.success(null)
             when (call.method) {
-                "getRequest" -> result.success(request.plan.arguments(request.id) + ("popupPicker" to true))
+                "getRequest" -> result.success(request.plan.arguments(request.id) + mapOf(
+                    "popupPicker" to true, "login" to request.login, "loginKey" to app.loginKey
+                ))
                 "fill" -> {
                     val data = fillResult(request.plan, unlockRow(),
                         call.arguments as? Map<*, *>)
