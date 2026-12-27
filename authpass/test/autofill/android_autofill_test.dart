@@ -1518,6 +1518,7 @@ void main() {
     when(
       bloc.openedFiles,
     ).thenReturn(OpenedKdbxFiles({opened.fileSource: opened}));
+    when(bloc.offlineCopies).thenReturn(ValueNotifier({}));
     final data = AppData((b) => b.fetchWebsiteIcons = false);
     final cloud = _Cloud();
     addTearDown(cloud.cloudStatus.close);

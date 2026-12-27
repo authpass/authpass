@@ -1,4 +1,5 @@
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:flutter/services.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -19,6 +20,9 @@ class GoogleAuthorization {
 
   @NonNls
   static const _ERROR_UNAVAILABLE = 'unavailable';
+
+  @NonNls
+  static const _ERROR_OFFLINE = 'offline';
 
   /// Lets the user choose an account and files. Google only offers [file], if
   /// that is set. Returns null if the user cancelled.
@@ -85,6 +89,9 @@ class GoogleAuthorization {
         throw StorageSignInRequiredException(
           'Please sign in to Google Drive again.',
         );
+      }
+      if (e.code == _ERROR_OFFLINE) {
+        throw const NoConnectionException();
       }
       if (e.code == _ERROR_UNAVAILABLE) {
         throw LoadFileException(

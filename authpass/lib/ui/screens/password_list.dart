@@ -11,6 +11,7 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
@@ -37,6 +38,7 @@ import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/long_press_menu.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/notice.dart';
+import 'package:authpass/ui/widgets/offline_copy.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/savefile/save_changed_files.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
@@ -428,6 +430,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     WidgetsBinding.instance.addObserver(this);
     _updateAllEntries();
     widget.navigation?.addListener(_navigated);
+    _kdbxBloc.offlineCopies.addListener(_offlineCopiesChanged);
     _filterFocusNode.addListener(cancelSearchFilterAction.updateEnabled);
     _updateAutofillPrefs();
     _updateAutofillMetadata();
@@ -436,6 +439,10 @@ class _PasswordListContentState extends State<PasswordListContent>
       _cancelFilter();
     }
   }
+
+  late final KdbxBloc _kdbxBloc = context.read<KdbxBloc>();
+
+  void _offlineCopiesChanged() => setState(() {});
 
   void _updateDismissedBanners(AppData data) {
     _dismissedLocalFilesReady = true;
@@ -975,6 +982,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
     WidgetsBinding.instance.removeObserver(this);
     widget.navigation?.removeListener(_navigated);
+    _kdbxBloc.offlineCopies.removeListener(_offlineCopiesChanged);
     _actionsRegistration?.dispose();
     super.dispose();
   }
@@ -1528,12 +1536,18 @@ class _PasswordListContentState extends State<PasswordListContent>
     final picking = widget.picker != null;
     // Whoever searches or went to a group wants to see what is there.
     final showSuggestions = !picking && !_isSearching && _place is AllEntries;
+    final offlineCopies = _isReadOnly || _isSearching
+        ? const <FileSourceCloudStorage, DateTime?>{}
+        : _kdbxBloc.offlineCopies.value;
     // Otherwise it is beside the list.
     final setupCard = showSuggestions && widget.layout == MainLayout.phone
         ? setup
         : null;
     final listPrefix = [
-      if (setupCard != null) ...[
+      // One thing at a time, and most of the others need a connection.
+      if (offlineCopies.isNotEmpty) ...[
+        OfflineCopyNotice(copies: offlineCopies),
+      ] else if (setupCard != null) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: setupCard,

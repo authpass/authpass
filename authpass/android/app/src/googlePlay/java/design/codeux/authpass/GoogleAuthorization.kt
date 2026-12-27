@@ -177,6 +177,8 @@ class GoogleAuthorization(
         when {
             status in SIGN_IN_AGAIN ->
                 error(ERROR_ACCESS_REQUIRED, "The user has to sign in.", null)
+            status in OFFLINE ->
+                error(ERROR_OFFLINE, "There is no connection.", null)
             (e as? ApiException)?.status?.connectionResult?.errorCode in UNAVAILABLE ->
                 error(ERROR_UNAVAILABLE, "There are no Google Play services.", null)
             else ->
@@ -213,6 +215,7 @@ class GoogleAuthorization(
         const val CHANNEL = "app.authpass/google_authorization"
         const val ERROR_ACCESS_REQUIRED = "access_required"
         const val ERROR_UNAVAILABLE = "unavailable"
+        const val ERROR_OFFLINE = "offline"
         const val ERROR_FAILED = "failed"
         const val REQUEST_CODE = 0x6472
         private const val DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
@@ -223,6 +226,11 @@ class GoogleAuthorization(
             CommonStatusCodes.SIGN_IN_REQUIRED,
             CommonStatusCodes.INVALID_ACCOUNT,
             CommonStatusCodes.RESOLUTION_REQUIRED,
+        )
+
+        private val OFFLINE = setOf(
+            CommonStatusCodes.NETWORK_ERROR,
+            CommonStatusCodes.TIMEOUT,
         )
 
         private val UNAVAILABLE = setOf(

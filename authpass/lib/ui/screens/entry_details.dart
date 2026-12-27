@@ -540,6 +540,7 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
         }
         _releaseRefresh?.call();
         setState(() => _releaseRefresh = null);
+        final navigator = Navigator.of(context, rootNavigator: true);
         var saveAgain = true;
         while (saveAgain) {
           saveAgain = false;
@@ -554,10 +555,17 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
               e,
               stackTrace,
             );
-            if (!mounted) {
+            if (!mounted &&
+                (e is! StorageUnreachableException || !navigator.mounted)) {
               rethrow;
             }
-            saveAgain = await DialogUtils.showSaveError(context, e);
+            saveAgain = await DialogUtils.showSaveError(
+              mounted ? context : navigator.context,
+              e,
+              change: kdbxBloc.openedFilesKdbx.contains(file)
+                  ? UnsavedChange.kept
+                  : UnsavedChange.undone,
+            );
             if (!isExpected) {
               rethrow;
             }

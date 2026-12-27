@@ -7,6 +7,7 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/safe_file_write.dart';
 import 'package:file/file.dart';
 import 'package:kdbx/kdbx.dart' show ByteUtils;
@@ -119,6 +120,9 @@ class FileSourceCloudStorage extends FileSource {
   @NonNls
   File _cacheFile(Directory cacheDir) => cacheDir.childFile('$uuid.cache-v2');
 
+  @NonNls
+  File _oldCacheFile(Directory cacheDir) => cacheDir.childFile('$uuid.kdbx');
+
   Future<FileContent?> _readCache() async =>
       await _readCacheFrom(await _getCacheDir()) ??
       await _readCacheFrom(await _getOldCacheDir());
@@ -154,7 +158,7 @@ class FileSourceCloudStorage extends FileSource {
     final legacyInfo =
         json.decode(await legacyMetadata.readAsString())
             as Map<String, dynamic>;
-    final bytes = await directory.childFile('$uuid.kdbx').readAsBytes();
+    final bytes = await _oldCacheFile(directory).readAsBytes();
     if (bytes.length != legacyInfo['cacheSize']) {
       throw const FormatException('Incomplete legacy cloud cache');
     }
@@ -192,9 +196,14 @@ class FileSourceCloudStorage extends FileSource {
     // after cache got loaded, download new version.
     _logger.finer('loading ${toString()}');
     try {
-      final freshContent = await provider.loadFile(fileInfo);
+      final freshContent = await provider.reach(
+        () => provider.loadFile(fileInfo),
+      );
       yield freshContent;
       unawaited(_writeCache(freshContent));
+    } on StorageUnreachableException catch (e) {
+      _logger.info('Unable to load ${toString()}. ${e.details}');
+      rethrow;
     } on LoadFileException catch (e, stackTrace) {
       _logger.severe(
         'Error while loading file from provider ${toString()}',
@@ -215,6 +224,26 @@ class FileSourceCloudStorage extends FileSource {
     }
   }
 
+  /// When the copy for reading offline was last the same as the stored file.
+  /// Never throws. Returns null if there is no copy, or nobody knows.
+  Future<DateTime?> copySavedAt() async {
+    try {
+      for (final directory in [await _getCacheDir(), await _getOldCacheDir()]) {
+        for (final file in [
+          _cacheFile(directory),
+          _oldCacheFile(directory),
+        ]) {
+          if (file.existsSync()) {
+            return file.lastModifiedSync();
+          }
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to look at the copy of $uuid', e, stackTrace);
+    }
+    return null;
+  }
+
   /// Removes the copy for reading offline, because nobody wants the vault here
   /// any more.
   Future<void> deleteCache() async {
@@ -226,7 +255,7 @@ class FileSourceCloudStorage extends FileSource {
   Future<void> _deleteCacheFrom(Directory directory) async {
     for (final file in [
       _cacheFile(directory),
-      directory.childFile('$uuid.kdbx'),
+      _oldCacheFile(directory),
       directory.childFile('$uuid.kdbx.json'),
     ]) {
       if (file.existsSync()) {
@@ -298,7 +327,9 @@ class FileSourceCloudStorage extends FileSource {
     }
     final Map<String, dynamic> metadata;
     try {
-      metadata = await provider.saveFile(fileInfo, bytes, previousMetadata);
+      metadata = await provider.reach(
+        () => provider.saveFile(fileInfo, bytes, previousMetadata),
+      );
     } on LoadFileException catch (e, stackTrace) {
       _throwIfAccessRequired(e, stackTrace);
       rethrow;
@@ -313,7 +344,7 @@ class FileSourceCloudStorage extends FileSource {
       return false;
     }
     try {
-      final stored = await provider.loadFile(fileInfo);
+      final stored = await provider.reach(() => provider.loadFile(fileInfo));
       return !ByteUtils.eq(stored.content, accepted.content);
     } on LoadFileNotFoundException {
       return false;
