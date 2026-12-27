@@ -1554,6 +1554,10 @@ class AppLocalizationsSk extends AppLocalizations {
   String get errorUnlockFileTitle => 'Súbor sa nepodarilo otvoriť';
 
   @override
+  String get errorUnlockFileMemory =>
+      'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. On its page about the vault, you can choose a setting which needs less.';
+
+  @override
   String errorUnlockFileBody(Object error) {
     return 'Neznáma chyba pri otvárani súboruor. $error';
   }
@@ -3004,6 +3008,10 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get saveSignInButton => 'Sign in';
+
+  @override
+  String get errorWhileSavingMemory =>
+      'This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.';
 
   @override
   String errorWhileSavingUnreadable(String fileName, String saveAs) {

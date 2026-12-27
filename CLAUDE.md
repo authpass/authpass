@@ -126,7 +126,7 @@ The mail of AuthPass Cloud is in `lib/ui/screens/mail/`. Its places are the inbo
 
 An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with.
 
-The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
+The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. New vaults get `VaultProtection.standard`. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
 
 A new vault starts with `CreateFile`, which suggests five words (`Passphrase` in `lib/utils/passphrase.dart`) and has them typed once. `OnboardingProgress` (`lib/bloc/onboarding_progress.dart`) counts the steps, only for the first vault. An event is a step and a fixed outcome, never anything about the password.
 
