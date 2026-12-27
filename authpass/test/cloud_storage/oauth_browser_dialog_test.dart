@@ -14,6 +14,9 @@ class _FakeRedirect extends Fake implements OAuthRedirect {
   final code = Completer<OAuthAnswer?>();
 
   @override
+  Future<bool>? openPage(String page) => null;
+
+  @override
   Future<OAuthAnswer?> waitForAnswer({
     required String doneMessage,
     required String failedMessage,

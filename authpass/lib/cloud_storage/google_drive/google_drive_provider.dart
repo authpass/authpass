@@ -319,8 +319,9 @@ mixin GoogleDriveFiles on CloudStorageProvider {
   };
 }
 
-/// Google Drive with the Google Sign-In plugin, and access to all files. For the
-/// web, and for builds without the client `GoogleDriveBrowserProvider` needs.
+/// Google Drive with the Google Sign-In plugin, and access to all files. For
+/// Android and the web, and for builds without the client
+/// `GoogleDriveBrowserProvider` needs.
 class GoogleDriveProvider extends CloudStorageProvider
     with GoogleDriveFiles
     implements CloudStorageCustomLoginButtonAdapter {

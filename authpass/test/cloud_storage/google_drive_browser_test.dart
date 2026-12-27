@@ -49,11 +49,17 @@ class _DesktopEnv extends TestEnv {
 }
 
 class _PhoneEnv extends TestEnv {
-  _PhoneEnv(super.secrets);
+  _PhoneEnv() : super(_desktopSecrets);
 
   @override
-  String get oauthRedirectUri => 'https://links.example.com/code';
+  String get googleIosClientId => 'phone-client.apps.example.com';
 }
+
+/// Every build has them, also those for phones.
+final _desktopSecrets = EnvSecrets.nullSecrets.copyWith(
+  googleDesktopClientId: 'desktop-client',
+  googleDesktopClientSecret: 'desktop-secret',
+);
 
 const _id = 'GoogleDriveProvider';
 
@@ -369,29 +375,70 @@ void main() {
     );
   });
 
-  test('returns with a link on phones', () async {
-    final provider = GoogleDriveBrowserProvider(
-      env: _PhoneEnv(
-        EnvSecrets.nullSecrets.copyWith(
-          googleMobileClientId: 'phone-client',
-          googleMobileClientSecret: 'phone-secret',
-        ),
-      ),
+  group('on an iPhone', () {
+    const clientId = 'phone-client.apps.example.com';
+    const link = 'com.example.apps.phone-client:/oauth2redirect';
+
+    GoogleDriveBrowserProvider createOnPhone() => GoogleDriveBrowserProvider(
+      env: _PhoneEnv(),
       helper: helper,
-      returnsWithLink: true,
+      isIOS: true,
+      isAndroid: false,
     );
-    expect(provider.isSupported(), isTrue);
-    await signIn(provider);
-    expect(loginPage.queryParameters['client_id'], 'phone-client');
-    expect(
-      loginPage.queryParameters['redirect_uri'],
-      'https://links.example.com/code',
+
+    test('returns with a link, and needs no secret', () async {
+      final provider = createOnPhone();
+      expect(provider.isSupported(), isTrue);
+      final file = await withGoogle(
+        () => provider.chooseFile(
+          browser({'code': 'test-code', 'picked_file_ids': 'chosen'}),
+        ),
+      );
+      expect(file!.id, 'chosen');
+      expect(loginPage.queryParameters['client_id'], clientId);
+      expect(loginPage.queryParameters['redirect_uri'], link);
+      expect(loginPage.queryParameters['trigger_onepick'], 'true');
+
+      final token = requests.first;
+      expect(token.url.path, '/token');
+      expect(token.bodyFields['redirect_uri'], link);
+      expect(token.bodyFields['client_id'], clientId);
+      expect(token.bodyFields['code_verifier'], isNotEmpty);
+      expect(token.bodyFields, isNot(contains('client_secret')));
+      expect(token.headers, isNot(contains('authorization')));
+    });
+
+    test('stays signed in after a restart', () async {
+      await signIn(createOnPhone());
+      requests.clear();
+      final restarted = createOnPhone();
+      expect(await withGoogle(restarted.loadSavedAuth), isTrue);
+      await withGoogle(restarted.list);
+      final token = requests.first;
+      expect(token.bodyFields['refresh_token'], 'refresh-1');
+      expect(token.bodyFields['client_id'], clientId);
+      expect(token.bodyFields, isNot(contains('client_secret')));
+      expect(token.headers, isNot(contains('authorization')));
+    });
+
+    test('the link opens AuthPass', () {
+      final id = TestEnv(EnvSecrets.nullSecrets).googleIosClientId!;
+      final scheme = id.split('.').reversed.join('.');
+      expect(
+        File('ios/Runner/Info.plist').readAsStringSync(),
+        contains('<string>$scheme</string>'),
+      );
+    });
+  });
+
+  test('is not for Android', () {
+    final provider = GoogleDriveBrowserProvider(
+      env: _PhoneEnv(),
+      helper: helper,
+      isIOS: false,
+      isAndroid: true,
     );
-    expect(
-      requests.single.bodyFields['redirect_uri'],
-      'https://links.example.com/code',
-    );
-    expect(provider.isAuthenticated, isTrue);
+    expect(provider.isSupported(), isFalse);
   });
 
   test('asks Google for access the way desktop apps have to', () async {
