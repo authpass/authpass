@@ -13,7 +13,7 @@ release notes. Untagged entries go everywhere.
 * See how safe a vault and its passwords are.
 * AuthPass Cloud mail shows codes and links.
 * Help with your first vault.
-* Import passwords from other apps. Thanks to 01000001x01001110x01010011x01001000.
+* Import and export passwords as CSV. Thanks to 01000001x01001110x01010011x01001000.
 * Fix one-time codes of some tokens.
 * [android, ios, linux, macos, windows] Explains if a vault needs too much memory.
 * [android] Fix AutoFill menus in dark mode.
