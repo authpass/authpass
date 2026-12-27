@@ -17,6 +17,7 @@ release notes. Untagged entries go everywhere.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 * [web] Keep vaults saved in one browser tab when another tab is open.
+* [web] The start page lists every vault stored in the browser, and can delete one after offering to download it.
 
 ## 1.10.1
 
