@@ -126,6 +126,9 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   /// Whether the form is shown instead of the entry.
   bool _editing = false;
 
+  /// The field in which the form starts.
+  KdbxKey? _firstField;
+
   /// An entry which was just added and never saved. There is nothing to go
   /// back to when its form is canceled.
   bool _isNew = false;
@@ -150,12 +153,14 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
   void _createDraft() {
     _fields = EntryFieldDraft(widget.entry, onChanged: onFormChanged);
     entryDetailsKey = GlobalKey<_EntryDetailsState>();
+    _firstField = null;
   }
 
-  void _startEditing() {
+  void _startEditing({KdbxKey? firstField}) {
     if (!_editing) {
       setState(() {
         _createDraft();
+        _firstField = firstField;
         _editing = true;
       });
     }
@@ -377,7 +382,15 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
       body: Form(
         // Saving goes through it, also when only the entry changed.
         key: formKey,
-        child: EntryView(vm: vm, onEdit: _startEditing),
+        child: EntryView(
+          vm: vm,
+          onEdit: _startEditing,
+          onAddWebsite: _fields.isAttached && !entry.isInRecycleBin()
+              ? () => _startEditing(
+                  firstField: context.read<CommonFields>().url.key,
+                )
+              : null,
+        ),
       ),
     );
   }
@@ -488,6 +501,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
             key: entryDetailsKey,
             entry: vm,
             fields: _fields,
+            firstField: _firstField,
             onDelete:
                 _isNew || !_fields.isAttached || widget.entry.isInRecycleBin()
                 ? null
@@ -649,11 +663,15 @@ class EntryDetails extends StatefulWidget {
     super.key,
     required this.entry,
     required this.fields,
+    this.firstField,
     this.onDelete,
   });
 
   final EntryViewModel entry;
   final EntryFieldDraft fields;
+
+  /// The field which has the cursor at the start.
+  final KdbxKey? firstField;
 
   /// Null if the entry can't be deleted from here.
   final VoidCallback? onDelete;
@@ -887,6 +905,9 @@ class _EntryDetailsState extends State<EntryDetails> {
         Provider.of<KeyboardShortcutEvents>(context),
         Provider.of<CommonFields>(context),
       );
+      if (widget.firstField case final firstField?) {
+        _focusField(firstField);
+      }
     }
   }
 
@@ -1159,17 +1180,18 @@ class _EntryDetailsState extends State<EntryDetails> {
     }
     widget.fields.setString(key, PlainValue(CharConstants.empty));
     _rebuildFields({key});
-    // The value comes next. The cursor also scrolls the field into view.
+    // The value comes next.
+    _focusField(key);
+  }
+
+  /// Puts the cursor into a field after the next frame, which also scrolls it
+  /// into view.
+  void _focusField(KdbxKey key) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
       }
-      _fieldKeys!
-          .firstWhereOrNull((field) => field.item2 == key)
-          ?.item1
-          .currentState
-          ?._focusNode
-          .requestFocus();
+      _stateForKey(key)?._focusNode.requestFocus();
     });
   }
 

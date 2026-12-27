@@ -281,7 +281,6 @@ void main() {
     ) async {
       await open(tester, {});
       expect(find.text(loc.entryValueNone), findsNWidgets(2));
-      expect(band(KeyBandPosition.bottom), findsNothing);
       await tester.tap(band(KeyBandPosition.top));
       await tester.tap(band(KeyBandPosition.middle));
       await tester.pump();
@@ -302,6 +301,82 @@ void main() {
       await tester.pump();
       expect(copied, ['https://example.com/']);
       await wait(tester);
+    });
+
+    testWidgets('offers to add a missing website, and starts there', (
+      tester,
+    ) async {
+      final harness = await open(tester, login);
+      await tester.tap(
+        find.descendant(
+          of: band(KeyBandPosition.bottom),
+          matching: find.text(loc.entryAddWebsite),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(form, findsOneWidget);
+      // Nothing is changed before something is typed.
+      final save = find.widgetWithText(FilledButton, loc.saveButtonLabel);
+      expect(tester.widget<FilledButton>(save).enabled, isFalse);
+      // Goes to the field which has the cursor.
+      tester.testTextInput.enterText('example.com');
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pumpAndSettle();
+      expect(form, findsNothing);
+      expect(find.text(loc.entryAddWebsite), findsNothing);
+      expect(
+        find.descendant(
+          of: band(KeyBandPosition.bottom),
+          matching: find.text('example.com'),
+        ),
+        findsOneWidget,
+      );
+      final stored = (await tester.runAsync(harness.readStored))!;
+      expect(
+        stored.body.rootGroup.entries.first
+            .getString(KdbxKeyCommon.URL)
+            ?.getText(),
+        'example.com',
+      );
+    });
+
+    testWidgets('the Edit button starts in no field', (tester) async {
+      await open(tester, login);
+      await tester.tap(find.text(loc.entryAddWebsite));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.tap(find.byTooltip(loc.cancel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(loc.editAction));
+      await tester.pumpAndSettle();
+      expect(form, findsOneWidget);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('has an empty part for an entry in the recycle bin', (
+      tester,
+    ) async {
+      final harness = await open(tester, login);
+      harness.file.deleteEntry(harness.entry('Login'));
+      await tester.pumpAndSettle();
+      expect(view, findsOneWidget);
+      expect(find.byType(KeyShape), findsOneWidget);
+      expect(band(KeyBandPosition.bottom), findsNothing);
+    });
+
+    testWidgets('has an empty part if the website is protected', (
+      tester,
+    ) async {
+      await open(tester, {
+        ...login,
+        'URL': ProtectedValue.fromString('https://example.com/'),
+      });
+      expect(band(KeyBandPosition.bottom), findsNothing);
+      expect(find.text(loc.fieldWebsite), findsOneWidget);
     });
 
     testWidgets('shows the website below a code', (tester) async {
