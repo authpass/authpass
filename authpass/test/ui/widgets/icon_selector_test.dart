@@ -12,6 +12,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
 import 'package:authpass/utils/cache_manager.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -215,6 +216,24 @@ void main() {
       reason: '$reason: $icon is not centered',
     );
   }
+
+  testWidgets('the request for a website icon has no login', (tester) async {
+    entry.setString(
+      EntryViewModel.websiteKey,
+      PlainValue('https://alex:secret@example.com:8443/a?b=c'),
+    );
+    await pumpIcon(
+      tester,
+      SelectedIcon.fromObject(entry),
+      fetchWebsiteIcons: true,
+    );
+    final image = tester.widget<CachedNetworkImage>(
+      find.byType(CachedNetworkImage),
+    );
+    expect(Uri.parse(image.imageUrl).queryParameters, {
+      'url': 'https://example.com:8443/',
+    });
+  });
 
   for (final (fetchWebsiteIcons, description) in [
     (true, 'in the box of a website icon which failed to load'),
