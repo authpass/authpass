@@ -15,9 +15,10 @@ assert(chrome && build && [undefined, '--smoke', '--smoke-headed', '--smoke-rest
   'run.mjs CHROME BUILD [--smoke|--smoke-headed|--smoke-restart|--reject-parent]');
 const smoke = Boolean(mode);
 const windows = process.platform === 'win32';
-const headed = windows || !smoke || mode === '--smoke-headed';
-const contents = windows ? resolve(build) : resolve(build, 'AuthPass.app/Contents');
-if (!windows) {
+const mac = process.platform === 'darwin';
+const headed = !mac || !smoke || mode === '--smoke-headed';
+const contents = mac ? resolve(build, 'AuthPass.app/Contents') : resolve(build);
+if (mac) {
   const bundle = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw',
     join(contents, 'Info.plist')], { encoding: 'utf8' }).trim();
   assert.equal(bundle, 'design.codeux.authpass.s1.chooser' + (smoke ? '.smoke' : ''),
@@ -42,7 +43,8 @@ if (mode === '--smoke-restart' && !phase) {
   }
   process.exit(0);
 }
-const host = join(contents, windows ? 'authpass-bridge.exe' : 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge');
+const host = join(contents, windows ? 'authpass-bridge.exe' :
+  mac ? 'Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge' : 'authpass-bridge');
 const dir = await mkdtemp(resolve(build, 'run-'));
 const current = resolve(build, 'extension');
 const extension = upgrade ? join(process.env.DEMO_ROOT, 'upgrade') : current;
@@ -83,13 +85,16 @@ async function installPrevious() {
   await writeFile(join(extension, 'manifest.json'), JSON.stringify(manifest));
 }
 
+const configuration = join(phase ? process.env.DEMO_ROOT : dir, 'configuration');
 let app;
 let screen = 'idle';
 
 async function launchRunner(reset) {
-  app = spawn(join(contents, windows ? 'authpass.exe' : 'MacOS/AuthPass'), [], {
+  app = spawn(join(contents, windows ? 'authpass.exe' : mac ? 'MacOS/AuthPass' : 'authpass'), [], {
     cwd: dir, env: {
       ...process.env, DEMO_RESET: reset ? '1' : '0', DEMO_HEADED: headed ? '1' : '0',
+      // Never touch the registration of a real Chrome.
+      ...(process.platform === 'linux' ? { CHROME_CONFIG_HOME: configuration } : {}),
     },
     stdio: ['pipe', 'pipe', 'ignore'],
   });
@@ -97,7 +102,8 @@ async function launchRunner(reset) {
   const ready = Promise.withResolvers();
   lines.on('line', line => {
     if (/^Windows Hello availability: (-1|0|1)$/.test(line) ||
-        line === 'Verified Windows registration, removal and repair' ||
+        /^Verified (Linux|Windows) registration, removal and repair$/.test(line) ||
+        /^polkit: [01]$/.test(line) ||
         line === 'Opened both samples in AuthPass') console.log(line);
     if (line === 'ready') ready.resolve(true);
     if (['prompt', 'confirm', 'idle', 'waiting', 'matched', 'scoped', 'simulated',
@@ -105,7 +111,7 @@ async function launchRunner(reset) {
       'enable-fixture', 'disable-fixture'].includes(line)) screen = line;
   });
   assert(await Promise.race([ready.promise, once(app, 'exit').then(() => false),
-    new Promise(resolve => setTimeout(() => resolve(false), windows ? 45000 : 12000).unref())]), 'Demo did not start');
+    new Promise(resolve => setTimeout(() => resolve(false), mac ? 12000 : 45000).unref())]), 'Demo did not start');
   console.log('AuthPass ready');
 }
 
@@ -131,18 +137,25 @@ async function automate(origin, args) {
   const root = phase ? process.env.DEMO_ROOT : dir;
   const first = !phase || phase === 'pair';
   if (first) {
-    if (!windows) {
+    if (mac) {
       execFileSync(resolve(build, 'check-host'), [
         resolve(contents, '..'), join(root, 'demo-profile'),
       ], { stdio: 'inherit' });
     }
     const registration = JSON.parse(await readFile(
-      windows ? join(contents, 'app.authpass.demo.json') :
+      !mac ? join(contents, 'app.authpass.demo.json') :
         join(root, 'demo-profile/NativeMessagingHosts/app.authpass.demo.json'), 'utf8'));
     assert.deepEqual(registration.allowed_origins, ['chrome-extension://' + id + '/']);
-    if (windows) assert.equal(resolve(contents, registration.path), host);
+    if (!mac) assert.equal(resolve(contents, registration.path), host);
   }
   await launchRunner(first);
+  if (first && process.platform === 'linux') {
+    // Chrome looks next to its profiles, which are not at the usual place here.
+    const hosts = join(root, 'demo-profile/NativeMessagingHosts');
+    await cp(join(configuration, 'google-chrome/NativeMessagingHosts'), hosts, { recursive: true });
+    const written = JSON.parse(await readFile(join(hosts, 'app.authpass.demo.json'), 'utf8'));
+    assert.equal(written.path, host);
+  }
   await checkDirectLaunch(host, id, () => screen);
   if (upgrade && first) await installPrevious();
   await checkBrowser(root, origin, args, phase);

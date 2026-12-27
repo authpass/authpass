@@ -26,7 +26,7 @@ Future<void> initialize() async {
   if (_epoch == 0) {
     throw const FormatException();
   }
-  demoChannel = WindowsChannel(const PairingStore(), simulated: smoke);
+  demoChannel = WindowsChannel(const RegistryPairingStore(), simulated: smoke);
   if (smoke) {
     // The disposable runner refuses to start with an existing registration.
     // Test the same registration and removal operations as Preferences.
