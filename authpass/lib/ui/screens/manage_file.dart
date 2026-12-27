@@ -36,8 +36,8 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
@@ -444,10 +444,8 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                             'DEBUG: Copy XML (${file.dirtyObjects.length} dirty)',
                           ),
                         ),
-                        onTap: () => Clipboard.setData(
-                          ClipboardData(
-                            text: file.body.toXml().toXmlString(pretty: true),
-                          ),
+                        onTap: () => copySecret(
+                          file.body.toXml().toXmlString(pretty: true),
                         ),
                       ),
                     ],

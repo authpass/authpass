@@ -20,10 +20,10 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show Bidi;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,7 +137,10 @@ class _EntryViewState extends State<EntryView> {
       context.showSnackBar(loc.copiedFieldEmpty(label));
       return;
     }
-    await Clipboard.setData(ClipboardData(text: text));
+    await copyText(
+      text,
+      isSecret: _commonFields.isSecret(key, _entry.getString(key)),
+    );
     if (!mounted) {
       return;
     }

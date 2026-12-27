@@ -19,6 +19,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../util/clipboard_util.dart';
 import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/main_app_util.dart';
 import '../../util/setup_util.dart';
@@ -209,6 +210,20 @@ void main() {
       await tester.enterText(find.byType(EditableText), text);
       await tester.pumpAndSettle();
     }
+
+    testWidgets('typed words are copied as a secret', (tester) async {
+      final copies = recordCopiesOnAndroid();
+      await showWords(tester);
+      await tapText(tester, loc.passphraseWritten);
+      await type(tester, 'synthetic');
+      await tester.longPressAt(
+        tester.getTopLeft(find.byType(EditableText)) + const Offset(8, 8),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(copies, [('synthetic', isSecret: true)]);
+    });
 
     testWidgets('five words are typed once, then the vault is there', (
       tester,
