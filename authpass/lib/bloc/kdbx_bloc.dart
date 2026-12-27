@@ -2885,7 +2885,8 @@ class KdbxBloc {
   int get newEntryCount => _newEntries.length;
 
   /// Stops remembering [entry] as new, without touching it. For when its file
-  /// is not open any more, so [discardUntouchedNewEntry] must not act on it.
+  /// is not open any more, so [discardUntouchedNewEntry] must not act on it,
+  /// and for one which was filled in without its form.
   void forgetNewEntry(KdbxEntry entry) => _newEntries.remove(entry);
 
   /// What the group itself holds (name, notes, icon, ...), as opposed to its

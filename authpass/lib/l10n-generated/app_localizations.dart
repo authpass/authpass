@@ -6032,7 +6032,7 @@ abstract class AppLocalizations {
   /// **'Your logins are in an encrypted vault that belongs to you. No account needed.'**
   String get setupLead;
 
-  /// Main choice on the first screen and below the recent vaults. Also the title of the screen where a vault is created.
+  /// Main choice below the recent vaults, where the first screen has setupNew. Also the title of the screen where a vault is created.
   ///
   /// In en, this message translates to:
   /// **'Create a vault'**
@@ -6428,7 +6428,7 @@ abstract class AppLocalizations {
   /// **'Not now'**
   String get setupNotNow;
 
-  /// Shown after setupNotNow was pressed. The text in quotes is setupPageTitle.
+  /// Shown after setupNotNow was pressed, or placeLater on the page autofillSetupTitle. The text in quotes is setupPageTitle.
   ///
   /// In en, this message translates to:
   /// **'It is waiting in the settings, under “Getting set up”.'**
@@ -6752,7 +6752,7 @@ abstract class AppLocalizations {
   /// **'Somewhere else'**
   String get placeOther;
 
-  /// Button on the page placeTitle. Leaves the page without choosing anything.
+  /// Button on the pages placeTitle, autofillSetupTitle and autofillTryTitle. Leaves the page without choosing anything.
   ///
   /// In en, this message translates to:
   /// **'Later'**
@@ -6950,7 +6950,7 @@ abstract class AppLocalizations {
   /// **'AuthPass couldn’t check that the vault in {place} is complete, so the old copy is still there.'**
   String placeOldFailed(String place);
 
-  /// Main button on the page placeSavedTitle. Leaves it.
+  /// Main button on the pages placeSavedTitle and autofillTryTitle. Leaves the page.
   ///
   /// In en, this message translates to:
   /// **'Done'**

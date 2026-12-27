@@ -4404,7 +4404,7 @@
   },
   "setupCreate": "Create a vault",
   "@setupCreate": {
-    "description": "Main choice on the first screen and below the recent vaults. Also the title of the screen where a vault is created."
+    "description": "Main choice below the recent vaults, where the first screen has setupNew. Also the title of the screen where a vault is created."
   },
   "setupNew": "I’m new to this",
   "@setupNew": {
@@ -4764,7 +4764,7 @@
   },
   "setupPutOff": "It is waiting in the settings, under “Getting set up”.",
   "@setupPutOff": {
-    "description": "Shown after setupNotNow was pressed. The text in quotes is setupPageTitle."
+    "description": "Shown after setupNotNow was pressed, or placeLater on the page autofillSetupTitle. The text in quotes is setupPageTitle."
   },
   "firstLoginTitle": "Your first login",
   "@firstLoginTitle": {
@@ -5048,7 +5048,7 @@
   },
   "placeLater": "Later",
   "@placeLater": {
-    "description": "Button on the page placeTitle. Leaves the page without choosing anything."
+    "description": "Button on the pages placeTitle, autofillSetupTitle and autofillTryTitle. Leaves the page without choosing anything."
   },
   "placeOtherLead": "{device, select, phone{AuthPass encrypts the vault before it leaves this phone.} other{AuthPass encrypts the vault before it leaves this computer.}}",
   "@placeOtherLead": {
@@ -5220,7 +5220,7 @@
   },
   "placeDone": "Done",
   "@placeDone": {
-    "description": "Main button on the page placeSavedTitle. Leaves it."
+    "description": "Main button on the pages placeSavedTitle and autofillTryTitle. Leaves the page."
   },
   "paperTitle": "For your drawer at home",
   "@paperTitle": {
