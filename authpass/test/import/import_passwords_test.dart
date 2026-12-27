@@ -13,7 +13,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
-import 'package:authpass/ui/widgets/primary_button.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +25,7 @@ import 'package:provider/provider.dart';
 
 import '../util/kdbx3_fixture.dart';
 import '../util/kdbx4_upgrade_util.dart';
+import '../util/setup_util.dart';
 
 const _pathChannel = MethodChannel('plugins.flutter.io/path_provider');
 
@@ -53,6 +54,9 @@ class _Picker extends FileSelectorPlatform with MockPlatformInterfaceMixin {
 
 /// Only fills the new file, and never opens it.
 class _Bloc extends Fake implements KdbxBloc {
+  @override
+  final quickUnlockStorage = RecordingQuickUnlock();
+
   KdbxFile? created;
 
   /// Creating a file waits for it.
@@ -188,6 +192,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> create(WidgetTester tester) async {
+      const password = 'correct horse battery staple';
+      for (final field in [0, 1]) {
+        await tester.enterText(
+          find.byType(PasswordInputField).at(field),
+          password,
+        );
+      }
+      await tester.ensureVisible(find.byType(SetupButton));
+      await tester.pump();
+      await tester.tap(find.byType(SetupButton));
+    }
+
     testWidgets('imports a file into a new vault', (tester) async {
       await show(tester);
       expect(find.text(loc.importPasswordsUnencrypted), findsOneWidget);
@@ -205,8 +222,7 @@ void main() {
         find.text(loc.importPasswordsPending(2, 'export.csv')),
         findsOneWidget,
       );
-      await tester.enterText(find.byType(PasswordInputField), 'synthetic');
-      await tester.tap(find.byType(PrimaryButton));
+      await create(tester);
       // The progress indicator behind the dialog never settles.
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -297,8 +313,7 @@ void main() {
       await tap(tester, loc.importPasswordsContinue);
       final gate = Completer<void>();
       bloc.gate = gate.future;
-      await tester.enterText(find.byType(PasswordInputField), 'synthetic');
-      await tester.tap(find.byType(PrimaryButton));
+      await create(tester);
       await tester.pump();
       lock.reset(forFilePicker: false, hasVault: true);
       await tester.pump();
@@ -331,7 +346,7 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 260);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.byType(PrimaryButton));
+      await tester.ensureVisible(find.byType(SetupButton));
     });
   });
 }

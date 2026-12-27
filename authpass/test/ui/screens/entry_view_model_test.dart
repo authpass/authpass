@@ -82,7 +82,7 @@ void main() {
                 body: PasswordEntryTile(
                   vm: EntryViewModel(entry, kdbxBloc),
                   isSelected: false,
-                  filterQuery: null,
+                  search: null,
                 ),
               ),
             ),
@@ -131,7 +131,7 @@ void main() {
               child: PasswordEntryTile(
                 vm: EntryViewModel(entry, kdbxBloc),
                 isSelected: false,
-                filterQuery: null,
+                search: null,
               ),
             ),
           ),

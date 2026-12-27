@@ -160,6 +160,36 @@ abstract class AppLocalizations {
   /// **'Helper registration removed.'**
   String get chromeRemoved;
 
+  /// Like chromeAskWindows, on Linux. The password is the one of the user account on the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for your password before filling in Chrome'**
+  String get chromeAskLinux;
+
+  /// Like chromeResetWindows, on Linux. The keyring is where the desktop keeps passwords, for example GNOME Keyring or KWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that your keyring is unlocked. Reset the pairing to connect again.'**
+  String get chromeResetLinux;
+
+  /// Like chromeHelloUnavailable, on Linux. Polkit is the name of the program which asks for the password.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.'**
+  String get chromePolkitUnavailable;
+
+  /// Like chromeNotFoundWindows, on Linux. Snap and Flatpak are package formats.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.'**
+  String get chromeNotFoundLinux;
+
+  /// Like chromeRepairDetails, on Linux.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?'**
+  String get chromeRepairDetailsLinux;
+
   /// Chrome autofill setup in AuthPass preferences for ask windows
   ///
   /// In en, this message translates to:
@@ -922,6 +952,12 @@ abstract class AppLocalizations {
   /// **'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.'**
   String get chromeUnavailable;
 
+  /// Like chromeUnavailable, on Linux. The names are desktop environments.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.'**
+  String get chromeUnavailableLinux;
+
   /// Switch back from Chrome settings to the open AuthPass workspace
   ///
   /// In en, this message translates to:
@@ -937,7 +973,7 @@ abstract class AppLocalizations {
   /// Describes which data the optional app analytics include and exclude
   ///
   /// In en, this message translates to:
-  /// **'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.'**
+  /// **'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. On Linux, this includes the name of the Linux distribution and desktop. Vault contents, file names and error messages are excluded.'**
   String get shareUsageStatisticsDetails;
 
   /// The analytics switch could not be saved to local storage
@@ -1078,41 +1114,17 @@ abstract class AppLocalizations {
   /// **'Select'**
   String get selectItem;
 
-  /// No description provided for @selectKeepassFile.
-  ///
-  /// In en, this message translates to:
-  /// **'AuthPass - Open Vault'**
-  String get selectKeepassFile;
-
-  /// No description provided for @selectKeepassFileLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Open a vault (.kdbx file).'**
-  String get selectKeepassFileLabel;
-
   /// button on select file screen to create a new password database.
   ///
   /// In en, this message translates to:
   /// **'Create New Vault'**
   String get createNewFile;
 
-  /// No description provided for @openLocalFile.
-  ///
-  /// In en, this message translates to:
-  /// **'Open\nLocal Vault'**
-  String get openLocalFile;
-
   /// Displayed as placeholder in password list when no file is open.
   ///
   /// In en, this message translates to:
   /// **'Open Vault'**
   String get openFile;
-
-  /// label for dropdown menu which shows more cloud storage options.
-  ///
-  /// In en, this message translates to:
-  /// **'Load from …'**
-  String get loadFromDropdownMenu;
 
   /// Status shown while we are loading files and trying to unlock them.
   ///
@@ -1138,29 +1150,11 @@ abstract class AppLocalizations {
   /// **'Opening {fileName} … ({current} / {totalCount})'**
   String openFileProgress(Object fileName, Object current, Object totalCount);
 
-  /// No description provided for @loadFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'Load from {cloudStorageName}'**
-  String loadFrom(String cloudStorageName);
-
-  /// Overflow menu option to load KeePass file from URL.
-  ///
-  /// In en, this message translates to:
-  /// **'Open vault from URL'**
-  String get loadFromRemoteUrl;
-
   /// deprecated
   ///
   /// In en, this message translates to:
   /// **'New to AuthPass?\nCreate a vault'**
   String get createNewKeepass;
-
-  /// No description provided for @labelLastOpenFiles.
-  ///
-  /// In en, this message translates to:
-  /// **'Last opened vaults:'**
-  String get labelLastOpenFiles;
 
   /// No description provided for @noFilesHaveBeenOpenYet.
   ///
@@ -1168,29 +1162,41 @@ abstract class AppLocalizations {
   /// **'No vaults have been opened yet.'**
   String get noFilesHaveBeenOpenYet;
 
-  /// No description provided for @preferenceSelectLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Select Language'**
-  String get preferenceSelectLanguage;
-
   /// No description provided for @preferenceLanguage.
   ///
   /// In en, this message translates to:
   /// **'Language'**
   String get preferenceLanguage;
 
-  /// No description provided for @preferenceTextScaleFactor.
+  /// Setting: how large all texts are, for example 125%
   ///
   /// In en, this message translates to:
-  /// **'Text Scale Factor'**
+  /// **'Text size'**
   String get preferenceTextScaleFactor;
 
-  /// No description provided for @preferenceVisualDensity.
+  /// Setting: how much room the rows of a list and the buttons take
   ///
   /// In en, this message translates to:
-  /// **'Visual Density'**
+  /// **'Row size'**
   String get preferenceVisualDensity;
+
+  /// Value of the setting “Row size”: little room between rows
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get preferenceRowsCompact;
+
+  /// Value of the setting “Row size”
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get preferenceRowsNormal;
+
+  /// Value of the setting “Row size”: a lot of room between rows
+  ///
+  /// In en, this message translates to:
+  /// **'Spacious'**
+  String get preferenceRowsSpacious;
 
   /// No description provided for @preferenceTheme.
   ///
@@ -1762,12 +1768,6 @@ abstract class AppLocalizations {
   /// **'Allow Screenshots of the App'**
   String get preferenceAllowScreenshots;
 
-  /// No description provided for @preferenceEnableAutoFill.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable autofill'**
-  String get preferenceEnableAutoFill;
-
   /// Android switch to choose AuthPass as the system autofill provider.
   ///
   /// In en, this message translates to:
@@ -1785,6 +1785,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Android is using AuthPass. Tap a login field to get started.'**
   String get androidAutofillOn;
+
+  /// On the AutoFill page of the settings on Android 7, instead of the switch for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill needs Android 8 or later.'**
+  String get androidAutofillUnsupported;
 
   /// Retry action after Android cannot report the selected provider.
   ///
@@ -1828,6 +1834,24 @@ abstract class AppLocalizations {
   /// **'Show up to two entry titles and masked usernames in Android’s dropdown. Leave off to search privately in AuthPass.'**
   String get androidAutofillPreviewsHelp;
 
+  /// Switch in the Android autofill settings. Shows AuthPass in the bar above the keys of the keyboard, not in a dropdown at the login field.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions in the keyboard'**
+  String get androidAutofillInline;
+
+  /// Below androidAutofillInline. Some keyboards ask for suggestions but do not show them.
+  ///
+  /// In en, this message translates to:
+  /// **'Show AuthPass above the keys instead of in Android’s dropdown. If nothing appears there, your keyboard may not support it. Turn this off again.'**
+  String get androidAutofillInlineHelp;
+
+  /// Android could not change the preference androidAutofillInline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change suggestions in the keyboard.'**
+  String get androidAutofillInlineFailed;
+
   /// Per-database Android autofill switch. Applies to suggestions and manual search.
   ///
   /// In en, this message translates to:
@@ -1855,26 +1879,80 @@ abstract class AppLocalizations {
   /// Button that is displayed in autofill suggestion warnings to dismiss the warning
   ///
   /// In en, this message translates to:
-  /// **'DISMISS'**
+  /// **'Dismiss'**
   String get dismissAutofillSuggestionBannerButton;
 
   /// Button that is displayed in autofill suggestion warnings to enable autofill
   ///
   /// In en, this message translates to:
-  /// **'ENABLE!'**
+  /// **'Turn on'**
   String get enableAutofillSuggestionBannerButton;
-
-  /// No description provided for @preferenceAutoFillDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Only supported on Android Oreo (8.0) or later.'**
-  String get preferenceAutoFillDescription;
 
   /// No description provided for @preferenceTitle.
   ///
   /// In en, this message translates to:
-  /// **'Preferences'**
+  /// **'Settings'**
   String get preferenceTitle;
+
+  /// Page of the settings: when vaults lock, and what others can see
+  ///
+  /// In en, this message translates to:
+  /// **'Security and privacy'**
+  String get settingsSecurity;
+
+  /// In the settings below “Security and privacy”: what is on that page
+  ///
+  /// In en, this message translates to:
+  /// **'Locking, website icons and statistics'**
+  String get settingsSecuritySummary;
+
+  /// In the settings of the Android app below “AutoFill”: what that page is for
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in apps and websites'**
+  String get settingsAutofillSummary;
+
+  /// Page of the settings: how the app looks
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// In the settings below “Appearance”: what is on that page
+  ///
+  /// In en, this message translates to:
+  /// **'Theme, text size and language'**
+  String get settingsAppearanceSummary;
+
+  /// Page of the settings: how the search works
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get settingsSearch;
+
+  /// In the settings below “Search”: what is on that page
+  ///
+  /// In en, this message translates to:
+  /// **'Where the search looks'**
+  String get settingsSearchSummary;
+
+  /// In the settings below “Vaults”, instead of the names of the open vaults
+  ///
+  /// In en, this message translates to:
+  /// **'No vault is open'**
+  String get settingsVaultsNoneOpen;
+
+  /// Page of the settings: where to get help, and information about the app
+  ///
+  /// In en, this message translates to:
+  /// **'Help and about'**
+  String get settingsHelp;
+
+  /// Version of the app in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String appVersion(String version);
 
   ///
   ///
@@ -1891,8 +1969,14 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Customize Search fields'**
+  /// **'Fields to search'**
   String get preferencesSearchFields;
+
+  /// What is searched if the user chose no fields. Stands alone, and also as defaultSearchFields in preferencesSearchFieldPromptHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything except passwords and other hidden fields'**
+  String get preferencesSearchFieldsDefault;
 
   ///
   ///
@@ -1984,7 +2068,7 @@ abstract class AppLocalizations {
   /// No description provided for @menuItemPreferences.
   ///
   /// In en, this message translates to:
-  /// **'Preferences'**
+  /// **'Settings'**
   String get menuItemPreferences;
 
   /// No description provided for @menuItemOpenAnotherFile.
@@ -2154,12 +2238,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search'**
   String get searchButtonLabel;
-
-  /// tooltip/semantic label for filter app bar icon.
-  ///
-  /// In en, this message translates to:
-  /// **'Filter by group'**
-  String get filterButtonLabel;
 
   /// Remove existing group filter from password list
   ///
@@ -2383,11 +2461,11 @@ abstract class AppLocalizations {
   /// **'(no username)'**
   String get noUsername;
 
-  /// Customize filter in password list
+  /// Heading in the list of entries, below those from A to Z, above the entries which have no title.
   ///
   /// In en, this message translates to:
-  /// **'Customize …'**
-  String get filterCustomize;
+  /// **'Without a title'**
+  String get entriesWithoutTitle;
 
   /// swipe action in password list to copy password
   ///
@@ -2400,6 +2478,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy Username'**
   String get swipeCopyUsername;
+
+  /// Hint below 'Copy Username' or 'Copy Password' in the copy menu of an entry in the list: swiping the entry to the left does the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get copyMenuSwipeLeft;
+
+  /// Hint below 'Copy Username' or 'Copy Password' in the copy menu of an entry in the list: swiping the entry to the right does the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get copyMenuSwipeRight;
 
   /// Error message when trying to copy username from an entry which has none.
   ///
@@ -2497,18 +2587,6 @@ abstract class AppLocalizations {
   /// **'Open file from the device.'**
   String get filePickerSubtitle;
 
-  /// Credential screen to enter master password when opening kdbx file.
-  ///
-  /// In en, this message translates to:
-  /// **'Credentials'**
-  String get credentialsAppBarTitle;
-
-  /// Label for the file/database being opened
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the password for:'**
-  String get credentialLabel;
-
   ///
   ///
   /// In en, this message translates to:
@@ -2532,12 +2610,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use Key File'**
   String get useKeyFile;
-
-  /// Label for the checkbox to save master password for quick unlock.
-  ///
-  /// In en, this message translates to:
-  /// **'Save Password with biometric key store?'**
-  String get saveMasterPasswordBiometric;
 
   /// Tooltip/semantic label for close button
   ///
@@ -3086,54 +3158,6 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'(re)enable'**
-  String get mailboxEnableLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Continue receiving emails'**
-  String get mailboxEnableHint;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Disable'**
-  String get mailboxDisableLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Receive no more emails'**
-  String get mailboxDisableHint;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'You do not have any emails yet.'**
-  String get mailListNoMail;
-
-  /// when a mailbox was created for a (password) entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Entry: {entryLabel}'**
-  String mailboxLabelPrefixForEntry(Object entryLabel);
-
-  /// when a mailbox was created for password entry which has been deleted or is otherwise not in the currently opened password files.
-  ///
-  /// In en, this message translates to:
-  /// **'Unknown Entry: {entryUuid}'**
-  String mailboxLabelPrefixUnknownEntry(Object entryUuid);
-
-  /// When a mailbox was not created for an entry and has no label, the creation date is shown.
-  ///
-  /// In en, this message translates to:
-  /// **'Created at: {dateTime}'**
-  String mailboxLabelPrefixCreatedAt(Object dateTime);
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'The master password is used to securely encrypt your vault. Make sure to remember it, it can not be restored.'**
   String get masterPasswordDescription;
 
@@ -3380,8 +3404,20 @@ abstract class AppLocalizations {
   /// delete quick unlock (passwords stored in biometric storage)
   ///
   /// In en, this message translates to:
-  /// **'close vaults'**
+  /// **'Close vaults'**
   String get closePasswordFiles;
+
+  /// Asks before the master passwords which were saved for fingerprint or face unlock are removed
+  ///
+  /// In en, this message translates to:
+  /// **'All vaults close. After that, you need the master password to open them again.'**
+  String get clearQuickUnlockConfirm;
+
+  /// Button which removes the saved master passwords
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get clearQuickUnlockAction;
 
   ///
   ///
@@ -3413,24 +3449,6 @@ abstract class AppLocalizations {
   /// **'{browserName} currently uses its own password manager. Tap to open its settings and select “Autofill using another service”, then restart {browserName}.'**
   String browserAutofillThirdPartyModeSubtitle(String browserName);
 
-  /// only visible in debug build. Preference to enable Auto-Fill Debugging.
-  ///
-  /// In en, this message translates to:
-  /// **'AutoFill: Enable debug'**
-  String get enableAutofillDebug;
-
-  /// only visible in debug build. Preference to enable Auto-Fill Debugging.
-  ///
-  /// In en, this message translates to:
-  /// **'Shows information overlays for every input field'**
-  String get enableAutofillDebugSubtitle;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Create Vault'**
-  String get createPasswordDatabase;
-
   /// creating new kdbx file, prompt
   ///
   /// In en, this message translates to:
@@ -3461,12 +3479,6 @@ abstract class AppLocalizations {
   /// **'Please enter a secure, rememberable password.'**
   String get masterPasswordMissingCreate;
 
-  /// Label for button to create new database
-  ///
-  /// In en, this message translates to:
-  /// **'Create Vault'**
-  String get createDatabaseAction;
-
   /// dialog title for error message when creating a new database with a name which already exists.
   ///
   /// In en, this message translates to:
@@ -3482,26 +3494,20 @@ abstract class AppLocalizations {
   /// Default database name when creating a new database file. (WITHOUT .kdbx extension)
   ///
   /// In en, this message translates to:
-  /// **'PersonalPasswords'**
+  /// **'Personal'**
   String get databaseCreateDefaultName;
 
   /// preferences: dynamically load website icons
   ///
   /// In en, this message translates to:
-  /// **'Dynamically load Icons'**
+  /// **'Load website icons'**
   String get preferenceDynamicLoadIcons;
 
-  /// preferences: dynamically load website icons help text.
+  /// Setting “Load website icons”: tells what is sent to whom. The request goes to the server of AuthPass, not to the website.
   ///
   /// In en, this message translates to:
-  /// **'Will make http requests with the value in {urlFieldName} field to load website icons.'**
+  /// **'Sends the address in the field {urlFieldName} to the AuthPass server, which finds the icon.'**
   String preferenceDynamicLoadIconsSubtitle(Object urlFieldName);
-
-  /// choosing a master password - calculated password strength.
-  ///
-  /// In en, this message translates to:
-  /// **'Strength: {score} of 4'**
-  String passwordScore(Object score);
 
   /// Title of the form which changes an entry. Also the name of its shortcut.
   ///
@@ -3743,46 +3749,22 @@ abstract class AppLocalizations {
   /// **'Relive the first run experience 😅️'**
   String get onboardingBackToOnboardingSubtitle;
 
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Let\'s make your Passwords Secure!'**
-  String get onboardingHeadline;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Have you used a password manager before?'**
-  String get onboardingQuestion;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Yes, open my passwords'**
-  String get onboardingYesOpenPasswords;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'I\'m all new! Get me started.'**
-  String get onboardingNoCreate;
-
   /// Button that is displayed in backup warnings
   ///
   /// In en, this message translates to:
-  /// **'SAVE TO CLOUD'**
+  /// **'Save to cloud'**
   String get backupButton;
 
   /// Button that is displayed in backup warnings to dismiss the warning
   ///
   /// In en, this message translates to:
-  /// **'DISMISS'**
+  /// **'Dismiss'**
   String get dismissBackupButton;
 
   /// Warning message that is displayed in backup warnings
   ///
   /// In en, this message translates to:
-  /// **'Your passwords in {databasename} are only saved locally!'**
+  /// **'{databasename} is only on this device.'**
   String backupWarningMessage(Object databasename);
 
   /// Save as text
@@ -3796,24 +3778,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving'**
   String get saving;
-
-  /// Preferences value modifier (Text Scale Factor/Visual Density)
-  ///
-  /// In en, this message translates to:
-  /// **'Increase'**
-  String get increaseValue;
-
-  /// Preferences value modifier (Text Scale Factor/Visual Density)
-  ///
-  /// In en, this message translates to:
-  /// **'Decrease'**
-  String get decreaseValue;
-
-  /// Preferences value modifier (Text Scale Factor/Visual Density)
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get resetValue;
 
   /// app bar title for opening/saving to cloud storage.
   ///
@@ -3884,89 +3848,1001 @@ abstract class AppLocalizations {
   /// **'{itemCount} items in this folder.'**
   String cloudStorageItemsInFolder(Object itemCount);
 
-  ///
+  /// Title of the list with all mail. Also the first of the places which show mail, above the addresses.
   ///
   /// In en, this message translates to:
-  /// **'Subject'**
-  String get mailSubject;
+  /// **'Inbox'**
+  String get mailInbox;
 
-  ///
+  /// Tooltip of the title above the list of mail. It opens a list with the inbox and with every address.
   ///
   /// In en, this message translates to:
-  /// **'From'**
-  String get mailFrom;
+  /// **'Choose which mail to show'**
+  String get mailShowPlaces;
 
-  ///
+  /// Beside the inbox or an address: how much mail is unread. As short as possible.
   ///
   /// In en, this message translates to:
-  /// **'Date'**
-  String get mailDate;
+  /// **'{count, plural, other{{count} new}}'**
+  String mailNew(int count);
 
-  ///
+  /// Read out by screen readers before a mail which was not read yet.
   ///
   /// In en, this message translates to:
-  /// **'Mailbox'**
-  String get mailMailbox;
+  /// **'New'**
+  String get mailUnread;
 
-  /// Message shown when email text body is empty (or can't be decoded)
+  /// Heading above the list of email addresses which AuthPass Cloud made for somebody.
   ///
   /// In en, this message translates to:
-  /// **'No Data'**
-  String get mailNoData;
+  /// **'Addresses'**
+  String get mailAddresses;
 
-  /// Title of the screen showing all available mailboxes.
+  /// Button and title of the dialog which makes a new email address.
   ///
   /// In en, this message translates to:
-  /// **'Mailboxes'**
-  String get mailMailboxesTitle;
+  /// **'New address'**
+  String get mailNewAddress;
 
-  /// FAB label to create a new mailbox.
+  /// Beside an email address which receives no mail. As short as possible.
   ///
   /// In en, this message translates to:
-  /// **'Create'**
-  String get mailboxCreateButtonLabel;
+  /// **'Off'**
+  String get mailAddressOff;
 
-  /// title of the dialog asking for a mailbox label/name
+  /// Heading above the mail which arrived today.
   ///
   /// In en, this message translates to:
-  /// **'Optionally label for new mailbox'**
-  String get mailboxNameInputDialogTitle;
+  /// **'Today'**
+  String get mailToday;
 
-  /// Label for the text field asking for a label for a mailbox, while creating it.
+  /// Heading above the mail which arrived yesterday.
   ///
   /// In en, this message translates to:
-  /// **'(Internal) Label'**
-  String get mailboxNameInputLabel;
+  /// **'Yesterday'**
+  String get mailYesterday;
 
-  /// title for the screen showing available emails
+  /// Heading above new mail with a code or a link, at the top of the inbox.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass Mail'**
-  String get mailScreenTitle;
+  /// **'Just arrived'**
+  String get mailJustArrived;
 
-  /// title for the tab showing list of mailboxes.
+  /// Above the code which AuthPass found in a mail, for example to sign in to a website.
   ///
   /// In en, this message translates to:
-  /// **'Mailbox'**
-  String get mailTabBarTitleMailbox;
+  /// **'Code in this mail'**
+  String get mailCode;
 
-  /// title for the tab showing list of mails.
+  /// Above the most important link of a mail, for example to confirm an email address.
   ///
   /// In en, this message translates to:
-  /// **'Mail'**
-  String get mailTabBarTitleMail;
+  /// **'Link in this mail'**
+  String get mailLink;
 
-  ///
+  /// Button beside mailLink, which opens the link in the browser. The tooltip shows where it leads to.
   ///
   /// In en, this message translates to:
-  /// **'You do not have any mailboxes yet.'**
-  String get mailMailboxListEmpty;
+  /// **'Open'**
+  String get mailOpenLink;
 
-  /// Success message when mailbox email address was copied to clipboard.
+  /// Tooltip of the button which copies the link of a mail.
   ///
   /// In en, this message translates to:
-  /// **'Copied mailbox address to clipboard: {mailboxAddress}'**
-  String mailMailboxAddressCopied(Object mailboxAddress);
+  /// **'Copy link'**
+  String get mailCopyLink;
+
+  /// Name of the switch for an email address. Below it is mailReceivesOn or mailReceivesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Receives mail'**
+  String get mailReceives;
+
+  /// Below mailReceives while an email address receives mail.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get mailReceivesOn;
+
+  /// Below mailReceives while an email address receives no mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Whoever writes to it gets an error.'**
+  String get mailReceivesOff;
+
+  /// When an email address was made.
+  ///
+  /// In en, this message translates to:
+  /// **'Created {date}'**
+  String mailAddressCreated(String date);
+
+  /// Button which shows the entry to which an email address belongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Open entry'**
+  String get mailOpenEntry;
+
+  /// Button which deletes an email address, after asking.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete address'**
+  String get mailDeleteAddress;
+
+  /// Title of the question before an email address is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the address of {name}?'**
+  String mailDeleteAddressTitle(String name);
+
+  /// Part of the question before an email address is deleted. mailDeleteAddressFinal follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No mail has come to it.} =1{Its mail is deleted, too.} other{Its {count} messages are deleted, too.}}'**
+  String mailDeleteAddressMail(int count);
+
+  /// Like mailDeleteAddressMail, if the number is not known.
+  ///
+  /// In en, this message translates to:
+  /// **'All mail to it is deleted, too.'**
+  String get mailDeleteAddressAllMail;
+
+  /// The end of the question before an email address is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This can’t be undone. If you only want no more mail, turn the address off.'**
+  String get mailDeleteAddressFinal;
+
+  /// Like mailDeleteAddressFinal, for an address which is turned off already.
+  ///
+  /// In en, this message translates to:
+  /// **'This can’t be undone.'**
+  String get mailDeleteAddressFinalOff;
+
+  /// Button of the question before an email address is deleted. The address stays, but receives no more mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off instead'**
+  String get mailTurnOffInstead;
+
+  /// Confirmation that an email address receives no more mail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: address turned off'**
+  String mailAddressTurnedOff(String name);
+
+  /// Confirmation that an email address receives mail again.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: receives mail again'**
+  String mailAddressTurnedOn(String name);
+
+  /// Confirmation that an email address was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Address deleted'**
+  String get mailAddressDeleted;
+
+  /// Title of the inbox while there is no mail.
+  ///
+  /// In en, this message translates to:
+  /// **'No mail yet'**
+  String get mailEmptyTitle;
+
+  /// Below mailEmptyTitle. The button mailNewAddress follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a website one of your addresses. What it sends arrives here, and your own address stays private.'**
+  String get mailEmptyBody;
+
+  /// Title of the mail to one address while there is none.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get mailAddressEmptyTitle;
+
+  /// Below mailAddressEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No mail has come to this address.'**
+  String get mailAddressEmptyBody;
+
+  /// Button below the mail to one address, which loads more of all mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Look for older mail'**
+  String get mailOlder;
+
+  /// Beside the list of mail, while none is open.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No new mail} =1{1 new message} other{{count} new messages}}'**
+  String mailUnreadCount(int count);
+
+  /// Below mailUnreadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a mail from the list to read it.'**
+  String get mailChoose;
+
+  /// Button which sends a copy of a mail to the own email address of the user.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward to me'**
+  String get mailForward;
+
+  /// Confirmation that a mail was forwarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarded to your own address'**
+  String get mailForwarded;
+
+  /// Menu item for a mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get mailMarkUnread;
+
+  /// Below the menu item which deletes a mail, on phones. It teaches a faster way.
+  ///
+  /// In en, this message translates to:
+  /// **'Or swipe the mail to the side'**
+  String get mailSwipeHint;
+
+  /// Tooltip of the button which opens the menu of a mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for this mail'**
+  String get mailMenu;
+
+  /// Tooltip of the button which opens the menu above the list of mail, to make a new address or to sign out.
+  ///
+  /// In en, this message translates to:
+  /// **'Addresses and account'**
+  String get mailAccountMenu;
+
+  /// Confirmation that a mail was deleted. The button undoButtonLabel is beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail deleted'**
+  String get mailDeleted;
+
+  /// Instead of the subject of a mail which has none.
+  ///
+  /// In en, this message translates to:
+  /// **'No subject'**
+  String get mailNoSubject;
+
+  /// Instead of the text of a mail which has none.
+  ///
+  /// In en, this message translates to:
+  /// **'This mail has no text.'**
+  String get mailNoText;
+
+  /// Heading on the page about a vault, while AuthPass has not seen the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password protects this vault'**
+  String get vaultProtectedTitle;
+
+  /// Below vaultProtectedTitle. There is a button to check the password.
+  ///
+  /// In en, this message translates to:
+  /// **'It matters more than anything else here. Type it once to see how good it is.'**
+  String get vaultProtectedBody;
+
+  /// Button and title of the dialog where somebody types the master password to see how good it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your master password'**
+  String get vaultCheckPassword;
+
+  /// Heading on the page about a vault with a weak or fair master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password could be stronger'**
+  String get vaultPasswordLowTitle;
+
+  /// Below vaultPasswordLowTitle. Means words in the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'A few more words help more than anything else here.'**
+  String get vaultPasswordLowBody;
+
+  /// While AuthPass looks for passwords which are used more than once or easy to guess.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the passwords…'**
+  String get vaultChecking;
+
+  /// Below what AuthPass found out about the passwords in a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked on this device. Nothing is sent anywhere.'**
+  String get vaultCheckedHere;
+
+  /// Heading on the page about a vault, if there is nothing to improve.
+  ///
+  /// In en, this message translates to:
+  /// **'Your passwords look good'**
+  String get vaultFineTitle;
+
+  /// Below vaultFineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'None is used more than once or easy to guess. Short PINs don’t count.'**
+  String get vaultFineBody;
+
+  /// Heading above how good the master password is. The file is that of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'If somebody gets the file'**
+  String get vaultSectionFile;
+
+  /// How good the master password is, on the page about a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get vaultMasterPassword;
+
+  /// Instead of what is good or bad about the master password, while AuthPass has not seen it.
+  ///
+  /// In en, this message translates to:
+  /// **'Rated the next time you type it, or check it now'**
+  String get vaultMasterPasswordHint;
+
+  /// Instead of what is good or bad about the master password, if the vault has none.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a key file opens this vault'**
+  String get vaultMasterPasswordNone;
+
+  /// How good the master password is, while AuthPass doesn't know it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked'**
+  String get vaultStatusUnknown;
+
+  /// No passwords of this kind, for example none which is used more than once.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get vaultStatusNone;
+
+  /// Heading above what AuthPass found out about the passwords in a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The passwords inside'**
+  String get vaultSectionPasswords;
+
+  /// Passwords which several entries have. Also the title of the page with them.
+  ///
+  /// In en, this message translates to:
+  /// **'Used more than once'**
+  String get vaultShared;
+
+  /// Nothing to improve about vaultShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Every entry has its own password'**
+  String get vaultSharedNone;
+
+  /// Button which leads to the entries which have the same password.
+  ///
+  /// In en, this message translates to:
+  /// **'See shared passwords'**
+  String get vaultSharedShow;
+
+  /// Why no password should be used more than once.
+  ///
+  /// In en, this message translates to:
+  /// **'If one website loses its passwords, somebody can try yours on the others.'**
+  String get vaultSharedWhy;
+
+  /// Passwords which are easy to guess. Also the title of the page with them.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy to guess'**
+  String get vaultEasy;
+
+  /// Nothing to improve about vaultEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'No password is easy to guess'**
+  String get vaultEasyNone;
+
+  /// Button which leads to the entries whose password is easy to guess.
+  ///
+  /// In en, this message translates to:
+  /// **'See weak passwords'**
+  String get vaultEasyShow;
+
+  /// Why passwords which are easy to guess should be changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody who guesses tries passwords like these first. The generator makes better ones.'**
+  String get vaultEasyWhy;
+
+  /// Heading above saving a second copy of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose something'**
+  String get vaultSectionLoss;
+
+  /// Saves a copy of the vault to a place which the user chooses.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a second copy'**
+  String get vaultCopy;
+
+  /// Below vaultCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'For example on a USB stick, if you lose access to this one'**
+  String get vaultCopyHint;
+
+  /// Below vaultCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can reset your master password. Write it down and keep it somewhere safe.'**
+  String get vaultCopyNote;
+
+  /// After saving a second copy of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy saved. It opens the same way as this vault.'**
+  String get vaultCopySaved;
+
+  /// After trying to save a second copy of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy could not be saved.'**
+  String get vaultCopyFailed;
+
+  /// After trying to save the second copy over the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the vault itself. Choose another name or place for the copy.'**
+  String get vaultCopySame;
+
+  /// Heading above how many entries and other things the vault has.
+  ///
+  /// In en, this message translates to:
+  /// **'In this vault'**
+  String get vaultSectionContents;
+
+  /// Below the number of entries which have a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'with a code'**
+  String get vaultCountCodes;
+
+  /// Below the number of deleted entries.
+  ///
+  /// In en, this message translates to:
+  /// **'in the recycle bin'**
+  String get vaultCountDeleted;
+
+  /// Heading above everything which changes the vault as a whole.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get vaultSectionManage;
+
+  /// Above the path and the storage of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it is'**
+  String get vaultLocation;
+
+  /// Changes the name and the color of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and color'**
+  String get vaultNameAndColor;
+
+  /// Label of the field with the name of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get vaultNameLabel;
+
+  /// Below the button which upgrades the vault to KDBX 4.
+  ///
+  /// In en, this message translates to:
+  /// **'The newer format protects better against guessing'**
+  String get vaultUpgradeHint;
+
+  /// How well a vault is protected, if a setting could do more.
+  ///
+  /// In en, this message translates to:
+  /// **'Can be better'**
+  String get vaultStatusBetter;
+
+  /// How well a vault is protected against guessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get vaultStatusGood;
+
+  /// How much work somebody has who tries out master passwords. Also the title of the page where this can be changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Protection against guessing'**
+  String get vaultProtection;
+
+  /// Below vaultProtection, if the setting is good.
+  ///
+  /// In en, this message translates to:
+  /// **'Every guess takes a lot of work'**
+  String get vaultProtectionGood;
+
+  /// Below vaultProtection, if a stronger setting is recommended.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault uses an old, light setting'**
+  String get vaultProtectionLow;
+
+  /// Below vaultProtection, for a vault from before the current method. Also what the vault uses now, on the page itself.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault uses an older method'**
+  String get vaultProtectionOld;
+
+  /// Button at the top of the page about a vault. Leads to the page vaultProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Make guessing slower'**
+  String get vaultProtectionAction;
+
+  /// At the top of the page about a vault, above vaultProtectionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever gets the file can only try to guess the master password. One change makes every guess much more work.'**
+  String get vaultProtectionWhy;
+
+  /// At the top of the page vaultProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever gets the file has to guess the master password. AuthPass makes every guess slow. Your devices do the same work each time you unlock or save.'**
+  String get vaultProtectionIntro;
+
+  /// What the vault uses now, above its values, if that is none of the suggested settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get vaultProtectionNow;
+
+  /// The values of a setting, for example "1 MiB, 2 rounds".
+  ///
+  /// In en, this message translates to:
+  /// **'{memory}, {rounds, plural, =1{1 round} other{{rounds} rounds}}'**
+  String vaultProtectionValues(String memory, int rounds);
+
+  /// Name of a setting, less than vaultProtectionStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get vaultProtectionLight;
+
+  /// Who vaultProtectionLight is for.
+  ///
+  /// In en, this message translates to:
+  /// **'For very old or slow devices.'**
+  String get vaultProtectionLightHint;
+
+  /// Name of the recommended setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get vaultProtectionStandard;
+
+  /// Who vaultProtectionStandard is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Right for almost everybody.'**
+  String get vaultProtectionStandardHint;
+
+  /// Beside vaultProtectionStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get vaultProtectionRecommended;
+
+  /// Beside the setting which the vault has now, and on the button if there is nothing to change.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get vaultProtectionInUse;
+
+  /// Compares a setting with the one which the vault has now.
+  ///
+  /// In en, this message translates to:
+  /// **'Every guess takes about {times} times as much work as now.'**
+  String vaultProtectionWork(String times);
+
+  /// A setting which protects less than the one which the vault has now.
+  ///
+  /// In en, this message translates to:
+  /// **'Every guess takes less work than now.'**
+  String get vaultProtectionLess;
+
+  /// Compares a setting with the one which the vault has now, if that one has many rounds but little memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs more memory than now, which stops graphics cards from guessing quickly.'**
+  String get vaultProtectionMoreMemory;
+
+  /// What a setting costs.
+  ///
+  /// In en, this message translates to:
+  /// **'About {seconds} s for each unlock and save on this device'**
+  String vaultProtectionTime(String seconds);
+
+  /// What a setting costs, if that is hardly noticeable.
+  ///
+  /// In en, this message translates to:
+  /// **'Less than {seconds} s for each unlock and save on this device'**
+  String vaultProtectionFast(String seconds);
+
+  /// Until vaultProtectionTime is known.
+  ///
+  /// In en, this message translates to:
+  /// **'Measuring how long this device needs …'**
+  String get vaultProtectionMeasuring;
+
+  /// For experts. Opens the list with memory, rounds and threads.
+  ///
+  /// In en, this message translates to:
+  /// **'Own values'**
+  String get vaultProtectionOwn;
+
+  /// Explains vaultFormatMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'More memory makes graphics cards less useful for guessing.'**
+  String get vaultProtectionMemoryHelp;
+
+  /// Explains vaultFormatRounds.
+  ///
+  /// In en, this message translates to:
+  /// **'More rounds take longer, but need no more memory.'**
+  String get vaultProtectionRoundsHelp;
+
+  /// Explains vaultFormatThreads.
+  ///
+  /// In en, this message translates to:
+  /// **'More threads are faster on most computers, but hardly on phones.'**
+  String get vaultProtectionThreadsHelp;
+
+  /// Warning if somebody chooses a lot of memory.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 64 MiB can be too much for old phones, and for AutoFill of some other apps on an iPhone. They could not open the vault.'**
+  String get vaultProtectionMemoryWarning;
+
+  /// Button which changes the setting, for example "Use Standard".
+  ///
+  /// In en, this message translates to:
+  /// **'Use {name}'**
+  String vaultProtectionUse(String name);
+
+  /// Button which changes the setting to values which somebody chose.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these values'**
+  String get vaultProtectionUseValues;
+
+  /// Button which returns to the setting from before the last change.
+  ///
+  /// In en, this message translates to:
+  /// **'Change back'**
+  String get vaultProtectionBack;
+
+  /// After the setting was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'The new setting is saved'**
+  String get vaultProtectionSaved;
+
+  /// At the end of the page vaultProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'You do this once for all your devices. Slower ones take longer. Copies of the file from before keep the old setting. A longer master password helps even more.'**
+  String get vaultProtectionNote;
+
+  /// On the page vaultProtection, above a button for the upgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault uses an older version of its format. Upgrade it first, then you can change the setting.'**
+  String get vaultProtectionUpgrade;
+
+  /// Leads to the technical details of the vault. Also the title of the page with them.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact values'**
+  String get vaultFormat;
+
+  /// Technical detail of a vault, for example KDBX 4.0.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get vaultFormatVersion;
+
+  /// Technical detail of a vault, for example AES.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption'**
+  String get vaultFormatCipher;
+
+  /// Technical detail of a vault, for example ChaCha20.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption of single passwords'**
+  String get vaultFormatInner;
+
+  /// Technical detail of a vault, for example Argon2.
+  ///
+  /// In en, this message translates to:
+  /// **'Key derivation'**
+  String get vaultFormatKdf;
+
+  /// How much memory the key derivation needs, for example 64 MiB.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get vaultFormatMemory;
+
+  /// How often the key derivation repeats its work.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounds'**
+  String get vaultFormatRounds;
+
+  /// How many processor cores the key derivation uses at once.
+  ///
+  /// In en, this message translates to:
+  /// **'Threads'**
+  String get vaultFormatThreads;
+
+  /// In the dialog where somebody types the master password to see how good it is.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays on this device, and nothing about it is saved. The result is shown until you lock the vault.'**
+  String get vaultCheckPrivate;
+
+  /// Button which checks the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get vaultCheckAction;
+
+  /// After checking the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t the master password of this vault.'**
+  String get vaultCheckWrong;
+
+  /// After checking the master password, if AuthPass can't tell whether the vault has a key file.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.'**
+  String get vaultCheckWrongOrKeyFile;
+
+  /// What makes a password easier to guess, after its length. For example: 14 characters · common words or names
+  ///
+  /// In en, this message translates to:
+  /// **'common words or names'**
+  String get vaultPasswordWords;
+
+  /// What makes a password easier to guess, after its length, like aaa or abcabc.
+  ///
+  /// In en, this message translates to:
+  /// **'repetitions'**
+  String get vaultPasswordRepeats;
+
+  /// What makes a password easier to guess, after its length, like abc, 1234 or qwerty.
+  ///
+  /// In en, this message translates to:
+  /// **'simple rows'**
+  String get vaultPasswordRows;
+
+  /// What makes a password easier to guess, after its length.
+  ///
+  /// In en, this message translates to:
+  /// **'years or dates'**
+  String get vaultPasswordDates;
+
+  /// Heading on the page about a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thing can be better} other{{count} things can be better}}'**
+  String vaultBetterTitle(int count);
+
+  /// Heading above entries which have the same password. There are always at least two.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry has this password} other{These {count} have the same password}}'**
+  String vaultSharedGroup(int count);
+
+  /// Below the number of entries, which is not part of this.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{entry} other{entries}}'**
+  String vaultCountEntries(int count);
+
+  /// Below the number of groups, which is not part of this.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{group} other{groups}}'**
+  String vaultCountGroups(int count);
+
+  /// Below the number of passkeys, which is not part of this.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{passkey} other{passkeys}}'**
+  String vaultCountPasskeys(int count);
+
+  /// Below the number of attachments, which is not part of this.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{attachment} other{attachments}}'**
+  String vaultCountAttachments(int count);
+
+  /// How long a password is.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 character} other{{count} characters}}'**
+  String vaultPasswordLength(int count);
+
+  /// How many entries have the same password as others. There are always at least two.
+  ///
+  /// In en, this message translates to:
+  /// **'{passwords, plural, =1{{entries} entries share a password} other{{entries} entries share {passwords} passwords}}'**
+  String vaultSharedCount(int passwords, int entries);
+
+  /// The entries whose password is easy to guess, with the title of the first one.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{example}} other{{count} entries, for example {example}}}'**
+  String vaultEasyExample(int count, String example);
+
+  /// Instead of the text of a mail which is too complex or broken.
+  ///
+  /// In en, this message translates to:
+  /// **'This mail can’t be shown. You can forward it, and read it in another app.'**
+  String get mailUnreadable;
+
+  /// Below the beginning of a very long mail.
+  ///
+  /// In en, this message translates to:
+  /// **'This mail is too long to show all of it. Forward it to read the rest.'**
+  String get mailTextCut;
+
+  /// Title of the warning above a mail from somebody who doesn't belong to the entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Not from the website of {name}'**
+  String mailWarningTitle(String name);
+
+  /// Below mailWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{domain} wrote to the address you use for {name}. If you don’t know them, the address was probably passed on.'**
+  String mailWarningBody(String domain, String name);
+
+  /// Button of the warning mailWarningBody. The address then receives no more mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn address off'**
+  String get mailTurnOff;
+
+  /// Instead of the button mailTurnOff, if somebody turned the address off already.
+  ///
+  /// In en, this message translates to:
+  /// **'This address is turned off.'**
+  String get mailIsOff;
+
+  /// Above the plain text of a mail which also has a designed version, beside the button mailShowDesigned.
+  ///
+  /// In en, this message translates to:
+  /// **'The designed version can load pictures from the sender, who then knows that you opened it.'**
+  String get mailPlainText;
+
+  /// Above a mail as its sender designed it.
+  ///
+  /// In en, this message translates to:
+  /// **'Designed version'**
+  String get mailDesigned;
+
+  /// Button beside mailDesigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Show plain text'**
+  String get mailShowPlainText;
+
+  /// Button beside mailPlainText.
+  ///
+  /// In en, this message translates to:
+  /// **'Show designed version'**
+  String get mailShowDesigned;
+
+  /// Heading above the files in a mail.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get mailAttachments;
+
+  /// Heading above the address to which a mail was sent, below its text.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to'**
+  String get mailSentTo;
+
+  /// Button below the address to which a mail was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'All mail to this address'**
+  String get mailAllToAddress;
+
+  /// In the dialog mailNewAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'You get a random address. Mail to it arrives here.'**
+  String get mailNewAddressBody;
+
+  /// Label of the text field in the dialog mailNewAddress. The answer is the name of the address.
+  ///
+  /// In en, this message translates to:
+  /// **'What is it for?'**
+  String get mailNewAddressLabel;
+
+  /// Hint in the empty text field mailNewAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'For example: Holiday rental'**
+  String get mailNewAddressExample;
+
+  /// Error of the text field mailNewAddressLabel if it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it a name, so you know it later.'**
+  String get mailNewAddressMissing;
+
+  /// Tip in the dialog mailNewAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'For a login, make the address in the entry instead, in the menu of the username field. Then its mail shows the entry.'**
+  String get mailNewAddressTip;
+
+  /// Button of the dialog mailNewAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Create address'**
+  String get mailCreateAddress;
+
+  /// Title of the dialog with the address which was just made.
+  ///
+  /// In en, this message translates to:
+  /// **'Address for {name}'**
+  String mailAddressFor(String name);
+
+  /// Menu of the mail screen, and the button which confirms it: signs out of AuthPass Cloud on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get mailSignOut;
+
+  /// Title of the question before signing out. AuthPass Cloud is a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of AuthPass Cloud?'**
+  String get mailSignOutTitle;
+
+  /// Explains what signing out of AuthPass Cloud means. The link comes in an email to the address the user signs in with.
+  ///
+  /// In en, this message translates to:
+  /// **'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.'**
+  String get mailSignOutBody;
 
   /// title for error dialog shown when an error occurs while saving
   ///
@@ -3979,6 +4855,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to save file: {errorMessage}'**
   String errorWhileSavingBody(Object errorMessage);
+
+  /// Title of a dialog. A vault in AuthPass Cloud could not be saved, because the user is signed out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to save'**
+  String get saveSignInTitle;
+
+  /// Shown if a vault in AuthPass Cloud could not be saved, because the user is signed out. After signing in, the vault is saved without asking again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.'**
+  String get saveSignInBody;
+
+  /// Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get saveSignInButton;
 
   /// Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.
   ///
@@ -4256,41 +5150,11 @@ abstract class AppLocalizations {
   /// **'Error during api call. {errorMessage}'**
   String errorDuringNetworkCall(Object errorMessage);
 
-  /// filter name to show only password entries which are not deleted
-  ///
-  /// In en, this message translates to:
-  /// **'Hide Deleted Entries'**
-  String get passwordFilterHideDeleted;
-
-  /// filter name to show only deleted password entries
-  ///
-  /// In en, this message translates to:
-  /// **'Deleted Entries'**
-  String get passwordFilterOnlyDeleted;
-
-  /// The label for a password filter for one specific group
-  ///
-  /// In en, this message translates to:
-  /// **'Group: {groupName}'**
-  String passwordFilterPrefixForOneGroup(Object groupName);
-
-  /// The label for a password filter for multiple groups
-  ///
-  /// In en, this message translates to:
-  /// **'Custom Filter ({groupCount} Groups)'**
-  String passwordFilterPrefixForMultipleGroups(Object groupCount);
-
   /// menu entry in password list to allow users to authenticate with AuthPass Cloud
   ///
   /// In en, this message translates to:
   /// **'Authenticate with AuthPass Cloud'**
   String get menuItemAuthPassCloudAuthenticate;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'AuthPass Mailboxes'**
-  String get menuItemAuthPassCloudMailboxes;
 
   ///
   ///
@@ -4309,18 +5173,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear Color'**
   String get clearColor;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Enter vault name'**
-  String get databaseRenameInputLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Path'**
-  String get databasePath;
 
   /// Shown below the path of a database file which is stored on this device, in place of the name of a cloud storage.
   ///
@@ -4345,18 +5197,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed in as {account}'**
   String databaseStorageAccount(String account);
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Color'**
-  String get databaseColor;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Select a color to distinguish between vaults.'**
-  String get databaseColorChoose;
 
   /// Switch on the database screen, enabling this database for AutoFill on iPhone, iPad and Mac, and in Chrome.
   ///
@@ -4391,7 +5231,7 @@ abstract class AppLocalizations {
   /// Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle
   ///
   /// In en, this message translates to:
-  /// **'Fill this vault’s entries in Chrome, if you allow it under Preferences › AutoFill.'**
+  /// **'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.'**
   String get databaseAutofillChrome;
 
   /// Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle
@@ -4411,12 +5251,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Also turn AuthPass on in Settings › General › AutoFill & Passwords.'**
   String get databaseAutofillSystemHint;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'KDBX File Version'**
-  String get databaseKdbxVersion;
 
   ///
   ///
@@ -4532,10 +5366,16 @@ abstract class AppLocalizations {
   /// **'This is the vault itself. Choose another name or folder for the copy.'**
   String get kdbx4UpgradeCopySameFile;
 
+  /// Above the path of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get databasePath;
+
   ///
   ///
   /// In en, this message translates to:
-  /// **'Reload and Merge'**
+  /// **'Reload and merge'**
   String get databaseReload;
 
   /// While an action is running this is displayed as status message. Don't worry too much, users should typically not see this for too long (if at all)
@@ -4553,7 +5393,7 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Close/Lock'**
+  /// **'Close and lock'**
   String get closeAndLockFile;
 
   /// displayed instead of entry label, if entry has no name or it is blank.
@@ -4829,7 +5669,7 @@ abstract class AppLocalizations {
   /// label for the button to show the dialog for changing master password.
   ///
   /// In en, this message translates to:
-  /// **'Change Master Password'**
+  /// **'Change master password'**
   String get changeMasterPasswordActionLabel;
 
   ///
@@ -4883,7 +5723,7 @@ abstract class AppLocalizations {
   /// app bar title for change password screen.
   ///
   /// In en, this message translates to:
-  /// **'Change Master Password'**
+  /// **'Change master password'**
   String get changeMasterPasswordScreenTitle;
 
   ///
@@ -5179,6 +6019,522 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 entry is} other{{count} entries are}} in your new vault. “{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.'**
   String importPasswordsDoneBody(int count, String file);
+
+  /// Name of the list with every entry of all open vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'All entries'**
+  String get placeAllEntries;
+
+  /// Name of the list with the entries which somebody marked with a star, and heading above them in the list of all entries. Also on a narrow button.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get placeFavorites;
+
+  /// Shown in place of the list of favorites. The star is a button above an open entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark an entry with the star to find it here.'**
+  String get placeFavoritesEmpty;
+
+  /// Button with a star above an open entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get favoriteAdd;
+
+  /// Button with a filled star above an open entry which is a favorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get favoriteRemove;
+
+  /// Main navigation: leads to the list of entries. As short as possible, there are four of these beside each other on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries'**
+  String get navEntries;
+
+  /// Main navigation: leads to the mails of AuthPass Cloud. As short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail'**
+  String get navMail;
+
+  /// Main navigation: leads to the password generator. As short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'Generator'**
+  String get navGenerator;
+
+  /// Main navigation: leads to the settings. As short as possible.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// Button which adds an entry, where there is little room. The longer form is newEntryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get navNew;
+
+  /// Button which adds an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get newEntryAction;
+
+  /// Title of the dialog which asks for a vault, if several are open.
+  ///
+  /// In en, this message translates to:
+  /// **'Where should the new entry go?'**
+  String get newEntryWhere;
+
+  /// Tooltip of the title above the list of entries. It opens the list of vaults and groups to go to.
+  ///
+  /// In en, this message translates to:
+  /// **'Show vaults and groups'**
+  String get placesShow;
+
+  /// Title above the list of open vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults'**
+  String get placesVaults;
+
+  /// Tooltip of the button which opens the details of a vault, for example to change its password.
+  ///
+  /// In en, this message translates to:
+  /// **'Details of {vaultName}'**
+  String placesVaultDetails(String vaultName);
+
+  /// Tooltip of the arrow beside a group, which unfolds the groups in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Show groups in {groupName}'**
+  String placesShowSubgroups(String groupName);
+
+  /// Tooltip of the arrow beside a group, which folds the groups in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide groups in {groupName}'**
+  String placesHideSubgroups(String groupName);
+
+  /// How many entries a group or a list has.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0 {No entries} =1 {One entry} other {{count} entries}}'**
+  String placeEntryCount(int count);
+
+  /// Shown in place of the list of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'This group has no entries.'**
+  String get placeGroupEmpty;
+
+  /// Hint in the search field while the list shows a single group, so the search only covers this group.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in {placeName}'**
+  String searchInPlace(String placeName);
+
+  /// Button below the results of a search in a single group. Repeats the search everywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all entries'**
+  String get searchEverywhere;
+
+  /// Shown in place of the results of a search.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found.'**
+  String get searchNoResults;
+
+  /// Shown below searchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords and other hidden fields are not searched.'**
+  String get searchNotHidden;
+
+  /// Shown in small letters below a result of a search, if what somebody searched for is neither in its title nor in its username.
+  ///
+  /// In en, this message translates to:
+  /// **'Found in {fieldName}'**
+  String searchFoundIn(String fieldName);
+
+  /// Tooltip of the button which ends the search and shows the list again.
+  ///
+  /// In en, this message translates to:
+  /// **'End search'**
+  String get searchClear;
+
+  /// Main navigation on tablets: locks all vaults. As short as possible. The longer form is lockFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get lockAction;
+
+  /// Shown after somebody chose the current length and characters of the password generator as the default.
+  ///
+  /// In en, this message translates to:
+  /// **'New passwords now start like this one.'**
+  String get generatorDefaultSaved;
+
+  /// Tooltip of the button which adds a group to the only open vault.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get placesNewGroup;
+
+  /// Headline of the first screen, for people who have no vault yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your passwords, in one file you own.'**
+  String get setupHeadline;
+
+  /// Below setupHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass keeps your logins in an encrypted vault. No account needed.'**
+  String get setupLead;
+
+  /// Main choice on the first screen and below the recent vaults. Also the title of the screen where a vault is created.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a vault'**
+  String get setupCreate;
+
+  /// Below setupCreate, says who this choice is for.
+  ///
+  /// In en, this message translates to:
+  /// **'You are new to password managers, or starting over.'**
+  String get setupCreateHint;
+
+  /// Second choice on the first screen and below the recent vaults. Leads to the places a vault can be opened from.
+  ///
+  /// In en, this message translates to:
+  /// **'Open an existing vault'**
+  String get setupOpen;
+
+  /// Below setupOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'It is on this device or in the cloud. KeePass files (.kdbx) work too.'**
+  String get setupOpenHint;
+
+  /// Title of the start screen for people who opened a vault before, above the list of these vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults'**
+  String get recentVaultsTitle;
+
+  /// Tooltip of the button next to a recent vault. Shows where exactly it is, and can hide it from the list.
+  ///
+  /// In en, this message translates to:
+  /// **'About {name}'**
+  String recentVaultDetails(String name);
+
+  /// Only on the website web.authpass.app. Title of the question before a vault is deleted from the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String deleteStoredVaultTitle(String name);
+
+  /// Below deleteStoredVaultTitle. The buttons are Cancel, deleteStoredVaultDownload and Delete.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the vault from this browser. If you have no other copy, everything in it is lost. You can download it first.'**
+  String get deleteStoredVaultBody;
+
+  /// Button below deleteStoredVaultBody. Downloads the vault as a file, and leaves the question open.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get deleteStoredVaultDownload;
+
+  /// Title of the screen with the places a vault can be opened from: this device, cloud storages, a web address.
+  ///
+  /// In en, this message translates to:
+  /// **'Where is your vault?'**
+  String get openVaultTitle;
+
+  /// Below "This device" on the screen with title openVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a .kdbx file'**
+  String get openVaultDeviceHint;
+
+  /// A place to open a vault from. Both are product names.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV or Nextcloud'**
+  String get openVaultWebDav;
+
+  /// Below openVaultWebDav.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own server'**
+  String get openVaultWebDavHint;
+
+  /// Below "AuthPass Cloud" on the screen with title openVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosted by the AuthPass project'**
+  String get openVaultCloudHint;
+
+  /// Below "Web address" on the screen with title openVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens a vault from a link. Changes cannot be saved there.'**
+  String get openVaultUrlHint;
+
+  /// Where a vault is, in words.
+  ///
+  /// In en, this message translates to:
+  /// **'{storage}, {folder} folder'**
+  String vaultLocationFolder(String storage, String folder);
+
+  /// Where a vault is, for the folder with downloads on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'This device, Downloads folder'**
+  String get vaultLocationDownloads;
+
+  /// Where a vault is, if AuthPass created it inside the app and not in a folder the user chose.
+  ///
+  /// In en, this message translates to:
+  /// **'This device, in AuthPass'**
+  String get vaultLocationApp;
+
+  /// Where a vault is, if it was chosen in the app "Files" on an iPhone or iPad and AuthPass cannot tell more.
+  ///
+  /// In en, this message translates to:
+  /// **'In the Files app'**
+  String get vaultLocationFilesApp;
+
+  /// Where a vault is, if the website web.authpass.app stored it in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser'**
+  String get vaultLocationBrowser;
+
+  /// Where a vault is, if another app on the device provides it and AuthPass does not know which one.
+  ///
+  /// In en, this message translates to:
+  /// **'From another app'**
+  String get vaultLocationOther;
+
+  /// Where a vault is, if it was opened from a link.
+  ///
+  /// In en, this message translates to:
+  /// **'Web address, {host}'**
+  String vaultLocationUrl(String host);
+
+  /// Above the name of a vault before it is unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{location}, last opened today'**
+  String vaultOpenedToday(String location);
+
+  /// Above the name of a vault before it is unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{location}, last opened yesterday'**
+  String vaultOpenedYesterday(String location);
+
+  /// Above the name of a vault before it is unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{location}, last opened {date}'**
+  String vaultOpenedOn(String location, String date);
+
+  /// Label of the field for the name of a new vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get createVaultName;
+
+  /// Label of the second password field when creating a vault. "It" is the master password from the field above.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat it'**
+  String get createVaultRepeat;
+
+  /// Read by screen readers instead of createVaultRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the master password'**
+  String get createVaultRepeatSemantics;
+
+  /// Below createVaultRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passwords are not the same.'**
+  String get createVaultMismatch;
+
+  /// Shown when choosing a master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can reset this password, not even us. Write it down and keep it somewhere safe.'**
+  String get createVaultWarning;
+
+  /// Button which creates the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Create vault'**
+  String get createVaultAction;
+
+  /// Label of the field for the password which opens a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get masterPasswordLabel;
+
+  /// Next to the strength bars while the password field is empty. A recommendation.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 12 characters'**
+  String get passwordStrengthHint;
+
+  /// Strength of a password, lowest of four.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get passwordStrengthWeak;
+
+  /// Strength of a password, second of four.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair'**
+  String get passwordStrengthFair;
+
+  /// Strength of a password, third of four.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get passwordStrengthGood;
+
+  /// Strength of a password, highest of four.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get passwordStrengthStrong;
+
+  /// Title of a question before creating a vault with a weak master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a weak password?'**
+  String get weakPasswordTitle;
+
+  /// Text of the question with the title weakPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody who gets hold of your vault could guess it. Several random words are stronger, and easy to remember.'**
+  String get weakPasswordBody;
+
+  /// Answer to weakPasswordTitle: goes back to the password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another'**
+  String get weakPasswordChange;
+
+  /// Answer to weakPasswordTitle: creates the vault with the weak password.
+  ///
+  /// In en, this message translates to:
+  /// **'Use it anyway'**
+  String get weakPasswordUse;
+
+  /// Button which opens a vault with the password, or unlocks the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get unlockVaultAction;
+
+  /// Below the password field after a wrong master password.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not the right password. Nothing was cleared, check it and try again.'**
+  String get unlockWrongPassword;
+
+  /// Like unlockWrongPassword, if a key file was chosen too.
+  ///
+  /// In en, this message translates to:
+  /// **'The password or the key file is not right. Nothing was cleared, check both and try again.'**
+  String get unlockWrongPasswordOrKeyFile;
+
+  /// Tooltip of the vault's name on the unlock screen. Leads back to the list of vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another vault'**
+  String get unlockOtherVault;
+
+  /// Label on the unlock screen. A key file is an optional second secret next to the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Key file'**
+  String get keyFileLabel;
+
+  /// Below keyFileLabel if no key file was chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'None, tap to add'**
+  String get keyFileNone;
+
+  /// Tooltip of a button next to the chosen key file. Does not delete the file.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the key file'**
+  String get keyFileRemove;
+
+  /// Title of the screen after creating a vault. "It" is the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Type it less often'**
+  String get quickUnlockTitle;
+
+  /// Switch on the unlock screen, and button after creating a vault. On phones and tablets.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with fingerprint or face'**
+  String get quickUnlockBiometric;
+
+  /// Like quickUnlockBiometric, on a Mac.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Touch ID'**
+  String get quickUnlockTouchId;
+
+  /// Like quickUnlockBiometric, on Linux and Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock without the master password'**
+  String get quickUnlockComputer;
+
+  /// Below the title quickUnlockTitle on the screen after creating a vault, above the button quickUnlockBiometric or quickUnlockTouchId.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password still works.'**
+  String get quickUnlockHint;
+
+  /// Like quickUnlockHint, on Linux and Windows, above the button quickUnlockComputer. "It" is the master password, which the key store of the computer keeps.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer keeps it safe. Your master password still works.'**
+  String get quickUnlockComputerHint;
+
+  /// Button after creating a vault: keeps asking for the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get quickUnlockNotNow;
+
+  /// Title of the screen which is shown while the app is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass is locked'**
+  String get lockedTitle;
 }
 
 class _AppLocalizationsDelegate

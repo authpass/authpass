@@ -20,7 +20,10 @@ class _Source extends Fake implements FileSource {
   String get displayName => 'Synthetic vault';
 
   @override
-  String get displayPath => 'synthetic.kdbx';
+  String get uuid => 'synthetic';
+
+  @override
+  String location(AppLocalizations loc) => 'This device';
 
   @override
   String? saveNotice(AppLocalizations loc) => null;
@@ -134,7 +137,7 @@ void main() {
       ),
     );
     await tester.enterText(find.byType(EditableText), 'synthetic');
-    await tester.tap(find.text(loc.dialogContinue));
+    await tester.tap(find.text(loc.unlockVaultAction));
     await settle(tester);
   }
 
@@ -189,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(bloc.restored, 0);
     expect(bloc.opened, ['synthetic']);
-    expect(find.text(loc.dialogContinue), findsOneWidget);
+    expect(find.text(loc.unlockVaultAction), findsOneWidget);
   });
 
   testWidgets('tells if the file cannot be written', (tester) async {

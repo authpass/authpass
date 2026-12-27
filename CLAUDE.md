@@ -115,7 +115,15 @@ Native analytics use a small allowlist in `lib/bloc/analytics.dart`. Declare eve
 
 Screens live in `lib/ui/screens/`, reusable widgets in `lib/ui/widgets/`. Screens expose a static `route()` factory that supplies **named** `RouteSettings` — `AnalyticsNavigatorObserver._screenNameFor` asserts (in debug) when a non-popup route has no name, so a new screen without a named route will trip that assert.
 
+`MainAppScaffold` (`lib/ui/screens/main_app_scaffold.dart`) picks one of three layouts by `Breakpoints` in `lib/theme.dart`: tabs at the bottom, a side rail with two columns, or a side panel with three. What they show comes from `AppNavigation` (`lib/ui/navigation/`): a section (entries, mail, generator, settings) and a `Place` (all entries, a group). A new filter of the list is a `Place`. Hidden sections keep their state, so an edit survives a visit to the settings. A setting belongs to one `SettingsPage`, each of which is a widget in `lib/ui/screens/settings/`. Use `ChoiceTile` for one with a few values. Whatever Back has to undo without leaving a page goes into a `BackStep`. The AutoFill selector shows the same list without navigation and must not write.
+
+The mail of AuthPass Cloud is in `lib/ui/screens/mail/`. Its places are the inbox and the addresses. `MailContent` (`lib/utils/mail_content.dart`) finds the code or link of a mail and says whether the sender fits the entry. Looking into new mail for that must not mark it as read. Plain text comes first, and a mail never loads anything from elsewhere until somebody asks for the designed version. Never log addresses, subjects or texts of mail.
+
 An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with.
+
+The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
+
+Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.
 
 Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.
 

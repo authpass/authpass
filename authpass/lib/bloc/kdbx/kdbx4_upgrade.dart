@@ -149,15 +149,28 @@ const _encryptionSettings = {
 
 /// Merges [stored] into the open [file], like [KdbxFile.merge].
 ///
-/// If another device upgraded the stored file, the next save of [file] writes
-/// KDBX 4 as well, with the encryption settings chosen there. [file] must not
-/// be in the middle of a save.
-MergeContext mergeStoredFile(KdbxFile file, KdbxFile stored) {
+/// The next save of [file] uses the encryption settings of the stored file,
+/// because this device only changes them together with a save. If another device
+/// upgraded the stored file, [file] becomes KDBX 4 as well. It must not be in
+/// the middle of a save.
+///
+/// [isCurrent] is false for something else than what is stored now, for example
+/// a copy which was never saved. Its settings can be older.
+MergeContext mergeStoredFile(
+  KdbxFile file,
+  KdbxFile stored, {
+  bool isCurrent = true,
+}) {
   // Leaves the file unchanged if it fails.
   final result = file.merge(stored);
-  if (file.header.version < KdbxVersion.V4 &&
-      stored.header.version >= KdbxVersion.V4) {
+  if (stored.header.version < KdbxVersion.V4) {
+    return result;
+  }
+  final isUpgrade = file.header.version < KdbxVersion.V4;
+  if (isUpgrade) {
     continueAsKdbx4(file);
+  }
+  if (isUpgrade || isCurrent) {
     file.header.fields.addEntries(
       stored.header.fields.entries.where(
         (field) => _encryptionSettings.contains(field.key.name),

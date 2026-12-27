@@ -67,21 +67,13 @@ class PrivateLogFileAppender extends RotatingFileAppender {
 class PrivateLogFormatter extends LogRecordFormatter {
   const PrivateLogFormatter();
 
-  /// Packages that log names without anything that marks them: groups and
-  /// entries, the text of a progress indicator, and the whole app data.
+  /// Packages that log names without anything that marks them: the text of a
+  /// progress indicator, and the whole app data.
   @NonNls
   static const _loggersWithNames = {
-    'kdbx_file',
-    'kdbx.format',
-    'kdbx_dao',
-    'kdbx_xml',
     'future_task_state_mixin',
     'simple_json_persistence',
   };
-
-  /// Its errors can quote the key file, so only their type is written.
-  @NonNls
-  static const _keyFileLogger = 'keyfile';
 
   @NonNls
   static const _leftOut = '<private>';
@@ -95,11 +87,7 @@ class PrivateLogFormatter extends LogRecordFormatter {
           ? _leftOut
           : _redact(rec.message),
     );
-    if (rec.loggerName == _keyFileLogger) {
-      sb.write('\n### ${rec.error.runtimeType}\n${rec.stackTrace}');
-    } else {
-      _writeError(sb, rec.error, rec.stackTrace);
-    }
+    _writeError(sb, rec.error, rec.stackTrace);
     return sb;
   }
 

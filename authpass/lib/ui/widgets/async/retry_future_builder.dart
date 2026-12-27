@@ -1,12 +1,10 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rxdart/rxdart.dart';
 
 final _logger = Logger('retry_future_builder');
 
 typedef FutureProducer<T> = Future<T> Function(BuildContext context);
-typedef StreamProducer<T> = Stream<T> Function(BuildContext context);
 typedef ScaffoldBuilder<T> =
     Widget Function(
       BuildContext context,
@@ -96,88 +94,6 @@ class RetryFutureBuilderState<T> extends State<RetryFutureBuilder<T>> {
                         _future = widget.produceFuture(context);
                       },
                     );
-                  },
-                  child: Text(loc.retryDialogActionLabel),
-                ),
-              ],
-            ),
-            snapshot,
-          );
-        } else {
-          return widget.scaffoldBuilder(
-            context,
-            const Center(child: CircularProgressIndicator()),
-            snapshot,
-          );
-        }
-      },
-    );
-  }
-}
-
-class RetryStreamBuilder<T> extends StatefulWidget {
-  const RetryStreamBuilder({
-    super.key,
-    required this.stream,
-    this.retry,
-    required this.builder,
-    this.scaffoldBuilder = RetryFutureBuilder.defaultScaffoldBuilder,
-    this.initialValue,
-  });
-
-  final StreamProducer<T> stream;
-  final T? initialValue;
-  final DataWidgetBuilder<T> builder;
-  final Future<void>? Function()? retry;
-  final ScaffoldBuilder<T> scaffoldBuilder;
-
-  @override
-  State<RetryStreamBuilder<T>> createState() => _RetryStreamBuilderState<T>();
-}
-
-class _RetryStreamBuilderState<T> extends State<RetryStreamBuilder<T>> {
-  Stream<T>? _stream;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _stream = widget.stream(context);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final valueStream = _stream is ValueStream<T>
-        ? _stream as ValueStream<T>?
-        : null;
-    return StreamBuilder<T>(
-      stream: _stream,
-      initialData: valueStream?.valueOrNull ?? widget.initialValue,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) {
-          return widget.scaffoldBuilder(
-            context,
-            widget.builder(context, snapshot.requireData),
-            snapshot,
-          );
-        }
-        if (snapshot.hasError) {
-          _logger.warning('Error while creating future.', snapshot.error);
-          final loc = AppLocalizations.of(context);
-          return widget.scaffoldBuilder(
-            context,
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(loc.errorDuringNetworkCall(snapshot.error.toString())),
-                ElevatedButton(
-                  onPressed: () {
-                    setState(() {
-                      if (widget.retry != null) {
-                        widget.retry!();
-                      } else {
-                        _stream = widget.stream(context);
-                      }
-                    });
                   },
                   child: Text(loc.retryDialogActionLabel),
                 ),

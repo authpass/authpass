@@ -4,18 +4,24 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
-## Unreleased
+## 2.0.0
 
-* An entry opens for reading. Username, password and one-time code are copied with one tap, and nothing changes by accident. Use the new Edit button, or Ctrl+E (⌘E on a Mac), to change it.
-* Copy the password and the one-time code directly from the list.
-* A new look, the same on every platform: new colors in light and dark, one font, and one set of icons. Passwords and codes use letters which can be told apart, like 0 and O.
-* What was called database or password file is now called vault.
-* [linux, macos, windows] Ctrl+N (⌘N on a Mac) adds an entry. If no entry is selected, the app shows the most useful shortcuts.
-* [linux, macos, windows] Ctrl+G (⌘G on a Mac) fills an empty password with a new one.
-* [linux, macos, windows] Ctrl+C (⌘C on a Mac) in an entry copies the selected text, if there is some, and otherwise the password.
-* One-time codes: say so when AuthPass does not support a token, for example a counter-based one, instead of showing wrong codes.
-* One-time codes: fix wrong codes for some tokens with SHA256 or SHA512, for example from KeeOTP.
-* Import passwords from Bitwarden, LastPass, 1Password, Chrome, Firefox, Apple Passwords, Proton Pass and other CSV files into a new vault. Thanks to 01000001x01001110x01010011x01001000 for the first version.
+* A new look on every platform, in light and dark.
+* Everything is one tap away. Better search, and favorites.
+* Entries open for reading. One tap copies.
+* [android, ios] Swipe an entry right to copy its password, left for the username.
+* See how safe a vault is, and which passwords are weak or reused.
+* AuthPass Cloud mail shows codes and links right away.
+* Databases are now called vaults.
+* Import passwords from other password managers and browsers into a new vault. Thanks to 01000001x01001110x01010011x01001000 for the first version.
+* Fix wrong one-time codes for some tokens.
+* [android] Fix unreadable AutoFill menus in dark mode.
+* [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
+* [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
+* [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
+* [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
+* [web] Keep vaults saved in one browser tab when another tab is open.
+* [web] The start page lists every vault stored in the browser, and can delete one after offering to download it.
 
 ## 1.10.1
 

@@ -208,16 +208,20 @@ void main() {
 
     await _tapWhenReady(
       tester,
-      find.byKey(const ValueKey('appBarOverflowMenu')),
-      'the overflow menu of the file selection screen',
+      find.byKey(const ValueKey('openVault')),
+      'the choice to open an existing vault',
       // Startup includes the first frame of a cold app on a simulator.
       timeout: const Duration(seconds: 90),
     );
 
+    final fromUrl = find.byKey(const ValueKey('downloadFromUrl'));
+    await _waitFor(tester, fromUrl, 'the web address among the places');
+    // It is the last one, which can be below the edge of a phone.
+    await tester.ensureVisible(fromUrl);
     await _tapWhenReady(
       tester,
-      find.byKey(const ValueKey('downloadFromUrl')),
-      'the "load from url" item of the overflow menu',
+      fromUrl,
+      'the web address among the places',
     );
 
     final urlDialog = find.byType(AlertDialog);

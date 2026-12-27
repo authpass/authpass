@@ -6,6 +6,7 @@ import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -13,6 +14,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
@@ -142,6 +144,7 @@ class _FakeKdbxBloc extends Fake implements KdbxBloc {
     KdbxFile file, {
     FileSource? toFileSource,
     Credentials? updateCredentials,
+    VaultProtection? updateProtection,
   }) async {
     saves++;
     if (saveError case final error?) {
@@ -892,7 +895,15 @@ void main() {
                 : child,
           ),
           home: splitView
-              ? MainAppTabletScaffold(openEntry: openEntry)
+              ? ChangeNotifierProvider(
+                  create: (_) => AppNavigation(),
+                  child: MainAppTabletScaffold(
+                    openEntry: openEntry,
+                    listKey: GlobalKey(),
+                    layout: MainLayout.rail,
+                    hasNavigation: false,
+                  ),
+                )
               : Builder(
                   builder: (context) => TextButton(
                     onPressed: () => Navigator.of(context).push(

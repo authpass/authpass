@@ -30,10 +30,11 @@ Future<SaveCopyResult> saveDatabaseCopy({
   required FileSource source,
   required Uint8List bytes,
   required String confirmButtonText,
+  @NonNls String suffix = 'KDBX 3',
 }) async {
   final name = path.basenameWithoutExtension(source.displayPath);
   // Not the name of the original, so nobody replaces it by accident.
-  final fileName = nonNls('$name (KDBX 3).kdbx');
+  final fileName = nonNls('$name ($suffix).kdbx');
   try {
     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
       final info = await FilePickerWritable().openFileForCreate(

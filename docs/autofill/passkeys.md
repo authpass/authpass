@@ -20,7 +20,7 @@ how a request reaches AuthPass.
 | macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in and creating are written, not released |
 | Chrome on macOS and Windows | AuthPass extension | Probably, after a compatibility test. It conflicts with some other password managers |
 | Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
-| Chrome on Linux | AuthPass extension | Only after Linux gets the desktop helper the extension talks to |
+| Chrome on Linux | AuthPass extension | Not started. The extension fills logins there since 2.0.0, through the same helper |
 | Linux system-wide | `credentialsd` and the desktop portal | No. There is no released interface for password managers |
 | iOS 17+ | System AutoFill extension | Yes, on top of the existing iOS extension in [plan.md](plan.md) |
 
@@ -464,18 +464,14 @@ is building it:
 Do not build on the draft. Check it again every few months, or sooner if
 KeePassXC or another manager adopts it.
 
-**Chrome on Linux is possible through the extension.** Missing today:
+**Chrome on Linux is possible through the extension.** The helper, the secure
+connection to the app and the system password prompt (polkit) are there since
+2.0.0, for the regular Chrome package and AuthPass outside of a Snap or Flatpak.
+See the [Linux section](../../authpass/_tools/chrome_fill/README.md#linux) for the
+limits. A polkit rule of the administrator can approve without asking, so check
+that before calling a passkey request verified.
 
-1. A native helper and secure connection to the app. Linux has none.
-2. User verification. Linux has no single equivalent of Touch ID or Windows
-   Hello. Start with entering the vault password for each request, and consider
-   the system password prompt (polkit) afterwards.
-3. Packaging. Sandboxed browsers and our snap package may not be able to start
-   the helper. Start with the regular Chrome package and a non-sandboxed
-   AuthPass build.
-
-The helper also brings password filling to Chrome on Linux. Build and ship that
-first, then add passkeys.
+Ship password filling first, then add passkeys.
 
 ## Steps
 

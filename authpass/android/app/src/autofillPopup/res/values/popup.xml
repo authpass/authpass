@@ -1,11 +1,16 @@
 <resources>
-    <color name="popup_accent">#5058B9</color>
-    <color name="popup_amber">#754600</color>
-    <color name="popup_text">#1B1D2D</color>
-    <color name="popup_secondary">#53576B</color>
-    <color name="popup_surface">#ECEDF8</color>
-    <color name="popup_warning_surface">#FFF1D6</color>
-    <style name="PopupDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+    <!-- The colors of the app, see lib/theme.dart. The dark ones are in
+         values-night. -->
+    <color name="popup_background">#FFFFFF</color>
+    <color name="popup_accent">#4A52AE</color>
+    <color name="popup_on_accent">#FFFFFF</color>
+    <color name="popup_amber">#7A4300</color>
+    <color name="popup_text">#181A33</color>
+    <color name="popup_secondary">#565A78</color>
+    <color name="popup_surface">#EFF0FC</color>
+    <color name="popup_warning_surface">#FFEFD9</color>
+    <style name="PopupDialogBase" parent="android:style/Theme.Material.Light.Dialog.Alert" />
+    <style name="PopupDialog" parent="PopupDialogBase">
         <item name="android:colorAccent">@color/popup_accent</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowMinWidthMinor">0dp</item>

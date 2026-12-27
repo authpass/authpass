@@ -1,6 +1,6 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/utils/constants.dart';
@@ -26,9 +26,7 @@ class NoEntrySelected extends StatelessWidget {
         stream: Rx.merge(files.map((file) => file.dirtyObjectsChanged)),
         builder: (context, _) => _build(
           context,
-          hasEntries: GroupFilter.defaultGroupFilter
-              .getEntries(files)
-              .isNotEmpty,
+          hasEntries: const AllEntries().entries(files).isNotEmpty,
         ),
       ),
     );
@@ -58,7 +56,7 @@ class NoEntrySelected extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-              if (_hasKeyboard(theme.platform)) ...[
+              if (hasKeyboard(theme.platform)) ...[
                 const SizedBox(height: 24),
                 _ShortcutHints(isWeb: isWeb),
               ],
@@ -69,7 +67,8 @@ class NoEntrySelected extends StatelessWidget {
     );
   }
 
-  static bool _hasKeyboard(TargetPlatform platform) => switch (platform) {
+  /// Whether people have a keyboard at hand here, so that shortcuts help.
+  static bool hasKeyboard(TargetPlatform platform) => switch (platform) {
     TargetPlatform.macOS ||
     TargetPlatform.windows ||
     TargetPlatform.linux => true,

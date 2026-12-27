@@ -6,7 +6,8 @@ It currently uses Chrome APIs. [chrome](chrome) owns the manifest, packaging,
 tests and [store materials](chrome/store/README.md). Add sibling browser
 directories when another target exists. Put a different extension alongside
 `autofill/`. The [desktop integration](../../authpass/lib/browser)
-ships in both Mac exports and in the Windows installer and portable ZIP.
+ships in both Mac exports, in the Windows installer and portable ZIP, and in
+the .deb and tarball for Linux.
 Connecting a Chrome profile remains optional. Test with the
 [Windows beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
 or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip)
@@ -41,8 +42,8 @@ Extracting it by hand produces an unrelated ID. The ZIP writer uses a
 seekable file so each stored entry has its size in the local header.
 
 The ZIP contains only the allowlisted client files with a root manifest.
-Run `bash browser_extensions/autofill/icons.sh` with librsvg after changing
-the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
+The icons are made by [make_icons.py](../../authpass/_tools/icons/make_icons.py)
+from the [brand files](../../docs/ux-audit/brand/README.md).
 
 ## Build a ZIP for manual installation
 

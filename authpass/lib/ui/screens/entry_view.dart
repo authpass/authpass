@@ -12,6 +12,7 @@ import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/widgets/entry_avatar.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
@@ -22,9 +23,9 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
-import 'package:authpass_totp/totp.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -390,7 +391,7 @@ class _EntryViewState extends State<EntryView> {
             child: _bandText(
               key,
               loc.entryCodeSeconds(totp.period - totp.elapsed),
-              _CodeText(
+              CodeText(
                 code: totp.code,
                 style: const TextStyle(
                   fontSize: 22,
@@ -400,7 +401,10 @@ class _EntryViewState extends State<EntryView> {
               ),
             ),
           ),
-          _CodeRing(totp: totp),
+          CodeRing(
+            totp: totp,
+            color: Theme.of(context).colorScheme.onKeyBottom,
+          ),
           const SizedBox(width: 12),
           _copyIcon(key),
         ],
@@ -431,6 +435,8 @@ class _EntryViewState extends State<EntryView> {
           url
               .replaceFirst(_scheme, CharConstants.empty)
               .replaceFirst(_trailingSlash, CharConstants.empty),
+          textDirection: _directionOf(url),
+          textAlign: _alignOf(context),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -479,7 +485,7 @@ class _EntryViewState extends State<EntryView> {
             ],
             child: totp == null
                 ? Text(code.errorText(loc))
-                : _CodeText(code: totp.code),
+                : CodeText(code: totp.code),
           );
         },
       );
@@ -495,9 +501,18 @@ class _EntryViewState extends State<EntryView> {
       value = _revealed.contains(key) ? _SecretText(text) : const _Dots();
     } else if (key == _notesKey || text.contains(CharConstants.newLine)) {
       // Often only a part of it is needed.
-      value = SelectableText(text, style: _Line.valueStyle(context));
+      value = SelectableText(
+        text,
+        textDirection: _directionOf(text),
+        textAlign: _alignOf(context),
+        style: _Line.valueStyle(context),
+      );
     } else {
-      value = Text(text);
+      value = Text(
+        text,
+        textDirection: _directionOf(text),
+        textAlign: _alignOf(context),
+      );
     }
     return _withMenu(
       key,
@@ -541,7 +556,13 @@ class _EntryViewState extends State<EntryView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(passkey.site ?? loc.entryPasskeyUnreadable),
-          if (passkey.username.isNotEmpty) ...[Text(passkey.username)],
+          if (passkey.username.isNotEmpty) ...[
+            Text(
+              passkey.username,
+              textDirection: _directionOf(passkey.username),
+              textAlign: _alignOf(context),
+            ),
+          ],
         ],
       ),
     );
@@ -594,8 +615,6 @@ class _Header extends StatelessWidget {
 
   final EntryViewModel vm;
 
-  static const _iconSize = 32.0;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -605,21 +624,7 @@ class _Header extends StatelessWidget {
     final groups = vm.groupNames.skip(1);
     return Row(
       children: [
-        Container(
-          width: 56,
-          height: 56,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: EntryIcon(
-            vm: vm,
-            size: _iconSize,
-            fallback: (_) =>
-                EntryIcon.defaultIcon(vm, colors.primary, theme, _iconSize),
-          ),
-        ),
+        EntryAvatar(vm: vm, size: 56),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
@@ -802,42 +807,65 @@ class _FittedText extends StatelessWidget {
     fontWeight: FontWeight.w600,
     fontFeatures: AuthPassTheme.exactCharacters,
   );
-  static const _minSize = 13.0;
+
+  /// Tried from left to right. The width is measured for each of them, because
+  /// systems don't enlarge all sizes by the same factor.
+  static const _sizes = [17.0, 16.5, 16.0, 15.5, 15.0, 14.5, 14.0, 13.5, 13.0];
+  static const _sizeOfLines = 15.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: DefaultTextStyle.of(context).style.merge(_style),
+    builder: (context, constraints) => Text(
+      text,
+      textDirection: _directionOf(text),
+      textAlign: _alignOf(context),
+      style: _style.copyWith(
+        fontSize: _sizes.firstWhere(
+          (size) => _widthOf(context, size) <= constraints.maxWidth,
+          orElse: () => _sizeOfLines,
         ),
-        maxLines: 1,
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      // A little less, because the width of letters is not exactly in
-      // proportion to their size.
-      final size =
-          _style.fontSize! * 0.99 * constraints.maxWidth / painter.width;
-      painter.dispose();
-      return Text(
-        text,
-        style: _style.copyWith(
-          fontSize: size >= _style.fontSize!
-              ? _style.fontSize
-              : size >= _minSize
-              ? size
-              : 15,
-        ),
-      );
-    },
+      ),
+    ),
   );
+
+  double _widthOf(BuildContext context, double size) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style
+            .merge(_style)
+            .copyWith(
+              fontSize: size,
+              // What Text does with this setting of the system.
+              fontWeight: MediaQuery.boldTextOf(context)
+                  ? FontWeight.bold
+                  : null,
+            ),
+      ),
+      textDirection: _directionOf(text),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
 }
 
-/// A revealed value. Its characters keep the order in which they are typed,
-/// also in a language written from right to left, where a mark at the end
-/// would otherwise move to the front.
+/// Where a value begins. This depends on what it says and not on the language
+/// of the app. Otherwise a mark at its end would move to the front, as soon as
+/// the two are written in opposite directions.
+TextDirection _directionOf(String text) =>
+    Bidi.startsWithRtl(text) ? TextDirection.rtl : TextDirection.ltr;
+
+/// All values stay on the side of their labels.
+TextAlign _alignOf(BuildContext context) =>
+    switch (Directionality.of(context)) {
+      TextDirection.ltr => TextAlign.left,
+      TextDirection.rtl => TextAlign.right,
+    };
+
+/// A revealed value. Its characters are always in the order in which they are
+/// typed, whatever they are.
 class _SecretText extends StatelessWidget {
   const _SecretText(this.text, {this.style});
 
@@ -848,10 +876,7 @@ class _SecretText extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     text,
     textDirection: TextDirection.ltr,
-    textAlign: switch (Directionality.of(context)) {
-      TextDirection.ltr => TextAlign.left,
-      TextDirection.rtl => TextAlign.right,
-    },
+    textAlign: _alignOf(context),
     style: AuthPassTheme.monoStyle.merge(style),
   );
 }
@@ -862,10 +887,35 @@ class _CopyLabel extends StatelessWidget {
 
   final bool copied;
 
+  /// What the band needs besides the word and the value: the paddings, both
+  /// icons and the space around them.
+  static const _otherWidth = 132.0;
+
+  /// The word must leave most of the band to the value.
+  static const _maxShare = 0.4;
+
+  bool _hasRoomFor(BuildContext context, String word, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: word,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width <= (KeyShape.widthOf(context) - _otherWidth) * _maxShare;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
+    final word = AppLocalizations.of(context).entryCopyAction;
     final colors = Theme.of(context).colorScheme;
+    final style = TextStyle(
+      color: colors.keyMiddle,
+      fontWeight: FontWeight.w600,
+    );
     return ExcludeSemantics(
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
@@ -882,68 +932,11 @@ class _CopyLabel extends StatelessWidget {
               size: 20,
               color: colors.keyMiddle,
             ),
-            const SizedBox(width: 8),
-            Text(
-              loc.entryCopyAction,
-              style: TextStyle(
-                color: colors.keyMiddle,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            if (_hasRoomFor(context, word, style)) ...[
+              const SizedBox(width: 8),
+              Text(word, style: style),
+            ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A code in two halves, which are easier to read and to type.
-class _CodeText extends StatelessWidget {
-  const _CodeText({required this.code, this.style});
-
-  final String code;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    final half = code.length.isEven ? code.length ~/ 2 : 0;
-    final style = AuthPassTheme.monoStyle.merge(this.style);
-    return Text.rich(
-      style: style,
-      TextSpan(
-        children: [
-          if (half > 0) ...[
-            TextSpan(text: code.substring(0, half - 1)),
-            // Not a space, because that would be read out and copied.
-            TextSpan(
-              text: code.substring(half - 1, half),
-              style: const TextStyle(letterSpacing: 7),
-            ),
-          ],
-          TextSpan(text: code.substring(half)),
-        ],
-      ),
-    );
-  }
-}
-
-/// How long a code is still valid.
-class _CodeRing extends StatelessWidget {
-  const _CodeRing({required this.totp});
-
-  final Totp totp;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onKeyBottom;
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: 24,
-        child: CircularProgressIndicator(
-          value: 1 - totp.elapsed / totp.period,
-          strokeWidth: 3,
-          color: color,
-          backgroundColor: color.withValues(alpha: 0.3),
         ),
       ),
     );

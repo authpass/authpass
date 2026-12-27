@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -66,8 +68,12 @@ class DialogUtils {
     );
   }
 
-  /// Tells why a database could not be saved.
-  static Future<void> showSaveError(BuildContext context, Object error) async {
+  /// Tells why a database could not be saved. Returns whether the user solved
+  /// it, so that it makes sense to save again.
+  static Future<bool> showSaveError(BuildContext context, Object error) async {
+    if (error is CloudSignInRequiredException) {
+      return await _signInToSave(context);
+    }
     final loc = AppLocalizations.of(context);
     await showErrorDialog(
       context,
@@ -76,6 +82,36 @@ class DialogUtils {
           ? loc.errorWhileSavingUnreadable(error.fileName, loc.saveAs)
           : loc.errorWhileSavingBody(error),
     );
+    return false;
+  }
+
+  /// Returns whether the user is signed in to AuthPass Cloud afterwards.
+  static Future<bool> _signInToSave(BuildContext context) async {
+    final loc = AppLocalizations.of(context);
+    final cloud = context.read<AuthPassCloudBloc>();
+    final confirmed = await showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.saveSignInTitle,
+        content: loc.saveSignInBody,
+        positiveButtonText: loc.saveSignInButton,
+      ),
+    );
+    if (!confirmed) {
+      return false;
+    }
+    if (cloud.tokenStatus == TokenStatus.confirmed) {
+      // The server no longer accepts it. The sign in screen would only close.
+      await cloud.clearToken();
+    }
+    if (!context.mounted) {
+      return false;
+    }
+    await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(AuthPassCloudAuthScreen.route());
+    return cloud.tokenStatus == TokenStatus.confirmed;
   }
 
   static Future<dynamic> showErrorDialog(

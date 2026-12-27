@@ -1,8 +1,10 @@
 <!-- RemoteViews in the system dropdown and an ordinary view in private search.
-     Let Android choose the text colors for its menu, including in dark mode. -->
+     The menu can be light while Android is dark, and the colors of its theme
+     do not tell. So the row brings the background for its own text. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@color/popup_background"
     android:gravity="center_vertical"
     android:minHeight="48dp"
     android:paddingHorizontal="16dp"
@@ -23,7 +25,7 @@
             android:layout_height="wrap_content"
             android:textSize="16sp"
             android:textStyle="bold"
-            android:textColor="?android:attr/textColorPrimary" />
+            android:textColor="@color/popup_text" />
         <TextView
             android:id="@+id/popup_detail"
             android:layout_width="wrap_content"
@@ -31,6 +33,6 @@
             android:layout_marginTop="2dp"
             android:textDirection="ltr"
             android:textSize="13sp"
-            android:textColor="?android:attr/textColorSecondary" />
+            android:textColor="@color/popup_secondary" />
     </LinearLayout>
 </LinearLayout>

@@ -43,7 +43,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
       builder.processing('xml', 'version="1.0"');
       builder.element(
         'd:propfind',
-        namespaces: {'DAV:': 'd'},
+        namespaceUris: {'d': 'DAV:'},
         nest: () {
           builder.element(
             'd:prop',
@@ -216,19 +216,22 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     @NonNls
     final entities = doc.findAllElements(
       'response',
-      namespace: 'DAV:',
+      namespaceUri: 'DAV:',
     );
     _logger.finer('entities: ${entities.length}');
     final cloudStorageEntities = nonNls(
       entities
           .map((entity) {
-            final hrefEls = entity.findAllElements('href', namespace: 'DAV:');
+            final hrefEls = entity.findAllElements(
+              'href',
+              namespaceUri: 'DAV:',
+            );
             final href = hrefEls.isEmpty ? null : hrefEls.first.innerText;
             final resourcetype = entity
-                .findAllElements('resourcetype', namespace: 'DAV:')
+                .findAllElements('resourcetype', namespaceUri: 'DAV:')
                 .first;
             final isFolder = resourcetype
-                .findElements('collection', namespace: 'DAV:')
+                .findElements('collection', namespaceUri: 'DAV:')
                 .isNotEmpty;
             final isFile = resourcetype.children.isEmpty;
             //          _logger.fine('Got entity: $href ($isFolder,$isFile) (${entity.toXmlString(pretty: true)})');

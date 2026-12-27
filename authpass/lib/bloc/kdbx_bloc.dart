@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:core';
 import 'dart:typed_data';
 
+import 'package:argon2_ffi_base/argon2_ffi_base.dart' show Argon2Arguments;
 import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/autofill/autofill_mirror.dart';
 import 'package:authpass/autofill/mac_autofill.dart';
@@ -17,9 +18,11 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
+import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/unfinished_save.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
@@ -989,6 +992,9 @@ class KdbxBloc {
           credentials,
           addToQuickUnlock: addToQuickUnlock,
         )) {
+          if (result.kdbxOpenedFile case final opened? when !yielded) {
+            unawaited(MasterPasswordRating.rate(opened.kdbxFile, password));
+          }
           yielded = true;
           yield result;
         }
@@ -1538,22 +1544,7 @@ class KdbxBloc {
 
     try {
       if (addToQuickUnlock) {
-        // A later save must not enroll a vault whose prompt was canceled.
-        try {
-          await _updateQuickUnlockStore(include: file);
-          if (_openedFileFor(kdbxFile) != null) {
-            _openedFilesQuickUnlock.add(file);
-          }
-        } on Exception catch (e, stackTrace) {
-          // The vault is open already. A keystore which cannot store the
-          // password must not lock the user out of it.
-          _quickUnlockNotSaved(
-            e,
-            stackTrace,
-            notify: epoch == _unlockEpoch && _openedFileFor(kdbxFile) != null,
-            onCanceled: () => delegate?.quickUnlockSetupCanceled(),
-          );
-        }
+        await _addToQuickUnlock(file, kdbxFile, epoch);
       }
       final current = _openedFileFor(kdbxFile);
       if (_hasAutofillMirror && current != null) {
@@ -1752,7 +1743,7 @@ class KdbxBloc {
         // Throws if it was closed in the meantime.
         fileForKdbxFile(file);
         _checkPendingForms(file);
-        mergeStoredFile(file, unfinished);
+        mergeStoredFile(file, unfinished, isCurrent: false);
         _mergedSaves[file] = copy;
         _invalidateEditors(file);
       });
@@ -2447,6 +2438,39 @@ class KdbxBloc {
     _storedQuickUnlockIds
       ..clear()
       ..addAll(credentials.keys.map((source) => source.uuid));
+  }
+
+  /// Stores the password of the open vault [source] for quick unlock. Returns
+  /// whether that worked. The [delegate] tells the user if it did not.
+  Future<bool> enableQuickUnlock(FileSource source) async {
+    final file = _openedFiles.value[source]?.kdbxFile;
+    return file != null && await _addToQuickUnlock(source, file, _unlockEpoch);
+  }
+
+  Future<bool> _addToQuickUnlock(
+    FileSource source,
+    KdbxFile file,
+    int epoch,
+  ) async {
+    // A later save must not enroll a vault whose prompt was canceled.
+    try {
+      await _updateQuickUnlockStore(include: source);
+      if (_openedFileFor(file) == null) {
+        return false;
+      }
+      _openedFilesQuickUnlock.add(source);
+      return true;
+    } on Exception catch (e, stackTrace) {
+      // The vault is open already. A keystore which cannot store the
+      // password must not lock the user out of it.
+      _quickUnlockNotSaved(
+        e,
+        stackTrace,
+        notify: epoch == _unlockEpoch && _openedFileFor(file) != null,
+        onCanceled: () => delegate?.quickUnlockSetupCanceled(),
+      );
+      return false;
+    }
   }
 
   /// Quick unlock is a shortcut into a vault which has already been opened,
@@ -3273,16 +3297,39 @@ class KdbxBloc {
     ],
   ];
 
+  /// How long this device needs for the work of [protection].
+  Future<Duration> measureProtection(VaultProtection protection) async {
+    const length = 32;
+    final elapsed = Stopwatch()..start();
+    await kdbxFormat.argon2.argon2Async(
+      Argon2Arguments(
+        ByteUtils.randomBytes(length),
+        ByteUtils.randomBytes(length),
+        protection.memory ~/ 1024,
+        protection.rounds,
+        length,
+        protection.threads,
+        0,
+        0x13,
+      ),
+    );
+    return elapsed.elapsed;
+  }
+
+  /// [updateCredentials] and [updateProtection] replace those of [file] only if
+  /// it was saved.
   Future<FileContent> saveFile(
     KdbxFile file, {
     FileSource? toFileSource,
     Credentials? updateCredentials,
+    VaultProtection? updateProtection,
   }) => _markedSave(
     file,
     () => _saveFile(
       file,
       toFileSource: toFileSource,
       updateCredentials: updateCredentials,
+      updateProtection: updateProtection,
     ),
   );
 
@@ -3290,13 +3337,14 @@ class KdbxBloc {
     KdbxFile file, {
     FileSource? toFileSource,
     Credentials? updateCredentials,
+    VaultProtection? updateProtection,
     bool allowMerge = true,
     bool stampSettings = true,
     VoidCallback? onWritten,
   }) async {
-    if (updateCredentials != null) {
-      // A save takes the password from the open file when it is its turn. So
-      // the new one must not be there before the waiting saves are done.
+    if (updateCredentials != null || updateProtection != null) {
+      // A save takes these from the open file when it is its turn. So the new
+      // ones must not be there before the waiting saves are done.
       while (file.saveLock.locked) {
         await file.saveLock.synchronized(() {});
       }
@@ -3382,11 +3430,38 @@ class KdbxBloc {
         }
       }
 
+      var storedKdf = updateProtection == null
+          ? null
+          : file.header.readKdfParameters;
+
+      /// Like [undoPasswordChange]. The next save takes the settings from
+      /// storage if the new ones are there after all.
+      void undoProtectionChange(Object error) {
+        final before = storedKdf;
+        if (before == null) {
+          return;
+        }
+        // Only once, because the next save can have written others since.
+        storedKdf = null;
+        // The last derived key belongs to the salt of the failed save. With the
+        // salt from before, it would claim to fit the stored file.
+        KdfField.salt.write(
+          before,
+          ByteUtils.randomBytes(KdfField.salt.read(before)?.length ?? 32),
+        );
+        file.header.writeKdfParameters(before);
+        final opened = _openedFileFor(file);
+        if (error is! StorageConflictException && opened != null) {
+          _needsReconciliation[opened._acceptedOrigin] = true;
+        }
+      }
+
       // The preflight may fail before any write. Leave the password needed
       // to read the origin in place until we actually start serializing.
       if (updateCredentials != null) {
         file.credentials = updateCredentials;
       }
+      updateProtection?.applyTo(file);
       final elapsed = Stopwatch()..start();
       final FileContent ret;
       try {
@@ -3399,6 +3474,7 @@ class KdbxBloc {
               // Still inside the lock. Another save can be waiting for it, and
               // must not write the new password.
               undoPasswordChange(e);
+              undoProtectionChange(e);
               rethrow;
             }
           },
@@ -3406,6 +3482,7 @@ class KdbxBloc {
         );
       } catch (e) {
         undoPasswordChange(e);
+        undoProtectionChange(e);
         rethrow;
       }
       elapsed.stop();
@@ -3445,11 +3522,12 @@ class KdbxBloc {
 
     /// What storage has now, if another save or a reload replaced the revision
     /// we started from and nothing is left to save. Null otherwise, and always
-    /// for a password change, which only its own write can store.
+    /// for a new password or protection, which only its own write can store.
     FileContent? storedByOther() {
       final current = _openedFileFor(file);
       if (acceptedAtStart == null ||
           updateCredentials != null ||
+          updateProtection != null ||
           current == null ||
           current.fileSource != fileSource ||
           identical(current._acceptedOrigin, acceptedAtStart) ||

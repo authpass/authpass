@@ -38,7 +38,8 @@ void main() {
     });
 
     test('open kdbx 3 file', () async {
-      await driver!.tap(find.byValueKey('appBarOverflowMenu'));
+      await driver!.tap(find.byValueKey('openVault'));
+      await driver!.scrollIntoView(downloadButton);
       await driver!.tap(downloadButton);
 
       await driver!.waitUntilNoTransientCallbacks();
@@ -58,7 +59,7 @@ void main() {
 
       await driver!.enterText('asdf');
       // await driver.tap(find.byType('CheckboxListTile'));
-      await driver!.tap(find.text('Continue'));
+      await driver!.tap(find.byValueKey('continue'));
       final newEntryTitle = await driver!.getWidgetDiagnostics(
         find.descendant(
           of: find.byType('PasswordListContent'),

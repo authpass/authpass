@@ -79,6 +79,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
     private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }
     internal val previews get() = settings.getBoolean("previews", false)
+
+    /** Suggestions in the keyboard instead of the dropdown. */
+    internal val inline get() = settings.getBoolean("inline", false)
     private var policy = LockPolicy()
     private val launcherLock get() = launchers[owner.get()]
     private var launcherChannel: MethodChannel? = null
@@ -134,13 +137,15 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
             when (call.method) {
                 "session" -> return@setMethodCallHandler result.success("launcher")
                 "previews" -> return@setMethodCallHandler result.success(previews)
+                "inline" -> return@setMethodCallHandler result.success(inline)
                 "passkeyStatus" -> return@setMethodCallHandler result.success(passkeyStatus())
                 "passkeySettings" -> return@setMethodCallHandler result.success(openPasskeySettings(activity))
-                "setPreviews" -> {
+                "setPreviews", "setInline" -> {
                     val enabled = call.arguments as? Boolean
                     if (guard.locked || enabled == null) return@setMethodCallHandler result.success(false)
                     invalidate()
-                    settings.edit().putBoolean("previews", enabled).apply()
+                    val key = if (call.method == "setInline") "inline" else "previews"
+                    settings.edit().putBoolean(key, enabled).apply()
                     return@setMethodCallHandler result.success(true)
                 }
                 "timeouts" -> return@setMethodCallHandler result.success(

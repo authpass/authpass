@@ -21,8 +21,12 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
   int _revision = 0;
   bool? _enabled;
   bool? _previews;
+  bool? _inline;
   bool? _passkeys;
   bool _checking = true;
+
+  /// Android has had AutoFill since version 8.
+  bool _supported = true;
   List<BrowserAutofillStatus> _browsers = [];
 
   @override
@@ -40,6 +44,16 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
 
   Future<void> _refresh() async {
     final revision = ++_revision;
+    if (!AndroidPopupSession.isLauncher &&
+        !await _service.hasAutofillServicesSupport) {
+      if (mounted) {
+        setState(() {
+          _checking = false;
+          _supported = false;
+        });
+      }
+      return;
+    }
     bool? enabled;
     try {
       enabled = await _service.hasEnabledAutofillServices;
@@ -47,6 +61,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       // Keep the retry visible even if device policy blocks the query.
     }
     final previews = await AndroidPopupSession.previews();
+    final inline = await AndroidPopupSession.inline();
     final passkeys = await AndroidPopupSession.passkeyStatus();
     List<BrowserAutofillStatus> browsers;
     try {
@@ -61,6 +76,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       _checking = false;
       _enabled = enabled;
       _previews = previews;
+      _inline = inline;
       _passkeys = passkeys;
       _browsers = browsers;
     });
@@ -98,6 +114,12 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     final loc = AppLocalizations.of(context);
     if (_checking) {
       return const LinearProgressIndicator();
+    }
+    if (!_supported) {
+      return ListTile(
+        leading: const Icon(AppIcons.autofillOff),
+        title: Text(loc.androidAutofillUnsupported),
+      );
     }
     return Column(
       children: [
@@ -165,24 +187,45 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
             },
           ),
         ],
-        SwitchListTile(
-          secondary: const Icon(AppIcons.identity),
-          title: Text(loc.androidAutofillPreviews),
-          subtitle: Text(loc.androidAutofillPreviewsHelp),
-          value: _previews == true,
-          onChanged: (value) async {
-            final saved = await AndroidPopupSession.setPreviews(value);
-            if (!context.mounted) {
-              return;
-            }
-            if (!saved) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(loc.androidAutofillPreviewsFailed)),
-              );
-            }
-            await _refresh();
-          },
-        ),
+        // Before Android 12, there is no menu which could show accounts.
+        if (AndroidPopupSession.isLauncher) ...[
+          SwitchListTile(
+            secondary: const Icon(AppIcons.identity),
+            title: Text(loc.androidAutofillPreviews),
+            subtitle: Text(loc.androidAutofillPreviewsHelp),
+            value: _previews == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setPreviews(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidAutofillPreviewsFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.keyboard),
+            title: Text(loc.androidAutofillInline),
+            subtitle: Text(loc.androidAutofillInlineHelp),
+            value: _inline == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setInline(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidAutofillInlineFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+        ],
       ],
     );
   }

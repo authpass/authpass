@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:authpass_totp/totp.dart';
@@ -69,4 +70,57 @@ class _EntryCodeBuilderState extends State<EntryCodeBuilder> {
     context,
     EntryCode.read(widget.getString, widget.fieldKey),
   );
+}
+
+/// A code in two halves, which are easier to read and to type.
+class CodeText extends StatelessWidget {
+  const CodeText({super.key, required this.code, this.style});
+
+  final String code;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final half = code.length.isEven ? code.length ~/ 2 : 0;
+    final style = AuthPassTheme.monoStyle.merge(this.style);
+    return Text.rich(
+      style: style,
+      TextSpan(
+        children: [
+          if (half > 0) ...[
+            TextSpan(text: code.substring(0, half - 1)),
+            // Not a space, because that would be read out and copied.
+            TextSpan(
+              text: code.substring(half - 1, half),
+              style: const TextStyle(letterSpacing: 7),
+            ),
+          ],
+          TextSpan(text: code.substring(half)),
+        ],
+      ),
+    );
+  }
+}
+
+/// How long a code is still valid.
+class CodeRing extends StatelessWidget {
+  const CodeRing({super.key, required this.totp, required this.color});
+
+  final Totp totp;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: 24,
+        child: CircularProgressIndicator(
+          value: 1 - totp.elapsed / totp.period,
+          strokeWidth: 3,
+          color: color,
+          backgroundColor: color.withValues(alpha: 0.3),
+        ),
+      ),
+    );
+  }
 }
