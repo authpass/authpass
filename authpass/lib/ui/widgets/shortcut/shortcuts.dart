@@ -184,6 +184,12 @@ class AuthPassShortcut {
     };
   }
 
+  /// The [label] with the keys for an intent.
+  static String tooltip<T extends Intent>(BuildContext context, String label) {
+    final keys = keysFor<T>(context);
+    return keys == null ? label : nonNls('$label ($keys)');
+  }
+
   /// The keys as people know them, like ⌘F or Ctrl+F.
   ///
   /// [ShortcutActivator.debugDescribeKeys] is empty in a release.

@@ -97,9 +97,20 @@ class CommonFields {
           showByDefault: false,
           legacy: true,
         ),
+        CommonField(
+          key: _notes,
+          displayName: loc.fieldNotes,
+          keyboardType: TextInputType.multiline,
+          icon: AppIcons.field,
+          autocorrect: true,
+          enableSuggestions: true,
+          textCapitalization: TextCapitalization.sentences,
+        ),
       ] {
     assert(fields.map((f) => f.key).toSet().length == fields.length);
   }
+
+  static final _notes = KdbxKey('Notes'); // NON-NLS
 
   CommonField get title => _fieldByKey(KdbxKeyCommon.TITLE);
 
@@ -123,6 +134,8 @@ class CommonFields {
   /// If an entry has both, both are listed, and copying the TOTP code
   /// prefers [otp].
   CommonField get otpAuthLegacy => _fieldByKey(KdbxTotp.legacy);
+
+  CommonField get notes => _fieldByKey(_notes);
 
   /// Stores the otpauth:// [url] in the standard [otp] field of [entry] and
   /// drops a legacy field, so re-adding TOTP replaces (and migrates) the old

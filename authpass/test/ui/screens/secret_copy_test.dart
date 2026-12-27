@@ -4,6 +4,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/mail/copy_button.dart';
 import 'package:authpass/ui/screens/mail/found_band.dart';
@@ -206,6 +207,13 @@ void main() {
     }
   });
 
+  /// Takes the password which the generator of the form suggests.
+  Future<void> usePassword(WidgetTester tester) async {
+    await tester.tap(find.byType(EntryGenerateButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.generatorUse));
+  }
+
   testWidgets('a password from the generator', (tester) async {
     final copies = recordCopiesOnAndroid();
     await show(tester, {});
@@ -231,7 +239,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text(loc.editAction));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(RegExp(loc.menuItemGeneratePassword)));
+    await usePassword(tester);
     await tester.pumpAndSettle();
     expect(copies.single.$1, isNotEmpty);
     expect(copies.single.isSecret, isTrue);
@@ -309,9 +317,7 @@ void main() {
       await check(
         tester,
         values: {'Password': PlainValue('')},
-        () => tester.tap(
-          find.byTooltip(RegExp(loc.menuItemGeneratePassword)),
-        ),
+        () => usePassword(tester),
       );
     });
 
