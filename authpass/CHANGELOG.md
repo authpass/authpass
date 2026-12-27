@@ -15,9 +15,9 @@ release notes. Untagged entries go everywhere.
 * AuthPass Cloud mail shows codes and links.
 * Help with your first vault.
 * CSV import and export. Thanks to 01000001x01001110x01010011x01001000.
-* Fix some one-time codes, and freezing with some passwords.
+* Fix some one-time codes, and some freezes.
 * [ios, linux, macos, windows] Says if a vault needs too much memory.
-* [android] Fix AutoFill menus in dark mode.
+* [android] AutoFill: always allow a login. Fix dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.

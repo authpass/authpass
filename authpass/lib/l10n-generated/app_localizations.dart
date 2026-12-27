@@ -2305,7 +2305,7 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t verify this match. Only share your password if you trust this app.'**
   String get autofillPasswordOnlyWarning;
 
-  /// Android autofill confirmation when someone taps a suggestion that has been on screen for more than a minute, or that was used before. The website matches the saved login.
+  /// Android autofill confirmation when someone taps a suggestion that has been on screen for more than a minute, or that was used before. There is no doubt about the login itself: it is saved for exactly this website, or always allowed in this app.
   ///
   /// In en, this message translates to:
   /// **'This suggestion isn’t new. Only share this login if you still want to sign in here.'**

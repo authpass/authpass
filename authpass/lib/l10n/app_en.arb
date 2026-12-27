@@ -1373,7 +1373,7 @@
   },
   "autofillOldWarning": "This suggestion isn’t new. Only share this login if you still want to sign in here.",
   "@autofillOldWarning": {
-    "description": "Android autofill confirmation when someone taps a suggestion that has been on screen for more than a minute, or that was used before. The website matches the saved login."
+    "description": "Android autofill confirmation when someone taps a suggestion that has been on screen for more than a minute, or that was used before. There is no doubt about the login itself: it is saved for exactly this website, or always allowed in this app."
   },
   "autofillRequester": "Requesting app",
   "@autofillRequester": {

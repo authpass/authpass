@@ -26,7 +26,7 @@ enum AutofillOutcome { submitted, cancelled, unavailable, failed }
 String autofillLoginHash(KdbxEntry entry, Uint8List key) {
   final vault = entry.file.body.rootGroup.uuid.uuid;
   final mac = Hmac.sha256().toSync().calculateMacSync(
-    utf8.encode('$vault ${entry.uuid.uuid}'),
+    utf8.encode('$vault ${entry.uuidOrNull?.uuid ?? ''}'),
     secretKeyData: SecretKeyData(key),
     nonce: const [],
   );
@@ -56,12 +56,21 @@ class _AppPermission {
 
   /// Unlike the hash of an old suggestion, this one stays the same. It starts
   /// with a bit of the random id of the entry, see [allows].
-  String hash(KdbxEntry entry) =>
-      '${_start(entry)}:${autofillLoginHash(entry, _key)}';
+  ///
+  /// Null for an entry without an id, which a damaged file can have. Several of
+  /// them would share one permission, as nothing tells them apart. They don't
+  /// count as duplicates in [KdbxFile.duplicateUuidsOnOpen] either.
+  String? hash(KdbxEntry entry) => switch (_start(entry)) {
+    final start? => '$start:${autofillLoginHash(entry, _key)}',
+    null => null,
+  };
 
-  // A damaged file can have an entry without an id.
-  static String _start(KdbxEntry entry) =>
-      (entry.uuidOrNull?.uuid ?? '').padRight(2, '-').substring(0, 2);
+  static String? _start(KdbxEntry entry) {
+    final id = entry.uuidOrNull;
+    return id == null || id.isNil || id.uuid.length < 2
+        ? null
+        : id.uuid.substring(0, 2);
+  }
 
   /// Hashing every login of a large vault takes over a second on a phone, and
   /// Android gets no suggestions then. So leave out those which start
@@ -222,6 +231,12 @@ class AndroidAutofillRequest {
   /// What the native side stores to always allow [entry] in this app.
   String? permit(KdbxEntry entry) =>
       nativeLink == null ? null : _permission?.hash(entry);
+
+  /// The addresses of [entry], for the native side to check a website itself.
+  /// Never show them, because some can be protected. Null for an app.
+  List<String>? addresses(KdbxEntry entry) => _httpsSite == null
+      ? null
+      : entry.autofillUrls.map(_destination).whereType<String>().toList();
 
   /// The text for the checkbox, and what it does.
   (String, String) alwaysTexts(AppLocalizations loc) =>
@@ -468,7 +483,8 @@ class AndroidAutofillRequest {
     final title = entry.label;
     final destinations = savedDestinations(entry);
     final permission = nativeLink == null ? null : _permission;
-    final offered = !certain && (permission?.offered ?? false);
+    final offered =
+        !certain && (permission?.offered ?? false) && permit(entry) != null;
     final (alwaysLabel, alwaysHint) = alwaysTexts(loc);
     final warning = switch (permission) {
       _ when certain => loc.autofillOldWarning,
