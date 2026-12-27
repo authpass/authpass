@@ -2796,6 +2796,84 @@ class AppLocalizationsFi extends AppLocalizations {
       'This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.';
 
   @override
+  String get vaultExport => 'Export as a CSV file';
+
+  @override
+  String get vaultExportHint =>
+      'Not encrypted. For moving to another password manager.';
+
+  @override
+  String get vaultExportIntro =>
+      'Other password managers and browsers can import this file, and so can AuthPass.';
+
+  @override
+  String get vaultExportUnencrypted =>
+      'The file is not encrypted. Anyone who gets it can read every password in this vault.';
+
+  @override
+  String get vaultExportNotInFile =>
+      'A CSV file can’t hold everything. Attachments, passkeys, icons, dates and earlier versions of your entries are left out, and so is the recycle bin. Keep this vault until you have checked what is missing.';
+
+  @override
+  String get vaultExportSpreadsheet =>
+      'Don’t open the file in a spreadsheet. That can change passwords which look like a number or a formula.';
+
+  @override
+  String get vaultExportConfirm =>
+      'Type your master password again to export all entries.';
+
+  @override
+  String get vaultExportWrong =>
+      'This isn’t the master password of this vault. If the vault also needs a key file, add it, too.';
+
+  @override
+  String get vaultExportWrongKeyFile =>
+      'This isn’t the key file of this vault.';
+
+  @override
+  String get vaultExportAction => 'Export';
+
+  @override
+  String get vaultExportEmpty => 'There are no entries to export.';
+
+  @override
+  String get vaultExportFailed =>
+      'The file could not be saved. If there is an incomplete one, delete it.';
+
+  @override
+  String vaultExportLeftOutTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries can’t be exported',
+      one: '1 entry can’t be exported',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultExportLeftOutBody(String names) {
+    return 'They have something which is damaged or which a CSV file can’t hold: $names';
+  }
+
+  @override
+  String get vaultExportLeftOutAction => 'Export the others';
+
+  @override
+  String get vaultExportDoneTitle => 'Don’t forget to delete the CSV file';
+
+  @override
+  String vaultExportDoneBody(int count, String file) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '“$file” has $_temp0, and anyone can read the passwords there. Delete the file and empty the trash as soon as you don’t need it anymore.';
+  }
+
+  @override
   String get vaultPasswordWords => 'common words or names';
 
   @override

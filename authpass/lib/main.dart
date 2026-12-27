@@ -31,6 +31,7 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
 import 'package:authpass/ui/widgets/sane_view_insets.dart';
+import 'package:authpass/ui/widgets/savefile/save_csv_export.dart';
 import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -169,6 +170,10 @@ Future<void> startApp(Env env) async {
     await AndroidPopupSession.initialize();
   }
   final deps = Deps(env: env, autofillOnly: AndroidPopupSession.isAutofill);
+  if (!AndroidPopupSession.isAutofill) {
+    // The main app can be in the middle of an export.
+    unawaited(CsvExportFile.deleteTemporaryFiles());
+  }
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
   analytics = deps.analytics;

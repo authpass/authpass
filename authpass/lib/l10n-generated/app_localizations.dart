@@ -4670,6 +4670,108 @@ abstract class AppLocalizations {
   /// **'This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.'**
   String get vaultCheckWrongOrKeyFile;
 
+  /// On the page about a vault. Leads to a page with the same title, which saves all entries as a CSV file
+  ///
+  /// In en, this message translates to:
+  /// **'Export as a CSV file'**
+  String get vaultExport;
+
+  /// Below vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted. For moving to another password manager.'**
+  String get vaultExportHint;
+
+  /// First text on the page vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'Other password managers and browsers can import this file, and so can AuthPass.'**
+  String get vaultExportIntro;
+
+  /// Warning on the page vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not encrypted. Anyone who gets it can read every password in this vault.'**
+  String get vaultExportUnencrypted;
+
+  /// On the page vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'A CSV file can’t hold everything. Attachments, passkeys, icons, dates and earlier versions of your entries are left out, and so is the recycle bin. Keep this vault until you have checked what is missing.'**
+  String get vaultExportNotInFile;
+
+  /// On the page vaultExport. A spreadsheet is a program like Excel
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t open the file in a spreadsheet. That can change passwords which look like a number or a formula.'**
+  String get vaultExportSpreadsheet;
+
+  /// On the page vaultExport, above the field for the master password
+  ///
+  /// In en, this message translates to:
+  /// **'Type your master password again to export all entries.'**
+  String get vaultExportConfirm;
+
+  /// On the page vaultExport, if AuthPass can't tell whether the vault has a key file
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t the master password of this vault. If the vault also needs a key file, add it, too.'**
+  String get vaultExportWrong;
+
+  /// On the page vaultExport, if the vault has only a key file and no master password
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t the key file of this vault.'**
+  String get vaultExportWrongKeyFile;
+
+  /// Button on the page vaultExport. Asks where to save the file
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get vaultExportAction;
+
+  /// On the page vaultExport, instead of the field for the master password
+  ///
+  /// In en, this message translates to:
+  /// **'There are no entries to export.'**
+  String get vaultExportEmpty;
+
+  /// On the page vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be saved. If there is an incomplete one, delete it.'**
+  String get vaultExportFailed;
+
+  /// Title of a dialog before the file is saved
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry can’t be exported} other{{count} entries can’t be exported}}'**
+  String vaultExportLeftOutTitle(int count);
+
+  /// Text of a dialog before the file is saved. After the colon are the titles of one or more entries
+  ///
+  /// In en, this message translates to:
+  /// **'They have something which is damaged or which a CSV file can’t hold: {names}'**
+  String vaultExportLeftOutBody(String names);
+
+  /// Button of a dialog before the file is saved
+  ///
+  /// In en, this message translates to:
+  /// **'Export the others'**
+  String get vaultExportLeftOutAction;
+
+  /// Title of a dialog after the export
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t forget to delete the CSV file'**
+  String get vaultExportDoneTitle;
+
+  /// Text of a dialog after the export
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” has {count, plural, =1{1 entry} other{{count} entries}}, and anyone can read the passwords there. Delete the file and empty the trash as soon as you don’t need it anymore.'**
+  String vaultExportDoneBody(int count, String file);
+
   /// What makes a password easier to guess, after its length. For example: 14 characters · common words or names
   ///
   /// In en, this message translates to:

@@ -23,6 +23,11 @@ extension EntryFavorite on KdbxEntry {
     ],
   ];
 
+  /// All tags but the one for favorites.
+  List<String> get otherTags => [
+    ..._tags.where((tag) => !_isFavoriteTag(tag)),
+  ];
+
   bool get isFavorite =>
       // Most entries have no tags, and the list asks all of them.
       tags.get()?.isNotEmpty == true && _tags.any(_isFavoriteTag);
@@ -35,7 +40,7 @@ extension EntryFavorite on KdbxEntry {
     }
     tags.set(
       [
-        ..._tags.where((tag) => !_isFavoriteTag(tag)),
+        ...otherTags,
         if (favorite) ...[favoriteTag],
       ].join(_separator),
     );
