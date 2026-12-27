@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+// ignore: implementation_imports
+import 'package:zxcvbn/src/matching.dart' show REGEXEN;
 import 'package:zxcvbn/zxcvbn.dart';
 
 /// How hard a master password is to guess, in words.
@@ -49,7 +51,11 @@ class PasswordRating {
       length: password.runes.length,
       weaknesses: {
         for (final match in result.sequence as List<dynamic>) ...{
-          ?_weakness(match['pattern'] as String?),
+          if (_years.contains(match[nonNls('matched_word')])) ...{
+            PasswordWeakness.dates,
+          } else ...{
+            ?_weakness(match['pattern'] as String?),
+          },
         },
       },
     );
@@ -60,7 +66,7 @@ class PasswordRating {
         'dictionary' => PasswordWeakness.commonWords, // NON-NLS
         'repeat' => PasswordWeakness.repeats, // NON-NLS
         'sequence' || 'spatial' => PasswordWeakness.rows, // NON-NLS
-        'regex' || 'date' => PasswordWeakness.dates, // NON-NLS
+        'date' => PasswordWeakness.dates, // NON-NLS
         _ => null,
       };
 }
@@ -69,12 +75,27 @@ class PasswordRating {
 bool isEasyToGuess(String password) =>
     _evaluate(password, const []).guesses_log10 < 6;
 
-final _zxcvbn = Zxcvbn();
+/// zxcvbn 1.0.0 looks for years with an expression, and never ends once a
+/// password has two of them: it finds the same one again and again, and keeps
+/// each in memory. So it doesn't look for them, and gets the [_years] as words.
+final _zxcvbn = () {
+  REGEXEN.clear();
+  return Zxcvbn();
+}();
+
+/// The most likely ones first, as the position is how many guesses one takes.
+@NonNls
+final _years = {
+  for (var distance = 0; distance <= 100; distance++) ...{
+    '${2000 + distance}',
+    '${2000 - distance}',
+  },
+};
 
 /// More takes long, and even fails from about 300 characters on.
 const _maxLength = 64;
 
 Result _evaluate(String password, List<String> known) => _zxcvbn.evaluate(
   password.substring(0, min(password.length, _maxLength)),
-  userInputs: known,
+  userInputs: [...known, ..._years],
 );

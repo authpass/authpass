@@ -3,6 +3,8 @@ import 'package:authpass/utils/passphrase_words.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../util/ends_soon.dart';
+
 void main() {
   test('each ASCII letter and digit has exactly one slot', () {
     const chars = CharacterSet.alphaNumeric;
@@ -38,6 +40,19 @@ void main() {
           }
         }
       }
+    });
+
+    test('end even if a set can never appear', () async {
+      final password = await endsSoon(
+        () => PasswordGenerator.singleton().generatePassword(
+          const CharacterSetCollection([
+            CharacterSet.numeric,
+            CharacterString(''),
+          ]),
+          8,
+        ),
+      );
+      expect(password, matches(RegExp(r'^\d{8}$')));
     });
 
     test('can be shorter than the number of its sets', () {

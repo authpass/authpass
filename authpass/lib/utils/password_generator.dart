@@ -82,7 +82,8 @@ class PasswordGenerator {
   String generatePassword(CharacterSet characterSet, int length) {
     final max = characterSet.length;
     final sets = characterSet is CharacterSetCollection
-        ? characterSet.sets
+        // Nothing of an empty one can ever appear.
+        ? characterSet.sets.where((set) => set.length > 0).toList()
         : const <CharacterSet>[];
     while (true) {
       final codes = List.generate(
