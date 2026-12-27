@@ -535,8 +535,8 @@ Much of this exists since passkeys and the Chrome extension:
 | Receive a save request | **New** in the `autofill_service` plugin, with a release. Its delegate only has `onFillRequest` |
 | New entry, taken back if saving fails | `addSavedEntry` |
 | Load the current file before deciding | `refreshForSavedEntry` |
-| Only one engine writes at a time | `passkeyWriter`, to be shared |
-| Open a closed vault, save and close it | `PasskeyUnlockActivity`. Needs Android 14 today, so its core has to be split off for 12 and 13 |
+| Only one engine writes at a time | `VaultWriter`, for both |
+| Open a closed vault, save and close it | `VaultUnlockActivity`, from Android 12. `PasskeyUnlockActivity` is based on it |
 | Several vaults, slow storage | The passkey window, with the same limit |
 | Change the password of an entry | **New** |
 

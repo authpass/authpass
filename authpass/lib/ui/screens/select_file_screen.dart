@@ -97,7 +97,7 @@ class SelectFileScreen extends StatelessWidget {
       actions: [
         // Another vault may already be open here. The menu would let
         // someone manage it, even change its password.
-        if (!AndroidPopupSession.isPasskey) ...[
+        if (AndroidPopupSession.unlockRequest == null) ...[
           AppBarMenu.createOverflowMenuButton(
             context,
             isOnOpenFileScreen: true,

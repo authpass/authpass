@@ -45,6 +45,11 @@ class AndroidCredentialLock extends ChangeNotifier {
   }
 }
 
+/// What a window of AuthPass that only unlocks a vault was opened for. It opens
+/// vaults under the same rules as the picker, but fills no passwords. The native
+/// side knows it by its name.
+enum UnlockRequest { passkey }
+
 /// The native service holds only display labels and request-scoped row numbers.
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
@@ -62,10 +67,10 @@ class AndroidPopupSession {
     _session = await _channel.invokeMethod<String>('session');
   }
 
-  /// Unlocks for one passkey request. It fills no passwords, but opens vaults
-  /// under the same rules as the picker.
-  static bool get isPasskey => _session == 'passkey'; // NON-NLS
-  static bool get isPicker => _session == 'picker' || isPasskey; // NON-NLS
+  static UnlockRequest? get unlockRequest =>
+      UnlockRequest.values.asNameMap()[_session];
+  static bool get isPicker =>
+      _session == 'picker' || unlockRequest != null; // NON-NLS
   static bool get isAutofill => isPicker || _session == 'legacy'; // NON-NLS
   static bool get isLauncher => _session == 'launcher'; // NON-NLS
 
@@ -114,14 +119,14 @@ class AndroidPopupSession {
       await _channel.invokeMethod<bool>('passkeySettings') == true;
 
   @NonNls
-  static const _passkeyChannel = OptionalMethodChannel('app.authpass/passkey');
+  static const _unlockChannel = OptionalMethodChannel('app.authpass/passkey');
 
-  /// Lets the native side answer from the vaults that are open now. Returns
-  /// null once it was answered. Otherwise returns the site that has no passkey
-  /// here, or an empty string if no vault can take a new one.
+  /// Lets the native side answer [unlockRequest] from the vaults that are open
+  /// now. Returns null once it was answered. Otherwise returns the site that has
+  /// no passkey here, or an empty string if no vault can take a new one.
   @NonNls
-  static Future<String?> passkeyUnlocked() =>
-      _passkeyChannel.invokeMethod<String>('unlocked');
+  static Future<String?> unlocked() =>
+      _unlockChannel.invokeMethod<String>('unlocked');
 
   static OpenedFile? soleVault(AppData data) => data.previousFiles
       .where((file) => file.autofillEnabledOrDefault)
