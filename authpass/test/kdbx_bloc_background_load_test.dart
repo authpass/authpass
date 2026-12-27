@@ -542,8 +542,22 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   }
 
   @override
-  Future<AutofillManifest> readManifest() async =>
-      AutofillManifest(entries: []);
+  Future<AutofillManifest> readManifest() async => AutofillManifest(
+    entries: [
+      for (final uuid in left) ...[
+        AutofillManifestEntry(
+          fileUuid: uuid,
+          name: '',
+          fileName: '',
+          updatedAt: DateTime.utc(2025),
+          kdfFingerprint: '',
+        ),
+      ],
+    ],
+  );
+
+  /// Copies from earlier.
+  final left = <String>[];
 
   @override
   Future<bool> removeFile(
@@ -3211,9 +3225,17 @@ void main() {
       final data = bloc.appDataBloc as _FakeAppDataBloc
         ..record = record
         ..appData = AppData((b) => b.previousFiles.add(record(before)));
+      // One was forgotten, the other one is only locked.
+      mirror.mirroredUuids.addAll(['forgotten', 'locked']);
+      mirror.left.addAll(['forgotten', 'locked', 'again']);
+      data.appData = data.appData.rebuild(
+        (b) => b.previousFiles.add(
+          record('locked').rebuild((b) => b.filePickerIdentifier = null),
+        ),
+      );
       final again = _PlainFileSource(uuid: 'again')..written = bytes;
       await bloc.openFile(again, _credentials).last;
-      expect(mirror.mirroredUuids, {'again'});
+      expect(mirror.mirroredUuids, {'again', 'locked'});
       expect(mirror.moved, [(before, 'again')]);
       expect(data.copiesToRemove, isEmpty);
     });

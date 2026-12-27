@@ -1628,6 +1628,7 @@ class KdbxBloc {
             ],
           ],
         ]);
+        await _removeUnknownAutofillCopies();
       }
       if (_hasAutofillMirror && current != null) {
         final uuid = current.openedFile.uuid;
@@ -1660,6 +1661,35 @@ class KdbxBloc {
       }
     }
     return kdbxOpenedFile;
+  }
+
+  /// Nothing updates a copy whose vault is not in the app data any more: the user
+  /// forgot it, or the app ended before [_replaceAutofillCopies].
+  Future<void> _removeUnknownAutofillCopies() async {
+    try {
+      final manifest = await autofillMirror.readManifest();
+      final known = {
+        for (final file in (await appDataBloc.load()).previousFiles) ...[
+          file.uuid,
+        ],
+        for (final file in _openedFiles.value.values) ...[
+          file.openedFile.uuid,
+        ],
+      };
+      for (final entry in manifest.entries) {
+        if (!known.contains(entry.fileUuid) &&
+            !await _removeAutofillCopy(
+              entry.fileUuid,
+              removeKeyOnFailure: true,
+            )) {
+          await _changeAutofillCopiesToRemove(
+            (uuids) => uuids.add(entry.fileUuid),
+          );
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to check the AutoFill copies.', e, stackTrace);
+    }
   }
 
   /// The user chose the file of [opened] again, which gave it another uuid. The

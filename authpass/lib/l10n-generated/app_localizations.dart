@@ -5511,10 +5511,10 @@ abstract class AppLocalizations {
   /// **'Add passkey to this vault?'**
   String get newPasskeyVaultTitle;
 
-  /// Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, and then removed the vault from the list of recent files or saved it in another place.
+  /// Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, but the vault it is for is not open, or was removed from the list of recent files.
   ///
   /// In en, this message translates to:
-  /// **'You created a passkey for {website}, but AuthPass no longer knows its vault. Add it to “{vaultName}”? Everyone who can open that vault can then use the passkey.'**
+  /// **'You created a passkey for {website} in a vault that isn\'t open. “{vaultName}” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “{vaultName}” can then use it.'**
   String newPasskeyVaultBody(String website, String vaultName);
 
   /// Button which adds the new passkey to the vault.

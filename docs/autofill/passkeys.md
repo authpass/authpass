@@ -398,10 +398,11 @@ On 27 December 2026.
   or Save As gives it a new one. The app then removes the copy under the old uuid
   and moves the files to the new one. On iOS, `isSameFileAs` compares the original
   location, because the picker makes a temporary copy each time.
-- The small kdbx also names the vault by the uuid of its root group. If the app has
-  no record of the vault any more, or no copy for AutoFill, it asks before it adds
-  the passkey to an open vault with this root group. That can be a copy which other
-  people have.
+- The small kdbx also names the vault by the uuid of its root group. If the vault
+  itself isn't open, but one with this root group is, the app asks before it adds
+  the passkey there. That can be a copy which other people have.
+- Opening a vault also removes the AutoFill copies of vaults the app has no record
+  of any more.
 - The site only gets its answer once both the key and the file are stored.
 - iOS refuses Face ID (`LAError.notInteractive`) while it still opens the screen of
   the extension, even after `viewDidAppear`. So `AutofillVaultStore.authenticate`

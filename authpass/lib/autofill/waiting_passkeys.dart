@@ -119,7 +119,7 @@ class WaitingPasskeys {
 
   Future<void> _save() async {
     final mirror = _bloc.autofillMirror;
-    final unclear = <(String, WaitingPasskeyFile)>[];
+    final unclear = <WaitingPasskeyFile>[];
     for (final uuid in await mirror.vaultsWithWaitingPasskeys()) {
       if (_bloc.openedFiles.values.isEmpty) {
         // Nobody is here to read a message.
@@ -131,15 +131,15 @@ class WaitingPasskeys {
       for (final passkey in await mirror.waitingPasskeys(uuid)) {
         final opened = _openVault(uuid);
         if (opened == null) {
-          unclear.add((uuid, passkey));
+          unclear.add(passkey);
         } else {
           await _addTo(opened, passkey);
         }
       }
     }
     // Last, because the user may take a while to answer.
-    for (final (uuid, passkey) in unclear) {
-      final opened = await _ask(uuid, passkey);
+    for (final passkey in unclear) {
+      final opened = await _ask(passkey);
       if (opened != null) {
         await _addTo(opened, passkey);
       }
@@ -174,22 +174,16 @@ class WaitingPasskeys {
 
   /// The open vault which the user says [passkey] belongs to, or null.
   ///
-  /// The vault it was created for is gone: the user forgot it, or saved it in
-  /// another place just then. Its contents tell which open vault it could be.
-  /// But that can be a copy which other people have, so this never guesses.
-  Future<KdbxOpenedFile?> _ask(String uuid, WaitingPasskeyFile passkey) async {
+  /// The vault it was created for is not open, or the user has forgotten it or
+  /// added it again from another place. The contents tell which open vault it
+  /// could be. But that can be a copy which other people have, so this never
+  /// guesses.
+  Future<KdbxOpenedFile?> _ask(WaitingPasskeyFile passkey) async {
     KdbxOpenedFile? candidate() => _bloc.openedFiles.values.firstWhereOrNull(
       (file) => WaitingPasskey.isFor(file.kdbxFile, passkey.entry),
     );
     final opened = candidate();
     if (opened == null || _isDisposed || _failed.contains(passkey.id)) {
-      return null;
-    }
-    final manifest = await _bloc.autofillMirror.readManifest();
-    final data = await _bloc.appDataBloc.load();
-    if (data.recentFileByUuid(uuid) != null &&
-        manifest.byFileUuid(uuid) != null) {
-      // Only locked.
       return null;
     }
     final question = (passkey.id, opened.openedFile.uuid);

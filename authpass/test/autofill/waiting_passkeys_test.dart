@@ -12,7 +12,6 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/waiting_passkey.dart';
-import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:file/local.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,23 +60,6 @@ class _Item extends Fake implements BiometricStorageFile {
   Future<bool> dispose({PromptInfo? promptInfo}) async => true;
 }
 
-class _AppData extends Fake implements AppDataBloc {
-  _AppData(this.known);
-
-  /// The uuids of the vaults the app has a record of.
-  final Set<String> known;
-
-  @override
-  Future<AppData> load() async => AppData(
-    (b) => b
-      ..previousFiles.addAll([
-        for (final uuid in known) ...[
-          _record(uuid),
-        ],
-      ]),
-  );
-}
-
 OpenedFile _record(String uuid, {bool? autofill}) => OpenedFile(
   (b) => b
     ..lastOpenedAt = DateTime.utc(2025)
@@ -95,7 +77,6 @@ void main() {
   late String vault;
   late MockKdbxBloc bloc;
   late WaitingPasskeys passkeys;
-  final known = <String>{};
   final notSaved = <String>[];
   final problems = <WaitingPasskeyProblem>[];
 
@@ -140,10 +121,6 @@ void main() {
     vault = AppDataBloc.createUuid();
     bloc = MockKdbxBloc();
     open();
-    known
-      ..clear()
-      ..add(vault);
-    when(bloc.appDataBloc).thenReturn(_AppData(known));
     when(bloc.autofillMirror).thenReturn(
       AutofillMirror(
           appGroupIdentifier: 'group.test',
@@ -193,22 +170,9 @@ void main() {
 
   test('adds each passkey to its vault, and then deletes the file', () async {
     final files = [await create('one'), await create('two')];
-    // A copy which other people may have, too. The app knows where the vault is.
+    // The open vault can be a copy of this one, which other people have, too.
     final copied = AppDataBloc.createUuid();
-    known.add(copied);
-    File(p.join(container.path, AutofillManifest.fileName)).writeAsStringSync(
-      AutofillManifest(
-        entries: [
-          AutofillManifestEntry(
-            fileUuid: copied,
-            name: 'Original',
-            fileName: 'original.kdbx',
-            updatedAt: DateTime.utc(2025),
-            kdfFingerprint: '',
-          ),
-        ],
-      ).encode(),
-    );
+    answer = false;
     final other = await create('other', into: copied);
     await passkeys.save();
     expect(saved().map(KdbxPasskey.read), everyElement(isNotNull));
@@ -217,7 +181,7 @@ void main() {
     expect(other.existsSync(), isTrue);
     expect(keychain.items.keys, ['AutofillNewPasskey_other']);
     expect(notSaved, isEmpty);
-    expect(asked, isEmpty);
+    expect(asked, hasLength(1));
   });
 
   test(
@@ -316,16 +280,6 @@ void main() {
     verifyNever(bloc.addSavedEntry(any, any));
   });
 
-  test('asks if the copy for AutoFill is gone', () async {
-    // Created while the vault was saved in another place.
-    final before = AppDataBloc.createUuid();
-    known.add(before);
-    await create('one', into: before);
-    await passkeys.save();
-    expect(asked, hasLength(1));
-    expect(saved(), hasLength(1));
-  });
-
   test('moves only the passkeys of this vault', () async {
     final before = AppDataBloc.createUuid();
     final own = await create('own', into: before);
@@ -348,7 +302,6 @@ void main() {
 
   test('new passkeys follow a vault which is saved elsewhere', () async {
     final before = AppDataBloc.createUuid();
-    known.add(before);
     final waiting = await create('one', into: before);
     await bloc.autofillMirror.moveWaitingPasskeys(before, vault);
     expect(waiting.existsSync(), isFalse);

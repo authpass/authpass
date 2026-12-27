@@ -3399,7 +3399,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String newPasskeyVaultBody(String website, String vaultName) {
-    return 'You created a passkey for $website, but AuthPass no longer knows its vault. Add it to “$vaultName”? Everyone who can open that vault can then use the passkey.';
+    return 'You created a passkey for $website in a vault that isn\'t open. “$vaultName” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “$vaultName” can then use it.';
   }
 
   @override

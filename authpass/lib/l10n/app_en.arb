@@ -4078,9 +4078,9 @@
   "@newPasskeyVaultTitle": {
     "description": "Title of a question on an iPhone or iPad. AuthPass does not know for sure which vault a new passkey belongs to."
   },
-  "newPasskeyVaultBody": "You created a passkey for {website}, but AuthPass no longer knows its vault. Add it to “{vaultName}”? Everyone who can open that vault can then use the passkey.",
+  "newPasskeyVaultBody": "You created a passkey for {website} in a vault that isn't open. “{vaultName}” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “{vaultName}” can then use it.",
   "@newPasskeyVaultBody": {
-    "description": "Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, and then removed the vault from the list of recent files or saved it in another place.",
+    "description": "Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, but the vault it is for is not open, or was removed from the list of recent files.",
     "placeholders": {
       "website": {
         "type": "String",
