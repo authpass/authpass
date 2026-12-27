@@ -508,7 +508,7 @@ void main() {
       await tile(tester, mac: false, chrome: true);
       expect(find.text(loc.autofillPageChrome), findsOneWidget);
       await tile(tester, mac: false, chrome: false);
-      expect(find.text(loc.chromeUnavailable), findsOneWidget);
+      expect(find.text(chromeUnavailable(loc)), findsOneWidget);
       expect(tester.widget<ListTile>(find.byType(ListTile)).enabled, isFalse);
     });
 
@@ -535,7 +535,7 @@ void main() {
       await tester.tap(find.byType(ListTile));
       await tester.pumpAndSettle();
       expect(find.text(loc.macAutofillOff), findsOneWidget);
-      expect(find.text(loc.chromeUnavailable), findsOneWidget);
+      expect(find.text(chromeUnavailable(loc)), findsOneWidget);
     });
   });
 }
