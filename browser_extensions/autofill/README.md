@@ -47,8 +47,8 @@ from the [brand files](../../docs/ux-audit/brand/README.md).
 
 ## Build a ZIP for manual installation
 
-Until the extension is in the store, people can load it by hand with the
-[Windows guide](https://authpass.app/docs/chrome-extension-windows/).
+For people who can’t use the store. The
+[installation page](https://authpass.app/docs/chrome-extension-manual/) links this ZIP.
 
 ```sh
 node browser_extensions/autofill/chrome/package.mjs "$out/release" --manual
@@ -64,15 +64,14 @@ AuthPass its version if it was installed by hand. AuthPass compares it with
 `extensionVersion` in [pairing.dart](../../authpass/lib/browser/pairing.dart)
 and links to the [manual installation page](https://authpass.app/docs/chrome-extension-manual/)
 if it is older. A test keeps that constant and the manifest version equal.
-Once the extension is in the store, change that page to send people there.
-Then increase both versions, so AuthPass tells them to move. Betas before
+That page sends people to the store first. Betas before
 this check, such as build 2508, ignore requests from a manual installation.
 
 ## Registered identity
 
 Use the existing [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
-item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. Version 0.4.0
-is an unpublished draft. The [manifest](chrome/manifest.json)
+item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. The store has
+0.6.0 since 2026-12-25. The [manifest](chrome/manifest.json)
 contains its [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
 The [build](chrome/extension_key.mjs) verifies that the key yields the
 registered ID before emitting the origin compiled into the native launcher
