@@ -184,6 +184,8 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
     }
     final loc = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    // A lock while saving removes this page, but not the file.
+    final navigator = Navigator.of(context, rootNavigator: true);
     final items = [
       for (final item in comparison.items) ...[
         if (_selected.contains(item.difference)) ...[
@@ -216,16 +218,16 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
       }
       return false;
     }, label: loc.saving);
-    if (isSaved != true || !mounted) {
+    if (isSaved != true) {
       return;
     }
     final leftOut = comparison.items.length - items.length;
-    await DialogUtils.showSimpleAlertDialog(
-      context,
-      leftOut == 0
+    await DialogUtils.showUntilClosed(
+      navigator,
+      title: leftOut == 0
           ? loc.importPasswordsDoneTitle
           : loc.importPasswordsLeftOutTitle,
-      [
+      text: [
         if (leftOut > 0) ...[
           loc.importPasswordsLeftOut(leftOut),
         ],
@@ -236,7 +238,6 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
         ),
       ].join('\n\n'), // NON-NLS
       routeAppend: 'importPasswordsDone',
-      barrierDismissible: false,
     );
     if (mounted) {
       Navigator.of(context).pop();
