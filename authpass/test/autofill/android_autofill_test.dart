@@ -15,6 +15,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/create_file.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/groups/selection_bar.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
@@ -1505,7 +1506,11 @@ void main() {
     });
   });
 
-  Future<void> picker(WidgetTester tester, {bool enabled = true}) async {
+  Future<void> picker(
+    WidgetTester tester, {
+    bool enabled = true,
+    AppNavigation? navigation,
+  }) async {
     final bloc = MockKdbxBloc();
     final opened = vault(enabled: enabled);
     when(bloc.fileForKdbxFile(any)).thenReturn(opened);
@@ -1537,6 +1542,7 @@ void main() {
               kdbxBloc: bloc,
               openedKdbxFiles: [file],
               isAutofillSelector: true,
+              navigation: navigation,
               onEntrySelected: (_, type) =>
                   expect(type, EntrySelectionType.passiveHighlight),
             ),
@@ -1599,18 +1605,21 @@ void main() {
   testWidgets('the picker changes nothing in the vault', (tester) async {
     lockedRequest();
     add('Manual choice');
-    await picker(tester);
+    final navigation = AppNavigation();
+    addTearDown(navigation.dispose);
+    await picker(tester, navigation: navigation);
     final row = find.byType(PasswordEntryTile);
     final changes = file.dirtyObjects.length;
-    await tester.longPress(row);
-    await tester.pumpAndSettle();
     await tester.tap(row, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.longPress(row);
     await tester.pumpAndSettle();
     final loc = AppLocalizationsEn();
     expect(find.text(loc.moveToAction), findsNothing);
     expect(find.text(loc.trashAction), findsNothing);
     expect(find.byType(SelectionBar), findsNothing);
     expect(find.byTooltip(loc.selectionStop), findsNothing);
+    expect(navigation.isSelecting, isFalse);
     expect(file.dirtyObjects, hasLength(changes));
   });
 

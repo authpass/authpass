@@ -5209,6 +5209,21 @@
   "@changeUndone": {
     "description": "Message after the last change to groups was undone."
   },
+  "changeUndoneWhat": "Undone: {change}",
+  "@changeUndoneWhat": {
+    "description": "Message after the keyboard shortcut for undo.",
+    "placeholders": {
+      "change": {
+        "type": "String",
+        "description": "The message which was shown after the change.",
+        "example": "Moved “Bank” to Money"
+      }
+    }
+  },
+  "changeContainsTrash": "A group with the trash in it can’t be deleted.",
+  "@changeContainsTrash": {
+    "description": "Message if the user wants to delete a group which contains the trash. That only happens in vaults which another app changed."
+  },
   "changeUndoneIncomplete": "Something was changed again meanwhile. That stays as it is.",
   "@changeUndoneIncomplete": {
     "description": "Message after only a part of a change could be undone."

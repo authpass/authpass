@@ -6,6 +6,7 @@ import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/mail/mail_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -728,6 +729,26 @@ void main() {
       expect(find.byIcon(AppIcons.add), findsNothing);
     });
   }
+
+  testWidgets('a login beside the list for filling can only be read', (
+    tester,
+  ) async {
+    tester.platformDispatcher.defaultRouteNameTestValue = '/autofill';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    final harness = await show(tester, size: computer);
+    expect(tester.takeException(), contains('/autofill'));
+    final entry = harness.file.body.rootGroup.getAllEntries().first;
+    tester
+        .widget<PasswordList>(find.byType(PasswordList))
+        .onEntrySelected(entry, EntrySelectionType.passiveHighlight);
+    await tester.pumpAndSettle();
+    expect(find.byType(EntryView), findsOneWidget);
+    expect(find.text(loc.editAction), findsNothing);
+    expect(find.text(loc.selectionMove), findsNothing);
+    expect(find.text(loc.entryPutInGroup), findsNothing);
+    expect(find.byTooltip(loc.favoriteAdd), findsNothing);
+    expect(find.byKey(const ValueKey('appBarOverflowMenu')), findsNothing);
+  });
 
   group('the way back', () {
     const all = AllEntries();

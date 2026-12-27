@@ -4280,6 +4280,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get changeUndone => 'Undone';
 
   @override
+  String changeUndoneWhat(String change) {
+    return 'Undone: $change';
+  }
+
+  @override
+  String get changeContainsTrash =>
+      'A group with the trash in it can’t be deleted.';
+
+  @override
   String get changeUndoneIncomplete =>
       'Something was changed again meanwhile. That stays as it is.';
 

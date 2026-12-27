@@ -95,12 +95,16 @@ class GroupActions {
   // Messages
 
   void _say(String message, {VoidCallback? undo}) {
+    // Somebody who hears the app or steps through it needs longer to get to
+    // the button.
+    final stays = undo != null && MediaQuery.accessibleNavigationOf(_context);
     final messenger = ScaffoldMessenger.of(_context)..removeCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
         content: Text(message),
-        // With an action it would stay until somebody closes it.
-        persist: false,
+        // With an action it would always stay until somebody closes it.
+        persist: stays,
+        showCloseIcon: stays,
         duration: Duration(seconds: undo == null ? 4 : 8),
         action: undo == null
             ? null
@@ -117,23 +121,33 @@ class GroupActions {
   bool _isOpen(TreeChange change) =>
       change.files.every(_bloc.openedFilesKdbx.contains);
 
-  void _undo(TreeChange change) {
+  /// The [message] about the change says what this undid, if that isn't visible
+  /// any more.
+  void _undo(TreeChange change, {String? message}) {
     _navigation?.removeChange(change);
     if (!_context.mounted || !_isOpen(change)) {
       return;
     }
-    _say(change.undo() ? _loc.changeUndone : _loc.changeUndoneIncomplete);
+    final isComplete = change.undo();
+    _bloc.followNewEntries(change.moved);
+    _say(
+      !isComplete
+          ? _loc.changeUndoneIncomplete
+          : message == null
+          ? _loc.changeUndone
+          : _loc.changeUndoneWhat(message),
+    );
   }
 
   /// Undoes the last change which still can be.
   void undoLast() {
-    var change = _navigation?.lastChange;
-    while (change != null && (!_isOpen(change) || change.isObsolete)) {
-      _navigation?.removeChange(change);
-      change = _navigation?.lastChange;
+    var last = _navigation?.lastChange;
+    while (last != null && (!_isOpen(last.change) || last.change.isObsolete)) {
+      _navigation?.removeChange(last.change);
+      last = _navigation?.lastChange;
     }
-    if (change != null) {
-      _undo(change);
+    if (last case (:final change, :final message)?) {
+      _undo(change, message: message);
     }
   }
 
@@ -156,7 +170,7 @@ class GroupActions {
   }
 
   void _done(TreeChange change, String message) {
-    _navigation?.addChange(change);
+    _navigation?.addChange(change, message);
     _say(message, undo: () => _undo(change));
   }
 
@@ -236,7 +250,13 @@ class GroupActions {
       },
     };
     final change = _try(objects.first.file, () => TreeChange.trash(objects));
-    if (change == null || change.isEmpty) {
+    if (change == null) {
+      return;
+    }
+    if (change.isEmpty) {
+      if (objects.any(TreeChange.containsTrash)) {
+        _say(_loc.changeContainsTrash);
+      }
       return;
     }
     final moved = change.moved;
@@ -294,26 +314,26 @@ class GroupActions {
     if (change == null) {
       return;
     }
+    _bloc.followNewEntries(change.moved);
     _navigation?.leaveGroup(group, parent, isOnlyVault: _isOnlyVault);
     _finishSelection([group]);
     _analytics.events.trackGroupDelete(GroupDeleteResult.deleted);
     _done(change, _loc.changeDissolved(_nameOf(group), placeName(parent)));
   }
 
-  /// Deletes [objects] from the trash, if the user agrees. Says whether it
-  /// did, for a page which has to close then.
-  Future<bool> deleteForGood(List<KdbxObject> objects) async {
+  /// Deletes [objects] from the trash, if the user agrees.
+  Future<void> deleteForGood(List<KdbxObject> objects) async {
     final topmost = TreeChange.topmost(objects);
     if (topmost.isEmpty) {
-      return false;
+      return;
     }
     final only = topmost.singleOrNull;
     final contents = switch (only) {
-      null => describe(topmost),
+      null => _everythingIn(topmost),
       KdbxGroup() => contentsOf(_loc, only),
       _ => null,
     };
-    return _deleteForGood(
+    await _deleteForGood(
       topmost,
       title: only == null
           ? _loc.deleteForGoodTitleSeveral
@@ -321,6 +341,21 @@ class GroupActions {
       contents: contents,
       message: _loc.deletedForGood,
     );
+  }
+
+  /// How many [objects] there are, together with what is in them.
+  String _everythingIn(List<KdbxObject> objects) {
+    var entries = 0;
+    var groups = 0;
+    for (final object in objects) {
+      if (object is KdbxGroup) {
+        entries += object.getAllEntries().length;
+        groups += object.getAllGroups().length;
+      } else {
+        entries++;
+      }
+    }
+    return _contents(_loc, entries, groups);
   }
 
   Future<void> emptyTrash(KdbxFile file) async {
@@ -336,7 +371,7 @@ class GroupActions {
     );
   }
 
-  Future<bool> _deleteForGood(
+  Future<void> _deleteForGood(
     List<KdbxObject> objects, {
     required String title,
     required String? contents,
@@ -360,10 +395,10 @@ class GroupActions {
       } else {
         events.trackPermanentlyDeleteEntryCancel();
       }
-      return false;
+      return;
     }
     if (!_context.mounted) {
-      return false;
+      return;
     }
     var deleted = false;
     for (final object in objects) {
@@ -386,7 +421,6 @@ class GroupActions {
     }
     _finishSelection(objects);
     _say(deleted ? message : _loc.changeImpossible);
-    return deleted;
   }
 
   // A single group
@@ -405,6 +439,7 @@ class GroupActions {
       title: _loc.placesNewGroup,
       look: (name: name, icon: KdbxIcon.Folder, customIcon: null),
       parent: parent,
+      contents: objects,
       submitLabel: objects.isNotEmpty
           ? _loc.groupCreateAndMove
           : canFill
@@ -453,11 +488,17 @@ class GroupActions {
   }
 
   Future<void> edit(KdbxGroup group) async {
+    final formerParent = group.parent;
+    if (formerParent == null || !group.isInTree) {
+      // It went away while its menu was open.
+      _say(_loc.changeImpossible);
+      return;
+    }
     final result = await showGroupForm(
       _context,
       title: _loc.groupEditTitle,
       look: group.look,
-      parent: group.parent!,
+      parent: formerParent,
       group: group,
       submitLabel: _loc.saveButtonLabel,
     );
@@ -544,6 +585,15 @@ class GroupActions {
     if (_navigation case final navigation?
         when MainLayout.of(_context) == MainLayout.panel) {
       navigation.startRenaming(group);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Its row is not visible, so there is no text field in it.
+        if (_context.mounted &&
+            navigation.renaming == group &&
+            !navigation.hasRenameField) {
+          navigation.stopRenaming();
+          unawaited(edit(group));
+        }
+      });
     } else {
       unawaited(edit(group));
     }
@@ -651,6 +701,7 @@ class GroupActions {
       ];
     }
     final renamesInTree = MainLayout.of(_context) == MainLayout.panel;
+    final canTrash = !TreeChange.containsTrash(group);
     return [
       action(
         AppIcons.edit,
@@ -671,21 +722,24 @@ class GroupActions {
         action(AppIcons.add, loc.groupAddEntries, () => fill(group)),
       ],
       ...select,
-      action(
-        AppIcons.delete,
-        loc.trashAction,
-        () => trash([group]),
-        detail: contents == null ? null : loc.trashWith(contents),
-        keys: AuthPassShortcut.keysFor<TrashIntent>(_context),
-        isDestructive: true,
-        startsSection: true,
-      ),
+      if (canTrash) ...[
+        action(
+          AppIcons.delete,
+          loc.trashAction,
+          () => trash([group]),
+          detail: contents == null ? null : loc.trashWith(contents),
+          keys: AuthPassShortcut.keysFor<TrashIntent>(_context),
+          isDestructive: true,
+          startsSection: true,
+        ),
+      ],
       if (contents != null) ...[
         action(
           AppIcons.moveUp,
           loc.groupRemoveOnly,
           () => dissolve(group),
           detail: loc.groupRemoveOnlyWhere(placeName(group.parent!)),
+          startsSection: !canTrash,
         ),
       ],
     ];
@@ -711,7 +765,6 @@ class GroupActions {
   List<MenuAction> actionsForEntry(
     KdbxEntry entry, {
     bool canSelect = true,
-    VoidCallback? onDeletedForGood,
   }) {
     final loc = _loc;
     final navigation = _navigation;
@@ -742,11 +795,7 @@ class GroupActions {
           title: loc.deleteForGood,
           isDestructive: true,
           startsSection: true,
-          onSelected: () async {
-            if (await deleteForGood([entry])) {
-              onDeletedForGood?.call();
-            }
-          },
+          onSelected: () => deleteForGood([entry]),
         ),
       ] else ...[
         MenuAction(

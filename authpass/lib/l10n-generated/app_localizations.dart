@@ -6735,6 +6735,18 @@ abstract class AppLocalizations {
   /// **'Undone'**
   String get changeUndone;
 
+  /// Message after the keyboard shortcut for undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone: {change}'**
+  String changeUndoneWhat(String change);
+
+  /// Message if the user wants to delete a group which contains the trash. That only happens in vaults which another app changed.
+  ///
+  /// In en, this message translates to:
+  /// **'A group with the trash in it can’t be deleted.'**
+  String get changeContainsTrash;
+
   /// Message after only a part of a change could be undone.
   ///
   /// In en, this message translates to:

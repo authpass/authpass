@@ -14,6 +14,9 @@ class SelectionBar extends StatelessWidget {
     required this.shown,
   });
 
+  /// Without large text, and without the gestures of the system below it.
+  static const double height = 72;
+
   final AppNavigation navigation;
 
   /// What the list shows right now. The rest was selected elsewhere.
@@ -32,85 +35,98 @@ class SelectionBar extends StatelessWidget {
         objects.isNotEmpty &&
         objects.every((object) => object.isInRecycleBin());
     final actions = GroupActions.of(context);
+    final mainLabel = isTrash
+        ? loc.restoreFromRecycleBinAction
+        : loc.selectionMove;
+    final onMain = objects.isEmpty
+        ? null
+        : () =>
+              isTrash ? actions.restore(objects) : actions.pickAndMove(objects);
+    // "Restore" is longer than "Move".
+    final neededWidth = MediaQuery.textScalerOf(
+      context,
+    ).scale(isTrash ? 370 : 350);
     return Material(
       color: colors.primaryContainer,
       child: SafeArea(
         top: false,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 72),
+          constraints: const BoxConstraints(minHeight: height),
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(AppIcons.close),
-                  color: colors.onPrimaryContainer,
-                  tooltip: loc.selectionStop,
-                  onPressed: navigation.stopSelecting,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          loc.selectionCount(selection.length),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: colors.onPrimaryContainer,
-                          ),
-                        ),
-                        if (elsewhere > 0) ...[
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(AppIcons.close),
+                    color: colors.onPrimaryContainer,
+                    tooltip: loc.selectionStop,
+                    onPressed: navigation.stopSelecting,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            loc.selectionElsewhere(elsewhere),
-                            style: theme.textTheme.bodySmall?.copyWith(
+                            loc.selectionCount(selection.length),
+                            style: theme.textTheme.titleSmall?.copyWith(
                               color: colors.onPrimaryContainer,
                             ),
                           ),
+                          if (elsewhere > 0) ...[
+                            Text(
+                              loc.selectionElsewhere(elsewhere),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onPrimaryContainer,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onPrimaryContainer,
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.onPrimaryContainer,
+                    ),
+                    onPressed: shown.isEmpty
+                        ? null
+                        : () => hasAll
+                              ? navigation.deselect(shown)
+                              : navigation.select(shown),
+                    child: Text(loc.selectionAll),
                   ),
-                  onPressed: shown.isEmpty
-                      ? null
-                      : () => hasAll
-                            ? navigation.deselect(shown)
-                            : navigation.select(shown),
-                  child: Text(loc.selectionAll),
-                ),
-                IconButton(
-                  icon: Icon(
-                    isTrash ? AppIcons.deleteForever : AppIcons.delete,
+                  IconButton(
+                    icon: Icon(
+                      isTrash ? AppIcons.deleteForever : AppIcons.delete,
+                    ),
+                    color: colors.onPrimaryContainer,
+                    tooltip: isTrash ? loc.deleteForGood : loc.trashAction,
+                    onPressed: objects.isEmpty
+                        ? null
+                        : () => isTrash
+                              ? actions.deleteForGood(objects)
+                              : actions.trash(objects),
                   ),
-                  color: colors.onPrimaryContainer,
-                  tooltip: isTrash ? loc.deleteForGood : loc.trashAction,
-                  onPressed: objects.isEmpty
-                      ? null
-                      : () => isTrash
-                            ? actions.deleteForGood(objects)
-                            : actions.trash(objects),
-                ),
-                const SizedBox(width: 4),
-                FilledButton(
-                  onPressed: objects.isEmpty
-                      ? null
-                      : () => isTrash
-                            ? actions.restore(objects)
-                            : actions.pickAndMove(objects),
-                  child: Text(
-                    isTrash
-                        ? loc.restoreFromRecycleBinAction
-                        : loc.selectionMove,
-                  ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  if (constraints.maxWidth + 16 < neededWidth) ...[
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        foregroundColor: colors.onPrimary,
+                      ),
+                      icon: Icon(isTrash ? AppIcons.restore : AppIcons.moveTo),
+                      tooltip: mainLabel,
+                      onPressed: onMain,
+                    ),
+                  ] else ...[
+                    FilledButton(onPressed: onMain, child: Text(mainLabel)),
+                  ],
+                ],
+              ),
             ),
           ),
         ),

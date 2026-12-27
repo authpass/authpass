@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/kdbx/tree_change.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 // ignore: implementation_imports
@@ -179,6 +180,70 @@ void main() {
     expect(change.undo(), isFalse);
     expect(bank.parent, root);
     expect(mail.parent, servers);
+  });
+
+  group('after a merge', () {
+    /// What another device does with a copy of the vault, a minute later.
+    Future<void> elsewhere(void Function(KdbxFile remote) change) async {
+      final remote = await file.kdbxFormat.read(
+        await file.save(),
+        file.credentials,
+      );
+      withClock(
+        Clock.fixed(DateTime.now().add(const Duration(minutes: 1))),
+        () => change(remote),
+      );
+      file.merge(remote);
+    }
+
+    KdbxGroup groupIn(KdbxFile vault, KdbxGroup group) =>
+        vault.body.rootGroup.getAllGroups().singleWhere(
+          (other) => other.uuid == group.uuid,
+        );
+
+    test('undo does not follow a former group into the trash', () async {
+      final change = TreeChange.move([mail], travel);
+      await elsewhere((remote) => remote.deleteGroup(groupIn(remote, work)));
+      expect(work.isInRecycleBin(), isTrue);
+      expect(change.undo(), isFalse);
+      expect(mail.parent, travel);
+    });
+
+    test('undo leaves alone what is elsewhere now', () async {
+      final change = TreeChange.move([bank, mail], travel);
+      await elsewhere(
+        (remote) => remote.move(
+          remote.body.rootGroup.getAllEntries().singleWhere(
+            (entry) => entry.uuid == mail.uuid,
+          ),
+          groupIn(remote, servers),
+        ),
+      );
+      expect(mail.parent, servers);
+      expect(change.undo(), isFalse);
+      expect(mail.parent, servers);
+      expect(bank.parent, root);
+    });
+
+    test('what is restored goes back into the trash', () async {
+      TreeChange.trash([work]);
+      final change = TreeChange.restore([work]);
+      await elsewhere((remote) => remote.body.rootGroup.name.set('Home'));
+      expect(change.undo(), isTrue);
+      expect(work.isInRecycleBin(), isTrue);
+    });
+  });
+
+  test('a group with the trash in it stays, but can be removed alone', () {
+    final bin = file.getRecycleBinOrCreate();
+    file.move(bin, work);
+    expect(TreeChange.containsTrash(work), isTrue);
+    expect(TreeChange.trash([work]).isEmpty, isTrue);
+    expect(TreeChange.trash([work, bank]).moved, [bank]);
+    TreeChange.dissolve(work);
+    expect(bin.parent, root);
+    expect(work.parent, bin);
+    expect(mail.parent, root);
   });
 
   test('does not bring back what was deleted for good', () {

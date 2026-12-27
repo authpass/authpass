@@ -11,6 +11,7 @@ import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -255,9 +256,11 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.entry.isRemovedByMerge && !isFormDirty) {
+    if (!widget.entry.isInTree && !isFormDirty) {
       return removedObjectScreen(
-        AppLocalizations.of(context).entryDeletedElsewhere,
+        widget.entry.isRemovedByMerge
+            ? AppLocalizations.of(context).entryDeletedElsewhere
+            : null,
       );
     }
     final env = Provider.of<Env>(context);
@@ -268,6 +271,10 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
     if (_editing) {
       return _buildForm(vm);
     }
+    // Filling a login must not change anything.
+    final isReadOnly =
+        View.of(context).platformDispatcher.defaultRouteName ==
+        nonNls('/autofill');
     return Scaffold(
       appBar: AppBar(
         actions: <Widget>[
@@ -280,24 +287,26 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
               onPressed: saveCallback,
             ),
           ],
-          if (_fields.isAttached && !entry.isInRecycleBin()) ...[
-            _favoriteButton(loc),
-          ],
-          TextButton.icon(
-            icon: const Icon(AppIcons.edit),
-            label: Text(loc.editAction),
-            onPressed: _startEditing,
-          ),
-          Builder(
-            builder: (context) => IconButton(
-              key: const ValueKey('appBarOverflowMenu'),
-              icon: const Icon(AppIcons.more),
-              tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-              onPressed: _fields.isAttached || env.isDebug
-                  ? () => _showMenu(context, isDebug: env.isDebug)
-                  : null,
+          if (!isReadOnly) ...[
+            if (_fields.isAttached && !entry.isInRecycleBin()) ...[
+              _favoriteButton(loc),
+            ],
+            TextButton.icon(
+              icon: const Icon(AppIcons.edit),
+              label: Text(loc.editAction),
+              onPressed: _startEditing,
             ),
-          ),
+            Builder(
+              builder: (context) => IconButton(
+                key: const ValueKey('appBarOverflowMenu'),
+                icon: const Icon(AppIcons.more),
+                tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                onPressed: _fields.isAttached || env.isDebug
+                    ? () => _showMenu(context, isDebug: env.isDebug)
+                    : null,
+              ),
+            ),
+          ],
         ],
       ),
       body: Form(
@@ -305,8 +314,9 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
         key: formKey,
         child: EntryView(
           vm: vm,
-          onEdit: _startEditing,
-          onAddWebsite: _fields.isAttached && !entry.isInRecycleBin()
+          onEdit: isReadOnly ? null : _startEditing,
+          onAddWebsite:
+              !isReadOnly && _fields.isAttached && !entry.isInRecycleBin()
               ? () => _startEditing(
                   firstField: context.read<CommonFields>().url.key,
                 )
@@ -330,11 +340,6 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
             entry,
             // On a phone, this covers the list.
             canSelect: MainLayout.of(context) != MainLayout.phone,
-            onDeletedForGood: () {
-              if (mounted) {
-                Navigator.of(context).pop();
-              }
-            },
           ),
         ],
         if (isDebug) ...[
@@ -465,18 +470,18 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
   }
 
   /// Retire this exact editor even if another route is above it.
-  Widget removedObjectScreen(String message) {
+  Widget removedObjectScreen(String? message) {
     final route = ModalRoute.of(context);
     if (route != null && !route.isFirst) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && route.isActive && kdbxObject.isRemovedByMerge) {
+        if (mounted && route.isActive && !kdbxObject.isInTree) {
           route.navigator?.removeRoute(route);
         }
       });
     }
     return Scaffold(
       appBar: AppBar(),
-      body: Center(child: Text(message)),
+      body: message == null ? null : Center(child: Text(message)),
     );
   }
 

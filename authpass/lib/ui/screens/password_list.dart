@@ -390,7 +390,12 @@ class _PasswordListContentState extends State<PasswordListContent>
       (AndroidPopupSession.isPicker ||
           _autofillRequest?.popupNeedsUsername != null);
 
+  /// The entry which was open when somebody went to another place. Delete
+  /// doesn't mean it any more, even if it is in there as well.
+  KdbxEntry? _leftBehind;
+
   Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
+    _leftBehind = null;
     if (entry.isRemovedByMerge) {
       return;
     }
@@ -518,6 +523,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       setState(() {});
       return;
     }
+    _leftBehind = widget.selectedEntry;
     if (!_keepSearch) {
       _cancelFilter();
     }
@@ -722,6 +728,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         ? widget.navigation!.selection.toList()
         : [
             if (entry != null &&
+                entry != _leftBehind &&
                 widget.navigation!.hasUnsavedEdit?.call() != true &&
                 (_filteredEntries ?? _allEntries!).any(
                   (vm) => vm.entry == entry,
@@ -769,12 +776,17 @@ class _PasswordListContentState extends State<PasswordListContent>
     final open = widget.selectedEntry;
     if (keyboard.isShiftPressed) {
       final rows = _selectable;
-      final from = rows.indexOf(_selectionStart ?? open ?? object);
+      // What was open or clicked before can be in another group.
+      final start = [_selectionStart, open, object].nonNulls.firstWhere(
+        rows.contains,
+        orElse: () => object,
+      );
+      final from = rows.indexOf(start);
       final to = rows.indexOf(object);
       navigation.select(
         from < 0 ? [object] : rows.sublist(min(from, to), max(from, to) + 1),
       );
-      _selectionStart ??= open ?? object;
+      _selectionStart = start;
       return true;
     }
     if (isApple ? keyboard.isMetaPressed : keyboard.isControlPressed) {
@@ -1947,12 +1959,16 @@ class _SubgroupTile extends StatelessWidget {
             GroupActions.contentsOf(loc, group) ?? loc.contentsNone,
           ),
           trailing: checked == null
-              ? action ?? const Icon(AppIcons.chevronRight)
+              ? action == null
+                    ? const Icon(AppIcons.chevronRight)
+                    : NotDraggable(child: action!)
               // Everything else of the row selects it.
-              : IconButton(
-                  icon: const Icon(AppIcons.chevronRight),
-                  tooltip: loc.groupGoTo(groupName(loc, group)),
-                  onPressed: onOpen,
+              : NotDraggable(
+                  child: IconButton(
+                    icon: const Icon(AppIcons.chevronRight),
+                    tooltip: loc.groupGoTo(groupName(loc, group)),
+                    onPressed: onOpen,
+                  ),
                 ),
           onTap: onTap,
         ),
@@ -2667,7 +2683,11 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
               ),
             ),
           ),
-          ...?widget.trailing?.call(_hovered),
+          if (widget.trailing?.call(_hovered) case final buttons?) ...[
+            for (final button in buttons) ...[
+              NotDraggable(child: button),
+            ],
+          ],
         ],
       ),
     );

@@ -42,13 +42,14 @@ class GroupFormTrash extends GroupFormResult {
 }
 
 /// Asks for the name, the icon and the place of a group. For a new one,
-/// [group] is null.
+/// [group] is null, and [contents] are what will be in it.
 Future<GroupFormResult?> showGroupForm(
   BuildContext context, {
   required String title,
   required GroupLook look,
   required KdbxGroup parent,
   KdbxGroup? group,
+  List<KdbxObject> contents = const [],
   required String submitLabel,
 }) => showGroupSheet(
   context,
@@ -58,6 +59,7 @@ Future<GroupFormResult?> showGroupForm(
     look: look,
     parent: parent,
     group: group,
+    contents: contents,
     submitLabel: submitLabel,
   ),
 );
@@ -68,6 +70,7 @@ class _GroupForm extends StatefulWidget {
     required this.look,
     required this.parent,
     required this.group,
+    required this.contents,
     required this.submitLabel,
   });
 
@@ -75,6 +78,7 @@ class _GroupForm extends StatefulWidget {
   final GroupLook look;
   final KdbxGroup parent;
   final KdbxGroup? group;
+  final List<KdbxObject> contents;
   final String submitLabel;
 
   @override
@@ -124,7 +128,7 @@ class _GroupFormState extends State<_GroupForm> {
       context,
       file: widget.parent.file,
       title: AppLocalizations.of(context).pickParentTitle,
-      objects: [?widget.group],
+      objects: [?widget.group, ...widget.contents],
       chosen: _parent,
     );
     if (picked case PickedGroup(:final group) when mounted) {

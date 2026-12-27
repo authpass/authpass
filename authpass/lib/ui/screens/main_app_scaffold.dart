@@ -11,6 +11,7 @@ import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/groups/selection_bar.dart';
 import 'package:authpass/ui/screens/mail/mail_screen.dart';
 import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
@@ -606,6 +607,11 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
         ),
       ),
     );
+    final keyboard =
+        MediaQuery.viewInsetsOf(context).bottom -
+        MediaQuery.viewPaddingOf(context).bottom;
+    final isSelecting =
+        navigation.isSelecting && navigation.section == AppSection.entries;
     // One for both columns, as a message would show up in each of them
     // otherwise.
     return Theme(
@@ -613,6 +619,12 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
         snackBarTheme: theme.snackBarTheme.copyWith(
           behavior: SnackBarBehavior.floating,
           width: 480,
+          // Above the keyboard, and above the buttons for what is selected.
+          insetPadding: EdgeInsets.only(
+            top: 5,
+            bottom:
+                10 + math.max(keyboard, isSelecting ? SelectionBar.height : 0),
+          ),
         ),
       ),
       child: Scaffold(

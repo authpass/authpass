@@ -45,7 +45,9 @@ class EntryView extends StatefulWidget {
   });
 
   final EntryViewModel vm;
-  final VoidCallback onEdit;
+
+  /// Null if nothing can be changed here.
+  final VoidCallback? onEdit;
 
   /// Null if there is no point in adding one, as in the recycle bin.
   final VoidCallback? onAddWebsite;
@@ -95,7 +97,9 @@ class _EntryViewState extends State<EntryView> {
     _commonFields = Provider.of<CommonFields>(context);
     _shortcuts?.dispose();
     _shortcuts = Provider.of<KeyboardShortcutEvents>(context).registerActions({
-      EditEntryIntent: CallbackAction(onInvoke: (_) => widget.onEdit()),
+      EditEntryIntent: CallbackAction(
+        onInvoke: (_) => widget.onEdit?.call(),
+      ),
       CopyPasswordIntent: CallbackAction(
         onInvoke: (_) {
           if (!copySelectedText(context)) {
@@ -274,7 +278,10 @@ class _EntryViewState extends State<EntryView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Header(vm: widget.vm),
+                  _Header(
+                    vm: widget.vm,
+                    canMove: widget.onEdit != null,
+                  ),
                   const SizedBox(height: 20),
                   KeyShape(
                     top: _valueBand(
@@ -628,7 +635,9 @@ class _EntryViewState extends State<EntryView> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.vm});
+  const _Header({required this.vm, required this.canMove});
+
+  final bool canMove;
 
   final EntryViewModel vm;
 
@@ -654,7 +663,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              _PlaceLine(vm: vm),
+              _PlaceLine(vm: vm, canMove: canMove),
             ],
           ),
         ),
@@ -665,9 +674,10 @@ class _Header extends StatelessWidget {
 
 /// Says in which group the entry is, and moves it to another one.
 class _PlaceLine extends StatelessWidget {
-  const _PlaceLine({required this.vm});
+  const _PlaceLine({required this.vm, required this.canMove});
 
   final EntryViewModel vm;
+  final bool canMove;
 
   @override
   Widget build(BuildContext context) {
@@ -721,23 +731,25 @@ class _PlaceLine extends StatelessWidget {
             ],
           ),
         ],
-        TextButton(
-          style: TextButton.styleFrom(
-            // In line with the title, if nothing is before it.
-            padding: EdgeInsets.symmetric(horizontal: path.isEmpty ? 0 : 8),
-            minimumSize: const Size(48, 40),
+        if (canMove) ...[
+          TextButton(
+            style: TextButton.styleFrom(
+              // In line with the title, if nothing is before it.
+              padding: EdgeInsets.symmetric(horizontal: path.isEmpty ? 0 : 8),
+              minimumSize: const Size(48, 40),
+            ),
+            onPressed: () => isInTrash
+                ? actions.restore([entry])
+                : actions.pickAndMove([entry]),
+            child: Text(
+              isInTrash
+                  ? loc.restoreFromRecycleBinAction
+                  : hasGroup
+                  ? loc.selectionMove
+                  : loc.entryPutInGroup,
+            ),
           ),
-          onPressed: () => isInTrash
-              ? actions.restore([entry])
-              : actions.pickAndMove([entry]),
-          child: Text(
-            isInTrash
-                ? loc.restoreFromRecycleBinAction
-                : hasGroup
-                ? loc.selectionMove
-                : loc.entryPutInGroup,
-          ),
-        ),
+        ],
       ],
     );
   }

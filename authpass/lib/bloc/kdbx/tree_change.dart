@@ -52,7 +52,8 @@ class TreeChange {
   TreeChange._();
 
   /// In the order in which it was done.
-  final List<({KdbxObject object, KdbxGroup from, KdbxGroup to})> _moves = [];
+  final List<({KdbxObject object, KdbxGroup from, KdbxGroup to, bool wasTrash})>
+  _moves = [];
   KdbxGroup? _created;
   ({KdbxGroup group, GroupLook before, GroupLook after})? _edit;
 
@@ -122,17 +123,25 @@ class TreeChange {
       });
 
   /// Puts [objects] in the recycle bins of their vaults, with everything that
-  /// is in them.
+  /// is in them. Leaves out a group which contains the recycle bin.
   static TreeChange trash(Iterable<KdbxObject> objects) => _apply((change) {
     for (final object in topmost(objects)) {
       if (object.isInTree &&
           object.parent != null &&
-          object != object.file.recycleBin &&
-          !object.isInRecycleBin()) {
+          !object.isInRecycleBin() &&
+          !containsTrash(object)) {
         change._move(object, object.file.getRecycleBinOrCreate());
       }
     }
   });
+
+  /// Whether [object] is the recycle bin or a group around it. Other apps can
+  /// move it into a group.
+  static bool containsTrash(KdbxObject object) {
+    final bin = object.file.recycleBin;
+    return bin != null &&
+        (object == bin || object is KdbxGroup && bin.isInGroup(object));
+  }
 
   /// Takes [objects] out of the recycle bin, to where they were before.
   static TreeChange restore(Iterable<KdbxObject> objects) => _apply((change) {
@@ -159,7 +168,7 @@ class TreeChange {
     GroupLook look, {
     Iterable<KdbxObject> objects = const [],
   }) {
-    if (parent.isRemovedByMerge) {
+    if (!parent.isInTree) {
       throw KdbxObjectRemovedException(parent);
     }
     late final KdbxGroup group;
@@ -232,9 +241,14 @@ class TreeChange {
 
   void _move(KdbxObject object, KdbxGroup to) {
     final from = object.parent!;
+    final wasTrash = _isTrash(from);
     object.file.move(object, to);
-    _moves.add((object: object, from: from, to: to));
+    _moves.add((object: object, from: from, to: to, wasTrash: wasTrash));
   }
+
+  /// Whether what is in [group] is deleted.
+  static bool _isTrash(KdbxGroup group) =>
+      group == group.file.recycleBin || group.isInRecycleBin();
 
   /// Whether everything is as it was before. What was changed again meanwhile,
   /// here or on another device, stays as it is now.
@@ -247,11 +261,12 @@ class TreeChange {
         complete = false;
       }
     }
-    for (final (:object, :from, :to) in _moves.reversed) {
-      if (object.isInTree &&
-          object.parent == to &&
-          from.isInTree &&
-          canMove(object, from)) {
+    for (final (:object, :from, :to, :wasTrash) in _moves.reversed) {
+      // Another device can have put the former group in the trash. Nothing must
+      // follow it there while this says that it is back.
+      if (object.parent == to &&
+          canMove(object, from) &&
+          (wasTrash || !_isTrash(from))) {
         try {
           object.file.move(object, from);
           continue;

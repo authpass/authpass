@@ -459,6 +459,9 @@ class AppNavigation extends ChangeNotifier {
   KdbxGroup? _renaming;
 
   void startRenaming(KdbxGroup group) {
+    if (_renaming != group) {
+      _hasRenameField = false;
+    }
     _renaming = group;
     _showInTree(group);
     notifyListeners();
@@ -467,7 +470,24 @@ class AppNavigation extends ChangeNotifier {
   void stopRenaming() {
     if (_renaming != null) {
       _renaming = null;
+      _hasRenameField = false;
       notifyListeners();
+    }
+  }
+
+  /// Whether the text field for [renaming] is there. The tree only builds what
+  /// is visible.
+  bool get hasRenameField => _hasRenameField;
+  bool _hasRenameField = false;
+
+  void renameFieldAppeared() => _hasRenameField = true;
+
+  /// The text field for [group] went away with its tree. Nobody else has to
+  /// know.
+  void renameFieldDisappeared(KdbxGroup group) {
+    if (_renaming == group) {
+      _renaming = null;
+      _hasRenameField = false;
     }
   }
 
@@ -484,19 +504,21 @@ class AppNavigation extends ChangeNotifier {
     }
   }
 
-  /// What the shortcut for undo reverts, the last one last.
-  final List<TreeChange> _changes = [];
+  /// What the shortcut for undo reverts, the last one last. The message is what
+  /// the user was told about it.
+  final List<({TreeChange change, String message})> _changes = [];
 
-  void addChange(TreeChange change) {
-    _changes.add(change);
+  void addChange(TreeChange change, String message) {
+    _changes.add((change: change, message: message));
     if (_changes.length > 50) {
       _changes.removeAt(0);
     }
   }
 
-  void removeChange(TreeChange change) => _changes.remove(change);
+  void removeChange(TreeChange change) =>
+      _changes.removeWhere((item) => item.change == change);
 
-  TreeChange? get lastChange => _changes.lastOrNull;
+  ({TreeChange change, String message})? get lastChange => _changes.lastOrNull;
 
   /// Goes to [parent] if this shows something in [group], which was in there
   /// until it was deleted.
@@ -539,12 +561,27 @@ class AppNavigation extends ChangeNotifier {
   /// Whether [leaveMissing] has something to do.
   bool hasMissing(List<KdbxFile> files) =>
       !_place.isIn(files) ||
-      selection.any((object) => _isMissing(object, files));
+      [
+        ...selection,
+        ..._recentTargets,
+        ?_renaming,
+      ].any((object) => _isMissing(object, files)) ||
+      _changes.any((item) => _isGone(item.change, files));
+
+  /// Whether [change] can't be undone, as its vault is closed or as everything
+  /// it changed is gone.
+  static bool _isGone(TreeChange change, List<KdbxFile> files) =>
+      change.isObsolete || !change.files.every(files.contains);
 
   /// Leaves the places which went away with their vault, or which another
-  /// device deleted. The same goes for what is selected.
+  /// device deleted. The same goes for everything else this remembers.
   void leaveMissing(List<KdbxFile> files) {
     _history.removeWhere((place) => !place.isIn(files));
+    _recentTargets.removeWhere((group) => _isMissing(group, files));
+    _changes.removeWhere((item) => _isGone(item.change, files));
+    if (_renaming case final group? when _isMissing(group, files)) {
+      stopRenaming();
+    }
     final missing = selection
         .where((object) => _isMissing(object, files))
         .toList();

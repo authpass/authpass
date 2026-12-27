@@ -210,11 +210,10 @@ Future<void> showActionMenu(
   required String title,
   required List<MenuAction> actions,
   required Offset position,
-  bool? asSheet,
 }) async {
   const routeName = '/menu/group'; // NON-NLS
   final MenuAction? action;
-  if (asSheet ?? MainLayout.of(context) == MainLayout.phone) {
+  if (MainLayout.of(context) == MainLayout.phone) {
     action = await showModalBottomSheet<MenuAction>(
       context: context,
       useRootNavigator: true,

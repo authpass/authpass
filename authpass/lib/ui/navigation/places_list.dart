@@ -389,11 +389,13 @@ class _RenameFieldState extends State<_RenameField> {
     text: widget.group.name.get(),
   );
   final _focusNode = FocusNode();
+  late final AppNavigation _navigation = context.read<AppNavigation>();
   bool _isDone = false;
 
   @override
   void initState() {
     super.initState();
+    _navigation.renameFieldAppeared();
     _name.selection = TextSelection(
       baseOffset: 0,
       extentOffset: _name.text.length,
@@ -410,6 +412,10 @@ class _RenameFieldState extends State<_RenameField> {
 
   @override
   void dispose() {
+    if (!_isDone) {
+      // A smaller window has no tree.
+      _navigation.renameFieldDisappeared(widget.group);
+    }
     _focusNode.dispose();
     _name.dispose();
     super.dispose();
@@ -435,7 +441,7 @@ class _RenameFieldState extends State<_RenameField> {
       );
     }
     final name = _name.text;
-    context.read<AppNavigation>().stopRenaming();
+    _navigation.stopRenaming();
     if (keep) {
       GroupActions.of(context).rename(widget.group, name);
     }
@@ -708,17 +714,21 @@ class _PlaceTileState extends State<PlaceTile> {
               children: [
                 SizedBox(width: 16.0 * level.clamp(0, PlaceTile._maxLevel)),
                 if (expanded != null) ...[
-                  SizedBox.square(
-                    dimension: 48,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      icon: Icon(
-                        expanded ? AppIcons.expandMore : AppIcons.chevronRight,
-                        size: 20,
-                        color: color,
+                  NotDraggable(
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          expanded
+                              ? AppIcons.expandMore
+                              : AppIcons.chevronRight,
+                          size: 20,
+                          color: color,
+                        ),
+                        tooltip: widget.expandTooltip,
+                        onPressed: onExpand,
                       ),
-                      tooltip: widget.expandTooltip,
-                      onPressed: onExpand,
                     ),
                   ),
                 ] else ...[
@@ -780,11 +790,13 @@ class _PlaceTileState extends State<PlaceTile> {
                 if (onMenu != null &&
                     nameField == null &&
                     (widget.showsMenu || pointsHere)) ...[
-                  Builder(
-                    builder: (context) => IconButton(
-                      icon: Icon(AppIcons.more, size: 20, color: color),
-                      tooltip: loc.groupMenu(name),
-                      onPressed: () => onMenu(menuPositionOf(context)),
+                  NotDraggable(
+                    child: Builder(
+                      builder: (context) => IconButton(
+                        icon: Icon(AppIcons.more, size: 20, color: color),
+                        tooltip: loc.groupMenu(name),
+                        onPressed: () => onMenu(menuPositionOf(context)),
+                      ),
                     ),
                   ),
                 ],

@@ -1,5 +1,6 @@
 import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
@@ -248,7 +249,10 @@ void main() {
       holding: LogicalKeyboardKey.control,
     );
     expect(place('Travel'), findsOneWidget);
-    expect(message(loc.changeUndone), findsOneWidget);
+    expect(
+      message(loc.changeUndoneWhat(loc.changeRenamed('Trips'))),
+      findsOneWidget,
+    );
   });
 
   testWidgets('leaving the name of a group keeps what was typed', (
@@ -501,17 +505,241 @@ void main() {
     expect(entry('Bank').parent, root);
   });
 
+  /// Another device deletes the entry with [title] for good.
+  Future<void> removeElsewhere(WidgetTester tester, String title) async {
+    await tester.runAsync(() async {
+      final remote = await file.kdbxFormat.read(
+        await file.save(),
+        file.credentials,
+      );
+      remote.deletePermanently(
+        remote.body.rootGroup.getAllEntries().singleWhere(
+          (entry) => entry.label == title,
+        ),
+      );
+      file.merge(remote);
+    });
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('another device removes a selected entry', (tester) async {
     await show(tester);
     await longPress(tester, row('Bank'));
     await tap(tester, row('Router'));
-    file.deletePermanently(entry('Bank'));
-    await tester.pumpAndSettle();
+    await removeElsewhere(tester, 'Bank');
     expect(find.text(loc.selectionCount(1)), findsOneWidget);
-    file.deletePermanently(entry('Router'));
-    await tester.pumpAndSettle();
+    await removeElsewhere(tester, 'Router');
     expect(find.byType(SelectionBar), findsNothing);
   });
+
+  testWidgets('a group goes away while its menu is open', (tester) async {
+    await show(tester);
+    await go(tester, 'Travel');
+    await tap(tester, find.byTooltip(loc.groupMenu('Travel')));
+    file.deletePermanently(groupOf('Travel'));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text(loc.groupNameAndIcon));
+    expect(message(loc.changeImpossible), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an entry closes once it is deleted for good', (tester) async {
+    await show(tester, size: computer, platform: TargetPlatform.windows);
+    navigation().go(GroupPlace(file.recycleBin!));
+    await tester.pumpAndSettle();
+    await tap(tester, row('Old'));
+    expect(find.byType(EntryView), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.delete);
+    await tap(tester, find.text(loc.deleteForGood));
+    expect(find.byType(EntryDetailsScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Delete leaves an entry alone which was open before', (
+    tester,
+  ) async {
+    await show(tester, size: computer, platform: TargetPlatform.windows);
+    await tap(tester, row('Hotel'));
+    await go(tester, 'Travel');
+    await press(tester, LogicalKeyboardKey.delete);
+    expect(entry('Hotel').parent, groupOf('Travel'));
+    await tap(tester, row('Hotel'));
+    await press(tester, LogicalKeyboardKey.delete);
+    expect(entry('Hotel').isInRecycleBin(), isTrue);
+
+    // Nobody sees any more what this undoes.
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    await press(
+      tester,
+      LogicalKeyboardKey.keyZ,
+      holding: LogicalKeyboardKey.control,
+    );
+    expect(entry('Hotel').parent, groupOf('Travel'));
+    expect(
+      message(
+        loc.changeUndoneWhat(loc.changeTrashed(1, loc.quotedTitle('Hotel'))),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Shift selects from the last click in this group', (
+    tester,
+  ) async {
+    await show(tester, size: computer, platform: TargetPlatform.windows);
+    await tap(tester, row('Hotel'));
+    await go(tester, 'Work');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+    await tap(tester, row('Mail'));
+    expect(navigation().selection, {entry('Mail')});
+    await tap(tester, find.widgetWithText(ListTile, 'Servers'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+    expect(navigation().selection, {entry('Mail'), groupOf('Servers')});
+  });
+
+  testWidgets('a new entry which stays empty goes with its group', (
+    tester,
+  ) async {
+    await show(tester, size: computer);
+    await go(tester, 'Travel');
+    await tap(tester, find.byIcon(AppIcons.add).first);
+    expect(root.getAllEntries(), hasLength(7));
+    await rightClick(tester, place('Travel'));
+    await tap(tester, find.text(loc.groupRemoveOnly));
+    await tap(tester, row('Hotel'));
+    expect(root.getAllEntries(), hasLength(6));
+    expect(entry('Hotel').parent, root);
+  });
+
+  testWidgets('a new group cannot be in a group which moves into it', (
+    tester,
+  ) async {
+    await show(tester, size: computer);
+    await rightClick(tester, place('Work'));
+    await tap(tester, find.text(loc.moveToAction));
+    await tap(tester, find.widgetWithText(PlaceTile, loc.placesNewGroup));
+    await tap(tester, find.text(loc.groupParentLabel));
+    final picker = find.byType(BottomSheet).evaluate().isEmpty
+        ? find.byType(Dialog).last
+        : find.byType(BottomSheet).last;
+    expect(
+      find.descendant(of: picker, matching: place('Travel')),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: picker, matching: place('Work')), findsNothing);
+  });
+
+  testWidgets('a group whose row is not visible is renamed in the form', (
+    tester,
+  ) async {
+    await show(tester, size: computer, platform: TargetPlatform.windows);
+    for (var i = 0; i < 40; i++) {
+      file.createGroup(parent: root, name: 'Group ${100 + i}');
+    }
+    await tester.pumpAndSettle();
+    navigation().go(GroupPlace(groupOf('Work')));
+    await tester.pumpAndSettle();
+    expect(place('Work'), findsNothing);
+    await press(tester, LogicalKeyboardKey.f2);
+    expect(find.text(loc.groupEditTitle), findsOneWidget);
+    expect(navigation().renaming, isNull);
+  });
+
+  testWidgets('a smaller window ends changing a name in the tree', (
+    tester,
+  ) async {
+    await show(tester, size: computer, platform: TargetPlatform.windows);
+    navigation().go(GroupPlace(groupOf('Travel')));
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.f2);
+    expect(navigation().renaming, groupOf('Travel'));
+    tester.view.physicalSize = tablet;
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = computer;
+    await tester.pumpAndSettle();
+    expect(navigation().renaming, isNull);
+    expect(groupOf('Travel').isInTree, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a message is above the keyboard and above the selection', (
+    tester,
+  ) async {
+    await show(tester, size: tablet);
+    GroupActions.of(
+      tester.element(find.byType(PasswordList)),
+    ).trash([entry('Bank')]);
+    await tester.pumpAndSettle();
+    final undo = find.text(loc.undoButtonLabel);
+    expect(tester.getBottomLeft(undo).dy, greaterThan(820));
+    navigation().select([entry('Router')]);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(undo).dy,
+      lessThan(tester.getTopLeft(find.byType(SelectionBar)).dy),
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(undo).dy, lessThan(600));
+    await tap(tester, undo);
+    expect(entry('Bank').parent, root);
+  });
+
+  testWidgets('undo stays for somebody with a screen reader', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await show(tester);
+    GroupActions.of(
+      tester.element(find.byType(PasswordList)),
+    ).trash([entry('Bank')]);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.undoButtonLabel), findsOneWidget);
+  });
+
+  testWidgets('asks with everything that is in several groups', (
+    tester,
+  ) async {
+    await show(tester);
+    TreeChange.trash([groupOf('Work'), groupOf('Travel')]);
+    await go(tester, file.recycleBin!.name.get()!);
+    navigation().select([groupOf('Work'), groupOf('Travel'), entry('Old')]);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip(loc.deleteForGood));
+    expect(
+      find.text(
+        loc.deleteForGoodBodyWith(
+          loc.contentsBoth(loc.contentsEntries(4), loc.contentsGroups(3)),
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  for (final (width, scale) in [
+    (320.0, 1.0),
+    (360.0, 1.3),
+    (400.0, 2.0),
+    (320.0, 2.0),
+  ]) {
+    testWidgets('the selection fits in the trash at $width, $scale', (
+      tester,
+    ) async {
+      await show(tester, size: Size(width, 900), textScale: scale);
+      navigation()
+        ..go(GroupPlace(file.recycleBin!))
+        ..select([entry('Old')]);
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.byTooltip(loc.restoreFromRecycleBinAction));
+      expect(entry('Old').parent, root);
+    });
+  }
 
   testWidgets('the trash restores, and asks before it deletes for good', (
     tester,
@@ -656,6 +884,19 @@ void main() {
       );
       expect(entry('Bank').parent, root);
     });
+
+    testWidgets('may move a little on a button in a row', (tester) async {
+      await show(tester, size: computer, platform: TargetPlatform.windows);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byTooltip(loc.placesShowSubgroups('Work'))),
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.moveBy(const Offset(2, 1));
+      await gesture.moveBy(const Offset(1, 1));
+      await drop(tester, gesture);
+      expect(place('Servers'), findsOneWidget);
+      expect(navigation().place, const AllEntries());
+    });
   });
 
   testWidgets('a finger still swipes to copy', (tester) async {
@@ -686,7 +927,7 @@ void main() {
     testWidgets('large text fits everywhere at ${size.width}', (tester) async {
       await show(tester, size: size, textScale: 2);
       await longPress(tester, row('Bank'));
-      await tap(tester, button(loc.selectionMove));
+      await tap(tester, find.byTooltip(loc.selectionMove));
       expect(find.byType(GroupSheetTitle), findsOneWidget);
       await tap(tester, place(loc.placesNewGroup));
       expect(button(loc.groupCreateAndMove), findsOneWidget);
@@ -696,6 +937,16 @@ void main() {
 
   test('contents', () {
     final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
-    expect(GroupActions.contentsOf(loc, file.body.rootGroup), isNull);
+    final root = file.body.rootGroup;
+    String? contents() => GroupActions.contentsOf(loc, root);
+    expect(contents(), isNull);
+    final work = file.createGroup(parent: root, name: 'Work');
+    expect(contents(), loc.contentsGroups(1));
+    work.addEntry(KdbxEntry.create(file, work));
+    expect(
+      contents(),
+      loc.contentsBoth(loc.contentsEntries(1), loc.contentsGroups(1)),
+    );
+    expect(GroupActions.contentsOf(loc, work), loc.contentsEntries(1));
   });
 }

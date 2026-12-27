@@ -47,6 +47,21 @@ class TreeDraggable extends StatelessWidget {
         );
 }
 
+/// A button in a [TreeDraggable]. A click on it stays one, even if the mouse
+/// moves a little.
+class NotDraggable extends StatelessWidget {
+  const NotDraggable({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    // This gets it before the row around it.
+    onPointerDown: (event) => _MouseDragRecognizer.ignored = event.pointer,
+    child: child,
+  );
+}
+
 class _Dragged extends StatelessWidget {
   const _Dragged({required this.label, required this.theme});
 
@@ -103,8 +118,15 @@ class _MouseDragRecognizer extends MultiDragGestureRecognizer {
         allowedButtonsFilter: (buttons) => buttons == kPrimaryButton,
       );
 
+  /// The pointer which is on a [NotDraggable].
+  static int? ignored;
+
   final VoidCallback onClick;
   bool _isDisposed = false;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      event.pointer != ignored && super.isPointerAllowed(event);
 
   @override
   MultiDragPointerState createNewPointerState(PointerDownEvent event) =>
