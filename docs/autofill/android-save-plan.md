@@ -1,9 +1,8 @@
 # Android: saving logins, and asking less often
 
-Status: [decided](#decisions) on 2026-12-26, after two reviews. Part 1 is built
-and tested on the Galaxy A54. Part 2 is [built](#built), but not tested on a
-phone yet. The [test app](#what-the-test-app-showed) answered
-the open questions there.
+Status: [decided](#decisions) on 2026-12-26, after two reviews. Parts 1 and
+[2](#built) are built and tested on the Galaxy A54. The
+[test app](#what-the-test-app-showed) answered the open questions there.
 It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
 writing from [passkeys.md](passkeys.md#android) and
 [autofill-and-save.md](../agent-access/autofill-and-save.md).
@@ -201,17 +200,33 @@ On 27 December 2026.
 with other certificates, properly replaced ones and several signers. Robolectric
 can't check a certificate itself, so a small replacement does it there.
 
+**Tested on the Galaxy A54** with Android 17, synthetic vaults and a small login app:
+
+| Case | Result |
+| --- | --- |
+| First fill in the app | Shows its name and package, asks, and offers the checkbox |
+| Again, from the search or directly from the suggestion | Fills without a question |
+| Again after an unlock, also with AuthPass stopped before | The same |
+| Another login in the same app | Asks |
+| A suggestion older than a minute | Asks after the unlock, and says that it isn't new |
+| The app signed with another key | Asks for every login, with the warning. Allowing it again works |
+| Removed in the settings, with the vault closed | Asks again |
+| Firefox, login without a website | The checkbox adds the website to the vault file. The next fill doesn't ask |
+| Firefox, login of another domain | No checkbox |
+| Firefox, after an unlock | No checkbox |
+
+**Large vaults.** The first version hashed every login once something was allowed in
+the app. With 5000 logins that took 1.5 seconds on the phone, so there was only
+"Unlock AuthPass". A Mac needed 12 ms for 2000 logins and didn't show the problem.
+Each permission now starts with two characters of the random id of its entry, and
+only logins which start the same are hashed. The same vault takes 41 to 118 ms, as
+without a permission. Measured with an optimized build, five requests each.
+
 **Untested**
 
-- Everything on a phone: a second fill after allowing, also after an unlock, and
-  whether Android tells the name and certificate with the new `<queries>` entry.
-- An app that was really signed with another or a replaced certificate.
-- Adding a website in a real browser, and saving it to a cloud vault.
-- The window after an unlock as a whole. Its Flutter part and the native part which
-  fills have separate tests.
-- The time for a large vault. If a login is allowed in an app, each suggestion there
-  hashes all logins without a link. That took 12 ms for 2000 logins on a Mac, and
-  AuthPass has 300 ms to answer.
+- Chrome, which wasn't set to use another service on that phone.
+- An app whose developer replaced the certificate properly.
+- Adding a website to a cloud vault.
 - How the windows look with long names, large text and in landscape.
 
 ## 3. Save after signing in
