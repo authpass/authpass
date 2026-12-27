@@ -127,6 +127,7 @@ class SetupBloc extends KdbxBloc {
     required String databaseName,
     bool openAfterCreate = false,
     CloudStorageSaveTarget? target,
+    void Function(KdbxFile file)? fill,
   }) async {
     created.add((databaseName, password));
     return source;
