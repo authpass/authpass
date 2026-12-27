@@ -97,7 +97,7 @@ class PopupSelectionActivity : Activity() {
         val id = app.begin()
         fun unlock() {
             app.selection.clear()
-            val offer = app.offerUnlock(id, row.plan, row.login) ?: return finish()
+            val offer = app.offerUnlock(id, row.plan, row.login, old = true) ?: return finish()
             startUnlock(offer)
         }
         if (!app.valid(id)) return unlock()

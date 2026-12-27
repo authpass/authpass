@@ -25,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -205,7 +206,7 @@ class AlwaysAllowTest : PopupWindow() {
         install(APP, "Fixture", "second")
         val row = suggest()
         assertEquals(emptyList<String>(), permission()["allowed"])
-        assertEquals(listOf(LOGIN), permission()["changed"])
+        assertEquals(true, permission()["changed"])
         val activity = tap(row, login).get()
         assertAsks(activity, "changedWarning")
 
@@ -215,6 +216,18 @@ class AlwaysAllowTest : PopupWindow() {
         assertEquals(State.ALLOWED, app.permissions.check(plan, LOGIN))
         install(APP, "Fixture", "first")
         assertEquals(State.CHANGED, app.permissions.check(plan, LOGIN))
+    }
+
+    @Test
+    fun anotherCertificateWarnsForEveryLoginUntilTheAppIsAllowed() {
+        app.permissions.allow(plan, LOGIN)
+        install(APP, "Fixture", "second")
+        assertAsks(tap(suggest(permit = OTHER_LOGIN), login).get(), "changedWarning")
+        app.permissions.allow(plan, OTHER_LOGIN)
+        // The first login has to be allowed again, but there is nothing to warn of.
+        assertAsks(tap(suggest(), login).get())
+        assertEquals(false, permission()["changed"])
+        assertEquals(listOf(OTHER_LOGIN), permission()["allowed"])
     }
 
     @Test
@@ -352,13 +365,49 @@ class AlwaysAllowTest : PopupWindow() {
     }
 
     @Test
+    fun theUnlockWindowStoresThePermissionOnlyWithAFill() {
+        assertFalse(unlockAndFill("allowed" to LOGIN))
+        assertTrue(unlockAndFill())
+        assertFalse(unlockAndFill("always" to LOGIN, "password" to ""))
+        assertEquals(State.NONE, app.permissions.check(plan, LOGIN))
+        assertTrue(unlockAndFill("always" to LOGIN))
+        assertEquals(State.ALLOWED, app.permissions.check(plan, LOGIN))
+    }
+
+    @Test
     fun theUnlockWindowChecksTheCertificateBeforeItFills() {
-        assertTrue(app.permissions.accepts(plan, null))
-        assertFalse(app.permissions.accepts(plan, LOGIN))
         app.permissions.allow(plan, LOGIN)
-        assertTrue(app.permissions.accepts(plan, LOGIN))
+        assertTrue(unlockAndFill("allowed" to LOGIN))
+        assertFalse(unlockAndFill("allowed" to OTHER_LOGIN))
+        // Dart always asks after an old row. It must not say otherwise.
+        assertFalse(unlockAndFill("allowed" to LOGIN, old = true))
+        assertTrue(unlockAndFill(old = true))
         install(APP, "Fixture", "second")
-        assertFalse(app.permissions.accepts(plan, LOGIN))
+        assertFalse(unlockAndFill("allowed" to LOGIN))
+    }
+
+    @Test
+    fun theUnlockWindowKnowsThatTheRowWasOld() {
+        val row = suggest()
+        app.begin()
+        app.shownRows.forgetLogins()
+        tap(row, login)
+        idle(1)
+        val arguments = app.unlockArguments(app.unlock!!)
+        assertEquals(true, arguments["old"])
+        assertNull(arguments["login"])
+        assertEquals(false, app.unlockArguments(offer(old = false))["old"])
+    }
+
+    private fun offer(old: Boolean) = app.offerUnlock(app.begin(), plan, old = old)!!
+
+    /** Without the Flutter window, which can't run here. */
+    private fun unlockAndFill(vararg values: Pair<String, String>, old: Boolean = false): Boolean {
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        val filled = activity.fillAfterUnlock(app, offer(old),
+            mapOf("username" to "someone", "password" to "synthetic") + values)
+        assertEquals(if (filled) Activity.RESULT_OK else Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+        return filled
     }
 
     @Test

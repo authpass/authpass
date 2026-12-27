@@ -147,13 +147,13 @@ void main() {
   /// What the native side knows about the app which is asking.
   Map<String, Object> permission({
     List<KdbxEntry> allowed = const [],
-    List<KdbxEntry> changed = const [],
+    bool changed = false,
     bool offered = true,
   }) => {
     'key': permitKey,
     'offered': offered,
     'allowed': allowed.map(permit).toList(),
-    'changed': changed.map(permit).toList(),
+    'changed': changed,
   };
 
   void request({
@@ -163,6 +163,7 @@ void main() {
     List<Map<String, String?>> claims = const [site],
     bool? popupUsername,
     KdbxEntry? tapped,
+    bool? old,
     String? appName,
     Map<String, Object>? permission,
     bool accepted = true,
@@ -181,6 +182,7 @@ void main() {
           'username': popupUsername,
           'loginKey': loginKey,
         },
+        'old': old ?? tapped != null,
         if (tapped != null) ...{
           'login': autofillLoginHash(tapped, loginKey),
         },
@@ -1180,9 +1182,9 @@ void main() {
       tester,
     ) async {
       final entry = add('Allowed');
-      final other = add('Other');
+      add('Other');
       await tester.pump();
-      final allowed = permission(allowed: [entry], changed: [other]);
+      final allowed = permission(allowed: [entry]);
       final matches =
           await menu(1, permission: allowed) as Map<Object?, Object?>;
       expect(matches['labels'], ['Allowed · s•••']);
@@ -1585,7 +1587,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, isEmpty);
     expect(find.byType(PasswordEntryTile), findsNWidgets(2));
-    await tester.tap(find.text('Account'));
+    // The list behind it belongs to the same old suggestion.
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.text(loc.autofillOldWarning), findsOneWidget);
+    await tester.tap(find.text('Share once'));
     await tester.pumpAndSettle();
     expect(sent.single.method, 'fill');
   });
@@ -1677,8 +1684,8 @@ void main() {
   testWidgets('an app with another certificate asks with a warning', (
     tester,
   ) async {
-    final entry = add('Account', 'androidapp://app.example.reader');
-    appRequest(permission(changed: [entry]));
+    add('Account', 'androidapp://app.example.reader');
+    appRequest(permission(changed: true));
     await picker(tester);
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
@@ -1711,6 +1718,24 @@ void main() {
       'username': 'synthetic',
       'password': 'dummy',
     });
+  });
+
+  testWidgets('an old search asks after an unlock too', (tester) async {
+    final entry = add('Account');
+    request(
+      package: 'app.example.reader',
+      trusted: false,
+      claims: [],
+      popupUsername: true,
+      permission: permission(allowed: [entry]),
+      old: true,
+    );
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text(AppLocalizationsEn().autofillOldWarning), findsOneWidget);
+    expect(sent, isEmpty);
   });
 
   testWidgets('an app that cannot be recognized has no checkbox', (

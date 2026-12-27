@@ -434,7 +434,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     }
 
     /** [login] is the hash of the login that was tapped before, if any. */
-    internal fun offerUnlock(id: Int, plan: PopupPlan, login: String? = null): UnlockOffer? {
+    internal fun offerUnlock(
+        id: Int, plan: PopupPlan, login: String? = null, old: Boolean = false,
+    ): UnlockOffer? {
         if (sequence != id || !unlocked() || menu != null) return null
         // A timed-out lookup can still reply. Discard its Dart handles.
         channel?.invokeMethod("cancel", mapOf("id" to id))
@@ -442,7 +444,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         menuExpiry = null
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, WINDOW_MS)
-        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS, login).also { unlock = it }
+        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS, login, old).also { unlock = it }
     }
 
     internal fun canUnlock(offer: UnlockOffer) = unlock === offer && unlocked() &&

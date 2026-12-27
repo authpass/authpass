@@ -29,7 +29,7 @@ internal class AppPermissions(private val context: Context) {
         NONE,
         ALLOWED,
 
-        /** Allowed before, but somebody else signed the app now. */
+        /** A login was allowed here, but somebody else signed the app now. */
         CHANGED
     }
 
@@ -50,13 +50,12 @@ internal class AppPermissions(private val context: Context) {
     fun arguments(plan: PopupPlan): Map<String, Any?> {
         val app = plan.activity.packageName
         val permission = if (plan.site != null) null else {
-            val logins = store.all.keys.filter { it.startsWith("$app ") }
-                .map { it.substringAfter(' ') }.groupBy { check(plan, it) }
+            val logins = logins(app)
             mapOf(
                 "key" to key,
                 "offered" to canAllow(plan),
-                "allowed" to logins[State.ALLOWED].orEmpty(),
-                "changed" to logins[State.CHANGED].orEmpty(),
+                "allowed" to logins.filterValues { it }.keys.toList(),
+                "changed" to changed(app, logins),
             )
         }
         return mapOf("appName" to name(app), "permission" to permission)
@@ -66,23 +65,26 @@ internal class AppPermissions(private val context: Context) {
     fun check(plan: PopupPlan, login: String?): State {
         if (plan.site != null || login == null) return State.NONE
         val app = plan.activity.packageName
-        val certificate = store.getString("$app $login", null) ?: return State.NONE
-        // This also accepts a certificate which the developer replaced properly.
-        val same = packages.hasSigningCertificate(
-            app, Base64.getDecoder().decode(certificate), PackageManager.CERT_INPUT_SHA256
-        )
+        val logins = logins(app)
         return when {
-            same -> State.ALLOWED
-            // Android hides the app, so nobody knows whether it changed.
-            signing(app) == null -> State.NONE
-            else -> State.CHANGED
+            logins[login] == true -> State.ALLOWED
+            changed(app, logins) -> State.CHANGED
+            else -> State.NONE
         }
     }
 
-    /** [login] was chosen after an unlock, and Dart asked no question because it
-     * was allowed when the window opened. Null if there was a question, or if the
-     * login is saved for this website. */
-    fun accepts(plan: PopupPlan, login: String?) = login == null || check(plan, login) == State.ALLOWED
+    /** Every login that was allowed in this app, and whether it still has the
+     * same certificate. That includes one which the developer replaced properly. */
+    private fun logins(app: String) = store.all.filterKeys { it.startsWith("$app ") }
+        .map { (key, certificate) ->
+            key.substringAfter(' ') to packages.hasSigningCertificate(
+                app, Base64.getDecoder().decode(certificate as String), PackageManager.CERT_INPUT_SHA256
+            )
+        }.toMap()
+
+    /** Unknown if Android hides the app. */
+    private fun changed(app: String, logins: Map<String, Boolean>) =
+        false in logins.values && signing(app) != null
 
     /** Not for an app with several signers, or one that Android hides from us. */
     fun canAllow(plan: PopupPlan) = plan.site == null && certificate(plan.activity.packageName) != null
@@ -91,7 +93,10 @@ internal class AppPermissions(private val context: Context) {
         if (plan.site != null) return false
         val app = plan.activity.packageName
         val certificate = certificate(app) ?: return false
-        store.edit().putString("$app $login", Base64.getEncoder().encodeToString(certificate)).apply()
+        val edit = store.edit()
+        // Whoever trusts the app as it is now needs no more warnings about it.
+        logins(app).filterValues { !it }.keys.forEach { edit.remove("$app $it") }
+        edit.putString("$app $login", Base64.getEncoder().encodeToString(certificate)).apply()
         return true
     }
 

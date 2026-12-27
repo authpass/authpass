@@ -39,27 +39,22 @@ class _AppPermission {
   _AppPermission(Map<Object?, Object?> data)
     : offered = data['offered'] == true, // NON-NLS
       _key = data['key'] as Uint8List, // NON-NLS
-      _allowed = _logins(data['allowed']), // NON-NLS
-      _changed = _logins(data['changed']); // NON-NLS
-
-  static Set<String> _logins(Object? data) =>
-      (data as List<Object?>).cast<String>().toSet();
+      _allowed = {...(data[nonNls('allowed')] as List).cast<String>()},
+      changed = data['changed'] == true; // NON-NLS
 
   /// Whether Android tells enough about the app to recognize it again.
   final bool offered;
+
+  /// A login was allowed here, but the app is signed by somebody else now.
+  final bool changed;
   final Uint8List _key;
   final Set<String> _allowed;
-  final Set<String> _changed;
 
   /// Unlike the hash of an old suggestion, this one stays the same.
   String hash(KdbxEntry entry) => autofillLoginHash(entry, _key);
 
   bool allows(KdbxEntry entry) =>
       _allowed.isNotEmpty && _allowed.contains(hash(entry));
-
-  /// It was allowed, but the app is signed by somebody else now.
-  bool changed(KdbxEntry entry) =>
-      _changed.isNotEmpty && _changed.contains(hash(entry));
 }
 
 /// One private AutofillActivity owns both this request and the result channel.
@@ -71,6 +66,7 @@ class AndroidAutofillRequest {
     this._webTargetsCovered,
     this._claims,
     this.popupNeedsUsername,
+    this._old,
     this._login,
     this._loginKey,
     this._appName,
@@ -92,6 +88,7 @@ class AndroidAutofillRequest {
         return _claim(domain);
       }).toList(),
       data['popupPicker'] == true ? data['username'] as bool : null, // NON-NLS
+      data['old'] == true, // NON-NLS
       data['login'] as String?, // NON-NLS
       data['loginKey'] as Uint8List?, // NON-NLS
       data['appName'] as String?, // NON-NLS
@@ -118,6 +115,9 @@ class AndroidAutofillRequest {
   final List<String?> _claims;
   // Null selects the legacy plugin. Only the private picker supplies a plan.
   final bool? popupNeedsUsername;
+  // Somebody tapped an old suggestion before the vault was open. The app with
+  // the form could have sent that tap by itself, so every login needs a question.
+  final bool _old;
   // The login of an old suggestion, from [autofillLoginHash].
   final String? _login;
   final Uint8List? _loginKey;
@@ -359,17 +359,14 @@ class AndroidAutofillRequest {
   /// a non-default port on the requesting page.
   ///
   /// A login which is always allowed in the app needs no question either. The
-  /// native side then checks the certificate of the app again.
-  ///
-  /// [old] is for [tappedLogin]. The app with the form could have sent that
-  /// tap by itself, so it always leads to a question.
+  /// native side then checks the certificate of the app again. After an old
+  /// suggestion there is always a question.
   Future<bool> fill(
     BuildContext context,
     KdbxEntry entry,
     CommonFields fields,
-    ValueChanged<AutofillOutcome> onOutcome, {
-    bool old = false,
-  }) async {
+    ValueChanged<AutofillOutcome> onOutcome,
+  ) async {
     final username = popupNeedsUsername;
     if (_busyOrSent || !_live(context, entry)) {
       return false;
@@ -382,7 +379,7 @@ class AndroidAutofillRequest {
       final modified = entry.times.lastModificationTime.get();
       final allowed = isAllowed(entry);
       final certain = allowed || isVerified(entry);
-      final ask = old || !certain;
+      final ask = _old || !certain;
       var always = false;
       if (ask) {
         final approved = await _confirm(
@@ -458,8 +455,7 @@ class AndroidAutofillRequest {
     final (alwaysLabel, alwaysHint) = alwaysTexts(loc);
     final warning = switch (permission) {
       _ when certain => loc.autofillOldWarning,
-      final permission? when permission.changed(entry) =>
-        loc.autofillChangedWarning,
+      _AppPermission(changed: true) => loc.autofillChangedWarning,
       _ when popupNeedsUsername == false => loc.autofillPasswordOnlyWarning,
       _ => loc.autofillWarning,
     };
