@@ -58,7 +58,7 @@ try {
     await page('Runtime.evaluate', {
       expression: `link.hidden = true; button.hidden = button.disabled = false;
         show('setup', 'Set up autofill', 'Connect to AuthPass',
-          'First choose Preferences → AutoFill → Pair Chrome in AuthPass (Chrome autofill in version 1.10.0). Then click Compare codes here.')`,
+          'First choose Settings → AutoFill → Pair Chrome in AuthPass (Preferences → Chrome autofill in version 1.10.0). Then click Compare codes here.')`,
     });
     await capture('connect');
 
