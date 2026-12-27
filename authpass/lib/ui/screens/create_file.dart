@@ -561,12 +561,20 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         );
         // On the page for an own password, the switch asked already.
         final offerQuickUnlock = !isOwn && await _supportsQuickUnlock(kdbxBloc);
+        var typesPassword = !offerQuickUnlock;
         if (isOwn && _canQuickUnlock) {
           final enabled =
               _wantsQuickUnlock && await kdbxBloc.enableQuickUnlock(created);
+          typesPassword = !enabled;
           _progress.outcome(
             OnboardingStep.quickUnlock,
             enabled ? OnboardingOutcome.done : OnboardingOutcome.later,
+          );
+        }
+        if (typesPassword) {
+          await kdbxBloc.appDataBloc.updateSetup(
+            created.uuid,
+            (b) => b.paperFirst = true,
           );
         }
         // The offer is a step of its own.

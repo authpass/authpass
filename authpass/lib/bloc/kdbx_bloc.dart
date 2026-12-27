@@ -3793,6 +3793,44 @@ class KdbxBloc {
     }),
   );
 
+  /// Whether [source] is a file in the folder of AuthPass, where a new vault
+  /// starts. Nobody chose that place, so it can go after the vault moved.
+  Future<bool> isInOwnFolder(FileSource source) async {
+    if (source is! FileSourceLocal ||
+        source.filePickerIdentifier != null ||
+        source.macOsSecureBookmark != null) {
+      return false;
+    }
+    final folder = await PathUtils().getAppDocDirectory(ensureCreated: false);
+    return folder.fileSystem.path.isWithin(folder.path, source.file.path) &&
+        source.file.existsSync();
+  }
+
+  /// Deletes [old], the file from which [vault] moved to another place. Before
+  /// that it reads the vault there again, and throws if it isn't complete.
+  Future<void> deleteMovedFile(
+    KdbxOpenedFile vault,
+    FileSourceLocal old,
+  ) async {
+    if (!await isInOwnFolder(old) || fileForFileSource(old) != null) {
+      throw StateError('Not a file which was left behind.'); // NON-NLS
+    }
+    final stored = await fileForKdbxFile(
+      vault.kdbxFile,
+    ).fileSource.content(updateCache: false).last;
+    if (stored.source != FileContentSource.origin ||
+        !ByteUtils.eq(
+          stored.content,
+          fileForKdbxFile(vault.kdbxFile).kdbxFileContent.content,
+        )) {
+      throw StateError('The vault in the other place differs.'); // NON-NLS
+    }
+    await old.file.delete();
+    await appDataBloc.update((builder, data) {
+      builder.previousFiles.removeWhere((other) => other.uuid == old.uuid);
+    });
+  }
+
   /// The current state of [file] as an encrypted database, including changes
   /// which were not saved yet.
   ///

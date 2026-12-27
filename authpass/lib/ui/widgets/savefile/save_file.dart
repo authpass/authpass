@@ -95,7 +95,11 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
             widget.onSave(kdbxBloc.saveAs(widget.file, fs));
           }
         } else {
-          final result = await _saveAsCloudStorage(widget.cs!);
+          final result = await chooseCloudPlace(
+            context,
+            widget.file,
+            widget.cs!,
+          );
           if (result != null) {
             widget.onSave(
               kdbxBloc.saveAsNewFile(widget.file, result, widget.cs!),
@@ -149,21 +153,24 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
       macOsSecureBookmark: macOsBookmark,
     );
   }
+}
 
-  Future<CloudStorageSelectorSaveResult?> _saveAsCloudStorage(
-    CloudStorageProvider cs,
-  ) async {
-    _logger.fine('pushing cloud storage selector.');
-    final createFileInfo = await Navigator.of(context).push(
-      CloudStorageSelector.route(
-        cs,
-        CloudStorageBrowserConfig(
-          defaultFileName: path.basename(widget.file.fileSource.displayPath),
-          isSave: true,
-        ),
+/// Lets somebody sign in to [cs], and choose a folder and a name for [file].
+Future<CloudStorageSelectorSaveResult?> chooseCloudPlace(
+  BuildContext context,
+  KdbxOpenedFile file,
+  CloudStorageProvider cs,
+) async {
+  _logger.fine('pushing cloud storage selector.');
+  final createFileInfo = await Navigator.of(context).push(
+    CloudStorageSelector.route(
+      cs,
+      CloudStorageBrowserConfig(
+        defaultFileName: path.basename(file.fileSource.displayPath),
+        isSave: true,
       ),
-    );
-    _logger.fine('done. $createFileInfo');
-    return createFileInfo;
-  }
+    ),
+  );
+  _logger.fine('done. $createFileInfo');
+  return createFileInfo;
 }

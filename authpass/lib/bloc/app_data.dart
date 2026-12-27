@@ -89,6 +89,16 @@ abstract class VaultSetup implements Built<VaultSetup, VaultSetupBuilder> {
   /// When something was put off last.
   DateTime? get putOffAt;
 
+  /// When only a copy was saved in a second place.
+  DateTime? get copySavedAt;
+
+  /// Whether there was no other way than to type the master password right after
+  /// creating the vault. Then having it on paper comes first.
+  bool? get paperFirst;
+
+  /// Since when the current master password is on paper.
+  DateTime? get paperAt;
+
   /// After how many days it was counted last what is done.
   int? get checkedDays;
 

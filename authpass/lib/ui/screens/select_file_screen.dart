@@ -9,6 +9,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
@@ -601,11 +602,19 @@ class _RecentVaultTile extends StatelessWidget {
         },
       );
 
-  Future<void> _forget(AppDataBloc appDataBloc) =>
-      appDataBloc.update((builder, data) {
-        // Another tab can have changed its name.
-        builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
-      });
+  Future<void> _forget(AppDataBloc appDataBloc) async {
+    await appDataBloc.update((builder, data) {
+      // Another tab can have changed its name.
+      builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
+    });
+    if (source case final FileSourceCloudStorage source) {
+      try {
+        await source.deleteCache();
+      } on Exception catch (error, stackTrace) {
+        _logger.warning('Unable to remove a copy.', error, stackTrace);
+      }
+    }
+  }
 
   /// Deletes the copy in the browser, after offering to download it.
   Future<void> _delete(BuildContext context) async {

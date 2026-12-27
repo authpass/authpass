@@ -74,6 +74,7 @@ void main() {
     bool local = true,
     bool isFirst = true,
     bool withSetup = true,
+    void Function(VaultSetupBuilder b)? updates,
     DateTime? now,
     double textScale = 1,
     ThemeData? theme,
@@ -112,6 +113,7 @@ void main() {
               b.setup
                 ..createdAt = created
                 ..isFirst = isFirst;
+              updates?.call(b.setup);
             }
           }),
         ),
@@ -250,7 +252,7 @@ void main() {
     ]);
 
     await tap(tester, find.text(loc.navSettings));
-    expect(find.text(loc.setupPageSummary(1)), findsOneWidget);
+    expect(find.text(loc.setupPageSummary(2)), findsOneWidget);
     await tap(tester, find.text(loc.setupPageTitle));
     expect(find.byType(SetupSettings), findsOneWidget);
     expect(find.text(loc.setupDone), findsOneWidget);
@@ -260,16 +262,21 @@ void main() {
   testWidgets('the settings lead to the first login, too', (tester) async {
     await show(tester);
     await tap(tester, find.text(loc.navSettings));
-    expect(find.text(loc.setupPageSummary(2)), findsOneWidget);
+    expect(find.text(loc.setupPageSummary(3)), findsOneWidget);
     await tap(tester, find.text(loc.setupPageTitle));
     await tap(tester, find.text(loc.setupPartLogin));
     expect(find.byType(EntryDetailsScreen), findsOneWidget);
   });
 
-  testWidgets('a vault in the cloud with a login is complete', (tester) async {
-    await show(tester, entries: 1, local: false);
+  testWidgets('a vault in the cloud and on paper is complete', (tester) async {
+    await show(
+      tester,
+      entries: 1,
+      local: false,
+      updates: (b) => b.paperAt = created,
+    );
     expect(find.byType(SetupCard), findsNothing);
-    expect(setup()!.done, ['login', 'place']);
+    expect(setup()!.done, ['paper', 'login', 'place']);
     await tap(tester, find.text(loc.navSettings));
     expect(find.text(loc.setupPageTitle), findsNothing);
   });
@@ -350,6 +357,17 @@ void main() {
       expect(
         progress({SetupTask.login, SetupTask.autofill}).next(created),
         SetupTask.place,
+      );
+      // The sheet names the place, so it comes after that.
+      expect(
+        progress(
+          {...SetupTask.values}..remove(SetupTask.paper),
+        ).next(created),
+        SetupTask.paper,
+      );
+      expect(
+        progress({}, (b) => b.paperFirst = true).next(created),
+        SetupTask.paper,
       );
       expect(progress({...SetupTask.values}).next(created), isNull);
       expect(progress({...SetupTask.values}).isComplete, isTrue);

@@ -118,6 +118,14 @@ class TestPathUtil extends PathUtil {
   @override
   Future<Directory> getCacheDirectory({String? subNamespace}) async =>
       getTemporaryDirectory(subNamespace: subNamespace);
+
+  @override
+  Future<Directory> getPersistentDirectory({
+    required String subNamespace,
+  }) async => (await getTemporaryDirectory())
+      .childDirectory('persistent')
+      .childDirectory(subNamespace)
+      .create(recursive: true);
 }
 
 class EnvSecretsFake extends Fake implements EnvSecrets {

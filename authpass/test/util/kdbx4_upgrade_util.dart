@@ -166,15 +166,31 @@ class FakeAppDataBloc extends Fake implements AppDataBloc {
     required String? name,
     OpenedFile? oldFile,
     Color? defaultColor,
-  }) async => OpenedFile(
-    (b) => b
-      ..lastOpenedAt = DateTime.utc(2026)
-      ..uuid = file.uuid
-      ..sourceType = OpenedFilesSourceType.Url
-      ..sourcePath = file.displayPath
-      ..name = name
-      ..autofillEnabled = true,
-  );
+  }) async {
+    final opened = OpenedFile(
+      (b) => b
+        ..lastOpenedAt = DateTime.utc(2026)
+        ..uuid = file.uuid
+        ..sourceType = OpenedFilesSourceType.Url
+        ..sourcePath = file.displayPath
+        ..name = name
+        ..autofillEnabled = true,
+    );
+    final old = oldFile == null || oldFile.uuid == file.uuid
+        ? null
+        : appData.recentFileByUuid(oldFile.uuid);
+    if (old?.setup case final setup?) {
+      // It moves with the vault, like with the real one.
+      await update((b, data) {
+        b.previousFiles
+          ..[data.previousFiles.indexOf(old!)] = old.rebuild(
+            (b) => b.setup = null,
+          )
+          ..add(opened.rebuild((b) => b.setup.replace(setup)));
+      });
+    }
+    return opened;
+  }
 }
 
 class _FakeEvents extends Fake implements AnalyticsEvents {

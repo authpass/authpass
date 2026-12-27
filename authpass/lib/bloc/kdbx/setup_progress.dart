@@ -1,14 +1,19 @@
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 
-/// What is left to do after creating a vault, in the order in which AuthPass
-/// suggests it. The names are stored, see [VaultSetup].
+/// What is left to do after creating a vault. The names are stored, see
+/// [VaultSetup].
 enum SetupTask {
+  /// Have the master password on paper.
+  paper,
+
   /// Save the first login.
   login,
 
@@ -43,6 +48,7 @@ class SetupProgress {
       vault: vault,
       setup: setup,
       tasks: [
+        SetupTask.paper,
         SetupTask.login,
         if (autofillOn != null) ...[
           SetupTask.autofill,
@@ -50,6 +56,9 @@ class SetupProgress {
         SetupTask.place,
       ],
       done: {
+        if (setup.paperAt != null) ...{
+          SetupTask.paper,
+        },
         // Deleting it afterwards doesn't make somebody new to this again. An
         // entry is there before its form opens, but it can still be canceled.
         if (setup.done.contains(SetupTask.login.name) ||
@@ -61,7 +70,7 @@ class SetupProgress {
         if (autofillOn ?? false) ...{
           SetupTask.autofill,
         },
-        if (!_isOnlyHere(vault.fileSource)) ...{
+        if (!isOnlyHere(vault.fileSource) || setup.copySavedAt != null) ...{
           SetupTask.place,
         },
       },
@@ -77,23 +86,44 @@ class SetupProgress {
 
   bool get isComplete => tasks.every(done.contains);
 
+  /// The [tasks] in the order in which to suggest them. The sheet names the
+  /// second place, so it comes after that. But who has nothing except the
+  /// master password needs it at once.
+  Iterable<SetupTask> get _suggestions => [
+    if (setup.paperFirst ?? false) ...[
+      SetupTask.paper,
+    ],
+    ...tasks.where((task) => task != SetupTask.paper),
+    SetupTask.paper,
+  ];
+
   /// How long nothing is suggested after somebody put something off.
   static const quietTime = Duration(hours: 20);
 
   /// What to suggest at [now], if anything.
   SetupTask? next(DateTime now) {
     final putOffAt = setup.putOffAt;
-    if (putOffAt != null && now.difference(putOffAt).abs() < quietTime) {
-      return null;
-    }
-    for (final task in tasks) {
-      if (!done.contains(task) && !setup.putOff.contains(task.name)) {
+    final isQuiet =
+        putOffAt != null && now.difference(putOffAt).abs() < quietTime;
+    for (final task in _suggestions) {
+      if (done.contains(task) || setup.putOff.contains(task.name)) {
+        continue;
+      }
+      // An empty vault has nothing else to show.
+      if (!isQuiet || task == SetupTask.login) {
         return task;
       }
     }
     return null;
   }
 
-  static bool _isOnlyHere(FileSource source) =>
+  bool get isInAuthPassCloud => switch (vault.fileSource) {
+    FileSourceCloudStorage(:final provider) =>
+      provider is AuthPassCloudProvider,
+    _ => false,
+  };
+
+  /// Whether the vault at [source] is lost together with this device.
+  static bool isOnlyHere(FileSource source) =>
       source is FileSourceLocal || source is FileSourceWeb;
 }

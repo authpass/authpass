@@ -9,4 +9,10 @@ abstract class PathUtil {
 
   /// Directory for caches which survive application restart.
   Future<Directory> getCacheDirectory({@NonNls String? subNamespace});
+
+  /// Directory for what has to be there until AuthPass removes it. The user
+  /// does not see it.
+  Future<Directory> getPersistentDirectory({
+    @NonNls required String subNamespace,
+  });
 }

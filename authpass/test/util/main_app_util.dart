@@ -313,8 +313,10 @@ class _Deps extends Fake implements Deps {
 }
 
 class _CloudStorage extends Fake implements CloudStorageBloc {
+  _CloudStorage(this.availableCloudStorage);
+
   @override
-  final Set<CloudStorageProvider> availableCloudStorage = {};
+  final Set<CloudStorageProvider> availableCloudStorage;
 
   @override
   CloudStorageProvider? providerById(String? id) => null;
@@ -339,6 +341,7 @@ Future<void> pumpMainApp(
   FakeMailCloud? cloud,
   FakeAnalytics? analytics,
   bool liveAppData = false,
+  Set<CloudStorageProvider> storages = const {},
 }) async {
   await initializeDateFormatting('en');
   cloud ??= FakeMailCloud();
@@ -349,7 +352,7 @@ Future<void> pumpMainApp(
       providers: [
         Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
         Provider<Deps>.value(value: _Deps(bloc, analytics)),
-        Provider<CloudStorageBloc>.value(value: _CloudStorage()),
+        Provider<CloudStorageBloc>.value(value: _CloudStorage(storages)),
         Provider<Analytics>.value(value: analytics),
         if (liveAppData) ...[
           ValueListenableProvider<AppData>.value(

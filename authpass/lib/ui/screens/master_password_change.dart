@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -207,12 +209,47 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
             ? loc.changeMasterPasswordSuccess
             : loc.changeMasterPasswordSuccessKeyFile(chosen),
       );
+      await _tellAboutOldPassword(kdbxBloc);
       if (!mounted) {
         return;
       }
       Navigator.of(context).pop();
     }
   });
+
+  /// The old password goes on existing outside of the vault.
+  Future<void> _tellAboutOldPassword(KdbxBloc kdbxBloc) async {
+    final uuid = kdbxBloc.fileForKdbxFile(widget.file).fileSource.uuid;
+    final setup = (await kdbxBloc.appDataBloc.load())
+        .recentFileByUuid(uuid)
+        ?.setup;
+    final hasPaper = setup?.paperAt != null;
+    if (!hasPaper && setup?.copySavedAt == null) {
+      return;
+    }
+    if (hasPaper) {
+      await kdbxBloc.appDataBloc.updateSetup(uuid, (b) {
+        b
+          ..paperAt = null
+          ..putOff.remove(SetupTask.paper.name);
+      });
+    }
+    if (!mounted) {
+      return;
+    }
+    final loc = AppLocalizations.of(context);
+    await DialogUtils.showSimpleAlertDialog(
+      context,
+      loc.oldPasswordTitle,
+      [
+        if (hasPaper) ...[
+          loc.oldPasswordPaper,
+        ],
+        loc.oldPasswordCopies,
+      ].join(CharConstants.newLine * 2),
+      routeAppend: 'oldPassword',
+    );
+  }
 
   /// The key file which has to stay necessary to open the database. Null if the
   /// user canceled.
