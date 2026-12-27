@@ -391,6 +391,13 @@ class KdbxOpenedFile {
   // A reload accepts origin changes into the open KDBX without replacing its
   // header. Keep the revision for subsequent saves separate from mirror bytes.
   final FileContent _acceptedOrigin;
+
+  /// Whether AuthPass can save a new passkey here at all. Whether it can do so
+  /// right now is up to [KdbxBloc.canAddSavedEntry].
+  bool get canTakePasskeys =>
+      fileSource.supportsWrite &&
+      openedFile.autofillEnabledOrDefault &&
+      kdbxFile.duplicateUuidsOnOpen.isEmpty;
 }
 
 /// What [KdbxBloc.createEntry] knows about an entry it created, to tell later
@@ -859,7 +866,11 @@ class KdbxBloc {
     final isAutofillEnabled = newFile.openedFile.autofillEnabledOrDefault;
     if (wasAutofillEnabled != isAutofillEnabled) {
       if (isAutofillEnabled) {
-        await _mirrorFile(newFile.openedFile, newFile.kdbxFileContent.content);
+        await _mirrorFile(
+          newFile.openedFile,
+          newFile.kdbxFileContent.content,
+          canTakePasskeys: newFile.canTakePasskeys,
+        );
       }
       await _publishAutofillIdentities();
     }
@@ -2315,14 +2326,22 @@ class KdbxBloc {
         !current.openedFile.autofillEnabledOrDefault) {
       return;
     }
-    await _mirrorFile(current.openedFile, bytes);
+    await _mirrorFile(
+      current.openedFile,
+      bytes,
+      canTakePasskeys: current.canTakePasskeys,
+    );
     await _publishAutofillIdentities();
   }
 
   /// Writes the copy and the cached key, without asking whether it should.
   ///
   /// Never fatal: a publication failure leaves the prior revision available.
-  Future<void> _mirrorFile(OpenedFile openedFile, Uint8List bytes) async {
+  Future<void> _mirrorFile(
+    OpenedFile openedFile,
+    Uint8List bytes, {
+    required bool canTakePasskeys,
+  }) async {
     if (_autofillRevocations.containsKey(openedFile.uuid)) {
       return;
     }
@@ -2343,6 +2362,7 @@ class KdbxBloc {
         name: openedFile.name,
         credentials: _autofillKeys[bytes],
         bytes: bytes,
+        canTakePasskeys: canTakePasskeys,
       );
     } catch (e, stackTrace) {
       _logger.warning('Unable to update the autofill mirror.', e, stackTrace);
@@ -2389,7 +2409,20 @@ class KdbxBloc {
             file.openedFile.uuid: file.kdbxFile,
           },
       };
-      await autofillIdentities.publish(enabled);
+      await autofillIdentities.publish(
+        enabled,
+        waiting: {
+          for (final uuid in enabled.keys) ...{
+            uuid: [
+              for (final passkey in await autofillMirror.waitingPasskeys(
+                uuid,
+              )) ...[
+                passkey.entry,
+              ],
+            ],
+          },
+        },
+      );
     } catch (e, stackTrace) {
       _logger.warning(
         'Unable to refresh the autofill suggestions.',
@@ -3207,9 +3240,7 @@ class KdbxBloc {
   bool canAddSavedEntry(KdbxFile file) {
     final opened = _openedFileFor(file);
     return opened != null &&
-        opened.fileSource.supportsWrite &&
-        opened.openedFile.autofillEnabledOrDefault &&
-        file.duplicateUuidsOnOpen.isEmpty &&
+        opened.canTakePasskeys &&
         _pendingForms[file]?.isNotEmpty != true &&
         !file.hasChangesToSave &&
         !file.saveLock.locked &&

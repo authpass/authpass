@@ -8,7 +8,8 @@ import os
 /// shared keychain group.
 ///
 /// The extension reads; the app writes. Nothing here can open a vault the app
-/// has not already mirrored and cached a key for.
+/// has not already mirrored and cached a key for. The one exception are new
+/// passkeys, see `storeNewPasskey`.
 enum AutofillVaultStore {
   /// Doubles as the keychain access group — an app group identifier is a valid
   /// `kSecAttrAccessGroup` and needs no team prefix.
@@ -34,6 +35,8 @@ enum AutofillVaultStore {
     let path: String
     let transformedKey: Data
     let kdfFingerprint: String
+    /// New passkeys which the app has not added to this vault yet.
+    let waiting: [NewPasskeyFile]
 
     /// The shape `openVaults` expects on the Dart side.
     var channelArguments: [String: Any] {
@@ -43,8 +46,17 @@ enum AutofillVaultStore {
         "path": path,
         "transformedKey": FlutterStandardTypedData(bytes: transformedKey),
         "kdfFingerprint": kdfFingerprint,
+        "waiting": waiting.map {
+          ["path": $0.path, "secret": FlutterStandardTypedData(bytes: $0.secret)]
+        },
       ]
     }
+  }
+
+  /// One new passkey, encrypted with a key of its own.
+  struct NewPasskeyFile {
+    let path: String
+    let secret: Data
   }
 
   enum StoreError: Error {
@@ -70,6 +82,8 @@ enum AutofillVaultStore {
     /// No biometrics enrolled, so the cached keys are unreachable on this
     /// device. Also fixable, and also not about the databases.
     case biometryNotEnrolled
+    /// A new passkey could not be stored.
+    case notStored
   }
 
   /// One manifest entry plus whether a key for it exists — established without
@@ -78,6 +92,8 @@ enum AutofillVaultStore {
     let fileUuid: String
     let name: String
     let hasKey: Bool
+    /// Whether the app can add a new passkey to this vault.
+    let canTakePasskeys: Bool
   }
 
   static func containerUrl() throws -> URL {
@@ -145,7 +161,8 @@ enum AutofillVaultStore {
         name: entry.name,
         path: container.appendingPathComponent(entry.fileName).path,
         transformedKey: transformedKey,
-        kdfFingerprint: key.kdfFingerprint
+        kdfFingerprint: key.kdfFingerprint,
+        waiting: newPasskeys(in: container, fileUuid: entry.fileUuid)
       )
     }
   }
@@ -160,7 +177,8 @@ enum AutofillVaultStore {
       VaultStatus(
         fileUuid: $0.fileUuid,
         name: $0.name,
-        hasKey: withKeys.contains($0.keyId)
+        hasKey: withKeys.contains($0.keyId),
+        canTakePasskeys: $0.canTakePasskeys ?? false
       )
     }
   }
@@ -171,6 +189,86 @@ enum AutofillVaultStore {
       throw StoreError.noVaults
     }
     return data
+  }
+
+  // MARK: - new passkeys
+
+  /// Names shared with AutofillMirror in the app.
+  private static let newPasskeysFolder = "new_passkeys"
+  private static let newPasskeyAccountPrefix = "AutofillNewPasskey_"
+
+  /// A random key for one new passkey.
+  static func newSecret() throws -> Data {
+    var bytes = [UInt8](repeating: 0, count: 32)
+    guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+      throw StoreError.notStored
+    }
+    return Data(bytes)
+  }
+
+  /// Keeps a new passkey until the app adds it to the vault. Each one has its
+  /// own file, which nobody changes, so the app and the extension can never
+  /// overwrite each other. Throws unless both the key and the file are stored.
+  static func storeNewPasskey(_ sealed: Data, secret: Data, fileUuid: String) throws {
+    let id = UUID().uuidString.lowercased()
+    let folder = newPasskeysUrl(in: try containerUrl(), fileUuid: fileUuid)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    // The key first. A file without one would be lost.
+    var item = newPasskeyQuery(id)
+    item[kSecValueData as String] = Data(secret.base64EncodedString().utf8)
+    // No biometrics on the item itself: they would tie it to this device and
+    // to the enrolled faces, and the app reads it while the vault is open.
+    // This extension only gets here after Face ID.
+    item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+    let status = SecItemAdd(item as CFDictionary, nil)
+    guard status == errSecSuccess else {
+      logger.error("storing a key failed: \(status, privacy: .public)")
+      throw StoreError.notStored
+    }
+    do {
+      try sealed.write(
+        to: folder.appendingPathComponent("\(id).kdbx"),
+        options: [.atomic, .completeFileProtection])
+    } catch {
+      SecItemDelete(newPasskeyQuery(id) as CFDictionary)
+      throw StoreError.notStored
+    }
+  }
+
+  private static func newPasskeys(in container: URL, fileUuid: String) -> [NewPasskeyFile] {
+    let folder = newPasskeysUrl(in: container, fileUuid: fileUuid)
+    let files =
+      (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))
+      ?? []
+    return files.filter { $0.pathExtension == "kdbx" }.compactMap { file in
+      var query = newPasskeyQuery(file.deletingPathExtension().lastPathComponent)
+      query[kSecReturnData as String] = true
+      query[kSecMatchLimit as String] = kSecMatchLimitOne
+      var item: CFTypeRef?
+      guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+        let text = item as? Data, let secret = Data(base64Encoded: text)
+      else {
+        logger.error("no key for a new passkey")
+        return nil
+      }
+      return NewPasskeyFile(path: file.path, secret: secret)
+    }
+  }
+
+  /// The same characters as `_sanitize` in the app.
+  private static func newPasskeysUrl(in container: URL, fileUuid: String) -> URL {
+    let name = fileUuid.replacingOccurrences(
+      of: "[^A-Za-z0-9_-]", with: "_", options: .regularExpression)
+    return container.appendingPathComponent(newPasskeysFolder).appendingPathComponent(name)
+  }
+
+  private static func newPasskeyQuery(_ id: String) -> [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: keychainService,
+      kSecAttrAccessGroup as String: appGroupIdentifier,
+      kSecAttrAccount as String: newPasskeyAccountPrefix + id,
+    ]
   }
 
   // MARK: - the shared keychain item
@@ -332,6 +430,8 @@ enum AutofillVaultStore {
       let fileName: String
       let kdfFingerprint: String
       let revision: String?
+      /// Missing in a manifest of an older version.
+      let canTakePasskeys: Bool?
 
       var keyId: String { revision ?? fileUuid }
     }

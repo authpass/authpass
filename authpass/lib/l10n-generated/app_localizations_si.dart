@@ -3386,6 +3386,11 @@ class AppLocalizationsSi extends AppLocalizations {
       'The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.';
 
   @override
+  String newPasskeyNotSaved(String vaultName) {
+    return 'A new passkey could not be saved in “$vaultName” yet. Until then it only works on this device. AuthPass tries again when you return to the app.';
+  }
+
+  @override
   String get databaseAutofillNeedsKdbx4 =>
       'AutoFill needs KDBX 4. Upgrade this vault below to use it.';
 

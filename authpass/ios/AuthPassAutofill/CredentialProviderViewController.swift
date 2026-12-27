@@ -119,30 +119,35 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
     cancel(.userInteractionRequired)
   }
 
-  /// iOS offers every provider with passkeys for new ones too, and there is no
-  /// way to decline that up front. Creating them is not built yet.
+  /// The user chose AuthPass to save a new passkey.
   override func prepareInterface(forPasskeyRegistration registrationRequest: ASCredentialRequest) {
-    let alert = UIAlertController(
-      title: "AuthPass can't create passkeys here yet",
-      message: "Choose another app to save this passkey. AuthPass can sign in with "
-        + "passkeys you created on Android or on a Mac.",
-      preferredStyle: .alert)
-    alert.addAction(
-      UIAlertAction(title: "OK", style: .default) { [weak self] _ in
-        self?.cancel(.userCanceled)
-      })
-    unsupported = alert
-  }
-
-  /// Shown once the view is on screen, which it is not yet when iOS asks.
-  private var unsupported: UIAlertController?
-
-  override func viewDidAppear(_ animated: Bool) {
-    super.viewDidAppear(animated)
-    if let unsupported {
-      self.unsupported = nil
-      present(unsupported, animated: animated)
+    guard let request = registrationRequest as? ASPasskeyCredentialRequest,
+      let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity
+    else { return cancel(.failed) }
+    var excluded: [Data] = []
+    if #available(iOS 18.0, *) {
+      excluded = request.excludedCredentials?.map(\.credentialID) ?? []
     }
+    let passkey = NewPasskey(
+      site: identity.relyingPartyIdentifier, account: identity.userName,
+      userHandle: identity.userHandle, clientDataHash: request.clientDataHash,
+      algorithms: request.supportedAlgorithms.map(\.rawValue), excluded: excluded)
+    let screen = NewPasskeyViewController(passkey: passkey, engine: engine) { [weak self] outcome in
+      guard let self else { return }
+      switch outcome {
+      case .created(let credential):
+        self.extensionContext.completeRegistrationRequest(using: credential)
+      case .registered:
+        if #available(iOS 18.0, *) {
+          self.cancel(.matchedExcludedCredential)
+        } else {
+          self.cancel(.failed)
+        }
+      case .cancelled:
+        self.cancel(.userCanceled)
+      }
+    }
+    install(UINavigationController(rootViewController: screen))
   }
 
   private func install(_ child: UIViewController) {

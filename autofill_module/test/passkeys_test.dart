@@ -5,6 +5,7 @@ import 'package:authpass_autofill_module/main.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:authpass_passkey/passkey_key.dart';
+import 'package:authpass_passkey/waiting_passkey.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -54,6 +55,8 @@ void main() {
     return entry;
   }
 
+  final waiting = <Map<String, Object?>>[];
+
   Future<void> open() async {
     final path = '${tmp.path}/vault.kdbx';
     File(path).writeAsBytesSync(await vault.save());
@@ -66,6 +69,7 @@ void main() {
           'path': path,
           'transformedKey': Uint8List.fromList(credentials.transformedKey),
           'kdfFingerprint': credentials.kdfFingerprint,
+          'waiting': waiting,
         },
       ],
     });
@@ -99,7 +103,34 @@ void main() {
         .having((e) => e.details, 'details', isNull),
   );
 
+  final secret = WaitingPasskey.newSecret();
+
+  Future<Map<Object?, Object?>> create({
+    List<int> userHandle = const [7, 7],
+    List<Uint8List> excluded = const [],
+    int algorithm = -7,
+    String vault = 'one',
+  }) async =>
+      (await call('createPasskey', {
+            'fileUuid': vault,
+            'rpId': 'example.com',
+            'userHandle': Uint8List.fromList(userHandle),
+            'username': 'an\u202en',
+            'algorithms': <Object?>[algorithm],
+            'excluded': <Object?>[...excluded],
+            'secret': secret,
+          }))!
+          as Map<Object?, Object?>;
+
+  /// What the native side does with a new passkey.
+  void store(Map<Object?, Object?> created) {
+    final path = '${tmp.path}/new-${waiting.length}.kdbx';
+    File(path).writeAsBytesSync(created['sealed']! as Uint8List);
+    waiting.add({'path': path, 'secret': secret});
+  }
+
   setUp(() {
+    waiting.clear();
     tmp = Directory.systemTemp.createTempSync('autofill-passkeys');
     handler = _handlerOf(AutofillVaultService());
     vault = KdbxFormat().create(
@@ -217,6 +248,96 @@ void main() {
     );
     await call('close', const {});
     await expectLater(sign(entry), throwsOnlyCode(AutofillErrors.notOpen));
+  });
+
+  test('a new passkey signs in before the app has added it', () async {
+    await open();
+    final created = await create();
+    expect(created.keys, {
+      'fileUuid',
+      'uuid',
+      'username',
+      'credentialId',
+      'attestationObject',
+      'sealed',
+    });
+    expect(created['username'], 'ann');
+    // Not before the native side has stored it.
+    expect(await match('example.com'), isEmpty);
+    store(created);
+    waiting.add({'path': '${tmp.path}/gone.kdbx', 'secret': secret});
+    await open();
+    final found = (await match('example.com')).single;
+    expect(found['uuid'], created['uuid']);
+    expect(found['credentialId'], created['credentialId']);
+    final signed = await call('signPasskey', {
+      'fileUuid': 'one',
+      'uuid': created['uuid'],
+      'rpId': 'example.com',
+      'allowed': const <Object?>[],
+      'clientDataHash': hash,
+    });
+    expect(signed, containsPair('credentialId', created['credentialId']));
+    // It is no password, and nothing to fill.
+    expect(
+      await call('matchEntries', {
+        'identifiers': ['example.com'],
+      }),
+      isEmpty,
+    );
+  });
+
+  test('a passkey which the vault has by now is listed once', () async {
+    await open();
+    store(await create());
+    final sealed = await WaitingPasskey.open(
+      File(waiting.single['path']! as String).readAsBytesSync(),
+      secret: secret,
+    );
+    final entry = add('Shop');
+    WaitingPasskey.copy(sealed, entry);
+    await open();
+    expect(await match('example.com'), hasLength(1));
+    vault.deleteEntry(entry);
+    await open();
+    expect(await match('example.com'), isEmpty);
+  });
+
+  test('trying again returns the same passkey only for a while', () async {
+    await open();
+    final first = await create();
+    store(first);
+    await open();
+    final again = await create();
+    expect(again['credentialId'], first['credentialId']);
+    expect(again['sealed'], isNull);
+    // Another account gets its own.
+    expect((await create(userHandle: [8]))['sealed'], isNotNull);
+  });
+
+  test('refuses what is known, not supported or not open', () async {
+    add('Shop', passkey(1));
+    await open();
+    await expectLater(
+      create(excluded: [passkey(1).credentialId]),
+      throwsOnlyCode(AutofillErrors.registered),
+    );
+    await expectLater(
+      create(userHandle: passkey(1).userHandle),
+      throwsOnlyCode(AutofillErrors.exists),
+    );
+    await expectLater(
+      create(algorithm: -257),
+      throwsOnlyCode(AutofillErrors.notSupported),
+    );
+    await expectLater(
+      create(userHandle: const []),
+      throwsOnlyCode(AutofillErrors.failed),
+    );
+    await expectLater(
+      create(vault: 'two'),
+      throwsOnlyCode(AutofillErrors.notOpen),
+    );
   });
 
   test('a damaged passkey is left out and does not hide others', () async {

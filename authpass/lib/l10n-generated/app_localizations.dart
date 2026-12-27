@@ -5493,6 +5493,12 @@ abstract class AppLocalizations {
   /// **'The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.'**
   String get databaseAutofillCopyNotRemoved;
 
+  /// Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That did not work now, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'A new passkey could not be saved in “{vaultName}” yet. Until then it only works on this device. AuthPass tries again when you return to the app.'**
+  String newPasskeyNotSaved(String vaultName);
+
   /// Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension.
   ///
   /// In en, this message translates to:

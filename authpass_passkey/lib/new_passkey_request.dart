@@ -105,12 +105,26 @@ final class NewPasskeyRequest {
   final String rpId;
   final Uint8List userHandle;
 
-  /// Chosen by the site. Clean it before showing or storing it.
+  /// Chosen by the site. Use [cleanName] before showing or storing it.
   final String username;
   final Uint8List? _challenge;
   final List<int> _algorithms;
   final List<Uint8List> _excluded;
   final bool _wantsProperties;
+
+  /// Controls, and characters that hide or reorder text.
+  static final _unsafe = RegExp(
+    r'[\x00-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060'
+    r'\u2066-\u2069\ufeff]',
+  );
+
+  /// Makes a name chosen by a site safe to show and to store.
+  static String cleanName(String? text) {
+    final value = (text ?? '').replaceAll(_unsafe, '').trim();
+    return value.length <= 100
+        ? value
+        : String.fromCharCodes(value.runes.take(100));
+  }
 
   /// Whether the site lists [passkey] as already registered. Report it as
   /// `InvalidStateError`, but only after the user agreed to the request.

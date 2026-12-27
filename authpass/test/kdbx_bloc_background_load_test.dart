@@ -473,6 +473,10 @@ class _CountingDelegate extends Fake implements KdbxBlocDelegate {
 }
 
 class _RecordingAutofillMirror extends Fake implements AutofillMirror {
+  @override
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
+      const [];
+
   final synced = <String>[];
   final mirroredUuids = <String>{};
 
@@ -508,6 +512,7 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
     required String name,
     required TransformedKeyCredentials? credentials,
     required Uint8List bytes,
+    bool canTakePasskeys = false,
   }) async {
     final vault = await KdbxFormat().read(bytes, credentials!);
     synced.add(_titleOf(vault)!);

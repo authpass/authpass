@@ -104,6 +104,46 @@ abstract final class KdbxPasskey {
     }
   }
 
+  /// Fills a new entry for a new [passkey], as every platform creates it.
+  static void writeNew(
+    KdbxEntry entry,
+    Passkey passkey, {
+    required String origin,
+  }) {
+    entry
+      ..setString(KdbxKeyCommon.TITLE, PlainValue(passkey.relyingParty))
+      ..setString(KdbxKeyCommon.USER_NAME, PlainValue(passkey.username))
+      ..setString(
+        KdbxKeyCommon.URL,
+        PlainValue('https://${passkey.relyingParty}'),
+      );
+    write(entry, passkey, origin: origin);
+  }
+
+  /// Whether [entry] was created at [origin] in the last ten minutes.
+  ///
+  /// The system can lose the answer after a passkey was stored, for example when
+  /// Android ends the browser's dialog to free memory, or when the user closes
+  /// the window on a Mac. The site never saw that passkey and does not list it,
+  /// so trying again returns it instead of refusing. Only for a short time:
+  /// later on, the user expects a new key.
+  static bool isRetry(
+    KdbxEntry entry, {
+    required String origin,
+    required DateTime now,
+  }) {
+    final created = entry.times.creationTime.get();
+    if (created == null ||
+        now.difference(created).abs() >= const Duration(minutes: 10)) {
+      return false;
+    }
+    try {
+      return _text(entry, KdbxPasskey.origin) == origin;
+    } on FormatException {
+      return false;
+    }
+  }
+
   static String _required(KdbxEntry entry, KdbxKey key) {
     final text = _text(entry, key);
     if (text == null || text.isEmpty) {

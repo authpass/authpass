@@ -63,6 +63,8 @@ final class CredentialListViewController: UITableViewController {
   private var verifiedAt: ContinuousClock.Instant?
   /// A second tap must not answer the same request again.
   private var isAnswering = false
+  /// New passkeys which the app has not added to a vault yet.
+  private var waiting = 0
 
   private let logger = Logger(
     subsystem: "design.codeux.authpass", category: "autofill")
@@ -152,8 +154,11 @@ final class CredentialListViewController: UITableViewController {
         verifiedAt = .now
       }
       try engine.start()
-      _ = try await engine.invoke(
+      let opened = try await engine.invoke(
         "openVaults", ["vaults": vaults.map { $0.channelArguments }])
+      waiting = (opened as? [[String: Any]] ?? []).reduce(0) {
+        $0 + ($1["waiting"] as? Int ?? 0)
+      }
     }
   }
 
@@ -174,24 +179,12 @@ final class CredentialListViewController: UITableViewController {
         message: passkey?.suggestion == nil
           ? "Unlock AuthPass to see your entries." : "Unlock AuthPass to use your passkey.",
         canRetry: true)
-    case AutofillVaultStore.StoreError.notRecognized(let biometry):
+    case let AutofillVaultStore.StoreError.notRecognized(biometry):
       attempt.finish(.cancelled)
       show(message: "\(biometry) did not recognize you. Tap to try again.", canRetry: true)
-    case AutofillVaultStore.StoreError.biometryLockout(let biometry):
+    case let error as AutofillVaultStore.StoreError where error.explanation != nil:
       attempt.finish(.unavailable)
-      // Recoverable, and the recovery is somewhere this screen cannot reach —
-      // so say where it is rather than describing the symptom. Both nouns come
-      // from the device rather than from an assumption about it: this runs on
-      // Touch ID iPhones and on iPads.
-      show(message: "\(biometry) is locked. Unlock your \(deviceNoun) with "
-        + "your passcode once, then try again.")
-    case AutofillVaultStore.StoreError.biometryNotEnrolled:
-      attempt.finish(.unavailable)
-      show(message: "AutoFill needs Face ID or Touch ID, which is not set up "
-        + "on this device.")
-    case AutofillVaultStore.StoreError.mirrorChanging:
-      attempt.finish(.unavailable)
-      show(message: "AuthPass is updating your vaults. Try again.")
+      show(message: error.explanation!)
     case AutofillEngineError.dart(code: "NO_MATCH", _), AutofillEngineError.dart(code: "NOT_OPEN", _):
       attempt.finish(.noMatch)
       // Suggestions can be older than the vault.
@@ -205,11 +198,6 @@ final class CredentialListViewController: UITableViewController {
         "AutoFill lookup failed: \(kind.domain, privacy: .public) \(kind.code, privacy: .public)")
       show(message: "AuthPass could not read your vaults. Tap to try again.", canRetry: true)
     }
-  }
-
-  /// What to call the thing the user is holding.
-  private var deviceNoun: String {
-    UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
   }
 
   private func show(message: String, canRetry: Bool = false) {
@@ -259,6 +247,17 @@ final class CredentialListViewController: UITableViewController {
 
   override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
     message != nil ? 1 : matches.count
+  }
+
+  /// Until the app is opened, a new passkey exists only on this device.
+  override func tableView(
+    _ tableView: UITableView, titleForFooterInSection section: Int
+  ) -> String? {
+    switch waiting {
+    case 0: nil
+    case 1: "A new passkey is not in your vault yet. Open AuthPass to add it."
+    default: "\(waiting) new passkeys are not in your vaults yet. Open AuthPass to add them."
+    }
   }
 
   override func tableView(
@@ -365,6 +364,31 @@ final class CredentialListViewController: UITableViewController {
       self.label = json["label"] as? String
       self.username = json["username"] as? String
       self.credentialID = (json["credentialId"] as? FlutterStandardTypedData)?.data
+    }
+  }
+}
+
+extension AutofillVaultStore.StoreError {
+  /// What to tell the user, for the problems every screen can have. Nil for
+  /// those a screen explains itself.
+  @MainActor
+  var explanation: String? {
+    switch self {
+    case .notRecognized(let biometry):
+      return "\(biometry) did not recognize you. Try again."
+    case .biometryLockout(let biometry):
+      // Recoverable, and the recovery is somewhere this extension cannot reach,
+      // so say where it is rather than describing the symptom. Both nouns come
+      // from the device: this runs on Touch ID iPhones and on iPads.
+      let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+      return "\(biometry) is locked. Unlock your \(device) with your passcode once, "
+        + "then try again."
+    case .biometryNotEnrolled:
+      return "AutoFill needs Face ID or Touch ID, which is not set up on this device."
+    case .mirrorChanging:
+      return "AuthPass is updating your vaults. Try again."
+    case .noContainer, .noVaults, .cancelled, .notStored:
+      return nil
     }
   }
 }

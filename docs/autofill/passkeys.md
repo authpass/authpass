@@ -22,7 +22,7 @@ how a request reaches AuthPass.
 | Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
 | Chrome on Linux | AuthPass extension | Not started. The extension fills logins there since 2.0.0, through the same helper |
 | Linux system-wide | `credentialsd` and the desktop portal | No. There is no released interface for password managers |
-| iOS 17+ | System AutoFill extension | Yes, on top of the existing iOS extension in [plan.md](plan.md) |
+| iOS 17+ | System AutoFill extension | Yes. Signing in and creating are written, not released |
 
 Order:
 
@@ -368,7 +368,7 @@ passkeys to it after macOS.
 
 ### Signing in, as built
 
-On 27 December 2026. Creating is not built.
+On 27 December 2026.
 
 - The extension declares `ProvidesPasskeys` and uses the same `matchPasskeys` and
   `signPasskey` as macOS. The app publishes passkeys as suggestions, as on macOS.
@@ -377,9 +377,37 @@ On 27 December 2026. Creating is not built.
   again, because the answer tells the site that the user was verified.
 - A tapped suggestion can only be answered with that passkey, never with a list.
 - The list shows the passkeys of the site first, then its passwords.
-- **iOS also offers AuthPass for new passkeys**, because one capability covers both.
-  Until creating is built, AuthPass says that it can't and to choose another app.
-  Build creating before a release, so that nobody meets that message.
+- iOS also offers AuthPass for new passkeys, because one capability covers both.
+
+### Creating, as built
+
+On 27 December 2026.
+
+- iOS offers AuthPass, and its screen names the site and the account. The user
+  picks the vault, if there are several, and taps "Create passkey". Then Face ID or
+  Touch ID, for every new passkey. The screen says beforehand that the passkey
+  only works on this device until AuthPass was opened.
+- `createPasskey` in the module applies the rules of [Creating](#shared-core) to all
+  vaults the extension can open, and to the passkeys which still wait.
+- **One file per passkey**, not one per vault as decision 8 in [plan.md](plan.md)
+  describes. `WaitingPasskey` seals the passkey into a small kdbx with a random key
+  of its own. The extension stores it as `new_passkeys/<vault>/<id>.kdbx` in the app
+  group, and the key in the shared keychain. Only the extension creates these
+  files and only the app deletes them, so neither can overwrite the other.
+- The site only gets its answer once both the key and the file are stored.
+- The keychain item has no biometric protection, because the app reads it while
+  the vault is open. The extension reads it only after Face ID.
+- The extension opens waiting passkeys together with their vault, so they can sign
+  in at once. Below the list it says that a passkey is not in the vault yet.
+- `WaitingPasskeys` in the app adds them once the vault is open, and when the user
+  returns to the app. It loads the current vault first, saves with `addSavedEntry`
+  and only then deletes the file. It recognizes a passkey the vault already has, in
+  case the app ended in between. If saving fails, the file stays and a message says
+  so.
+- The manifest says which vaults can take a passkey. After an update that needs
+  the vault to be opened once.
+- A vault which was switched off for AutoFill keeps its waiting passkeys, but they
+  can't sign in or be saved until it is switched on again.
 
 ## Windows
 
