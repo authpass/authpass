@@ -479,6 +479,7 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
 
   final synced = <String>[];
   final mirroredUuids = <String>{};
+  final takePasskeys = <String>{};
 
   /// The vaults AutoFill can still open. A copy without its key is not one.
   final uuidsWithKey = <String>{};
@@ -517,6 +518,9 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
     final vault = await KdbxFormat().read(bytes, credentials!);
     synced.add(_titleOf(vault)!);
     mirroredUuids.add(fileUuid);
+    canTakePasskeys
+        ? takePasskeys.add(fileUuid)
+        : takePasskeys.remove(fileUuid);
     uuidsWithKey.add(fileUuid);
     return true;
   }
@@ -1415,6 +1419,7 @@ void main() {
         expect(mirror.mirroredUuids, isEmpty);
         await bloc.updateOpenedFile(opened, (b) => b.autofillEnabled = true);
         expect(mirror.mirroredUuids, {source.uuid});
+        expect(mirror.takePasskeys, {source.uuid});
         expect(mirror.synced, ['cached']);
 
         await bloc.saveFile(opened.kdbxFile);

@@ -81,10 +81,11 @@ final class NewPasskeyViewController: UIViewController {
 
   // MARK: - creating
 
-  /// Only names, so this needs no Face ID.
+  /// Only names, so this needs no Face ID. Whether there is a key for a vault
+  /// turns out after that, because iOS may hide the protected keys until then.
   private func findVaults() {
     let all = (try? AutofillVaultStore.statuses()) ?? []
-    vaults = all.filter { $0.hasKey && $0.canTakePasskeys }
+    vaults = all.filter { $0.canTakePasskeys }
     vault = vaults.first
     guard passkey.algorithms.contains(Self.es256) else {
       return stop("This website or app doesn't accept the kind of passkey AuthPass creates.")
