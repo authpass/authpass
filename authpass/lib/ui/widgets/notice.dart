@@ -23,40 +23,55 @@ class Notice extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: colors.onSurfaceVariant),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  text,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                TextButtonTheme(
-                  data: TextButtonThemeData(
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      // The same surface as SetupCard, which stands in the same place.
+      child: Material(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 4, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Icon(icon, size: 20, color: colors.onPrimaryContainer),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Text(
+                        text,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
                     ),
-                  ),
-                  child: action,
+                    TextButtonTheme(
+                      data: TextButtonThemeData(
+                        // In line with the text.
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      ),
+                      child: action,
+                    ),
+                  ],
+                ),
+              ),
+              if (onDismiss != null) ...[
+                IconButton(
+                  color: colors.onPrimaryContainer,
+                  icon: const Icon(AppIcons.close, size: 20),
+                  tooltip: dismissText,
+                  onPressed: onDismiss,
                 ),
               ],
-            ),
+            ],
           ),
-          if (onDismiss != null) ...[
-            IconButton(
-              icon: const Icon(AppIcons.close, size: 20),
-              tooltip: dismissText,
-              onPressed: onDismiss,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
