@@ -498,9 +498,10 @@ stored in the entry and then counts as a match on every device.
   a fake page would give it the login for good.
 - Such a website can still be added by editing the entry.
 
-Today the chooser does it the other way round: it has the checkbox for every
-other domain, and none on the same one. This is a small change of its own, which
-doesn't have to wait for the steps above.
+The chooser in the app does this since 2.0.0. `HumanAutofillMatcher.canRemember`
+has the rule, and `KdbxBloc.addAutofillWebsite` checks it again before saving.
+Names of apps and plain notes don't count as a website. An address that AuthPass
+can't read does, such as a field reference.
 
 ### Text the page chose
 

@@ -186,16 +186,17 @@ class _ChooserState extends State<Chooser> {
           loc.chromeSavedFor: sites.isEmpty ? loc.chromeNoWebsite : sites,
           loc.chromeThisWebsite: siteLabel(_request.origin) ?? _request.origin,
         }),
-        if (widget.demo.canSave(entry.file)) ...[
-          const SizedBox(height: 8),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text(loc.chromeRememberSite),
-            value: _remember,
-            onChanged: (value) => setState(() => _remember = value!),
-          ),
-        ],
+      ],
+      // Never for a login of another website. This one could be an imitation.
+      if (_matcher.canRemember(entry) && widget.demo.canSave(entry.file)) ...[
+        const SizedBox(height: 8),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(loc.chromeRememberSite),
+          value: _remember,
+          onChanged: (value) => setState(() => _remember = value!),
+        ),
       ],
       const SizedBox(height: 16),
       _Buttons(
@@ -204,7 +205,7 @@ class _ChooserState extends State<Chooser> {
           key: smokeKey('once'), // NON-NLS
           onPressed: () => setState(
             () => related
-                ? _request.choose(entry)
+                ? _request.choose(entry, remember: _remember)
                 : _request.chooseElsewhere(entry, remember: _remember),
           ),
           child: Text(_remember ? loc.chromeFillRemember : loc.chromeOnce),
