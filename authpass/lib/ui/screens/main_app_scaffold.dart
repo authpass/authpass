@@ -21,6 +21,7 @@ import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/lost_logins.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
+import 'package:authpass/ui/widgets/offline_copy.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/storage_access.dart';
@@ -204,10 +205,12 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
               child: AndroidPopupSession.isAutofill
                   ? content
                   : StorageAccessWatcher(
-                      child: LostLoginsWatcher(
-                        child: hasNavigation
-                            ? SetupWatcher(child: content)
-                            : content,
+                      child: OfflineCopyWatcher(
+                        child: LostLoginsWatcher(
+                          child: hasNavigation
+                              ? SetupWatcher(child: content)
+                              : content,
+                        ),
                       ),
                     ),
             ),

@@ -458,15 +458,15 @@ Not tested by hand: sleep, changed fingerprints, Macs without Touch ID, macOS 14
 
 - **Finding and signing:** `matchPasskeys` and `signPasskey` in
   `autofill_module/lib/main.dart`, with the code of `authpass_passkey` that
-  Android uses. The private key never leaves Dart. The iOS extension can call the
+  Android uses. The private key never leaves Dart. The iOS extension calls the
   same two.
 - **Touch ID:** every sheet that can answer with a passkey starts with it, also
   within the short time. `AutofillRequest.sign` refuses unless it confirmed this
   very request. It then starts a new short time for passwords.
 - **Suggestions:** the app gives macOS the site, user name, credential id and user
   handle of each passkey. Apple requires these. They are not secret, but they
-  leave the encrypted vault, like the user names of passwords already do. iOS does
-  not get them until its extension can sign in.
+  leave the encrypted vault, like the user names of passwords already do. iOS gets
+  the same.
 - **A clicked suggestion** can only be answered with that passkey. If it is gone,
   the sheet says so and offers no list.
 - **The list** shows the passkeys of the site first, then its passwords. An entry

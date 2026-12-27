@@ -232,6 +232,7 @@ void main() {
     final bloc = MockKdbxBloc();
     when(bloc.fileForKdbxFile(any)).thenReturn(opened);
     when(bloc.openedFiles).thenReturn(OpenedKdbxFiles({source: opened}));
+    when(bloc.offlineCopies).thenReturn(ValueNotifier({}));
     navigator = GlobalKey<NavigatorState>();
     visible = PreviewVisibility(false);
     addTearDown(visible.dispose);

@@ -1,0 +1,503 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/manage_file.dart';
+import 'package:authpass/ui/screens/master_password_change.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/offline_copy.dart';
+import 'package:authpass/utils/dialog_utils.dart';
+import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../util/main_app_util.dart';
+import '../util/offline_storage_util.dart';
+
+void main() {
+  final loc = AppLocalizationsEn();
+  final notice = find.byType(OfflineCopyNotice);
+  final dialog = find.byType(AlertDialog);
+  late OfflineHarness harness;
+
+  Future<void> open(
+    WidgetTester tester, {
+    List<String> ids = const ['Vault'],
+    bool offline = true,
+  }) async {
+    harness = (await tester.runAsync(() async {
+      final harness = await OfflineHarness.create(ids);
+      harness.storage.offline = offline;
+      await harness.open();
+      return harness;
+    }))!;
+  }
+
+  Future<void> show(WidgetTester tester, {Widget? home, AppData? appData}) {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return pumpMainApp(
+      tester,
+      harness.bloc,
+      home: home,
+      appData: appData,
+      storages: {harness.storage},
+    );
+  }
+
+  /// Opening and saving encrypt, which takes real time.
+  Future<void> waitFor(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 500 && !done(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(done(), isTrue);
+    // The dialogs and pages move for a moment.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  bool asks() => dialog.evaluate().isNotEmpty;
+
+  void expectPlainMessage(String text) {
+    expect(dialog, findsOneWidget);
+    expect(find.text(loc.noConnectionTitle), findsOneWidget);
+    expect(find.text(text), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining(offlineDetails), findsNothing);
+    expect(find.textContaining('secret'), findsNothing);
+    // Only OK, and no error report.
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ButtonStyleButton,
+        ),
+      ),
+      findsOneWidget,
+    );
+  }
+
+  Future<void> closeMessage(WidgetTester tester) async {
+    await tester.tap(find.text('OK'));
+    // Whatever comes second would come now.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(dialog, findsNothing);
+    expect(tester.takeException(), isNull);
+  }
+
+  void change(int index) => harness
+      .entry(index)
+      .setString(KdbxKeyCommon.USER_NAME, PlainValue('changed'));
+
+  testWidgets('unlocking without a connection shows a notice, but no '
+      'dialog', (tester) async {
+    harness = (await tester.runAsync(OfflineHarness.create))!;
+    harness.storage.offline = true;
+    await show(
+      tester,
+      home: CredentialsScreen(kdbxFilePath: harness.sources.single),
+    );
+    await tester.enterText(find.byType(EditableText), 'synthetic');
+    await tester.tap(find.byKey(const ValueKey('continue')));
+    await waitFor(tester, () => notice.evaluate().isNotEmpty);
+    expect(dialog, findsNothing);
+    expect(find.text('Entry Vault'), findsOneWidget);
+    expect(find.textContaining(loc.offlineCopyHint), findsOneWidget);
+    expect(find.byIcon(AppIcons.save), findsNothing);
+  });
+
+  testWidgets('tells how old the copy is', (tester) async {
+    await open(tester);
+    await show(tester);
+    expect(find.textContaining('“Vault” from today, '), findsOneWidget);
+    for (final (days, text) in [
+      (1, '“Vault” from yesterday, '),
+      (400, RegExp(r'“Vault” from \w+ \d+, 20\d\d, \d+:\d\d')),
+    ]) {
+      await withClock(
+        Clock.fixed(DateTime.now().add(Duration(days: days))),
+        () async {
+          await tester.pumpWidget(const SizedBox());
+          await show(tester);
+          expect(find.textContaining(text), findsOneWidget);
+        },
+      );
+    }
+  });
+
+  testWidgets('one notice for several vaults', (tester) async {
+    await open(tester, ids: ['Home', 'Work']);
+    await show(tester);
+    expect(notice, findsOneWidget);
+    expect(find.textContaining('Home, Work'), findsOneWidget);
+  });
+
+  testWidgets('trying again loads the current version', (tester) async {
+    await open(tester);
+    await tester.runAsync(() => harness.addElsewhere('Elsewhere'));
+    await show(tester);
+    await tester.tap(find.text(loc.offlineRetry));
+    await waitFor(
+      tester,
+      () => find.text(loc.offlineStill).evaluate().isNotEmpty,
+    );
+    expect(notice, findsOneWidget);
+    expect(find.text('Elsewhere'), findsNothing);
+
+    harness.storage.offline = false;
+    await tester.tap(find.text(loc.offlineRetry));
+    await waitFor(tester, () => notice.evaluate().isEmpty);
+    expect(find.text('Elsewhere'), findsOneWidget);
+    expect(dialog, findsNothing);
+  });
+
+  testWidgets('tries less and less often, and not while hidden', (
+    tester,
+  ) async {
+    await open(tester);
+    await show(tester);
+    final failed = harness.storage.failed;
+    int tries() => harness.storage.failed - failed;
+    Future<void> elapse(Duration time) async {
+      await tester.pump(time);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
+    }
+
+    await elapse(OfflineCopyWatcher.firstWait);
+    expect(tries(), 1);
+    await elapse(OfflineCopyWatcher.firstWait);
+    expect(tries(), 1);
+    await elapse(OfflineCopyWatcher.firstWait);
+    expect(tries(), 2);
+
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await elapse(OfflineCopyWatcher.longestWait * 3);
+    expect(tries(), 2);
+
+    harness.storage.offline = false;
+    [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await waitFor(tester, () => notice.evaluate().isEmpty);
+    expect(dialog, findsNothing);
+  });
+
+  testWidgets('saving an entry explains it once, and works later', (
+    tester,
+  ) async {
+    await open(tester);
+    await show(tester);
+    await tester.tap(find.text('Entry Vault'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(AppIcons.edit));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Entry Vault'),
+      'Renamed',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(AppIcons.save).first);
+    await waitFor(tester, asks);
+    expectPlainMessage(loc.noConnectionChangesKept('Test Drive'));
+    await closeMessage(tester);
+    expect(harness.storage.saved, isEmpty);
+    expect(harness.entry().label, 'Renamed');
+    expect(harness.file().hasChangesToSave, isTrue);
+
+    harness.storage.offline = false;
+    await tester.tap(find.byIcon(AppIcons.save).first);
+    await waitFor(tester, () => harness.storage.saved.isNotEmpty);
+    await waitFor(tester, () => !harness.file().hasChangesToSave);
+    final stored = (await tester.runAsync(harness.readStored))!;
+    expect(titlesOf(stored), ['Renamed']);
+    expect(harness.bloc.offlineCopies.value, isEmpty);
+    expect(dialog, findsNothing);
+  });
+
+  testWidgets('saving all vaults explains it once, and works later', (
+    tester,
+  ) async {
+    // The connection can also be lost after opening.
+    await open(tester, ids: ['Home', 'Work'], offline: false);
+    await show(tester);
+    expect(notice, findsNothing);
+    harness.storage.offline = true;
+    change(0);
+    change(1);
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byIcon(AppIcons.save));
+    await waitFor(tester, asks);
+    expectPlainMessage(loc.noConnectionChangesKept('Test Drive'));
+    expect(find.byType(SnackBar), findsNothing);
+    await closeMessage(tester);
+
+    harness.storage.offline = false;
+    await tester.tap(find.byIcon(AppIcons.save));
+    await waitFor(tester, () => harness.storage.saved.length == 2);
+    await waitFor(tester, () => find.byType(SnackBar).evaluate().isNotEmpty);
+    expect(find.byIcon(AppIcons.save), findsNothing);
+    expect(dialog, findsNothing);
+  });
+
+  testWidgets('a failed save is not kept secret after locking', (tester) async {
+    await open(tester, offline: false);
+    await show(tester);
+    change(0);
+    await tester.pump();
+    await tester.pump();
+    final gate = harness.storage.saveGate = Completer<void>();
+    await tester.tap(find.byIcon(AppIcons.save));
+    await tester.pump();
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    unawaited(
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const Text('locked')),
+        (_) => false,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(
+      () => harness.bloc.closeAllFiles(clearQuickUnlock: false),
+    );
+    harness.storage.offline = true;
+    gate.complete();
+    await waitFor(tester, asks);
+    // Nothing is left to save again.
+    expectPlainMessage(loc.noConnectionNotSaved('Test Drive'));
+    await closeMessage(tester);
+  });
+
+  testWidgets('an error nobody caught is shown once', (tester) async {
+    await open(tester);
+    await show(tester);
+    final context = tester.element(notice);
+    unawaited(DialogUtils.showNoConnection(context, 'first'));
+    unawaited(DialogUtils.showNoConnection(context, 'second'));
+    await tester.pump();
+    expectPlainMessage('first');
+
+    // Locking removes it, which is no reason to stay silent later.
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    unawaited(
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const Text('locked')),
+        (_) => false,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(dialog, findsNothing);
+    unawaited(DialogUtils.showNoConnection(navigator.context, 'third'));
+    await tester.pump();
+    expectPlainMessage('third');
+    await closeMessage(tester);
+  });
+
+  testWidgets('does not load over what somebody is typing', (tester) async {
+    await open(tester);
+    await show(tester);
+    harness.storage.offline = false;
+    harness.bloc.holdBackgroundRefresh(harness.file());
+    await tester.tap(find.text(loc.offlineRetry));
+    await waitFor(
+      tester,
+      () => find.text(loc.offlineEditing).evaluate().isNotEmpty,
+    );
+    expect(notice, findsOneWidget);
+  });
+
+  testWidgets('tells about another error only if somebody asked', (
+    tester,
+  ) async {
+    await open(tester);
+    await show(tester);
+    harness.storage
+      ..offline = false
+      ..refusal = LoadFileException('synthetic');
+    Future<void> elapse(Duration time) async {
+      await tester.pump(time);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
+    }
+
+    await elapse(OfflineCopyWatcher.firstWait);
+    await elapse(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    expect(dialog, findsNothing);
+    expect(notice, findsOneWidget);
+
+    // The app shows what nobody caught, see main.dart.
+    final errors = <Object>[];
+    await runZonedGuarded(
+      () => tester.tap(find.text(loc.offlineRetry)),
+      (error, _) => errors.add(error),
+    );
+    await elapse(const Duration(seconds: 1));
+    expect(errors.single, isA<LoadFileException>());
+    expect(notice, findsOneWidget);
+  });
+
+  testWidgets('a new name of the vault is kept', (tester) async {
+    await open(tester);
+    await show(
+      tester,
+      home: ManageFileScreen(fileSource: harness.sources.single),
+    );
+    await tester.ensureVisible(find.text(loc.vaultNameAndColor));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.vaultNameAndColor));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).last, 'Family');
+    await tester.pump();
+    await tester.tap(
+      find.text(const DefaultMaterialLocalizations().saveButtonLabel),
+    );
+    await waitFor(tester, asks);
+    expectPlainMessage(loc.noConnectionChangesKept('Test Drive'));
+    await closeMessage(tester);
+    expect(harness.file().body.meta.databaseName.get(), 'Family');
+    expect(harness.file().hasChangesToSave, isTrue);
+  });
+
+  testWidgets('nobody knows which master password a vault has if the answer '
+      'is missing', (tester) async {
+    await open(tester, offline: false);
+    await show(
+      tester,
+      home: Scaffold(
+        body: MasterPasswordChangeForm(
+          fileSource: harness.sources.single,
+          file: harness.file(),
+        ),
+      ),
+    );
+    harness.storage.loseResponse = true;
+    await tester.enterText(find.byType(TextFormField).last, 'new synthetic');
+    await tester.tap(find.text(loc.changeMasterPasswordFormSubmit));
+    await waitFor(tester, asks);
+    expect(harness.storage.saved, ['Vault']);
+    expectPlainMessage(loc.noConnectionPassword('Test Drive'));
+    await closeMessage(tester);
+  });
+
+  testWidgets('a new master password is not used', (tester) async {
+    await open(tester);
+    await show(
+      tester,
+      home: Scaffold(
+        body: MasterPasswordChangeForm(
+          fileSource: harness.sources.single,
+          file: harness.file(),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextFormField).last, 'new synthetic');
+    await tester.tap(find.text(loc.changeMasterPasswordFormSubmit));
+    await waitFor(tester, asks);
+    expectPlainMessage(loc.noConnectionPassword('Test Drive'));
+    await closeMessage(tester);
+    expect(
+      harness.file().credentials.getHash(),
+      offlineCredentials().getHash(),
+    );
+  });
+
+  testWidgets('another error while saving still has its text', (tester) async {
+    await open(tester, offline: false);
+    await show(tester);
+    harness.storage.refusal = LoadFileException('synthetic refusal');
+    change(0);
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byIcon(AppIcons.save));
+    await waitFor(tester, asks);
+    expect(find.textContaining('synthetic refusal'), findsOneWidget);
+    expect(find.text(loc.noConnectionTitle), findsNothing);
+  });
+
+  group('a vault in the list of recent ones', () {
+    setUp(() {
+      // On Linux, the page to choose a vault tries to use the key store.
+      const channel = MethodChannel('biometric_storage');
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+            ..setMockMethodCallHandler(
+              channel,
+              (call) async => call.method == 'init' ? true : null,
+            );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    });
+
+    Future<void> tapRecent(WidgetTester tester) async {
+      final source = harness.sources.single;
+      await show(
+        tester,
+        home: const SelectFileScreen(skipQuickUnlock: true),
+        appData: AppData(
+          (b) => b.previousFiles.add(
+            OpenedFile(
+              (b) => b
+                ..lastOpenedAt = DateTime.utc(2026)
+                ..uuid = source.uuid
+                ..sourceType = OpenedFilesSourceType.CloudStorage
+                ..sourcePath = json.encode({
+                  OpenedFile.SOURCE_CLOUD_STORAGE_ID: harness.storage.id,
+                  OpenedFile.SOURCE_CLOUD_STORAGE_DATA: source.fileInfo,
+                })
+                ..name = 'Vault',
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Vault'));
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('opens its copy', (tester) async {
+      harness = (await tester.runAsync(OfflineHarness.create))!;
+      harness.storage.offline = true;
+      await tapRecent(tester);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
+      expect(dialog, findsNothing);
+    });
+
+    testWidgets('tells if there is no copy', (tester) async {
+      harness = (await tester.runAsync(OfflineHarness.create))!;
+      harness.storage.offline = true;
+      await tester.runAsync(harness.sources.single.deleteCache);
+      await tapRecent(tester);
+      expectPlainMessage(loc.noConnectionNoCopy('Test Drive', 'Vault'));
+      await closeMessage(tester);
+      expect(find.byType(CredentialsScreen), findsNothing);
+    });
+  });
+}

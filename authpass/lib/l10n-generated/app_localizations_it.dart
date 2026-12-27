@@ -3263,6 +3263,77 @@ class AppLocalizationsIt extends AppLocalizations {
   String get errorWhileSavingTitle => 'Errore durante il salvataggio';
 
   @override
+  String get noConnectionTitle => 'No connection';
+
+  @override
+  String noConnectionChangesKept(String storage) {
+    return 'AuthPass can’t reach $storage, so your changes are not saved yet. Save again when you are online.\n\nUntil then, don’t lock or close AuthPass, or the changes are lost.';
+  }
+
+  @override
+  String noConnectionNotSaved(String storage) {
+    return 'AuthPass can’t reach $storage, so it doesn’t know whether this was saved. Check it when you are online.';
+  }
+
+  @override
+  String noConnectionPassword(String storage) {
+    return 'AuthPass can’t reach $storage. Your vault probably still has the old master password, but keep the new one too until you could change it.';
+  }
+
+  @override
+  String noConnectionNoCopy(String storage, String name) {
+    return 'AuthPass can’t reach $storage, and there is no copy of “$name” on this device. Try again when you are online.';
+  }
+
+  @override
+  String noConnectionText(String storage) {
+    return 'AuthPass can’t reach $storage. Try again when you are online.';
+  }
+
+  @override
+  String get offlineNotLoaded => 'AuthPass couldn’t load the current version.';
+
+  @override
+  String offlineCopyToday(String name, String time) {
+    return 'This is the copy of “$name” from today, $time.';
+  }
+
+  @override
+  String offlineCopyYesterday(String name, String time) {
+    return 'This is the copy of “$name” from yesterday, $time.';
+  }
+
+  @override
+  String offlineCopyOn(String name, String date, String time) {
+    return 'This is the copy of “$name” from $date, $time.';
+  }
+
+  @override
+  String offlineCopyUndated(String name) {
+    return 'This is the copy of “$name” on this device.';
+  }
+
+  @override
+  String offlineCopies(String names) {
+    return 'These vaults are copies on this device: $names.';
+  }
+
+  @override
+  String get offlineCopyHint => 'You can use the logins as usual.';
+
+  @override
+  String get offlineCopySaving => 'Changes can only be saved online.';
+
+  @override
+  String get offlineRetry => 'Try again';
+
+  @override
+  String get offlineEditing => 'Save or discard what you are editing first.';
+
+  @override
+  String get offlineStill => 'Still no connection.';
+
+  @override
   String errorWhileSavingBody(Object errorMessage) {
     return 'Impossibile salvare il file: $errorMessage';
   }
@@ -3488,6 +3559,34 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get databaseAutofillCopyNotRemoved =>
       'The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.';
+
+  @override
+  String newPasskeyNotSaved(String vaultName) {
+    return 'A new passkey could not be saved in “$vaultName” yet. Until then it only works on this device. AuthPass tries again when you return to the app.';
+  }
+
+  @override
+  String newPasskeyNotAllowed(String vaultName) {
+    return 'A new passkey can\'t be saved in “$vaultName”. Turn on AutoFill for this vault, and check that AuthPass can change the vault.';
+  }
+
+  @override
+  String get newPasskeyVaultTitle => 'Add passkey to this vault?';
+
+  @override
+  String newPasskeyVaultBody(String website, String vaultName) {
+    return 'You created a passkey for $website in a vault that isn\'t open. “$vaultName” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “$vaultName” can then use it.';
+  }
+
+  @override
+  String get newPasskeyVaultAdd => 'Add passkey';
+
+  @override
+  String get newPasskeyVaultNotNow => 'Not now';
+
+  @override
+  String get newPasskeyUnreadable =>
+      'AuthPass can\'t read a new passkey that wasn\'t in your vault yet. If you can\'t sign in to a website any more, create a new passkey there.';
 
   @override
   String get databaseAutofillNeedsKdbx4 =>

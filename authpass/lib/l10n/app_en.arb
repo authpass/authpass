@@ -3890,6 +3890,154 @@
   "@errorWhileSavingTitle": {
     "description": "title for error dialog shown when an error occurs while saving"
   },
+  "noConnectionTitle": "No connection",
+  "@noConnectionTitle": {
+    "description": "Title of a dialog if a cloud storage can’t be reached. Below it is one of the texts which start with noConnection."
+  },
+  "noConnectionChangesKept": "AuthPass can’t reach {storage}, so your changes are not saved yet. Save again when you are online.\n\nUntil then, don’t lock or close AuthPass, or the changes are lost.",
+  "@noConnectionChangesKept": {
+    "description": "In the dialog noConnectionTitle, after somebody changed something in a vault and saved it. The vault shows the changes, but they are only in memory.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox. Can be several, separated by commas."
+      }
+    }
+  },
+  "noConnectionNotSaved": "AuthPass can’t reach {storage}, so it doesn’t know whether this was saved. Check it when you are online.",
+  "@noConnectionNotSaved": {
+    "description": "In the dialog noConnectionTitle, for example after somebody chose a stronger protection for a vault. The connection can also be lost after the server got the vault.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
+  },
+  "noConnectionPassword": "AuthPass can’t reach {storage}. Your vault probably still has the old master password, but keep the new one too until you could change it.",
+  "@noConnectionPassword": {
+    "description": "In the dialog noConnectionTitle, after somebody entered a new master password. The connection can also be lost after the server got the vault, which then has the new one.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
+  },
+  "noConnectionNoCopy": "AuthPass can’t reach {storage}, and there is no copy of “{name}” on this device. Try again when you are online.",
+  "@noConnectionNoCopy": {
+    "description": "In the dialog noConnectionTitle, if a vault can’t be opened. Usually the device has a copy of a vault which was open before.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      },
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "noConnectionText": "AuthPass can’t reach {storage}. Try again when you are online.",
+  "@noConnectionText": {
+    "description": "In the dialog noConnectionTitle, if the current version of a vault can’t be loaded.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
+  },
+  "offlineNotLoaded": "AuthPass couldn’t load the current version.",
+  "@offlineNotLoaded": {
+    "description": "Above the list of logins, if a vault from a cloud storage was opened without a connection. offlineCopyToday or similar follows in the same paragraph. Also a short message of its own after the button offlineRetry. Don’t mention the connection, as the storage can also have another problem."
+  },
+  "offlineCopyToday": "This is the copy of “{name}” from today, {time}.",
+  "@offlineCopyToday": {
+    "description": "After offlineNotLoaded. The device keeps a copy of a vault from a cloud storage. offlineCopyHint follows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      },
+      "time": {
+        "type": "String",
+        "description": "For example 6:40 PM."
+      }
+    }
+  },
+  "offlineCopyYesterday": "This is the copy of “{name}” from yesterday, {time}.",
+  "@offlineCopyYesterday": {
+    "description": "Like offlineCopyToday.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      },
+      "time": {
+        "type": "String",
+        "description": "For example 6:40 PM."
+      }
+    }
+  },
+  "offlineCopyOn": "This is the copy of “{name}” from {date}, {time}.",
+  "@offlineCopyOn": {
+    "description": "Like offlineCopyToday, if the copy is older than yesterday.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      },
+      "date": {
+        "type": "String",
+        "description": "For example Dec 25, 2026."
+      },
+      "time": {
+        "type": "String",
+        "description": "For example 6:40 PM."
+      }
+    }
+  },
+  "offlineCopyUndated": "This is the copy of “{name}” on this device.",
+  "@offlineCopyUndated": {
+    "description": "Like offlineCopyToday, if AuthPass doesn’t know how old the copy is.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "offlineCopies": "These vaults are copies on this device: {names}.",
+  "@offlineCopies": {
+    "description": "Like offlineCopyToday, for more than one vault.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "description": "Names of at least two vaults, separated by commas."
+      }
+    }
+  },
+  "offlineCopyHint": "You can use the logins as usual.",
+  "@offlineCopyHint": {
+    "description": "After offlineCopyToday, in the same paragraph."
+  },
+  "offlineCopySaving": "Changes can only be saved online.",
+  "@offlineCopySaving": {
+    "description": "After offlineCopyHint, in the same paragraph. Saving needs a connection to the cloud storage."
+  },
+  "offlineRetry": "Try again",
+  "@offlineRetry": {
+    "description": "Button below offlineCopyHint. Loads the current version of the vault, if there is a connection by now."
+  },
+  "offlineEditing": "Save or discard what you are editing first.",
+  "@offlineEditing": {
+    "description": "Short message after the button offlineRetry. The current version would replace what somebody is typing."
+  },
+  "offlineStill": "Still no connection.",
+  "@offlineStill": {
+    "description": "Short message after the button offlineRetry."
+  },
   "errorWhileSavingBody": "Unable to save file: {errorMessage}",
   "@errorWhileSavingBody": {
     "description": "",
@@ -4181,6 +4329,53 @@
   "databaseAutofillCopyNotRemoved": "The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.",
   "@databaseAutofillCopyNotRemoved": {
     "description": "Shown briefly after a database was closed or saved to another place. That worked, but the copy described in databaseAutofillCopyWarning is still there."
+  },
+  "newPasskeyNotSaved": "A new passkey could not be saved in “{vaultName}” yet. Until then it only works on this device. AuthPass tries again when you return to the app.",
+  "@newPasskeyNotSaved": {
+    "description": "Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That did not work now, for example without an internet connection.",
+    "placeholders": {
+      "vaultName": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasskeyNotAllowed": "A new passkey can't be saved in “{vaultName}”. Turn on AutoFill for this vault, and check that AuthPass can change the vault.",
+  "@newPasskeyNotAllowed": {
+    "description": "Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That is not possible now, because AutoFill was turned off for the vault or the vault is read-only.",
+    "placeholders": {
+      "vaultName": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasskeyVaultTitle": "Add passkey to this vault?",
+  "@newPasskeyVaultTitle": {
+    "description": "Title of a question on an iPhone or iPad. AuthPass does not know for sure which vault a new passkey belongs to."
+  },
+  "newPasskeyVaultBody": "You created a passkey for {website} in a vault that isn't open. “{vaultName}” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “{vaultName}” can then use it.",
+  "@newPasskeyVaultBody": {
+    "description": "Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, but the vault it is for is not open, or was removed from the list of recent files.",
+    "placeholders": {
+      "website": {
+        "type": "String",
+        "example": "example.com"
+      },
+      "vaultName": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasskeyVaultAdd": "Add passkey",
+  "@newPasskeyVaultAdd": {
+    "description": "Button which adds the new passkey to the vault."
+  },
+  "newPasskeyVaultNotNow": "Not now",
+  "@newPasskeyVaultNotNow": {
+    "description": "Button which leaves the new passkey out of the vault for now. AuthPass asks again another time."
+  },
+  "newPasskeyUnreadable": "AuthPass can't read a new passkey that wasn't in your vault yet. If you can't sign in to a website any more, create a new passkey there.",
+  "@newPasskeyUnreadable": {
+    "description": "Shown once on an iPhone or iPad. A passkey the user created with AutoFill is lost, for example because the device was restored from a backup before AuthPass could add the passkey to the vault."
   },
   "databaseAutofillNeedsKdbx4": "AutoFill needs KDBX 4. Upgrade this vault below to use it.",
   "@databaseAutofillNeedsKdbx4": {

@@ -6,6 +6,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -18,9 +19,11 @@ Future<void> saveChangedFiles(BuildContext context) async {
   final loc = AppLocalizations.of(context);
   final scaffold = ScaffoldMessenger.of(context);
   final kdbxBloc = context.read<KdbxBloc>();
+  final navigator = Navigator.of(context, rootNavigator: true);
   final savedFiles = <String>[];
   final notices = <String>{};
   final errors = <(Object, StackTrace)>[];
+  final unreachable = <KdbxFile, String>{};
   for (final entry in kdbxBloc.openedFiles.entries.toList()) {
     if (entry.key.supportsWrite && entry.value.kdbxFile.hasChangesToSave) {
       try {
@@ -29,13 +32,16 @@ Future<void> saveChangedFiles(BuildContext context) async {
         if (entry.key.saveNotice(loc) case final notice?) {
           notices.add(notice);
         }
+      } on StorageUnreachableException catch (e) {
+        _logger.info('Unable to save database. ${e.details}');
+        unreachable[entry.value.kdbxFile] = e.storageName;
       } catch (e, stackTrace) {
         _logger.warning('Error while saving database.', e, stackTrace);
         errors.add((e, stackTrace));
       }
     }
   }
-  if (savedFiles.isNotEmpty || errors.isEmpty) {
+  if (savedFiles.isNotEmpty || (errors.isEmpty && unreachable.isEmpty)) {
     scaffold.showSnackBar(
       SnackBar(
         content: Text(
@@ -76,5 +82,15 @@ Future<void> saveChangedFiles(BuildContext context) async {
       // One sign-in is enough for all vaults there.
       declinedStorages.add(error.source.provider);
     }
+  }
+  if (unreachable.isNotEmpty && navigator.mounted) {
+    // One message, however many vaults it is about. The list can be gone.
+    final storages = unreachable.values.toSet().join(Nls.COMMA_SPACE);
+    await DialogUtils.showNoConnection(
+      navigator.context,
+      unreachable.keys.any(kdbxBloc.openedFilesKdbx.contains)
+          ? loc.noConnectionChangesKept(storages)
+          : loc.noConnectionNotSaved(storages),
+    );
   }
 }

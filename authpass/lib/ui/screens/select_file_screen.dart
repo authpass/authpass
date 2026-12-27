@@ -14,6 +14,7 @@ import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
@@ -489,6 +490,18 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
               unawaited(_regainAccessAndRetry(error.source));
               return null;
             }
+            if (error is StorageUnreachableException) {
+              if (source.lastContent != null) {
+                // The copy on this device.
+                return Navigator.of(
+                  context,
+                ).push(CredentialsScreen.route(source));
+              }
+              return DialogUtils.showNoConnection(
+                context,
+                loc.noConnectionNoCopy(error.storageName, source.displayName),
+              );
+            }
             DialogUtils.showErrorDialog(
               context,
               loc.errorLoadFileFromSourceTitle,
@@ -820,7 +833,12 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     unawaited(
       (() async {
         _logger.finest('Precaching...');
-        await widget.kdbxFilePath.contentPreCache();
+        try {
+          await widget.kdbxFilePath.contentPreCache();
+        } on StorageUnreachableException catch (e) {
+          // Unlocking uses the copy on this device, or tells about it.
+          _logger.info('Unable to precache. ${e.details}');
+        }
       })(),
     );
   }
@@ -1259,6 +1277,22 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
             widget.kdbxFilePath.displayName,
           ),
           stopWatch: stopWatch,
+        );
+      } on StorageUnreachableException catch (e) {
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
+        analytics.trackTiming(
+          'tryUnlockFile',
+          stopWatch.elapsedMilliseconds,
+        );
+        analytics.events.trackTryUnlock(action: TryUnlockResult.failure);
+        await DialogUtils.showNoConnection(
+          context,
+          loc.noConnectionNoCopy(
+            e.storageName,
+            widget.kdbxFilePath.displayName,
+          ),
         );
       } catch (e, stackTrace) {
         if (!mounted || attempt != _attempt) {
