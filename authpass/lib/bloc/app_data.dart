@@ -77,6 +77,13 @@ abstract class VaultSetup implements Built<VaultSetup, VaultSetupBuilder> {
   /// Whether this was the first vault here. Only that one is counted.
   bool get isFirst;
 
+  /// The name of the file in which it was created in the folder of AuthPass.
+  String? get fileName;
+
+  /// When a link to sign in was sent in order to save this vault in AuthPass
+  /// Cloud. A link sent for something else must not lead there.
+  DateTime? get cloudLinkSentAt;
+
   /// Names of `SetupTask` which were suggested.
   BuiltSet<String> get seen;
 
@@ -88,6 +95,16 @@ abstract class VaultSetup implements Built<VaultSetup, VaultSetupBuilder> {
 
   /// When something was put off last.
   DateTime? get putOffAt;
+
+  /// When only a copy was saved in a second place.
+  DateTime? get copySavedAt;
+
+  /// Whether there was no other way than to type the master password right after
+  /// creating the vault. Then having it on paper comes first.
+  bool? get paperFirst;
+
+  /// Since when the current master password is on paper.
+  DateTime? get paperAt;
 
   /// After how many days it was counted last what is done.
   int? get checkedDays;
@@ -620,11 +637,16 @@ class AppDataBloc {
 /// Changes the [VaultSetup] of a vault.
 extension VaultSetups on AppDataBloc {
   /// Remembers that the vault with this [uuid] was created here.
-  Future<void> startSetup(String uuid, {required bool isFirst}) => _updateFile(
+  Future<void> startSetup(
+    String uuid, {
+    required bool isFirst,
+    String? fileName,
+  }) => _updateFile(
     uuid,
     (b) => b.setup
       ..createdAt = clock.now().toUtc()
-      ..isFirst = isFirst,
+      ..isFirst = isFirst
+      ..fileName = fileName,
   );
 
   /// Does nothing for a vault which was not created here.

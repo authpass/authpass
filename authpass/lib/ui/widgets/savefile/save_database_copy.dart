@@ -1,14 +1,21 @@
 import 'dart:io' as io;
 import 'dart:typed_data';
 
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:clock/clock.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:intl/intl.dart';
 import 'package:kdbx/kdbx.dart' show ByteUtils;
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
+import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('save_database_copy');
@@ -67,6 +74,49 @@ Future<SaveCopyResult> saveDatabaseCopy({
     _logger.severe('Unable to save a copy.', error, stackTrace);
     return SaveCopyResult.failed;
   }
+}
+
+/// Saves a copy of [vault] with the date in its name, and says how that went.
+Future<SaveCopyResult> saveVaultCopy(
+  BuildContext context,
+  KdbxOpenedFile vault,
+) async {
+  final loc = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final kdbxBloc = context.read<KdbxBloc>();
+  SaveCopyResult result;
+  try {
+    result = await saveDatabaseCopy(
+      source: vault.fileSource,
+      bytes: await kdbxBloc.copyToBytes(vault.kdbxFile),
+      confirmButtonText: loc.vaultCopy,
+      suffix: DateFormat('yyyy-MM-dd').format(clock.now()), // NON-NLS
+    );
+  } catch (error, stackTrace) {
+    // Without details, which can have the path.
+    _logger.severe(
+      'Unable to make a copy. ${error.runtimeType}',
+      null,
+      stackTrace,
+    );
+    result = SaveCopyResult.failed;
+  }
+  if (result == SaveCopyResult.saved) {
+    await kdbxBloc.appDataBloc.updateSetup(
+      vault.fileSource.uuid,
+      (b) => b.copySavedAt = clock.now().toUtc(),
+    );
+  }
+  final message = switch (result) {
+    SaveCopyResult.saved => loc.vaultCopySaved,
+    SaveCopyResult.failed => loc.vaultCopyFailed,
+    SaveCopyResult.sameFile => loc.vaultCopySame,
+    SaveCopyResult.canceled => null,
+  };
+  if (message != null) {
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+  return result;
 }
 
 /// Writes [bytes] and reads them again, because the original is about to be

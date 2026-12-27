@@ -84,10 +84,50 @@ class _$VaultSetupSerializer implements StructuredSerializer<VaultSetup> {
       ),
     ];
     Object? value;
+    value = object.fileName;
+    if (value != null) {
+      result
+        ..add('fileName')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(String)),
+        );
+    }
+    value = object.cloudLinkSentAt;
+    if (value != null) {
+      result
+        ..add('cloudLinkSentAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
     value = object.putOffAt;
     if (value != null) {
       result
         ..add('putOffAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
+    value = object.copySavedAt;
+    if (value != null) {
+      result
+        ..add('copySavedAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
+    value = object.paperFirst;
+    if (value != null) {
+      result
+        ..add('paperFirst')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(bool)),
+        );
+    }
+    value = object.paperAt;
+    if (value != null) {
+      result
+        ..add('paperAt')
         ..add(
           serializers.serialize(value, specifiedType: const FullType(DateTime)),
         );
@@ -131,6 +171,22 @@ class _$VaultSetupSerializer implements StructuredSerializer<VaultSetup> {
                   )!
                   as bool;
           break;
+        case 'fileName':
+          result.fileName =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(String),
+                  )
+                  as String?;
+          break;
+        case 'cloudLinkSentAt':
+          result.cloudLinkSentAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
         case 'seen':
           result.seen.replace(
             serializers.deserialize(
@@ -166,6 +222,30 @@ class _$VaultSetupSerializer implements StructuredSerializer<VaultSetup> {
           break;
         case 'putOffAt':
           result.putOffAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'copySavedAt':
+          result.copySavedAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'paperFirst':
+          result.paperFirst =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )
+                  as bool?;
+          break;
+        case 'paperAt':
+          result.paperAt =
               serializers.deserialize(
                     value,
                     specifiedType: const FullType(DateTime),
@@ -753,6 +833,10 @@ class _$VaultSetup extends VaultSetup {
   @override
   final bool isFirst;
   @override
+  final String? fileName;
+  @override
+  final DateTime? cloudLinkSentAt;
+  @override
   final BuiltSet<String> seen;
   @override
   final BuiltSet<String> done;
@@ -760,6 +844,12 @@ class _$VaultSetup extends VaultSetup {
   final BuiltSet<String> putOff;
   @override
   final DateTime? putOffAt;
+  @override
+  final DateTime? copySavedAt;
+  @override
+  final bool? paperFirst;
+  @override
+  final DateTime? paperAt;
   @override
   final int? checkedDays;
 
@@ -769,10 +859,15 @@ class _$VaultSetup extends VaultSetup {
   _$VaultSetup._({
     required this.createdAt,
     required this.isFirst,
+    this.fileName,
+    this.cloudLinkSentAt,
     required this.seen,
     required this.done,
     required this.putOff,
     this.putOffAt,
+    this.copySavedAt,
+    this.paperFirst,
+    this.paperAt,
     this.checkedDays,
   }) : super._();
   @override
@@ -788,10 +883,15 @@ class _$VaultSetup extends VaultSetup {
     return other is VaultSetup &&
         createdAt == other.createdAt &&
         isFirst == other.isFirst &&
+        fileName == other.fileName &&
+        cloudLinkSentAt == other.cloudLinkSentAt &&
         seen == other.seen &&
         done == other.done &&
         putOff == other.putOff &&
         putOffAt == other.putOffAt &&
+        copySavedAt == other.copySavedAt &&
+        paperFirst == other.paperFirst &&
+        paperAt == other.paperAt &&
         checkedDays == other.checkedDays;
   }
 
@@ -800,10 +900,15 @@ class _$VaultSetup extends VaultSetup {
     var _$hash = 0;
     _$hash = $jc(_$hash, createdAt.hashCode);
     _$hash = $jc(_$hash, isFirst.hashCode);
+    _$hash = $jc(_$hash, fileName.hashCode);
+    _$hash = $jc(_$hash, cloudLinkSentAt.hashCode);
     _$hash = $jc(_$hash, seen.hashCode);
     _$hash = $jc(_$hash, done.hashCode);
     _$hash = $jc(_$hash, putOff.hashCode);
     _$hash = $jc(_$hash, putOffAt.hashCode);
+    _$hash = $jc(_$hash, copySavedAt.hashCode);
+    _$hash = $jc(_$hash, paperFirst.hashCode);
+    _$hash = $jc(_$hash, paperAt.hashCode);
     _$hash = $jc(_$hash, checkedDays.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
@@ -814,10 +919,15 @@ class _$VaultSetup extends VaultSetup {
     return (newBuiltValueToStringHelper(r'VaultSetup')
           ..add('createdAt', createdAt)
           ..add('isFirst', isFirst)
+          ..add('fileName', fileName)
+          ..add('cloudLinkSentAt', cloudLinkSentAt)
           ..add('seen', seen)
           ..add('done', done)
           ..add('putOff', putOff)
           ..add('putOffAt', putOffAt)
+          ..add('copySavedAt', copySavedAt)
+          ..add('paperFirst', paperFirst)
+          ..add('paperAt', paperAt)
           ..add('checkedDays', checkedDays))
         .toString();
   }
@@ -833,6 +943,15 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
   bool? _isFirst;
   bool? get isFirst => _$this._isFirst;
   set isFirst(bool? isFirst) => _$this._isFirst = isFirst;
+
+  String? _fileName;
+  String? get fileName => _$this._fileName;
+  set fileName(String? fileName) => _$this._fileName = fileName;
+
+  DateTime? _cloudLinkSentAt;
+  DateTime? get cloudLinkSentAt => _$this._cloudLinkSentAt;
+  set cloudLinkSentAt(DateTime? cloudLinkSentAt) =>
+      _$this._cloudLinkSentAt = cloudLinkSentAt;
 
   SetBuilder<String>? _seen;
   SetBuilder<String> get seen => _$this._seen ??= SetBuilder<String>();
@@ -850,6 +969,18 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
   DateTime? get putOffAt => _$this._putOffAt;
   set putOffAt(DateTime? putOffAt) => _$this._putOffAt = putOffAt;
 
+  DateTime? _copySavedAt;
+  DateTime? get copySavedAt => _$this._copySavedAt;
+  set copySavedAt(DateTime? copySavedAt) => _$this._copySavedAt = copySavedAt;
+
+  bool? _paperFirst;
+  bool? get paperFirst => _$this._paperFirst;
+  set paperFirst(bool? paperFirst) => _$this._paperFirst = paperFirst;
+
+  DateTime? _paperAt;
+  DateTime? get paperAt => _$this._paperAt;
+  set paperAt(DateTime? paperAt) => _$this._paperAt = paperAt;
+
   int? _checkedDays;
   int? get checkedDays => _$this._checkedDays;
   set checkedDays(int? checkedDays) => _$this._checkedDays = checkedDays;
@@ -863,10 +994,15 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
     if ($v != null) {
       _createdAt = $v.createdAt;
       _isFirst = $v.isFirst;
+      _fileName = $v.fileName;
+      _cloudLinkSentAt = $v.cloudLinkSentAt;
       _seen = $v.seen.toBuilder();
       _done = $v.done.toBuilder();
       _putOff = $v.putOff.toBuilder();
       _putOffAt = $v.putOffAt;
+      _copySavedAt = $v.copySavedAt;
+      _paperFirst = $v.paperFirst;
+      _paperAt = $v.paperAt;
       _checkedDays = $v.checkedDays;
       _$v = null;
     }
@@ -902,10 +1038,15 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
               r'VaultSetup',
               'isFirst',
             ),
+            fileName: fileName,
+            cloudLinkSentAt: cloudLinkSentAt,
             seen: seen.build(),
             done: done.build(),
             putOff: putOff.build(),
             putOffAt: putOffAt,
+            copySavedAt: copySavedAt,
+            paperFirst: paperFirst,
+            paperAt: paperAt,
             checkedDays: checkedDays,
           );
     } catch (_) {

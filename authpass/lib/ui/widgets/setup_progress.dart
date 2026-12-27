@@ -5,13 +5,12 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/settings.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
-final _logger = Logger('setup_progress');
 
 /// Builds with the [SetupProgress] of all open vaults which were created here,
 /// and again whenever something changes.
@@ -33,18 +32,23 @@ class _SetupProgressBuilderState extends State<SetupProgressBuilder>
   bool _isReady = false;
   int _questions = 0;
   bool? _autofillOn;
+  bool? _browser;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AutofillSwitch.changes.addListener(_askForAutofill);
-    _askForAutofill();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final browser = BrowserSettings.connectedOf(context);
+    if (_questions == 0 || browser != _browser) {
+      _browser = browser;
+      _askForAutofill();
+    }
     _cancel();
     for (final vault in context.watch<OpenedKdbxFiles>().values) {
       _changes.add(
@@ -67,12 +71,7 @@ class _SetupProgressBuilderState extends State<SetupProgressBuilder>
 
   Future<void> _askForAutofill() async {
     final question = ++_questions;
-    bool? isOn;
-    try {
-      isOn = await AutofillSwitch.isOn(context.read<KdbxBloc>());
-    } catch (error, stackTrace) {
-      _logger.warning('Unable to ask for AutoFill.', error, stackTrace);
-    }
+    final isOn = await AutofillSwitch.isOnHere(context);
     // A later question can be answered first.
     if (mounted && question == _questions) {
       setState(() {
@@ -176,10 +175,38 @@ class _SetupWatcherState extends State<SetupWatcher> {
   }
 }
 
+extension SetupStatistics on Analytics {
+  /// Counts what happens on the way of [progress], but only for the first
+  /// vault.
+  void countOnboarding(
+    SetupProgress progress,
+    OnboardingStep step,
+    OnboardingOutcome outcome,
+  ) {
+    if (progress.setup.isFirst) {
+      trackOnboarding(step, outcome);
+    }
+  }
+}
+
 extension SetupTaskStep on SetupTask {
   OnboardingStep get step => switch (this) {
     SetupTask.login => OnboardingStep.firstLogin,
     SetupTask.autofill => OnboardingStep.autofill,
     SetupTask.place => OnboardingStep.secondPlace,
+    SetupTask.paper => OnboardingStep.paper,
+  };
+}
+
+extension SetupKeyParts on SetupProgress {
+  /// How much of the key is there.
+  Set<KeyPart> get keyParts => {
+    KeyPart.top,
+    if (done.contains(SetupTask.login)) ...{
+      KeyPart.middle,
+    },
+    if (done.contains(SetupTask.place)) ...{
+      KeyPart.bottom,
+    },
   };
 }

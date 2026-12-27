@@ -8,6 +8,7 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/first_login_screen.dart';
 import 'package:authpass/ui/screens/settings/setup_settings.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/setup_card.dart';
@@ -74,6 +75,7 @@ void main() {
     bool local = true,
     bool isFirst = true,
     bool withSetup = true,
+    void Function(VaultSetupBuilder b)? updates,
     DateTime? now,
     double textScale = 1,
     ThemeData? theme,
@@ -112,6 +114,7 @@ void main() {
               b.setup
                 ..createdAt = created
                 ..isFirst = isFirst;
+              updates?.call(b.setup);
             }
           }),
         ),
@@ -158,12 +161,14 @@ void main() {
     ]);
 
     await tap(tester, find.text(loc.setupLoginAction));
-    expect(find.byType(EntryDetailsScreen), findsOneWidget);
+    expect(find.byType(FirstLoginScreen), findsOneWidget);
   });
 
   testWidgets('a login counts when it is saved, not before', (tester) async {
     await show(tester);
     await tap(tester, find.text(loc.setupLoginAction));
+    await tap(tester, find.text(loc.firstLoginAllFields));
+    expect(find.byType(EntryDetailsScreen), findsOneWidget);
     expect(setup()!.done, isEmpty);
 
     await tap(tester, find.byTooltip(loc.cancel));
@@ -171,7 +176,11 @@ void main() {
     expect(find.text(loc.setupLoginTitle), findsOneWidget);
     expect(parts(tester), {KeyPart.top});
     expect(setup()!.done, isEmpty);
-    expect(analytics.onboarding, hasLength(1));
+    expect(analytics.onboarding, [
+      (OnboardingStep.firstLogin, OnboardingOutcome.seen),
+      (OnboardingStep.loginForm, OnboardingOutcome.seen),
+      (OnboardingStep.loginForm, OnboardingOutcome.other),
+    ]);
 
     final file = harness.opened.kdbxFile;
     harness.bloc
@@ -250,7 +259,7 @@ void main() {
     ]);
 
     await tap(tester, find.text(loc.navSettings));
-    expect(find.text(loc.setupPageSummary(1)), findsOneWidget);
+    expect(find.text(loc.setupPageSummary(2)), findsOneWidget);
     await tap(tester, find.text(loc.setupPageTitle));
     expect(find.byType(SetupSettings), findsOneWidget);
     expect(find.text(loc.setupDone), findsOneWidget);
@@ -260,16 +269,22 @@ void main() {
   testWidgets('the settings lead to the first login, too', (tester) async {
     await show(tester);
     await tap(tester, find.text(loc.navSettings));
-    expect(find.text(loc.setupPageSummary(2)), findsOneWidget);
+    expect(find.text(loc.setupPageSummary(3)), findsOneWidget);
     await tap(tester, find.text(loc.setupPageTitle));
     await tap(tester, find.text(loc.setupPartLogin));
+    await tap(tester, find.text(loc.firstLoginAllFields));
     expect(find.byType(EntryDetailsScreen), findsOneWidget);
   });
 
-  testWidgets('a vault in the cloud with a login is complete', (tester) async {
-    await show(tester, entries: 1, local: false);
+  testWidgets('a vault in the cloud and on paper is complete', (tester) async {
+    await show(
+      tester,
+      entries: 1,
+      local: false,
+      updates: (b) => b.paperAt = created,
+    );
     expect(find.byType(SetupCard), findsNothing);
-    expect(setup()!.done, ['login', 'place']);
+    expect(setup()!.done, ['paper', 'login', 'place']);
     await tap(tester, find.text(loc.navSettings));
     expect(find.text(loc.setupPageTitle), findsNothing);
   });
@@ -285,6 +300,8 @@ void main() {
       findsOneWidget,
     );
     await tap(tester, find.text(loc.setupLoginAction));
+    expect(find.byType(FirstLoginScreen), findsOneWidget);
+    await tap(tester, find.text(loc.firstLoginAllFields));
     expect(find.byType(EntryDetailsScreen), findsOneWidget);
   });
 
@@ -350,6 +367,17 @@ void main() {
       expect(
         progress({SetupTask.login, SetupTask.autofill}).next(created),
         SetupTask.place,
+      );
+      // The sheet names the place, so it comes after that.
+      expect(
+        progress(
+          {...SetupTask.values}..remove(SetupTask.paper),
+        ).next(created),
+        SetupTask.paper,
+      );
+      expect(
+        progress({}, (b) => b.paperFirst = true).next(created),
+        SetupTask.paper,
       );
       expect(progress({...SetupTask.values}).next(created), isNull);
       expect(progress({...SetupTask.values}).isComplete, isTrue);
