@@ -72,7 +72,7 @@ CI mirrors this via `_tools/run_analyse.sh` (analyze workflow) and `_tools/test-
 
 Android builds run on Java 25 (Gradle needs 9.1 or later for it), and the app's own code always becomes Java 17 bytecode. Set the bytecode version explicitly instead of a `jvmToolchain`, which would also need that exact Java wherever the app is built.
 
-On Linux and Windows, `empty_plugins/zx_camera_desktop` takes the place of the scanner's camera plugin. AuthPass links every plugin there, so it wouldn't start on systems without the libraries of each. Check what a new desktop plugin links before adding it.
+On Linux and Windows, `empty_plugins/zx_camera_desktop` takes the place of the scanner's camera plugin. AuthPass links every plugin there, so it wouldn't start on systems without the libraries of each. Check what a new desktop plugin links before adding it. Building and testing on Linux needs clang 16 or later, see `_tools/linux/install_clang.sh`.
 
 F-Droid builds the flavor `fdroid` itself, and refuses closed libraries, including the ones pub only downloads. `_tools/fdroid-prepare.sh` leaves them out before the build. It changes `pubspec.yaml` and `pubspec.lock`, so never commit its result. CI builds this apk and checks it with `_tools/fdroid-check-apk.py`. If that finds a library after adding a package, look for another package, or add an empty plugin.
 

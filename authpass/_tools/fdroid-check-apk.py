@@ -12,10 +12,12 @@ import sys
 import zipfile
 
 CLOSED = re.compile(
-    r"^com[./]google[./]("
-    r"android[./](gms|play|datatransport|libraries[./]identity|odml)|"
-    r"mlkit|firebase|"
-    r"ads|analytics|tagmanager)[./]"
+    r"^com[./]("
+    r"google[./]("
+    r"android[./](gms|play|datatransport|libraries|odml|finsky|vending)|"
+    r"mlkit|firebase|ads|analytics|tagmanager)|"
+    r"android[./](billingclient|installreferrer|vending)|"
+    r"huawei[./](hms|agconnect))[./]"
 )
 # AuthPass records no sound. A plugin could still ask for it.
 FORBIDDEN_PERMISSIONS = ["android.permission.RECORD_AUDIO"]

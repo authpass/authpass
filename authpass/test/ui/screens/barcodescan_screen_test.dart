@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
@@ -104,6 +105,35 @@ void main() {
     expect(find.byType(BarcodeScanScreen), findsNothing);
     // Only the page of the camera has closed.
     expect(find.text('scan'), findsOneWidget);
+  });
+
+  testWidgets('closes below a dialog, which stays', (tester) async {
+    String? scanned;
+    late BuildContext page;
+    await tester.pumpWidget(
+      _app((context) {
+        page = context;
+        return const Text('page');
+      }),
+    );
+    unawaited(
+      BarcodeScanHelper.scanQrCode(page).then((value) => scanned = value),
+    );
+    await until(tester, () => cameras.makesFrames);
+    unawaited(
+      showDialog<void>(
+        context: page,
+        builder: (context) => const AlertDialog(content: Text('dialog')),
+      ),
+    );
+    await tester.pump();
+
+    cameras.submit((await tester.runAsync(() => _frame(_uri)))!);
+    await until(tester, () => scanned != null);
+    expect(scanned, _uri);
+    await until(tester, () => cameras.running == null);
+    expect(find.text('dialog'), findsOneWidget);
+    expect(find.byType(BarcodeScanScreen, skipOffstage: false), findsNothing);
   });
 
   testWidgets('leads to the settings if the camera is not allowed', (

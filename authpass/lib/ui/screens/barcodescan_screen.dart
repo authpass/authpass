@@ -50,11 +50,18 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
   void _onDetect(BarcodeCapture capture) {
     // Going back takes a moment, in which the camera may still find a code.
     // Closing twice would close the page below.
-    if (ModalRoute.of(context)?.isCurrent != true) {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) {
       return;
     }
     _logger.fine('Found a code.');
-    Navigator.of(context).pop(capture.barcode.text);
+    final navigator = Navigator.of(context);
+    if (route.isCurrent) {
+      navigator.pop(capture.barcode.text);
+    } else {
+      // Something is on top, for example a dialog about a sync conflict.
+      navigator.removeRoute(route, capture.barcode.text);
+    }
   }
 
   Future<void> _openSettings() async {
