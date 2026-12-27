@@ -88,6 +88,22 @@ void main() {
     expect(harness.bloc.offlineCopies.value, isEmpty);
   });
 
+  test('nor after somebody tried to reload it', () async {
+    await harness.open();
+    await harness.addElsewhere('Elsewhere');
+    harness.storage.offline = true;
+    final opened = harness.bloc.fileForFileSource(harness.sources.single)!;
+    await expectLater(
+      harness.bloc.reload(opened).drain<void>(),
+      throwsA(isA<StorageUnreachableException>()),
+    );
+    await harness.bloc.addOfflineCopy(opened.fileSource);
+    harness.storage.offline = false;
+    expect(await harness.bloc.loadOfflineCopies(), OfflineLoadResult.done);
+    expect(titlesOf(harness.file()), ['Elsewhere', 'Entry Vault']);
+    expect(harness.file().hasChangesToSave, isFalse);
+  });
+
   test('saving keeps the changes, and works after the connection '
       'is back', () async {
     harness.storage.offline = true;
@@ -158,6 +174,22 @@ void main() {
     await harness.bloc.repairDuplicateUuidEntries(harness.file());
     expect(harness.bloc.offlineCopies.value, isEmpty);
     expect((await harness.readStored()).duplicateUuidsOnOpen, isEmpty);
+  });
+
+  test('locking while it loads ends that', () async {
+    harness.storage.offline = true;
+    await harness.open();
+    await harness.addElsewhere('Elsewhere');
+    final gate = harness.storage.loadGate = Completer<void>();
+    harness.storage
+      ..offline = false
+      ..loads = 0;
+    final loading = harness.bloc.loadOfflineCopies();
+    await pumpEventQueue();
+    await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+    gate.complete();
+    await loading;
+    expect(harness.storage.loads, 1);
   });
 
   test('a result which comes after locking is not for the vault which is '
