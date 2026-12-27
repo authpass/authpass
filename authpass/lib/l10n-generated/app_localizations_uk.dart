@@ -4565,17 +4565,17 @@ class AppLocalizationsUk extends AppLocalizations {
   String get setupPartPaper => 'On paper, at home';
 
   @override
-  String get setupPaperHint => 'A sheet to fill in with a pen';
+  String get setupPaperHint => 'Write it down with a pen';
 
   @override
   String get setupPaperTitle => 'Is your master password on paper?';
 
   @override
   String get setupPaperText =>
-      'A sheet to fill in helps if you ever forget it.';
+      'A note in a drawer at home helps if you ever forget it.';
 
   @override
-  String get setupPaperAction => 'Make a sheet';
+  String get setupPaperAction => 'Write it down';
 
   @override
   String placeTitle(String device) {
@@ -4780,7 +4780,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get paperLead =>
-      'Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.';
+      'Write this on any piece of paper, with your master password. It is your way back if you ever forget it.';
+
+  @override
+  String get paperPrintedLead =>
+      'Now write your master password on the sheet with a pen. AuthPass doesn’t print it.';
 
   @override
   String get paperHeading => 'My AuthPass vault';
@@ -4865,14 +4869,14 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get paperPrint => 'Print';
+  String get paperPrint => 'Print it instead';
 
   @override
   String get paperPrintHint =>
       'Choose “Print” in the list which opens now, or send the sheet to a computer.';
 
   @override
-  String get paperByHand => 'I wrote it by hand';
+  String get paperByHand => 'I wrote it down';
 
   @override
   String get paperFilledIn => 'The password is on it';
@@ -4889,7 +4893,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get oldPasswordPaper =>
-      'It is still on your sheet at home. Make a new one, or write the new password on it.';
+      'It is still on paper at home. Write down the new one, too.';
 
   @override
   String get oldPasswordCopies =>

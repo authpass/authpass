@@ -25,9 +25,22 @@ class PaperSheet {
     required this.howTo,
   });
 
-  factory PaperSheet.of(SetupProgress progress, AppLocalizations loc) {
+  /// [account] is the address of the account, if it is all somebody has to know
+  /// about it. Personal data, must never be logged.
+  factory PaperSheet.of(
+    SetupProgress progress,
+    AppLocalizations loc, {
+    String? account,
+  }) {
     final source = progress.vault.fileSource;
     final isElsewhere = !SetupProgress.isOnlyHere(source);
+    final hasAccount = isElsewhere && account != null && account.isNotEmpty;
+    final where = [
+      if (isElsewhere) ...[
+        ?source.storageName(loc),
+        if (hasAccount) ...[account],
+      ],
+    ];
     return PaperSheet(
       heading: loc.paperHeading,
       fields: [
@@ -36,10 +49,10 @@ class PaperSheet {
         // not help, and there is room for the place of a copy.
         PaperField(
           loc.paperWhere,
-          value: isElsewhere ? source.storageName(loc) : null,
+          value: where.isEmpty ? null : where.join('\n'), // NON-NLS
           lines: isElsewhere ? 0 : 1,
         ),
-        if (isElsewhere) ...[
+        if (isElsewhere && !hasAccount) ...[
           PaperField(loc.paperAccount, lines: 1),
         ],
         PaperField(loc.paperPassword, lines: 2),
@@ -134,7 +147,9 @@ class PaperSheet {
   }
 }
 
-/// The sheet on the screen. Paper is white, also in the dark.
+/// The sheet on the screen, to copy it by hand. So it is shorter than the
+/// printed one: one line is enough to show where something goes, and
+/// [PaperSheet.howTo] is only printed. Paper is white, also in the dark.
 class PaperSheetView extends StatelessWidget {
   const PaperSheetView({super.key, required this.sheet});
 
@@ -164,8 +179,8 @@ class PaperSheetView extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 14),
             for (final field in sheet.fields) ...[
+              const SizedBox(height: 14),
               Text(field.label, style: small),
               if (field.value case final value?) ...[
                 Text(
@@ -175,18 +190,11 @@ class PaperSheetView extends StatelessWidget {
                   ),
                 ),
               ],
-              for (var line = 0; line < field.lines; line++) ...[
+              if (field.lines > 0) ...[
                 const SizedBox(height: 30),
                 const Divider(height: 1, color: PaperSheet._lightInk),
               ],
-              const SizedBox(height: 14),
             ],
-            Text(
-              sheet.howTo,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: PaperSheet._ink,
-              ),
-            ),
           ],
         ),
       ),
