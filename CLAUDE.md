@@ -129,6 +129,8 @@ Never use a client of the type "Web application" in a phone app, which Google fo
 
 A storage which works like this implements `CloudStorageFileChooser`. If access is missing, `FileSourceCloudStorage` throws `StorageAccessRequiredException`. `CloudStorageAuthentication.regainAccess` asks the user for it, both for opening and for saving. For a vault which is already open with its offline copy, `StorageAccessWatcher` does that. A page of a storage can't filter for vaults, so `chooseFile` looks at the start of the file and throws `ChosenFileNotAVaultException`.
 
+A request which reads or writes a vault goes through `provider.reach` (`lib/utils/connection_error.dart`). Without a connection it throws `StorageUnreachableException`, which is nothing to report: show it with `DialogUtils.showNoConnection` and never with the text of the cause. A new way to notice a missing connection belongs into `isConnectionError`, not into a provider. `KdbxBloc.offlineCopies` has the vaults which are open with their offline copy. `OfflineCopyNotice` shows them above the list, and `OfflineCopyWatcher` tries to load the current version.
+
 ### Analytics
 
 Native analytics use a small allowlist in `lib/bloc/analytics.dart`. Declare events on `AnalyticsEvents` and regenerate `analytics.g.dart`. Only reviewed events and fixed outcomes are sent to Matomo. Never forward the parameter map, raw routes or exception text. See [analytics](docs/analytics.md) for the release dimensions and test instructions.

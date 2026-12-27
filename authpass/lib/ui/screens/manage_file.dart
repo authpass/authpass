@@ -4,6 +4,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
@@ -592,10 +593,21 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
     databaseName.set(name);
     await asyncRunTask((progress) async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      _file = await _kdbxBloc.saveAs(
-        _file!,
-        _file!.fileSource.copyWithDatabaseName(name),
-      );
+      try {
+        _file = await _kdbxBloc.saveAs(
+          _file!,
+          _file!.fileSource.copyWithDatabaseName(name),
+        );
+      } on StorageUnreachableException catch (e) {
+        if (!mounted) {
+          rethrow;
+        }
+        await DialogUtils.showSaveError(
+          context,
+          e,
+          change: UnsavedChange.kept,
+        );
+      }
     }, label: loc.saving);
   }
 
@@ -628,11 +640,14 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       asyncTaskCallback((progress) async {
         final appender = MemoryAppender()..attachToLogger(Logger.root);
         var lastStatus = ReloadStatus.error;
+        StorageUnreachableException? unreachable;
         try {
           await for (final status in _kdbxBloc.reload(_file!)) {
             lastStatus = status;
             progress.progressLabel = loc.progressStatus(status);
           }
+        } on StorageUnreachableException catch (e) {
+          unreachable = e;
         } catch (e, stackTrace) {
           lastStatus = ReloadStatus.error;
           _logger.severe('Error during merge.', e, stackTrace);
@@ -640,8 +655,14 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
           // make sure logs are processed
           await Future<void>.delayed(const Duration(milliseconds: 100));
           await appender.dispose();
-          // ignore: use_build_context_synchronously
-          if (mounted) {
+          if (unreachable != null) {
+            if (mounted) {
+              await DialogUtils.showNoConnection(
+                context,
+                loc.noConnectionText(unreachable.storageName),
+              );
+            }
+          } else if (mounted) {
             await LogViewerDialog(
               title: loc.finishedMerge(lastStatus),
               log: appender.log,
