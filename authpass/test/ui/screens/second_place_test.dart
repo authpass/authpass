@@ -502,6 +502,24 @@ void main() {
     });
   });
 
+  testWidgets('a link for another vault does not move this one', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account
+        ..tokenStatus = TokenStatus.created
+        ..tokenCreatedAt = start.subtract(const Duration(minutes: 5))
+        ..linkWasOpened = true;
+      // This vault never asked for one.
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text(loc.cloudLinkTitle), findsNothing);
+      expect(storage.stored, isNull);
+      expect(find.text(loc.placeUseCloud), findsOneWidget);
+    });
+  });
+
   testWidgets('waits again after AuthPass was closed', (tester) async {
     await atTime(() async {
       account
