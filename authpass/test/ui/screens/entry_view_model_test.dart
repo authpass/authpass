@@ -178,5 +178,51 @@ void main() {
       expect(website('\n\nauthpass.app//blubb\r\n'), 'http://authpass.app/');
       expect(website('   \n'), isNull);
     });
+
+    for (final (url, expected) in [
+      ('https://alex:secret@example.com/a?b=c#d', 'https://example.com/'),
+      ('https://alex@example.com/a', 'https://example.com/'),
+      ('alex:secret@example.com/a', 'http://example.com/'),
+      ('alex@example.com', 'http://example.com/'),
+      ('https://example.com:8443/a', 'https://example.com:8443/'),
+      ('https://alex:secret@example.com:8443/a', 'https://example.com:8443/'),
+      (
+        'https://alex:secret@[2001:db8::1]:8443/a',
+        'https://[2001:db8::1]:8443/',
+      ),
+      ('https://alex:secret@example.com/a\nmore', 'https://example.com/'),
+      (
+        'alex:secret@example.com\r\nbo:hidden@example.org',
+        'http://example.com/',
+      ),
+    ]) {
+      test('only scheme, host and port are left of ${Uri.encodeFull(url)}', () {
+        expect(website(url), expected);
+      });
+    }
+
+    // Not valid like this, but people do paste it.
+    for (final url in [
+      'https://alex:se@cret@example.com/a',
+      'https://alex:se/cret@example.com/a',
+      'https://alex:se#cret@example.com/a',
+      'https://alex:se?cret@example.com/a',
+      r'https://alex:se\cret@example.com/a',
+      'https://alex:se cret@example.com/a',
+      'ftp://alex:secret@example.com/a',
+      'HTTPS://alex:secret@example.com/a',
+    ]) {
+      test('no part of the password is left of $url', () {
+        expect(website(url) ?? '', isNot(contains('cret')));
+      });
+    }
+
+    test('a protected address is never used', () {
+      entry.setString(
+        EntryViewModel.websiteKey,
+        ProtectedValue.fromString('https://alex:secret@example.com/'),
+      );
+      expect(EntryViewModel(entry, kdbxBloc).website, isNull);
+    });
   });
 }
