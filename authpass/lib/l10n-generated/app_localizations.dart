@@ -3821,7 +3821,7 @@ abstract class AppLocalizations {
   /// **'Enter code'**
   String get cloudStorageLogInCode;
 
-  /// Shown on Windows and Linux while the login page of a cloud storage is open in the browser. 'This window' is the dialog in AuthPass.
+  /// Shown while the login page of a cloud storage is open in the browser. 'This window' is the dialog in AuthPass.
   ///
   /// In en, this message translates to:
   /// **'Sign in with your browser. This window closes when you’re done.'**
@@ -3851,10 +3851,10 @@ abstract class AppLocalizations {
   /// **'Choose a vault'**
   String get cloudStorageChooseVault;
 
-  /// Shown below the button cloudStorageChooseVault.
+  /// Shown below the button cloudStorageChooseVault. The page opens in the browser, or over AuthPass on an iPhone.
   ///
   /// In en, this message translates to:
-  /// **'{cloudStorageName} opens in your browser. AuthPass only gets access to the vaults you choose there.'**
+  /// **'The page of {cloudStorageName} opens. AuthPass only gets access to the vaults you choose there.'**
   String cloudStorageChooseVaultCaption(Object cloudStorageName);
 
   /// Link below cloudStorageChooseVaultCaption, for users who want to create their first vault, or have already chosen their vault on another device.

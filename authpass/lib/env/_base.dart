@@ -42,11 +42,6 @@ abstract class EnvSecrets with _$EnvSecrets {
     /// Without it, AuthPass doesn't offer Google Drive on Windows and Linux.
     String? googleDesktopClientId,
     String? googleDesktopClientSecret,
-
-    /// An OAuth client of the type "Web application" for Android and iOS, which
-    /// redirects to [Env.oauthRedirectUri].
-    String? googleMobileClientId,
-    String? googleMobileClientSecret,
   }) = _EnvSecrets;
 
   static const nullSecrets = EnvSecrets(
@@ -100,6 +95,12 @@ abstract class Env {
 
   String? get oauthRedirectUri;
   bool get oauthRedirectUriSupported;
+
+  /// The OAuth client of the type "iOS" for the app `design.codeux.authpass.ios`.
+  /// It has no secret, and its ID is public. Info.plist has it as well.
+  @NonNls
+  String? get googleIosClientId =>
+      '1078031902260-cvfomc83ig03h710rbr31rklfmacjqlc.apps.googleusercontent.com';
 
   bool get isDebug => type == EnvType.development;
 

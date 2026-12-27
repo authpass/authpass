@@ -2300,7 +2300,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String cloudStorageChooseVaultCaption(Object cloudStorageName) {
-    return '$cloudStorageName opens in your browser. AuthPass only gets access to the vaults you choose there.';
+    return 'The page of $cloudStorageName opens. AuthPass only gets access to the vaults you choose there.';
   }
 
   @override

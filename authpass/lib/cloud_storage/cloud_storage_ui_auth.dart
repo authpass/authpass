@@ -425,7 +425,8 @@ class OAuthBrowserDialog extends StatefulWidget {
       doneMessage: loc.cloudStorageBrowserLogInDone,
       failedMessage: loc.cloudStorageBrowserLogInFailed,
     );
-    final opened = _openBrowser(data.openUri);
+    final opened =
+        redirect.openPage(data.openUri) ?? _openBrowser(data.openUri);
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
