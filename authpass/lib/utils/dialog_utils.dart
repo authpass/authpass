@@ -12,6 +12,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_email_sender/flutter_email_sender.dart';
@@ -428,11 +429,15 @@ class SimplePromptDialog extends StatefulWidget with DialogMixin<String> {
     this.labelText,
     this.initialValue = CharConstants.empty,
     this.helperText,
+    this.isSecret = false,
   });
   final String? title;
   final String? labelText;
   final String? helperText;
   final String initialValue;
+
+  /// Whether what is typed must not show up in a preview after copying it.
+  final bool isSecret;
 
   @Deprecated('Use [dialog.show] instead.')
   static Future<String?> showPrompt(
@@ -509,17 +514,21 @@ class _SimplePromptDialogState extends State<SimplePromptDialog>
               },
             ),
             Expanded(
-              child: TextField(
-                controller: _controller,
-                decoration: InputDecoration(
-                  labelText: widget.labelText,
-                  helperText: widget.helperText ?? loc.promptDialogPasteHint,
-                  helperMaxLines: 2,
+              child: SecretTextField(
+                isSecret: widget.isSecret,
+                child: TextField(
+                  controller: _controller,
+                  decoration: InputDecoration(
+                    labelText: widget.labelText,
+                    helperText: widget.helperText ?? loc.promptDialogPasteHint,
+                    helperMaxLines: 2,
+                  ),
+                  autofocus: true,
+                  onEditingComplete: () {
+                    Navigator.of(context).pop(_controller!.text);
+                  },
+                  contextMenuBuilder: SecretTextField.contextMenu,
                 ),
-                autofocus: true,
-                onEditingComplete: () {
-                  Navigator.of(context).pop(_controller!.text);
-                },
               ),
             ),
           ],

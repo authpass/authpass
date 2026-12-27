@@ -3,7 +3,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-import 'package:flutter/services.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +33,10 @@ bool copySelectedText(BuildContext context) {
   if (!selection.isValid || selection.isCollapsed) {
     return false;
   }
-  Clipboard.setData(ClipboardData(text: selection.textInside(text)));
+  copyText(
+    selection.textInside(text),
+    isSecret: SecretTextField.contains(field),
+  );
   context.showSnackBar(AppLocalizations.of(context).copiedToClipboard);
   return true;
 }
