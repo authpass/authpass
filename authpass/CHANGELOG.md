@@ -22,7 +22,8 @@ release notes. Untagged entries go everywhere.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [linux, windows] Google Drive works again. You sign in with your browser.
-* [linux, macos, windows] Google Drive: AuthPass only gets access to the vaults you choose. On a Mac, choose the vaults you already use once more.
+* [ios, linux, macos, windows] Google Drive: AuthPass only gets access to the vaults you choose. On an iPhone, iPad or Mac, choose the vaults you already use once more.
+* Google Drive: a new vault shows its name, no longer a long ID.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [macos, windows] Chrome: AuthPass can remember another address of the same website, but no longer a different website. You can still add one to the entry.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
