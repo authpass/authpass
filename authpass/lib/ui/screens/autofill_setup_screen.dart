@@ -117,12 +117,13 @@ class _AutofillSetupScreenState extends State<AutofillSetupScreen>
     ];
     for (final entry in entries) {
       final url = entry.getString(KdbxKeyCommon.URL)?.getText()?.trim();
-      if (url != null &&
+      final address = url == null ? null : LoginSite.webAddress(url);
+      if (address != null &&
           CredentialMatcher.instance.registrableDomain(url) != null) {
         final name = entry.label;
         return (
           name == null || name.isEmpty ? CredentialMatcher.hostOf(url)! : name,
-          LoginSite.withScheme(url),
+          address,
         );
       }
     }

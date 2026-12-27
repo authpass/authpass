@@ -5,11 +5,15 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/autofill_setup_screen.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
+import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/login_site.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
@@ -24,10 +28,12 @@ final _logger = Logger('first_login_screen');
 class FirstLoginScreen extends StatefulWidget {
   const FirstLoginScreen({super.key, required this.progress});
 
-  static Route<bool> route(SetupProgress progress) => MaterialPageRoute<bool>(
-    settings: const RouteSettings(name: '/firstLogin'),
-    builder: (_) => FirstLoginScreen(progress: progress),
-  );
+  /// Closes with an intent if somebody wants the usual form instead.
+  static Route<NewEntryIntent> route(SetupProgress progress) =>
+      MaterialPageRoute<NewEntryIntent>(
+        settings: const RouteSettings(name: '/firstLogin'),
+        builder: (_) => FirstLoginScreen(progress: progress),
+      );
 
   final SetupProgress progress;
 
@@ -45,12 +51,37 @@ class _FirstLoginScreenState extends State<FirstLoginScreen>
 
   /// Kept if saving fails, so that trying again doesn't add another one.
   KdbxEntry? _entry;
+
+  /// What the field had for an [_entry] from before.
+  String? _siteBefore;
   bool _savingFailed = false;
 
   @override
   void initState() {
     super.initState();
     _count(OnboardingOutcome.seen);
+    if (!widget.progress.done.contains(SetupTask.login)) {
+      _continueUnsaved();
+    }
+  }
+
+  /// Somebody can leave after saving failed, and come back.
+  void _continueUnsaved() {
+    final entry = _entry = const AllEntries()
+        .entries([widget.progress.vault.kdbxFile])
+        .firstWhereOrNull((entry) => entry.isDirty);
+    if (entry == null) {
+      return;
+    }
+    String text(KdbxKey key) =>
+        entry.getString(key)?.getText() ?? CharConstants.empty;
+    final title = text(KdbxKeyCommon.TITLE);
+    final url = text(KdbxKeyCommon.URL);
+    _siteBefore = _site.text = url.isEmpty || LoginSite.parse(title).url == url
+        ? title
+        : url;
+    _user.text = text(KdbxKeyCommon.USER_NAME);
+    _password.text = text(KdbxKeyCommon.PASSWORD);
   }
 
   @override
@@ -73,7 +104,35 @@ class _FirstLoginScreenState extends State<FirstLoginScreen>
 
   void _showAllFields() {
     _count(OnboardingOutcome.other);
-    Navigator.of(context).pop(true);
+    final isEmpty = [_site, _user, _password].every(
+      (field) => field.text.isEmpty,
+    );
+    Navigator.of(
+      context,
+    ).pop(NewEntryIntent(fillIn: isEmpty ? null : _typed()));
+  }
+
+  /// Puts what was typed so far into an entry.
+  void Function(KdbxEntry entry) _typed() {
+    final site = _site.text == _siteBefore ? null : LoginSite.parse(_site.text);
+    final user = _user.text.trim();
+    final password = _password.text;
+    return (entry) {
+      if (site != null) {
+        entry
+          ..setString(KdbxKeyCommon.TITLE, PlainValue(site.name))
+          ..setString(
+            KdbxKeyCommon.URL,
+            site.url == null ? null : PlainValue(site.url),
+          );
+      }
+      entry
+        ..setString(KdbxKeyCommon.USER_NAME, PlainValue(user))
+        ..setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString(password),
+        );
+    };
   }
 
   Future<void> _save() async {
@@ -87,18 +146,7 @@ class _FirstLoginScreenState extends State<FirstLoginScreen>
       var wasSaved = false;
       try {
         final entry = _entry ??= kdbxBloc.createEntry(file: file);
-        final site = LoginSite.parse(_site.text);
-        entry
-          ..setString(KdbxKeyCommon.TITLE, PlainValue(site.name))
-          ..setString(KdbxKeyCommon.USER_NAME, PlainValue(_user.text.trim()))
-          ..setString(
-            KdbxKeyCommon.PASSWORD,
-            ProtectedValue.fromString(_password.text),
-          )
-          ..setString(
-            KdbxKeyCommon.URL,
-            site.url == null ? null : PlainValue(site.url),
-          );
+        _typed()(entry);
         kdbxBloc.forgetNewEntry(entry);
         await kdbxBloc.saveFile(file);
         wasSaved = true;
@@ -177,7 +225,8 @@ class _FirstLoginScreenState extends State<FirstLoginScreen>
               TextFormField(
                 controller: _site,
                 enabled: isFree,
-                keyboardType: TextInputType.url,
+                // The one for addresses has no space for a name.
+                keyboardType: TextInputType.text,
                 autocorrect: false,
                 textInputAction: TextInputAction.next,
                 decoration: decoration.copyWith(

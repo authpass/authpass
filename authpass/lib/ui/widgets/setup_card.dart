@@ -12,7 +12,6 @@ import 'package:authpass/ui/screens/paper/paper_screen.dart';
 import 'package:authpass/ui/screens/second_place_screen.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
-import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
@@ -197,11 +196,9 @@ Future<void> startSetupTask(
   final navigator = Navigator.of(context, rootNavigator: true);
   switch (task) {
     case SetupTask.login:
-      final wantsAllFields = await navigator.push(
-        FirstLoginScreen.route(progress),
-      );
-      if ((wantsAllFields ?? false) && context.mounted) {
-        Actions.maybeInvoke(context, NewEntryIntent());
+      final allFields = await navigator.push(FirstLoginScreen.route(progress));
+      if (allFields != null && context.mounted) {
+        Actions.maybeInvoke(context, allFields);
       }
     case SetupTask.autofill:
       await navigator.push(AutofillSetupScreen.route(progress));

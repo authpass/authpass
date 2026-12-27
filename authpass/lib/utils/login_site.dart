@@ -1,3 +1,4 @@
+import 'package:authpass/utils/constants.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:collection/collection.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -20,16 +21,34 @@ class LoginSite {
         ? null
         : CredentialMatcher.instance.registrableDomain(value);
     if (domain == null) {
+      return _local(value) ?? LoginSite(value);
+    }
+    final address = webAddress(value);
+    if (address == null) {
       return LoginSite(value);
     }
-    final host = CredentialMatcher.hostOf(value)!;
     // The page to sign in is known. But not for another part of the site.
     return known.firstWhereOrNull(
           (site) =>
-              value.toLowerCase() == domain &&
+              value.toLowerCase().replaceFirst(
+                    _slashAtEnd,
+                    CharConstants.empty,
+                  ) ==
+                  domain &&
               CredentialMatcher.instance.registrableDomain(site.url) == domain,
         ) ??
-        LoginSite(host, withScheme(value));
+        LoginSite(CredentialMatcher.hostOf(value)!, address);
+  }
+
+  /// For example a router.
+  static LoginSite? _local(String value) {
+    final uri = Uri.tryParse(
+      value.contains(_schemeEnd) ? value : 'http://$value', // NON-NLS
+    );
+    if (uri == null || !_schemes.contains(uri.scheme) || !_isLocal(uri.host)) {
+      return null;
+    }
+    return LoginSite(uri.host, uri.toString());
   }
 
   /// Sites with one address everywhere, and the page to sign in there.
@@ -44,8 +63,35 @@ class LoginSite {
   ];
 
   @NonNls
-  static String withScheme(String address) =>
-      address.contains('://') ? address : 'https://$address';
+  static final _slashAtEnd = RegExp(r'/$');
+  @NonNls
+  static const _schemeEnd = '://';
+  @NonNls
+  static const _schemes = {'http', 'https'};
+
+  @NonNls
+  static final _ipAddress = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
+
+  @NonNls
+  static bool _isLocal(String host) =>
+      host == 'localhost' ||
+      host.endsWith('.local') ||
+      _ipAddress.hasMatch(host);
+
+  /// Null if [address] is not one for a browser.
+  @NonNls
+  static String? webAddress(String address) {
+    if (address.startsWith('//')) {
+      return 'https:$address';
+    }
+    final end = address.indexOf(_schemeEnd);
+    if (end < 0) {
+      return 'https://$address';
+    }
+    return _schemes.contains(address.substring(0, end).toLowerCase())
+        ? address
+        : null;
+  }
 
   final String name;
 

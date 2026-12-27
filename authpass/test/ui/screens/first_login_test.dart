@@ -278,8 +278,43 @@ void main() {
   testWidgets('the form with all fields is one tap away', (tester) async {
     await show(tester);
     await tap(tester, find.byType(SetupButton));
+    // It takes over what is there already.
+    await tester.enterText(find.byType(TextFormField).at(0), 'library.org');
+    await tester.enterText(find.byType(TextFormField).at(1), 'alex');
+    await tester.enterText(find.byType(TextFormField).at(2), passwordText);
     await tapText(tester, loc.firstLoginAllFields);
     expect(find.byType(EntryDetailsScreen), findsOneWidget);
+    expect(find.text('library.org'), findsWidgets);
+    expect(find.text('alex'), findsOneWidget);
+    final entry = entries().single;
+    expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+    expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), passwordText);
+  });
+
+  testWidgets('leaving after saving failed keeps what was typed', (
+    tester,
+  ) async {
+    chrome.value = true;
+    await show(tester);
+    harness.source.failWrite = true;
+    await fillIn(tester);
+    await tapText(tester, loc.firstLoginSave);
+    await waitFor(tester, find.text(loc.firstLoginFailed));
+    await tester.binding.handlePopRoute();
+    await move(tester);
+
+    harness.source.failWrite = false;
+    await tap(tester, find.byType(SetupButton));
+    expect(field('Netflix'), findsOneWidget);
+    expect(find.text('alex'), findsOneWidget);
+    await tapText(tester, loc.firstLoginSave);
+    await waitFor(tester, find.text(loc.autofillTryTitle));
+    final entry = entries().single;
+    expect(
+      entry.getString(KdbxKeyCommon.URL)!.getText(),
+      'https://www.netflix.com/login',
+    );
+    expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), passwordText);
   });
 
   testWidgets('ends after the login where nothing can fill it in', (
