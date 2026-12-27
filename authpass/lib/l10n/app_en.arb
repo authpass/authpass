@@ -2654,7 +2654,7 @@
   },
   "cloudStorageBrowserLogInMessage": "Sign in with your browser. This window closes when you’re done.",
   "@cloudStorageBrowserLogInMessage": {
-    "description": "Shown on Windows and Linux while the login page of a cloud storage is open in the browser. 'This window' is the dialog in AuthPass."
+    "description": "Shown while the login page of a cloud storage is open in the browser. 'This window' is the dialog in AuthPass."
   },
   "cloudStorageBrowserLogInCopyLink": "Copy link",
   "@cloudStorageBrowserLogInCopyLink": {
@@ -2675,9 +2675,9 @@
   "@cloudStorageChooseVault": {
     "description": "Button which opens a page of the cloud storage, for example Google Drive, in the browser. The user signs in and chooses a vault there."
   },
-  "cloudStorageChooseVaultCaption": "{cloudStorageName} opens in your browser. AuthPass only gets access to the vaults you choose there.",
+  "cloudStorageChooseVaultCaption": "The page of {cloudStorageName} opens. AuthPass only gets access to the vaults you choose there.",
   "@cloudStorageChooseVaultCaption": {
-    "description": "Shown below the button cloudStorageChooseVault.",
+    "description": "Shown below the button cloudStorageChooseVault. The page opens in the browser, or over AuthPass on an iPhone.",
     "placeholders": {
       "cloudStorageName": {
         "example": "Google Drive"

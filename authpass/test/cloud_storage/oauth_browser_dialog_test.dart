@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/cloud_storage/oauth_redirect.dart';
+import 'package:authpass/cloud_storage/oauth_sign_in_window.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
@@ -117,6 +118,72 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await result;
+  });
+
+  group('with the window of iOS', () {
+    const channel = MethodChannel('design.codeux.authpass/sign_in_window');
+    late Completer<String?> window;
+    late Future<OAuthAnswer?> result;
+
+    Future<void> start(WidgetTester tester) async {
+      window = Completer();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'open' ? await window.future : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        Provider<FilePickerState>.value(
+          value: _FakeLinks(),
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () {
+                  result = OAuthBrowserDialog.signIn(
+                    context,
+                    providerName: 'Test Drive',
+                    data: OAuthBrowserPromptData(
+                      'https://example.com/login',
+                      OAuthSignInWindow(Uri.parse('com.example.test:/code')),
+                    ),
+                  );
+                },
+                child: const Text('start'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('start'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(OAuthBrowserDialog), findsOneWidget);
+    }
+
+    testWidgets('closes together with it', (tester) async {
+      await start(tester);
+      window.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(OAuthBrowserDialog), findsNothing);
+      expect(await result, isNull);
+    });
+
+    testWidgets('offers the link if it does not open', (tester) async {
+      await start(tester);
+      window.completeError(PlatformException(code: 'failed'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Copy the link'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await result, isNull);
+    });
   });
 
   testWidgets('waits for the link which opens AuthPass', (tester) async {

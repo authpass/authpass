@@ -53,7 +53,11 @@ class OAuthSignInWindow extends OAuthLinkRedirect {
     await super.close();
     if (_isOpen) {
       _isOpen = false;
-      await _channel.invokeMethod<void>('close');
+      try {
+        await _channel.invokeMethod<void>('close');
+      } on PlatformException catch (e) {
+        _logger.warning('Unable to close the sign-in window (${e.code}).');
+      }
     }
   }
 }

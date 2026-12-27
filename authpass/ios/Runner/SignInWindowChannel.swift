@@ -14,6 +14,9 @@ enum SignInWindowChannel {
   /// Has to be kept for as long as the window is open.
   private static var session: ASWebAuthenticationSession?
 
+  /// Answers the call which opened the window. Nil if it already has an answer.
+  private static var pending: FlutterResult?
+
   static func register(with messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: channelName, binaryMessenger: messenger)
@@ -33,8 +36,7 @@ enum SignInWindowChannel {
         }
         open(page, scheme: scheme, result: result)
       case "close":
-        session?.cancel()
-        session = nil
+        close()
         result(nil)
       default:
         result(FlutterMethodNotImplemented)
@@ -47,24 +49,51 @@ enum SignInWindowChannel {
   private static func open(
     _ page: URL, scheme: String, result: @escaping FlutterResult
   ) {
-    session?.cancel()
+    close()
+    // Weak, because the session keeps the closure below.
+    weak var opened: ASWebAuthenticationSession?
     let next = ASWebAuthenticationSession(
       url: page, callbackURLScheme: scheme
     ) { link, error in
+      // A window which was closed from here already has its answer.
+      guard let opened = opened, opened === session else {
+        return
+      }
       if let link = link {
-        result(link.absoluteString)
+        finish(link.absoluteString)
       } else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
-        result(nil)
+        finish(nil)
       } else {
-        result(
-          FlutterError(
-            code: "failed", message: "The window did not open", details: nil))
+        finish(failure)
       }
     }
+    opened = next
     next.presentationContextProvider = presenter
     session = next
-    // If it can't start, the closure above gets the error.
-    next.start()
+    pending = result
+    // It may report the error to the closure above as well.
+    if !next.start(), next === session {
+      finish(failure)
+    }
+  }
+
+  private static var failure: FlutterError {
+    FlutterError(
+      code: "failed", message: "The window did not open", details: nil)
+  }
+
+  private static func close() {
+    let open = session
+    finish(nil)
+    // iOS doesn't say whether this calls the closure.
+    open?.cancel()
+  }
+
+  private static func finish(_ answer: Any?) {
+    let result = pending
+    pending = nil
+    session = nil
+    result?(answer)
   }
 
   private class Presenter: NSObject,
