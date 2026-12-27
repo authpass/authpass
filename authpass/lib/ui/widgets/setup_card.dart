@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:authpass/autofill/autofill_switch.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/autofill_setup_screen.dart';
+import 'package:authpass/ui/screens/first_login_screen.dart';
 import 'package:authpass/ui/screens/paper/paper_screen.dart';
 import 'package:authpass/ui/screens/second_place_screen.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
@@ -99,7 +100,7 @@ class _SetupCardState extends State<SetupCard> with FutureTaskStateMixin {
       ),
       SetupTask.autofill => (
         loc.setupAutofillTitle,
-        loc.setupAutofillText,
+        loc.setupAutofillText(thisDevice),
         loc.setupAutofillAction,
       ),
       SetupTask.place => (
@@ -163,15 +164,10 @@ class _SetupCardState extends State<SetupCard> with FutureTaskStateMixin {
               const SizedBox(height: 14),
               SetupButton(
                 label: action,
-                busy: task != null,
                 onPressed: () => startSetupTask(
                   context,
                   widget.progress,
                   widget.task,
-                  run: (saving) => asyncRunTask(
-                    (progress) => saving,
-                    label: loc.saving,
-                  ),
                 ),
               ),
             ],
@@ -192,28 +188,27 @@ String onlyHereText(AppLocalizations loc) {
       : loc.setupPlaceComputer;
 }
 
-/// Leads to [task]. If that takes a moment, [run] shows it and its errors.
-void startSetupTask(
+/// Leads to [task].
+Future<void> startSetupTask(
   BuildContext context,
   SetupProgress progress,
-  SetupTask task, {
-  required void Function(Future<void> running) run,
-}) {
+  SetupTask task,
+) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
   switch (task) {
     case SetupTask.login:
-      Actions.maybeInvoke(context, NewEntryIntent());
+      final wantsAllFields = await navigator.push(
+        FirstLoginScreen.route(progress),
+      );
+      if ((wantsAllFields ?? false) && context.mounted) {
+        Actions.maybeInvoke(context, NewEntryIntent());
+      }
     case SetupTask.autofill:
-      run(AutofillSwitch.turnOn(context));
+      await navigator.push(AutofillSetupScreen.route(progress));
     case SetupTask.place:
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).push(SecondPlaceScreen.route(progress));
+      await navigator.push(SecondPlaceScreen.route(progress));
     case SetupTask.paper:
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).push(PaperScreen.route(progress));
+      await navigator.push(PaperScreen.route(progress));
   }
 }
 

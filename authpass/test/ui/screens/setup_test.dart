@@ -68,10 +68,10 @@ void main() {
       await show(tester, const OnboardingScreen());
       expect(find.text(loc.setupHeadline), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text(loc.setupCreate)).dy,
+        tester.getTopLeft(find.text(loc.setupNew)).dy,
         lessThan(tester.getTopLeft(find.text(loc.setupOpen)).dy),
       );
-      await tapText(tester, loc.setupCreate);
+      await tapText(tester, loc.setupNew);
       expect(find.byType(CreateFile), findsOneWidget);
     });
 
@@ -283,7 +283,7 @@ void main() {
 
     testWidgets('back leads to the same words, then out', (tester) async {
       await show(tester, const OnboardingScreen());
-      await tapText(tester, loc.setupCreate);
+      await tapText(tester, loc.setupNew);
       final drawn = words(tester);
       await tapText(tester, loc.passphraseWritten);
       await type(tester, drawn.first);

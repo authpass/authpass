@@ -4406,9 +4406,13 @@
   "@setupCreate": {
     "description": "Main choice on the first screen and below the recent vaults. Also the title of the screen where a vault is created."
   },
-  "setupCreateHint": "You are new to password managers, or starting over.",
-  "@setupCreateHint": {
-    "description": "Below setupCreate, says who this choice is for."
+  "setupNew": "I’m new to this",
+  "@setupNew": {
+    "description": "First choice on the first screen, for people who never used a password manager. Creates a vault."
+  },
+  "setupNewHint": "Start with one login. It takes two minutes.",
+  "@setupNewHint": {
+    "description": "Below setupNew."
   },
   "setupOpen": "Open an existing vault",
   "@setupOpen": {
@@ -4762,6 +4766,141 @@
   "@setupPutOff": {
     "description": "Shown after setupNotNow was pressed. The text in quotes is setupPageTitle."
   },
+  "firstLoginTitle": "Your first login",
+  "@firstLoginTitle": {
+    "description": "Title of a short form for the username and password of a website or an app, the first one in a new vault."
+  },
+  "firstLoginLead": "Use the password you have today. You can change it later.",
+  "@firstLoginLead": {
+    "description": "Below firstLoginTitle."
+  },
+  "firstLoginSite": "Website or app",
+  "@firstLoginSite": {
+    "description": "Label of the first field in the form firstLoginTitle. Above it are buttons with the names of well-known sites, which fill it in."
+  },
+  "firstLoginSiteHelp": "For example library.org. AuthPass needs the address to fill in the login there.",
+  "@firstLoginSiteHelp": {
+    "description": "Below the field firstLoginSite."
+  },
+  "firstLoginSiteMissing": "Please enter where this login is for.",
+  "@firstLoginSiteMissing": {
+    "description": "Error below the field firstLoginSite if it is empty."
+  },
+  "firstLoginUser": "Username or email",
+  "@firstLoginUser": {
+    "description": "Label of the second field in the form firstLoginTitle."
+  },
+  "firstLoginPassword": "Password there",
+  "@firstLoginPassword": {
+    "description": "Label of the third field in the form firstLoginTitle. It is the password for the website, not the master password."
+  },
+  "firstLoginPasswordMissing": "Please enter the password you use there.",
+  "@firstLoginPasswordMissing": {
+    "description": "Error below the field firstLoginPassword if it is empty."
+  },
+  "firstLoginSave": "Save",
+  "@firstLoginSave": {
+    "description": "Button below the form firstLoginTitle."
+  },
+  "firstLoginAllFields": "Show all fields",
+  "@firstLoginAllFields": {
+    "description": "Below firstLoginSave. Leads to the normal form for a new entry."
+  },
+  "firstLoginFailed": "The vault couldn’t be saved, so the login is only here for now. Please try again.",
+  "@firstLoginFailed": {
+    "description": "Error above the button firstLoginSave."
+  },
+  "firstLoginSaved": "Your first login is saved.",
+  "@firstLoginSaved": {
+    "description": "Shown for a moment after the form firstLoginTitle, if this device has no AutoFill."
+  },
+  "autofillSetupTitle": "Let AuthPass type it for you",
+  "@autofillSetupTitle": {
+    "description": "Title of the page which leads to turning on AutoFill, after the first login was saved."
+  },
+  "autofillSetupLead": "{place, select, phone{Your phone asks once which app may fill in passwords.} both{Your Mac and Chrome each ask once.} mac{Your Mac asks once which app may fill in passwords.} other{Chrome needs one extension for that.}}",
+  "@autofillSetupLead": {
+    "description": "Below autofillSetupTitle. The place is what can fill in on this device: a phone, a Mac together with Chrome, only a Mac, or only Chrome.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillSetupOpen": "{place, select, phone{Tap the button below} other{Open the AutoFill page}}",
+  "@autofillSetupOpen": {
+    "description": "First of three numbered steps below autofillSetupLead.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillSetupChoose": "{place, select, phone{Choose AuthPass} both{Turn it on for Safari, or connect Chrome} mac{Turn it on for Safari and other apps} other{Connect Chrome}}",
+  "@autofillSetupChoose": {
+    "description": "Second of three numbered steps below autofillSetupLead.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillSetupReturn": "Come back, we’ll try it right away",
+  "@autofillSetupReturn": {
+    "description": "Last of three numbered steps below autofillSetupLead."
+  },
+  "autofillSetupAction": "{place, select, phone{Turn it on} other{Open the AutoFill page}}",
+  "@autofillSetupAction": {
+    "description": "Button below the three steps of the page autofillSetupTitle.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillTryTitle": "Now try it",
+  "@autofillTryTitle": {
+    "description": "Title of the page after AutoFill was turned on."
+  },
+  "autofillTrySite": "{device, select, phone{Open {name} and tap the username field. AuthPass offers your login there.} other{Open {name} and click the username field. AuthPass offers your login there.}}",
+  "@autofillTrySite": {
+    "description": "Below autofillTryTitle. The name is the title of the login, for example of a website.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillTryAnywhere": "{device, select, phone{Sign in to an app or website you use, and tap the username field. AuthPass offers your logins there.} other{Sign in to a website you use, and click the username field. AuthPass offers your logins there.}}",
+  "@autofillTryAnywhere": {
+    "description": "Below autofillTryTitle, if AuthPass has no address to open.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillTryOpen": "Open {name}",
+  "@autofillTryOpen": {
+    "description": "Main button on the page autofillTryTitle. Opens the website of the login.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillTryAgain": "Open {name} again",
+  "@autofillTryAgain": {
+    "description": "Below the button Done on the page autofillTryTitle, after the website was opened once.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "setupPartPassword": "Master password",
   "@setupPartPassword": {
     "description": "One of three things which make a new vault complete. It is always done."
@@ -4794,9 +4933,14 @@
   "@setupAutofillTitle": {
     "description": "Title of the suggestion to turn on AutoFill."
   },
-  "setupAutofillText": "Turn it on once in the settings of your phone.",
+  "setupAutofillText": "{device, select, phone{Turn it on once in the settings of your phone.} other{Turn it on once. Then you don’t have to copy passwords.}}",
   "@setupAutofillText": {
-    "description": "Below setupAutofillTitle."
+    "description": "Below setupAutofillTitle.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
   },
   "setupAutofillAction": "Turn it on",
   "@setupAutofillAction": {

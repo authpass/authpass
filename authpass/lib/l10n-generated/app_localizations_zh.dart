@@ -3649,8 +3649,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupCreate => 'Create a vault';
 
   @override
-  String get setupCreateHint =>
-      'You are new to password managers, or starting over.';
+  String get setupNew => 'I’m new to this';
+
+  @override
+  String get setupNewHint => 'Start with one login. It takes two minutes.';
 
   @override
   String get setupOpen => 'Open an existing vault';
@@ -3895,6 +3897,145 @@ class AppLocalizationsZh extends AppLocalizations {
       'It is waiting in the settings, under “Getting set up”.';
 
   @override
+  String get firstLoginTitle => 'Your first login';
+
+  @override
+  String get firstLoginLead =>
+      'Use the password you have today. You can change it later.';
+
+  @override
+  String get firstLoginSite => 'Website or app';
+
+  @override
+  String get firstLoginSiteHelp =>
+      'For example library.org. AuthPass needs the address to fill in the login there.';
+
+  @override
+  String get firstLoginSiteMissing => 'Please enter where this login is for.';
+
+  @override
+  String get firstLoginUser => 'Username or email';
+
+  @override
+  String get firstLoginPassword => 'Password there';
+
+  @override
+  String get firstLoginPasswordMissing =>
+      'Please enter the password you use there.';
+
+  @override
+  String get firstLoginSave => 'Save';
+
+  @override
+  String get firstLoginAllFields => 'Show all fields';
+
+  @override
+  String get firstLoginFailed =>
+      'The vault couldn’t be saved, so the login is only here for now. Please try again.';
+
+  @override
+  String get firstLoginSaved => 'Your first login is saved.';
+
+  @override
+  String get autofillSetupTitle => 'Let AuthPass type it for you';
+
+  @override
+  String autofillSetupLead(String place) {
+    String _temp0 = intl.Intl.selectLogic(
+      place,
+      {
+        'phone': 'Your phone asks once which app may fill in passwords.',
+        'both': 'Your Mac and Chrome each ask once.',
+        'mac': 'Your Mac asks once which app may fill in passwords.',
+        'other': 'Chrome needs one extension for that.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String autofillSetupOpen(String place) {
+    String _temp0 = intl.Intl.selectLogic(
+      place,
+      {
+        'phone': 'Tap the button below',
+        'other': 'Open the AutoFill page',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String autofillSetupChoose(String place) {
+    String _temp0 = intl.Intl.selectLogic(
+      place,
+      {
+        'phone': 'Choose AuthPass',
+        'both': 'Turn it on for Safari, or connect Chrome',
+        'mac': 'Turn it on for Safari and other apps',
+        'other': 'Connect Chrome',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autofillSetupReturn => 'Come back, we’ll try it right away';
+
+  @override
+  String autofillSetupAction(String place) {
+    String _temp0 = intl.Intl.selectLogic(
+      place,
+      {
+        'phone': 'Turn it on',
+        'other': 'Open the AutoFill page',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autofillTryTitle => 'Now try it';
+
+  @override
+  String autofillTrySite(String device, String name) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'Open $name and tap the username field. AuthPass offers your login there.',
+        'other':
+            'Open $name and click the username field. AuthPass offers your login there.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String autofillTryAnywhere(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'Sign in to an app or website you use, and tap the username field. AuthPass offers your logins there.',
+        'other':
+            'Sign in to a website you use, and click the username field. AuthPass offers your logins there.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String autofillTryOpen(String name) {
+    return 'Open $name';
+  }
+
+  @override
+  String autofillTryAgain(String name) {
+    return 'Open $name again';
+  }
+
+  @override
   String get setupPartPassword => 'Master password';
 
   @override
@@ -3920,8 +4061,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupAutofillTitle => 'Let AuthPass fill in for you';
 
   @override
-  String get setupAutofillText =>
-      'Turn it on once in the settings of your phone.';
+  String setupAutofillText(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Turn it on once in the settings of your phone.',
+        'other': 'Turn it on once. Then you don’t have to copy passwords.',
+      },
+    );
+    return '$_temp0';
+  }
 
   @override
   String get setupAutofillAction => 'Turn it on';

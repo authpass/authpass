@@ -342,6 +342,7 @@ Future<void> pumpMainApp(
   FakeAnalytics? analytics,
   bool liveAppData = false,
   Set<CloudStorageProvider> storages = const {},
+  Widget Function(Widget child)? wrapApp,
 }) async {
   await initializeDateFormatting('en');
   cloud ??= FakeMailCloud();
@@ -375,15 +376,17 @@ Future<void> pumpMainApp(
         Provider.value(value: FormatUtils(locale: 'en')),
         Provider<DiacBloc>.value(value: _Diac()),
       ],
-      child: MaterialApp(
-        theme: theme,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: home ?? MainAppScaffold(),
-        locale: locale,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-          child: child!,
+      child: (wrapApp ?? (app) => app)(
+        MaterialApp(
+          theme: theme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: home ?? MainAppScaffold(),
+          locale: locale,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
         ),
       ),
     ),
