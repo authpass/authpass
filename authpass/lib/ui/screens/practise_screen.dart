@@ -7,6 +7,7 @@ import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
@@ -205,6 +206,22 @@ class _PractiseScreenState extends State<PractiseScreen> {
         lead: loc.practiseLead,
         children: [
           const SizedBox(height: 20),
+          // With several, it has to be clear which password it is.
+          if (_kdbxBloc.openedFiles.length > 1) ...[
+            Row(
+              children: [
+                VaultMark(vault: widget.progress.vault),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.progress.vault.fileSource.displayName,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
           PasswordInputField(
             labelText: loc.inputMasterPasswordText,
             controller: _password,

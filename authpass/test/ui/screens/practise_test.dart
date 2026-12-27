@@ -83,7 +83,10 @@ void main() {
   }
 
   /// A vault which was created here, unless [updates] is null.
-  Future<void> createVault(void Function(VaultSetupBuilder b)? updates) async {
+  Future<void> createVault(
+    void Function(VaultSetupBuilder b)? updates, {
+    int others = 0,
+  }) async {
     final quickUnlock = _QuickUnlock();
     final credentials = Credentials(ProtectedValue.fromString(words));
     final file = KdbxFormat().create(credentials, 'Vault');
@@ -94,6 +97,15 @@ void main() {
     quickUnlock.vaults[harness.source] = HashCredentials(
       credentials.getHash(),
     );
+    for (var i = 0; i < others; i++) {
+      final other = KdbxFormat().create(credentials, 'Other');
+      quickUnlock.vaults[UpgradeFileSource(
+        await other.save(),
+        uuid: 'other-$i',
+      )] = HashCredentials(
+        credentials.getHash(),
+      );
+    }
     appData().appData = AppData(
       (b) => b
         ..fetchWebsiteIcons = false
@@ -120,6 +132,7 @@ void main() {
     bool isFirst = true,
     bool isCreatedHere = true,
     void Function(VaultSetupBuilder b)? updates,
+    int others = 0,
     double textScale = 1,
     Locale? locale,
     ThemeData? theme,
@@ -135,6 +148,7 @@ void main() {
                 b.isFirst = isFirst;
                 updates?.call(b);
               },
+        others: others,
       ),
     );
     analytics = FakeAnalytics(enabled: true);
@@ -159,7 +173,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
     }
     await move(tester);
-    expect(harness.bloc.openedFiles.values, hasLength(1));
+    expect(harness.bloc.openedFiles.values, hasLength(1 + others));
   }
 
   testWidgets('asks after unlocking, and then only after a pause', (
@@ -265,6 +279,45 @@ void main() {
       await tester.enterText(field, 'grape');
       await tapText(tester, loc.practiseCheck);
       expect(find.text(loc.practiseWrongPaper), findsOneWidget);
+    });
+  });
+
+  testWidgets('can be turned on again once everything else is done', (
+    tester,
+  ) async {
+    await atTime(() async {
+      await unlock(
+        tester,
+        updates: (b) => b
+          ..paperAt = created
+          ..copySavedAt = created
+          ..done.add('login'),
+      );
+      await tapText(tester, loc.practiseStop);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 5));
+      }
+      await tapText(tester, loc.navSettings);
+      expect(find.text(loc.setupPageSummary(0)), findsOneWidget);
+      await tapText(tester, loc.setupPageTitle);
+      await tapText(tester, loc.practisePart);
+      expect(setup().practiseOff, isFalse);
+    });
+  });
+
+  testWidgets('says which vault it is about if several are open', (
+    tester,
+  ) async {
+    await atTime(() async {
+      await unlock(tester, others: 1);
+      expect(find.byType(PractiseScreen), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PractiseScreen),
+          matching: find.text(harness.source.displayName),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

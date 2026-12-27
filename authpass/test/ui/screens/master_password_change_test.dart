@@ -225,6 +225,7 @@ void main() {
     expect(setup.paperAt, isNull);
     // And the new one has to be learned.
     expect(setup.practised, 0);
+    expect(setup.practiseOff, isNull);
     expect(setup.practiseAt!.isAfter(DateTime.now()), isTrue);
   });
 
@@ -249,12 +250,18 @@ void main() {
         withKeyFile,
         hashOf(kdbx3FixtureCredentials()),
         picked: (name: 'secret.keyx', bytes: keyFile),
+        setup: (_) {},
       );
       expect(harness.source.written, isEmpty);
       await answer(tester, loc.changeMasterPasswordChooseKeyFile);
       await waitForMessage(
         tester,
         loc.changeMasterPasswordSuccessKeyFile('secret.keyx'),
+      );
+      // The password alone can't be checked after Quick Unlock.
+      expect(
+        appData().appData.previousFiles.single.setup!.practiseOff,
+        isTrue,
       );
       await expectStored(
         tester,

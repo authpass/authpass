@@ -330,7 +330,10 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
         //          }
         _logger.finer('Pushing main app scaffold. (mounted: $mounted)');
         final navigator = Navigator.of(context);
-        final due = AndroidPopupSession.isAutofill
+        final due =
+            AndroidPopupSession.isAutofill ||
+                // Something else came first, for example a file to open.
+                ModalRoute.of(context)?.isCurrent == false
             ? null
             : PractiseScreen.due(kdbxBloc, context.read<AppData>());
         unawaited(navigator.pushReplacement(MainAppScaffold.route()));

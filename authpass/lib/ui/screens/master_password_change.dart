@@ -211,7 +211,10 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
             ? loc.changeMasterPasswordSuccess
             : loc.changeMasterPasswordSuccessKeyFile(chosen),
       );
-      await _tellAboutOldPassword(kdbxBloc);
+      await _tellAboutOldPassword(
+        kdbxBloc,
+        hasKeyFile: keyFile.credentials != null,
+      );
       if (!mounted) {
         return;
       }
@@ -221,7 +224,10 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
 
   /// The new password has to be learned, and the old one goes on existing
   /// outside of the vault.
-  Future<void> _tellAboutOldPassword(KdbxBloc kdbxBloc) async {
+  Future<void> _tellAboutOldPassword(
+    KdbxBloc kdbxBloc, {
+    required bool hasKeyFile,
+  }) async {
     final uuid = kdbxBloc.fileForKdbxFile(widget.file).fileSource.uuid;
     final setup = (await kdbxBloc.appDataBloc.load())
         .recentFileByUuid(uuid)
@@ -229,7 +235,14 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
     if (setup != null) {
       await kdbxBloc.appDataBloc.updateSetup(
         uuid,
-        (b) => Practise.startAgain(b, clock.now()),
+        (b) {
+          Practise.startAgain(b, clock.now());
+          if (hasKeyFile) {
+            // After Quick Unlock, nobody can tell whether the password alone is
+            // right.
+            b.practiseOff = true;
+          }
+        },
       );
     }
     final hasPaper = setup?.paperAt != null;
