@@ -67,6 +67,8 @@ abstract final class AppIcons {
   static const IconData memory = Symbols.memory_rounded;
   static const IconData menu = Symbols.menu_rounded;
   static const IconData more = Symbols.more_vert_rounded;
+  static const IconData moveDown = Symbols.arrow_downward_rounded;
+  static const IconData moveUp = Symbols.arrow_upward_rounded;
   static const IconData newFolder = Symbols.create_new_folder_rounded;
   static const IconData open = Symbols.open_in_new_rounded;
   static const IconData openFile = Symbols.folder_open_rounded;
