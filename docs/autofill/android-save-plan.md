@@ -399,7 +399,8 @@ this app", and password rules.
 
 A small autofill service, an app with several ways to end a login, an app with a
 web view and a local website, on 27 December 2026 on the Galaxy A54 with Android
-17. Android 12, 13 and 14 are still open, as no emulators are installed.
+17. Emulators with Android 12, 13 and 14 were skipped, so these versions are
+untested.
 
 | Where | Typed login | Text in the request |
 | --- | --- | --- |
@@ -426,6 +427,9 @@ web view and a local website, on 27 December 2026 on the Galaxy A54 with Android
   app, not even with its window open. With a `<queries>` entry for apps in the
   launcher it can, already when it fills. Browsers were visible before. So
   [Always allow](#2-always-allow) and saving in apps need this entry.
+
+Of step 2, two cases are covered only by unit tests: a tap after ten minutes, and
+one after the screen was off.
 
 Later steps are tested with synthetic logins, with the dropdown and with the
 keyboard, and once with a release build.
