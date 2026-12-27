@@ -23,7 +23,7 @@ internal data class Selection(
     val canRemember: Boolean = false,
     /** Saved for exactly the website that asks. */
     val verified: Boolean = false,
-    /** For [AppPermissions]. Null for a website. */
+    /** For [AppPermissions]. Null for a website, and for a login which can't be allowed. */
     val permit: String? = null,
 )
 
@@ -122,7 +122,7 @@ internal class PopupSearch(
                 val choice = Selection(
                     index, label, saved, revision,
                     canRemember = row["canRemember"] == true,
-                    verified = row["verified"] == true,
+                    verified = row["verified"] == true && menu.plan.isSavedIn(row["addresses"]),
                     permit = row["permit"] as? String,
                 )
                 val view = LayoutInflater.from(context).inflate(R.layout.popup_row, results, false)
