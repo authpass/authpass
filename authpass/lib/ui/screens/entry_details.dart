@@ -1989,7 +1989,7 @@ class _EntryFieldState extends State<EntryField>
                 value: EntryAction.moveUp,
                 enabled: widget.canMoveUp,
                 child: ListTile(
-                  leading: const Icon(Icons.arrow_upward),
+                  leading: const Icon(AppIcons.moveUp),
                   title: Text(loc.fieldMoveUp),
                 ),
               ),
@@ -1997,7 +1997,7 @@ class _EntryFieldState extends State<EntryField>
                 value: EntryAction.moveDown,
                 enabled: widget.canMoveDown,
                 child: ListTile(
-                  leading: const Icon(Icons.arrow_downward),
+                  leading: const Icon(AppIcons.moveDown),
                   title: Text(loc.fieldMoveDown),
                 ),
               ),
