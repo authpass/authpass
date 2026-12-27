@@ -2,7 +2,8 @@
 
 Status: [decided](#decisions) on 2026-12-26, after two reviews. Part 1 is built
 and tested on the Galaxy A54. The [test app](#what-the-test-app-showed) answered
-the open questions there.
+the open questions there. Parts 6 and 7 were added on 2026-12-27. They haven't been
+reviewed or tested yet.
 It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
 writing from [passkeys.md](passkeys.md#android) and
 [autofill-and-save.md](../agent-access/autofill-and-save.md).
@@ -19,10 +20,13 @@ that somebody typed into an app or website, or make one while signing up.
 | 3. Save after signing in | "Save to AuthPass?" after typing a login | 12+ |
 | 4. Create login | A strong password while signing up | 12+ |
 | 5. Credential Manager | Saving and signing in for apps which use the new API | 14+ |
+| 6. One-time codes | The code is ready to paste after a login was filled | 12+ |
+| 7. Separate screens | Help on the username screen, and saving when the password comes on the next one | 12+ |
 
 The dropdown and the keyboard suggestions share everything, because both are
-drawings of the same rows. Parts 3 and 5 share one save window and one way to
-write. The [order](#order-and-tests) starts with tests on real phones.
+drawings of the same rows. Parts 3, 5 and 7 share one save window and one way to
+write. The [order](#order-and-tests) starts with tests on real phones. It differs
+from the numbers: parts 6 and 7 come right after part 3.
 
 Autofill and Credential Manager are both needed. Android never shows its save
 dialog for autofill on a screen that uses Credential Manager
@@ -214,7 +218,7 @@ whether to ask. It doesn't ask if the fields still have what AuthPass filled.
   login. Android asks then, too. The window can't know, so **Undo** has to be easy.
 - A locked vault gets the same `SaveInfo`, so nobody can tell from it whether a
   login exists. The user may be asked about a login that is already saved.
-- Username and password on separate screens come later, with `FLAG_DELAY_SAVE`.
+- Username and password on separate screens are [part 7](#7-separate-screens).
 - With the switch off there is no `SaveInfo`, and everything stays as it is.
 
 "Never for this app" or website comes later, with a list to undo it.
@@ -325,6 +329,84 @@ a website, refuse.
 Credential Manager, creating covers only passkeys, so saving in Chrome goes
 through part 3. Reading passwords through it exists. Test which sites use it.
 
+## 6. One-time codes
+
+After AuthPass filled a login that has a one-time code, it copies the current code.
+The user pastes it on the next screen. Bitwarden has
+[the same setting](https://bitwarden.com/help/app-settings/).
+
+- **When.** Only after the password was handed to Android, never after "Cancel" or
+  a refused fill. On [separate screens](#7-separate-screens) this is the password
+  screen. It applies to all ways to fill: a direct match, the question, the search
+  and after an unlock.
+- **Which code.** The one `KdbxTotp.preferredField` selects, made with `Totp.at` at
+  the moment of the tap. If less than five seconds are left, copy the next one,
+  because the next screen takes longer to load.
+- **If it doesn't work.** An invalid or unsupported code never blocks the login.
+  Say that no code was copied, without details.
+- **Copy it as a secret.** Set `ClipDescription.EXTRA_IS_SENSITIVE`, so that
+  Android 13 and later hide it in their preview
+  ([docs](https://developer.android.com/develop/ui/views/touch-and-input/copy-paste)).
+  Flutter's `Clipboard` doesn't set it, so copy in Kotlin, from the window that
+  handled the tap.
+- **Tell the user.** Android 13 and later show their own message. On Android 12,
+  show "One-time code copied", never the code.
+- **Don't clear it.** AuthPass can't read the clipboard in the background, so it
+  could delete something that was copied since. The code expires by itself.
+
+It replaces what was in the clipboard, and the keyboard may keep or sync it. So
+there is a switch under Settings → AutoFill, **Copy one-time code after filling**.
+Proposal: on, because it only affects logins with a code, and only after a tap.
+This is not decided yet.
+
+Later: a row in the field for the code itself. That needs no clipboard, but the
+form must be recognized safely, and the row must stand for the login that was just
+used.
+
+## 7. Separate screens
+
+Many logins ask for the username first and for the password on the next screen or
+page. Today AuthPass offers nothing on the first one, because `popupPlan` needs a
+password field. The second one works, but the user has to choose the login again.
+
+### Filling
+
+- **Username screen.** Add a plan for a form without a password field. It needs
+  exactly one field that is marked as a username, by the hint in an app or by
+  `autocomplete="username"` on a website. A field that is only marked as an email
+  address isn't enough: newsletters and contact forms have those too. Forms for
+  signing up, codes and cards stay refused.
+- It shows the same rows and fills only the username. The password must not leave
+  the vault at this step.
+- **Password screen.** Show the login that was just used first. Tapping it is still
+  necessary.
+- **Ask once.** If the first screen asked "Share this login?", say there that it
+  covers the username and the password. The second screen then doesn't ask again.
+- Remember that login in memory only, as a hash like for
+  [old suggestions](#1-old-suggestions), and only for the same app with the same
+  certificate, or the same website. Forget it after the password was filled, after
+  five minutes, and when the screen turns off. If the page moved to another
+  domain, it is a new request with a new question.
+
+### Saving
+
+Android has two ways to connect the screens, and it depends on the app which one
+applies:
+
+| The password comes | What to do |
+| --- | --- |
+| On another activity of the same task | `SaveInfo` with `FLAG_DELAY_SAVE` on the username screen ([docs](https://developer.android.com/reference/android/service/autofill/SaveInfo#FLAG_DELAY_SAVE)). Android then doesn't ask yet and passes the first screen along later |
+| In the same activity, or on the next page of a browser | Pass the id of the username field in the client state and add it to the `SaveInfo` of the password screen ([docs](https://developer.android.com/guide/topics/text/autofill-services)) |
+
+- A username alone never leads to a question.
+- Combine two screens only if the app and the website are the same. Otherwise the
+  username counts as missing, and the window asks for it, as in
+  [part 3](#what-the-user-sees).
+- If there are several usernames, use the last one before the password.
+- The docs don't say whether the client state reaches another activity. Don't
+  rely on it there.
+- The rule to read values only in `onSaveRequest` stays.
+
 ## Writing to the vault
 
 Much of this exists since passkeys and the Chrome extension:
@@ -388,12 +470,15 @@ This differs from the desktop, where an agent could trigger a save.
 | 3. Always allow in apps | M | A second fill asks nothing, also after an unlock. An old suggestion still asks. An app with another certificate asks again |
 | 4. Always allow on websites | S | The website is added. A login of another domain has no checkbox |
 | 5. Save and update logins | XL | Both work with an open and a closed vault, and with a real cloud file, on Android 12 and 17. A failed update changes nothing |
-| 6. Create login | M | A sign-up fills all fields after the entry was stored. Correcting the username makes no second entry |
-| 7. Credential Manager | L | Saving and signing in from a test app and one real app |
+| 6. One-time codes (part 6) | S | After a fill, the code can be pasted and is accepted, with an open and a closed vault. The preview hides it. A cancelled fill and a login without a code leave the clipboard alone |
+| 7. Separate screens (part 7) | L | The username is offered on the first screen and the password on the second, with one question at most. A typed login is saved with the right username. A newsletter field gets no offer. Checked in an app with two activities, an app with one, and Chrome and Firefox |
+| 8. Create login (part 4) | M | A sign-up fills all fields after the entry was stored. Correcting the username makes no second entry |
+| 9. Credential Manager (part 5) | L | Saving and signing in from a test app and one real app |
 
-Saving and updating are built one after the other, but released together. Later:
-forms to change a password, username and password on separate screens, "Never for
-this app", and password rules.
+Saving and updating are built one after the other, but released together. Step 7
+starts with the test app, because the ways to connect two screens are only read
+about so far. Later: a row in the field for a one-time code, forms to change a
+password, "Never for this app", and password rules.
 
 ### What the test app showed
 

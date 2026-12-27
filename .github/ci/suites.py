@@ -40,8 +40,11 @@ def suites_for(path):
             return {"android"}
         return DART
     if path == "authpass/_tools/_flutter_version.sh":
-        # The VM bootstrap template also reads the Windows SDK pin.
-        return APP | {"windows_vm"}
+        # The VM bootstrap template also reads the Windows SDK pin. The Kotlin
+        # tests leave out tasks of Flutter's Gradle plugin by name.
+        return APP | {"kotlin", "windows_vm"}
+    if path in ("authpass/_tools/install_flutter.sh", "authpass/_tools/test-android-native.sh"):
+        return APP | {"kotlin"}
     if path.startswith(("authpass/_tools/windows/vm/", "authpass/_tools/windows/windows-vm-")):
         return {"windows_vm"}
     if path.startswith("authpass/_tools/windows/"):
