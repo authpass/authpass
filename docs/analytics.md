@@ -38,8 +38,9 @@ Dimensions 7 and 8 are new in 2.0.0. Create them for site 2 with the scope
 Matomo ignores them until then. They show which systems to test. The lists in
 `authpass/lib/utils/linux_system.dart` are fixed. A name outside of them is
 reported as other, because a rare system could point to one person. Versions
-of the distribution or desktop are never sent. In a Snap or Flatpak, the app
-looks for the file of the computer and reports unknown if it can't read it.
+of the distribution or desktop are never sent. A Flatpak reads the file of the
+computer. The Snap isn't allowed to, so it always reports an unknown
+distribution. The `system-observe` plug would allow it, but also much more.
 
 The release scripts source `authpass/_tools/analytics-flags.sh`. Branches
 outside the short allowlist and local builds without a ref use unknown.
