@@ -1681,6 +1681,11 @@
     "description": "generic error when opening a file (dialog title)",
     "context": "credential screen"
   },
+  "errorUnlockFileMemory": "This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. On its page about the vault, you can choose a setting which needs less.",
+  "@errorUnlockFileMemory": {
+    "description": "Shown if a vault cannot be opened, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has. The page about a vault has this setting.",
+    "context": "credential screen"
+  },
   "errorUnlockFileBody": "Unknown error while trying to open the vault. {error}",
   "@errorUnlockFileBody": {
     "description": "generic error when opening a file (description)",
@@ -3546,6 +3551,10 @@
   "saveSignInButton": "Sign in",
   "@saveSignInButton": {
     "description": "Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault."
+  },
+  "errorWhileSavingMemory": "This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.",
+  "@errorWhileSavingMemory": {
+    "description": "Shown if a vault cannot be saved, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has."
   },
   "errorWhileSavingUnreadable": "{fileName} was changed elsewhere, and AuthPass could not open the new version. Its master password may have been changed.\n\nNothing was overwritten. To keep your changes, save them to another file with \"{saveAs}\".",
   "@errorWhileSavingUnreadable": {

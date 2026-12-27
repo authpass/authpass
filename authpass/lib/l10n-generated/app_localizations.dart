@@ -2711,6 +2711,12 @@ abstract class AppLocalizations {
   /// **'Unable to open vault'**
   String get errorUnlockFileTitle;
 
+  /// Shown if a vault cannot be opened, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has. The page about a vault has this setting.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. On its page about the vault, you can choose a setting which needs less.'**
+  String get errorUnlockFileMemory;
+
   /// generic error when opening a file (description)
   ///
   /// In en, this message translates to:
@@ -4915,6 +4921,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in'**
   String get saveSignInButton;
+
+  /// Shown if a vault cannot be saved, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.'**
+  String get errorWhileSavingMemory;
 
   /// Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.
   ///
