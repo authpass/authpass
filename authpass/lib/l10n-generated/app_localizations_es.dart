@@ -2293,6 +2293,58 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get cloudStorageChooseVault => 'Choose a vault';
+
+  @override
+  String cloudStorageChooseVaultCaption(Object cloudStorageName) {
+    return '$cloudStorageName opens in your browser. AuthPass only gets access to the vaults you choose there.';
+  }
+
+  @override
+  String get cloudStorageLogInWithoutChoosing =>
+      'Sign in without choosing a vault';
+
+  @override
+  String cloudStorageChosenVaults(Object cloudStorageName) {
+    return 'Your vaults in $cloudStorageName';
+  }
+
+  @override
+  String cloudStorageNoChosenVaults(Object cloudStorageName) {
+    return 'AuthPass doesn’t have access to a vault in $cloudStorageName yet. Choose one, or create a new one.';
+  }
+
+  @override
+  String get cloudStorageChooseAnotherVault => 'Choose another vault';
+
+  @override
+  String cloudStorageChooseVaultAgain(
+    Object vaultName,
+    Object cloudStorageName,
+  ) {
+    return 'AuthPass needs your permission to open “$vaultName”. Choose it in $cloudStorageName to allow that.';
+  }
+
+  @override
+  String cloudStorageChooseVaultToSave(
+    Object vaultName,
+    Object cloudStorageName,
+    Object saveAs,
+  ) {
+    return 'AuthPass needs your permission to save “$vaultName”. Choose it in $cloudStorageName to allow that.\n\nIf it isn’t there anymore, keep your changes with “$saveAs”.';
+  }
+
+  @override
+  String cloudStorageLogInToSave(Object cloudStorageName) {
+    return 'To save this vault, sign in to $cloudStorageName.';
+  }
+
+  @override
+  String cloudStorageChosenFileNotAVault(Object fileName) {
+    return '“$fileName” isn’t a vault. Choose another file. The names of vaults usually end in .kdbx.';
+  }
+
+  @override
   String get cloudStorageBrowserLogInDone =>
       'Done. You can close this page and go back to AuthPass.';
 

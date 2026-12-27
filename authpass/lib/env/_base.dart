@@ -38,10 +38,15 @@ abstract class EnvSecrets with _$EnvSecrets {
     required String? microsoftClientId,
     required String? microsoftClientSecret,
 
-    /// An OAuth client of the type "Desktop app", for Windows and Linux.
-    /// Without it, AuthPass doesn't offer Google Drive there.
+    /// An OAuth client of the type "Desktop app", for Windows, Linux and macOS.
+    /// Without it, AuthPass doesn't offer Google Drive on Windows and Linux.
     String? googleDesktopClientId,
     String? googleDesktopClientSecret,
+
+    /// An OAuth client of the type "Web application" for Android and iOS, which
+    /// redirects to [Env.oauthRedirectUri].
+    String? googleMobileClientId,
+    String? googleMobileClientSecret,
   }) = _EnvSecrets;
 
   static const nullSecrets = EnvSecrets(
