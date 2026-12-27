@@ -408,8 +408,8 @@ class _NewEntry {
   final DateTime? lastModified;
 
   /// The parent group's own data right after the entry was added, see
-  /// [KdbxBloc._groupData].
-  final String parentData;
+  /// [KdbxBloc._groupData]. Null if the group has changed since.
+  final String? parentData;
 }
 
 /// How a save for the browser extension or another app ended. After a
@@ -2960,6 +2960,24 @@ class KdbxBloc {
       if (parentUntouched) ...[parent],
     ]);
     return true;
+  }
+
+  /// Remembers where the new entries among [objects] are now, after a change to
+  /// the groups around them. Nobody moved the entries themselves, so they still
+  /// go away if nothing is entered.
+  void followNewEntries(Iterable<KdbxObject> objects) {
+    for (final entry in objects.whereType<KdbxEntry>()) {
+      final parent = entry.parent;
+      if (_newEntries[entry] case final created? when parent != null) {
+        _newEntries[entry] = _NewEntry(
+          file: created.file,
+          parent: parent,
+          lastModified: created.lastModified,
+          // The group has other changes to save.
+          parentData: null,
+        );
+      }
+    }
   }
 
   @visibleForTesting

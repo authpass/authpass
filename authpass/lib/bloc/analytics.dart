@@ -728,12 +728,7 @@ enum TryUnlockResult {
 
 enum QuickUnlockResult { success, empty, partial, canceled, failure }
 
-enum GroupDeleteResult {
-  hasSubgroups,
-  hasEntries,
-  deleted,
-  undo,
-}
+enum GroupDeleteResult { deleted }
 
 enum CloudAuthAction {
   authSend,

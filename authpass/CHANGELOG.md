@@ -7,7 +7,7 @@ release notes. Untagged entries go everywhere.
 ## 2.0.0
 
 * New look, light and dark. Databases are now vaults.
-* Better search, and favorites.
+* Better groups and search. Favorites.
 * Tap to copy anything.
 * Drag fields into order.
 * [android, ios] Swipe entries to copy.
@@ -15,7 +15,7 @@ release notes. Untagged entries go everywhere.
 * AuthPass Cloud mail shows codes and links.
 * Help with your first vault.
 * CSV import and export. Thanks to 01000001x01001110x01010011x01001000.
-* Fix some one-time codes, and some freezes.
+* Fix some one-time codes and freezes.
 * [ios, linux, macos, windows] Says if a vault needs too much memory.
 * [android] AutoFill: always allow a login. Fix dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
