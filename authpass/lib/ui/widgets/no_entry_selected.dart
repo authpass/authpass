@@ -1,6 +1,8 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/widgets/setup_card.dart';
+import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/utils/constants.dart';
@@ -12,7 +14,15 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 /// Fills the place of the entry beside the list while none is selected.
 class NoEntrySelected extends StatelessWidget {
-  const NoEntrySelected({super.key, this.isWeb = kIsWeb});
+  const NoEntrySelected({
+    super.key,
+    this.isWeb = kIsWeb,
+    this.hasSetup = true,
+  });
+
+  /// Whether to suggest what to do with a new vault. The AutoFill selector must
+  /// not, as that writes.
+  final bool hasSetup;
 
   final bool isWeb;
 
@@ -35,7 +45,7 @@ class NoEntrySelected extends StatelessWidget {
   Widget _build(BuildContext context, {required bool hasEntries}) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Center(
+    final quiet = Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
@@ -64,6 +74,25 @@ class NoEntrySelected extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (!hasSetup) {
+      return quiet;
+    }
+    return SetupProgressBuilder(
+      builder: (context, vaults) {
+        final card = SetupCard.next(vaults);
+        return card == null
+            ? quiet
+            : Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: card,
+                  ),
+                ),
+              );
+      },
     );
   }
 

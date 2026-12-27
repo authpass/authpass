@@ -3901,6 +3901,85 @@ class AppLocalizationsPa extends AppLocalizations {
   String get setupStatisticsUndo => 'Undo';
 
   @override
+  String get setupPageTitle => 'Getting set up';
+
+  @override
+  String get setupPageLead => 'What you put off is waiting here.';
+
+  @override
+  String setupPageSummary(int left) {
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: '$left things left',
+      one: '1 thing left',
+      zero: 'All done',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupDone => 'Done';
+
+  @override
+  String get setupNotNow => 'Not now';
+
+  @override
+  String get setupPutOff =>
+      'It is waiting in the settings, under “Getting set up”.';
+
+  @override
+  String get setupPartPassword => 'Master password';
+
+  @override
+  String get setupPartLogin => 'First login';
+
+  @override
+  String get setupPartPlace => 'Second place';
+
+  @override
+  String get setupPartAutofill => 'Fills in for you';
+
+  @override
+  String get setupLoginTitle => 'Let AuthPass sign you in once';
+
+  @override
+  String get setupLoginText =>
+      'Pick a login you need often. After that you’ll never type it again.';
+
+  @override
+  String get setupLoginAction => 'Add my first login';
+
+  @override
+  String get setupAutofillTitle => 'Let AuthPass fill in for you';
+
+  @override
+  String get setupAutofillText =>
+      'Turn it on once in the settings of your phone.';
+
+  @override
+  String get setupAutofillAction => 'Turn it on';
+
+  @override
+  String get setupPlacePhone => 'This vault is only on this phone';
+
+  @override
+  String get setupPlaceComputer => 'This vault is only on this computer';
+
+  @override
+  String get setupPlaceBrowser => 'This vault is only in this browser';
+
+  @override
+  String get setupPlaceText =>
+      'If you lose it, the passwords are gone. Keep the vault in a second place, too.';
+
+  @override
+  String get setupPlaceAction => 'Choose a place';
+
+  @override
+  String get emptyVaultLogins => 'Your logins will be here.';
+
+  @override
   String get createVaultName => 'Name';
 
   @override

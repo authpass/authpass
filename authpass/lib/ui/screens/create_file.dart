@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -189,6 +190,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     return SetupScaffold(
       key: ValueKey(_page),
       title: loc.passphraseTitle,
+      keyParts: const {},
       lead: loc.passphraseLead,
       children: [
         ..._targetLine(),
@@ -237,6 +239,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     return SetupScaffold(
       key: ValueKey(_page),
       title: loc.passphraseTypeTitle,
+      keyParts: const {},
       lead: loc.passphraseTypeLead,
       children: [
         ..._targetLine(),
@@ -303,6 +306,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     return SetupScaffold(
       key: ValueKey(_page),
       title: loc.ownPasswordTitle,
+      keyParts: const {},
       lead: loc.ownPasswordLead,
       children: [
         ..._targetLine(),
@@ -544,6 +548,10 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           target: widget.target,
         );
         _logger.finest('Created file $created');
+        await kdbxBloc.appDataBloc.startSetup(
+          created.uuid,
+          isFirst: _progress.isFirst,
+        );
         final isOwn = _page == _Page.own;
         _progress.outcome(
           _page.step,
