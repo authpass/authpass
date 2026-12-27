@@ -7167,13 +7167,13 @@ abstract class AppLocalizations {
   /// **'On paper, at home'**
   String get setupPartPaper;
 
-  /// Below setupPartPaper, if there is no sheet yet.
+  /// Below setupPartPaper, if that isn’t done yet.
   ///
   /// In en, this message translates to:
-  /// **'A sheet to fill in with a pen'**
+  /// **'Write it down with a pen'**
   String get setupPaperHint;
 
-  /// Title of a card which suggests to make a sheet of paper with the master password.
+  /// Title of a card which suggests to write the master password on paper.
   ///
   /// In en, this message translates to:
   /// **'Is your master password on paper?'**
@@ -7182,13 +7182,13 @@ abstract class AppLocalizations {
   /// Below the title setupPaperTitle.
   ///
   /// In en, this message translates to:
-  /// **'A sheet to fill in helps if you ever forget it.'**
+  /// **'A note in a drawer at home helps if you ever forget it.'**
   String get setupPaperText;
 
-  /// Button below setupPaperText. Shows the sheet, to print it or copy it by hand.
+  /// Button below setupPaperText. Shows what to write on paper, which can also be printed.
   ///
   /// In en, this message translates to:
-  /// **'Make a sheet'**
+  /// **'Write it down'**
   String get setupPaperAction;
 
   /// Title of a page which suggests to keep the vault in AuthPass Cloud, too. The placeholder device is "phone" or "other", which is a computer.
@@ -7461,11 +7461,17 @@ abstract class AppLocalizations {
   /// **'For your drawer at home'**
   String get paperTitle;
 
-  /// Below the title paperTitle.
+  /// Below the title paperTitle. "This" is what is shown below, for example the name of the vault.
   ///
   /// In en, this message translates to:
-  /// **'Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.'**
+  /// **'Write this on any piece of paper, with your master password. It is your way back if you ever forget the password.'**
   String get paperLead;
+
+  /// Below the title paperTitle after printing the sheet, instead of paperLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Now write your master password on the sheet with a pen. AuthPass doesn’t print it.'**
+  String get paperPrintedLead;
 
   /// Heading on the sheet of paper.
   ///
@@ -7485,13 +7491,13 @@ abstract class AppLocalizations {
   /// **'Where it is'**
   String get paperWhere;
 
-  /// On the sheet of paper, above a line to write on. About the account of the cloud storage.
+  /// On the sheet of paper, above a line to write on. About the account of the cloud storage, if AuthPass doesn’t know its name.
   ///
   /// In en, this message translates to:
   /// **'Account, and how to get into it'**
   String get paperAccount;
 
-  /// On the sheet of paper, above two lines to write on.
+  /// On the sheet of paper, above lines to write on.
   ///
   /// In en, this message translates to:
   /// **'Master password'**
@@ -7599,22 +7605,22 @@ abstract class AppLocalizations {
   /// **'How to open it: install AuthPass and choose “{open}”.'**
   String paperHowTo(String open);
 
-  /// Button below the sheet on the page paperTitle.
+  /// Second button on the page paperTitle, below paperByHand. "It" is the sheet of paper.
   ///
   /// In en, this message translates to:
-  /// **'Print'**
+  /// **'Print it instead'**
   String get paperPrint;
 
   /// Below the button paperPrint on a phone. “Print” is the text which the phone uses for it.
   ///
   /// In en, this message translates to:
-  /// **'Choose “Print” in the list which opens now, or send the sheet to a computer.'**
+  /// **'To print, choose “Print” in the list which opens, or send the sheet to a computer.'**
   String get paperPrintHint;
 
-  /// Button on the page paperTitle, instead of printing.
+  /// Main button on the page paperTitle, for who copied the sheet by hand.
   ///
   /// In en, this message translates to:
-  /// **'I wrote it by hand'**
+  /// **'I wrote it down'**
   String get paperByHand;
 
   /// Main button on the page paperTitle after printing the sheet. "It" is the sheet of paper.
@@ -7644,7 +7650,7 @@ abstract class AppLocalizations {
   /// In the dialog oldPasswordTitle, if somebody has the old password on paper.
   ///
   /// In en, this message translates to:
-  /// **'It is still on your sheet at home. Make a new one, or write the new password on it.'**
+  /// **'It is still on paper at home. Replace it with the new one.'**
   String get oldPasswordPaper;
 
   /// In the dialog oldPasswordTitle, if somebody saved a copy of the vault or has the old password on paper.
