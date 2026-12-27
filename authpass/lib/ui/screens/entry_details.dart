@@ -9,6 +9,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/entry_favorite.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
@@ -597,18 +598,22 @@ mixin KdbxObjectSavableStateMixin<T extends StatefulWidget>
           saveAgain = false;
           try {
             await kdbxBloc.saveFile(file);
-          } on StorageException catch (e, stackTrace) {
-            _logger.warning('Error while saving database.', e, stackTrace);
+          } catch (e, stackTrace) {
+            final isExpected =
+                e is StorageException || e is NotEnoughMemoryException;
+            _logger.log(
+              isExpected ? Level.WARNING : Level.SEVERE,
+              'Error while saving database.',
+              e,
+              stackTrace,
+            );
             if (!mounted) {
               rethrow;
             }
             saveAgain = await DialogUtils.showSaveError(context, e);
-          } catch (e, stackTrace) {
-            _logger.severe('Error while saving database.', e, stackTrace);
-            if (mounted) {
-              await DialogUtils.showSaveError(context, e);
+            if (!isExpected) {
+              rethrow;
             }
-            rethrow;
           }
         }
       } else {

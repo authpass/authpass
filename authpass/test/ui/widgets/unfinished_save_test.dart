@@ -143,6 +143,19 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  testWidgets('does not wait until nothing covers the page', (tester) async {
+    await pumpMain(tester);
+    unawaited(
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('practise')),
+      ),
+    );
+    bloc.report(copy);
+    await tester.pumpAndSettle();
+    // The page can lead to a new password, which can't open the copy.
+    expect(find.text(loc.interruptedSaveTitle), findsOneWidget);
+  });
+
   testWidgets('cannot be closed without an answer', (tester) async {
     bloc.report(copy);
     await pumpMain(tester);

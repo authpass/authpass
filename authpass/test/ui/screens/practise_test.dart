@@ -5,6 +5,9 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/recovery_copy.dart';
+import 'package:authpass/bloc/kdbx/setup_progress.dart';
+import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/theme.dart';
@@ -408,6 +411,30 @@ void main() {
       now = now.add(const Duration(days: 1));
       await lockAndUnlock();
       expect(find.byType(PractiseScreen), findsOneWidget);
+    });
+  });
+
+  testWidgets('lets the question about an interrupted save come first', (
+    tester,
+  ) async {
+    await atTime(() async {
+      await unlock(tester);
+      expect(find.byType(PractiseScreen), findsOneWidget);
+      SetupProgress? due() =>
+          PractiseScreen.due(harness.bloc, appData().appData);
+      expect(due(), isNotNull);
+
+      // For example found in the cloud, after this page opened.
+      harness.bloc.returnUnfinishedSave(
+        harness.source,
+        UnfinishedSave(
+          RecoveryCopy(Uint8List(1), previous: Uint8List(0), savedAt: created),
+        ),
+      );
+      expect(due(), isNull);
+      await move(tester);
+      expect(find.text(loc.interruptedSaveTitle), findsOneWidget);
+      expect(due(), isNotNull);
     });
   });
 

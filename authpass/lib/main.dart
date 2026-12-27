@@ -12,6 +12,7 @@ import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/stub.dart'
@@ -31,6 +32,7 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
 import 'package:authpass/ui/widgets/sane_view_insets.dart';
+import 'package:authpass/ui/widgets/savefile/save_csv_export.dart';
 import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -128,8 +130,11 @@ Future<void> startApp(Env env) async {
 
   FutureTaskStateMixin.defaultShowErrorDialog = (error) {
     navigatorKey.currentState?.overlay?.context.let((context) {
-      if (error.error case final StoredFileUnreadableException unreadable) {
-        DialogUtils.showSaveError(context, unreadable);
+      // All tasks which need a key also save.
+      if (error.error
+          case final Object cause && StoredFileUnreadableException() ||
+              final Object cause && NotEnoughMemoryException()) {
+        DialogUtils.showSaveError(context, cause);
         return;
       }
       DialogUtils.showErrorDialog(
@@ -169,6 +174,10 @@ Future<void> startApp(Env env) async {
     await AndroidPopupSession.initialize();
   }
   final deps = Deps(env: env, autofillOnly: AndroidPopupSession.isAutofill);
+  if (!AndroidPopupSession.isAutofill) {
+    // The main app can be in the middle of an export.
+    unawaited(CsvExportFile.deleteTemporaryFiles());
+  }
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
   analytics = deps.analytics;
