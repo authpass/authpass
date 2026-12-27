@@ -395,6 +395,11 @@ On 27 December 2026.
   group, and the key in the shared keychain. Only the extension creates these
   files and only the app deletes them, so neither can overwrite the other.
 - The site only gets its answer once both the key and the file are stored.
+- iOS refuses Face ID (`LAError.notInteractive`) while it still opens the screen of
+  the extension, even after `viewDidAppear`. So `AutofillVaultStore.authenticate`
+  tries again for up to three seconds. This also concerns passwords.
+- A keychain search for all items leaves out those which need Face ID. To see
+  whether a vault has a key, ask for that single item.
 - The keychain item has no biometric protection, because the app reads it while
   the vault is open. The extension reads it only after Face ID.
 - The extension opens waiting passkeys together with their vault, so they can sign
