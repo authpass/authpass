@@ -353,6 +353,16 @@ void main() {
     expect(dialog, findsNothing);
     expect(notice, findsOneWidget);
 
+    // Waiting doesn't help, and neither does looking at another window.
+    final loads = harness.storage.loads;
+    await elapse(OfflineCopyWatcher.longestWait * 3);
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await elapse(const Duration(seconds: 1));
+    expect(harness.storage.loads, loads);
+
     // The app shows what nobody caught, see main.dart.
     final errors = <Object>[];
     await runZonedGuarded(
@@ -362,6 +372,33 @@ void main() {
     await elapse(const Duration(seconds: 1));
     expect(errors.single, isA<LoadFileException>());
     expect(notice, findsOneWidget);
+
+    // It can be solved elsewhere.
+    harness.storage.refusal = null;
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await waitFor(tester, () => notice.evaluate().isEmpty);
+  });
+
+  testWidgets('reloading explains it once, and shows the notice', (
+    tester,
+  ) async {
+    await open(tester, offline: false);
+    harness.storage.offline = true;
+    await show(
+      tester,
+      home: ManageFileScreen(fileSource: harness.sources.single),
+    );
+    await tester.scrollUntilVisible(find.text(loc.databaseReload), 200);
+    await tester.tap(find.text(loc.databaseReload));
+    await waitFor(tester, asks);
+    expectPlainMessage(loc.noConnectionText('Test Drive'));
+    await closeMessage(tester);
+    expect(harness.bloc.offlineCopies.value.keys, harness.sources);
   });
 
   testWidgets('a new name of the vault is kept', (tester) async {

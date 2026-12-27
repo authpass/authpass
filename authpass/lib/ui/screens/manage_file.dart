@@ -648,6 +648,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
           }
         } on StorageUnreachableException catch (e) {
           unreachable = e;
+          await _kdbxBloc.addOfflineCopy(_file!.fileSource);
         } catch (e, stackTrace) {
           lastStatus = ReloadStatus.error;
           _logger.severe('Error during merge.', e, stackTrace);
