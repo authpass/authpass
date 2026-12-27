@@ -1,8 +1,8 @@
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
-import 'package:authpass/ui/screens/mail/copy_button.dart';
 import 'package:authpass/ui/screens/mail/mail_actions.dart';
+import 'package:authpass/ui/widgets/copy_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 

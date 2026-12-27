@@ -319,7 +319,10 @@ class _SectionsState extends State<_Sections> {
           MailScreen(layout: widget.layout),
         ],
         if (_section == AppSection.generator) ...[
-          const PasswordGeneratorScreen(),
+          // Rotating a phone changes the layout, but must keep the password.
+          PasswordGeneratorScreen(
+            key: GlobalObjectKey(context.read<AppNavigation>()),
+          ),
         ],
         if (_section == AppSection.settings) ...[
           PreferencesScreen(navigation: context.read<AppNavigation>()),
