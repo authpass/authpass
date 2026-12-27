@@ -1225,9 +1225,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get doneButtonLabel => 'Fertig';
 
   @override
-  String get useAsDefault => 'Als Standard speichern';
-
-  @override
   String get characterSetLowerCase => 'Kleinbuchstaben (a-z)';
 
   @override
@@ -1247,11 +1244,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get customLength => 'Andere Länge';
-
-  @override
-  String customLengthHelperText(Object customMinLength) {
-    return 'Nur für > $customMinLength verwendet';
-  }
 
   @override
   String savedFiles(int numFiles, Object files) {
@@ -2262,6 +2254,36 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get generatorUse => 'Use password';
+
+  @override
+  String get generatorAnother => 'Another';
+
+  @override
+  String get generatorCharacters => 'Characters';
+
+  @override
+  String get generatorWords => 'Words';
+
+  @override
+  String get generatorWordsHint =>
+      'Five random words. Easier to type on another device.';
+
+  @override
+  String get generatorLetters => 'Letters';
+
+  @override
+  String generatorLengthRange(int min, int max) {
+    final intl.NumberFormat minNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String minString = minNumberFormat.format(min);
+    final intl.NumberFormat maxNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String maxString = maxNumberFormat.format(max);
+
+    return 'From $minString to $maxString';
+  }
 
   @override
   String get entryFormReplaceCode => 'Set up a new code';
@@ -4167,9 +4189,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get lockAction => 'Lock';
-
-  @override
-  String get generatorDefaultSaved => 'New passwords now start like this one.';
 
   @override
   String get placesNewGroup => 'New group';

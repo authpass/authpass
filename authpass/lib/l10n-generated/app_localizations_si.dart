@@ -1224,16 +1224,13 @@ class AppLocalizationsSi extends AppLocalizations {
   String get doneButtonLabel => 'අවසන්';
 
   @override
-  String get useAsDefault => 'Use as Default';
-
-  @override
   String get characterSetLowerCase => 'Lowercase (a-z)';
 
   @override
   String get characterSetUpperCase => 'Uppercase (A-Z)';
 
   @override
-  String get characterSetNumeric => 'Numeric (0-9)';
+  String get characterSetNumeric => 'Digits (0-9)';
 
   @override
   String get characterSetUmlauts => 'Umlauts (ä)';
@@ -1246,11 +1243,6 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get customLength => 'Custom Length';
-
-  @override
-  String customLengthHelperText(Object customMinLength) {
-    return 'Only used for length > $customMinLength';
-  }
 
   @override
   String savedFiles(int numFiles, Object files) {
@@ -2259,6 +2251,36 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get generatorUse => 'Use password';
+
+  @override
+  String get generatorAnother => 'Another';
+
+  @override
+  String get generatorCharacters => 'Characters';
+
+  @override
+  String get generatorWords => 'Words';
+
+  @override
+  String get generatorWordsHint =>
+      'Five random words. Easier to type on another device.';
+
+  @override
+  String get generatorLetters => 'Letters';
+
+  @override
+  String generatorLengthRange(int min, int max) {
+    final intl.NumberFormat minNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String minString = minNumberFormat.format(min);
+    final intl.NumberFormat maxNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String maxString = maxNumberFormat.format(max);
+
+    return 'From $minString to $maxString';
+  }
 
   @override
   String get entryFormReplaceCode => 'Set up a new code';
@@ -4158,9 +4180,6 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get lockAction => 'Lock';
-
-  @override
-  String get generatorDefaultSaved => 'New passwords now start like this one.';
 
   @override
   String get placesNewGroup => 'New group';

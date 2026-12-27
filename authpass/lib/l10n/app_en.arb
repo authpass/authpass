@@ -1262,11 +1262,6 @@
   "@doneButtonLabel": {
     "description": "generic button label for 'Done' action."
   },
-  "useAsDefault": "Use as Default",
-  "@useAsDefault": {
-    "description": "Button Label for Password generator settings: use as defaults",
-    "context": "Password generator"
-  },
   "characterSetLowerCase": "Lowercase (a-z)",
   "@characterSetLowerCase": {
     "context": "Password generator"
@@ -1275,7 +1270,7 @@
   "@characterSetUpperCase": {
     "context": "Password generator"
   },
-  "characterSetNumeric": "Numeric (0-9)",
+  "characterSetNumeric": "Digits (0-9)",
   "@characterSetNumeric": {
     "context": "Password generator"
   },
@@ -1283,7 +1278,7 @@
   "@characterSetUmlauts": {
     "context": "Password generator"
   },
-  "characterSetSpecial": "Special (@%+)",
+  "characterSetSpecial": "Symbols (@%+)",
   "@characterSetSpecial": {
     "context": "Password generator"
   },
@@ -1296,16 +1291,6 @@
   "@customLength": {
     "description": "Label for custom length field",
     "context": "Password generator"
-  },
-  "customLengthHelperText": "Only used for length > {customMinLength}",
-  "@customLengthHelperText": {
-    "description": "Help text for custom length field",
-    "context": "Password generator",
-    "placeholders": {
-      "customMinLength": {
-        "example": "40"
-      }
-    }
   },
   "savedFiles": "{numFiles, plural, =1 {One vault saved: {files}} other {{numFiles} vaults saved: {files}}}",
   "@savedFiles": {
@@ -2643,6 +2628,42 @@
   "generatorUse": "Use password",
   "@generatorUse": {
     "description": "Button below a generated password. Puts it into the entry which is being edited."
+  },
+  "generatorAnother": "Another",
+  "@generatorAnother": {
+    "description": "Button in the password generator, next to 'Copy' or 'Use password'. Makes another password."
+  },
+  "generatorCharacters": "Characters",
+  "@generatorCharacters": {
+    "description": "One of two kinds of passwords in the password generator, next to 'Words'. Random letters, digits and symbols."
+  },
+  "generatorWords": "Words",
+  "@generatorWords": {
+    "description": "One of two kinds of passwords in the password generator, next to 'Characters'. A few random words."
+  },
+  "generatorWordsHint": "Five random words. Easier to type on another device.",
+  "@generatorWordsHint": {
+    "description": "Explains the kind of password called 'Words' in the password generator. The words are always English."
+  },
+  "generatorLetters": "Letters",
+  "@generatorLetters": {
+    "description": "Opens the settings of the password generator for letters: lowercase, uppercase and umlauts. Below the switches for digits and symbols."
+  },
+  "generatorLengthRange": "From {min} to {max}",
+  "@generatorLengthRange": {
+    "description": "Below the field for the length of a new password.",
+    "placeholders": {
+      "min": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      },
+      "max": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "10,000"
+      }
+    }
   },
   "entryFormReplaceCode": "Set up a new code",
   "@entryFormReplaceCode": {
@@ -4993,10 +5014,6 @@
   "lockAction": "Lock",
   "@lockAction": {
     "description": "Main navigation on tablets: locks all vaults. As short as possible. The longer form is lockFiles."
-  },
-  "generatorDefaultSaved": "New passwords now start like this one.",
-  "@generatorDefaultSaved": {
-    "description": "Shown after somebody chose the current length and characters of the password generator as the default."
   },
   "placesNewGroup": "New group",
   "@placesNewGroup": {

@@ -13,11 +13,15 @@ class CopyButton extends StatefulWidget {
     super.key,
     required this.text,
     this.isSecret = false,
+    this.onCopied,
     this.style,
   });
 
   final String text;
   final bool isSecret;
+
+  /// Called once the copy worked.
+  final VoidCallback? onCopied;
   final ButtonStyle? style;
 
   @override
@@ -39,6 +43,17 @@ class _CopyButtonState extends State<CopyButton> {
         () => setState(() => _timer = null),
       );
     });
+    widget.onCopied?.call();
+  }
+
+  @override
+  void didUpdateWidget(CopyButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another text wasn't copied yet.
+    if (oldWidget.text != widget.text) {
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 
   @override
