@@ -2711,6 +2711,12 @@ abstract class AppLocalizations {
   /// **'Unable to open vault'**
   String get errorUnlockFileTitle;
 
+  /// Shown if a vault cannot be opened, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has. Also shown for a vault which was chosen for a comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. There, the page about the vault has \"{protection}\", with settings which need less.'**
+  String errorUnlockFileMemory(String protection);
+
   /// generic error when opening a file (description)
   ///
   /// In en, this message translates to:
@@ -3827,6 +3833,73 @@ abstract class AppLocalizations {
   /// **'To open this vault, sign in to {cloudStorageName}.'**
   String cloudStorageLogInAgain(Object cloudStorageName);
 
+  /// Button which opens a page of the cloud storage, for example Google Drive, in the browser. The user signs in and chooses a vault there.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a vault'**
+  String get cloudStorageChooseVault;
+
+  /// Shown below the button cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'{cloudStorageName} opens in your browser. AuthPass only gets access to the vaults you choose there.'**
+  String cloudStorageChooseVaultCaption(Object cloudStorageName);
+
+  /// Link below cloudStorageChooseVaultCaption, for users who want to create their first vault, or have already chosen their vault on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in without choosing a vault'**
+  String get cloudStorageLogInWithoutChoosing;
+
+  /// Heading of the list of vaults which the user has given AuthPass access to.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults in {cloudStorageName}'**
+  String cloudStorageChosenVaults(Object cloudStorageName);
+
+  /// Shown instead of the list of vaults if it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass doesn’t have access to a vault in {cloudStorageName} yet. Choose one, or create a new one.'**
+  String cloudStorageNoChosenVaults(Object cloudStorageName);
+
+  /// Button below the list of vaults. Does the same as cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another vault'**
+  String get cloudStorageChooseAnotherVault;
+
+  /// Shown when the user opens a recent vault from a cloud storage, but has not given AuthPass access to it, or is not signed in. The button below it is cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass needs your permission to open “{vaultName}”. Choose it in {cloudStorageName} to allow that.'**
+  String cloudStorageChooseVaultAgain(
+    Object vaultName,
+    Object cloudStorageName,
+  );
+
+  /// Like cloudStorageChooseVaultAgain, but shown when the user saves a vault. The vault can also have been deleted in the cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass needs your permission to save “{vaultName}”. Choose it in {cloudStorageName} to allow that.\n\nIf it isn’t there anymore, keep your changes with “{saveAs}”.'**
+  String cloudStorageChooseVaultToSave(
+    Object vaultName,
+    Object cloudStorageName,
+    Object saveAs,
+  );
+
+  /// Like cloudStorageLogInAgain, but shown when the user saves a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'To save this vault, sign in to {cloudStorageName}.'**
+  String cloudStorageLogInToSave(Object cloudStorageName);
+
+  /// Shown after the user chose a file in a cloud storage which AuthPass can't open. The title is errorOpenFileInvalidFileStructureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'“{fileName}” isn’t a vault. Choose another file. The names of vaults usually end in .kdbx.'**
+  String cloudStorageChosenFileNotAVault(Object fileName);
+
   /// Shown in the browser after the user signed in to a cloud storage.
   ///
   /// In en, this message translates to:
@@ -4915,6 +4988,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in'**
   String get saveSignInButton;
+
+  /// Shown if a vault cannot be saved, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.'**
+  String get errorWhileSavingMemory;
 
   /// Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.
   ///

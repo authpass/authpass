@@ -33,11 +33,10 @@ dependencies:
   # 2.11.1 logs no names, and opens KDBX 3 files with attachments on the web.
   # 2.11.2 adds, moves and merges thousands of entries without long waits.
   kdbx: ^2.11.2
-#  argon2_ffi: ^1.0.0+2
   argon2_ffi:
     git:
       url: https://github.com/authpass/argon2_ffi.git
-      ref: 45e4d63f37f4acaa4e4dc381bd3d83abc378744f
+      ref: df4a38e603ea4b0896b9f04f0eec6fcfdb5e9a9e
   argon2_ffi_base: ^1.1.1
   simple_form_field_validator: ^1.0.0
 #    git:

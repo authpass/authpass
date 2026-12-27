@@ -115,7 +115,7 @@ void main() {
       await source.content().last;
     } catch (error, stackTrace) {
       // The start page offers to sign in for this one.
-      expect(error, isA<StorageSignInRequiredException>());
+      expect(error, isA<StorageAccessRequiredException>());
       Logger('test').severe('Error in caller', error, stackTrace);
       return AppLocalizationsEn().errorLoadFileFromSourceBody(source, error);
     }
@@ -161,7 +161,7 @@ void main() {
           expect(provider.isAuthenticated, isFalse);
 
           final errorText = await openFileErrorText(provider);
-          expect(errorText, contains('Error while loading from cloud storage'));
+          expect(errorText, contains('No access to ${provider.displayName}'));
           expect(errorText, isNot(contains(_marker)));
 
           final logs = formattedLogs();
