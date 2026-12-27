@@ -5271,6 +5271,108 @@ abstract class AppLocalizations {
   /// **'Error while saving'**
   String get errorWhileSavingTitle;
 
+  /// Title of a dialog if a cloud storage can’t be reached. Below it is one of the texts which start with noConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection'**
+  String get noConnectionTitle;
+
+  /// In the dialog noConnectionTitle, after somebody changed something in a vault and saved it. The vault shows the changes, but they are only in memory.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t reach {storage}, so your changes are not saved yet. Save again when you are online.\n\nUntil then, don’t lock or close AuthPass, or the changes are lost.'**
+  String noConnectionChangesKept(String storage);
+
+  /// In the dialog noConnectionTitle, for example after somebody chose a stronger protection for a vault. The connection can also be lost after the server got the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t reach {storage}, so it doesn’t know whether this was saved. Check it when you are online.'**
+  String noConnectionNotSaved(String storage);
+
+  /// In the dialog noConnectionTitle, after somebody entered a new master password. The connection can also be lost after the server got the vault, which then has the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t reach {storage}. Your vault probably still has the old master password, but keep the new one too until you could change it.'**
+  String noConnectionPassword(String storage);
+
+  /// In the dialog noConnectionTitle, if a vault can’t be opened. Usually the device has a copy of a vault which was open before.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t reach {storage}, and there is no copy of “{name}” on this device. Try again when you are online.'**
+  String noConnectionNoCopy(String storage, String name);
+
+  /// In the dialog noConnectionTitle, if the current version of a vault can’t be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t reach {storage}. Try again when you are online.'**
+  String noConnectionText(String storage);
+
+  /// Above the list of logins, if a vault from a cloud storage was opened without a connection. offlineCopyToday or similar follows in the same paragraph. Also a short message of its own after the button offlineRetry. Don’t mention the connection, as the storage can also have another problem.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t load the current version.'**
+  String get offlineNotLoaded;
+
+  /// After offlineNotLoaded. The device keeps a copy of a vault from a cloud storage. offlineCopyHint follows.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the copy of “{name}” from today, {time}.'**
+  String offlineCopyToday(String name, String time);
+
+  /// Like offlineCopyToday.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the copy of “{name}” from yesterday, {time}.'**
+  String offlineCopyYesterday(String name, String time);
+
+  /// Like offlineCopyToday, if the copy is older than yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the copy of “{name}” from {date}, {time}.'**
+  String offlineCopyOn(String name, String date, String time);
+
+  /// Like offlineCopyToday, if AuthPass doesn’t know how old the copy is.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the copy of “{name}” on this device.'**
+  String offlineCopyUndated(String name);
+
+  /// Like offlineCopyToday, for more than one vault.
+  ///
+  /// In en, this message translates to:
+  /// **'These vaults are copies on this device: {names}.'**
+  String offlineCopies(String names);
+
+  /// After offlineCopyToday, in the same paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'You can use the logins as usual.'**
+  String get offlineCopyHint;
+
+  /// After offlineCopyHint, in the same paragraph. Saving needs a connection to the cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes can only be saved online.'**
+  String get offlineCopySaving;
+
+  /// Button below offlineCopyHint. Loads the current version of the vault, if there is a connection by now.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get offlineRetry;
+
+  /// Short message after the button offlineRetry. The current version would replace what somebody is typing.
+  ///
+  /// In en, this message translates to:
+  /// **'Save or discard what you are editing first.'**
+  String get offlineEditing;
+
+  /// Short message after the button offlineRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Still no connection.'**
+  String get offlineStill;
+
   ///
   ///
   /// In en, this message translates to:
@@ -5648,6 +5750,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.'**
   String get databaseAutofillCopyNotRemoved;
+
+  /// Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That did not work now, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'A new passkey could not be saved in “{vaultName}” yet. Until then it only works on this device. AuthPass tries again when you return to the app.'**
+  String newPasskeyNotSaved(String vaultName);
+
+  /// Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That is not possible now, because AutoFill was turned off for the vault or the vault is read-only.
+  ///
+  /// In en, this message translates to:
+  /// **'A new passkey can\'t be saved in “{vaultName}”. Turn on AutoFill for this vault, and check that AuthPass can change the vault.'**
+  String newPasskeyNotAllowed(String vaultName);
+
+  /// Title of a question on an iPhone or iPad. AuthPass does not know for sure which vault a new passkey belongs to.
+  ///
+  /// In en, this message translates to:
+  /// **'Add passkey to this vault?'**
+  String get newPasskeyVaultTitle;
+
+  /// Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, but the vault it is for is not open, or was removed from the list of recent files.
+  ///
+  /// In en, this message translates to:
+  /// **'You created a passkey for {website} in a vault that isn\'t open. “{vaultName}” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “{vaultName}” can then use it.'**
+  String newPasskeyVaultBody(String website, String vaultName);
+
+  /// Button which adds the new passkey to the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Add passkey'**
+  String get newPasskeyVaultAdd;
+
+  /// Button which leaves the new passkey out of the vault for now. AuthPass asks again another time.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get newPasskeyVaultNotNow;
+
+  /// Shown once on an iPhone or iPad. A passkey the user created with AutoFill is lost, for example because the device was restored from a backup before AuthPass could add the passkey to the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can\'t read a new passkey that wasn\'t in your vault yet. If you can\'t sign in to a website any more, create a new passkey there.'**
+  String get newPasskeyUnreadable;
 
   /// Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension.
   ///

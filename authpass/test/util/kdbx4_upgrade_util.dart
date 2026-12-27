@@ -214,6 +214,17 @@ class _FakeCloudStorageBloc extends Fake implements CloudStorageBloc {}
 
 /// Remembers the vaults AutoFill can open with the key it was given.
 class RecordingMirror extends Fake implements AutofillMirror {
+  @override
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
+      const [];
+
+  @override
+  Future<void> moveWaitingPasskeys(
+    String fromUuid,
+    String toUuid, {
+    KdbxFile? onlyFor,
+  }) async {}
+
   final opened = <KdbxFile>[];
 
   @override
@@ -225,6 +236,7 @@ class RecordingMirror extends Fake implements AutofillMirror {
     required String name,
     required TransformedKeyCredentials? credentials,
     required Uint8List bytes,
+    bool canTakePasskeys = false,
   }) async {
     if (credentials == null) {
       return false;

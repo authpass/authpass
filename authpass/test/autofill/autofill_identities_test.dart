@@ -2,6 +2,7 @@ import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_passkey/waiting_passkey.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -75,7 +76,8 @@ void main() {
     KdbxPasskey.write(deleted, generatePasskey());
     vault.deleteEntry(deleted);
     final damaged = add('Damaged')
-      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'));
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'));
     KdbxPasskey.write(damaged, generatePasskey());
     damaged.setString(
       KdbxPasskey.privateKey,
@@ -91,6 +93,48 @@ void main() {
         'recordIdentifier': 'one:${damaged.uuid.uuid}',
       },
     ]);
+  });
+
+  test('a passkey without a password is not offered as a password', () async {
+    final entry = add('Shop')
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'));
+    KdbxPasskey.write(entry, generatePasskey());
+    final sent = await publish();
+    expect(sent['passkeys'], hasLength(1));
+    expect(sent['identities'], isEmpty);
+  });
+
+  test('a new passkey is offered while it waits for its vault', () async {
+    await vault.save();
+    final (_, waiting) = await WaitingPasskey.seal(
+      generatePasskey(),
+      vault: vault,
+      secret: WaitingPasskey.newSecret(),
+      origin: 'ios',
+    );
+    Future<List<Object?>> passkeys() async {
+      calls.clear();
+      await identities.publish(
+        {'one': vault},
+        waiting: {
+          'one': [waiting],
+          'not open': [waiting],
+        },
+      );
+      return (calls.single.arguments as Map<Object?, Object?>)['passkeys']!
+          as List<Object?>;
+    }
+
+    expect(
+      (await passkeys()).single,
+      containsPair('recordIdentifier', 'one:${waiting.uuid.uuid}'),
+    );
+    final entry = add('Shop');
+    WaitingPasskey.copy(waiting, entry);
+    expect(
+      (await passkeys()).single,
+      containsPair('recordIdentifier', 'one:${entry.uuid.uuid}'),
+    );
   });
 
   test('nothing is published without an extension', () async {

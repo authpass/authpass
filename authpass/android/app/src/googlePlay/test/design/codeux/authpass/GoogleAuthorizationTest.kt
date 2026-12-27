@@ -233,11 +233,21 @@ class GoogleAuthorizationTest {
     @Test
     fun errorsOnlyHaveTheStatus() {
         googleAnswers(
-            Tasks.forException(ApiException(Status(CommonStatusCodes.NETWORK_ERROR, "secret")))
+            Tasks.forException(ApiException(Status(CommonStatusCodes.INTERNAL_ERROR, "secret")))
         )
-        val expected = listOf<Any?>("failed: Google Play services: 7")
+        val expected = listOf<Any?>("failed: Google Play services: 8")
         assertEquals(expected, call("token", "account" to null).all)
         assertEquals(expected, call("choose", "file" to null).all)
+    }
+
+    @Test
+    fun saysIfThereIsNoConnection() {
+        for (status in listOf(CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT)) {
+            googleAnswers(Tasks.forException(ApiException(Status(status, "secret"))))
+            val expected = listOf<Any?>("offline: There is no connection.")
+            assertEquals(expected, call("token", "account" to null).all)
+            assertEquals(expected, call("choose", "file" to null).all)
+        }
     }
 
     @Test

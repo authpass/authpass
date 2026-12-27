@@ -77,6 +77,7 @@ class AutofillManifestEntry {
     required this.updatedAt,
     required this.kdfFingerprint,
     this.revision,
+    this.canTakePasskeys = false,
   });
 
   factory AutofillManifestEntry.fromJson(Map<String, Object?> json) =>
@@ -90,6 +91,7 @@ class AutofillManifestEntry {
         ),
         kdfFingerprint: json['kdfFingerprint']! as String,
         revision: json['revision'] as String?,
+        canTakePasskeys: json['canTakePasskeys'] as bool? ?? false,
       );
 
   /// Uuid of the file source, used to identify the vault across saves.
@@ -114,6 +116,10 @@ class AutofillManifestEntry {
   /// The revision's keychain account suffix. Legacy entries use [fileUuid].
   final String? revision;
 
+  /// Whether the app can save a passkey which the extension creates for this
+  /// vault. False in an entry of an older version, until the vault is opened.
+  final bool canTakePasskeys;
+
   String get keyId => revision ?? fileUuid;
 
   Map<String, Object?> toJson() => {
@@ -123,6 +129,7 @@ class AutofillManifestEntry {
     'updatedAt': updatedAt.toUtc().millisecondsSinceEpoch,
     'kdfFingerprint': kdfFingerprint,
     if (revision != null) 'revision': revision,
+    if (canTakePasskeys) 'canTakePasskeys': true,
   };
 
   @override
