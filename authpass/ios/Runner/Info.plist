@@ -57,7 +57,7 @@
             <string>Editor</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <!-- Copied from GoogleService-Info.plist key REVERSED_CLIENT_ID -->
+                <!-- Env.googleIosClientId backwards, for the Google Drive sign-in -->
                 <string>com.googleusercontent.apps.1078031902260-cvfomc83ig03h710rbr31rklfmacjqlc</string>
             </array>
         </dict>

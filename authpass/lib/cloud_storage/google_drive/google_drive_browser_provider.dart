@@ -31,8 +31,10 @@ final _logger = Logger('authpass.google_drive_browser_provider');
 /// 100 people can ever sign in.
 ///
 /// On computers, the browser returns to [OAuthLoopbackRedirect], which needs an
-/// OAuth client of the type "Desktop app". On phones it returns with a link,
-/// see [OAuthLinkRedirect], which needs one of the type "Web application".
+/// OAuth client of the type "Desktop app". On iPhones it returns with a link,
+/// see [OAuthLinkRedirect], which needs one of the type "iOS".
+///
+/// Not for Android: Google no longer lets the browser return to an app there.
 class GoogleDriveBrowserProvider
     extends CloudStorageProviderClientBase<OAuthClient>
     with GoogleDriveFiles
@@ -40,13 +42,14 @@ class GoogleDriveBrowserProvider
   GoogleDriveBrowserProvider({
     required this.env,
     required super.helper,
-    @visibleForTesting bool? returnsWithLink,
-  }) : _returnsWithLink =
-           returnsWithLink ??
-           (AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS);
+    @visibleForTesting bool? isIOS,
+    @visibleForTesting bool? isAndroid,
+  }) : _isIOS = isIOS ?? AuthPassPlatform.isIOS,
+       _isAndroid = isAndroid ?? AuthPassPlatform.isAndroid;
 
   final Env env;
-  final bool _returnsWithLink;
+  final bool _isIOS;
+  final bool _isAndroid;
 
   static const _scopes = [DriveApi.driveFileScope];
 
@@ -64,19 +67,29 @@ class GoogleDriveBrowserProvider
 
   static const _loginTimeout = Duration(seconds: 30);
 
-  String? get _clientId => _returnsWithLink
-      ? env.secrets?.googleMobileClientId
+  String? get _clientId => _isAndroid
+      ? null
+      : _isIOS
+      ? env.googleIosClientId
       : env.secrets?.googleDesktopClientId;
 
-  /// Google calls it a secret, but expects apps to contain it. Nobody else can
-  /// use the answer to a sign-in, because of its PKCE code verifier.
-  String? get _clientSecret => _returnsWithLink
-      ? env.secrets?.googleMobileClientSecret
-      : env.secrets?.googleDesktopClientSecret;
+  /// Google calls it a secret, but expects desktop apps to contain it. Clients
+  /// of the type "iOS" have none. Nobody else can use the answer to a sign-in,
+  /// because of its PKCE code verifier.
+  String? get _clientSecret =>
+      _isIOS ? null : env.secrets?.googleDesktopClientSecret;
+
+  /// The only kind of link Google allows for an iPhone app. Info.plist has to
+  /// contain its scheme, which is the client ID backwards. The path must not be
+  /// the one the Google Sign-In plugin waits for, `/oauth2callback`.
+  @NonNls
+  static Uri _iosRedirectUri(String clientId) => Uri(
+    scheme: clientId.split('.').reversed.join('.'),
+    path: '/oauth2redirect',
+  );
 
   @override
-  bool isSupported() =>
-      _clientId != null && (!_returnsWithLink || env.oauthRedirectUri != null);
+  bool isSupported() => _clientId != null;
 
   @override
   bool get supportsEnteringCode => false;
@@ -190,15 +203,16 @@ class GoogleDriveBrowserProvider
     PromptUserForCode<TF, UF> prompt, [
     @NonNls Map<String, String> parameters = const {},
   ]) async {
-    if (!isSupported()) {
+    final clientId = _clientId;
+    if (clientId == null) {
       throw UnsupportedError('No client for Google Drive.'); // NON-NLS
     }
-    final redirect = _returnsWithLink
-        ? OAuthLinkRedirect(Uri.parse(env.oauthRedirectUri!))
+    final redirect = _isIOS
+        ? OAuthLinkRedirect(_iosRedirectUri(clientId))
         : await OAuthLoopbackRedirect.bind();
     try {
       final grant = oauth2.AuthorizationCodeGrant(
-        _clientId!,
+        clientId,
         _oauthEndpoint,
         _oauthToken,
         secret: _clientSecret,

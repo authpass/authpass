@@ -112,12 +112,14 @@ The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpas
 
 `lib/cloud_storage/` implements `CloudStorageProvider` for Dropbox, Google Drive, OneDrive, WebDAV and AuthPass Cloud. Providers declare their auth style via `UserAuthenticationPrompt` (`OAuthTokenFlowPromptData`, `OAuthBrowserPromptData` or `UrlUsernamePasswordPromptData`) and the shared UI in `cloud_storage_ui*.dart` renders the right flow — a new provider should not need its own auth screen.
 
-Google Drive has two providers with the same id. `GoogleDriveBrowserProvider` uses the user's browser, and only gets access to the vaults the user chooses there (`drive.file`) and to those AuthPass creates. Never ask for more: access to all files needs an approval by Google, and without it only 100 people can ever sign in. It needs an OAuth client in `EnvSecrets`:
+Google Drive has two providers with the same id. `GoogleDriveBrowserProvider` uses the user's browser, and only gets access to the vaults the user chooses there (`drive.file`) and to those AuthPass creates. Never ask for more: access to all files needs an approval by Google, and without it only 100 people can ever sign in. It needs an OAuth client:
 
-- Windows, Linux and macOS: `googleDesktopClientId` and `googleDesktopClientSecret`, of the type "Desktop app". The browser returns to `OAuthLoopbackRedirect`.
-- Android and iOS: `googleMobileClientId` and `googleMobileClientSecret`, of the type "Web application" with `Env.oauthRedirectUri` as its redirect. The browser returns with a link, see `OAuthLinkRedirect`.
+- Windows, Linux and macOS: `googleDesktopClientId` and `googleDesktopClientSecret` in `EnvSecrets`, of the type "Desktop app". The browser returns to `OAuthLoopbackRedirect`.
+- iOS: `Env.googleIosClientId`, of the type "iOS". It has no secret. The browser returns with a link, see `OAuthLinkRedirect`. `ios/Runner/Info.plist` has to contain its scheme.
 
-`GoogleDriveProvider` uses the Google Sign-In plugin and asks for all files. It is only left for the web, and for builds without the client above.
+Never use a client of the type "Web application" in a phone app, which Google forbids. Android needs Google Play services to choose files, which isn't built yet.
+
+`GoogleDriveProvider` uses the Google Sign-In plugin and asks for all files. It is only left for Android and the web, and for builds without the client above.
 
 A storage which works like this implements `CloudStorageFileChooser`. If access is missing, `FileSourceCloudStorage` throws `StorageAccessRequiredException`. `CloudStorageAuthentication.regainAccess` asks the user for it, both for opening and for saving. For a vault which is already open with its offline copy, `StorageAccessWatcher` does that. A page of a storage can't filter for vaults, so `chooseFile` looks at the start of the file and throws `ChosenFileNotAVaultException`.
 
