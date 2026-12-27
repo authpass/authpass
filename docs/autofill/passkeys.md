@@ -468,8 +468,8 @@ KeePassXC or another manager adopts it.
 connection to the app and the system password prompt (polkit) are there since
 2.0.0, for the regular Chrome package and AuthPass outside of a Snap or Flatpak.
 See the [Linux section](../../authpass/_tools/chrome_fill/README.md#linux) for the
-limits. A polkit rule of the administrator can approve without asking, so check
-that before calling a passkey request verified.
+limits. A polkit rule of the administrator can approve without asking.
+`LinuxSystem.verify` refuses then, so its approval means that the user was asked.
 
 Ship password filling first, then add passkeys.
 
