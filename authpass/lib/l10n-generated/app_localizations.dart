@@ -2711,6 +2711,12 @@ abstract class AppLocalizations {
   /// **'Unable to open vault'**
   String get errorUnlockFileTitle;
 
+  /// Shown if a vault cannot be opened, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has. Also shown for a vault which was chosen for a comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. There, the page about the vault has \"{protection}\", with settings which need less.'**
+  String errorUnlockFileMemory(String protection);
+
   /// generic error when opening a file (description)
   ///
   /// In en, this message translates to:
@@ -3839,6 +3845,79 @@ abstract class AppLocalizations {
   /// **'To open this vault, sign in to {cloudStorageName}.'**
   String cloudStorageLogInAgain(Object cloudStorageName);
 
+  /// Button which opens a page of the cloud storage, for example Google Drive, in the browser. The user signs in and chooses a vault there.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a vault'**
+  String get cloudStorageChooseVault;
+
+  /// Shown below the button cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'{cloudStorageName} opens in your browser. AuthPass only gets access to the vaults you choose there.'**
+  String cloudStorageChooseVaultCaption(Object cloudStorageName);
+
+  /// Link below cloudStorageChooseVaultCaption, for users who want to create their first vault, or have already chosen their vault on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in without choosing a vault'**
+  String get cloudStorageLogInWithoutChoosing;
+
+  /// Heading of the list of vaults which the user has given AuthPass access to.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults in {cloudStorageName}'**
+  String cloudStorageChosenVaults(Object cloudStorageName);
+
+  /// Shown instead of the list of vaults if it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass doesn’t have access to a vault in {cloudStorageName} yet. Choose one, or create a new one.'**
+  String cloudStorageNoChosenVaults(Object cloudStorageName);
+
+  /// Button below the list of vaults. Does the same as cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another vault'**
+  String get cloudStorageChooseAnotherVault;
+
+  /// Shown when the user opens a recent vault from a cloud storage, but has not given AuthPass access to it, or is not signed in. The button below it is cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass needs your permission to open “{vaultName}”. Choose it in {cloudStorageName} to allow that.'**
+  String cloudStorageChooseVaultAgain(
+    Object vaultName,
+    Object cloudStorageName,
+  );
+
+  /// Like cloudStorageChooseVaultAgain, but shown when the user saves a vault. The vault can also have been deleted in the cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass needs your permission to save “{vaultName}”. Choose it in {cloudStorageName} to allow that.\n\nIf it isn’t there anymore, keep your changes with “{saveAs}”.'**
+  String cloudStorageChooseVaultToSave(
+    Object vaultName,
+    Object cloudStorageName,
+    Object saveAs,
+  );
+
+  /// Like cloudStorageLogInAgain, but shown when the user saves a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'To save this vault, sign in to {cloudStorageName}.'**
+  String cloudStorageLogInToSave(Object cloudStorageName);
+
+  /// Shown after the user chose a file in a cloud storage which AuthPass can't open. The title is errorOpenFileInvalidFileStructureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'“{fileName}” isn’t a vault. Choose another file. The names of vaults usually end in .kdbx.'**
+  String cloudStorageChosenFileNotAVault(Object fileName);
+
+  /// Shown if the user was asked to choose a certain vault in a cloud storage again, to give AuthPass access to it, but chose another one.
+  ///
+  /// In en, this message translates to:
+  /// **'You chose a different vault. AuthPass still needs your permission for “{vaultName}”.'**
+  String cloudStorageChoseOtherVault(Object vaultName);
+
   /// Shown in the browser after the user signed in to a cloud storage.
   ///
   /// In en, this message translates to:
@@ -4682,6 +4761,108 @@ abstract class AppLocalizations {
   /// **'This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.'**
   String get vaultCheckWrongOrKeyFile;
 
+  /// On the page about a vault. Leads to a page with the same title, which saves all entries as a CSV file
+  ///
+  /// In en, this message translates to:
+  /// **'Export as a CSV file'**
+  String get vaultExport;
+
+  /// Below vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted. For moving to another password manager.'**
+  String get vaultExportHint;
+
+  /// First text on the page vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'Other password managers and browsers can import this file, and so can AuthPass.'**
+  String get vaultExportIntro;
+
+  /// Warning on the page vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not encrypted. Anyone who gets it can read every password in this vault.'**
+  String get vaultExportUnencrypted;
+
+  /// On the page vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'A CSV file can’t hold everything. Attachments, passkeys, icons, dates and earlier versions of your entries are left out, and so is the recycle bin. Keep this vault until you have checked what is missing.'**
+  String get vaultExportNotInFile;
+
+  /// On the page vaultExport. A spreadsheet is a program like Excel
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t open the file in a spreadsheet. That can change passwords which look like a number or a formula.'**
+  String get vaultExportSpreadsheet;
+
+  /// On the page vaultExport, above the field for the master password
+  ///
+  /// In en, this message translates to:
+  /// **'Type your master password again to export all entries.'**
+  String get vaultExportConfirm;
+
+  /// On the page vaultExport, if AuthPass can't tell whether the vault has a key file
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t the master password of this vault. If the vault also needs a key file, add it, too.'**
+  String get vaultExportWrong;
+
+  /// On the page vaultExport, if the vault has only a key file and no master password
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t the key file of this vault.'**
+  String get vaultExportWrongKeyFile;
+
+  /// Button on the page vaultExport. Asks where to save the file
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get vaultExportAction;
+
+  /// On the page vaultExport, instead of the field for the master password
+  ///
+  /// In en, this message translates to:
+  /// **'There are no entries to export.'**
+  String get vaultExportEmpty;
+
+  /// On the page vaultExport
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be saved. If there is an incomplete one, delete it.'**
+  String get vaultExportFailed;
+
+  /// Title of a dialog before the file is saved
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry can’t be exported} other{{count} entries can’t be exported}}'**
+  String vaultExportLeftOutTitle(int count);
+
+  /// Text of a dialog before the file is saved. After the colon are the titles of one or more entries
+  ///
+  /// In en, this message translates to:
+  /// **'They have something which is damaged or which a CSV file can’t hold: {names}'**
+  String vaultExportLeftOutBody(String names);
+
+  /// Button of a dialog before the file is saved
+  ///
+  /// In en, this message translates to:
+  /// **'Export the others'**
+  String get vaultExportLeftOutAction;
+
+  /// Title of a dialog after the export
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t forget to delete the CSV file'**
+  String get vaultExportDoneTitle;
+
+  /// Text of a dialog after the export
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” has {count, plural, =1{1 entry} other{{count} entries}}, and anyone can read the passwords there. Delete the file and empty the trash as soon as you don’t need it anymore.'**
+  String vaultExportDoneBody(int count, String file);
+
   /// What makes a password easier to guess, after its length. For example: 14 characters · common words or names
   ///
   /// In en, this message translates to:
@@ -4927,6 +5108,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in'**
   String get saveSignInButton;
+
+  /// Shown if a vault cannot be saved, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.'**
+  String get errorWhileSavingMemory;
 
   /// Shown if a database cannot be saved, because the stored file was changed by another device or app and cannot be opened with the password used here.
   ///
@@ -6073,6 +6260,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 entry is} other{{count} entries are}} in your new vault. “{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.'**
   String importPasswordsDoneBody(int count, String file);
+
+  /// Below “Import passwords from another app” on the page about a vault
+  ///
+  /// In en, this message translates to:
+  /// **'See what is new before anything is changed.'**
+  String get importPasswordsCompareHint;
+
+  /// Shown instead of the import into an open vault, while an entry has changes which were not saved
+  ///
+  /// In en, this message translates to:
+  /// **'Save or discard the entry you are editing first.'**
+  String get importPasswordsUnsavedEdit;
+
+  /// Above the list of what an import would change in a vault. An entry which is there, but would be changed, does not count
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry from “{file}” is already in “{vault}”.} other{{count} entries from “{file}” are already in “{vault}”.}}'**
+  String importPasswordsUnchanged(int count, String file, String vault);
+
+  /// Above the list of what an import would change in a vault
+  ///
+  /// In en, this message translates to:
+  /// **'An entry with the same website and username is changed instead of added twice.'**
+  String get importPasswordsMatching;
+
+  /// Follows “An entry with the same website and username is changed instead of added twice.”
+  ///
+  /// In en, this message translates to:
+  /// **'Its previous version stays in its history.'**
+  String get importPasswordsHistory;
+
+  /// Follows “An entry with the same website and username is changed instead of added twice.”, if the vault is set to keep no history
+  ///
+  /// In en, this message translates to:
+  /// **'This vault keeps no previous versions, so whatever is replaced is gone.'**
+  String get importPasswordsNoHistory;
+
+  /// Below an entry which would be changed, if it has another title in the CSV file
+  ///
+  /// In en, this message translates to:
+  /// **'In the file: {name}'**
+  String importPasswordsInFile(String name);
+
+  /// Shown if saving earlier changes failed, before the import
+  ///
+  /// In en, this message translates to:
+  /// **'The vault could not be saved, so nothing was imported yet.'**
+  String get importPasswordsNotImported;
+
+  /// Above the list of what an import would change in a vault. The user can select each change with a checkbox
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change would replace something, for example a password. Select it only if the file has the newer one.} other{{count} changes would replace something, for example a password. Select them only if the file has the newer ones.}}'**
+  String importPasswordsReplaces(int count);
+
+  /// Title of the page if everything from the CSV file is in the vault already
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing new'**
+  String get importPasswordsNothingNewTitle;
+
+  /// If everything from the CSV file is in the vault already
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.'**
+  String importPasswordsDelete(String file);
+
+  /// Button which imports the selected entries into the open vault, and saves it
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Import} other{Import {count}}}'**
+  String importPasswordsImport(int count);
+
+  /// Shown after the button to import, if another device changed one of the selected entries
+  ///
+  /// In en, this message translates to:
+  /// **'The vault was changed in the meantime. Nothing was imported yet. Check the list again.'**
+  String get importPasswordsVaultChanged;
+
+  /// Shown after the import if saving the vault failed. There is a button to save it again
+  ///
+  /// In en, this message translates to:
+  /// **'The entries are in the open vault, but it could not be saved yet. Keep the CSV file until it is saved.'**
+  String get importPasswordsNotSaved;
+
+  /// Text of a dialog after the import into an open vault. The title is “Now delete the CSV file”
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry was} other{{count} entries were}} imported into “{vault}”. “{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.'**
+  String importPasswordsDoneOpenBody(int count, String vault, String file);
+
+  /// Title of a dialog after the import, if some entries were not selected
+  ///
+  /// In en, this message translates to:
+  /// **'Before you delete the CSV file'**
+  String get importPasswordsLeftOutTitle;
+
+  /// A second paragraph in the dialog after the import into an open vault
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry was not selected. Its password or other details may be only in the file.} other{{count} entries were not selected. Their passwords or other details may be only in the file.}}'**
+  String importPasswordsLeftOut(int count);
 
   /// Name of the list with every entry of all open vaults.
   ///

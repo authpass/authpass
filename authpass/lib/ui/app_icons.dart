@@ -39,6 +39,7 @@ abstract final class AppIcons {
   static const IconData exit = Symbols.logout_rounded;
   static const IconData expandLess = Symbols.expand_less_rounded;
   static const IconData expandMore = Symbols.expand_more_rounded;
+  static const IconData export = Symbols.output_rounded;
   static const IconData extension = Symbols.extension_rounded;
   static const IconData favorite = Symbols.star_rounded;
   static const IconData field = Symbols.label_rounded;

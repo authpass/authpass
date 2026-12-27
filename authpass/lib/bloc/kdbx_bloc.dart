@@ -19,6 +19,7 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
@@ -552,9 +553,7 @@ class KdbxBloc {
   /// Whether AuthPass was turned on in System Settings, when last looked at.
   bool? _macAutofillOn;
 
-  /// Only set by tests. [FlutterArgon2] throws while looking up its symbols
-  /// outside a real app, which would otherwise make the bloc impossible to
-  /// construct in a unit test.
+  /// Only set by tests, for example to replace Argon2 where it takes too long.
   final KdbxFormat? _kdbxFormatOverride;
   late final KdbxFormat kdbxFormat =
       _kdbxFormatOverride ?? KdbxFormat(FlutterArgon2());
@@ -597,6 +596,7 @@ class KdbxBloc {
     _openedFiles.close();
     _duplicateUuidsPendingChanged.close();
     _unfinishedSavesChanged.close();
+    _accessRequiredChanged.close();
     //    super.dispose();
   }
 
@@ -1152,6 +1152,15 @@ class KdbxBloc {
     clearEntryByUuidLookup();
   }
 
+  /// Runs [change] on the open [file], but does not save it. An editor which is
+  /// open for one of its entries shows the new values afterwards, instead of
+  /// putting the previous ones back.
+  void changeEntries(KdbxFile file, VoidCallback change) {
+    _checkPendingForms(file);
+    change();
+    _invalidateEditors(file);
+  }
+
   void _checkPendingForms(KdbxFile file) {
     if (_pendingForms[file]?.isNotEmpty == true) {
       throw StorageConflictException('Uncommitted editor changes'); // NON-NLS
@@ -1411,7 +1420,8 @@ class KdbxBloc {
   /// read.
   ///
   /// Throws a [KdbxInvalidKeyException] if [credentials] are not the ones of
-  /// that save, as a damaged file cannot always tell.
+  /// that save, as a damaged file cannot always tell. Without enough memory,
+  /// nothing is known about the copy.
   Future<RecoveryCopy?> _usableRecoveryCopy(
     FileSource file,
     Credentials credentials,
@@ -1425,6 +1435,8 @@ class KdbxBloc {
       (await kdbxFormat.read(copy.bytes, credentials)).dispose();
       return copy;
     } on KdbxInvalidKeyException {
+      rethrow;
+    } on NotEnoughMemoryException {
       rethrow;
     } catch (e, stackTrace) {
       _logger.warning('Cannot read the recovery copy.', e, stackTrace);
@@ -1463,6 +1475,10 @@ class KdbxBloc {
     final kdbxReadFile = await readKdbxFile(kdbxFormat, readArgs);
     final kdbxReadFileException = kdbxReadFile.exception;
     if (kdbxReadFileException != null) {
+      if (kdbxReadFile.exceptionType == (NotEnoughMemoryException).toString()) {
+        // This says nothing about the file, so don't offer to restore a copy.
+        throw const NotEnoughMemoryException();
+      }
       final copy = await _usableRecoveryCopy(
         file,
         credentials,
@@ -1618,6 +1634,9 @@ class KdbxBloc {
   final _unfinishedSavesChanged = StreamController<void>.broadcast();
 
   Stream<void> get unfinishedSavesChanged => _unfinishedSavesChanged.stream;
+
+  /// Whether the user still has to be asked, see [takeUnfinishedSave].
+  bool get hasUnfinishedSaves => _unfinishedSaves.isNotEmpty;
 
   /// The interrupted save which is newer than the opened [file], which is
   /// intact and was read from [stored].
@@ -2530,6 +2549,34 @@ class KdbxBloc {
 
   bool _isOpen(FileSource file) => _openedFiles.value.containsKey(file);
 
+  /// Vaults which are open with their copy for reading offline, because their
+  /// storage needs something from the user first.
+  ///
+  /// Only queued, for the same reason as [_duplicateUuidsPending].
+  final _accessRequired = <FileSourceCloudStorage>{};
+
+  final _accessRequiredChanged = StreamController<void>.broadcast();
+
+  Stream<void> get accessRequiredChanged => _accessRequiredChanged.stream;
+
+  /// Has the user asked for access to [source], see [takeAccessRequired].
+  void requireAccess(FileSourceCloudStorage source) {
+    _accessRequired.add(source);
+    _accessRequiredChanged.add(null);
+  }
+
+  /// The next open vault to ask the user about, which is then forgotten here.
+  FileSourceCloudStorage? takeAccessRequired() {
+    while (_accessRequired.isNotEmpty) {
+      final source = _accessRequired.first;
+      _accessRequired.remove(source);
+      if (_isOpen(source)) {
+        return source;
+      }
+    }
+    return null;
+  }
+
   Future<void> continueLoadInBackground(
     StreamIterator<OpenFileResult> openIt, {
     @NonNls required String debugName,
@@ -2540,6 +2587,10 @@ class KdbxBloc {
         final r = openIt.current;
         _logger.fine('load:$debugName new data from ${r.fileContent!.source}');
       }
+    } on StorageAccessRequiredException catch (e) {
+      _logger.info('No access to the storage of $fileSource.');
+      requireAccess(e.source);
+      return;
     } catch (e, stackTrace) {
       _logger.severe(
         'Error while loading subsequent data from $fileSource.',
@@ -2671,6 +2722,7 @@ class KdbxBloc {
         _duplicateUuidsAnswered.remove(current.fileSource);
         _unfinishedSaves.remove(current.fileSource);
         _declinedSaves.remove(current.fileSource);
+        _accessRequired.remove(current.fileSource);
         await _publishAutofillIdentities();
         if (!revoked) {
           await _reportAutofillCopiesLeft({uuid});
@@ -2706,6 +2758,7 @@ class KdbxBloc {
     _duplicateUuidsAnswered.clear();
     _unfinishedSaves.clear();
     _declinedSaves.clear();
+    _accessRequired.clear();
     _openedFilesQuickUnlock.clear();
     if (clearQuickUnlock) {
       final closed = {
@@ -2783,6 +2836,7 @@ class KdbxBloc {
       databaseName,
       generator: Env.AuthPass,
     );
+    VaultProtection.standard.applyTo(kdbxFile);
     fill?.call(kdbxFile);
     final bytes = await _saveFileToBytes<Uint8List>(
       kdbxFile,
@@ -3589,6 +3643,8 @@ class KdbxBloc {
       remoteFile = acceptedAtStart == null
           ? await kdbxFormat.read(content.content, file.credentials)
           : await _readStored(file, content.content);
+    } on NotEnoughMemoryException {
+      rethrow;
     } catch (e, stackTrace) {
       Error.throwWithStackTrace(
         StoredFileUnreadableException(fileSource.displayName, e),

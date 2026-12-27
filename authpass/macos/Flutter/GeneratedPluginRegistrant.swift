@@ -5,7 +5,6 @@
 import FlutterMacOS
 import Foundation
 
-import argon2_ffi
 import audio_session
 import biometric_storage
 import device_info_plus
@@ -29,7 +28,6 @@ import webview_flutter_wkwebview
 import window_manager
 
 func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
-  Argon2FfiPlugin.register(with: registry.registrar(forPlugin: "Argon2FfiPlugin"))
   AudioSessionPlugin.register(with: registry.registrar(forPlugin: "AudioSessionPlugin"))
   BiometricStoragePlugin.register(with: registry.registrar(forPlugin: "BiometricStoragePlugin"))
   DeviceInfoPlusMacosPlugin.register(with: registry.registrar(forPlugin: "DeviceInfoPlusMacosPlugin"))

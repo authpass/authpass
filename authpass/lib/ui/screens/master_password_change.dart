@@ -194,7 +194,7 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
             ),
           );
           saved = true;
-        } on CloudSignInRequiredException catch (e) {
+        } on AuthenticationException catch (e) {
           if (!mounted) {
             rethrow;
           }

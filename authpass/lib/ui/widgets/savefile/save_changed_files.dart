@@ -1,5 +1,7 @@
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -49,9 +51,14 @@ Future<void> saveChangedFiles(BuildContext context) async {
     );
   }
   var declinedSignIn = false;
+  final declinedStorages = <CloudStorageProvider>{};
   for (final (error, stackTrace) in errors) {
     if (declinedSignIn && error is CloudSignInRequiredException) {
       // The same answer applies to all vaults in AuthPass Cloud.
+      continue;
+    }
+    if (error is StorageAccessRequiredException &&
+        declinedStorages.contains(error.source.provider)) {
       continue;
     }
     if (!context.mounted) {
@@ -64,5 +71,10 @@ Future<void> saveChangedFiles(BuildContext context) async {
       return await saveChangedFiles(context);
     }
     declinedSignIn |= error is CloudSignInRequiredException;
+    if (error is StorageAccessRequiredException &&
+        error.source.provider is! CloudStorageFileChooser) {
+      // One sign-in is enough for all vaults there.
+      declinedStorages.add(error.source.provider);
+    }
   }
 }

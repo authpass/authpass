@@ -1,17 +1,32 @@
+import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/import/password_export.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
+import 'package:collection/collection.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+/// Starts the address of an Android app.
+@NonNls
+const androidAppPrefix = 'androidapp://';
+
 /// Adds everything in [export] to the [file], in groups named like the folders.
 /// Does not save it.
-void importIntoVault(PasswordExport export, KdbxFile file) {
-  final groups = _Groups(file);
-  for (final exported in export.entries) {
-    final group = groups.of(exported.folder);
-    final entry = KdbxEntry.create(file, group);
+void importIntoVault(PasswordExport export, KdbxFile file) =>
+    export.entries.forEach(VaultImporter(file).add);
+
+/// Adds single entries to a file, but does not save it.
+class VaultImporter {
+  VaultImporter(KdbxFile file) : _groups = _Groups(file);
+
+  final _Groups _groups;
+
+  /// Adds a new entry in a group named like the folder.
+  KdbxEntry add(ExportedEntry exported) {
+    final group = _groups.of(exported.folder);
+    final entry = KdbxEntry.create(_groups.file, group);
     group.addEntry(entry);
     _fill(entry, exported);
+    return entry;
   }
 }
 
@@ -56,7 +71,7 @@ void _fill(KdbxEntry entry, ExportedEntry exported) {
 
   // Only a website can be opened, so apps never go into the main field.
   final website = exported.addresses
-      .where((address) => !address.startsWith('androidapp://'))
+      .where((address) => !address.startsWith(androidAppPrefix))
       .firstOrNull;
   set(KdbxKeyCommon.URL, website ?? '');
   var index = 0;
@@ -89,6 +104,7 @@ class _Groups {
   _Groups(this.file);
 
   final KdbxFile file;
+  late final _bin = recycleBinIn(file);
   final _children = <(KdbxGroup, String), KdbxGroup>{};
 
   @NonNls
@@ -98,10 +114,13 @@ class _Groups {
       final parent = group;
       group = _children.putIfAbsent(
         (parent, name),
-        () => file.createGroup(
-          parent: parent,
-          name: name.replaceAll(_notInXml, ''),
-        ),
+        () {
+          final stored = name.replaceAll(_notInXml, '');
+          return parent.groups.firstWhereOrNull(
+                (group) => group != _bin && group.name.get() == stored,
+              ) ??
+              file.createGroup(parent: parent, name: stored);
+        },
       );
     }
     return group;

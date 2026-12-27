@@ -74,14 +74,39 @@ extension KdbxComparisonText on AppLocalizations {
   }
 }
 
+/// Lets the user choose some of the differences in a [SliverKdbxComparison].
+class ComparisonSelection {
+  const ComparisonSelection({
+    required this.selected,
+    required this.onChanged,
+    this.remark,
+  });
+
+  final Set<ObjectDifference> selected;
+
+  /// Shown below the title, if there is one.
+  final String? Function(ObjectDifference difference)? remark;
+
+  /// Null while nothing can be changed.
+  final void Function(Iterable<ObjectDifference> differences, bool isSelected)?
+  onChanged;
+}
+
 enum _Section { added, changed, deleted, moved, other }
 
 /// Lists everything which is different in two databases. For use in a
 /// [CustomScrollView].
 class SliverKdbxComparison extends StatefulWidget {
-  const SliverKdbxComparison({super.key, required this.comparison});
+  const SliverKdbxComparison({
+    super.key,
+    required this.comparison,
+    this.selection,
+  });
 
   final KdbxComparison comparison;
+
+  /// Shows a checkbox for each entry and section, if there is one.
+  final ComparisonSelection? selection;
 
   /// With more differences than this, the sections are closed at first.
   @visibleForTesting
@@ -92,7 +117,12 @@ class SliverKdbxComparison extends StatefulWidget {
 }
 
 class _SliverKdbxComparisonState extends State<SliverKdbxComparison> {
-  final _opened = <_Section>{};
+  /// What was changed needs a closer look before it is chosen.
+  late final _opened = {
+    if (widget.selection != null) ...{
+      _Section.changed,
+    },
+  };
 
   static _Section _sectionOf(ObjectDifference difference) => difference.isGroup
       ? _Section.other
@@ -129,6 +159,8 @@ class _SliverKdbxComparisonState extends State<SliverKdbxComparison> {
         () => _SectionHeader(
           section: section,
           count: count,
+          objects: objects,
+          selection: widget.selection,
           names: [
             for (final difference in objects.take(3)) ...[
               loc.comparisonTitle(difference),
@@ -155,6 +187,7 @@ class _SliverKdbxComparisonState extends State<SliverKdbxComparison> {
           () => _DifferenceTile(
             key: PageStorageKey(difference.object.uuid.uuid),
             difference: difference,
+            selection: widget.selection,
             initiallyOpen: comparison.length == 1,
           ),
         );
@@ -179,6 +212,8 @@ class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.section,
     required this.count,
+    required this.objects,
+    required this.selection,
     required this.names,
     required this.isOpen,
     required this.onPressed,
@@ -186,6 +221,8 @@ class _SectionHeader extends StatelessWidget {
 
   final _Section section;
   final int count;
+  final List<ObjectDifference> objects;
+  final ComparisonSelection? selection;
 
   /// Some of what is in there, shown while it is closed.
   final String names;
@@ -205,21 +242,30 @@ class _SectionHeader extends StatelessWidget {
       _Section.moved => loc.comparisonMovedEntries(count),
       _Section.other => loc.comparisonOtherChanges(count),
     };
+    final selectAll = [
+      MaterialLocalizations.of(context).selectAllButtonLabel,
+      title,
+    ].join(Nls.COMMA_SPACE);
     if (onPressed == null) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.colorScheme.primary,
+      return _Selectable(
+        differences: objects,
+        selection: selection,
+        label: selectAll,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
             ),
           ),
         ),
       );
     }
-    return ListTile(
+    final tile = ListTile(
       leading: Icon(switch (section) {
         _Section.added => AppIcons.add,
         _Section.changed => AppIcons.edit,
@@ -234,6 +280,62 @@ class _SectionHeader extends StatelessWidget {
       trailing: Icon(isOpen ? AppIcons.expandLess : AppIcons.expandMore),
       onTap: onPressed,
     );
+    return _Selectable(
+      differences: objects,
+      selection: selection,
+      label: selectAll,
+      child: tile,
+    );
+  }
+}
+
+/// Puts a checkbox for the [differences] in front of the [child], if there is a
+/// [selection].
+class _Selectable extends StatelessWidget {
+  const _Selectable({
+    required this.differences,
+    required this.selection,
+    required this.label,
+    required this.child,
+  });
+
+  final List<ObjectDifference> differences;
+  final ComparisonSelection? selection;
+
+  /// For screen readers.
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final selection = this.selection;
+    if (selection == null) {
+      return child;
+    }
+    final count = differences.where(selection.selected.contains).length;
+    final all = count == differences.length;
+    final onChanged = selection.onChanged;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8, top: 4),
+          child: Checkbox(
+            tristate: true,
+            value: all
+                ? true
+                : count == 0
+                ? false
+                : null,
+            semanticLabel: label,
+            onChanged: onChanged == null
+                ? null
+                : (_) => onChanged(differences, !all),
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
   }
 }
 
@@ -241,10 +343,12 @@ class _DifferenceTile extends StatelessWidget {
   const _DifferenceTile({
     super.key,
     required this.difference,
+    required this.selection,
     required this.initiallyOpen,
   });
 
   final ObjectDifference difference;
+  final ComparisonSelection? selection;
   final bool initiallyOpen;
 
   static const _iconSize = 32.0;
@@ -275,7 +379,7 @@ class _DifferenceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final time = difference.time;
-    return _ValuesTile(
+    final tile = _ValuesTile(
       leading: SizedBox(
         width: _iconSize,
         child: Center(
@@ -293,7 +397,12 @@ class _DifferenceTile extends StatelessWidget {
       ),
       title: loc.comparisonTitle(difference),
       subtitle: [
+        // To know which account of a website is meant.
+        if (selection != null && difference.kind == DifferenceKind.changed) ...[
+          ?_userName(difference.object),
+        ],
         ?_description(context),
+        ?selection?.remark?.call(difference),
         if (time != null) ...[
           context.watch<FormatUtils>().formatDateFull(time),
         ],
@@ -302,6 +411,23 @@ class _DifferenceTile extends StatelessWidget {
       showBoth: difference.kind == DifferenceKind.changed,
       initiallyOpen: initiallyOpen,
     );
+    return _Selectable(
+      differences: [difference],
+      selection: selection,
+      // One website can have several accounts.
+      label: [
+        loc.comparisonTitle(difference),
+        ?_userName(difference.object),
+      ].join(Nls.COMMA_SPACE),
+      child: tile,
+    );
+  }
+
+  static String? _userName(KdbxObject object) {
+    final value = object is KdbxEntry
+        ? object.getString(KdbxKeyCommon.USER_NAME)
+        : null;
+    return value is PlainValue ? value.getText()?.nullIfBlank() : null;
   }
 }
 
