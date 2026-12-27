@@ -636,6 +636,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
     required String? databaseName,
     bool? openAfterCreate = false,
     _i20.CloudStorageSaveTarget? target,
+    void Function(_i9.KdbxFile)? fill,
   }) =>
       (super.noSuchMethod(
             Invocation.method(#createFile, [], {
@@ -643,6 +644,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               #databaseName: databaseName,
               #openAfterCreate: openAfterCreate,
               #target: target,
+              #fill: fill,
             }),
             returnValue: _i14.Future<_i12.FileSource>.value(
               _FakeFileSource_12(
@@ -652,6 +654,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
                   #databaseName: databaseName,
                   #openAfterCreate: openAfterCreate,
                   #target: target,
+                  #fill: fill,
                 }),
               ),
             ),
