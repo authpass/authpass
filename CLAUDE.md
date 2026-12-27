@@ -96,7 +96,7 @@ The remaining architecture sections use paths relative to `authpass/`.
 
 ### Passkeys
 
-The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpass_passkey/` follows the package rules of `authpass_totp/` and has the same checks. It must stay independent of Flutter. Only `lib/kdbx_passkey.dart` knows the entry keys. The caller checks who is asking and whether the user agreed and was verified. A new passkey always gets its own entry. Never include private keys, credential ids, user handles or challenges in logs or error messages.
+The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpass_passkey/` follows the package rules of `authpass_totp/` and has the same checks. It must stay independent of Flutter. Only `lib/kdbx_passkey.dart` knows the entry keys. The windows for new passkeys on iPhone and Android show the site on the brand color, and a tap on a vault saves there. The Mac has a form with a vault chosen in advance, so Return works. Their texts come from `app_en.arb`: `iosAutofillWindow…`, `macAutofillWindow…` and `passkey…`. The caller checks who is asking and whether the user agreed and was verified. A new passkey always gets its own entry. Never include private keys, credential ids, user handles or challenges in logs or error messages.
 
 ### Environment → Deps → Provider tree
 

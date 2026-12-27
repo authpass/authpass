@@ -170,6 +170,17 @@ class PasskeyCallerTest {
     }
 
     @Test
+    fun accountsCannotHideAnything() {
+        fun account(name: String) = newPasskeyAccount("""{"user":{"name":${JSONObject.quote(name)}}}""")
+        assertEquals("mia@example.org", account(" mia@example.org "))
+        assertEquals("abcd", account("a\u202Eb\nc\u200Bd"))
+        assertEquals(100, account("a".repeat(300)).length)
+        assertEquals("", account(""))
+        assertEquals("", newPasskeyAccount("{}"))
+        assertEquals("", newPasskeyAccount("no json"))
+    }
+
+    @Test
     fun vaultsAreAllOrNothing() {
         val row = mapOf("id" to "a", "name" to "Private", "verified" to true)
         assertTrue(PasskeyVault.list(listOf(row))!!.single().verified)
