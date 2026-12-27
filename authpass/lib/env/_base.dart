@@ -182,10 +182,13 @@ abstract class Env {
     return null;
   }
 
-  /// Enabled only by desktop builds that bundle the native Chrome host.
+  /// Enabled only by desktop builds that bundle the native Chrome host. A Snap
+  /// or Flatpak can neither register it nor check which program connects.
   bool get featureChromeAutofill =>
       const bool.fromEnvironment('AUTHPASS_CHROME_BETA') && // NON-NLS
-      (AuthPassPlatform.isMacOS || AuthPassPlatform.isWindows);
+      (AuthPassPlatform.isMacOS ||
+          AuthPassPlatform.isWindows ||
+          (AuthPassPlatform.isLinux && !AuthPassPlatform.isConfinedLinux));
 
   /// allow disabling of "onboarding".
   bool get featureOnboarding => true;
