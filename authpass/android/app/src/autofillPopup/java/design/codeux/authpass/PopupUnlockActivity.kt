@@ -90,15 +90,17 @@ class PopupUnlockActivity : MainActivity(), EngineKeeper {
             when (call.method) {
                 "getRequest" -> result.success(request.plan.arguments(request.id) + mapOf(
                     "popupPicker" to true, "login" to request.login, "loginKey" to app.loginKey
-                ))
+                ) + app.permissions.arguments(request.plan))
                 "fill" -> {
-                    val data = fillResult(request.plan, unlockRow(),
-                        call.arguments as? Map<*, *>)
-                    if (data == null || !hasWindowFocus() || !app.canUnlock(request)) {
+                    val values = call.arguments as? Map<*, *>
+                    val data = fillResult(request.plan, unlockRow(), values)
+                    if (data == null || !hasWindowFocus() || !app.canUnlock(request) ||
+                        !app.permissions.accepts(request.plan, values?.get("allowed") as? String)) {
                         result.success(false)
                         return@setMethodCallHandler
                     }
                     setResult(RESULT_OK, data)
+                    (values?.get("always") as? String)?.let { app.permissions.allow(request.plan, it) }
                     result.success(true)
                     completed = app.finishUnlock(flutterEngine)
                 }
