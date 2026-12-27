@@ -41,12 +41,31 @@ jobs:
             done
           done | tee needs.txt
           test "$(grep -c libfzx needs.txt)" = 3
-          # Ubuntu 22.04 has these.
-          awk '{print $2}' needs.txt | grep _ | sort -Vu > all.txt
-          printf '%s\n' GLIBC_2.35 GLIBCXX_3.4.30 CXXABI_1.3.13 > has.txt
+          objdump -p authpass lib/*.so | grep NEEDED | sort -u
+          if objdump -p authpass lib/*.so | grep -E 'NEEDED.*(jpeg|zx_camera)'; then
+            exit 1
+          fi
+          test ! -e lib/libzx_camera_plugin.so
+          # What a release needed before. libfzx only loads for a scan.
+          grep -v libfzx needs.txt | awk '{print $2}' | grep _ | sort -Vu > all.txt
+          printf '%s\n' GLIBC_2.34 GLIBCXX_3.4.29 CXXABI_1.3.13 > has.txt
           for v in GLIBC GLIBCXX CXXABI; do
             test "$(cat all.txt has.txt | grep "^${v}_" | sort -V | tail -1)" = "$(grep "^${v}_" has.txt)"
           done
+      - name: Libraries on Debian 12
+        if: ${{ !cancelled() }}
+        working-directory: authpass/build/linux/x64/release/bundle
+        run: |
+          docker run --rm -v "$PWD:/app:ro" debian:12 bash -c '
+            apt-get update -qq && apt-get install -y -qq libgtk-3-0 libsecret-1-0 libkeybinder-3.0-0 > /dev/null 2>&1
+            ldd /app/authpass > /tmp/ldd 2>&1; grep -c "=>" /tmp/ldd; ! grep "not found" /tmp/ldd'
+      - name: Libraries on AlmaLinux 9
+        if: ${{ !cancelled() }}
+        working-directory: authpass/build/linux/x64/release/bundle
+        run: |
+          docker run --rm -v "$PWD:/app:ro" almalinux:9 bash -c '
+            dnf install -y -q gtk3 libsecret > /dev/null 2>&1
+            ldd /app/authpass > /tmp/ldd 2>&1; grep -c "=>" /tmp/ldd; ! grep "not found" /tmp/ldd'
 
   windows:
     runs-on: windows-2022
@@ -61,3 +80,8 @@ jobs:
       - run: DEPS=~/deps ./authpass/_tools/install_flutter.sh
       - working-directory: authpass
         run: ~/deps/flutter/bin/flutter build windows --release --target lib/env/development.dart
+      - working-directory: authpass/build/windows/x64/runner/Release
+        run: |
+          ls
+          test ! -e zx_camera_plugin.dll
+          ! grep -l -i "mfplat.dll" *.exe *.dll
