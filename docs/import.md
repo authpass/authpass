@@ -14,6 +14,8 @@ Never log a value of the file, and never put one into an error message. The
 review page shows titles, usernames and folders only. Use made-up data in
 tests.
 
+[export.md](export.md) is about the other direction.
+
 ## Known formats
 
 The columns come from the source code of the app where it is public, otherwise
