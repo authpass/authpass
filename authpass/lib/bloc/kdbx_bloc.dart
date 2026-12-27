@@ -34,6 +34,7 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/main.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/path_util.dart';
@@ -620,6 +621,7 @@ class KdbxBloc {
     _duplicateUuidsPendingChanged.close();
     _unfinishedSavesChanged.close();
     _accessRequiredChanged.close();
+    offlineCopies.dispose();
     //    super.dispose();
   }
 
@@ -2432,6 +2434,7 @@ class KdbxBloc {
     bool replacesVaultBytes = true,
     String? databaseName,
   }) {
+    _forgetOfflineCopy(openedFile.fileSource);
     final updated = KdbxOpenedFile(
       fileSource: openedFile.fileSource,
       openedFile:
@@ -2600,11 +2603,143 @@ class KdbxBloc {
     return null;
   }
 
+  /// Vaults which are open with their copy for reading offline, because there
+  /// was no connection. The value is when the copy was the same as the stored
+  /// file, if that is known.
+  final offlineCopies = ValueNotifier<Map<FileSourceCloudStorage, DateTime?>>(
+    const {},
+  );
+
+  void _forgetOfflineCopy(FileSource source) {
+    if (offlineCopies.value.containsKey(source)) {
+      offlineCopies.value = {...offlineCopies.value}..remove(source);
+    }
+  }
+
+  /// Notes that the storage of the open [source] can't be reached, so it can
+  /// have a newer version.
+  Future<void> addOfflineCopy(FileSource source) =>
+      _addOfflineCopy(source, _openedFiles.value[source]?._acceptedOrigin);
+
+  /// [accepted] is what was open when loading started.
+  Future<void> _addOfflineCopy(FileSource source, FileContent? accepted) async {
+    if (source is! FileSourceCloudStorage) {
+      return;
+    }
+    final savedAt = await source.copySavedAt();
+    // A save can have reached the storage meanwhile.
+    final current = _openedFiles.value[source]?._acceptedOrigin;
+    if (current != null && identical(current, accepted)) {
+      offlineCopies.value = {...offlineCopies.value, source: savedAt};
+    }
+  }
+
+  Future<OfflineLoadResult>? _offlineCopiesLoading;
+
+  /// Loads the current version of all [offlineCopies]. Those which could not be
+  /// loaded stay in there. Changes made meanwhile are kept, but not saved.
+  ///
+  /// Throws if something else is wrong than the connection.
+  Future<OfflineLoadResult> loadOfflineCopies() =>
+      _offlineCopiesLoading ??= _loadOfflineCopies().whenComplete(
+        () => _offlineCopiesLoading = null,
+      );
+
+  Future<OfflineLoadResult> _loadOfflineCopies() async {
+    var result = OfflineLoadResult.done;
+    (Object, StackTrace)? failed;
+    for (final source in offlineCopies.value.keys.toList()) {
+      final opened = _openedFiles.value[source];
+      if (opened == null) {
+        _forgetOfflineCopy(source);
+        continue;
+      }
+      // Somebody can lock AuthPass meanwhile, and open the copy again.
+      bool isOpen() =>
+          identical(_openedFiles.value[source]?.kdbxFile, opened.kdbxFile);
+      try {
+        final loaded = await _loadOfflineCopy(source, opened);
+        if (!isOpen()) {
+          continue;
+        }
+        if (loaded == OfflineLoadResult.done) {
+          _forgetOfflineCopy(source);
+        } else if (result == OfflineLoadResult.done) {
+          result = loaded;
+        }
+      } on StorageUnreachableException {
+        _logger.fine('Still no connection for $source.');
+        result = OfflineLoadResult.offline;
+      } on StorageAccessRequiredException catch (e) {
+        _forgetOfflineCopy(source);
+        requireAccess(e.source);
+      } catch (e, stackTrace) {
+        // This can be the page for signing in to a wireless network.
+        _logger.warning('Unable to load $source again.', e, stackTrace);
+        if (isOpen()) {
+          failed ??= (e, stackTrace);
+        }
+      }
+    }
+    if (failed case (final error, final stackTrace)?) {
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    return result;
+  }
+
+  Future<OfflineLoadResult> _loadOfflineCopy(
+    FileSourceCloudStorage source,
+    KdbxOpenedFile opened,
+  ) async {
+    final file = opened.kdbxFile;
+    bool isBusy() =>
+        _pendingForms[file]?.isNotEmpty == true || file.saveLock.locked;
+    if (isBusy()) {
+      return OfflineLoadResult.editing;
+    }
+    if (!file.isDirty && !_saveAttempted.contains(file)) {
+      // Merging would leave something to save, although nobody changed it.
+      if (await _refreshOfflineCopy(source, opened)) {
+        return OfflineLoadResult.done;
+      }
+      if (isBusy()) {
+        return OfflineLoadResult.editing;
+      }
+    }
+    try {
+      return await reload(opened).last == ReloadStatus.error
+          ? OfflineLoadResult.needsRepair
+          : OfflineLoadResult.done;
+    } on StorageConflictException {
+      // Somebody started to edit an entry meanwhile.
+      return OfflineLoadResult.editing;
+    }
+  }
+
+  /// Loads the current version like opening the vault with a connection does.
+  /// Returns false if that is only possible by merging.
+  Future<bool> _refreshOfflineCopy(
+    FileSourceCloudStorage source,
+    KdbxOpenedFile opened,
+  ) async {
+    final content = await source.content().last;
+    final current = _openedFiles.value[source];
+    if (current == null || !_isCurrentLoad(source, opened)) {
+      return false;
+    }
+    if (ByteUtils.eq(current._acceptedOrigin.content, content.content)) {
+      _recordAcceptedContent(current, content, replacesVaultBytes: false);
+      return true;
+    }
+    return await _refreshFromOrigin(source, current, content) != null;
+  }
+
   Future<void> continueLoadInBackground(
     StreamIterator<OpenFileResult> openIt, {
     @NonNls required String debugName,
     required FileSource fileSource,
   }) async {
+    final accepted = _openedFiles.value[fileSource]?._acceptedOrigin;
     try {
       while (await openIt.moveNext()) {
         final r = openIt.current;
@@ -2613,6 +2748,10 @@ class KdbxBloc {
     } on StorageAccessRequiredException catch (e) {
       _logger.info('No access to the storage of $fileSource.');
       requireAccess(e.source);
+      return;
+    } on StorageUnreachableException {
+      _logger.info('No connection to the storage of $fileSource.');
+      await _addOfflineCopy(fileSource, accepted);
       return;
     } catch (e, stackTrace) {
       _logger.severe(
@@ -2746,6 +2885,7 @@ class KdbxBloc {
         _unfinishedSaves.remove(current.fileSource);
         _declinedSaves.remove(current.fileSource);
         _accessRequired.remove(current.fileSource);
+        _forgetOfflineCopy(current.fileSource);
         await _publishAutofillIdentities();
         if (!revoked) {
           await _reportAutofillCopiesLeft({uuid});
@@ -2782,6 +2922,7 @@ class KdbxBloc {
     _unfinishedSaves.clear();
     _declinedSaves.clear();
     _accessRequired.clear();
+    offlineCopies.value = const {};
     _openedFilesQuickUnlock.clear();
     if (clearQuickUnlock) {
       final closed = {
@@ -2871,12 +3012,14 @@ class KdbxBloc {
       await localSource.contentWrite(bytes, metadata: <String, dynamic>{});
       fileSource = localSource;
     } else {
-      final entity = await target.provider.createEntity(
-        CloudStorageSelectorSaveResult(
-          target.parent,
-          _fileNameForDbName(databaseName),
+      final entity = await target.provider.reach(
+        () => target.provider.createEntity(
+          CloudStorageSelectorSaveResult(
+            target.parent,
+            _fileNameForDbName(databaseName),
+          ),
+          bytes,
         ),
-        bytes,
       );
       fileSource = entity;
     }
@@ -4060,6 +4203,8 @@ class KdbxBloc {
     }
     // Belongs to the old file, which was not saved.
     _declinedSaves.remove(oldSource);
+    // What is open now is what was just saved.
+    _forgetOfflineCopy(oldSource);
     return newFile;
   }
 
@@ -4070,7 +4215,9 @@ class KdbxBloc {
   ) => _saveAs(
     oldFile.kdbxFile,
     () => _saveFileToBytes(oldFile.kdbxFile, (bytes) async {
-      final entity = await cs.createEntity(createFileInfo, bytes);
+      final entity = await cs.reach(
+        () => cs.createEntity(createFileInfo, bytes),
+      );
       final lastContent = entity.lastContent!;
       assert(bytes == lastContent.content);
       return (entity, lastContent);
@@ -4516,6 +4663,20 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
 
     return await provider.loadAttachment(info);
   }
+}
+
+/// How [KdbxBloc.loadOfflineCopies] ended.
+enum OfflineLoadResult {
+  done,
+
+  /// At least one storage still can't be reached.
+  offline,
+
+  /// A vault has to wait, because somebody edits an entry or saves.
+  editing,
+
+  /// Entries of a vault share a UUID. AuthPass asks about that by itself.
+  needsRepair,
 }
 
 enum ReloadStatus {
