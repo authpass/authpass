@@ -2226,6 +2226,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get fieldRename => 'Hernoem';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Wachtwoord genereren …';
 
   @override

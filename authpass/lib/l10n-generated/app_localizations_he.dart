@@ -2219,6 +2219,12 @@ class AppLocalizationsHe extends AppLocalizations {
   String get fieldRename => 'שינוי שם';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'יצירת סיסמה…';
 
   @override

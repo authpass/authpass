@@ -2224,6 +2224,12 @@ class AppLocalizationsFi extends AppLocalizations {
   String get fieldRename => 'Uudelleennimeä';
 
   @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
+
+  @override
   String get fieldGeneratePassword => 'Luo Salasana…';
 
   @override
