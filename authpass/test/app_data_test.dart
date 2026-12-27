@@ -48,6 +48,23 @@ void main() {
       );
     });
 
+    test('iOS makes another temporary copy of the same file', () {
+      OpenedFile chosen(String path, String uri) => _openedFile(
+        (b) => b
+          ..uuid = path
+          ..sourcePath = path
+          ..filePickerIdentifier = '{"identifier":"$path","uri":"$uri"}',
+      );
+      final first = chosen('/tmp/a', 'file:///private/var/vault.kdbx');
+      final again = chosen('/tmp/b', 'file:///private/var/vault.kdbx');
+      final other = chosen('/tmp/a', 'file:///private/var/other.kdbx');
+      expect(first.isSameFileAs(again), isTrue);
+      expect(first.isSameFileAs(other), isFalse);
+      // Only Android gives a file which is open the same uuid again.
+      final data = AppData((b) => b.previousFiles.add(first));
+      expect(data.recentAndroidDocument(again.filePickerIdentifier!), isNull);
+    });
+
     test('a database nobody chose for is offered', () {
       expect(_openedFile().autofillEnabledOrDefault, isTrue);
     });

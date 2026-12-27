@@ -346,6 +346,9 @@ class _FakeAppDataBloc extends Fake implements AppDataBloc {
   final bool autofillEnabled;
   var updates = 0;
 
+  /// Instead of the usual record of an opened vault.
+  OpenedFile Function(String uuid)? record;
+
   /// Enough of it for [KdbxBloc.updateOpenedFile]: it rebuilds the stored
   /// [AppData] and hands the caller back whatever the updater returned.
   var appData = AppData();
@@ -371,14 +374,16 @@ class _FakeAppDataBloc extends Fake implements AppDataBloc {
     required String? name,
     OpenedFile? oldFile,
     Color? defaultColor,
-  }) async => OpenedFile(
-    (b) => b
-      ..uuid = file.uuid
-      ..sourceType = OpenedFilesSourceType.Url
-      ..sourcePath = file.displayPath
-      ..name = name
-      ..autofillEnabled = autofillEnabled,
-  );
+  }) async =>
+      record?.call(file.uuid) ??
+      OpenedFile(
+        (b) => b
+          ..uuid = file.uuid
+          ..sourceType = OpenedFilesSourceType.Url
+          ..sourcePath = file.displayPath
+          ..name = name
+          ..autofillEnabled = autofillEnabled,
+      );
 }
 
 /// The disk is full, which is also why the mirror cannot be removed.
@@ -473,8 +478,24 @@ class _CountingDelegate extends Fake implements KdbxBlocDelegate {
 }
 
 class _RecordingAutofillMirror extends Fake implements AutofillMirror {
+  @override
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
+      const [];
+
+  final moved = <(String, String)>[];
+
+  @override
+  Future<void> moveWaitingPasskeys(
+    String fromUuid,
+    String toUuid, {
+    KdbxFile? onlyFor,
+  }) async {
+    moved.add((fromUuid, toUuid));
+  }
+
   final synced = <String>[];
   final mirroredUuids = <String>{};
+  final takePasskeys = <String>{};
 
   /// The vaults AutoFill can still open. A copy without its key is not one.
   final uuidsWithKey = <String>{};
@@ -508,17 +529,35 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
     required String name,
     required TransformedKeyCredentials? credentials,
     required Uint8List bytes,
+    bool canTakePasskeys = false,
   }) async {
     final vault = await KdbxFormat().read(bytes, credentials!);
     synced.add(_titleOf(vault)!);
     mirroredUuids.add(fileUuid);
+    canTakePasskeys
+        ? takePasskeys.add(fileUuid)
+        : takePasskeys.remove(fileUuid);
     uuidsWithKey.add(fileUuid);
     return true;
   }
 
   @override
-  Future<AutofillManifest> readManifest() async =>
-      AutofillManifest(entries: []);
+  Future<AutofillManifest> readManifest() async => AutofillManifest(
+    entries: [
+      for (final uuid in left) ...[
+        AutofillManifestEntry(
+          fileUuid: uuid,
+          name: '',
+          fileName: '',
+          updatedAt: DateTime.utc(2025),
+          kdfFingerprint: '',
+        ),
+      ],
+    ],
+  );
+
+  /// Copies from earlier.
+  final left = <String>[];
 
   @override
   Future<bool> removeFile(
@@ -1410,6 +1449,7 @@ void main() {
         expect(mirror.mirroredUuids, isEmpty);
         await bloc.updateOpenedFile(opened, (b) => b.autofillEnabled = true);
         expect(mirror.mirroredUuids, {source.uuid});
+        expect(mirror.takePasskeys, {source.uuid});
         expect(mirror.synced, ['cached']);
 
         await bloc.saveFile(opened.kdbxFile);
@@ -3155,6 +3195,7 @@ void main() {
         expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), output);
         expect(mirror.mirroredUuids, {oldUuid, output.uuid});
         expect(mirror.uuidsWithKey, {output.uuid});
+        expect(mirror.moved, [(oldUuid, output.uuid)]);
         expect(delegate.copiesNotRemoved, 1);
 
         mirror.canRemove = true;
@@ -3162,6 +3203,42 @@ void main() {
         expect(mirror.mirroredUuids, {output.uuid});
       },
     );
+
+    test('choosing the file again replaces its AutoFill copy', () async {
+      final before = opened.openedFile.uuid;
+      final bytes = opened.kdbxFileContent.content;
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(mirror.mirroredUuids, {before});
+
+      // iOS makes a new temporary copy each time the file is chosen.
+      OpenedFile record(String uuid) => OpenedFile(
+        (b) => b
+          ..uuid = uuid
+          ..sourceType = OpenedFilesSourceType.Local
+          ..sourcePath = '/tmp/$uuid'
+          ..filePickerIdentifier = json.encode({
+            'identifier': 'Ym9va21hcms=',
+            'uri': 'file:///private/var/vault.kdbx',
+          })
+          ..name = 'vault',
+      );
+      final data = bloc.appDataBloc as _FakeAppDataBloc
+        ..record = record
+        ..appData = AppData((b) => b.previousFiles.add(record(before)));
+      // One was forgotten, the other one is only locked.
+      mirror.mirroredUuids.addAll(['forgotten', 'locked']);
+      mirror.left.addAll(['forgotten', 'locked', 'again']);
+      data.appData = data.appData.rebuild(
+        (b) => b.previousFiles.add(
+          record('locked').rebuild((b) => b.filePickerIdentifier = null),
+        ),
+      );
+      final again = _PlainFileSource(uuid: 'again')..written = bytes;
+      await bloc.openFile(again, _credentials).last;
+      expect(mirror.mirroredUuids, {'again', 'locked'});
+      expect(mirror.moved, [(before, 'again')]);
+      expect(data.copiesToRemove, isEmpty);
+    });
 
     test('a vault moved back keeps its mirror when locked', () async {
       mirror.canRemove = false;

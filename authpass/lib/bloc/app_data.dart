@@ -209,6 +209,24 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     return uri != null && uri == _documentUri(filePickerIdentifier);
   }
 
+  /// Where iOS says the chosen file is. The picker makes a temporary copy with
+  /// another name each time, so [sourcePath] does not tell.
+  @NonNls
+  static String? _fileUri(String? identifier) {
+    if (identifier == null || !identifier.startsWith('{')) {
+      return null;
+    }
+    try {
+      final info = jsonDecode(identifier);
+      if (info case {'uri': final String uri} when uri.startsWith('file://')) {
+        return uri;
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
   bool isSameFileAs(OpenedFile other) {
     if (sourceType != other.sourceType) {
       return false;
@@ -218,8 +236,11 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
       // same name. Each has its own copy in the browser.
       return other.uuid == uuid;
     }
-    final uri = _documentUri(filePickerIdentifier);
-    final otherUri = _documentUri(other.filePickerIdentifier);
+    final uri =
+        _documentUri(filePickerIdentifier) ?? _fileUri(filePickerIdentifier);
+    final otherUri =
+        _documentUri(other.filePickerIdentifier) ??
+        _fileUri(other.filePickerIdentifier);
     if (uri != null && otherUri != null) {
       return uri == otherUri;
     }

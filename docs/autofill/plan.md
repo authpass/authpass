@@ -60,7 +60,9 @@ below so it can be added later without a redesign.
    Android autofill (fixes AUDIT 2026-07-28 C1).
 7. The group-container file layer keeps a write-back path in its design even
    while v1 is read-only.
-8. **Extension write path (decided 2026-08-08, revised same day)**: the
+8. **Extension write path (decided 2026-08-08, revised same day; built for
+   passkeys on 2026-12-27 with one file per passkey, see
+   [passkeys.md](passkeys.md#creating-as-built))**: the
    extension is **strictly read-only on the main kdbx**. Credentials created
    or changed in the extension are staged in a per-vault **staging mini-kdbx**
    ("update kdbx") in the app-group container, encrypted with a random 256-bit
