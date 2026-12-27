@@ -32,4 +32,6 @@ bin="/usr/lib/llvm-${version}/bin"
 "${bin}/clang++" --version
 if test -n "${GITHUB_PATH:-}" ; then
     echo "${bin}" >> "${GITHUB_PATH}"
+else
+    echo "Put ${bin} first in your PATH before building."
 fi

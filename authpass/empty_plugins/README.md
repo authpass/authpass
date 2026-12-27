@@ -13,7 +13,7 @@ Some packages bring a plugin AuthPass doesn't use, and pub can't leave out a dep
 - Linux: `libjpeg.so.8` of Ubuntu, which Debian and Fedora don't have, and a newer libstdc++ than the one of Red Hat 9.
 - Windows: Media Foundation, which the N editions don't have.
 
-`test/desktop_plugins_test.dart` notices if a plugin comes back there. The reader of `flutter_zxing` is still in the desktop apps, but only loads when it is used. On Linux it needs glibc 2.35, so using it there would leave out Red Hat 9 and Debian 11.
+`test/desktop_plugins_test.dart` notices if a plugin comes back there. The reader of `flutter_zxing` is still in the desktop apps, but only loads when it is used. On Linux it needs glibc 2.35, so using it there would leave out Red Hat 9, which has 2.34. The app itself needs no more than that.
 
 `flutter_zxing` scans with `zx_camera`. It only keeps the `camera` plugin for its old `ReaderWidget`, which can't be used here. Once `flutter_zxing` drops it, remove both packages and their overrides in `pubspec.yaml`.
 
