@@ -4441,7 +4441,7 @@
   "@importPasswordsUnsavedEdit": {
     "description": "Shown instead of the import into an open vault, while an entry has changes which were not saved"
   },
-  "importPasswordsUnchanged": "{count, plural, =0{Nothing from “{file}” is in “{vault}” yet.} =1{1 entry from “{file}” is already in “{vault}”.} other{{count} entries from “{file}” are already in “{vault}”.}}",
+  "importPasswordsUnchanged": "{count, plural, =1{1 entry from “{file}” is already in “{vault}”.} other{{count} entries from “{file}” are already in “{vault}”.}}",
   "@importPasswordsUnchanged": {
     "description": "Above the list of what an import would change in a vault. An entry which is there, but would be changed, does not count",
     "placeholders": {
@@ -4458,9 +4458,31 @@
       }
     }
   },
-  "importPasswordsMatching": "An entry with the same website and username is changed instead of added twice. Its previous version stays in its history.",
+  "importPasswordsMatching": "An entry with the same website and username is changed instead of added twice.",
   "@importPasswordsMatching": {
     "description": "Above the list of what an import would change in a vault"
+  },
+  "importPasswordsHistory": "Its previous version stays in its history.",
+  "@importPasswordsHistory": {
+    "description": "Follows “An entry with the same website and username is changed instead of added twice.”"
+  },
+  "importPasswordsNoHistory": "This vault keeps no previous versions, so whatever is replaced is gone.",
+  "@importPasswordsNoHistory": {
+    "description": "Follows “An entry with the same website and username is changed instead of added twice.”, if the vault is set to keep no history"
+  },
+  "importPasswordsInFile": "In the file: {name}",
+  "@importPasswordsInFile": {
+    "description": "Below an entry which would be changed, if it has another title in the CSV file",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Example Shop, https://shop.example.com"
+      }
+    }
+  },
+  "importPasswordsNotImported": "The vault could not be saved, so nothing was imported yet.",
+  "@importPasswordsNotImported": {
+    "description": "Shown if saving earlier changes failed, before the import"
   },
   "importPasswordsReplaces": "{count, plural, =1{1 change would replace something, for example a password. Select it only if the file has the newer one.} other{{count} changes would replace something, for example a password. Select them only if the file has the newer ones.}}",
   "@importPasswordsReplaces": {

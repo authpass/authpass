@@ -6077,14 +6077,38 @@ abstract class AppLocalizations {
   /// Above the list of what an import would change in a vault. An entry which is there, but would be changed, does not count
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{Nothing from “{file}” is in “{vault}” yet.} =1{1 entry from “{file}” is already in “{vault}”.} other{{count} entries from “{file}” are already in “{vault}”.}}'**
+  /// **'{count, plural, =1{1 entry from “{file}” is already in “{vault}”.} other{{count} entries from “{file}” are already in “{vault}”.}}'**
   String importPasswordsUnchanged(int count, String file, String vault);
 
   /// Above the list of what an import would change in a vault
   ///
   /// In en, this message translates to:
-  /// **'An entry with the same website and username is changed instead of added twice. Its previous version stays in its history.'**
+  /// **'An entry with the same website and username is changed instead of added twice.'**
   String get importPasswordsMatching;
+
+  /// Follows “An entry with the same website and username is changed instead of added twice.”
+  ///
+  /// In en, this message translates to:
+  /// **'Its previous version stays in its history.'**
+  String get importPasswordsHistory;
+
+  /// Follows “An entry with the same website and username is changed instead of added twice.”, if the vault is set to keep no history
+  ///
+  /// In en, this message translates to:
+  /// **'This vault keeps no previous versions, so whatever is replaced is gone.'**
+  String get importPasswordsNoHistory;
+
+  /// Below an entry which would be changed, if it has another title in the CSV file
+  ///
+  /// In en, this message translates to:
+  /// **'In the file: {name}'**
+  String importPasswordsInFile(String name);
+
+  /// Shown if saving earlier changes failed, before the import
+  ///
+  /// In en, this message translates to:
+  /// **'The vault could not be saved, so nothing was imported yet.'**
+  String get importPasswordsNotImported;
 
   /// Above the list of what an import would change in a vault. The user can select each change with a checkbox
   ///

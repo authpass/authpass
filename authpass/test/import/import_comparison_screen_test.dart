@@ -143,8 +143,8 @@ void main() {
   ) async {
     await open(tester);
     await show(tester);
-    expect(tester.widget<Checkbox>(box('Fresh')).value, isTrue);
-    expect(tester.widget<Checkbox>(box('Login')).value, isFalse);
+    expect(tester.widget<Checkbox>(box('Fresh, bob')).value, isTrue);
+    expect(tester.widget<Checkbox>(box('Login, ann')).value, isFalse);
     expect(find.text(loc.importPasswordsReplaces(1)), findsOneWidget);
     expect(find.textContaining('ann'), findsOneWidget);
     await tester.tap(find.text('Login'));
@@ -178,7 +178,7 @@ void main() {
   testWidgets('replaces a password if the user wants that', (tester) async {
     await open(tester);
     await show(tester);
-    await tester.tap(box('Login'));
+    await tester.tap(box('Login, ann'));
     await tester.pumpAndSettle();
     await press(tester, loc.importPasswordsImport(2));
     expect(password(), 'secret-new');
@@ -196,7 +196,7 @@ void main() {
       ProtectedValue.fromString('not saved yet'),
     );
     await show(tester);
-    await tester.tap(box('Login'));
+    await tester.tap(box('Login, ann'));
     await tester.pumpAndSettle();
     await press(tester, loc.importPasswordsImport(2));
     expect(harness.source.written, hasLength(2));
@@ -211,13 +211,13 @@ void main() {
   testWidgets('a section can be selected as a whole', (tester) async {
     await open(tester);
     await show(tester);
-    await tester.tap(box(loc.comparisonAddedEntries(1)));
+    await tester.tap(box('Select all, ${loc.comparisonAddedEntries(1)}'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Checkbox>(box('Fresh')).value, isFalse);
+    expect(tester.widget<Checkbox>(box('Fresh, bob')).value, isFalse);
     expect(find.text(loc.importPasswordsImport(0)), findsOneWidget);
-    await tester.tap(box(loc.comparisonChangedEntries(1)));
+    await tester.tap(box('Select all, ${loc.comparisonChangedEntries(1)}'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Checkbox>(box('Login')).value, isTrue);
+    expect(tester.widget<Checkbox>(box('Login, ann')).value, isTrue);
   });
 
   testWidgets('can be saved again if that failed', (tester) async {
@@ -229,7 +229,7 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.text(loc.importPasswordsNotSaved), findsOneWidget);
-    expect(tester.widget<Checkbox>(box('Login')).onChanged, isNull);
+    expect(tester.widget<Checkbox>(box('Login, ann')).onChanged, isNull);
 
     harness.source.failWrite = false;
     await press(tester, loc.saveButtonLabel);
@@ -243,7 +243,7 @@ void main() {
   ) async {
     await open(tester);
     await show(tester);
-    await tester.tap(box('Login'));
+    await tester.tap(box('Login, ann'));
     await tester.pumpAndSettle();
     harness.entry().setString(
       KdbxKeyCommon.PASSWORD,
@@ -252,7 +252,7 @@ void main() {
     await press(tester, loc.importPasswordsImport(2));
     expect(find.text(loc.importPasswordsVaultChanged), findsOneWidget);
     expect(password(), 'from elsewhere');
-    expect(tester.widget<Checkbox>(box('Login')).value, isFalse);
+    expect(tester.widget<Checkbox>(box('Login, ann')).value, isFalse);
   });
 
   testWidgets('says if there is nothing new', (tester) async {
@@ -282,7 +282,7 @@ void main() {
     await tester.tap(find.text(loc.importPasswordsChoose));
     await tester.pumpAndSettle();
     expect(screen, findsOneWidget);
-    expect(box('Fresh'), findsOneWidget);
+    expect(box('Fresh, bob'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('open'), findsOneWidget);
@@ -301,6 +301,87 @@ void main() {
     );
     expect(find.text(loc.importPasswordsUnsavedEdit), findsOneWidget);
     expect(find.text(loc.importPasswordsChoose), findsNothing);
+  });
+
+  testWidgets('imports nothing if earlier changes could not be saved', (
+    tester,
+  ) async {
+    await open(tester);
+    harness.entry().setString(KdbxKey('Custom'), PlainValue('unsaved'));
+    await show(tester);
+    harness.source.failWrite = true;
+    await press(tester, loc.importPasswordsImport(1));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.importPasswordsNotImported), findsOneWidget);
+    expect(find.text(loc.importPasswordsNotSaved), findsNothing);
+    expect(harness.file.body.rootGroup.getAllEntries(), hasLength(2));
+
+    harness.source.failWrite = false;
+    await press(tester, loc.importPasswordsImport(1));
+    expect(find.text(loc.importPasswordsNotImported), findsNothing);
+    expect(harness.entry('Fresh').label, 'Fresh');
+  });
+
+  testWidgets('imports nothing after a lock while saving', (tester) async {
+    await open(tester);
+    harness.entry().setString(KdbxKey('Custom'), PlainValue('unsaved'));
+    await show(tester);
+    harness.source.duringWrite = () =>
+        lock.reset(forFilePicker: false, hasVault: true);
+    await press(tester, loc.importPasswordsImport(1));
+    await tester.pumpAndSettle();
+    expect(screen, findsNothing);
+    expect(harness.source.written, hasLength(1));
+    expect(harness.file.body.rootGroup.getAllEntries(), hasLength(2));
+  });
+
+  testWidgets('closes together with the vault', (tester) async {
+    await open(tester);
+    await show(tester);
+    await tester.runAsync(() => harness.bloc.close(harness.file));
+    await tester.pumpAndSettle();
+    expect(screen, findsNothing);
+  });
+
+  testWidgets('says if a vault keeps no history', (tester) async {
+    await open(tester);
+    await show(tester);
+    expect(
+      find.textContaining(loc.importPasswordsHistory),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    harness.file.body.meta.historyMaxItems.set(0);
+    await show(tester);
+    expect(
+      find.textContaining(loc.importPasswordsNoHistory),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows changes even if the list is long', (tester) async {
+    await open(tester);
+    await show(
+      tester,
+      rows: [
+        'name,url,username,password',
+        'Other name,https://a.example,ann,secret-new',
+        for (var i = 0; i < 20; i++) ...[
+          'Site $i,https://$i.example,user,secret-$i',
+        ],
+      ].join('\n'),
+    );
+    expect(find.text('Site 5'), findsNothing);
+    expect(box('Login, ann'), findsOneWidget);
+    expect(
+      find.textContaining(
+        loc.importPasswordsInFile('Other name, https://a.example'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(loc.importPasswordsImport(20)), findsOneWidget);
   });
 
   testWidgets('closes with a lock', (tester) async {

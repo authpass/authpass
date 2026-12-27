@@ -167,6 +167,62 @@ void main() {
     expect(entry.tags.get(), 'Work;Private');
   });
 
+  test('a note is only there already as a whole line', () {
+    final entry = add(
+      'Example',
+      fields: {'Notes': PlainValue('PIN 123456 for the door')},
+    );
+    importAll(export('Example,https://a.example,ann,old,PIN 12\n'));
+    expect(text(entry, 'Notes'), 'PIN 123456 for the door\n\nPIN 12');
+  });
+
+  test('a note with spaces and several lines is added only once', () {
+    add('Example', fields: {'Notes': PlainValue('mine')});
+    importAll(
+      export(
+        'Example,https://a.example,ann,old,"  one \r\n\r\n  two "\n',
+      ),
+    );
+  });
+
+  test('tells what the file calls another login of the same website', () {
+    add('Intranet one', url: 'https://in.example/one');
+    final data = export('Intranet two,https://in.example/two,ann,new,\n');
+    expect(
+      ImportComparison.of(data, file).items.single.otherName,
+      'Intranet two, https://in.example/two',
+    );
+  });
+
+  test('the same row twice is imported once', () {
+    add('Example');
+    const row = 'Example,https://a.example,ann,new,\n';
+    final comparison = ImportComparison.of(export('$row$row'), file);
+    expect(comparison.items.single.replaces, isTrue);
+  });
+
+  test('an address which is not valid text is no problem', () {
+    add('Other', url: null).setString(
+      KdbxKeyCommon.URL,
+      ProtectedValue.fromBinary(Uint8List.fromList([0xff, 0xfe])),
+    );
+    add('Example');
+    expect(
+      ImportComparison.of(
+        export('Example,https://a.example,ann,old,\n'),
+        file,
+      ).unchanged,
+      1,
+    );
+  });
+
+  test('knows whether the vault keeps previous versions', () {
+    final data = export('Example,https://a.example,ann,new,\n');
+    expect(ImportComparison.of(data, file).keepsHistory, isTrue);
+    file.body.meta.historyMaxItems.set(0);
+    expect(ImportComparison.of(data, file).keepsHistory, isFalse);
+  });
+
   test('protected notes stay protected', () {
     final entry = add(
       'Example',
@@ -227,6 +283,11 @@ void main() {
       );
       final comparison = importAll(single(data));
       expect(comparison.items.single.replaces, isTrue);
+      // Whatever is removed is listed.
+      expect(
+        comparison.items.single.difference.values.map((value) => value.name),
+        ['otp', 'TOTP Settings'],
+      );
       expect(text(entry, 'otp'), _uri);
       expect(entry.getString(KdbxKey('TOTP Seed')), isNull);
       expect(entry.getString(KdbxKey('TOTP Settings')), isNull);

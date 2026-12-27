@@ -5,8 +5,8 @@ import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/import/import_into_vault.dart';
 import 'package:authpass/import/password_export.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
-import 'package:autofill_shared/credential_matcher.dart';
 import 'package:collection/collection.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -30,11 +30,15 @@ class ImportComparison {
       CharConstants.empty,
     );
     final importer = VaultImporter(preview);
-    final rows = [
-      for (final exported in export.entries) ...[
-        _Row(exported, importer.add(exported)),
-      ],
-    ];
+    final rows = <_Row>[];
+    final contents = <String>{};
+    for (final exported in export.entries) {
+      final row = _Row(exported, importer.add(exported));
+      // The same row twice would be a second entry with nothing new.
+      if (contents.add(row.content)) {
+        rows.add(row);
+      }
+    }
     preview.dispose();
     final unchanged = _Matcher(file).match(rows);
     return ImportComparison._(
@@ -57,6 +61,12 @@ class ImportComparison {
 
   /// How many exported entries are in the vault already.
   final int unchanged;
+
+  /// Whether the vault keeps the previous version of a changed entry. It can be
+  /// set to keep none.
+  bool get keepsHistory =>
+      _file.body.meta.historyMaxItems.get() != 0 &&
+      _file.body.meta.historyMaxSize.get() != 0;
 
   /// For the list of differences.
   late final KdbxComparison differences = KdbxComparison(
@@ -98,9 +108,25 @@ class ImportItem {
 
   final ObjectDifference difference;
 
+  bool get isNew => _change == null;
+
   /// Whether something in the vault would be replaced, and not only added.
   /// Nobody knows whether the file or the vault has the newer value.
   bool get replaces => _change?.replaces ?? false;
+
+  /// What the file calls the entry, if that is not its title in the vault. So
+  /// the user can tell whether it really is the same login.
+  String? get otherName {
+    final entry = _change?.entry;
+    if (entry == null ||
+        _fold(entry.text(KdbxKeyCommon.TITLE)) == _fold(_exported.title)) {
+      return null;
+    }
+    return [
+      _exported.title,
+      ?_exported.addresses.firstOrNull,
+    ].join(Nls.COMMA_SPACE);
+  }
 
   static ObjectDifference _added(KdbxEntry entry) => ObjectDifference(
     kind: DifferenceKind.added,
@@ -132,6 +158,16 @@ class _Row {
 
   /// The entry as it would be in a new vault.
   final KdbxEntry preview;
+
+  /// The same for two rows only if everything is the same.
+  String get content => json.encode([
+    for (final MapEntry(:key, :value) in preview.texts.entries) ...[
+      key.key,
+      value,
+    ],
+    exported.tags,
+    exported.folder,
+  ]);
 
   bool isUnchanged = false;
 
@@ -217,7 +253,7 @@ class _Matcher {
   static Set<(String, String)> _keysOf(KdbxEntry entry) {
     final username = _fold(entry.text(KdbxKeyCommon.USER_NAME));
     final addresses = {
-      for (final address in entry.autofillUrls) ...{
+      for (final address in entry.addresses) ...{
         (addressKey(address), username),
       },
     };
@@ -329,8 +365,19 @@ class _Change {
     _set(KdbxTotp.otp, value, before: entry.getString(current));
     // There must not be two different codes.
     for (final key in [KdbxTotp.legacy, KdbxTotp.seed, KdbxTotp.settings]) {
-      if (entry.getString(key) != null) {
-        _fields[key] = null;
+      final removed = entry.getString(key);
+      if (removed == null) {
+        continue;
+      }
+      _fields[key] = null;
+      if (key != current && entry.text(key).isNotEmpty) {
+        _values.add(
+          ValueDifference(
+            ComparedValue.field,
+            name: key.key,
+            before: removed,
+          ),
+        );
       }
     }
   }
@@ -357,7 +404,7 @@ class _Change {
     final current = entry.text(_notes);
     if (value == null ||
         added.trim().isEmpty ||
-        _lines(current).contains(_lines(added).trim())) {
+        _lines(current).contains(_lines(added))) {
       return;
     }
     if (current.trim().isEmpty) {
@@ -374,11 +421,18 @@ class _Change {
     );
   }
 
-  static String _lines(String text) => text.replaceAll('\r\n', '\n'); // NON-NLS
+  /// Starts and ends with a line break, so that only whole lines are found in
+  /// it. A short note can be a part of a line by accident.
+  @NonNls
+  static String _lines(String text) => [
+    '',
+    ...const LineSplitter().convert(text.trim()).map((line) => line.trim()),
+    '',
+  ].join('\n');
 
   void _compareAddresses(KdbxEntry exported) {
-    final known = entry.autofillUrls.map(addressKey).toSet();
-    for (final address in exported.autofillUrls) {
+    final known = entry.addresses.map(addressKey).toSet();
+    for (final address in exported.addresses) {
       if (!known.add(addressKey(address))) {
         continue;
       }
@@ -410,7 +464,7 @@ class _Change {
   void _compareOtherFields(KdbxEntry exported) {
     for (final field in exported.stringEntries) {
       final key = field.key;
-      if (!_handled.contains(key) && !_isAddress(key)) {
+      if (!_handled.contains(key) && !key.isOtherAddress) {
         _compareField(key, exported);
       }
     }
@@ -451,10 +505,11 @@ class _Change {
     KdbxTotp.otp,
     _notes,
   };
+}
 
+extension on KdbxKey {
   @NonNls
-  static bool _isAddress(KdbxKey key) =>
-      key.key.toUpperCase().startsWith('KP2A_URL');
+  bool get isOtherAddress => key.toUpperCase().startsWith('KP2A_URL');
 }
 
 /// The same for all pages of a website. An address which is none is compared as
@@ -485,6 +540,16 @@ extension on KdbxEntry {
     ),
     final value => value?.getText() ?? CharConstants.empty,
   };
+
+  /// Like `autofillUrls`, which fails for a value which is not valid text.
+  Iterable<String> get addresses => [
+    text(KdbxKeyCommon.URL),
+    for (final field in stringEntries) ...[
+      if (field.key.isOtherAddress) ...[
+        text(field.key),
+      ],
+    ],
+  ].where((address) => address.trim().isNotEmpty);
 
   bool hasValidText(KdbxKey key) {
     try {

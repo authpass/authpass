@@ -26,7 +26,9 @@ or different, and nothing is changed before the user presses the button.
   address, the title and username have to be the same.
 - If several entries fit, the one with the same password is taken, then the one
   with the same title. If that is still not clear, it becomes a new entry. No
-  entry is changed by two exported ones.
+  entry is changed by two exported ones. The same row twice counts once.
+- Two logins with the same username on one host look like the same one. So the
+  list shows what the file calls it, if a change would replace something.
 - Entries in the recycle bin are not looked at.
 - Title, username and group of an entry stay as they are. Notes are added below
   the ones which are there, and other addresses go into `KP2A_URL` fields.
@@ -34,7 +36,8 @@ or different, and nothing is changed before the user presses the button.
 - A change which would replace a password, one-time code or other field is not
   selected at first, because the file does not say which one is newer. The
   previous version goes into the history of the entry. Changes which were not
-  saved yet are saved before that, because the history would not get them.
+  saved yet are saved before that, because the history would not get them. The
+  page says so if a vault is set to keep no history.
 - Importing the same file again changes nothing.
 
 ## Known formats

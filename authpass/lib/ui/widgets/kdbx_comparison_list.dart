@@ -76,9 +76,16 @@ extension KdbxComparisonText on AppLocalizations {
 
 /// Lets the user choose some of the differences in a [SliverKdbxComparison].
 class ComparisonSelection {
-  const ComparisonSelection({required this.selected, required this.onChanged});
+  const ComparisonSelection({
+    required this.selected,
+    required this.onChanged,
+    this.remark,
+  });
 
   final Set<ObjectDifference> selected;
+
+  /// Shown below the title, if there is one.
+  final String? Function(ObjectDifference difference)? remark;
 
   /// Null while nothing can be changed.
   final void Function(Iterable<ObjectDifference> differences, bool isSelected)?
@@ -235,11 +242,15 @@ class _SectionHeader extends StatelessWidget {
       _Section.moved => loc.comparisonMovedEntries(count),
       _Section.other => loc.comparisonOtherChanges(count),
     };
+    final selectAll = [
+      MaterialLocalizations.of(context).selectAllButtonLabel,
+      title,
+    ].join(Nls.COMMA_SPACE);
     if (onPressed == null) {
       return _Selectable(
         differences: objects,
         selection: selection,
-        label: title,
+        label: selectAll,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Semantics(
@@ -272,7 +283,7 @@ class _SectionHeader extends StatelessWidget {
     return _Selectable(
       differences: objects,
       selection: selection,
-      label: title,
+      label: selectAll,
       child: tile,
     );
   }
@@ -391,6 +402,7 @@ class _DifferenceTile extends StatelessWidget {
           ?_userName(difference.object),
         ],
         ?_description(context),
+        ?selection?.remark?.call(difference),
         if (time != null) ...[
           context.watch<FormatUtils>().formatDateFull(time),
         ],
@@ -402,7 +414,11 @@ class _DifferenceTile extends StatelessWidget {
     return _Selectable(
       differences: [difference],
       selection: selection,
-      label: loc.comparisonTitle(difference),
+      // One website can have several accounts.
+      label: [
+        loc.comparisonTitle(difference),
+        ?_userName(difference.object),
+      ].join(Nls.COMMA_SPACE),
       child: tile,
     );
   }

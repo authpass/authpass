@@ -99,6 +99,9 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
   bool _isApplied = false;
   bool _isSaved = false;
 
+  /// Saving failed before anything was imported.
+  bool _hasFailed = false;
+
   /// The list is a new one, because the vault was changed since the first.
   bool _wasChanged = false;
   late final StreamSubscription<OpenedKdbxFiles> _openedFiles;
@@ -192,6 +195,7 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
       var saveAgain = true;
       while (saveAgain) {
         saveAgain = false;
+        _hasFailed = false;
         try {
           return await _applyAndSave(comparison, items);
         } catch (error, stackTrace) {
@@ -200,6 +204,7 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
           } else {
             _logger.severe('Unable to save the import.', error, stackTrace);
           }
+          _hasFailed = !_isApplied;
           if (mounted) {
             saveAgain = await DialogUtils.showSaveError(context, error);
           } else {
@@ -321,7 +326,18 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
       );
 
   Widget _differences(AppLocalizations loc, ImportComparison comparison) {
-    final problem = _wasChanged
+    final isChanging = comparison.items.any((item) => !item.isNew);
+    final names = {
+      for (final item in comparison.items) ...{
+        // Something else is only added, whatever it is called.
+        if (item.replaces) ...{
+          item.difference: item.otherName,
+        },
+      },
+    };
+    final problem = _hasFailed
+        ? loc.importPasswordsNotImported
+        : _wasChanged
         ? loc.importPasswordsVaultChanged
         : _isApplied && !_isSaved
         ? loc.importPasswordsNotSaved
@@ -337,12 +353,21 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                 sliver: SliverList.list(
                   children: [
-                    Text(_unchanged(loc, comparison)),
-                    const SizedBox(height: 16),
-                    ImportNote(
-                      icon: AppIcons.info,
-                      text: loc.importPasswordsMatching,
-                    ),
+                    if (comparison.unchanged > 0) ...[
+                      Text(_unchanged(loc, comparison)),
+                      const SizedBox(height: 16),
+                    ],
+                    if (isChanging) ...[
+                      ImportNote(
+                        icon: AppIcons.info,
+                        text: [
+                          loc.importPasswordsMatching,
+                          comparison.keepsHistory
+                              ? loc.importPasswordsHistory
+                              : loc.importPasswordsNoHistory,
+                        ].join(' '), // NON-NLS
+                      ),
+                    ],
                     if (replacing > 0) ...[
                       const SizedBox(height: 16),
                       ImportNote(
@@ -367,6 +392,10 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
                 selection: ComparisonSelection(
                   selected: _selected,
                   onChanged: _isApplied || task != null ? null : _select,
+                  remark: (difference) => switch (names[difference]) {
+                    final name? => loc.importPasswordsInFile(name),
+                    null => null,
+                  },
                 ),
               ),
             ],

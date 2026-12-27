@@ -3761,14 +3761,30 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other: '$count entries from “$file” are already in “$vault”.',
       one: '1 entry from “$file” is already in “$vault”.',
-      zero: 'Nothing from “$file” is in “$vault” yet.',
     );
     return '$_temp0';
   }
 
   @override
   String get importPasswordsMatching =>
-      'An entry with the same website and username is changed instead of added twice. Its previous version stays in its history.';
+      'An entry with the same website and username is changed instead of added twice.';
+
+  @override
+  String get importPasswordsHistory =>
+      'Its previous version stays in its history.';
+
+  @override
+  String get importPasswordsNoHistory =>
+      'This vault keeps no previous versions, so whatever is replaced is gone.';
+
+  @override
+  String importPasswordsInFile(String name) {
+    return 'In the file: $name';
+  }
+
+  @override
+  String get importPasswordsNotImported =>
+      'The vault could not be saved, so nothing was imported yet.';
 
   @override
   String importPasswordsReplaces(int count) {
