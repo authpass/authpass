@@ -73,6 +73,7 @@ void main() {
           Provider<Analytics>.value(value: _Analytics()),
           Provider<AppData>.value(value: AppData()),
           Provider<KdbxBloc>.value(value: harness.bloc),
+          Provider.value(value: harness.bloc.openedFiles),
           ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),
           Provider.value(value: CommonFields(AppLocalizationsEn())),
           Provider.value(value: KeyboardShortcutEvents()),

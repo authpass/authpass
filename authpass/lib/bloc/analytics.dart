@@ -421,6 +421,19 @@ class Analytics {
   void trackOnboarding(OnboardingStep step, OnboardingOutcome outcome) =>
       _send('onboarding', step.name, outcome.name);
 
+  /// Which steps were [done] by now. Also counts all who still use the vault,
+  /// to compare with.
+  @NonNls
+  void trackOnboardingCheck(
+    OnboardingCheck check,
+    Iterable<OnboardingStep> done,
+  ) {
+    _send('onboarding', check.name, 'opened');
+    for (final step in done) {
+      _send('onboarding', check.name, step.name);
+    }
+  }
+
   @NonNls
   void trackError(ErrorSource source) => _send('error', source.eventAction);
 
@@ -631,8 +644,33 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
   void trackAutofillBanner(BannerAction action);
 }
 
-/// What is on the screen while somebody creates their first vault.
-enum OnboardingStep { words, typeWords, ownPassword, quickUnlock }
+/// What somebody does while creating their first vault, and with it later.
+enum OnboardingStep {
+  words,
+  typeWords,
+  ownPassword,
+  quickUnlock,
+  firstLogin,
+  autofill,
+  secondPlace,
+
+  /// The page which offers AuthPass Cloud.
+  placeChoice,
+  cloudEmail,
+  cloudLink,
+  placeSaved,
+  paper,
+}
+
+/// When to count how far somebody got with their first vault.
+enum OnboardingCheck {
+  after7days(7),
+  after28days(28);
+
+  const OnboardingCheck(this.days);
+
+  final int days;
+}
 
 enum OnboardingOutcome {
   seen,
@@ -648,6 +686,13 @@ enum OnboardingOutcome {
   own,
   later,
   back,
+
+  /// Which second place.
+  cloud,
+  other,
+  copy,
+  printed,
+  failed,
 }
 
 enum BannerAction {

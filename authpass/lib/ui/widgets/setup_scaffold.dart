@@ -15,10 +15,14 @@ class SetupScaffold extends StatelessWidget {
     this.lead,
     this.actions,
     this.wrapBody,
+    this.keyParts = KeyLogo.allParts,
     required this.children,
   });
 
   final String title;
+
+  /// How much of the key is there already.
+  final Set<KeyPart> keyParts;
 
   /// Explains the [title].
   final String? lead;
@@ -92,11 +96,13 @@ class SetupScaffold extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const ColoredBox(
+                ColoredBox(
                   color: AuthPassTheme.brandColor,
                   child: Padding(
-                    padding: EdgeInsets.only(top: 4, bottom: 36),
-                    child: Center(child: KeyLogo(height: 84)),
+                    padding: const EdgeInsets.only(top: 4, bottom: 36),
+                    child: Center(
+                      child: KeyLogo(height: 84, parts: keyParts),
+                    ),
                   ),
                 ),
                 content,
@@ -121,7 +127,7 @@ class SetupScaffold extends StatelessWidget {
                   padding: const EdgeInsets.all(32),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: KeyLogo(height: large ? 220 : 150),
+                    child: KeyLogo(height: large ? 220 : 150, parts: keyParts),
                   ),
                 ),
               ),
@@ -347,6 +353,10 @@ class SetupHint extends StatelessWidget {
   }
 }
 
+/// The bands of the key, which stand for the master password, the first login
+/// and the second place of a vault.
+enum KeyPart { top, middle, bottom }
+
 /// The key of the logo in its colors for [AuthPassTheme.brandColor].
 ///
 /// It is a picture and not a direction, so it looks the same from right to
@@ -356,12 +366,18 @@ class KeyLogo extends StatelessWidget {
     super.key,
     required this.height,
     this.colors = AuthPassTheme.keyOnBrand,
+    this.parts = allParts,
   });
+
+  static const allParts = {KeyPart.top, KeyPart.middle, KeyPart.bottom};
 
   final double height;
 
   /// Of the three bands, from top to bottom.
   final List<Color> colors;
+
+  /// Of the others there is only an outline.
+  final Set<KeyPart> parts;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
@@ -369,14 +385,15 @@ class KeyLogo extends StatelessWidget {
       height * _KeyLogoPainter.size.aspectRatio,
       height,
     ),
-    painter: _KeyLogoPainter(colors),
+    painter: _KeyLogoPainter(colors, parts),
   );
 }
 
 class _KeyLogoPainter extends CustomPainter {
-  const _KeyLogoPainter(this.colors);
+  const _KeyLogoPainter(this.colors, this.parts);
 
   final List<Color> colors;
+  final Set<KeyPart> parts;
 
   /// The size of the drawing in `docs/ux-audit/brand`.
   static const size = Size(896, 640);
@@ -420,19 +437,45 @@ class _KeyLogoPainter extends CustomPainter {
       ..lineTo(704, 576)
       ..lineTo(640, 576)
       ..close();
-    canvas
-      ..drawPath(top, Paint()..color = topColor)
-      ..drawPath(teeth, Paint()..color = bottomColor)
-      ..save()
-      // The lower half of the bow mirrors the upper one.
-      ..translate(0, _KeyLogoPainter.size.height)
-      ..scale(1, -1)
-      ..drawPath(top, Paint()..color = bottomColor)
-      ..restore()
-      ..drawPath(middle, Paint()..color = middleColor);
+    // The lower half of the bow mirrors the upper one.
+    final bottom = top.transform(
+      (Matrix4.translationValues(
+        0,
+        _KeyLogoPainter.size.height,
+        0,
+      )..scaleByDouble(1, -1, 1, 1)).storage,
+    );
+    for (final (part, path, color) in [
+      (KeyPart.top, top, topColor),
+      (KeyPart.bottom, teeth, bottomColor),
+      (KeyPart.bottom, bottom, bottomColor),
+      (KeyPart.middle, middle, middleColor),
+    ]) {
+      if (parts.contains(part)) {
+        canvas.drawPath(path, Paint()..color = color);
+      } else {
+        _drawOutline(canvas, path, scale: size.height);
+      }
+    }
+  }
+
+  /// About one logical pixel wide, however large the key is.
+  void _drawOutline(Canvas canvas, Path path, {required double scale}) {
+    final pixel = _KeyLogoPainter.size.height / scale;
+    final paint = Paint()
+      ..color = colors.first.withValues(alpha: 0.8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2 * pixel;
+    final dash = 4 * pixel;
+    for (final line in path.computeMetrics()) {
+      for (var at = 0.0; at < line.length; at += 2 * dash) {
+        canvas.drawPath(line.extractPath(at, at + dash), paint);
+      }
+    }
   }
 
   @override
   bool shouldRepaint(_KeyLogoPainter oldDelegate) =>
-      !listEquals(oldDelegate.colors, colors);
+      !listEquals(oldDelegate.colors, colors) ||
+      !setEquals(oldDelegate.parts, parts);
 }

@@ -6428,6 +6428,540 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get setupStatisticsUndo;
 
+  /// Page of the settings with what is left to do after creating a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting set up'**
+  String get setupPageTitle;
+
+  /// At the top of the page setupPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What you put off is waiting here.'**
+  String get setupPageLead;
+
+  /// Below setupPageTitle in the overview of the settings.
+  ///
+  /// In en, this message translates to:
+  /// **'{left, plural, =0{All done} =1{1 thing left} other{{left} things left}}'**
+  String setupPageSummary(int left);
+
+  /// Below something on the page setupPageTitle which was done already, like setupPartLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get setupDone;
+
+  /// Tooltip of the button which closes the suggestion for the next step after creating a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get setupNotNow;
+
+  /// Shown after setupNotNow was pressed. The text in quotes is setupPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It is waiting in the settings, under “Getting set up”.'**
+  String get setupPutOff;
+
+  /// One of three things which make a new vault complete. It is always done.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get setupPartPassword;
+
+  /// One of three things which make a new vault complete: an entry with a login.
+  ///
+  /// In en, this message translates to:
+  /// **'First login'**
+  String get setupPartLogin;
+
+  /// One of three things which make a new vault complete: it is saved somewhere else than only on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Second place'**
+  String get setupPartPlace;
+
+  /// Something to set up for a new vault: AuthPass enters logins in apps and websites.
+  ///
+  /// In en, this message translates to:
+  /// **'Fills in for you'**
+  String get setupPartAutofill;
+
+  /// Title of the suggestion to save the first login.
+  ///
+  /// In en, this message translates to:
+  /// **'Let AuthPass sign you in once'**
+  String get setupLoginTitle;
+
+  /// Below setupLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a login you need often. After that you’ll never type it again.'**
+  String get setupLoginText;
+
+  /// Button below setupLoginText.
+  ///
+  /// In en, this message translates to:
+  /// **'Add my first login'**
+  String get setupLoginAction;
+
+  /// Title of the suggestion to turn on AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Let AuthPass fill in for you'**
+  String get setupAutofillTitle;
+
+  /// Below setupAutofillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on once in the settings of your phone.'**
+  String get setupAutofillText;
+
+  /// Button below setupAutofillText.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on'**
+  String get setupAutofillAction;
+
+  /// Title of the suggestion to save a vault in the cloud, too.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is only on this phone'**
+  String get setupPlacePhone;
+
+  /// Title of the suggestion to save a vault in the cloud, too.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is only on this computer'**
+  String get setupPlaceComputer;
+
+  /// Title of the suggestion to save a vault in the cloud, too.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is only in this browser'**
+  String get setupPlaceBrowser;
+
+  /// Below a title like setupPlacePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose it, the passwords are gone. Keep the vault in a second place, too.'**
+  String get setupPlaceText;
+
+  /// In the list of things to do after creating a vault, if somebody only saved a copy of the vault somewhere else. The placeholder is a date.
+  ///
+  /// In en, this message translates to:
+  /// **'There is a copy from {date}. Later changes are not in it.'**
+  String setupPlaceCopy(String date);
+
+  /// One of the things to do after creating a vault: having the master password written on paper.
+  ///
+  /// In en, this message translates to:
+  /// **'On paper, at home'**
+  String get setupPartPaper;
+
+  /// Below setupPartPaper, if there is no sheet yet.
+  ///
+  /// In en, this message translates to:
+  /// **'A sheet to fill in with a pen'**
+  String get setupPaperHint;
+
+  /// Title of a card which suggests to make a sheet of paper with the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Is your master password on paper?'**
+  String get setupPaperTitle;
+
+  /// Below the title setupPaperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A sheet to fill in helps if you ever forget it.'**
+  String get setupPaperText;
+
+  /// Button below setupPaperText. Shows the sheet, to print it or copy it by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a sheet'**
+  String get setupPaperAction;
+
+  /// Title of a page which suggests to keep the vault in AuthPass Cloud, too. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{If you lose this phone} other{If you lose this computer}}'**
+  String placeTitle(String device);
+
+  /// Below the title placeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud keeps your vault, too. Sign in on a new device, and your logins are there.'**
+  String get placeLead;
+
+  /// Start of a line on the page placeTitle, in bold. It goes on with placePrivateText. "We" are the people who make AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'We can’t read it.'**
+  String get placePrivateTitle;
+
+  /// After placePrivateTitle. "It" is the vault. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{It is encrypted before it leaves this phone.} other{It is encrypted before it leaves this computer.}}'**
+  String placePrivateText(String device);
+
+  /// Start of a line on the page placeTitle, in bold. It goes on with placeSignInText.
+  ///
+  /// In en, this message translates to:
+  /// **'No new password.'**
+  String get placeSignInTitle;
+
+  /// After placeSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address is enough.'**
+  String get placeSignInText;
+
+  /// Start of a line on the page placeTitle, in bold. It goes on with placeOfflineText.
+  ///
+  /// In en, this message translates to:
+  /// **'Works offline.'**
+  String get placeOfflineTitle;
+
+  /// After placeOfflineTitle. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{This phone keeps a copy.} other{This computer keeps a copy.}}'**
+  String placeOfflineText(String device);
+
+  /// Main button on the page placeTitle. Don’t translate the name.
+  ///
+  /// In en, this message translates to:
+  /// **'Use AuthPass Cloud'**
+  String get placeUseCloud;
+
+  /// Button on the page placeTitle, and title of the page after it. Leads to other cloud storages, like Google Drive.
+  ///
+  /// In en, this message translates to:
+  /// **'Somewhere else'**
+  String get placeOther;
+
+  /// Button on the page placeTitle. Leaves the page without choosing anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get placeLater;
+
+  /// Below the title placeOther. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{AuthPass encrypts the vault before it leaves this phone.} other{AuthPass encrypts the vault before it leaves this computer.}}'**
+  String placeOtherLead(String device);
+
+  /// Below the name of a cloud storage, like Google Drive, on the page placeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'You sign in there once'**
+  String get placeOtherSignIn;
+
+  /// Below the name WebDAV on the page placeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'For example Nextcloud'**
+  String get placeOtherWebDav;
+
+  /// Last choice on the page placeOther. Saves a copy of the vault as a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Only save a copy'**
+  String get placeCopy;
+
+  /// Below placeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'For example on a USB stick. Later changes are not in it.'**
+  String get placeCopyHint;
+
+  /// Title of the page for signing in to AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address'**
+  String get cloudEmailTitle;
+
+  /// Below the title cloudEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass sends you a link. There is no new password to remember.'**
+  String get cloudEmailLead;
+
+  /// Label of the field on the page cloudEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get cloudEmailLabel;
+
+  /// Button on the page cloudEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the link'**
+  String get cloudEmailSend;
+
+  /// Error below the field on the page cloudEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The link wasn’t sent. Check your connection and try again.'**
+  String get cloudEmailFailed;
+
+  /// Title of the page after sending a link by email.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the link in the email'**
+  String get cloudLinkTitle;
+
+  /// Below the title cloudLinkTitle. The placeholder is an email address.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent it to {email}. You can leave AuthPass for that. It carries on by itself.'**
+  String cloudLinkLead(String email);
+
+  /// Below the title cloudLinkTitle, if AuthPass was closed in the meantime and doesn’t know the email address any more.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave AuthPass for that. It carries on by itself.'**
+  String get cloudLinkLeadAgain;
+
+  /// Next to a turning circle on the page cloudLinkTitle. "It" is the link.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you to open it'**
+  String get cloudLinkWaiting;
+
+  /// On the page cloudLinkTitle, after a while.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing there? Have a look into the spam folder, too.'**
+  String get cloudLinkSpam;
+
+  /// Button on the page cloudLinkTitle, after a while.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it again'**
+  String get cloudLinkAgain;
+
+  /// On the page cloudLinkTitle, after the button cloudLinkAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent again. Only the link in the newest email works.'**
+  String get cloudLinkSentAgain;
+
+  /// Button on the page cloudLinkTitle. Goes back to enter another email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Another address'**
+  String get cloudLinkOther;
+
+  /// Title of a page while the vault is being saved in another place.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is on its way'**
+  String get placeSaving;
+
+  /// Title of the page placeSaving, if saving failed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work'**
+  String get placeFailedTitle;
+
+  /// Below the title placeFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is still here, and nothing is lost. Check your connection and try again.'**
+  String get placeFailedText;
+
+  /// Button on the page placeFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get placeTryAgain;
+
+  /// Title of a page after saving the vault there. The placeholder is the name of a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is in {place}, too'**
+  String placeSavedTitle(String place);
+
+  /// Below the title placeSavedTitle, for AuthPass Cloud. The placeholder is the text of a button, setupOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'On a new device, install AuthPass, choose “{open}” and sign in with your email address. After that you need your master password.'**
+  String placeSavedCloud(String open);
+
+  /// Below the title placeSavedTitle, for other storages. The placeholder is the text of a button, setupOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'On a new device, install AuthPass, choose “{open}” and sign in there. After that you need your master password.'**
+  String placeSavedOther(String open);
+
+  /// Title of a page after the last important step for a new vault. The logo of AuthPass, a key in three parts, is next to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your key is complete'**
+  String get placeCompleteTitle;
+
+  /// Below the title placeCompleteTitle. The placeholder is the name of a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'You know your master password, your first login is saved, and the vault is in {place}, too.'**
+  String placeCompleteLead(String place);
+
+  /// After saving a vault in a cloud, in bold. It goes on with placeOldText. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{There is an old copy on this phone.} other{There is an old copy on this computer.}}'**
+  String placeOldTitle(String device);
+
+  /// After placeOldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass doesn’t use it any more, so later changes are not in it.'**
+  String get placeOldText;
+
+  /// Button below placeOldText.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the old copy'**
+  String get placeOldRemove;
+
+  /// After the button placeOldRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'The old copy is deleted.'**
+  String get placeOldRemoved;
+
+  /// After the button placeOldRemove, if it didn’t work. The placeholder is the name of a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t check that the vault in {place} is complete, so the old copy is still there.'**
+  String placeOldFailed(String place);
+
+  /// Main button on the page placeSavedTitle. Leaves it.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get placeDone;
+
+  /// Title of a page with a sheet to write the master password on.
+  ///
+  /// In en, this message translates to:
+  /// **'For your drawer at home'**
+  String get paperTitle;
+
+  /// Below the title paperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.'**
+  String get paperLead;
+
+  /// Heading on the sheet of paper.
+  ///
+  /// In en, this message translates to:
+  /// **'My AuthPass vault'**
+  String get paperHeading;
+
+  /// On the sheet of paper, above the name of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get paperVault;
+
+  /// On the sheet of paper, above the name of the cloud storage or a line to write on.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it is'**
+  String get paperWhere;
+
+  /// On the sheet of paper, above a line to write on. About the account of the cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Account, and how to get into it'**
+  String get paperAccount;
+
+  /// On the sheet of paper, above two lines to write on.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get paperPassword;
+
+  /// At the end of the sheet of paper. The placeholder is the text of a button, setupOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'How to open it: install AuthPass and choose “{open}”.'**
+  String paperHowTo(String open);
+
+  /// Button below the sheet on the page paperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get paperPrint;
+
+  /// Below the button paperPrint on a phone. “Print” is the text which the phone uses for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose “Print” in the list which opens now, or send the sheet to a computer.'**
+  String get paperPrintHint;
+
+  /// Button on the page paperTitle, instead of printing.
+  ///
+  /// In en, this message translates to:
+  /// **'I wrote it by hand'**
+  String get paperByHand;
+
+  /// Main button on the page paperTitle after printing the sheet. "It" is the sheet of paper.
+  ///
+  /// In en, this message translates to:
+  /// **'The password is on it'**
+  String get paperFilledIn;
+
+  /// Button on the page paperTitle after printing the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Print again'**
+  String get paperPrintAgain;
+
+  /// Error below the sheet on the page paperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet couldn’t be printed. You can copy it by hand.'**
+  String get paperFailed;
+
+  /// Title of a dialog after changing the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'The old password still exists'**
+  String get oldPasswordTitle;
+
+  /// In the dialog oldPasswordTitle, if somebody has the old password on paper.
+  ///
+  /// In en, this message translates to:
+  /// **'It is still on your sheet at home. Make a new one, or write the new password on it.'**
+  String get oldPasswordPaper;
+
+  /// In the dialog oldPasswordTitle, if somebody saved a copy of the vault or has the old password on paper.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies of the vault from before still open with the old password.'**
+  String get oldPasswordCopies;
+
+  /// Button below setupPlaceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a place'**
+  String get setupPlaceAction;
+
+  /// In the empty list of entries, while the suggestion to add the first one is beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your logins will be here.'**
+  String get emptyVaultLogins;
+
   /// Label of the field for the name of a new vault.
   ///
   /// In en, this message translates to:

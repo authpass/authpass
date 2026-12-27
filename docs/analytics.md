@@ -85,6 +85,15 @@ that steps are counted, and has a button to turn it off.
 | typeWords | Typing them once |
 | ownPassword | Choosing an own password instead |
 | quickUnlock | Offer to unlock with biometrics. For an own password it is a switch, so it has no `seen` |
+| firstLogin | Suggestion to save a first login |
+| autofill | Suggestion to turn on AutoFill |
+| secondPlace | Suggestion to keep the vault in the cloud, too |
+| placeChoice | The page which offers AuthPass Cloud for that |
+| cloudEmail | Entering the email address for AuthPass Cloud |
+| cloudLink | Waiting until the link in the email is opened |
+| placeSaved | Has no `seen`. The vault was saved in the second place |
+| paper | Suggestion to have the master password on paper |
+| after7days, after28days | How far somebody got by then, see below |
 | stopped | The app ended before the vault was there. The event name is the step |
 
 | Event name | Meaning |
@@ -96,9 +105,26 @@ that steps are counted, and has a button to turn it off.
 | own | Chose an own password instead |
 | later | Did not want it now |
 | back | Went back |
+| cloud, other | Chose AuthPass Cloud or something else, or saved the vault there |
+| copy | Only saved a copy |
+| printed | Printed the sheet. `done` is when the password is on it |
+| failed | Sending the link, saving or printing didn't work |
 
 To see where people leave, compare `seen` with `done` for each step, and
-look at `stopped`. The profile keeps the name of the last step until the
+look at `stopped`.
+
+The suggestions after creating the vault have `seen` once, `later` if somebody
+put them off, and `done` however it was done. A week and four weeks after
+creating the vault, its first use sends `opened` and the name of every step
+which is done by then. Compare those with `opened`, not with the vaults
+created: the rest did not come back.
+
+For AuthPass Cloud, the way is `placeChoice` cloud, `cloudEmail` done,
+`cloudLink` done and `placeSaved` cloud. On `cloudEmail`, `done` means that the
+link was sent. On `cloudLink`, it means that it was opened, and `changed` that
+somebody went back for another address. The address is never part of an event.
+
+The profile keeps the name of the last step until the
 next start. It is only written while statistics are shared, and discarded
 if they are off by then. The words, the strength of a
 password and the name of the vault are never part of an event.

@@ -241,6 +241,7 @@ void main() {
         providers: [
           Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
           Provider<KdbxBloc>.value(value: bloc),
+          Provider.value(value: bloc.openedFiles),
           Provider.value(value: AppData((b) => b.fetchWebsiteIcons = false)),
           ChangeNotifierProvider<AuthPassCloudBloc>.value(value: _Cloud()),
           Provider<Analytics>.value(value: _Analytics()),
