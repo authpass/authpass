@@ -780,6 +780,14 @@ class _EntryDetailsState extends State<EntryDetails> {
     return true;
   }
 
+  /// Whether [key] takes part in manual reordering: a visible custom
+  /// field. Common and TOTP fields keep their fixed places, and passkey
+  /// fields have no row here to move.
+  bool _isMovableField(KdbxKey key, CommonFields commonFields) =>
+      !commonFields.isCommon(key) &&
+      !commonFields.isTotp(key) &&
+      !KdbxPasskey.isField(key);
+
   void _initFields(CommonFields commonFields) {
     final fields = widget.fields;
     // Passkeys have their own read-only row, so that the private key cannot
@@ -935,7 +943,7 @@ class _EntryDetailsState extends State<EntryDetails> {
               ..._fieldKeys!
                   .map((f) {
                     final customKeys = _fieldKeys!
-                        .where((e) => e.item3 == null)
+                        .where((e) => _isMovableField(e.item2, commonFields))
                         .map((e) => e.item2)
                         .toList();
                     final position = customKeys.indexOf(f.item2);
@@ -951,13 +959,14 @@ class _EntryDetailsState extends State<EntryDetails> {
                       hasUnsavedEdit: (field) =>
                           _fieldStateFor(field)?._unsavedEdit != null,
                       onValuesMoved: _rebuildFields,
-                      onMove: f.item3 != null
+                      onMove: !_isMovableField(f.item2, commonFields)
                           ? null
                           : (direction) {
                               if (widget.fields.moveKey(
                                 f.item2,
                                 direction,
-                                canMove: (key) => !commonFields.isCommon(key),
+                                canMove: (key) =>
+                                    _isMovableField(key, commonFields),
                               )) {
                                 setState(() => _initFields(commonFields));
                               }

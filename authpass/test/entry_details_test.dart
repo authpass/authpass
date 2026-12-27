@@ -583,6 +583,61 @@ void main() {
       expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
     });
 
+    test('a move skips a field deleted in the draft', () {
+      draft.removeString(KdbxKey('Beta'));
+      expect(draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true), isTrue);
+      expect(draftKeys(), ['Gamma', 'Alpha', 'Delta']);
+    });
+
+    test('renaming onto a deleted field name keeps a single slot', () {
+      draft.removeString(KdbxKey('Beta'));
+      draft.renameKey(KdbxKey('Gamma'), KdbxKey('Beta'));
+      expect(draftKeys(), ['Alpha', 'Beta', 'Delta']);
+      expect(draft.commit(), isTrue);
+      expect(entryKeys(), ['Alpha', 'Beta', 'Delta']);
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'g');
+    });
+
+    test('an external reorder is adopted on refresh', () {
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+    });
+
+    test('saving an unrelated edit keeps an external reorder', () {
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.setString(KdbxKey('Beta'), PlainValue('edited'));
+      expect(draft.commit(), isTrue);
+      expect(entryKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'edited');
+    });
+
+    test('a local and an external reorder conflict', () {
+      draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true);
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.setString(KdbxKey('Beta'), PlainValue('edited'));
+      expect(draft.commit(), isFalse);
+      // The draft keeps its edit, the entry keeps the external order.
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'edited');
+      expect(entryKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+      expect(entry.getString(KdbxKey('Beta'))?.getText(), 'b');
+    });
+
     test('a rename keeps the field in place after commit', () {
       draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
       expect(draftKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);

@@ -9,7 +9,8 @@ import 'package:kdbx/kdbx.dart';
 class EntryFieldDraft {
   EntryFieldDraft(this._entry, {this.onChanged})
     : _original = Map.fromEntries(_entry.stringEntries),
-      _order = _entry.stringEntries.map((e) => e.key).toList();
+      _order = _entry.stringEntries.map((e) => e.key).toList(),
+      _baselineOrder = _entry.stringEntries.map((e) => e.key).toList();
 
   final KdbxEntry _entry;
   final Map<KdbxKey, StringValue?> _original;
@@ -18,6 +19,12 @@ class EntryFieldDraft {
   /// hold the values; this list alone decides where a field sits, so a
   /// manual reorder only has to move keys here.
   final List<KdbxKey> _order;
+
+  /// The entry's field order as last seen in the vault (at creation, at
+  /// the last refresh which adopted it, or after the last commit). A
+  /// difference between the vault and this is an external reorder, and
+  /// between [_order] and this a local one; both together conflict.
+  List<KdbxKey> _baselineOrder;
   final VoidCallback? onChanged;
   final _changes = <KdbxKey, StringValue?>{};
 
@@ -47,15 +54,64 @@ class EntryFieldDraft {
       ? _changes[key] != null
       : _original.containsKey(key);
 
+  static bool _sameOrder(List<KdbxKey> a, List<KdbxKey> b) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].key != b[i].key) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// [order] reduced to the keys also in [other]: whether two orders
+  /// disagree about the fields they share, ignoring added and removed
+  /// fields, whose positions a move never decides.
+  static List<KdbxKey> _sharedOrder(List<KdbxKey> order, List<KdbxKey> other) {
+    final shared = other.toSet();
+    return order.where(shared.contains).toList();
+  }
+
+  bool _reorderedAgainst(List<KdbxKey> order, List<KdbxKey> baseline) =>
+      !_sameOrder(
+        _sharedOrder(order, baseline),
+        _sharedOrder(baseline, order),
+      );
+
+  /// Whether the fields were moved in this editor since the baseline.
+  bool get _hasLocalReorder => _reorderedAgainst(keys.toList(), _baselineOrder);
+
+  /// Whether another editor or a sync reordered the entry's fields
+  /// since the baseline, where [liveOrder] is the entry's current one.
+  bool _hasExternalReorder(List<KdbxKey> liveOrder) =>
+      _reorderedAgainst(liveOrder, _baselineOrder);
+
+  /// Take over the vault's current field order, keeping fields it does
+  /// not have (staged additions and deletions) after the ones it does.
+  void _adoptLiveOrder(List<KdbxKey> liveOrder) {
+    final adopted = [
+      ...liveOrder.where(_order.contains),
+      ..._order.where((key) => !liveOrder.contains(key)),
+    ];
+    _order
+      ..clear()
+      ..addAll(adopted);
+    _baselineOrder = liveOrder;
+  }
+
   /// Move [key] one step in [direction] (-1 or 1) among the fields for
   /// which [canMove] holds, leaving the others (the common fields) at
-  /// their positions. Returns whether the field actually moved.
+  /// their positions. Deleted fields are never move targets, although
+  /// they stay in [_order] until the deletion is committed. Returns
+  /// whether the field actually moved.
   bool moveKey(
     KdbxKey key,
     int direction, {
     required bool Function(KdbxKey) canMove,
   }) {
-    final movable = _order.where(canMove).toList();
+    final movable = _order.where((k) => _isPresent(k) && canMove(k)).toList();
     final index = movable.indexOf(key);
     final target = index + direction;
     if (index < 0 || target < 0 || target >= movable.length) {
@@ -110,8 +166,16 @@ class EntryFieldDraft {
     _changes[from] = null;
     // KdbxKey ignores case. Reinsert to retain the new spelling.
     _changes.remove(to);
+    // A destination name left in [_order] by a staged deletion would
+    // duplicate the key once the renamed field takes its slot, so drop
+    // that slot first (a case-only rename keeps its own slot).
+    var position = _order.indexOf(from);
+    final destination = _order.indexOf(to);
+    if (destination >= 0 && destination != position) {
+      _order.removeAt(destination);
+      position = _order.indexOf(from);
+    }
     // The renamed field keeps the old field's position.
-    final position = _order.indexOf(from);
     if (position >= 0) {
       _order[position] = to;
     }
@@ -152,6 +216,12 @@ class EntryFieldDraft {
   /// controllers, undo histories and OTP timers must be replaced.
   Set<KdbxKey> refresh({required bool Function(KdbxKey) hasPendingEdit}) {
     final liveKeys = _entry.stringEntries.map((e) => e.key).toSet();
+    final liveOrder = _entry.stringEntries.map((e) => e.key).toList();
+    // An external reorder is adopted unless this editor reordered too:
+    // then the baseline stays, so commit can still report the conflict.
+    if (_hasExternalReorder(liveOrder) && !_hasLocalReorder) {
+      _adoptLiveOrder(liveOrder);
+    }
     final refreshed = <KdbxKey>{};
     for (final key in _externalChanges(liveKeys)) {
       if (_changes.containsKey(key) || hasPendingEdit(key)) {
@@ -175,6 +245,11 @@ class EntryFieldDraft {
       }
       refreshed.add(key);
     }
+    // Follow the vault's order (and spellings) unless a local and an
+    // external reorder compete, which commit still has to report.
+    if (!_hasExternalReorder(liveOrder) || !_hasLocalReorder) {
+      _baselineOrder = liveOrder;
+    }
     return refreshed;
   }
 
@@ -184,6 +259,16 @@ class EntryFieldDraft {
     final oldKeys = _entry.stringEntries.map((e) => e.key).toSet();
     if (_externalChanges(oldKeys).any(_changes.containsKey)) {
       return false;
+    }
+    // A reorder on both sides is a conflict like a value edit on both
+    // sides. Without a local reorder the vault's order is adopted, so
+    // saving an unrelated edit never restores a stale order.
+    final liveOrder = _entry.stringEntries.map((e) => e.key).toList();
+    if (_hasExternalReorder(liveOrder)) {
+      if (_hasLocalReorder && _reorderedAgainst(keys.toList(), liveOrder)) {
+        return false;
+      }
+      _adoptLiveOrder(liveOrder);
     }
     for (final change in _changes.entries) {
       final oldKey = oldKeys.lookup(change.key);
@@ -209,9 +294,10 @@ class EntryFieldDraft {
     // what the KDBX file stores. Without a manual move or a rename this
     // matches the entry already and changes nothing.
     _entry.reorderStrings(keys);
+    _baselineOrder = _entry.stringEntries.map((e) => e.key).toList();
     _order
       ..clear()
-      ..addAll(_entry.stringEntries.map((e) => e.key));
+      ..addAll(_baselineOrder);
     _original
       ..clear()
       ..addAll(Map.fromEntries(_entry.stringEntries));
