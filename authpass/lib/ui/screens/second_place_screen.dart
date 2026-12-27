@@ -377,7 +377,12 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
           ? source
           : null;
     } on Exception catch (error, stackTrace) {
-      _logger.warning('Unable to look for the old file.', error, stackTrace);
+      // Without details, which can have the path.
+      _logger.warning(
+        'Unable to look for the old file. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
       return null;
     }
   }

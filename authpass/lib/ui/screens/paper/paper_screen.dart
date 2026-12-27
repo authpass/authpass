@@ -56,7 +56,12 @@ class _PaperScreenState extends State<PaperScreen> with FutureTaskStateMixin {
       await widget.print(await sheet.toPdf(textDirection), position);
       wasPrinted = true;
     } catch (error, stackTrace) {
-      _logger.warning('Unable to print the sheet.', error, stackTrace);
+      // Without details, which can have the path.
+      _logger.warning(
+        'Unable to print the sheet. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
     }
     if (widget.progress.setup.isFirst) {
       analytics.trackOnboarding(

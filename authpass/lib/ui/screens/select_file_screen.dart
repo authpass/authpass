@@ -611,7 +611,12 @@ class _RecentVaultTile extends StatelessWidget {
       try {
         await source.deleteCache();
       } on Exception catch (error, stackTrace) {
-        _logger.warning('Unable to remove a copy.', error, stackTrace);
+        // Without details, which can have the path.
+        _logger.warning(
+          'Unable to remove a copy. ${error.runtimeType}',
+          null,
+          stackTrace,
+        );
       }
     }
   }
