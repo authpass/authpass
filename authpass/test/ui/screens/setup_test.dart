@@ -353,6 +353,30 @@ void main() {
       expect(storedStep(), isNull);
     });
 
+    for (final (count, others) in [
+      (true, <OpenedFile>[]),
+      (false, [recentVault('Work', '/a/work.kdbx')]),
+    ]) {
+      testWidgets('remembers what is left to do, first: $count', (
+        tester,
+      ) async {
+        await showWords(tester, appData: recentVaults(others));
+        final appDataBloc = bloc.appDataBloc as FakeAppDataBloc;
+        // Creating a vault opens it, which adds it.
+        appDataBloc.appData = appDataBloc.appData.rebuild(
+          (b) => b.previousFiles.add(recentVault(bloc.source.uuid, '/new')),
+        );
+        await tapText(tester, loc.passphraseWritten);
+        await type(tester, words(tester).join(' '));
+        await tapText(tester, loc.createVaultAction);
+        final setup = appDataBloc.appData
+            .recentFileByUuid(bloc.source.uuid)!
+            .setup!;
+        expect(setup.isFirst, count);
+        expect(setup.done, isEmpty);
+      });
+    }
+
     testWidgets('no step is kept without statistics', (tester) async {
       await showWords(tester);
       expect(storedStep(), isNull);

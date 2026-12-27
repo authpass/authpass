@@ -62,6 +62,40 @@ class SimpleEnumSerializer<T> extends PrimitiveSerializer<T> {
   String get wireName => T.toString();
 }
 
+/// What somebody did after creating a vault, and what they put off. See
+/// `SetupProgress`.
+abstract class VaultSetup implements Built<VaultSetup, VaultSetupBuilder> {
+  factory VaultSetup([void Function(VaultSetupBuilder b) updates]) =
+      _$VaultSetup;
+
+  VaultSetup._();
+
+  static Serializer<VaultSetup> get serializer => _$vaultSetupSerializer;
+
+  DateTime get createdAt;
+
+  /// Whether this was the first vault here. Only that one is counted.
+  bool get isFirst;
+
+  /// Names of `SetupTask` which were suggested.
+  BuiltSet<String> get seen;
+
+  /// Names of `SetupTask` which were done.
+  BuiltSet<String> get done;
+
+  /// Names of `SetupTask` which are not suggested any more.
+  BuiltSet<String> get putOff;
+
+  /// When something was put off last.
+  DateTime? get putOffAt;
+
+  /// After how many days it was counted last what is done.
+  int? get checkedDays;
+
+  @BuiltValueHook(initializeBuilder: true)
+  static void _setDefaults(VaultSetupBuilder b) => b..isFirst = false;
+}
+
 abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
   factory OpenedFile([void Function(OpenedFileBuilder b) updates]) =
       _$OpenedFile;
@@ -108,6 +142,9 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
 
   /// [autofillEnabled], with "never chosen" resolved. Read this, not the field.
   bool get autofillEnabledOrDefault => autofillEnabled ?? true;
+
+  /// Only for a vault which was created here.
+  VaultSetup? get setup;
 
   Color? get color => colorCode == null ? null : Color(colorCode!);
 
@@ -399,6 +436,7 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 @SerializersFor([
   AppData,
   OpenedFile,
+  VaultSetup,
 ])
 Serializers serializers =
     (_$serializers.toBuilder()
@@ -461,12 +499,17 @@ class AppDataBloc {
     // mirror stops being refreshed while the switch still reads as on.
     final autofillEnabled =
         recentFile?.autofillEnabled ?? oldFile?.autofillEnabled;
+    // As it is now. [oldFile] is from when the vault was opened.
+    final setup =
+        (recentFile == null ? null : data.recentFileByUuid(recentFile.uuid))
+            ?.setup;
     var openedFile = OpenedFile.fromFileSource(
       file,
       name,
       (b) => b
         ..colorCode = colorCode
-        ..autofillEnabled = autofillEnabled,
+        ..autofillEnabled = autofillEnabled
+        ..setup = setup?.toBuilder(),
     );
     // Choosing an existing path through the system picker can give it a
     // new UUID. Preserve an exclusion before replacing its recent record.
@@ -476,7 +519,25 @@ class AppDataBloc {
         )) {
       openedFile = openedFile.rebuild((b) => b.autofillEnabled = false);
     }
+    if (openedFile.setup == null) {
+      final same = data.previousFiles.firstWhereOrNull(
+        (f) => f.setup != null && f.isSameFileAs(openedFile),
+      );
+      if (same != null) {
+        openedFile = openedFile.rebuild((b) => b.setup.replace(same.setup!));
+      }
+    }
     _logger.finest('openedFile: $openedFile');
+    if (setup != null && recentFile!.uuid != file.uuid) {
+      // It goes with the vault. The file which is left behind can still be
+      // opened, but nothing is suggested or counted for it.
+      final old = data.previousFiles.indexWhere(
+        (file) => file.uuid == recentFile.uuid,
+      );
+      b.previousFiles[old] = data.previousFiles[old].rebuild(
+        (b) => b.setup = null,
+      );
+    }
     // TODO remove potential old storages?
     b.previousFiles.removeWhere((file) => file.isSameFileAs(openedFile));
     b.previousFiles.add(openedFile);
@@ -485,23 +546,22 @@ class AppDataBloc {
 
   Future<AppData> load() => store.load();
 
-  final _webUpdateLock = Lock();
+  /// Each update starts with what the one before it stored.
+  final _updateLock = Lock();
 
   Future<T> update<T>(
     T Function(AppDataBuilder builder, AppData data) updater,
-  ) async {
-    if (!kIsWeb) {
-      return await _update(await store.load(), updater);
-    }
-    return await _webUpdateLock.synchronized(
-      () async => await _update(await _loadFromBrowser(), updater),
-    );
-  }
+  ) => _updateLock.synchronized(
+    () async => await _update(
+      kIsWeb ? await _loadFromBrowser() : await store.load(),
+      updater,
+    ),
+  );
 
   /// Takes over what another tab has changed since. Only the web has tabs.
   Future<AppData> refresh() async {
     if (kIsWeb) {
-      await _webUpdateLock.synchronized(() async {
+      await _updateLock.synchronized(() async {
         final stored = await _loadFromBrowser();
         if (stored != await store.load()) {
           await store.save(stored);
@@ -555,4 +615,35 @@ class AppDataBloc {
     });
     return updated;
   }
+}
+
+/// Changes the [VaultSetup] of a vault.
+extension VaultSetups on AppDataBloc {
+  /// Remembers that the vault with this [uuid] was created here.
+  Future<void> startSetup(String uuid, {required bool isFirst}) => _updateFile(
+    uuid,
+    (b) => b.setup
+      ..createdAt = clock.now().toUtc()
+      ..isFirst = isFirst,
+  );
+
+  /// Does nothing for a vault which was not created here.
+  Future<void> updateSetup(
+    String uuid,
+    void Function(VaultSetupBuilder b) updates,
+  ) => _updateFile(uuid, (b) {
+    if (b.build().setup != null) {
+      updates(b.setup);
+    }
+  });
+
+  Future<void> _updateFile(
+    String uuid,
+    void Function(OpenedFileBuilder b) updates,
+  ) => update((b, data) {
+    final index = data.previousFiles.indexWhere((file) => file.uuid == uuid);
+    if (index >= 0) {
+      b.previousFiles[index] = data.previousFiles[index].rebuild(updates);
+    }
+  });
 }

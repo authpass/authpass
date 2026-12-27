@@ -2311,6 +2311,12 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t verify this match. Only share your password if you trust this app.'**
   String get autofillPasswordOnlyWarning;
 
+  /// Android autofill confirmation when someone taps a suggestion that has been on screen for more than a minute, or that was used before. The website matches the saved login.
+  ///
+  /// In en, this message translates to:
+  /// **'This suggestion isn’t new. Only share this login if you still want to sign in here.'**
+  String get autofillOldWarning;
+
   /// Heading above the Android package that will receive the login.
   ///
   /// In en, this message translates to:
@@ -6559,6 +6565,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Undo'**
   String get setupStatisticsUndo;
+
+  /// Page of the settings with what is left to do after creating a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting set up'**
+  String get setupPageTitle;
+
+  /// At the top of the page setupPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What you put off is waiting here.'**
+  String get setupPageLead;
+
+  /// Below setupPageTitle in the overview of the settings.
+  ///
+  /// In en, this message translates to:
+  /// **'{left, plural, =0{All done} =1{1 thing left} other{{left} things left}}'**
+  String setupPageSummary(int left);
+
+  /// Below something on the page setupPageTitle which was done already, like setupPartLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get setupDone;
+
+  /// Tooltip of the button which closes the suggestion for the next step after creating a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get setupNotNow;
+
+  /// Shown after setupNotNow was pressed. The text in quotes is setupPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It is waiting in the settings, under “Getting set up”.'**
+  String get setupPutOff;
+
+  /// One of three things which make a new vault complete. It is always done.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get setupPartPassword;
+
+  /// One of three things which make a new vault complete: an entry with a login.
+  ///
+  /// In en, this message translates to:
+  /// **'First login'**
+  String get setupPartLogin;
+
+  /// One of three things which make a new vault complete: it is saved somewhere else than only on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Second place'**
+  String get setupPartPlace;
+
+  /// Something to set up for a new vault: AuthPass enters logins in apps and websites.
+  ///
+  /// In en, this message translates to:
+  /// **'Fills in for you'**
+  String get setupPartAutofill;
+
+  /// Title of the suggestion to save the first login.
+  ///
+  /// In en, this message translates to:
+  /// **'Let AuthPass sign you in once'**
+  String get setupLoginTitle;
+
+  /// Below setupLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a login you need often. After that you’ll never type it again.'**
+  String get setupLoginText;
+
+  /// Button below setupLoginText.
+  ///
+  /// In en, this message translates to:
+  /// **'Add my first login'**
+  String get setupLoginAction;
+
+  /// Title of the suggestion to turn on AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Let AuthPass fill in for you'**
+  String get setupAutofillTitle;
+
+  /// Below setupAutofillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on once in the settings of your phone.'**
+  String get setupAutofillText;
+
+  /// Button below setupAutofillText.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on'**
+  String get setupAutofillAction;
+
+  /// Title of the suggestion to save a vault in the cloud, too.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is only on this phone'**
+  String get setupPlacePhone;
+
+  /// Title of the suggestion to save a vault in the cloud, too.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is only on this computer'**
+  String get setupPlaceComputer;
+
+  /// Title of the suggestion to save a vault in the cloud, too.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is only in this browser'**
+  String get setupPlaceBrowser;
+
+  /// Below a title like setupPlacePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose it, the passwords are gone. Keep the vault in a second place, too.'**
+  String get setupPlaceText;
+
+  /// Button below setupPlaceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a place'**
+  String get setupPlaceAction;
+
+  /// In the empty list of entries, while the suggestion to add the first one is beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your logins will be here.'**
+  String get emptyVaultLogins;
 
   /// Label of the field for the name of a new vault.
   ///

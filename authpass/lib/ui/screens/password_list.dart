@@ -5,12 +5,14 @@ import 'dart:math';
 
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/autofill/autofill_switch.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -24,7 +26,6 @@ import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/entry_code.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/group_list.dart';
-import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/entry_avatar.dart';
@@ -34,6 +35,8 @@ import 'package:authpass/ui/widgets/notice.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/savefile/save_changed_files.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
+import 'package:authpass/ui/widgets/setup_card.dart';
+import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/ui/widgets/swipe_to_copy.dart';
@@ -47,7 +50,6 @@ import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/predefined_icons.dart';
 import 'package:authpass/utils/text_sort.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
-import 'package:autofill_service/autofill_service.dart';
 import 'package:built_collection/built_collection.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 // import 'package:collection/collection.dart' show IterableExtension;
@@ -374,32 +376,19 @@ class _PasswordListContentState extends State<PasswordListContent>
       widget._onEntrySelected(entry, type);
       return;
     }
-    final analytics = context.read<Analytics>();
-    final events = analytics.events;
     if (widget.isAutofillSelector && type == EntrySelectionType.activeOpen) {
-      final request = _autofillRequest;
-      if (request != null &&
-          await request.fill(
-            context,
-            entry,
-            context.read<CommonFields>(),
-            analytics.trackAutofillOutcome,
-          )) {
-        events.trackAutofillSelect();
-      }
+      await _fillAutofill(entry);
       return;
     }
     widget._onEntrySelected(entry, type);
-    events.trackSelectEntry(type: type);
+    context.read<Analytics>().events.trackSelectEntry(type: type);
   }
 
   //  final _isolateRunner = IsolateRunner.spawn();
 
-  AutofillServiceStatus? _autofillStatus;
-
-  /// iOS's answer to the same question [_autofillStatus] asks on android.
+  /// Whether the phone lets AuthPass fill in logins.
   /// Null until asked, and on every other platform.
-  bool? _iosAutofillEnabled;
+  bool? _autofillOn;
   bool? _dismissedAutofillSuggestion;
 
   @override
@@ -433,34 +422,13 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (AuthPassPlatform.isWeb) {
       return;
     }
-    if (AuthPassPlatform.isIOS) {
-      // The autofill_service plugin has no iOS implementation — its method
-      // channel answers every call with a version string — so asking it here
-      // would only throw. iOS keeps the answer in the credential identity
-      // store instead.
-      _iosAutofillEnabled = await context
-          .read<KdbxBloc>()
-          .autofillIdentities
-          .isEnabled();
-      _logger.fine(
-        'autofill credential provider enabled: $_iosAutofillEnabled',
-      );
-    } else {
-      _autofillStatus = await AutofillService().status();
-    }
+    _autofillOn = await AutofillSwitch.isOn(context.read<KdbxBloc>());
+    _logger.fine('autofill enabled: $_autofillOn');
     if (!mounted) {
       return;
     }
     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-      context.read<Analytics>().trackAutofillState(
-        AuthPassPlatform.isIOS
-            ? _iosAutofillEnabled
-            : switch (_autofillStatus) {
-                AutofillServiceStatus.enabled => true,
-                AutofillServiceStatus.disabled => false,
-                _ => null,
-              },
-      );
+      context.read<Analytics>().trackAutofillState(_autofillOn);
     }
     setState(() {});
   }
@@ -491,6 +459,25 @@ class _PasswordListContentState extends State<PasswordListContent>
     context.read<Analytics>().events.trackAutofillFilter(
       matched: matches.isNotEmpty,
     );
+    // Somebody already chose this login in an old suggestion. The list stays
+    // behind the question, for choosing another one.
+    if (request.tappedLogin(widget.kdbxBloc) case final entry?) {
+      await _fillAutofill(entry, old: true);
+    }
+  }
+
+  Future<void> _fillAutofill(KdbxEntry entry, {bool old = false}) async {
+    final analytics = context.read<Analytics>();
+    if (await _autofillRequest?.fill(
+          context,
+          entry,
+          context.read<CommonFields>(),
+          analytics.trackAutofillOutcome,
+          old: old,
+        ) ==
+        true) {
+      analytics.events.trackAutofillSelect();
+    }
   }
 
   /// Whether the list currently shows url matches rather than a text search.
@@ -1180,6 +1167,14 @@ class _PasswordListContentState extends State<PasswordListContent>
   BuiltList<String>? _dismissedLocalFiles;
   bool _dismissedLocalFilesReady = false;
 
+  /// Whether [SetupCard] takes care of this vault, instead of the notices.
+  bool _isSetUpHere(FileSource source) =>
+      widget.appData.recentFileByUuid(source.uuid)?.setup != null;
+
+  bool get _hasSetup => context.watch<KdbxBloc>().openedFilesWithSources.any(
+    (file) => _isSetUpHere(file.key),
+  );
+
   List<Widget>? _buildBackupWarningBanners() {
     final kdbxBloc = context.watch<KdbxBloc>();
     final loc = AppLocalizations.of(context);
@@ -1199,7 +1194,8 @@ class _PasswordListContentState extends State<PasswordListContent>
         .where(
           (element) =>
               !(_dismissedLocalFiles?.contains(element.key.uuid) ?? false),
-        );
+        )
+        .where((file) => !_isSetUpHere(file.key));
     if (localFiles3.isNotEmpty && _dismissedLocalFilesReady) {
       final file = localFiles3.first;
       final analytics = context.watch<Analytics>();
@@ -1241,13 +1237,10 @@ class _PasswordListContentState extends State<PasswordListContent>
     // yes, autofill silently does nothing on either.
     // Both compare against a value that is null until asked, so neither shows
     // the banner before the answer is in.
-    final isOff = AuthPassPlatform.isIOS
-        ? _iosAutofillEnabled == false
-        : _autofillStatus == AutofillServiceStatus.disabled;
-    if (!isOff) {
+    if (_autofillOn ?? true) {
       return null;
     }
-    if (_dismissedAutofillSuggestion == true) {
+    if (_dismissedAutofillSuggestion == true || _hasSetup) {
       return null;
     }
     final loc = AppLocalizations.of(context);
@@ -1265,15 +1258,7 @@ class _PasswordListContentState extends State<PasswordListContent>
         },
         action: TextButton(
           onPressed: () async {
-            if (AuthPassPlatform.isIOS) {
-              await context.read<KdbxBloc>().autofillIdentities.requestEnable();
-            } else if (AndroidPopupSession.isLauncher) {
-              await Navigator.of(context).push(
-                PreferencesScreen.route(page: SettingsPage.autofill),
-              );
-            } else {
-              await AutofillService().requestSetAutofillService();
-            }
+            await AutofillSwitch.turnOn(context);
             await _updateAutofillPrefs();
             analytics.events.trackAutofillBanner(BannerAction.saved);
           },
@@ -1335,13 +1320,29 @@ class _PasswordListContentState extends State<PasswordListContent>
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => widget.isAutofillSelector
+      ? _build(context, null)
+      : SetupProgressBuilder(
+          builder: (context, vaults) => _build(context, SetupCard.next(vaults)),
+        );
+
+  /// With the [setup] of a new vault, if there is anything to suggest.
+  Widget _build(BuildContext context, SetupCard? setup) {
     final entries = _filteredEntries ?? _allEntries!;
     final picking = widget.picker != null;
     // Whoever searches or went to a group wants to see what is there.
     final showSuggestions = !picking && !_isSearching && _place is AllEntries;
+    // Otherwise it is beside the list.
+    final setupCard = showSuggestions && widget.layout == MainLayout.phone
+        ? setup
+        : null;
     final listPrefix = [
-      if (showSuggestions) ...[
+      if (setupCard != null) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: setupCard,
+        ),
+      ] else if (showSuggestions) ...[
         if (AndroidPopupSession.isLauncher) ...[
           ...?_buildBackupWarningBanners(),
           ...?_buildAutofillSuggestBanners(),
@@ -1423,6 +1424,7 @@ class _PasswordListContentState extends State<PasswordListContent>
             child: isEmptyVault
                 ? NoPasswordsEmptyView(
                     listPrefix: listPrefix,
+                    hasSetup: setup?.task == SetupTask.login,
                     onPrimaryButtonPressed: _createEntry,
                   )
                 : AuthPassScrollbar(
@@ -2012,10 +2014,14 @@ class NoPasswordsEmptyView extends StatelessWidget {
     super.key,
     this.onPrimaryButtonPressed,
     this.listPrefix,
+    this.hasSetup = false,
   });
 
   final List<Widget>? listPrefix;
   final VoidCallback? onPrimaryButtonPressed;
+
+  /// Whether a [SetupCard] has the button already.
+  final bool hasSetup;
 
   @override
   Widget build(BuildContext context) {
@@ -2023,36 +2029,51 @@ class NoPasswordsEmptyView extends StatelessWidget {
     return CustomScrollView(
       slivers: <Widget>[
         SliverList.list(children: listPrefix ?? const []),
-        // Scrolls if there is not enough room, for example with large text.
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Padding(
-            padding: const EdgeInsets.all(32.0),
-            child: Align(
-              alignment: const Alignment(0, -0.7),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const Text(
-                    '🤗️', // NON-NLS
-                    style: TextStyle(fontSize: 64),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    loc.emptyPasswordVaultPlaceholder,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  PrimaryButton(
-                    onPressed: onPrimaryButtonPressed,
-                    child: Text(loc.emptyPasswordVaultButtonLabel),
-                  ),
-                ],
+        if (hasSetup) ...[
+          SliverPadding(
+            // In line with the entries which will be there.
+            padding: const EdgeInsets.all(20),
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                loc.emptyVaultLogins,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
-        ),
+        ] else ...[
+          // Scrolls if there is not enough room, for example with large text.
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.all(32.0),
+              child: Align(
+                alignment: const Alignment(0, -0.7),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Text(
+                      '🤗️', // NON-NLS
+                      style: TextStyle(fontSize: 64),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      loc.emptyPasswordVaultPlaceholder,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    PrimaryButton(
+                      onPressed: onPrimaryButtonPressed,
+                      child: Text(loc.emptyPasswordVaultButtonLabel),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
