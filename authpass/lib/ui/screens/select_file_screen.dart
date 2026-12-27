@@ -1281,7 +1281,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           result: TryUnlockResult.failure,
           errorTitle: loc.errorUnlockFileTitle,
           errorBody: e is NotEnoughMemoryException
-              ? loc.errorUnlockFileMemory
+              ? loc.errorUnlockFileMemory(loc.vaultProtection)
               : loc.errorUnlockFileBody(e),
           stopWatch: stopWatch,
         );

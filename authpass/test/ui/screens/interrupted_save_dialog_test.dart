@@ -195,7 +195,10 @@ void main() {
   testWidgets('explains that there is not enough memory', (tester) async {
     bloc.openError = const NotEnoughMemoryException();
     await enterPassword(tester);
-    expect(find.text(loc.errorUnlockFileMemory), findsOneWidget);
+    expect(
+      find.text(loc.errorUnlockFileMemory(loc.vaultProtection)),
+      findsOneWidget,
+    );
     Navigator.of(tester.element(find.byType(AlertDialog))).pop();
     await tester.pumpAndSettle();
 

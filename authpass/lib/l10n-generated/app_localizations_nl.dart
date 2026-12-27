@@ -1554,8 +1554,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get errorUnlockFileTitle => 'Kan bestand niet openen';
 
   @override
-  String get errorUnlockFileMemory =>
-      'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. On its page about the vault, you can choose a setting which needs less.';
+  String errorUnlockFileMemory(String protection) {
+    return 'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. There, the page about the vault has \"$protection\", with settings which need less.';
+  }
 
   @override
   String errorUnlockFileBody(Object error) {

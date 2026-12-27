@@ -1410,7 +1410,8 @@ class KdbxBloc {
   /// read.
   ///
   /// Throws a [KdbxInvalidKeyException] if [credentials] are not the ones of
-  /// that save, as a damaged file cannot always tell.
+  /// that save, as a damaged file cannot always tell. Without enough memory,
+  /// nothing is known about the copy.
   Future<RecoveryCopy?> _usableRecoveryCopy(
     FileSource file,
     Credentials credentials,
@@ -1424,6 +1425,8 @@ class KdbxBloc {
       (await kdbxFormat.read(copy.bytes, credentials)).dispose();
       return copy;
     } on KdbxInvalidKeyException {
+      rethrow;
+    } on NotEnoughMemoryException {
       rethrow;
     } catch (e, stackTrace) {
       _logger.warning('Cannot read the recovery copy.', e, stackTrace);

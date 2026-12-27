@@ -15,7 +15,7 @@ release notes. Untagged entries go everywhere.
 * Help with your first vault.
 * Import passwords from other apps. Thanks to 01000001x01001110x01010011x01001000.
 * Fix one-time codes of some tokens.
-* [android, ios, linux, macos, windows] Say so if a vault needs too much memory.
+* [android, ios, linux, macos, windows] Explains if a vault needs too much memory.
 * [android] Fix AutoFill menus in dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.

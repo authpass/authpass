@@ -2711,11 +2711,11 @@ abstract class AppLocalizations {
   /// **'Unable to open vault'**
   String get errorUnlockFileTitle;
 
-  /// Shown if a vault cannot be opened, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has. The page about a vault has this setting.
+  /// Shown if a vault cannot be opened, because its protection against guessing (see vaultProtectionIntro) needs more memory than the device has. Also shown for a vault which was chosen for a comparison.
   ///
   /// In en, this message translates to:
-  /// **'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. On its page about the vault, you can choose a setting which needs less.'**
-  String get errorUnlockFileMemory;
+  /// **'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. There, the page about the vault has \"{protection}\", with settings which need less.'**
+  String errorUnlockFileMemory(String protection);
 
   /// generic error when opening a file (description)
   ///

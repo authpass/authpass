@@ -1,6 +1,7 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/database_comparison.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -89,7 +90,9 @@ Future<void> compareWithAnotherDatabase(
     await DialogUtils.showErrorDialog(
       context,
       loc.compareDatabasesErrorTitle,
-      loc.compareDatabasesErrorBody,
+      e is NotEnoughMemoryException
+          ? loc.errorUnlockFileMemory(loc.vaultProtection)
+          : loc.compareDatabasesErrorBody,
       routeAppend: 'compareDatabases',
     );
   }
