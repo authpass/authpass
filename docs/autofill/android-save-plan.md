@@ -187,6 +187,7 @@ On 27 December 2026.
 - An app which Android hides from us has no checkbox, like one with several signers.
 - A website is compared by its registrable domain, over all addresses of the login,
   also protected ones. An address that AuthPass can't read counts as another domain.
+  A website which the vault wouldn't take, such as an IP address, has no checkbox.
 - An old suggestion asks even if it only led to the search or the unlock, for every
   login in that window. An allowed login then shows that the suggestion isn't new,
   and no checkbox.
@@ -214,6 +215,10 @@ can't check a certificate itself, so a small replacement does it there.
 | Firefox, login without a website | The checkbox adds the website to the vault file. The next fill doesn't ask |
 | Firefox, login of another domain | No checkbox |
 | Firefox, after an unlock | No checkbox |
+| Chrome, set to use another service, with an open vault | The same as in Firefox |
+| The app updated with a properly replaced certificate | Still fills without a question |
+| Largest text and a long app name, upright and in landscape | Everything can be reached by scrolling |
+| The phone turned while the window asks | Back to the search, nothing is shared |
 
 **Large vaults.** The first version hashed every login once something was allowed in
 the app. With 5000 logins that took 1.5 seconds on the phone, so there was only
@@ -224,10 +229,9 @@ without a permission. Measured with an optimized build, five requests each.
 
 **Untested**
 
-- Chrome, which wasn't set to use another service on that phone.
-- An app whose developer replaced the certificate properly.
 - Adding a website to a cloud vault.
-- How the windows look with long names, large text and in landscape.
+- How the native window looks with large text. It blocks screenshots, so only the
+  order of its elements and the scrolling were checked.
 
 ## 3. Save after signing in
 
