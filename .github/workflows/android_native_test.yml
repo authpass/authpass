@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 25
       - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v4
       # Robolectric downloads Android by itself, outside of Gradle's cache.
