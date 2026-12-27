@@ -298,7 +298,24 @@ enum AutofillVaultStore {
   /// passcode cannot open these items, so `.deviceOwnerAuthentication` would
   /// authenticate and still return nothing; and the keys are invalidated by
   /// re-enrolling Face ID, which is intended — the next save re-caches them.
+  ///
+  /// iOS refuses to ask while it is still opening this screen, even if the view
+  /// has appeared already. So this tries again for a moment.
   private static func authenticate(reason: String) async throws -> LAContext {
+    let giveUp = ContinuousClock.now + .seconds(3)
+    while true {
+      do {
+        return try await askOnce(reason: reason)
+      } catch LAError.notInteractive {
+        guard ContinuousClock.now < giveUp else {
+          throw StoreError.cancelled
+        }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+    }
+  }
+
+  private static func askOnce(reason: String) async throws -> LAContext {
     let context = LAContext()
     // Hides the button for the passcode, which cannot open the cached keys.
     context.localizedFallbackTitle = ""
