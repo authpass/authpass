@@ -107,13 +107,20 @@ class AlwaysAllowTest : PopupWindow() {
         })
     }
 
-    /** A new request with one login, as Dart answers it. */
-    private fun suggest(form: AssistStructure = login, permit: String? = LOGIN): String {
+    /** A new request with one login, as Dart answers it. The permissions of
+     * [others] follow in the same answer. */
+    private fun suggest(
+        form: AssistStructure = login,
+        permit: String? = LOGIN,
+        others: List<String> = emptyList(),
+        addresses: List<List<String>> = emptyList(),
+    ): String {
         flutter.calls.clear()
         val plan = app.popupPlan(form)!!
         val id = app.begin()
         app.matches(id, plan, previews = true) {}
-        val data = texts + mapOf("permits" to listOfNotNull(permit), "logins" to listOf("hash"))
+        val data = texts +
+            mapOf("permits" to listOf(permit) + others, "logins" to listOf("hash"), "addresses" to addresses)
         val menu = Menu(id, plan, data, listOf("Account"))
         app.publish(menu)
         app.shownRows.add(plan, menu.logins, SystemClock.elapsedRealtime())
@@ -246,6 +253,78 @@ class AlwaysAllowTest : PopupWindow() {
     }
 
     @Test
+    fun aReplacedCertificateNoLongerCounts() {
+        app.permissions.allow(plan, LOGIN)
+        app.permissions.allow(plan, OTHER_LOGIN)
+        install(APP, "Fixture", "second", past = listOf("first"))
+        assertEquals(State.ALLOWED, app.permissions.check(plan, LOGIN))
+        // Somebody else has the old key.
+        install(APP, "Fixture", "first")
+        assertEquals(State.CHANGED, app.permissions.check(plan, LOGIN))
+        assertEquals(State.CHANGED, app.permissions.check(plan, OTHER_LOGIN))
+        install(APP, "Fixture", "third", past = listOf("first"))
+        assertEquals(State.CHANGED, app.permissions.check(plan, LOGIN))
+        // The developer can replace it again.
+        install(APP, "Fixture", "third", past = listOf("first", "second"))
+        assertEquals(State.ALLOWED, app.permissions.check(plan, LOGIN))
+    }
+
+    @Test
+    fun onlyAProperReplacementIsRemembered() {
+        app.permissions.allow(plan, LOGIN)
+        install(APP, "Fixture", "second")
+        assertEquals(State.CHANGED, app.permissions.check(plan, LOGIN))
+        install(APP, "Fixture", "second", "first")
+        assertEquals(State.CHANGED, app.permissions.check(plan, LOGIN))
+        install(APP, "Fixture", "first")
+        assertEquals(State.ALLOWED, app.permissions.check(plan, LOGIN))
+    }
+
+    @Test
+    fun aPermissionHasToBeFiveMinutesOldForOtherUses() {
+        val minute = 60_000L
+        var time = 100 * minute
+        val permissions = AppPermissions(app) { time }
+        fun settled() = permissions.allowedForAWhile(plan, LOGIN)
+        assertFalse(settled())
+        permissions.allow(plan, LOGIN)
+        assertFalse(settled())
+        time += 5 * minute - 1
+        assertFalse(settled())
+        time += 1
+        assertTrue(settled())
+        assertFalse(permissions.allowedForAWhile(plan, OTHER_LOGIN))
+
+        // The clock was set back.
+        time = 99 * minute
+        assertFalse(settled())
+        time = 105 * minute
+        assertTrue(settled())
+
+        // A new certificate keeps the time, and another one doesn't count.
+        install(APP, "Fixture", "second", past = listOf("first"))
+        assertTrue(settled())
+        install(APP, "Fixture", "third")
+        assertFalse(settled())
+        permissions.allow(plan, LOGIN)
+        assertFalse(settled())
+    }
+
+    @Test
+    fun aPermissionWithoutATimeStillFillsButIsNeverOldEnough() {
+        app.permissions.allow(plan, LOGIN)
+        val store = app.getSharedPreferences("autofill_apps", Context.MODE_PRIVATE)
+        val certificate = store.getString("$APP $LOGIN", null)!!.substringBefore(' ')
+        store.edit().putString("$APP $LOGIN", certificate).commit()
+        val permissions = AppPermissions(app) { Long.MAX_VALUE }
+        assertEquals(State.ALLOWED, permissions.check(plan, LOGIN))
+        assertFalse(permissions.allowedForAWhile(plan, LOGIN))
+        install(APP, "Fixture", "second", past = listOf("first"))
+        assertEquals(State.ALLOWED, permissions.check(plan, LOGIN))
+        assertFalse(permissions.allowedForAWhile(plan, LOGIN))
+    }
+
+    @Test
     fun anAppWithSeveralSignersCannotBeAllowed() {
         install(APP, "Fixture", "first", "second")
         val activity = tap(suggest(), login).get()
@@ -327,10 +406,42 @@ class AlwaysAllowTest : PopupWindow() {
 
     @Test
     fun aWebsiteFillsOnlyIfItIsSavedForTheLogin() {
-        val verified = search(website, mapOf("verified" to true))
+        val addresses = "addresses" to listOf("https://other.example", "https://$SITE")
+        val verified = search(website, mapOf("verified" to true, addresses))
         assertFalse(shows(verified, "title"))
         assertFills(verified, "resolveSearch")
         assertAsks(search(website, emptyMap()))
+        assertAsks(search(website, mapOf(addresses)))
+    }
+
+    @Test
+    fun aWrongMatchFromDartAsks() {
+        for (address in listOf("https://example.com", "http://$SITE", "https://$SITE:8443", SITE)) {
+            assertAsks(search(website, mapOf("verified" to true, "addresses" to listOf(address))))
+        }
+        assertAsks(search(website, mapOf("verified" to true)))
+        // An app has no website, so nothing can match exactly.
+        assertAsks(search(login, mapOf("verified" to true, "addresses" to listOf("https://$SITE"))))
+    }
+
+    @Test
+    fun aWebsiteSuggestionFillsOnlyIfItsOwnAddressMatches() {
+        val right = listOf("https://$SITE")
+        val wrong = listOf("https://other.example")
+        val fills = tap(suggest(website, permit = null, addresses = listOf(right, wrong)), website).get()
+        assertFalse(shows(fills, "title"))
+        assertFills(fills, "resolve")
+        assertAsks(tap(suggest(website, permit = null, addresses = listOf(wrong, right)), website).get())
+        assertAsks(tap(suggest(website, permit = null), website).get())
+    }
+
+    @Test
+    fun aLoginWhichCannotBeAllowedNeverGetsThePermissionOfAnother() {
+        allowOnce()
+        val row = suggest(permit = null, others = listOf(LOGIN))
+        val activity = tap(row, login).get()
+        assertAsks(activity)
+        assertNull(checkbox(activity))
     }
 
     @Test

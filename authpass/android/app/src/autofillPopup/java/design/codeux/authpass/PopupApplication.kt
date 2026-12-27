@@ -61,8 +61,12 @@ internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val l
             return tokens.zip(hashes + null).toMap()
         }
 
-    /** The login of a row, as [AppPermissions] knows it. Null for a website. */
+    /** The login of a row, as [AppPermissions] knows it. Null for a website, and
+     * for a login which can't be allowed. */
     fun permit(index: Int) = (data["permits"] as? List<*>)?.getOrNull(index) as? String
+
+    fun verified(index: Int) = plan.isSavedIn((data["addresses"] as? List<*>)?.getOrNull(index))
+
     var revision = 0
     var selecting = false
     var consumed = false
