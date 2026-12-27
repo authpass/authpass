@@ -1284,20 +1284,11 @@ class _EntryDetailsState extends State<EntryDetails> {
     if (_canScan) {
       try {
         _logger.finer('Opening barcode scanner.');
-        final loc = AppLocalizations.of(context);
-        final barcodeResult = await BarcodeScanHelper.scanBarcode(
-          context,
-          titleText: loc.scanQrCodeTitle,
-          formats: [
-            BarcodeFormat.qrCode,
-            BarcodeFormat.microQRCode,
-          ],
-        );
-
-        if (barcodeResult case ScanResultValid(barcode: final barcode)) {
+        final scanned = await BarcodeScanHelper.scanQrCode(context);
+        if (scanned != null) {
           // awaited, so that a failure parsing the scanned code reaches the
           // catch below instead of escaping it.
-          return await parseInput(barcode.text);
+          return await parseInput(scanned);
         }
       } catch (_) {
         _logger.warning('Error during barcode scanning.');
