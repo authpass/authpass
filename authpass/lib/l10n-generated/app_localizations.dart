@@ -2161,12 +2161,6 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get doneButtonLabel;
 
-  /// Button Label for Password generator settings: use as defaults
-  ///
-  /// In en, this message translates to:
-  /// **'Use as Default'**
-  String get useAsDefault;
-
   /// No description provided for @characterSetLowerCase.
   ///
   /// In en, this message translates to:
@@ -2208,12 +2202,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom Length'**
   String get customLength;
-
-  /// Help text for custom length field
-  ///
-  /// In en, this message translates to:
-  /// **'Only used for length > {customMinLength}'**
-  String customLengthHelperText(Object customMinLength);
 
   /// Message displayed when files were saved. (One or more).
   ///
@@ -3742,6 +3730,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use password'**
   String get generatorUse;
+
+  /// Button in the password generator, next to 'Copy' or 'Use password'. Makes another password.
+  ///
+  /// In en, this message translates to:
+  /// **'Another'**
+  String get generatorAnother;
+
+  /// One of two kinds of passwords in the password generator, next to 'Words'. Random letters, digits and symbols.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters'**
+  String get generatorCharacters;
+
+  /// One of two kinds of passwords in the password generator, next to 'Characters'. A few random words.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get generatorWords;
+
+  /// Explains the kind of password called 'Words' in the password generator. The words are always English.
+  ///
+  /// In en, this message translates to:
+  /// **'Five random words. Easier to type on another device.'**
+  String get generatorWordsHint;
+
+  /// Opens the settings of the password generator for letters: lowercase, uppercase and umlauts. Below the switches for digits and symbols.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters'**
+  String get generatorLetters;
+
+  /// Below the field for the length of a new password.
+  ///
+  /// In en, this message translates to:
+  /// **'From {min} to {max}'**
+  String generatorLengthRange(int min, int max);
 
   /// In the menu of the one-time code of an entry. Replaces it with the code of another key or QR code.
   ///
@@ -6590,12 +6614,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lock'**
   String get lockAction;
-
-  /// Shown after somebody chose the current length and characters of the password generator as the default.
-  ///
-  /// In en, this message translates to:
-  /// **'New passwords now start like this one.'**
-  String get generatorDefaultSaved;
 
   /// Tooltip of the button which adds a group to the only open vault.
   ///

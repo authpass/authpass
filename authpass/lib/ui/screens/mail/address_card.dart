@@ -2,7 +2,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
-import 'package:authpass/ui/screens/mail/copy_button.dart';
+import 'package:authpass/ui/widgets/copy_button.dart';
 import 'package:authpass/ui/screens/mail/mail_actions.dart';
 import 'package:authpass/ui/screens/mail/mail_overview.dart';
 import 'package:material_ui/material_ui.dart';

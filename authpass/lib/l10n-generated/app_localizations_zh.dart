@@ -1221,9 +1221,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get doneButtonLabel => '完成';
 
   @override
-  String get useAsDefault => '用作默认密码';
-
-  @override
   String get characterSetLowerCase => '小写字母 (a-z)';
 
   @override
@@ -1243,11 +1240,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get customLength => '自定义密码长度';
-
-  @override
-  String customLengthHelperText(Object customMinLength) {
-    return '请输入大于 $customMinLength 的整数';
-  }
 
   @override
   String savedFiles(int numFiles, Object files) {
@@ -2208,6 +2200,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get generatorUse => 'Use password';
+
+  @override
+  String get generatorAnother => 'Another';
+
+  @override
+  String get generatorCharacters => 'Characters';
+
+  @override
+  String get generatorWords => 'Words';
+
+  @override
+  String get generatorWordsHint =>
+      'Five random words. Easier to type on another device.';
+
+  @override
+  String get generatorLetters => 'Letters';
+
+  @override
+  String generatorLengthRange(int min, int max) {
+    final intl.NumberFormat minNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String minString = minNumberFormat.format(min);
+    final intl.NumberFormat maxNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String maxString = maxNumberFormat.format(max);
+
+    return 'From $minString to $maxString';
+  }
 
   @override
   String get entryFormReplaceCode => 'Set up a new code';
@@ -4095,9 +4117,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lockAction => 'Lock';
 
   @override
-  String get generatorDefaultSaved => 'New passwords now start like this one.';
-
-  @override
   String get placesNewGroup => 'New group';
 
   @override
@@ -5218,9 +5237,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get doneButtonLabel => '完成';
 
   @override
-  String get useAsDefault => '存為預設值';
-
-  @override
   String get characterSetLowerCase => '小寫英文（a-z）';
 
   @override
@@ -5240,11 +5256,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get customLength => '自訂字數';
-
-  @override
-  String customLengthHelperText(Object customMinLength) {
-    return '僅供超過 $customMinLength 字時使用';
-  }
 
   @override
   String savedFiles(int numFiles, Object files) {

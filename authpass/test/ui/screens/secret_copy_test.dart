@@ -6,7 +6,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
-import 'package:authpass/ui/screens/mail/copy_button.dart';
+import 'package:authpass/ui/widgets/copy_button.dart';
 import 'package:authpass/ui/screens/mail/found_band.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -222,7 +222,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(PasswordGeneratorScreen),
-        matching: find.byType(InputDecorator).first,
+        matching: find.byType(CopyButton),
       ),
     );
     await tester.pump();
@@ -270,6 +270,7 @@ void main() {
         expect(errors, [isA<PlatformException>()]);
         expect(find.text(loc.doneCopiedField), findsNothing);
         expect(find.text(loc.copiedToClipboard), findsNothing);
+        expect(find.text(loc.entryCopied), findsNothing);
         await tester.pumpAndSettle();
       });
     }
@@ -328,7 +329,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(PasswordGeneratorScreen),
-            matching: find.byType(InputDecorator).first,
+            matching: find.byType(CopyButton),
           ),
         );
       });
