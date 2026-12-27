@@ -14,7 +14,6 @@ import flutter_email_sender_method_channel
 import google_sign_in_ios
 import just_audio
 import macos_secure_bookmarks
-import mobile_scanner
 import open_file_mac
 import package_info_plus
 import flutter_store_listing
@@ -26,6 +25,7 @@ import video_player_avfoundation
 import wakelock_plus
 import webview_flutter_wkwebview
 import window_manager
+import zx_camera
 
 func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   AudioSessionPlugin.register(with: registry.registrar(forPlugin: "AudioSessionPlugin"))
@@ -37,7 +37,6 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   GoogleSignInPlugin.register(with: registry.registrar(forPlugin: "GoogleSignInPlugin"))
   JustAudioPlugin.register(with: registry.registrar(forPlugin: "JustAudioPlugin"))
   SecureBookmarksPlugin.register(with: registry.registrar(forPlugin: "SecureBookmarksPlugin"))
-  MobileScannerPlugin.register(with: registry.registrar(forPlugin: "MobileScannerPlugin"))
   OpenFilePlugin.register(with: registry.registrar(forPlugin: "OpenFilePlugin"))
   FPPPackageInfoPlusPlugin.register(with: registry.registrar(forPlugin: "FPPPackageInfoPlusPlugin"))
   FlutterStoreListingPlugin.register(with: registry.registrar(forPlugin: "FlutterStoreListingPlugin"))
@@ -49,4 +48,5 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   WakelockPlusMacosPlugin.register(with: registry.registrar(forPlugin: "WakelockPlusMacosPlugin"))
   WebViewFlutterPlugin.register(with: registry.registrar(forPlugin: "WebViewFlutterPlugin"))
   WindowManagerPlugin.register(with: registry.registrar(forPlugin: "WindowManagerPlugin"))
+  ZxCameraPlugin.register(with: registry.registrar(forPlugin: "ZxCameraPlugin"))
 }

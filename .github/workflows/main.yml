@@ -119,3 +119,41 @@ jobs:
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}
         path: authpass/${{ steps.buildapk.outputs.outputpath }}
+
+  # Builds as F-Droid does, without the closed libraries of Google. Needs no
+  # secrets, so it also runs for a fork. Nothing here is published.
+  fdroid:
+    needs: changes
+    if: >-
+      !cancelled() && (needs.changes.result == 'skipped' ||
+      contains(fromJSON(needs.changes.outputs.suites || '[]'), 'apk'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: true
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 25
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+    - name: Install Flutter
+      run: DEPS=~/deps ./authpass/_tools/install_flutter.sh
+    - name: Leave out the closed libraries
+      run: FLUTTER=~/deps/flutter/bin/flutter ./authpass/_tools/fdroid-prepare.sh
+    - name: Build the F-Droid apk
+      working-directory: authpass
+      # One architecture is enough to see which libraries are in there.
+      run: >-
+        ~/deps/flutter/bin/flutter build apk --release --flavor fdroid
+        --target lib/env/fdroid.dart --target-platform android-arm64
+    - name: Check the F-Droid apk
+      working-directory: authpass
+      run: >-
+        python3 _tools/fdroid-check-apk.py
+        build/app/outputs/flutter-apk/app-fdroid-release.apk
+        build/app/outputs/mapping/fdroidRelease/mapping.txt

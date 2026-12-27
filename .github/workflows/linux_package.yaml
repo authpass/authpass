@@ -27,7 +27,8 @@ jobs:
           persist-credentials: false
       - run: |
           sudo apt-get update
-          sudo apt-get install -y clang policykit-1
+          sudo apt-get install -y policykit-1
+          ./authpass/_tools/linux/install_clang.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22

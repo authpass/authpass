@@ -194,25 +194,12 @@ dependencies:
   percent_indicator: ^4.2.2
 
   # Plugins
-  #flutter_barcode_scanner: ^0.1.7
-#  barcode_scan: ^3.0.1 <-- not working (protobuf damnit)
-#  barcode_scan:
-#    git:
-#      url: https://github.com/RohitKumarMishra/flutter_barcode_reader.git
-#      ref: 85cfc7efee91c3444d24435486cf292a32f04499
-  mobile_scanner: ^7.0.1
-#  barcode_scan2: ^4.5.1
-#  barcode_scan2:
-#    git:
-#      url: https://github.com/david-danihel/barcode_scan2.git
-#      ref: 2a3a3b859b254b6fd65031c873e62afea6a4373d
-#  zxing_scanner: ^1.0.0
-#  flutter_zxing: ^1.5.2
-#    path: ../deps/flutter_zxing
-#  flutter_zxing:
-#    git:
-#      url: https://github.com/authpass/flutter_zxing.git
-#      ref: 036c3e387d32d3c8b2f5b3a3ebedb55c6eb69c30
+  # A beta, so test scanning on a phone before updating it.
+  flutter_zxing: 5.0.0-beta.2
+  zx_camera: ^0.1.3
+  # No camera on Linux and Windows. See empty_plugins/README.md
+  zx_camera_desktop:
+    path: empty_plugins/zx_camera_desktop
   # https://github.com/crazecoder/open_file/pull/258
   open_file: ^4.0.0
 #  open_filex: ^4.7.0
@@ -298,6 +285,11 @@ dev_dependencies:
   file_selector_platform_interface: ^2.7.0
 
 dependency_overrides:
+  # Unused, and can record sound. See empty_plugins/README.md
+  camera_android_camerax:
+    path: empty_plugins/camera_android_camerax
+  camera_avfoundation:
+    path: empty_plugins/camera_avfoundation
 #  ffi: ^2.0.0
   # enough_mail still has 0.17 pinned. remove this once enough_mail is updated.
 #  intl: ^0.18.0
