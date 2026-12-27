@@ -342,6 +342,21 @@ void main() {
     });
   });
 
+  test('knows the name of a new vault', () async {
+    final provider = create();
+    await signIn(provider);
+    // Only what AuthPass asks for.
+    driveResponse = (_) => _json({'id': 'new-id', 'version': '1', 'size': '3'});
+    final source = await withGoogle(
+      () => provider.createEntity(
+        CloudStorageSelectorSaveResult(null, 'Test.kdbx'),
+        Uint8List.fromList([1, 2, 3]),
+      ),
+    );
+    expect(source.displayPath, 'Test.kdbx');
+    expect(source.displayName, 'Test.kdbx');
+  });
+
   test('says if the user has to choose a file first', () async {
     final provider = create();
     await signIn(provider);

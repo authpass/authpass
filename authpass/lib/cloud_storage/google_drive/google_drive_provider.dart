@@ -304,7 +304,8 @@ mixin GoogleDriveFiles on CloudStorageProvider {
       CloudStorageEntity(
         (b) => b
           ..id = newFile.id
-          ..name = newFile.name
+          // The answer doesn't have the name, see [GoogleDriveMetadata.fields].
+          ..name = saveAs.fileName
           ..type = CloudStorageEntityType.file,
       ),
       uuid: AppDataBloc.createUuid(),
