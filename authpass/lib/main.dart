@@ -30,6 +30,7 @@ import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
+import 'package:authpass/ui/widgets/sane_view_insets.dart';
 import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
@@ -179,9 +180,11 @@ Future<void> startApp(Env env) async {
     isFirstRun: appData.isFirstRun,
   );
   runApp(
-    env.featureChromeAutofill
-        ? chrome.attach(deps.kdbxBloc, navigatorKey, app)
-        : app,
+    SaneViewInsets(
+      child: env.featureChromeAutofill
+          ? chrome.attach(deps.kdbxBloc, navigatorKey, app)
+          : app,
+    ),
   );
 }
 
