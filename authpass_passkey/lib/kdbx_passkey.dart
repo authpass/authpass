@@ -45,6 +45,20 @@ abstract final class KdbxPasskey {
   static bool isPresent(KdbxEntry entry) =>
       _fields.any((field) => entry.getString(field) != null);
 
+  /// Whether the entry has a passkey but no password. AutoFill must not offer
+  /// such an entry as a password.
+  static bool isWithoutPassword(KdbxEntry entry) {
+    if (!isPresent(entry)) {
+      return false;
+    }
+    try {
+      return (entry.getString(KdbxKeyCommon.PASSWORD)?.getText() ?? '').isEmpty;
+    } on FormatException {
+      // There is one, even if it can't be read.
+      return false;
+    }
+  }
+
   /// Returns null if the entry has no passkey. Throws a [FormatException] if
   /// it is damaged or uses an unsupported key.
   static Passkey? read(KdbxEntry entry) {

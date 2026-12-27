@@ -274,7 +274,9 @@ class AutofillVaultService {
     // the second.
     final ranked = _matcher.rank(
       requests,
-      _candidates(),
+      _candidates().where(
+        (candidate) => !KdbxPasskey.isWithoutPassword(candidate.entry),
+      ),
       (candidate) => candidate.entry.autofillUrls,
     );
 

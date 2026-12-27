@@ -75,7 +75,8 @@ void main() {
     KdbxPasskey.write(deleted, generatePasskey());
     vault.deleteEntry(deleted);
     final damaged = add('Damaged')
-      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'));
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'));
     KdbxPasskey.write(damaged, generatePasskey());
     damaged.setString(
       KdbxPasskey.privateKey,
@@ -91,6 +92,15 @@ void main() {
         'recordIdentifier': 'one:${damaged.uuid.uuid}',
       },
     ]);
+  });
+
+  test('a passkey without a password is not offered as a password', () async {
+    final entry = add('Shop')
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'));
+    KdbxPasskey.write(entry, generatePasskey());
+    final sent = await publish();
+    expect(sent['passkeys'], hasLength(1));
+    expect(sent['identities'], isEmpty);
   });
 
   test('nothing is published without an extension', () async {

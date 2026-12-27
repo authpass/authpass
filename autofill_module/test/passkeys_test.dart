@@ -110,6 +110,26 @@ void main() {
 
   tearDown(() => tmp.deleteSync(recursive: true));
 
+  test('an entry is a password only if it has one', () async {
+    add(
+      'Passkey only',
+      passkey(1),
+    ).setString(KdbxKeyCommon.URL, PlainValue('https://example.com'));
+    add('Both', passkey(2))
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'));
+    await open();
+    final passwords =
+        (await call('matchEntries', {
+              'identifiers': ['example.com'],
+            }))!
+            as List<Object?>;
+    expect(passwords.cast<Map<Object?, Object?>>().map((e) => e['label']), [
+      'Both',
+    ]);
+    expect(await match('example.com'), hasLength(2));
+  });
+
   test('lists the passkeys of exactly this site, without secrets', () async {
     final entry = add('Shop', passkey(1));
     add('No name', passkey(2, name: ''));

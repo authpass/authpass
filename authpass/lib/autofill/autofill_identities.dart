@@ -89,15 +89,17 @@ class AutofillIdentities {
           continue;
         }
         final user = entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '';
-        for (final host in _hostsOf(entry)) {
-          identities.add({
-            'serviceIdentifier': host, // NON-NLS
-            'user': user, // NON-NLS
-            'recordIdentifier': recordIdentifier(
-              file.key,
-              entry.uuid.uuid,
-            ), // NON-NLS
-          });
+        if (!KdbxPasskey.isWithoutPassword(entry)) {
+          for (final host in _hostsOf(entry)) {
+            identities.add({
+              'serviceIdentifier': host, // NON-NLS
+              'user': user, // NON-NLS
+              'recordIdentifier': recordIdentifier(
+                file.key,
+                entry.uuid.uuid,
+              ), // NON-NLS
+            });
+          }
         }
         final passkey = _passkeyIdentity(file.key, entry, user);
         if (passkey != null) {
