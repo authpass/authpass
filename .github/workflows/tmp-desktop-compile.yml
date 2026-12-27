@@ -34,8 +34,19 @@ jobs:
       - working-directory: authpass/build/linux/x64/release/bundle
         run: |
           for f in authpass lib/*.so; do
-            objdump -T "$f" | grep -oE '(GLIBC|GLIBCXX|CXXABI)_[0-9.]+'
-          done | sort -Vu | tail -30
+            objdump -T "$f" > symbols.txt
+            for v in GLIBC GLIBCXX CXXABI; do
+              max="$( (grep -oE "\b${v}_[0-9.]+" symbols.txt || true) | sort -Vu | tail -1)"
+              echo "$f ${max:-no $v}"
+            done
+          done | tee needs.txt
+          test "$(grep -c libfzx needs.txt)" = 3
+          # Ubuntu 22.04 has these.
+          awk '{print $2}' needs.txt | grep _ | sort -Vu > all.txt
+          printf '%s\n' GLIBC_2.35 GLIBCXX_3.4.30 CXXABI_1.3.13 > has.txt
+          for v in GLIBC GLIBCXX CXXABI; do
+            test "$(cat all.txt has.txt | grep "^${v}_" | sort -V | tail -1)" = "$(grep "^${v}_" has.txt)"
+          done
 
   windows:
     runs-on: windows-2022
