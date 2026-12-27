@@ -12,10 +12,10 @@ const favoriteTag = 'Favorite';
 final _separators = RegExp('[,;]');
 
 @NonNls
-const _separator = ';';
+const tagSeparator = ';';
 
 extension EntryFavorite on KdbxEntry {
-  List<String> get _tags => [
+  List<String> get tagNames => [
     for (final tag in (tags.get() ?? CharConstants.empty).split(
       _separators,
     )) ...[
@@ -25,7 +25,7 @@ extension EntryFavorite on KdbxEntry {
 
   bool get isFavorite =>
       // Most entries have no tags, and the list asks all of them.
-      tags.get()?.isNotEmpty == true && _tags.any(_isFavoriteTag);
+      tags.get()?.isNotEmpty == true && tagNames.any(_isFavoriteTag);
 
   /// Adds or removes the tag, and leaves all others as they are. Does nothing
   /// if this wouldn't change.
@@ -35,9 +35,9 @@ extension EntryFavorite on KdbxEntry {
     }
     tags.set(
       [
-        ..._tags.where((tag) => !_isFavoriteTag(tag)),
+        ...tagNames.where((tag) => !_isFavoriteTag(tag)),
         if (favorite) ...[favoriteTag],
-      ].join(_separator),
+      ].join(tagSeparator),
     );
   }
 }
