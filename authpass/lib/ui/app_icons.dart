@@ -61,6 +61,7 @@ abstract final class AppIcons {
   static const IconData language = Symbols.translate_rounded;
   static const IconData link = Symbols.link_rounded;
   static const IconData linkOff = Symbols.link_off_rounded;
+  static const IconData image = Symbols.image_rounded;
   static const IconData localFile = Symbols.hard_drive_rounded;
   static const IconData lock = Symbols.lock_rounded;
   static const IconData lockTimer = Symbols.lock_clock_rounded;
@@ -69,6 +70,7 @@ abstract final class AppIcons {
   static const IconData menu = Symbols.menu_rounded;
   static const IconData more = Symbols.more_vert_rounded;
   static const IconData moveDown = Symbols.arrow_downward_rounded;
+  static const IconData moveTo = Symbols.drive_file_move_rounded;
   static const IconData moveUp = Symbols.arrow_upward_rounded;
   static const IconData newFolder = Symbols.create_new_folder_rounded;
   static const IconData open = Symbols.open_in_new_rounded;
