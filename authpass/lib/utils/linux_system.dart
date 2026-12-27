@@ -96,11 +96,12 @@ List<String> osReleasePaths(String? installer) => switch (installer) {
   _ => const ['/etc/os-release', '/usr/lib/os-release'],
 };
 
-/// Reads the first file of [paths] which is there and may be read.
-Future<String?> readOsRelease(List<String> paths) async {
+/// Reads the first file of [paths] which is there and may be read. It has only a
+/// few lines.
+String? readOsRelease(List<String> paths) {
   for (final path in paths) {
     try {
-      return await File(path).readAsString();
+      return File(path).readAsStringSync();
     } on Exception {
       // A sandbox may not allow it, or it isn't text.
     }

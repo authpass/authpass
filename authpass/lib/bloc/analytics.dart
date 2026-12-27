@@ -206,7 +206,7 @@ class Analytics {
         ...releaseDimensions(info, installer: installer),
         if (AuthPassPlatform.isLinux) ...{
           ...linuxDimensions(
-            osRelease: await readOsRelease(osReleasePaths(installer)),
+            osRelease: readOsRelease(osReleasePaths(installer)),
             currentDesktop: AuthPassPlatform.environment['XDG_CURRENT_DESKTOP'],
           ),
         },

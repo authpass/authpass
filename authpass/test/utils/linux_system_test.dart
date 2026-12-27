@@ -71,10 +71,10 @@ void main() {
     final file = File('${directory.path}/os-release');
     final missing = '${directory.path}/missing';
     await file.writeAsString('ID=arch');
-    expect(await readOsRelease([missing, file.path]), 'ID=arch');
-    expect(await readOsRelease([missing]), isNull);
+    expect(readOsRelease([missing, file.path]), 'ID=arch');
+    expect(readOsRelease([missing]), isNull);
     // Statistics must not stop because of a broken file.
     await file.writeAsBytes([...ascii.encode('ID='), 0xff, 0xfe]);
-    expect(await readOsRelease([file.path]), isNull);
+    expect(readOsRelease([file.path]), isNull);
   });
 }
