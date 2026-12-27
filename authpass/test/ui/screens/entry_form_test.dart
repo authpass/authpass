@@ -6,6 +6,7 @@ import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/utils/password_strength.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -352,6 +353,47 @@ void main() {
         isSemantics(isTextField: true, label: name),
       );
     }
+    semantics.dispose();
+  });
+
+  testWidgets('a screen reader never hears a hidden value', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await edit(tester);
+
+    /// Everything on the screen which has a name or a value.
+    String spoken() {
+      var node = tester.getSemantics(find.byType(EntryDetails));
+      while (node.parent != null) {
+        node = node.parent!;
+      }
+      final all = StringBuffer();
+      void visit(SemanticsNode node) {
+        final data = node.getSemanticsData();
+        all.writeln('${data.label} ${data.value} ${data.hint}');
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(node);
+      return all.toString();
+    }
+
+    expect(spoken(), contains('text of Alpha'));
+    expect(spoken(), isNot(contains('original')));
+    await tester.tap(within('Beta', find.text(loc.entryFormHideValue)));
+    await tester.pumpAndSettle();
+    expect(spoken(), isNot(contains('text of Beta')));
+    // Typed, and then left for another field.
+    await tester.tap(find.byTooltip(loc.entryShowValue(loc.fieldPassword)));
+    await tester.pumpAndSettle();
+    await tester.enterText(within('Password', find.byType(TextField)), 'typed');
+    await tester.pump();
+    expect(spoken(), contains('typed'));
+    await tester.tap(within('Alpha', find.byType(TextField)));
+    await tester.pumpAndSettle();
+    expect(spoken(), isNot(contains('typed')));
     semantics.dispose();
   });
 
