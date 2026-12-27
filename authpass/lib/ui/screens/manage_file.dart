@@ -4,6 +4,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/env/_base.dart';
@@ -18,6 +19,7 @@ import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/screens/vault/master_password_check.dart';
 import 'package:authpass/ui/screens/vault/name_and_color.dart';
+import 'package:authpass/ui/screens/vault/protection_page.dart';
 import 'package:authpass/ui/screens/vault/vault_format.dart';
 import 'package:authpass/ui/screens/vault/vault_passwords.dart';
 import 'package:authpass/ui/screens/vault/vault_summary.dart';
@@ -156,6 +158,7 @@ class _ManageFileScreenState extends State<ManageFileScreen>
     VaultPage.overview => loc.vaultSectionManage,
     VaultPage.shared => loc.vaultShared,
     VaultPage.easy => loc.vaultEasy,
+    VaultPage.protection => loc.vaultProtection,
     VaultPage.format => loc.vaultFormat,
   };
 
@@ -180,6 +183,10 @@ class _ManageFileScreenState extends State<ManageFileScreen>
           key: PageStorageKey(page.name),
           file: file,
           shared: page == VaultPage.shared,
+        ),
+        VaultPage.protection => _VaultScrollView(
+          name: page.name,
+          child: ProtectionPage(file: file, fileSource: fileSource),
         ),
         VaultPage.format => _VaultScrollView(
           name: page.name,
@@ -294,13 +301,17 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                 VaultSummary(
                   file: file,
                   passwords: passwords,
+                  canProtect: _file!.fileSource.supportsWrite,
                   onCheckPassword: _checkPassword,
                   onChangePassword: _changePassword,
                   onShow: _show,
                 ),
                 VaultSection(
                   title: loc.vaultSectionFile,
-                  children: [_masterPassword(loc, file)],
+                  children: [
+                    _masterPassword(loc, file),
+                    _protection(loc, file),
+                  ],
                 ),
                 VaultSection(
                   title: loc.vaultSectionPasswords,
@@ -453,6 +464,23 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
           : rating == null
           ? _checkPassword
           : _changePassword,
+    );
+  }
+
+  Widget _protection(AppLocalizations loc, KdbxFile file) {
+    final protection = VaultProtection.of(file);
+    final isEnough = protection?.isEnough ?? false;
+    return VaultStatusTile(
+      icon: AppIcons.time,
+      title: loc.vaultProtection,
+      subtitle: isEnough
+          ? loc.vaultProtectionGood
+          : protection == null
+          ? loc.vaultProtectionOld
+          : loc.vaultProtectionLow,
+      status: isEnough ? VaultStatus.good : VaultStatus.better,
+      word: isEnough ? loc.vaultStatusGood : loc.vaultStatusBetter,
+      onTap: () => _show(VaultPage.protection),
     );
   }
 

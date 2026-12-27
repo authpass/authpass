@@ -62,6 +62,7 @@ abstract final class AppIcons {
   static const IconData lock = Symbols.lock_rounded;
   static const IconData lockTimer = Symbols.lock_clock_rounded;
   static const IconData mailbox = Symbols.inbox_rounded;
+  static const IconData memory = Symbols.memory_rounded;
   static const IconData menu = Symbols.menu_rounded;
   static const IconData more = Symbols.more_vert_rounded;
   static const IconData newFolder = Symbols.create_new_folder_rounded;
@@ -95,6 +96,7 @@ abstract final class AppIcons {
   static const IconData tap = Symbols.touch_app_rounded;
   static const IconData textSize = Symbols.format_size_rounded;
   static const IconData theme = Symbols.lightbulb_rounded;
+  static const IconData threads = Symbols.account_tree_rounded;
   static const IconData time = Symbols.schedule_rounded;
   static const IconData timer = Symbols.timer_rounded;
   static const IconData tour = Symbols.route_rounded;
