@@ -54,6 +54,7 @@ void main() {
     for (final (typed, right, wrong) in [
       ('oli', <int>{}, null),
       ('olive', {0}, null),
+      ('olive ', {0}, null),
       ('olive oa', {0}, null),
       ('olive ob', {0}, 1),
       ('olives', <int>{}, 0),
@@ -66,19 +67,32 @@ void main() {
         final check = phrase.check(typed);
         expect(check.right, right);
         expect(check.wrong, wrong);
+        expect(check.isInexact, isFalse);
         expect(check.isComplete, isFalse);
       });
     }
 
+    test('only the exact password is complete', () {
+      final check = phrase.check(phrase.password);
+      expect(check.right, hasLength(5));
+      expect(check.wrong, isNull);
+      expect(check.isInexact, isFalse);
+      expect(check.isComplete, isTrue);
+    });
+
+    // The vault wouldn't open with them.
     for (final typed in [
-      'olive oasis kitten balcony ant',
-      ' Olive  OASIS\tkitten balcony ant ',
+      'OLIVE OASIS KITTEN BALCONY ANT',
+      'olive oasis kitten  balcony ant',
+      'olive oasis kitten balcony ant ',
+      ' olive oasis kitten balcony ant',
     ]) {
-      test('"$typed" is complete', () {
+      test('"$typed" has the right words, but is not the password', () {
         final check = phrase.check(typed);
         expect(check.right, hasLength(5));
         expect(check.wrong, isNull);
-        expect(check.isComplete, isTrue);
+        expect(check.isInexact, isTrue);
+        expect(check.isComplete, isFalse);
       });
     }
   });

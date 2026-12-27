@@ -3830,7 +3830,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get passphraseFieldHint =>
-      'With a space between the words. Capital letters don’t matter.';
+      'In small letters, with a space between the words.';
 
   @override
   String get passphraseShow => 'Show the words';
@@ -3842,6 +3842,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String passphraseWrong(int position) {
     return 'Word $position is different.';
   }
+
+  @override
+  String get passphraseInexact =>
+      'Only small letters, one space between the words, and none at the end. AuthPass needs it exactly like that to open the vault.';
 
   @override
   String get passphraseTooMany => 'These are more than five words.';

@@ -88,6 +88,8 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   bool _showWords = false;
   bool _lookedAgain = false;
 
+  /// Whether the name was suggested already. Afterwards it can be empty.
+  bool _isNamed = false;
   bool _changesName = false;
   bool _canQuickUnlock = false;
   bool _wantsQuickUnlock = true;
@@ -138,7 +140,8 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final loc = AppLocalizations.of(context);
-    if (_databaseName.text.isEmpty) {
+    if (!_isNamed) {
+      _isNamed = true;
       _databaseName.text = loc.databaseCreateDefaultName;
     }
   }
@@ -147,6 +150,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     setState(() {
       _page = page;
       _showWords = false;
+      _lookedAgain = false;
       _typed.clear();
     });
     _progress.seen(page.step);
@@ -196,7 +200,6 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
             _progress.outcome(_page.step, OnboardingOutcome.changed);
             setState(() {
               _passphrase = Passphrase.draw();
-              _lookedAgain = false;
             });
           },
         ),
@@ -218,7 +221,10 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         const SizedBox(height: 8),
         SetupTextButton(
           label: loc.passphraseOwn,
-          onPressed: () => _show(_Page.own),
+          onPressed: () {
+            _progress.outcome(_page.step, OnboardingOutcome.own);
+            _show(_Page.own);
+          },
         ),
       ],
     );
@@ -233,6 +239,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
       title: loc.passphraseTypeTitle,
       lead: loc.passphraseTypeLead,
       children: [
+        ..._targetLine(),
         PassphraseCard(
           passphrase: _passphrase,
           hidden: !_showWords,
@@ -267,7 +274,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
                 : loc.passphraseFieldHint,
             helperMaxLines: 5,
             errorText: switch (wrong) {
-              null => null,
+              null => check.isInexact ? loc.passphraseInexact : null,
               Passphrase.length => loc.passphraseTooMany,
               _ => loc.passphraseWrong(wrong + 1),
             },
@@ -423,7 +430,12 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
 
   void _changeName() {
     setState(() => _changesName = true);
-    _nameFocus.requestFocus();
+    // The field can't have the focus while the vault is being created.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _nameFocus.requestFocus();
+      }
+    });
     _databaseName.selection = TextSelection(
       baseOffset: 0,
       extentOffset: _databaseName.text.length,
@@ -549,9 +561,8 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
             enabled ? OnboardingOutcome.done : OnboardingOutcome.later,
           );
         }
-        if (!offerQuickUnlock) {
-          _progress.finished();
-        }
+        // The offer is a step of its own.
+        _progress.finished();
         if (!mounted) {
           return;
         }

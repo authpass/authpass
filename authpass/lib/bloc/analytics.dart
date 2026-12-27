@@ -625,6 +625,9 @@ enum OnboardingOutcome {
 
   /// Asked for other words.
   changed,
+
+  /// Chose an own password instead.
+  own,
   later,
   back,
 }

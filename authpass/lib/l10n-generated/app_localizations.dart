@@ -6245,7 +6245,7 @@ abstract class AppLocalizations {
   /// Below the text field passphraseField.
   ///
   /// In en, this message translates to:
-  /// **'With a space between the words. Capital letters don’t matter.'**
+  /// **'In small letters, with a space between the words.'**
   String get passphraseFieldHint;
 
   /// Button which shows the five words again, while they are being typed.
@@ -6265,6 +6265,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Word {position} is different.'**
   String passphraseWrong(int position);
+
+  /// Below the text field passphraseField, when the words are right but written with capital letters or too many spaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Only small letters, one space between the words, and none at the end. AuthPass needs it exactly like that to open the vault.'**
+  String get passphraseInexact;
 
   /// Below the text field passphraseField.
   ///

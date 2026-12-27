@@ -234,7 +234,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(bloc.created, isEmpty);
 
-      await type(tester, ' ${drawn.join('  ').toUpperCase()} ');
+      // AuthPass would not open the vault with that later.
+      await type(tester, drawn.join(' ').toUpperCase());
+      expect(find.text(loc.passphraseInexact), findsOneWidget);
+      expect(tester.widget<ButtonStyleButton>(createButton()).enabled, isFalse);
+
+      await type(tester, drawn.join(' '));
       expect(find.text(loc.passphraseRight), findsOneWidget);
       await tapText(tester, loc.createVaultAction);
       expect(bloc.created, [('Personal', drawn.join(' '))]);
@@ -299,6 +304,42 @@ void main() {
         analytics.onboarding.last,
         (OnboardingStep.words, OnboardingOutcome.back),
       );
+    });
+
+    testWidgets('an existing file asks for another name', (tester) async {
+      await showWords(tester);
+      bloc.exists = true;
+      await tapText(tester, loc.passphraseWritten);
+      final password = words(tester).join(' ');
+      await type(tester, password);
+      await tester.ensureVisible(find.text(loc.createVaultAction));
+      await tester.tap(find.text(loc.createVaultAction));
+      // The button shows progress behind the message, without an end.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(loc.databaseExistsError), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(bloc.created, isEmpty);
+      final name = find.byType(EditableText).last;
+      expect(tester.widget<EditableText>(name).focusNode.hasFocus, isTrue);
+      await tester.enterText(name, 'Family');
+      bloc.exists = false;
+      await tapText(tester, loc.createVaultAction);
+      expect(bloc.created, [('Family', password)]);
+    });
+
+    testWidgets('choosing an own password is counted', (tester) async {
+      await showCreate(tester);
+      await enter(tester, strong);
+      await tapText(tester, loc.createVaultAction);
+      expect(analytics.onboarding, [
+        (OnboardingStep.words, OnboardingOutcome.seen),
+        (OnboardingStep.words, OnboardingOutcome.own),
+        (OnboardingStep.ownPassword, OnboardingOutcome.seen),
+        (OnboardingStep.ownPassword, OnboardingOutcome.done),
+        (OnboardingStep.quickUnlock, OnboardingOutcome.done),
+      ]);
     });
 
     testWidgets('only the first vault is counted', (tester) async {

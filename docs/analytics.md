@@ -82,12 +82,14 @@ that steps are counted, and has a button to turn it off.
 | done | Went on, or created the vault |
 | doneWithHelp | Typed the words after looking at them again |
 | changed | Asked for other words |
+| own | Chose an own password instead |
 | later | Did not want it now |
 | back | Went back |
 
 To see where people leave, compare `seen` with `done` for each step, and
 look at `stopped`. The profile keeps the name of the last step until the
-next start, only while statistics are shared. The words, the strength of a
+next start. It is only written while statistics are shared, and discarded
+if they are off by then. The words, the strength of a
 password and the name of the vault are never part of an event.
 
 ## AutoFill handoffs

@@ -65,6 +65,7 @@ class _StatisticsState extends State<_Statistics> with FutureTaskStateMixin {
           padding: const EdgeInsets.only(top: 24),
           child: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
               Text(
                 enabled ? loc.setupStatistics : loc.setupStatisticsIsOff,
@@ -73,6 +74,8 @@ class _StatisticsState extends State<_Statistics> with FutureTaskStateMixin {
                 ),
               ),
               TextButton(
+                // In line with the text if it doesn't fit beside it.
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 onPressed: asyncTaskCallback(
                   (progress) async {
                     _turnedOff = enabled;

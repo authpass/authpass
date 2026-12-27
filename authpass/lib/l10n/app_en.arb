@@ -4592,7 +4592,7 @@
   "@passphraseField": {
     "description": "Label of the text field on the page passphraseTypeTitle."
   },
-  "passphraseFieldHint": "With a space between the words. Capital letters don’t matter.",
+  "passphraseFieldHint": "In small letters, with a space between the words.",
   "@passphraseFieldHint": {
     "description": "Below the text field passphraseField."
   },
@@ -4612,6 +4612,10 @@
         "type": "int"
       }
     }
+  },
+  "passphraseInexact": "Only small letters, one space between the words, and none at the end. AuthPass needs it exactly like that to open the vault.",
+  "@passphraseInexact": {
+    "description": "Below the text field passphraseField, when the words are right but written with capital letters or too many spaces."
   },
   "passphraseTooMany": "These are more than five words.",
   "@passphraseTooMany": {

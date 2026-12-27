@@ -25,8 +25,10 @@ class Passphrase {
 
   String get password => words.join(CharConstants.space);
 
-  /// Compares what was typed so far. The case and the number of spaces are up
-  /// to the person, because the words are the same.
+  /// Compares what was typed so far. Capital letters and more spaces don't make
+  /// a word wrong. But the vault only opens with exactly the [password], so
+  /// that is needed in the end, or somebody would learn something which doesn't
+  /// work.
   PassphraseCheck check(String typed) {
     final parts = typed.trim().toLowerCase().split(_spaces);
     final right = <int>{};
@@ -47,7 +49,8 @@ class Passphrase {
     return PassphraseCheck._(
       right: right,
       wrong: wrong,
-      isComplete: wrong == null && right.length == words.length,
+      isInexact: wrong == null && !password.startsWith(typed),
+      isComplete: typed == password,
     );
   }
 
@@ -59,6 +62,7 @@ class PassphraseCheck {
   const PassphraseCheck._({
     required this.right,
     required this.wrong,
+    required this.isInexact,
     required this.isComplete,
   });
 
@@ -69,5 +73,9 @@ class PassphraseCheck {
   /// words if there are too many.
   final int? wrong;
 
+  /// Whether the words are right so far, but written in another way.
+  final bool isInexact;
+
+  /// Whether it is exactly the password.
   final bool isComplete;
 }
