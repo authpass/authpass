@@ -36,6 +36,9 @@ class _NoQuickUnlock extends UntouchedQuickUnlock {
 class _Dialogs extends FileSelectorPlatform with MockPlatformInterfaceMixin {
   String? target;
   Uint8List? keyFile;
+
+  /// Happens while the dialog for a new file is open.
+  Future<void> Function()? meanwhile;
   final suggested = <String?>[];
 
   @override
@@ -44,6 +47,7 @@ class _Dialogs extends FileSelectorPlatform with MockPlatformInterfaceMixin {
     SaveDialogOptions options = const SaveDialogOptions(),
   }) async {
     suggested.add(options.suggestedName);
+    await meanwhile?.call();
     return target == null ? null : FileSaveLocation(target!);
   }
 
@@ -134,12 +138,12 @@ void main() {
     return harness;
   }
 
-  /// Files need real time.
+  /// Files need real time, and every step of writing one needs another round.
   Future<void> tapExport(WidgetTester tester) async {
     await tester.ensureVisible(export);
     await tester.pumpAndSettle();
     await tester.tap(export);
-    for (var step = 0; step < 8; step++) {
+    for (var step = 0; step < 16; step++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 30)),
       );
@@ -220,6 +224,46 @@ void main() {
     expect(find.text(loc.vaultExportFailed), findsOneWidget);
     expect(find.text(loc.vaultExportDoneTitle), findsNothing);
   });
+
+  for (final (what, target, title) in [
+    ('was saved', 'mine.csv', loc.vaultExportDoneTitle),
+    ('was not saved', 'missing/mine.csv', loc.vaultExport),
+  ]) {
+    testWidgets('says that the file $what if the vault was locked meanwhile', (
+      tester,
+    ) async {
+      dialogs.target = '${tempDir.path}/$target';
+      final harness = await show(tester);
+      // What AndroidVaultLock does.
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      dialogs.meanwhile = () async {
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+        unawaited(
+          navigator.pushAndRemoveUntil<void>(
+            PageRouteBuilder<void>(
+              settings: const RouteSettings(name: '/lock'),
+              pageBuilder: (_, _, _) => const Text('locked'),
+            ),
+            (_) => false,
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      };
+      await type(tester, masterPassword);
+      await tapExport(tester);
+      expect(find.text('locked'), findsOneWidget);
+      expect(export, findsNothing);
+      expect(find.text(title), findsOneWidget);
+      await tester.tap(
+        find.text(const DefaultMaterialLocalizations().okButtonLabel),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('locked'), findsOneWidget);
+    });
+  }
 
   group('with a key file', () {
     final keyFile = Uint8List.fromList(List.generate(32, (i) => i));

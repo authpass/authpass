@@ -128,25 +128,28 @@ class _ExportPageState extends State<ExportPage> {
     if (!mounted) {
       return;
     }
+    // If the vault is locked while the system asks for the place, this page is
+    // gone, but there is a file which somebody has to know about.
+    final navigator = Navigator.of(context, rootNavigator: true);
     final (:result, :name) = await CsvExportFile.save(
       kdbxBloc: kdbxBloc,
       source: widget.fileSource,
       bytes: export.bytes,
       confirmButtonText: loc.vaultExportAction,
     );
-    if (!mounted) {
+    if (!navigator.mounted) {
       return;
     }
     switch (result) {
       case SaveCopyResult.canceled:
         return;
       case SaveCopyResult.failed:
-        setState(() => _error = loc.vaultExportFailed);
+        await _showError(navigator, loc, loc.vaultExportFailed);
       case SaveCopyResult.sameFile:
-        setState(() => _error = loc.vaultCopySame);
+        await _showError(navigator, loc, loc.vaultCopySame);
       case SaveCopyResult.saved:
         await DialogUtils.showSimpleAlertDialog(
-          context,
+          navigator.context,
           loc.vaultExportDoneTitle,
           loc.vaultExportDoneBody(export.count, name),
           barrierDismissible: false,
@@ -156,6 +159,24 @@ class _ExportPageState extends State<ExportPage> {
           widget.onDone();
         }
     }
+  }
+
+  Future<void> _showError(
+    NavigatorState navigator,
+    AppLocalizations loc,
+    String error,
+  ) async {
+    if (mounted) {
+      setState(() => _error = error);
+      return;
+    }
+    await DialogUtils.showSimpleAlertDialog(
+      navigator.context,
+      loc.vaultExport,
+      error,
+      barrierDismissible: false,
+      routeAppend: 'vaultExportFailed',
+    );
   }
 
   Future<bool> _confirmLeftOut(AppLocalizations loc, CsvExport export) async {

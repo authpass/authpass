@@ -6,7 +6,8 @@ again. The code is in `authpass/lib/export/`, and the page is
 
 The file is not encrypted. The page says so, asks for the master password again
 (and the key file, if AuthPass doesn't know it), and afterwards reminds the user
-to delete the file.
+to delete the file. The reminder also comes if the vault was locked while the
+system asked for the place, as the page is gone by then.
 
 Never log a value or the place of the file, and never put one into an error
 message. Use made-up data in tests.
@@ -65,14 +66,16 @@ The file has the columns of
 What does not come back the way it was:
 
 - A `/` in the name of a group makes two groups out of it. No format above can
-  tell them apart.
+  tell them apart. A group without a name is left out of the path.
 - Spaces around a title or the name of a group or field are dropped, and an
   entry without a title is named after its address.
 - Every custom field is protected afterwards, and nothing else but the password
   and the one-time code is.
 - Tags other than the one for favorites come back as a custom field, and custom
   fields without a value don't come back. A field gets a number behind its name
-  if that has another meaning, for example `otp`.
+  if that has another meaning, for example `otp`. Fields with a column of their
+  own get the same name if only upper and lower case is different.
+- The settings of a bare secret become a part of its `otpauth://` address.
 - The import also changes line breaks in notes to a line feed, drops control
   characters outside of passwords and fields, drops an address which is there
   twice, and numbers the additional ones.
