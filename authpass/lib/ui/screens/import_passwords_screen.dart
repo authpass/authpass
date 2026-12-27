@@ -6,6 +6,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/widgets/pick_file.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -119,19 +120,20 @@ class _ImportPasswordsScreenState extends State<ImportPasswordsScreen> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final import = _import;
+    if (import == null) {
+      return _Start(error: _error, isPicking: _isPicking, onPick: _pick);
+    }
     return Scaffold(
       appBar: AppBar(title: Text(loc.importPasswordsTitle)),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: import == null
-                ? _Start(error: _error, onPick: _isPicking ? null : _pick)
-                : _Review(
-                    import: import,
-                    onPick: _isPicking ? null : _pick,
-                    onContinue: () => Navigator.of(context).pop(import),
-                  ),
+            child: _Review(
+              import: import,
+              onPick: _isPicking ? null : _pick,
+              onContinue: () => Navigator.of(context).pop(import),
+            ),
           ),
         ),
       ),
@@ -140,58 +142,56 @@ class _ImportPasswordsScreenState extends State<ImportPasswordsScreen> {
 }
 
 class _Start extends StatelessWidget {
-  const _Start({required this.error, required this.onPick});
+  const _Start({
+    required this.error,
+    required this.isPicking,
+    required this.onPick,
+  });
 
   final String? error;
-  final VoidCallback? onPick;
+  final bool isPicking;
+  final VoidCallback onPick;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          Text(
-            loc.importPasswordsIntro,
-            style: theme.textTheme.titleMedium,
+    const gap = SizedBox(height: 16);
+    return SetupScaffold(
+      title: loc.importPasswordsTitle,
+      lead: loc.importPasswordsIntro,
+      children: [
+        Text(
+          loc.importPasswordsSources(
+            [
+              for (final source in ExportSource.values) ...[
+                ?source.displayName,
+              ],
+            ].join(', '), // NON-NLS
           ),
-          Text(
-            loc.importPasswordsSources(
-              [
-                for (final source in ExportSource.values) ...[
-                  ?source.displayName,
-                ],
-              ].join(', '), // NON-NLS
-            ),
-          ),
-          _Note(
-            icon: AppIcons.unprotect,
-            text: loc.importPasswordsUnencrypted,
-          ),
-          if (error case final error?) ...[
-            Semantics(
-              liveRegion: true,
-              child: _Note(
-                icon: AppIcons.error,
-                text: error,
-                color: theme.colorScheme.error,
-              ),
-            ),
-          ],
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: PrimaryButton(
-              large: false,
-              onPressed: onPick,
-              child: Text(loc.importPasswordsChoose),
+        ),
+        gap,
+        _Note(
+          icon: AppIcons.unprotect,
+          text: loc.importPasswordsUnencrypted,
+        ),
+        if (error case final error?) ...[
+          gap,
+          Semantics(
+            liveRegion: true,
+            child: _Note(
+              icon: AppIcons.error,
+              text: error,
+              color: Theme.of(context).colorScheme.error,
             ),
           ),
         ],
-      ),
+        const SizedBox(height: 20),
+        SetupButton(
+          label: loc.importPasswordsChoose,
+          busy: isPicking,
+          onPressed: onPick,
+        ),
+      ],
     );
   }
 }
