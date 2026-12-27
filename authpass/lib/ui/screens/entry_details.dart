@@ -18,6 +18,7 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/barcodescan_screen.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/create_file.dart';
@@ -27,10 +28,11 @@ import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
+import 'package:authpass/ui/screens/groups/group_actions.dart';
+import 'package:authpass/ui/screens/groups/group_sheet.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
-import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/mobile_file_picker.dart';
@@ -263,7 +265,6 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
     // final vm = EntryViewModel(widget.entry, context.watch<KdbxBloc>());
     final entry = widget.entry;
     final loc = AppLocalizations.of(context);
-    final analytics = context.watch<Analytics>();
     if (_editing) {
       return _buildForm(vm);
     }
@@ -287,95 +288,15 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
             label: Text(loc.editAction),
             onPressed: _startEditing,
           ),
-          PopupMenuButton<VoidCallback>(
-            key: const ValueKey('appBarOverflowMenu'),
-            icon: const Icon(AppIcons.more),
-            enabled: _fields.isAttached || env.isDebug,
-            onSelected: (action) => action(),
-            itemBuilder: (context) => [
-              if (_fields.isAttached && entry.isInRecycleBin()) ...[
-                PopupMenuItem(
-                  value: () async {
-                    final e = entry;
-                    final result = await DialogUtils.showConfirmDialog(
-                      context: context,
-                      params: ConfirmDialogParams(
-                        content: loc.permanentlyDeleteEntryConfirm(
-                          e.label ?? CharConstants.empty,
-                        ),
-                      ),
-                    );
-                    if (!result) {
-                      analytics.events.trackPermanentlyDeleteEntryCancel();
-                      return;
-                    }
-                    subscriptions.cancelSubscriptions();
-                    final scaffoldManager = ScaffoldMessenger.of(context);
-                    Navigator.of(context).pop();
-                    entry.file.deletePermanently(entry);
-                    analytics.events.trackPermanentlyDeleteEntry();
-                    scaffoldManager.showSnackBar(
-                      SnackBar(
-                        content: Text(loc.permanentlyDeletedEntrySnackBar),
-                      ),
-                    );
-                  },
-                  child: ListTile(
-                    leading: const Icon(AppIcons.deleteForever),
-                    title: Text(loc.deletePermanentlyAction),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: () async {
-                    final previousParent = entry.previousParentGroup.get()?.let(
-                      (that) => entry.file.findGroupByUuid(that),
-                    );
-                    await moveEntryToGroup(
-                      this.context,
-                      entry,
-                      toGroup:
-                          previousParent == null ||
-                              previousParent.isInRecycleBin() ||
-                              previousParent == entry.file.recycleBin
-                          ? null
-                          : previousParent,
-                    );
-                  },
-                  child: ListTile(
-                    leading: const Icon(AppIcons.restore),
-                    title: Text(loc.restoreFromRecycleBinAction),
-                  ),
-                ),
-              ] else if (_fields.isAttached) ...[
-                PopupMenuItem(
-                  value: () => moveEntryToGroup(this.context, entry),
-                  child: ListTile(
-                    leading: const Icon(AppIcons.folder),
-                    title: Text(loc.entryMoveToGroup),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: _delete,
-                  child: ListTile(
-                    leading: const Icon(AppIcons.delete),
-                    title: Text(loc.deleteAction),
-                  ),
-                ),
-              ],
-              ...?!env.isDebug
-                  ? null
-                  : [
-                      PopupMenuItem(
-                        value: () {
-                          copySecret(entry.toXml().toXmlString(pretty: true));
-                        },
-                        child: ListTile(
-                          leading: const Icon(AppIcons.bug),
-                          title: Text(nonNls('Debug: Copy XML')),
-                        ),
-                      ),
-                    ],
-            ],
+          Builder(
+            builder: (context) => IconButton(
+              key: const ValueKey('appBarOverflowMenu'),
+              icon: const Icon(AppIcons.more),
+              tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+              onPressed: _fields.isAttached || env.isDebug
+                  ? () => _showMenu(context, isDebug: env.isDebug)
+                  : null,
+            ),
           ),
         ],
       ),
@@ -395,40 +316,36 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
     );
   }
 
-  /// Moves the entry to the recycle bin.
-  void _delete() {
-    final loc = AppLocalizations.of(context);
+  Future<void> _showMenu(BuildContext button, {required bool isDebug}) {
     final entry = widget.entry;
-    final oldGroup = entry.parent;
-    try {
-      entry.file.deleteEntry(entry);
-    } on KdbxDuplicateUuidException catch (e, stackTrace) {
-      // The recycle bin already holds another entry with this uuid, so the
-      // move was refused before it changed anything - this database needs
-      // repairing first.
-      _logger.warning('Unable to delete ${entry.uuid}', e, stackTrace);
-      offerDuplicateUuidRepairForFile(context, entry.file);
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(loc.deletedEntry),
-        action: SnackBarAction(
-          label: loc.undoButtonLabel,
-          onPressed: () {
-            try {
-              entry.file.move(entry, oldGroup!);
-            } on KdbxDuplicateUuidException catch (e, trace) {
-              _logger.warning(
-                'Unable to undo deleting ${entry.uuid}',
-                e,
-                trace,
-              );
-              offerDuplicateUuidRepairForFile(context, entry.file);
-            }
-          },
-        ),
-      ),
+    return showActionMenu(
+      context,
+      title:
+          entry.label?.takeUnlessBlank() ??
+          AppLocalizations.of(context).noTitle,
+      position: menuPositionOf(button),
+      actions: [
+        if (_fields.isAttached) ...[
+          ...GroupActions.of(context).actionsForEntry(
+            entry,
+            // On a phone, this covers the list.
+            canSelect: MainLayout.of(context) != MainLayout.phone,
+            onDeletedForGood: () {
+              if (mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+          ),
+        ],
+        if (isDebug) ...[
+          MenuAction(
+            icon: AppIcons.bug,
+            title: nonNls('Debug: Copy XML'),
+            onSelected: () =>
+                copySecret(entry.toXml().toXmlString(pretty: true)),
+          ),
+        ],
+      ],
     );
   }
 
@@ -439,7 +356,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
         !_editing &&
         _fields.isAttached &&
         !widget.entry.isInRecycleBin()) {
-      _delete();
+      GroupActions.of(context).trash([widget.entry]);
     }
   }
 
@@ -1029,7 +946,7 @@ class _EntryDetailsState extends State<EntryDetails> {
                       label: loc.entryFormGroup,
                       icon: AppIcons.folder,
                       onTap: attached
-                          ? () => moveEntryToGroup(context, entry)
+                          ? () => GroupActions.of(context).pickAndMove([entry])
                           : null,
                       child: Text(
                         !attached

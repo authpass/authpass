@@ -769,10 +769,6 @@
   "@dutch": {
     "description": "Language switcher subtitle"
   },
-  "selectItem": "Select",
-  "@selectItem": {
-    "description": "semantic label for checkboxes to select item."
-  },
   "createNewFile": "Create New Vault",
   "@createNewFile": {
     "description": "button on select file screen to create a new password database."
@@ -1306,10 +1302,6 @@
         "description": "Comma separated list of vault names."
       }
     }
-  },
-  "manageGroups": "Manage Groups",
-  "@manageGroups": {
-    "description": ""
   },
   "lockFiles": "Lock Vaults",
   "@lockFiles": {
@@ -2157,23 +2149,6 @@
   "@dialogReportErrorForum": {
     "description": "action button in error dialog to open forum and create new topic."
   },
-  "groupFilterDescription": "Select which Groups to show (recursively)",
-  "@groupFilterDescription": {
-    "description": "Description shown in the group list for filtering (e.g. app drawer)",
-    "context": "group filter"
-  },
-  "groupFilterSelectAll": "Select all",
-  "@groupFilterSelectAll": {
-    "context": "group filter"
-  },
-  "groupFilterDeselectAll": "Deselect all",
-  "@groupFilterDeselectAll": {
-    "context": "group filter"
-  },
-  "createSubgroup": "Create Subgroup",
-  "@createSubgroup": {
-    "description": "menu action: create nested group inside another group"
-  },
   "editAction": "Edit",
   "@editAction": {
     "description": "menu action: edit item (e.g. delete a group)"
@@ -2202,10 +2177,6 @@
   "@entryDeletedElsewhere": {
     "description": "Warning in an open editor when a database reload removed the entry or its parent group. The user can still copy their draft."
   },
-  "deletePermanentlyAction": "Delete Permanently",
-  "@deletePermanentlyAction": {
-    "description": "menu action: delete an item permanently from the file (only shown for entries/groups already in the recycle bin."
-  },
   "restoreFromRecycleBinAction": "Restore",
   "@restoreFromRecycleBinAction": {
     "description": "menu action: restore an entry/group which was moved into the recycle bin."
@@ -2213,14 +2184,6 @@
   "deleteAction": "Delete",
   "@deleteAction": {
     "description": "menu action: delete item (e.g. delete a group)"
-  },
-  "deletedEntry": "Deleted entry.",
-  "@deletedEntry": {
-    "description": "Confirmation when a password entry was deleted (ie. moved to recycle bin)"
-  },
-  "successfullyDeletedGroup": "Deleted group.",
-  "@successfullyDeletedGroup": {
-    "description": "snackbar after deleting a group."
   },
   "undoButtonLabel": "Undo",
   "@undoButtonLabel": {
@@ -2305,40 +2268,9 @@
   "@authPassCloudAuthResendButtonLabel": {
     "description": ""
   },
-  "permanentlyDeleteEntryConfirm": "This will permanently delete the password entry {title}. This can not be undone. Do you want to continue?",
-  "@permanentlyDeleteEntryConfirm": {
-    "description": "shown to force user to acknowledge delete before a entry will be permanently deleted.",
-    "placeholders": {
-      "title": {}
-    }
-  },
-  "permanentlyDeletedEntrySnackBar": "Permanently deleted entry.",
-  "@permanentlyDeletedEntrySnackBar": {
-    "description": "snackbar confirming that the entry was deleted."
-  },
-  "initialNewGroupName": "New Group",
-  "@initialNewGroupName": {
-    "description": "initial name of groups when user creates a new one."
-  },
-  "deleteGroupErrorTitle": "Unable to delete group",
-  "@deleteGroupErrorTitle": {
-    "description": "Title of error dialog when group could not be deleted."
-  },
-  "deleteGroupErrorBodyContainsGroup": "This group still contains other groups. You can currently only delete empty groups.",
-  "@deleteGroupErrorBodyContainsGroup": {
-    "description": "Body of error dialog when a group can't be deleted because it is not empty."
-  },
-  "deleteGroupErrorBodyContainsEntries": "This group still contains password entries. You can currently only delete empty groups.",
-  "@deleteGroupErrorBodyContainsEntries": {
-    "description": "Body of error dialog when a group can't be deleted because it is not empty."
-  },
   "groupListAppBarTitle": "Groups",
   "@groupListAppBarTitle": {
     "description": "title in the app bar for the groups list"
-  },
-  "groupListFilterAppbarTitle": "Filter by groups",
-  "@groupListFilterAppbarTitle": {
-    "description": "title in the app bar for group lists when displayed for filtering password list"
   },
   "clearQuickUnlock": "Clear Biometric Storage",
   "@clearQuickUnlock": {
@@ -2536,30 +2468,13 @@
   "@entryChanged": {
     "description": "Label before the date and time of the last change of an entry."
   },
-  "entryMoveToGroup": "Move to group",
-  "@entryMoveToGroup": {
-    "description": "Menu item which lets the user pick another group for an entry."
-  },
   "entryInfoFile": "Vault:",
   "@entryInfoFile": {
-    "description": ""
-  },
-  "entryInfoGroup": "Group:",
-  "@entryInfoGroup": {
     "description": ""
   },
   "entryInfoLastModified": "Last Modified:",
   "@entryInfoLastModified": {
     "description": ""
-  },
-  "movedEntryToGroup": "Moved entry into {groupName}",
-  "@movedEntryToGroup": {
-    "description": "",
-    "placeholders": {
-      "groupName": {
-        "description": "Name of the group the entry was moved to."
-      }
-    }
   },
   "sizeBytesStoredAuthPassCloud": "{count} bytes, stored on AuthPass Cloud",
   "@sizeBytesStoredAuthPassCloud": {
@@ -4284,32 +4199,8 @@
   "@unnamedFilePlaceholder": {
     "description": ""
   },
-  "editGroupScreenTitle": "Edit Group",
-  "@editGroupScreenTitle": {
-    "description": ""
-  },
-  "editGroupGroupNameLabel": "Group Name",
-  "@editGroupGroupNameLabel": {
-    "description": ""
-  },
   "files": "Vaults",
   "@files": {
-    "description": ""
-  },
-  "newGroupDialogTitle": "New Group",
-  "@newGroupDialogTitle": {
-    "description": ""
-  },
-  "newGroupDialogInputLabel": "Name for the new group",
-  "@newGroupDialogInputLabel": {
-    "description": ""
-  },
-  "groupActionShowPasswords": "Show passwords",
-  "@groupActionShowPasswords": {
-    "description": ""
-  },
-  "groupActionDelete": "Delete",
-  "@groupActionDelete": {
     "description": ""
   },
   "logoutTooltip": "Logout",
@@ -4975,7 +4866,7 @@
       }
     }
   },
-  "placeGroupEmpty": "This group has no entries.",
+  "placeGroupEmpty": "Nothing in this group yet.",
   "@placeGroupEmpty": {
     "description": "Shown in place of the list of entries."
   },
@@ -5022,6 +4913,535 @@
   "placesNewGroup": "New group",
   "@placesNewGroup": {
     "description": "Tooltip of the button which adds a group to the only open vault."
+  },
+  "placesVaultsAndGroups": "Vaults and groups",
+  "@placesVaultsAndGroups": {
+    "description": "Title above the tree of vaults with the groups in them."
+  },
+  "groupsHint": "Groups keep entries together, for example everything for work.",
+  "@groupsHint": {
+    "description": "Shown in place of the groups of a vault which has none yet."
+  },
+  "groupMenu": "More for {groupName}",
+  "@groupMenu": {
+    "description": "Tooltip of the button with three dots which opens the menu of a group or a vault.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "groupGoTo": "Go to {groupName}",
+  "@groupGoTo": {
+    "description": "Tooltip of the arrow which opens a group while entries are being selected.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "groupNameAndIcon": "Name and icon",
+  "@groupNameAndIcon": {
+    "description": "Menu item: opens the form with the name and the icon of a group."
+  },
+  "groupRename": "Rename",
+  "@groupRename": {
+    "description": "Menu item: lets the user type another name for the group."
+  },
+  "groupChangeIcon": "Change the icon",
+  "@groupChangeIcon": {
+    "description": "Menu item: lets the user choose another icon for the group."
+  },
+  "groupNewInside": "New group inside",
+  "@groupNewInside": {
+    "description": "Menu item of a group: adds another group in it."
+  },
+  "moveToAction": "Move to",
+  "@moveToAction": {
+    "description": "Menu item: lets the user choose the group where an entry or a group goes."
+  },
+  "groupAddEntries": "Add entries",
+  "@groupAddEntries": {
+    "description": "Menu item of a group: shows all entries, to choose those which belong in the group."
+  },
+  "selectAction": "Select",
+  "@selectAction": {
+    "description": "Menu item: starts to select several entries and groups in the list."
+  },
+  "selectEntriesAction": "Select entries",
+  "@selectEntriesAction": {
+    "description": "Menu item of a vault: starts to select several entries in the list."
+  },
+  "trashAction": "Put in the trash",
+  "@trashAction": {
+    "description": "Menu item or button: deletes an entry or a group with everything in it. It can be restored from the trash."
+  },
+  "trashWith": "with {contents}",
+  "@trashWith": {
+    "description": "Below trashAction in the menu of a group: what is in the group and is deleted with it.",
+    "placeholders": {
+      "contents": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth.",
+        "example": "12 entries and 5 groups"
+      }
+    }
+  },
+  "groupRemoveOnly": "Remove only the group",
+  "@groupRemoveOnly": {
+    "description": "Menu item: removes a group, but keeps the entries and groups in it."
+  },
+  "groupRemoveOnlyWhere": "What is in it goes to {groupName}",
+  "@groupRemoveOnlyWhere": {
+    "description": "Below groupRemoveOnly.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group or vault around the removed one."
+      }
+    }
+  },
+  "vaultAbout": "About this vault",
+  "@vaultAbout": {
+    "description": "Menu item: opens the page about a vault."
+  },
+  "trashEmptyAction": "Empty the trash",
+  "@trashEmptyAction": {
+    "description": "Menu item: deletes everything in the trash for good."
+  },
+  "restoreTo": "to {groupName}",
+  "@restoreTo": {
+    "description": "Below the menu item to restore something from the trash: the group where it goes.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "deleteForGood": "Delete for good",
+  "@deleteForGood": {
+    "description": "Menu item and button: deletes something from the trash, which can’t be undone."
+  },
+  "contentsEntries": "{count, plural, =1 {1 entry} other {{count} entries}}",
+  "@contentsEntries": {
+    "description": "How many entries there are. Also used within sentences.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many there are."
+      }
+    }
+  },
+  "contentsGroups": "{count, plural, =1 {1 group} other {{count} groups}}",
+  "@contentsGroups": {
+    "description": "How many groups there are. Also used within sentences.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many there are."
+      }
+    }
+  },
+  "contentsBoth": "{entries} and {groups}",
+  "@contentsBoth": {
+    "description": "How many entries and groups there are.",
+    "placeholders": {
+      "entries": {
+        "type": "String",
+        "description": "contentsEntries",
+        "example": "3 entries"
+      },
+      "groups": {
+        "type": "String",
+        "description": "contentsGroups",
+        "example": "2 groups"
+      }
+    }
+  },
+  "contentsNone": "Empty",
+  "@contentsNone": {
+    "description": "Below the name of a group with nothing in it."
+  },
+  "quotedTitle": "“{title}”",
+  "@quotedTitle": {
+    "description": "The title of an entry or the name of a group within a sentence.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "description": "Title of the entry or name of the group."
+      }
+    }
+  },
+  "quotedWith": "“{title}” with {contents}",
+  "@quotedWith": {
+    "description": "A group within a sentence, together with what is in it.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "description": "Name of the group."
+      },
+      "contents": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth.",
+        "example": "12 entries and 5 groups"
+      }
+    }
+  },
+  "changeMoved": "Moved {what} to {groupName}",
+  "@changeMoved": {
+    "description": "Message after moving entries or groups.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "What this is about: “a title in quotes”, 3 entries, 2 groups, or 3 entries and 2 groups.",
+        "example": "3 entries and 1 group"
+      },
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "changeMovedToNew": "Moved {what} to the new group {groupName}",
+  "@changeMovedToNew": {
+    "description": "Message after creating a group for what was moved.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "What this is about: “a title in quotes”, 3 entries, 2 groups, or 3 entries and 2 groups.",
+        "example": "3 entries and 1 group"
+      },
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "changeTrashed": "{count, plural, =1 {{what} is in the trash} other {{what} are in the trash}}",
+  "@changeTrashed": {
+    "description": "Message after deleting entries or groups.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries and groups were deleted, without those in the groups."
+      },
+      "what": {
+        "type": "String",
+        "description": "What this is about: “a title in quotes”, 3 entries, 2 groups, or 3 entries and 2 groups.",
+        "example": "3 entries and 1 group"
+      }
+    }
+  },
+  "changeRestored": "{what} is back in {groupName}",
+  "@changeRestored": {
+    "description": "Message after restoring one entry or one group from the trash.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "What this is about: “a title in quotes”, 3 entries, 2 groups, or 3 entries and 2 groups.",
+        "example": "3 entries and 1 group"
+      },
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "changeRestoredSeveral": "Restored {what}",
+  "@changeRestoredSeveral": {
+    "description": "Message after restoring several entries or groups from the trash.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "What this is about: “a title in quotes”, 3 entries, 2 groups, or 3 entries and 2 groups.",
+        "example": "3 entries and 1 group"
+      }
+    }
+  },
+  "changeDissolved": "Removed the group “{groupName}”. What was in it is in {parentName}.",
+  "@changeDissolved": {
+    "description": "Message after removing only a group.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      },
+      "parentName": {
+        "type": "String",
+        "description": "Name of the group or vault around the removed one."
+      }
+    }
+  },
+  "changeCreated": "Created “{groupName}”",
+  "@changeCreated": {
+    "description": "Message after creating a group.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "changeSaved": "Saved “{groupName}”",
+  "@changeSaved": {
+    "description": "Message after changing the name or the icon of a group.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "changeRenamed": "Renamed to “{groupName}”",
+  "@changeRenamed": {
+    "description": "Message after giving a group another name.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "New name of the group."
+      }
+    }
+  },
+  "changeUndone": "Undone",
+  "@changeUndone": {
+    "description": "Message after the last change to groups was undone."
+  },
+  "changeUndoneIncomplete": "Something was changed again meanwhile. That stays as it is.",
+  "@changeUndoneIncomplete": {
+    "description": "Message after only a part of a change could be undone."
+  },
+  "changeImpossible": "This isn’t possible any more, because another device changed the vault.",
+  "@changeImpossible": {
+    "description": "Message if a group or an entry is gone when the user wants to move it."
+  },
+  "deleteForGoodTitle": "Delete “{title}” for good?",
+  "@deleteForGoodTitle": {
+    "description": "Title of the question before something is deleted from the trash.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "description": "Title of the entry or name of the group."
+      }
+    }
+  },
+  "deleteForGoodTitleSeveral": "Delete these for good?",
+  "@deleteForGoodTitleSeveral": {
+    "description": "Title of the question before several entries or groups are deleted from the trash."
+  },
+  "deleteForGoodBody": "This can’t be undone.",
+  "@deleteForGoodBody": {
+    "description": "Text of the question before something is deleted from the trash."
+  },
+  "deleteForGoodBodyWith": "{contents} will be gone. This can’t be undone.",
+  "@deleteForGoodBodyWith": {
+    "description": "Text of the question before a group or everything is deleted from the trash.",
+    "placeholders": {
+      "contents": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth.",
+        "example": "12 entries and 5 groups"
+      }
+    }
+  },
+  "trashEmptyTitle": "Empty the trash?",
+  "@trashEmptyTitle": {
+    "description": "Title of the question before everything in the trash is deleted."
+  },
+  "trashIsEmpty": "The trash is empty.",
+  "@trashIsEmpty": {
+    "description": "Shown in place of what is in the trash, and as a message after emptying it."
+  },
+  "deletedForGood": "Deleted for good",
+  "@deletedForGood": {
+    "description": "Message after deleting something from the trash."
+  },
+  "groupChooseEntries": "Choose entries",
+  "@groupChooseEntries": {
+    "description": "Button in an empty group: shows all entries, to choose those which belong in the group."
+  },
+  "groupEditTitle": "Edit group",
+  "@groupEditTitle": {
+    "description": "Title of the form with the name and the icon of a group."
+  },
+  "groupNameLabel": "Name",
+  "@groupNameLabel": {
+    "description": "Label of the field for the name of a group."
+  },
+  "groupIconLabel": "Choose an icon",
+  "@groupIconLabel": {
+    "description": "Tooltip of the button with the icon of a group."
+  },
+  "groupParentLabel": "In",
+  "@groupParentLabel": {
+    "description": "Label before the group or vault in which a group is, for example “In: Work”. The name is a line below."
+  },
+  "groupParentTop": "{vaultName} (top)",
+  "@groupParentTop": {
+    "description": "Where a group is which is in no other group.",
+    "placeholders": {
+      "vaultName": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "groupNext": "Next",
+  "@groupNext": {
+    "description": "Button of the form for a new group. Then the user chooses which entries belong in it."
+  },
+  "groupCreate": "Create",
+  "@groupCreate": {
+    "description": "Button of the form for a new group."
+  },
+  "groupCreateAndMove": "Create and move",
+  "@groupCreateAndMove": {
+    "description": "Button of the form for a new group, if something was chosen before which goes into it."
+  },
+  "pickTitle": "Move {what}",
+  "@pickTitle": {
+    "description": "Title of the list of groups where something can go.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "What this is about: “a title in quotes”, 3 entries, 2 groups, or 3 entries and 2 groups.",
+        "example": "3 entries and 1 group"
+      }
+    }
+  },
+  "pickParentTitle": "Where does it go?",
+  "@pickParentTitle": {
+    "description": "Title of the list of groups in which another group can be."
+  },
+  "pickSearch": "Find a group",
+  "@pickSearch": {
+    "description": "Hint in the search field above a list of groups."
+  },
+  "pickNewNamed": "New group “{groupName}”",
+  "@pickNewNamed": {
+    "description": "Creates a group with the name which was typed in the search field.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "pickRecent": "Used last",
+  "@pickRecent": {
+    "description": "Heading above the groups which something was moved to last."
+  },
+  "pickAll": "All groups",
+  "@pickAll": {
+    "description": "Heading above all groups of the vault."
+  },
+  "pickHere": "Here now",
+  "@pickHere": {
+    "description": "Beside the group in which the entry or group already is. Short."
+  },
+  "pickOneVault": "Only groups in {vaultName}. Entries can’t be moved to another vault yet.",
+  "@pickOneVault": {
+    "description": "Below the list of groups, if several vaults are open.",
+    "placeholders": {
+      "vaultName": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "fillTitle": "What belongs in {groupName}?",
+  "@fillTitle": {
+    "description": "Title of the list to choose entries for a group.",
+    "placeholders": {
+      "groupName": {
+        "type": "String",
+        "description": "Name of the group."
+      }
+    }
+  },
+  "fillSearch": "Find entries",
+  "@fillSearch": {
+    "description": "Hint in the search field above a list of entries."
+  },
+  "fillUngrouped": "Not in a group",
+  "@fillUngrouped": {
+    "description": "Heading above the entries which are in no group."
+  },
+  "fillOther": "In other groups",
+  "@fillOther": {
+    "description": "Heading above the entries which are in another group."
+  },
+  "fillLeaveEmpty": "Leave it empty",
+  "@fillLeaveEmpty": {
+    "description": "Button: closes the list of entries without choosing any for the new group."
+  },
+  "fillMove": "{count, plural, =0 {Move here} =1 {Move 1 entry here} other {Move {count} entries here}}",
+  "@fillMove": {
+    "description": "Button: moves the chosen entries into the group.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many there are."
+      }
+    }
+  },
+  "selectionCount": "{count, plural, other {{count} selected}}",
+  "@selectionCount": {
+    "description": "How many entries and groups are selected.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many there are."
+      }
+    }
+  },
+  "selectionElsewhere": "{count, plural, other {{count} of them not shown here}}",
+  "@selectionElsewhere": {
+    "description": "Below selectionCount: how many of the selected entries are not in the list, because the user went to another group.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many there are."
+      }
+    }
+  },
+  "selectionStop": "Stop selecting",
+  "@selectionStop": {
+    "description": "Tooltip of the button which ends selecting."
+  },
+  "selectionAll": "All",
+  "@selectionAll": {
+    "description": "Button: selects everything in the list. Short."
+  },
+  "selectionMove": "Move",
+  "@selectionMove": {
+    "description": "Button: moves the selected entries. Also beside the group of an entry. Short."
+  },
+  "selectionSeveralVaults": "These are from different vaults. Only entries of the same vault can be moved together.",
+  "@selectionSeveralVaults": {
+    "description": "Message if the user wants to move selected entries from several vaults."
+  },
+  "entryPutInGroup": "Put in a group",
+  "@entryPutInGroup": {
+    "description": "Below the title of an entry which is in no group. Lets the user choose one."
+  },
+  "entryInTrash": "In the trash",
+  "@entryInTrash": {
+    "description": "Below the title of an entry which was deleted."
+  },
+  "shortcutRenameGroup": "Rename the group",
+  "@shortcutRenameGroup": {
+    "description": "Description of a keyboard shortcut."
+  },
+  "shortcutTrash": "Put the selection in the trash",
+  "@shortcutTrash": {
+    "description": "Description of a keyboard shortcut."
+  },
+  "shortcutUndo": "Undo the last change to groups",
+  "@shortcutUndo": {
+    "description": "Description of a keyboard shortcut."
   },
   "setupHeadline": "Remember one password. AuthPass remembers the rest.",
   "@setupHeadline": {

@@ -1,14 +1,18 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
 import 'package:authpass/ui/screens/entry_code.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
+import 'package:authpass/ui/screens/groups/group_actions.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/entry_avatar.dart';
@@ -631,10 +635,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final loc = AppLocalizations.of(context);
-    // The first one is the vault.
-    final groups = vm.groupNames.skip(1);
     return Row(
       children: [
         EntryAvatar(vm: vm, size: 56),
@@ -652,28 +653,89 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               ),
-              if (groups.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Icon(
-                      AppIcons.folder,
-                      size: 16,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        groups.join(CharConstants.chevronRight),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              const SizedBox(height: 2),
+              _PlaceLine(vm: vm),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Says in which group the entry is, and moves it to another one.
+class _PlaceLine extends StatelessWidget {
+  const _PlaceLine({required this.vm});
+
+  final EntryViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    final entry = vm.entry;
+    final parent = entry.parent;
+    if (parent == null || !entry.isInTree) {
+      return const SizedBox.shrink();
+    }
+    final actions = GroupActions.of(context);
+    final isInTrash = entry.isInRecycleBin();
+    final path = isInTrash
+        ? loc.entryInTrash
+        : [
+            if (vm.kdbxBloc.openedFilesKdbx.length > 1) ...[
+              actions.placeName(entry.file.body.rootGroup),
+            ],
+            ...groupPath(loc, parent),
+          ].join(CharConstants.chevronRight);
+    final hasGroup = isInTrash || parent.parent != null;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        if (path.isNotEmpty) ...[
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasGroup) ...[
+                IconTheme.merge(
+                  data: IconThemeData(color: color),
+                  child: SizedBox.square(
+                    dimension: 18,
+                    child: FittedBox(
+                      child: isInTrash
+                          ? const Icon(AppIcons.delete)
+                          : GroupIcon(group: parent),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  path,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
+        ],
+        TextButton(
+          style: TextButton.styleFrom(
+            // In line with the title, if nothing is before it.
+            padding: EdgeInsets.symmetric(horizontal: path.isEmpty ? 0 : 8),
+            minimumSize: const Size(48, 40),
+          ),
+          onPressed: () => isInTrash
+              ? actions.restore([entry])
+              : actions.pickAndMove([entry]),
+          child: Text(
+            isInTrash
+                ? loc.restoreFromRecycleBinAction
+                : hasGroup
+                ? loc.selectionMove
+                : loc.entryPutInGroup,
           ),
         ),
       ],
