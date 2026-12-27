@@ -29,7 +29,7 @@ WHAT YOU NEED
 • The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/#download
 • Windows 11 with Windows Hello, and Chrome installed for all users. AuthPass from the Microsoft Store can’t connect to Chrome yet.
 • Or an Apple Silicon Mac with macOS 15 or later.
-• Or Linux x64 with AuthPass 2.0.0 or later, not from the Snap Store, and Chrome from google.com/chrome.
+• Or Linux x64 with AuthPass 2.0.0 or later, not from the Snap Store or Flathub, and Chrome from google.com/chrome.
 
 Try it with a made-up login at https://web.authpass.app/autofill-test.html
 

@@ -379,9 +379,12 @@ The parts that differ from Windows are in [lib/browser/linux](../../lib/browser/
   AuthPass asks the desktop every few seconds as well. It asks every running
   screen saver, because with several desktops installed only one of them knows,
   and never starts one. It doesn't offer Chrome autofill on desktops that can't
-  answer, such as Sway or i3.
+  answer, such as Sway or i3. If a screen saver of another desktop runs there
+  anyway, it always says "not locked", and AuthPass doesn't notice the lock.
 - The desktop also needs a polkit agent, which shows the password prompt.
 - polkit shows the text of the policy, not the website. AuthPass shows that.
+- The administrator can set up polkit to approve without a password. AuthPass
+  can't tell, and takes that for a check.
 - Wayland doesn't let AuthPass come to the front when Chrome asks for a login.
   GNOME shows a notification that it is ready. Hiding and showing the window
   would work, but Flutter 3.50 leaves it black.

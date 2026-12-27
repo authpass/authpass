@@ -1,6 +1,7 @@
 @Timeout(Duration(seconds: 15))
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:authpass/browser/linux/session.dart';
@@ -10,6 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 const _login = 'org.freedesktop.login1';
 final _sessionPath = DBusObjectPath('/org/freedesktop/login1/session/_32');
 
+/// Stands for a program that hangs: the question stays without an answer.
+class _Never extends DBusBoolean {
+  const _Never() : super(false);
+}
+
 class _Object extends DBusObject {
   _Object(super.path, this.answers);
 
@@ -18,6 +24,9 @@ class _Object extends DBusObject {
   @override
   Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async {
     final answer = answers[call.name];
+    if (answer is _Never) {
+      return Completer<DBusMethodResponse>().future;
+    }
     return answer == null
         ? DBusMethodErrorResponse.unknownMethod()
         : DBusMethodSuccessResponse([answer]);
@@ -220,6 +229,16 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(locks, 0);
     saver.answers['GetActive'] = const DBusBoolean(true);
+    await waitForLock();
+  });
+
+  // Takes the five seconds that a check waits for its answers.
+  test('locks if a screen saver stops answering', () async {
+    await screenSaver('org.gnome.ScreenSaver', locked: false);
+    final saver = await screenSaver('org.xfce.ScreenSaver', locked: false);
+    await start(interval: const Duration(milliseconds: 20));
+    expect(locks, 0);
+    saver.answers['GetActive'] = const _Never();
     await waitForLock();
   });
 
