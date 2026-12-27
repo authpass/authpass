@@ -28,11 +28,14 @@ Future<void> importIntoNewVault(BuildContext context) async {
 /// Reads the CSV file of another password manager, and shows what is in it.
 /// Closes with the [PasswordImport], but does not import anything itself.
 class ImportPasswordsScreen extends StatefulWidget {
-  const ImportPasswordsScreen({super.key});
+  const ImportPasswordsScreen({super.key, this.review = true});
 
-  static Route<PasswordImport> route() => MaterialPageRoute(
+  /// Whether to show what is in the file. Otherwise this closes with it.
+  final bool review;
+
+  static Route<PasswordImport> route({bool review = true}) => MaterialPageRoute(
     settings: const RouteSettings(name: '/importPasswords'),
-    builder: (context) => const ImportPasswordsScreen(),
+    builder: (context) => ImportPasswordsScreen(review: review),
   );
 
   @override
@@ -110,10 +113,15 @@ class _ImportPasswordsScreenState extends State<ImportPasswordsScreen> {
         setState(() {
           _isPicking = false;
           if (import != null || error != null) {
-            _import = import;
+            _import = widget.review ? import : null;
             _error = error;
           }
         });
+        if (import != null &&
+            !widget.review &&
+            ModalRoute.isCurrentOf(context) == true) {
+          Navigator.of(context).pop(import);
+        }
       }
     }
   }
@@ -174,7 +182,7 @@ class _Start extends StatelessWidget {
           ),
         ),
         gap,
-        _Note(
+        ImportNote(
           icon: AppIcons.unprotect,
           text: loc.importPasswordsUnencrypted,
         ),
@@ -182,7 +190,7 @@ class _Start extends StatelessWidget {
           gap,
           Semantics(
             liveRegion: true,
-            child: _Note(
+            child: ImportNote(
               icon: AppIcons.error,
               text: error,
               color: Theme.of(context).colorScheme.error,
@@ -200,8 +208,14 @@ class _Start extends StatelessWidget {
   }
 }
 
-class _Note extends StatelessWidget {
-  const _Note({required this.icon, required this.text, this.color});
+/// A remark with an icon, on the pages about an import.
+class ImportNote extends StatelessWidget {
+  const ImportNote({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.color,
+  });
 
   final IconData icon;
   final String text;
@@ -264,7 +278,7 @@ class _Review extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     if (unreadableCodes > 0) ...[
-                      _Note(
+                      ImportNote(
                         icon: AppIcons.warning,
                         text: loc.importPasswordsUnreadableCodes(
                           unreadableCodes,
@@ -272,7 +286,7 @@ class _Review extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                     ],
-                    _Note(
+                    ImportNote(
                       icon: AppIcons.info,
                       text: loc.importPasswordsNotInFile,
                     ),

@@ -2345,6 +2345,11 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String cloudStorageChoseOtherVault(Object vaultName) {
+    return 'You chose a different vault. AuthPass still needs your permission for “$vaultName”.';
+  }
+
+  @override
   String get cloudStorageBrowserLogInDone =>
       'Done. You can close this page and go back to AuthPass.';
 
@@ -2853,6 +2858,84 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get vaultCheckWrongOrKeyFile =>
       'This isn’t the master password of this vault. If the vault also needs a key file, lock it and open it with both. That rates the password, too.';
+
+  @override
+  String get vaultExport => 'Export as a CSV file';
+
+  @override
+  String get vaultExportHint =>
+      'Not encrypted. For moving to another password manager.';
+
+  @override
+  String get vaultExportIntro =>
+      'Other password managers and browsers can import this file, and so can AuthPass.';
+
+  @override
+  String get vaultExportUnencrypted =>
+      'The file is not encrypted. Anyone who gets it can read every password in this vault.';
+
+  @override
+  String get vaultExportNotInFile =>
+      'A CSV file can’t hold everything. Attachments, passkeys, icons, dates and earlier versions of your entries are left out, and so is the recycle bin. Keep this vault until you have checked what is missing.';
+
+  @override
+  String get vaultExportSpreadsheet =>
+      'Don’t open the file in a spreadsheet. That can change passwords which look like a number or a formula.';
+
+  @override
+  String get vaultExportConfirm =>
+      'Type your master password again to export all entries.';
+
+  @override
+  String get vaultExportWrong =>
+      'This isn’t the master password of this vault. If the vault also needs a key file, add it, too.';
+
+  @override
+  String get vaultExportWrongKeyFile =>
+      'This isn’t the key file of this vault.';
+
+  @override
+  String get vaultExportAction => 'Export';
+
+  @override
+  String get vaultExportEmpty => 'There are no entries to export.';
+
+  @override
+  String get vaultExportFailed =>
+      'The file could not be saved. If there is an incomplete one, delete it.';
+
+  @override
+  String vaultExportLeftOutTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries can’t be exported',
+      one: '1 entry can’t be exported',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultExportLeftOutBody(String names) {
+    return 'They have something which is damaged or which a CSV file can’t hold: $names';
+  }
+
+  @override
+  String get vaultExportLeftOutAction => 'Export the others';
+
+  @override
+  String get vaultExportDoneTitle => 'Don’t forget to delete the CSV file';
+
+  @override
+  String vaultExportDoneBody(int count, String file) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '“$file” has $_temp0, and anyone can read the passwords there. Delete the file and empty the trash as soon as you don’t need it anymore.';
+  }
 
   @override
   String get vaultPasswordWords => 'common words or names';
@@ -3805,6 +3888,113 @@ class AppLocalizationsNl extends AppLocalizations {
       one: '1 entry is',
     );
     return '$_temp0 in your new vault. “$file” still has your passwords, and anyone can read them there. Delete the file and empty the trash.';
+  }
+
+  @override
+  String get importPasswordsCompareHint =>
+      'See what is new before anything is changed.';
+
+  @override
+  String get importPasswordsUnsavedEdit =>
+      'Save or discard the entry you are editing first.';
+
+  @override
+  String importPasswordsUnchanged(int count, String file, String vault) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries from “$file” are already in “$vault”.',
+      one: '1 entry from “$file” is already in “$vault”.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPasswordsMatching =>
+      'An entry with the same website and username is changed instead of added twice.';
+
+  @override
+  String get importPasswordsHistory =>
+      'Its previous version stays in its history.';
+
+  @override
+  String get importPasswordsNoHistory =>
+      'This vault keeps no previous versions, so whatever is replaced is gone.';
+
+  @override
+  String importPasswordsInFile(String name) {
+    return 'In the file: $name';
+  }
+
+  @override
+  String get importPasswordsNotImported =>
+      'The vault could not be saved, so nothing was imported yet.';
+
+  @override
+  String importPasswordsReplaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count changes would replace something, for example a password. Select them only if the file has the newer ones.',
+      one:
+          '1 change would replace something, for example a password. Select it only if the file has the newer one.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPasswordsNothingNewTitle => 'Nothing new';
+
+  @override
+  String importPasswordsDelete(String file) {
+    return '“$file” still has your passwords, and anyone can read them there. Delete the file and empty the trash.';
+  }
+
+  @override
+  String importPasswordsImport(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Import $count',
+      zero: 'Import',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPasswordsVaultChanged =>
+      'The vault was changed in the meantime. Nothing was imported yet. Check the list again.';
+
+  @override
+  String get importPasswordsNotSaved =>
+      'The entries are in the open vault, but it could not be saved yet. Keep the CSV file until it is saved.';
+
+  @override
+  String importPasswordsDoneOpenBody(int count, String vault, String file) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries were',
+      one: '1 entry was',
+    );
+    return '$_temp0 imported into “$vault”. “$file” still has your passwords, and anyone can read them there. Delete the file and empty the trash.';
+  }
+
+  @override
+  String get importPasswordsLeftOutTitle => 'Before you delete the CSV file';
+
+  @override
+  String importPasswordsLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count entries were not selected. Their passwords or other details may be only in the file.',
+      one:
+          '1 entry was not selected. Its password or other details may be only in the file.',
+    );
+    return '$_temp0';
   }
 
   @override

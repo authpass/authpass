@@ -14,9 +14,11 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/import_comparison_screen.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/screens/vault/export_page.dart';
 import 'package:authpass/ui/screens/vault/master_password_check.dart';
 import 'package:authpass/ui/screens/vault/name_and_color.dart';
 import 'package:authpass/ui/screens/vault/protection_page.dart';
@@ -158,6 +160,7 @@ class _ManageFileScreenState extends State<ManageFileScreen>
     VaultPage.easy => loc.vaultEasy,
     VaultPage.protection => loc.vaultProtection,
     VaultPage.format => loc.vaultFormat,
+    VaultPage.export => loc.vaultExport,
   };
 
   Widget _part(VaultPage page, FileSource fileSource, KdbxFile file) =>
@@ -189,6 +192,14 @@ class _ManageFileScreenState extends State<ManageFileScreen>
         VaultPage.format => _VaultScrollView(
           name: page.name,
           child: VaultFormat(file: file),
+        ),
+        VaultPage.export => _VaultScrollView(
+          name: page.name,
+          child: ExportPage(
+            file: file,
+            fileSource: fileSource,
+            onDone: () => _show(VaultPage.overview),
+          ),
         ),
       };
 
@@ -388,6 +399,16 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                       subtitle: Text(loc.compareDatabasesActionSubtitle),
                       onTap: task == null ? _compare : null,
                     ),
+                    if (_file!.fileSource.supportsWrite) ...[
+                      ListTile(
+                        leading: const Icon(AppIcons.import),
+                        title: Text(loc.importPasswordsAction),
+                        subtitle: Text(loc.importPasswordsCompareHint),
+                        onTap: task == null
+                            ? () => importIntoOpenVault(context, _file!)
+                            : null,
+                      ),
+                    ],
                     if (file.header.version < KdbxVersion.V4) ...[
                       ListTile(
                         leading: const Icon(AppIcons.upgrade),
@@ -403,6 +424,12 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                       title: Text(loc.vaultFormat),
                       subtitle: Text(VaultFormat.summary(file)),
                       onTap: () => _show(VaultPage.format),
+                    ),
+                    ListTile(
+                      leading: const Icon(AppIcons.export),
+                      title: Text(loc.vaultExport),
+                      subtitle: Text(loc.vaultExportHint),
+                      onTap: () => _show(VaultPage.export),
                     ),
                     ListTile(
                       leading: const Icon(AppIcons.lock),

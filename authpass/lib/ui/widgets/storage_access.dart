@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,9 +29,10 @@ class _StorageAccessWatcherState extends State<StorageAccessWatcher> {
   late final StreamSubscription<void> _subscription;
   bool _asking = false;
 
-  /// False once unlocking another file replaces this route, which happens a
-  /// while before this is disposed.
-  bool get _canAsk => mounted && (ModalRoute.of(context)?.isActive ?? true);
+  /// False while another page or dialog covers this one, for example the
+  /// `PractiseScreen`. Also once unlocking another file replaces this route,
+  /// which happens a while before this is disposed.
+  bool get _canAsk => mounted && (ModalRoute.of(context)?.isCurrent ?? true);
 
   @override
   void initState() {
@@ -38,6 +40,13 @@ class _StorageAccessWatcherState extends State<StorageAccessWatcher> {
     _subscription = _kdbxBloc.accessRequiredChanged.listen(
       (_) => _scheduleAsk(),
     );
+  }
+
+  /// Also called once nothing covers this route anymore.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ModalRoute.of(context);
     _scheduleAsk();
   }
 
@@ -58,35 +67,60 @@ class _StorageAccessWatcherState extends State<StorageAccessWatcher> {
       return;
     }
     _asking = true;
+    final declined = <CloudStorageProvider>{};
     try {
       while (_canAsk) {
         final source = _kdbxBloc.takeAccessRequired();
         if (source == null) {
           return;
         }
-        await _ask(source);
+        await _ask(source, declined);
       }
     } finally {
       _asking = false;
     }
   }
 
-  Future<void> _ask(FileSourceCloudStorage source) async {
-    final accessible = await CloudStorageAuthentication.regainAccess(
-      context,
-      source,
-    );
-    final opened = _kdbxBloc.fileForFileSource(source);
-    if (!identical(accessible, source) || opened == null) {
-      // The next save asks again.
+  /// One sign-in is enough for all vaults in the same storage, and so is one
+  /// refusal. Those which are chosen one by one are asked about one by one.
+  Future<void> _ask(
+    FileSourceCloudStorage source,
+    Set<CloudStorageProvider> declined,
+  ) async {
+    final provider = source.provider;
+    if (declined.contains(provider)) {
       return;
+    }
+    // The user can have signed in since, for another vault or to save.
+    if (provider.isAuthenticated && await _load(source)) {
+      return;
+    }
+    if (!mounted || !_canAsk) {
+      _kdbxBloc.requireAccess(source);
+      return;
+    }
+    if (await CloudStorageAuthentication.regainAccessTo(context, source)) {
+      await _load(source);
+    } else if (provider is! CloudStorageFileChooser) {
+      declined.add(provider);
+    }
+  }
+
+  /// Returns false if there is still no access. The next save asks again then.
+  Future<bool> _load(FileSourceCloudStorage source) async {
+    final opened = _kdbxBloc.fileForFileSource(source);
+    if (opened == null) {
+      return true;
     }
     try {
       await _kdbxBloc.reload(opened).drain<void>();
+    } on StorageAccessRequiredException {
+      return false;
     } catch (e, stackTrace) {
       // The vault stays as it is, and the next save looks at the storage again.
       _logger.severe('Unable to load the vault again.', e, stackTrace);
     }
+    return true;
   }
 
   @override
