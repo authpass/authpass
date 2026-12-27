@@ -145,6 +145,17 @@ No change in behavior. Passkey tests pass unchanged.
 - `PasskeyUnlockScreen` and `AndroidPopupSession.isPasskey` become general enough for
   a second kind of session.
 
+**Left for the numbers that need it.** Number 2 was built for one save per window.
+Undo, "Try again" and the lock need more:
+
+- `VaultUnlockActivity` never ends a save: `saving` stays set, Back stays blocked on
+  Android 13 and later, and `version` is the old one, so `onlyWriter()` says no from
+  then on. It needs an `endSaving()`.
+- A session name that Dart doesn't know in `UnlockRequest` opens the whole app in that
+  window. Add a test for the names when the save window gets its own.
+- `ignoreBack()` does nothing on Android 12. A plain activity such as `SaveActivity`
+  has to override `onBackPressed` itself.
+
 ## 3. Recognize forms and ask
 
 **`savePlan`** next to `popupPlan`. Both use one walk over the form, so that they
@@ -184,6 +195,26 @@ nobody can reach this in a release.
 
 Tests: each kind of form, every answer with and without the switch, the compatibility
 mode, a changed client state, bullets.
+
+**As built.** `PopupForm` is the walk, and `SavePlan.kt` has the rest. In a debug build,
+adb turns the switch on, and with `false` off:
+
+```bash
+adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpass.OfferSaveReceiver --ez on true
+```
+
+- The two new passwords count as different if the second one is empty.
+- A sign-up is also refused if the page has a hidden field for the current password, or
+  if its form is called something like "change" or "reset".
+- A field that is only marked as an email address isn't a username, as for filling. A
+  login by email then has no username, and the window of number 4 has to ask for it.
+  That may be often. Look at it on the phone before number 9: the text of that field
+  could be the suggestion.
+- **`onSaveRequest` must never throw,** not in number 4 either. That ends the process
+  and loses the login. Store the [marker](#never-lose-one-silently) before anything
+  that can fail.
+- Not tried on a phone yet: a sign-up that now gets an answer, what Android shows as
+  the question, and whether it stays quiet after a fill that AuthPass confirmed first.
 
 ## 4. Save a new login
 
