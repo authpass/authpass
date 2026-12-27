@@ -146,9 +146,13 @@ Watch or, on a Mac with neither, the Mac password.
 
 ## Before submission
 
+- Put the current website online first. On 2026-12-27, the
+  [Chrome help page](https://authpass.app/docs/chrome-autofill/) still had the
+  menu of 1.10.0 and no Linux. Merging in the website's repository doesn't
+  publish it.
 - The description offers the extension for the Mac, but the Mac App Store still
-  has 1.9.13. The [Chrome help page](https://authpass.app/docs/chrome-autofill/)
-  says so. Keep that note there until a newer version is out.
+  has 1.9.13. The help page says so. Keep that note there until a newer version
+  is out.
 - Choose not to publish automatically after the review. Then you decide when
   0.7.0 goes out.
 - If an older version is still in review, choose **Cancel review** in the
