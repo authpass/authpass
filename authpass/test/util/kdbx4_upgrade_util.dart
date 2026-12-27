@@ -218,6 +218,13 @@ class RecordingMirror extends Fake implements AutofillMirror {
   Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
       const [];
 
+  @override
+  Future<void> moveWaitingPasskeys(
+    String fromUuid,
+    String toUuid, {
+    KdbxFile? onlyFor,
+  }) async {}
+
   final opened = <KdbxFile>[];
 
   @override
