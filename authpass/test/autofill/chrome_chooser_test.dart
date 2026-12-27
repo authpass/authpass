@@ -1141,6 +1141,26 @@ void main() {
     });
   });
 
+  testWidgets('a website is saved for a login of the same domain', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    await tester.runAsync(() async {
+      final answer = ask('both', site: origin);
+      for (var i = 0; i < 500 && demo.pending == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      demo.pending!.choose(related, remember: true);
+      expect(await answer, {
+        'username': 'related@example.com',
+        'password': 'demo',
+      });
+      expect(related.getString(KdbxKey('KP2A_URL_9'))?.getText(), origin);
+      expect(file.isDirty, isFalse);
+    });
+  });
+
   for (final saved in [true, false]) {
     testWidgets(
       'the settings tell that a new login was ${saved ? '' : 'not '}saved when '
