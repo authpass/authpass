@@ -4733,6 +4733,99 @@
   "@setupStatisticsUndo": {
     "description": "Button after setupStatisticsIsOff, shares usage statistics again."
   },
+  "setupPageTitle": "Getting set up",
+  "@setupPageTitle": {
+    "description": "Page of the settings with what is left to do after creating a vault."
+  },
+  "setupPageLead": "What you put off is waiting here.",
+  "@setupPageLead": {
+    "description": "At the top of the page setupPageTitle."
+  },
+  "setupPageSummary": "{left, plural, =0{All done} =1{1 thing left} other{{left} things left}}",
+  "@setupPageSummary": {
+    "description": "Below setupPageTitle in the overview of the settings.",
+    "placeholders": {
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "setupDone": "Done",
+  "@setupDone": {
+    "description": "Below something on the page setupPageTitle which was done already, like setupPartLogin."
+  },
+  "setupNotNow": "Not now",
+  "@setupNotNow": {
+    "description": "Tooltip of the button which closes the suggestion for the next step after creating a vault."
+  },
+  "setupPutOff": "It is waiting in the settings, under “Getting set up”.",
+  "@setupPutOff": {
+    "description": "Shown after setupNotNow was pressed. The text in quotes is setupPageTitle."
+  },
+  "setupPartPassword": "Master password",
+  "@setupPartPassword": {
+    "description": "One of three things which make a new vault complete. It is always done."
+  },
+  "setupPartLogin": "First login",
+  "@setupPartLogin": {
+    "description": "One of three things which make a new vault complete: an entry with a login."
+  },
+  "setupPartPlace": "Second place",
+  "@setupPartPlace": {
+    "description": "One of three things which make a new vault complete: it is saved somewhere else than only on this device."
+  },
+  "setupPartAutofill": "Fills in for you",
+  "@setupPartAutofill": {
+    "description": "Something to set up for a new vault: AuthPass enters logins in apps and websites."
+  },
+  "setupLoginTitle": "Let AuthPass sign you in once",
+  "@setupLoginTitle": {
+    "description": "Title of the suggestion to save the first login."
+  },
+  "setupLoginText": "Pick a login you need often. After that you’ll never type it again.",
+  "@setupLoginText": {
+    "description": "Below setupLoginTitle."
+  },
+  "setupLoginAction": "Add my first login",
+  "@setupLoginAction": {
+    "description": "Button below setupLoginText."
+  },
+  "setupAutofillTitle": "Let AuthPass fill in for you",
+  "@setupAutofillTitle": {
+    "description": "Title of the suggestion to turn on AutoFill."
+  },
+  "setupAutofillText": "Turn it on once in the settings of your phone.",
+  "@setupAutofillText": {
+    "description": "Below setupAutofillTitle."
+  },
+  "setupAutofillAction": "Turn it on",
+  "@setupAutofillAction": {
+    "description": "Button below setupAutofillText."
+  },
+  "setupPlacePhone": "This vault is only on this phone",
+  "@setupPlacePhone": {
+    "description": "Title of the suggestion to save a vault in the cloud, too."
+  },
+  "setupPlaceComputer": "This vault is only on this computer",
+  "@setupPlaceComputer": {
+    "description": "Title of the suggestion to save a vault in the cloud, too."
+  },
+  "setupPlaceBrowser": "This vault is only in this browser",
+  "@setupPlaceBrowser": {
+    "description": "Title of the suggestion to save a vault in the cloud, too."
+  },
+  "setupPlaceText": "If you lose it, the passwords are gone. Keep the vault in a second place, too.",
+  "@setupPlaceText": {
+    "description": "Below a title like setupPlacePhone."
+  },
+  "setupPlaceAction": "Choose a place",
+  "@setupPlaceAction": {
+    "description": "Button below setupPlaceText."
+  },
+  "emptyVaultLogins": "Your logins will be here.",
+  "@emptyVaultLogins": {
+    "description": "In the empty list of entries, while the suggestion to add the first one is beside it."
+  },
   "createVaultName": "Name",
   "@createVaultName": {
     "description": "Label of the field for the name of a new vault."

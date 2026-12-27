@@ -11,7 +11,7 @@ import 'package:provider/provider.dart';
 /// Only names of steps and fixed outcomes leave the device, and nothing about
 /// the password.
 class OnboardingProgress {
-  OnboardingProgress._(this._analytics, this._appDataBloc, this._isCounted);
+  OnboardingProgress._(this._analytics, this._appDataBloc, this.isFirst);
 
   factory OnboardingProgress.of(BuildContext context) => OnboardingProgress._(
     context.read<Analytics>(),
@@ -21,11 +21,13 @@ class OnboardingProgress {
 
   final Analytics _analytics;
   final AppDataBloc _appDataBloc;
-  final bool _isCounted;
+
+  /// Whether this is about the first vault here.
+  final bool isFirst;
 
   /// The step is on the screen. If the app ends there, the next start says so.
   void seen(OnboardingStep step) {
-    if (!_isCounted) {
+    if (!isFirst) {
       return;
     }
     _analytics.trackOnboarding(step, OnboardingOutcome.seen);
@@ -35,14 +37,14 @@ class OnboardingProgress {
   }
 
   void outcome(OnboardingStep step, OnboardingOutcome outcome) {
-    if (_isCounted) {
+    if (isFirst) {
       _analytics.trackOnboarding(step, outcome);
     }
   }
 
   /// Nothing was left unfinished.
   void finished() {
-    if (_isCounted) {
+    if (isFirst) {
       _remember(null);
     }
   }

@@ -1,6 +1,8 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/widgets/setup_card.dart';
+import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/utils/constants.dart';
@@ -35,7 +37,7 @@ class NoEntrySelected extends StatelessWidget {
   Widget _build(BuildContext context, {required bool hasEntries}) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Center(
+    final quiet = Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
@@ -64,6 +66,22 @@ class NoEntrySelected extends StatelessWidget {
           ],
         ),
       ),
+    );
+    return SetupProgressBuilder(
+      builder: (context, vaults) {
+        final card = SetupCard.next(vaults);
+        return card == null
+            ? quiet
+            : Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: card,
+                  ),
+                ),
+              );
+      },
     );
   }
 

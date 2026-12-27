@@ -125,6 +125,8 @@ The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/
 
 A new vault starts with `CreateFile`, which suggests five words (`Passphrase` in `lib/utils/passphrase.dart`) and has them typed once. `OnboardingProgress` (`lib/bloc/onboarding_progress.dart`) counts the steps, only for the first vault. An event is a step and a fixed outcome, never anything about the password.
 
+What is left to do after that is a `SetupTask` (`lib/bloc/kdbx/setup_progress.dart`): `SetupCard` suggests one at a time in the list, `SetupSettings` shows all of them. The app data keeps a `VaultSetup` only for a vault which was created here. Change it with `AppDataBloc.updateSetup`. Other vaults keep the older notices in the list.
+
 Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.
 
 Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.
