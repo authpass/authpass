@@ -15,6 +15,8 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -452,6 +454,26 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     );
   }
 
+  Future<void> _signInAndRetry(FileSourceCloudStorage source) async {
+    final loc = AppLocalizations.of(context);
+    final provider = source.provider;
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        content: loc.cloudStorageLogInAgain(provider.displayName),
+        positiveButtonText: loc.cloudStorageLogInActionLabel(
+          provider.displayName,
+        ),
+      ),
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    if (await CloudStorageAuthentication.signIn(context, provider) && mounted) {
+      _loadAndGoToCredentials(source);
+    }
+  }
+
   void _loadAndGoToCredentials(FileSource source) {
     final loc = AppLocalizations.of(context);
     asyncRunTask((progress) {
@@ -463,6 +485,11 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
           })
           .catchError((Object error, StackTrace stackTrace) {
             _logger.fine('Error while trying to load file source $source');
+            if (error is StorageSignInRequiredException &&
+                source is FileSourceCloudStorage) {
+              unawaited(_signInAndRetry(source));
+              return null;
+            }
             DialogUtils.showErrorDialog(
               context,
               loc.errorLoadFileFromSourceTitle,

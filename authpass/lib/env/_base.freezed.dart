@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$EnvSecrets {
 
- String? get analyticsAmplitudeApiKey; String? get analyticsGoogleAnalyticsId; ({String siteId, String url,})? get analyticsMatomo; String? Function()? get googleClientId; String? get googleClientSecret; String? get dropboxKey; String? get dropboxSecret; String? get microsoftClientId; String? get microsoftClientSecret;
+ String? get analyticsAmplitudeApiKey; String? get analyticsGoogleAnalyticsId; ({String siteId, String url,})? get analyticsMatomo; String? Function()? get googleClientId; String? get googleClientSecret; String? get dropboxKey; String? get dropboxSecret; String? get microsoftClientId; String? get microsoftClientSecret;/// An OAuth client of the type "Desktop app", for Windows and Linux.
+/// Without it, AuthPass doesn't offer Google Drive there.
+ String? get googleDesktopClientId; String? get googleDesktopClientSecret;
 /// Create a copy of EnvSecrets
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +29,20 @@ $EnvSecretsCopyWith<EnvSecrets> get copyWith => _$EnvSecretsCopyWithImpl<EnvSecr
 @override
 bool operator ==(Object other) {
   final _this = this as EnvSecrets;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EnvSecrets&&(identical(other.analyticsAmplitudeApiKey, _this.analyticsAmplitudeApiKey) || other.analyticsAmplitudeApiKey == _this.analyticsAmplitudeApiKey)&&(identical(other.analyticsGoogleAnalyticsId, _this.analyticsGoogleAnalyticsId) || other.analyticsGoogleAnalyticsId == _this.analyticsGoogleAnalyticsId)&&(identical(other.analyticsMatomo, _this.analyticsMatomo) || other.analyticsMatomo == _this.analyticsMatomo)&&(identical(other.googleClientId, _this.googleClientId) || other.googleClientId == _this.googleClientId)&&(identical(other.googleClientSecret, _this.googleClientSecret) || other.googleClientSecret == _this.googleClientSecret)&&(identical(other.dropboxKey, _this.dropboxKey) || other.dropboxKey == _this.dropboxKey)&&(identical(other.dropboxSecret, _this.dropboxSecret) || other.dropboxSecret == _this.dropboxSecret)&&(identical(other.microsoftClientId, _this.microsoftClientId) || other.microsoftClientId == _this.microsoftClientId)&&(identical(other.microsoftClientSecret, _this.microsoftClientSecret) || other.microsoftClientSecret == _this.microsoftClientSecret));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EnvSecrets&&(identical(other.analyticsAmplitudeApiKey, _this.analyticsAmplitudeApiKey) || other.analyticsAmplitudeApiKey == _this.analyticsAmplitudeApiKey)&&(identical(other.analyticsGoogleAnalyticsId, _this.analyticsGoogleAnalyticsId) || other.analyticsGoogleAnalyticsId == _this.analyticsGoogleAnalyticsId)&&(identical(other.analyticsMatomo, _this.analyticsMatomo) || other.analyticsMatomo == _this.analyticsMatomo)&&(identical(other.googleClientId, _this.googleClientId) || other.googleClientId == _this.googleClientId)&&(identical(other.googleClientSecret, _this.googleClientSecret) || other.googleClientSecret == _this.googleClientSecret)&&(identical(other.dropboxKey, _this.dropboxKey) || other.dropboxKey == _this.dropboxKey)&&(identical(other.dropboxSecret, _this.dropboxSecret) || other.dropboxSecret == _this.dropboxSecret)&&(identical(other.microsoftClientId, _this.microsoftClientId) || other.microsoftClientId == _this.microsoftClientId)&&(identical(other.microsoftClientSecret, _this.microsoftClientSecret) || other.microsoftClientSecret == _this.microsoftClientSecret)&&(identical(other.googleDesktopClientId, _this.googleDesktopClientId) || other.googleDesktopClientId == _this.googleDesktopClientId)&&(identical(other.googleDesktopClientSecret, _this.googleDesktopClientSecret) || other.googleDesktopClientSecret == _this.googleDesktopClientSecret));
 }
 
 
 @override
 int get hashCode {
   final _this = this as EnvSecrets;
-  return Object.hash(runtimeType,_this.analyticsAmplitudeApiKey,_this.analyticsGoogleAnalyticsId,_this.analyticsMatomo,_this.googleClientId,_this.googleClientSecret,_this.dropboxKey,_this.dropboxSecret,_this.microsoftClientId,_this.microsoftClientSecret);
+  return Object.hash(runtimeType,_this.analyticsAmplitudeApiKey,_this.analyticsGoogleAnalyticsId,_this.analyticsMatomo,_this.googleClientId,_this.googleClientSecret,_this.dropboxKey,_this.dropboxSecret,_this.microsoftClientId,_this.microsoftClientSecret,_this.googleDesktopClientId,_this.googleDesktopClientSecret);
 }
 
 @override
 String toString() {
   final _this = this as EnvSecrets;
-  return 'EnvSecrets(analyticsAmplitudeApiKey: ${_this.analyticsAmplitudeApiKey}, analyticsGoogleAnalyticsId: ${_this.analyticsGoogleAnalyticsId}, analyticsMatomo: ${_this.analyticsMatomo}, googleClientId: ${_this.googleClientId}, googleClientSecret: ${_this.googleClientSecret}, dropboxKey: ${_this.dropboxKey}, dropboxSecret: ${_this.dropboxSecret}, microsoftClientId: ${_this.microsoftClientId}, microsoftClientSecret: ${_this.microsoftClientSecret})';
+  return 'EnvSecrets(analyticsAmplitudeApiKey: ${_this.analyticsAmplitudeApiKey}, analyticsGoogleAnalyticsId: ${_this.analyticsGoogleAnalyticsId}, analyticsMatomo: ${_this.analyticsMatomo}, googleClientId: ${_this.googleClientId}, googleClientSecret: ${_this.googleClientSecret}, dropboxKey: ${_this.dropboxKey}, dropboxSecret: ${_this.dropboxSecret}, microsoftClientId: ${_this.microsoftClientId}, microsoftClientSecret: ${_this.microsoftClientSecret}, googleDesktopClientId: ${_this.googleDesktopClientId}, googleDesktopClientSecret: ${_this.googleDesktopClientSecret})';
 }
 
 
@@ -51,7 +53,7 @@ abstract mixin class $EnvSecretsCopyWith<$Res>  {
   factory $EnvSecretsCopyWith(EnvSecrets value, $Res Function(EnvSecrets) _then) = _$EnvSecretsCopyWithImpl;
 @useResult
 $Res call({
- String? analyticsAmplitudeApiKey, String? analyticsGoogleAnalyticsId, ({String siteId, String url,})? analyticsMatomo, String? Function()? googleClientId, String? googleClientSecret, String? dropboxKey, String? dropboxSecret, String? microsoftClientId, String? microsoftClientSecret
+ String? analyticsAmplitudeApiKey, String? analyticsGoogleAnalyticsId, ({String siteId, String url,})? analyticsMatomo, String? Function()? googleClientId, String? googleClientSecret, String? dropboxKey, String? dropboxSecret, String? microsoftClientId, String? microsoftClientSecret, String? googleDesktopClientId, String? googleDesktopClientSecret
 });
 
 
@@ -68,7 +70,7 @@ class _$EnvSecretsCopyWithImpl<$Res>
 
 /// Create a copy of EnvSecrets
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? analyticsAmplitudeApiKey = freezed,Object? analyticsGoogleAnalyticsId = freezed,Object? analyticsMatomo = freezed,Object? googleClientId = freezed,Object? googleClientSecret = freezed,Object? dropboxKey = freezed,Object? dropboxSecret = freezed,Object? microsoftClientId = freezed,Object? microsoftClientSecret = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? analyticsAmplitudeApiKey = freezed,Object? analyticsGoogleAnalyticsId = freezed,Object? analyticsMatomo = freezed,Object? googleClientId = freezed,Object? googleClientSecret = freezed,Object? dropboxKey = freezed,Object? dropboxSecret = freezed,Object? microsoftClientId = freezed,Object? microsoftClientSecret = freezed,Object? googleDesktopClientId = freezed,Object? googleDesktopClientSecret = freezed,}) {
   return _then(EnvSecrets(
 analyticsAmplitudeApiKey: freezed == analyticsAmplitudeApiKey ? _self.analyticsAmplitudeApiKey : analyticsAmplitudeApiKey // ignore: cast_nullable_to_non_nullable
 as String?,analyticsGoogleAnalyticsId: freezed == analyticsGoogleAnalyticsId ? _self.analyticsGoogleAnalyticsId : analyticsGoogleAnalyticsId // ignore: cast_nullable_to_non_nullable
@@ -79,6 +81,8 @@ as String?,dropboxKey: freezed == dropboxKey ? _self.dropboxKey : dropboxKey // 
 as String?,dropboxSecret: freezed == dropboxSecret ? _self.dropboxSecret : dropboxSecret // ignore: cast_nullable_to_non_nullable
 as String?,microsoftClientId: freezed == microsoftClientId ? _self.microsoftClientId : microsoftClientId // ignore: cast_nullable_to_non_nullable
 as String?,microsoftClientSecret: freezed == microsoftClientSecret ? _self.microsoftClientSecret : microsoftClientSecret // ignore: cast_nullable_to_non_nullable
+as String?,googleDesktopClientId: freezed == googleDesktopClientId ? _self.googleDesktopClientId : googleDesktopClientId // ignore: cast_nullable_to_non_nullable
+as String?,googleDesktopClientSecret: freezed == googleDesktopClientSecret ? _self.googleDesktopClientSecret : googleDesktopClientSecret // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -164,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? analyticsAmplitudeApiKey,  String? analyticsGoogleAnalyticsId,  ({String siteId, String url,})? analyticsMatomo,  String? Function()? googleClientId,  String? googleClientSecret,  String? dropboxKey,  String? dropboxSecret,  String? microsoftClientId,  String? microsoftClientSecret)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? analyticsAmplitudeApiKey,  String? analyticsGoogleAnalyticsId,  ({String siteId, String url,})? analyticsMatomo,  String? Function()? googleClientId,  String? googleClientSecret,  String? dropboxKey,  String? dropboxSecret,  String? microsoftClientId,  String? microsoftClientSecret,  String? googleDesktopClientId,  String? googleDesktopClientSecret)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _EnvSecrets() when $default != null:
-return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,_that.analyticsMatomo,_that.googleClientId,_that.googleClientSecret,_that.dropboxKey,_that.dropboxSecret,_that.microsoftClientId,_that.microsoftClientSecret);case _:
+return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,_that.analyticsMatomo,_that.googleClientId,_that.googleClientSecret,_that.dropboxKey,_that.dropboxSecret,_that.microsoftClientId,_that.microsoftClientSecret,_that.googleDesktopClientId,_that.googleDesktopClientSecret);case _:
   return orElse();
 
 }
@@ -185,10 +189,10 @@ return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? analyticsAmplitudeApiKey,  String? analyticsGoogleAnalyticsId,  ({String siteId, String url,})? analyticsMatomo,  String? Function()? googleClientId,  String? googleClientSecret,  String? dropboxKey,  String? dropboxSecret,  String? microsoftClientId,  String? microsoftClientSecret)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? analyticsAmplitudeApiKey,  String? analyticsGoogleAnalyticsId,  ({String siteId, String url,})? analyticsMatomo,  String? Function()? googleClientId,  String? googleClientSecret,  String? dropboxKey,  String? dropboxSecret,  String? microsoftClientId,  String? microsoftClientSecret,  String? googleDesktopClientId,  String? googleDesktopClientSecret)  $default,) {final _that = this;
 switch (_that) {
 case _EnvSecrets():
-return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,_that.analyticsMatomo,_that.googleClientId,_that.googleClientSecret,_that.dropboxKey,_that.dropboxSecret,_that.microsoftClientId,_that.microsoftClientSecret);case _:
+return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,_that.analyticsMatomo,_that.googleClientId,_that.googleClientSecret,_that.dropboxKey,_that.dropboxSecret,_that.microsoftClientId,_that.microsoftClientSecret,_that.googleDesktopClientId,_that.googleDesktopClientSecret);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -205,10 +209,10 @@ return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? analyticsAmplitudeApiKey,  String? analyticsGoogleAnalyticsId,  ({String siteId, String url,})? analyticsMatomo,  String? Function()? googleClientId,  String? googleClientSecret,  String? dropboxKey,  String? dropboxSecret,  String? microsoftClientId,  String? microsoftClientSecret)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? analyticsAmplitudeApiKey,  String? analyticsGoogleAnalyticsId,  ({String siteId, String url,})? analyticsMatomo,  String? Function()? googleClientId,  String? googleClientSecret,  String? dropboxKey,  String? dropboxSecret,  String? microsoftClientId,  String? microsoftClientSecret,  String? googleDesktopClientId,  String? googleDesktopClientSecret)?  $default,) {final _that = this;
 switch (_that) {
 case _EnvSecrets() when $default != null:
-return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,_that.analyticsMatomo,_that.googleClientId,_that.googleClientSecret,_that.dropboxKey,_that.dropboxSecret,_that.microsoftClientId,_that.microsoftClientSecret);case _:
+return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,_that.analyticsMatomo,_that.googleClientId,_that.googleClientSecret,_that.dropboxKey,_that.dropboxSecret,_that.microsoftClientId,_that.microsoftClientSecret,_that.googleDesktopClientId,_that.googleDesktopClientSecret);case _:
   return null;
 
 }
@@ -220,7 +224,7 @@ return $default(_that.analyticsAmplitudeApiKey,_that.analyticsGoogleAnalyticsId,
 
 
 class _EnvSecrets implements EnvSecrets {
-  const _EnvSecrets({required this.analyticsAmplitudeApiKey, required this.analyticsGoogleAnalyticsId, required this.analyticsMatomo, required this.googleClientId, required this.googleClientSecret, required this.dropboxKey, required this.dropboxSecret, required this.microsoftClientId, required this.microsoftClientSecret});
+  const _EnvSecrets({required this.analyticsAmplitudeApiKey, required this.analyticsGoogleAnalyticsId, required this.analyticsMatomo, required this.googleClientId, required this.googleClientSecret, required this.dropboxKey, required this.dropboxSecret, required this.microsoftClientId, required this.microsoftClientSecret, this.googleDesktopClientId, this.googleDesktopClientSecret});
   
 
 @override final  String? analyticsAmplitudeApiKey;
@@ -232,6 +236,10 @@ class _EnvSecrets implements EnvSecrets {
 @override final  String? dropboxSecret;
 @override final  String? microsoftClientId;
 @override final  String? microsoftClientSecret;
+/// An OAuth client of the type "Desktop app", for Windows and Linux.
+/// Without it, AuthPass doesn't offer Google Drive there.
+@override final  String? googleDesktopClientId;
+@override final  String? googleDesktopClientSecret;
 
 /// Create a copy of EnvSecrets
 /// with the given fields replaced by the non-null parameter values.
@@ -243,18 +251,18 @@ _$EnvSecretsCopyWith<_EnvSecrets> get copyWith => __$EnvSecretsCopyWithImpl<_Env
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EnvSecrets&&(identical(other.analyticsAmplitudeApiKey, analyticsAmplitudeApiKey) || other.analyticsAmplitudeApiKey == analyticsAmplitudeApiKey)&&(identical(other.analyticsGoogleAnalyticsId, analyticsGoogleAnalyticsId) || other.analyticsGoogleAnalyticsId == analyticsGoogleAnalyticsId)&&(identical(other.analyticsMatomo, analyticsMatomo) || other.analyticsMatomo == analyticsMatomo)&&(identical(other.googleClientId, googleClientId) || other.googleClientId == googleClientId)&&(identical(other.googleClientSecret, googleClientSecret) || other.googleClientSecret == googleClientSecret)&&(identical(other.dropboxKey, dropboxKey) || other.dropboxKey == dropboxKey)&&(identical(other.dropboxSecret, dropboxSecret) || other.dropboxSecret == dropboxSecret)&&(identical(other.microsoftClientId, microsoftClientId) || other.microsoftClientId == microsoftClientId)&&(identical(other.microsoftClientSecret, microsoftClientSecret) || other.microsoftClientSecret == microsoftClientSecret));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EnvSecrets&&(identical(other.analyticsAmplitudeApiKey, analyticsAmplitudeApiKey) || other.analyticsAmplitudeApiKey == analyticsAmplitudeApiKey)&&(identical(other.analyticsGoogleAnalyticsId, analyticsGoogleAnalyticsId) || other.analyticsGoogleAnalyticsId == analyticsGoogleAnalyticsId)&&(identical(other.analyticsMatomo, analyticsMatomo) || other.analyticsMatomo == analyticsMatomo)&&(identical(other.googleClientId, googleClientId) || other.googleClientId == googleClientId)&&(identical(other.googleClientSecret, googleClientSecret) || other.googleClientSecret == googleClientSecret)&&(identical(other.dropboxKey, dropboxKey) || other.dropboxKey == dropboxKey)&&(identical(other.dropboxSecret, dropboxSecret) || other.dropboxSecret == dropboxSecret)&&(identical(other.microsoftClientId, microsoftClientId) || other.microsoftClientId == microsoftClientId)&&(identical(other.microsoftClientSecret, microsoftClientSecret) || other.microsoftClientSecret == microsoftClientSecret)&&(identical(other.googleDesktopClientId, googleDesktopClientId) || other.googleDesktopClientId == googleDesktopClientId)&&(identical(other.googleDesktopClientSecret, googleDesktopClientSecret) || other.googleDesktopClientSecret == googleDesktopClientSecret));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,analyticsAmplitudeApiKey,analyticsGoogleAnalyticsId,analyticsMatomo,googleClientId,googleClientSecret,dropboxKey,dropboxSecret,microsoftClientId,microsoftClientSecret);
+    return Object.hash(runtimeType,analyticsAmplitudeApiKey,analyticsGoogleAnalyticsId,analyticsMatomo,googleClientId,googleClientSecret,dropboxKey,dropboxSecret,microsoftClientId,microsoftClientSecret,googleDesktopClientId,googleDesktopClientSecret);
 }
 
 @override
 String toString() {
-    return 'EnvSecrets(analyticsAmplitudeApiKey: $analyticsAmplitudeApiKey, analyticsGoogleAnalyticsId: $analyticsGoogleAnalyticsId, analyticsMatomo: $analyticsMatomo, googleClientId: $googleClientId, googleClientSecret: $googleClientSecret, dropboxKey: $dropboxKey, dropboxSecret: $dropboxSecret, microsoftClientId: $microsoftClientId, microsoftClientSecret: $microsoftClientSecret)';
+    return 'EnvSecrets(analyticsAmplitudeApiKey: $analyticsAmplitudeApiKey, analyticsGoogleAnalyticsId: $analyticsGoogleAnalyticsId, analyticsMatomo: $analyticsMatomo, googleClientId: $googleClientId, googleClientSecret: $googleClientSecret, dropboxKey: $dropboxKey, dropboxSecret: $dropboxSecret, microsoftClientId: $microsoftClientId, microsoftClientSecret: $microsoftClientSecret, googleDesktopClientId: $googleDesktopClientId, googleDesktopClientSecret: $googleDesktopClientSecret)';
 }
 
 
@@ -265,7 +273,7 @@ abstract mixin class _$EnvSecretsCopyWith<$Res> implements $EnvSecretsCopyWith<$
   factory _$EnvSecretsCopyWith(_EnvSecrets value, $Res Function(_EnvSecrets) _then) = __$EnvSecretsCopyWithImpl;
 @override @useResult
 $Res call({
- String? analyticsAmplitudeApiKey, String? analyticsGoogleAnalyticsId, ({String siteId, String url,})? analyticsMatomo, String? Function()? googleClientId, String? googleClientSecret, String? dropboxKey, String? dropboxSecret, String? microsoftClientId, String? microsoftClientSecret
+ String? analyticsAmplitudeApiKey, String? analyticsGoogleAnalyticsId, ({String siteId, String url,})? analyticsMatomo, String? Function()? googleClientId, String? googleClientSecret, String? dropboxKey, String? dropboxSecret, String? microsoftClientId, String? microsoftClientSecret, String? googleDesktopClientId, String? googleDesktopClientSecret
 });
 
 
@@ -282,7 +290,7 @@ class __$EnvSecretsCopyWithImpl<$Res>
 
 /// Create a copy of EnvSecrets
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? analyticsAmplitudeApiKey = freezed,Object? analyticsGoogleAnalyticsId = freezed,Object? analyticsMatomo = freezed,Object? googleClientId = freezed,Object? googleClientSecret = freezed,Object? dropboxKey = freezed,Object? dropboxSecret = freezed,Object? microsoftClientId = freezed,Object? microsoftClientSecret = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? analyticsAmplitudeApiKey = freezed,Object? analyticsGoogleAnalyticsId = freezed,Object? analyticsMatomo = freezed,Object? googleClientId = freezed,Object? googleClientSecret = freezed,Object? dropboxKey = freezed,Object? dropboxSecret = freezed,Object? microsoftClientId = freezed,Object? microsoftClientSecret = freezed,Object? googleDesktopClientId = freezed,Object? googleDesktopClientSecret = freezed,}) {
   return _then(_EnvSecrets(
 analyticsAmplitudeApiKey: freezed == analyticsAmplitudeApiKey ? _self.analyticsAmplitudeApiKey : analyticsAmplitudeApiKey // ignore: cast_nullable_to_non_nullable
 as String?,analyticsGoogleAnalyticsId: freezed == analyticsGoogleAnalyticsId ? _self.analyticsGoogleAnalyticsId : analyticsGoogleAnalyticsId // ignore: cast_nullable_to_non_nullable
@@ -293,6 +301,8 @@ as String?,dropboxKey: freezed == dropboxKey ? _self.dropboxKey : dropboxKey // 
 as String?,dropboxSecret: freezed == dropboxSecret ? _self.dropboxSecret : dropboxSecret // ignore: cast_nullable_to_non_nullable
 as String?,microsoftClientId: freezed == microsoftClientId ? _self.microsoftClientId : microsoftClientId // ignore: cast_nullable_to_non_nullable
 as String?,microsoftClientSecret: freezed == microsoftClientSecret ? _self.microsoftClientSecret : microsoftClientSecret // ignore: cast_nullable_to_non_nullable
+as String?,googleDesktopClientId: freezed == googleDesktopClientId ? _self.googleDesktopClientId : googleDesktopClientId // ignore: cast_nullable_to_non_nullable
+as String?,googleDesktopClientSecret: freezed == googleDesktopClientSecret ? _self.googleDesktopClientSecret : googleDesktopClientSecret // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
