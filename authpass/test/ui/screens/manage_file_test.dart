@@ -175,6 +175,7 @@ void main() {
       await open(tester, mac: false, chrome: true, kdbx3: true);
       expect(find.text(loc.databaseAutofillChrome), findsOneWidget);
       final before = isOn(tester);
+      await tester.ensureVisible(find.byType(SwitchListTile));
       await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
       expect(isOn(tester), !before);
@@ -211,6 +212,7 @@ void main() {
       await open(tester, mac: true, chrome: true, kdbx3: true);
       expect(find.text(loc.databaseAutofillOnlyChrome), findsOneWidget);
       final before = isOn(tester);
+      await tester.ensureVisible(find.byType(SwitchListTile));
       await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
       expect(isOn(tester), !before);

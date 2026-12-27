@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
+import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -14,13 +15,12 @@ import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass/utils/password_strength.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:recase/recase.dart';
-// ignore: implementation_imports
-import 'package:zxcvbn/zxcvbn.dart';
 
 final _logger = Logger('create_file');
 
@@ -43,8 +43,6 @@ class CreateFile extends StatefulWidget {
 }
 
 class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
-  static final _zxcvbn = Zxcvbn();
-
   static const _decoration = InputDecoration(
     border: OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -58,7 +56,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   final FocusNode _passwordFocus = FocusNode();
   final FocusNode _repeatFocus = FocusNode();
 
-  Result? _strength;
+  PasswordRating? _strength;
   AndroidCredentialLock? _lock;
   int _passwordGeneration = 0;
 
@@ -186,9 +184,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   void _updateStrength(String value) {
     final userInput = _databaseName.text.pathCase.split(CharConstants.slash);
     setState(() {
-      _strength = value.isEmpty
-          ? null
-          : _zxcvbn.evaluate(value, userInputs: userInput);
+      _strength = PasswordRating.of(value, known: userInput);
     });
   }
 
@@ -241,7 +237,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     if (task != null || !_formKey.currentState!.validate()) {
       return;
     }
-    if (PasswordStrength.of(_strength) == PasswordStrength.weak) {
+    if (_strength?.strength == PasswordStrength.weak) {
       final generation = _passwordGeneration;
       final useIt = await _confirmWeakPassword();
       // Locking clears the password.
@@ -273,7 +269,8 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         if (!mounted) {
           return;
         }
-        if (kdbxBloc.fileForFileSource(created) == null) {
+        final vault = kdbxBloc.fileForFileSource(created);
+        if (vault == null) {
           _password.clear();
           _repeat.clear();
           if (ModalRoute.isCurrentOf(context) == true) {
@@ -283,6 +280,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           }
           return;
         }
+        unawaited(MasterPasswordRating.rate(vault.kdbxFile, _password.text));
         final navigator = Navigator.of(context);
         final opened = navigator.pushAndRemoveUntil(
           MainAppScaffold.route(),
@@ -319,34 +317,18 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   });
 }
 
-/// How hard a password is to guess, in words.
-enum PasswordStrength {
-  weak,
-  fair,
-  good,
-  strong;
-
-  static PasswordStrength? of(Result? result) => switch (result?.score) {
-    null => null,
-    < 2 => weak,
-    < 3 => fair,
-    < 4 => good,
-    _ => strong,
-  };
-}
-
 /// Four bars and a word for the strength of a password.
 class PasswordStrengthDisplay extends StatelessWidget {
   const PasswordStrengthDisplay({super.key, this.strength});
 
-  final Result? strength;
+  final PasswordRating? strength;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final strength = PasswordStrength.of(this.strength);
+    final strength = this.strength?.strength;
     final (text, color) = switch (strength) {
       null => (loc.passwordStrengthHint, colors.onSurfaceVariant),
       PasswordStrength.weak => (loc.passwordStrengthWeak, colors.error),

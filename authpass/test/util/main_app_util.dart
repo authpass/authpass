@@ -336,7 +336,10 @@ Future<void> pumpMainApp(
         ),
         Provider<AppDataBloc>.value(value: bloc.appDataBloc),
         Provider<KdbxBloc>.value(value: bloc),
-        Provider<OpenedKdbxFiles>.value(value: bloc.openedFiles),
+        StreamProvider<OpenedKdbxFiles>.value(
+          value: bloc.openedFilesChanged,
+          initialData: bloc.openedFiles,
+        ),
         ChangeNotifierProvider<AuthPassCloudBloc>.value(value: cloud),
         Provider.value(value: CommonFields(AppLocalizationsEn())),
         Provider.value(value: FormatUtils(locale: 'en')),
