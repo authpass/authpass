@@ -16,6 +16,11 @@ Never log a value of the file, and never put one into an error message. The
 review page shows titles, usernames and folders only. The comparison shows a
 password only after a tap on the eye. Use made-up data in tests.
 
+After the import, AuthPass reminds the user to delete the file, which is not
+encrypted. The reminder also comes if the app was locked while the vault was
+being saved, and it stays until somebody closes it. So it may name the vault and
+the file, but no entry.
+
 ## Import into an open vault
 
 The page about a vault leads there. `ImportComparisonScreen` lists what is new
