@@ -12,9 +12,11 @@ import 'package:authpass/ui/screens/settings/appearance_settings.dart';
 import 'package:authpass/ui/screens/settings/help_settings.dart';
 import 'package:authpass/ui/screens/settings/search_settings.dart';
 import 'package:authpass/ui/screens/settings/security_settings.dart';
+import 'package:authpass/ui/screens/settings/setup_settings.dart';
 import 'package:authpass/ui/screens/settings/vault_settings.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
+import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:collection/collection.dart';
@@ -128,7 +130,11 @@ class PreferencesScreen extends HookWidget {
                     removeLeft: !leftToRight,
                     child: _Pane(
                       title: loc.preferenceTitle,
-                      child: _Overview(selected: shown, onSelected: show),
+                      child: _Overview(
+                        selected: shown,
+                        onSelected: show,
+                        showSetup: navigation != null,
+                      ),
                     ),
                   ),
                 ),
@@ -157,7 +163,10 @@ class PreferencesScreen extends HookWidget {
         } else if (page == null) {
           child = _Pane(
             title: loc.preferenceTitle,
-            child: _Overview(onSelected: show),
+            child: _Overview(
+              onSelected: show,
+              showSetup: navigation != null,
+            ),
           );
         } else {
           child = _Pane(
@@ -178,6 +187,7 @@ class PreferencesScreen extends HookWidget {
 
   static String _title(AppLocalizations loc, SettingsPage page) =>
       switch (page) {
+        SettingsPage.setup => loc.setupPageTitle,
         SettingsPage.security => loc.settingsSecurity,
         SettingsPage.autofill => loc.autofillPageTitle,
         SettingsPage.appearance => loc.settingsAppearance,
@@ -190,6 +200,7 @@ class PreferencesScreen extends HookWidget {
     SettingsPage page,
     ValueChanged<FileSource> showVault,
   ) => switch (page) {
+    SettingsPage.setup => const SetupSettings(),
     SettingsPage.security => const SecuritySettings(),
     SettingsPage.autofill => const AndroidAutofillSettings(),
     SettingsPage.appearance => const AppearanceSettings(),
@@ -247,11 +258,18 @@ class _Pane extends StatelessWidget {
 
 /// Leads to all pages of the settings.
 class _Overview extends StatelessWidget {
-  const _Overview({this.selected, required this.onSelected});
+  const _Overview({
+    this.selected,
+    required this.onSelected,
+    required this.showSetup,
+  });
 
   /// The page which is open beside this.
   final SettingsPage? selected;
   final ValueChanged<SettingsPage> onSelected;
+
+  /// Whether to lead to what is left to do. That needs the list of entries.
+  final bool showSetup;
 
   @override
   Widget build(BuildContext context) {
@@ -284,6 +302,23 @@ class _Overview extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Column(
           children: [
+            if (showSetup) ...[
+              SetupProgressBuilder(
+                builder: (context, vaults) {
+                  final left = vaults
+                      .map((vault) => vault.tasks.length - vault.done.length)
+                      .sum;
+                  if (left == 0 && selected != SettingsPage.setup) {
+                    return const SizedBox.shrink();
+                  }
+                  return tile(
+                    SettingsPage.setup,
+                    icon: const Icon(AppIcons.checkCircle),
+                    subtitle: Text(loc.setupPageSummary(left)),
+                  );
+                },
+              ),
+            ],
             tile(
               SettingsPage.security,
               icon: const Icon(AppIcons.security),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' show Color;
 
 import 'package:authpass/autofill/autofill_mirror.dart';
@@ -12,6 +11,7 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:simple_json_persistence/simple_json_persistence.dart';
@@ -139,7 +139,11 @@ class _FakeStore extends Fake
 }
 
 class FakeAppDataBloc extends Fake implements AppDataBloc {
-  var appData = AppData();
+  /// Tells the app about changes, if it was pumped with `liveAppData`.
+  final changes = ValueNotifier(AppData());
+
+  AppData get appData => changes.value;
+  set appData(AppData value) => changes.value = value;
 
   @override
   late final SimpleJsonPersistenceWithDefault<AppData> store = _FakeStore(this);

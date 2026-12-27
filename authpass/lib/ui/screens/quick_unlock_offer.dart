@@ -91,6 +91,7 @@ class _QuickUnlockOfferState extends State<QuickUnlockOffer> {
     final loc = AppLocalizations.of(context);
     final (:title, :hint) = quickUnlockTexts(loc);
     return SetupScaffold(
+      keyParts: const {KeyPart.top},
       title: loc.quickUnlockTitle,
       lead: hint,
       children: [
