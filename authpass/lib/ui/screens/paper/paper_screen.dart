@@ -5,7 +5,6 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/paper/paper_sheet.dart';
 import 'package:authpass/ui/screens/paper/print_sheet.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
@@ -43,6 +42,35 @@ class _PaperScreenState extends State<PaperScreen> with FutureTaskStateMixin {
   final _printKey = GlobalKey();
   bool _wasPrinted = false;
   bool _hasFailed = false;
+
+  /// The account at AuthPass Cloud, if it is known.
+  String? _account;
+  bool _isLoadingAccount = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Other clouds need more than a name to get into them, so there the sheet
+    // has room to write.
+    if (widget.progress.isInAuthPassCloud) {
+      _isLoadingAccount = true;
+      unawaited(_loadAccount());
+    }
+  }
+
+  /// The buttons wait for this, as they move once the account is there. But
+  /// not for long, because it can also be written by hand.
+  Future<void> _loadAccount() async {
+    final account = await widget.progress.vault.fileSource
+        .loadStorageAccount()
+        .timeout(const Duration(seconds: 3), onTimeout: () => null);
+    if (mounted) {
+      setState(() {
+        _account = account;
+        _isLoadingAccount = false;
+      });
+    }
+  }
 
   Future<void> _print(PaperSheet sheet) => asyncRunTask((_) async {
     final analytics = context.read<Analytics>();
@@ -96,13 +124,12 @@ class _PaperScreenState extends State<PaperScreen> with FutureTaskStateMixin {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final isBusy = task != null;
-    final sheet = PaperSheet.of(widget.progress, loc);
-    void print() => unawaited(_print(sheet));
+    final isBusy = task != null || _isLoadingAccount;
+    final sheet = PaperSheet.of(widget.progress, loc, account: _account);
     return SetupScaffold(
       keyParts: widget.progress.keyParts,
       title: loc.paperTitle,
-      lead: loc.paperLead,
+      lead: _wasPrinted ? loc.paperPrintedLead : loc.paperLead,
       children: [
         const SizedBox(height: 4),
         PaperSheetView(sheet: sheet),
@@ -119,38 +146,28 @@ class _PaperScreenState extends State<PaperScreen> with FutureTaskStateMixin {
           ),
         ],
         const SizedBox(height: 20),
+        // Most people don't have a printer at hand, so a pen comes first.
+        SetupButton(
+          label: _wasPrinted ? loc.paperFilledIn : loc.paperByHand,
+          busy: isBusy,
+          onPressed: _finish,
+        ),
+        const SizedBox(height: 8),
         KeyedSubtree(
           key: _printKey,
-          child: _wasPrinted
-              ? SetupButton(label: loc.paperFilledIn, onPressed: _finish)
-              : SetupButton(
-                  icon: AppIcons.print,
-                  label: loc.paperPrint,
-                  busy: isBusy,
-                  onPressed: print,
-                ),
+          child: SetupTextButton(
+            label: _wasPrinted ? loc.paperPrintAgain : loc.paperPrint,
+            onPressed: isBusy ? null : () => unawaited(_print(sheet)),
+          ),
         ),
         if (!_wasPrinted &&
             (AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS)) ...[
-          const SizedBox(height: 10),
           Text(
             loc.paperPrintHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
             textAlign: TextAlign.center,
-          ),
-        ],
-        const SizedBox(height: 8),
-        if (_wasPrinted) ...[
-          SetupTextButton(
-            label: loc.paperPrintAgain,
-            onPressed: isBusy ? null : print,
-          ),
-        ] else ...[
-          SetupTextButton(
-            label: loc.paperByHand,
-            onPressed: isBusy ? null : _finish,
           ),
         ],
       ],

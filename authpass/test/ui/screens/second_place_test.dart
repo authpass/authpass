@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
@@ -80,6 +81,7 @@ class _Storage extends Fake implements AuthPassCloudProvider {
   Object? error;
   Uint8List? stored;
   String? name;
+  Future<String?> accountName = Future.value();
 
   @override
   String get id => 'AuthPassCloudProvider';
@@ -101,7 +103,7 @@ class _Storage extends Fake implements AuthPassCloudProvider {
       fileInfo['name']!;
 
   @override
-  Future<String?> loadAccountName() async => null;
+  Future<String?> loadAccountName() => accountName;
 
   @override
   Future<FileSource> createEntity(
@@ -127,6 +129,15 @@ class _Storage extends Fake implements AuthPassCloudProvider {
       error == null
       ? FileContent(stored!, {'version': '1'})
       : throw LoadFileException('offline');
+}
+
+/// A cloud where the name of the account isn't enough to get into it.
+class _OtherStorage extends Fake implements CloudStorageProvider {
+  @override
+  String get displayName => 'WebDAV';
+
+  @override
+  Future<String?> loadAccountName() async => 'alex';
 }
 
 void main() {
@@ -632,6 +643,16 @@ void main() {
         expect(find.byType(PaperSheetView), findsOneWidget);
         // Not in the cloud yet, so there is no account.
         expect(find.text(loc.paperAccount), findsNothing);
+        expect(find.text(loc.paperLead), findsOneWidget);
+        // Copying it by hand is the main way.
+        expect(
+          find.widgetWithText(SetupButton, loc.paperByHand),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(SetupTextButton, loc.paperPrint),
+          findsOneWidget,
+        );
         await tapText(tester, loc.paperByHand);
         expect(find.byType(PaperScreen), findsNothing);
         expect(setup('local').paperAt, start);
@@ -697,6 +718,8 @@ void main() {
         await tapText(tester, loc.paperPrint);
         await waitFor(tester, find.text(loc.paperFilledIn));
         expect(String.fromCharCodes(printed.single.take(5)), '%PDF-');
+        expect(find.text(loc.paperPrintedLead), findsOneWidget);
+        expect(find.text(loc.paperPrintAgain), findsOneWidget);
         expect(setup('local').paperAt, isNull);
 
         await tapText(tester, loc.paperFilledIn);
@@ -709,6 +732,124 @@ void main() {
             (OnboardingStep.paper, OnboardingOutcome.done),
           ]),
         );
+      });
+    });
+  });
+
+  group('the sheet of a vault in the cloud', () {
+    const address = 'alex@example.com';
+
+    Future<void> showSheet(WidgetTester tester, {FileSource? source}) async {
+      account.tokenStatus = TokenStatus.confirmed;
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+      await waitFor(tester, find.text(loc.placeCompleteTitle));
+      final vault = bloc.openedFiles.values.single;
+      final progress = SetupProgress.of(
+        vault,
+        appData().appData,
+        autofillOn: null,
+      )!;
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .push(
+              PaperScreen.route(
+                SetupProgress(
+                  vault: KdbxOpenedFile(
+                    fileSource: source ?? vault.fileSource,
+                    openedFile: vault.openedFile,
+                    kdbxFile: vault.kdbxFile,
+                    kdbxFileContent: vault.kdbxFileContent,
+                  ),
+                  setup: progress.setup,
+                  tasks: progress.tasks,
+                  done: progress.done,
+                ),
+              ),
+            ),
+      );
+      await move(tester);
+    }
+
+    testWidgets('has the address, and is short', (tester) async {
+      await atTime(() async {
+        storage.accountName = Future.value(address);
+        await showSheet(tester);
+        expect(find.text('AuthPass Cloud\n$address'), findsOneWidget);
+        expect(find.text(loc.paperAccount), findsNothing);
+        // Only the printed sheet has two lines for the password, and how to
+        // open the vault.
+        final view = find.byType(PaperSheetView);
+        expect(
+          find.descendant(of: view, matching: find.byType(Divider)),
+          findsOneWidget,
+        );
+        expect(find.text(loc.paperHowTo(loc.setupOpen)), findsNothing);
+        final sheet = tester.widget<PaperSheetView>(view).sheet;
+        expect(sheet.howTo, loc.paperHowTo(loc.setupOpen));
+        expect(sheet.fields.last.lines, 2);
+      });
+    });
+
+    testWidgets('waits for the address, as the buttons move', (tester) async {
+      await atTime(() async {
+        final name = Completer<String?>();
+        storage.accountName = name.future;
+        await showSheet(tester);
+        expect(find.byType(PaperSheetView), findsOneWidget);
+        expect(find.text(loc.paperByHand), findsNothing);
+        name.complete(address);
+        await move(tester);
+        expect(find.text('AuthPass Cloud\n$address'), findsOneWidget);
+        expect(find.text(loc.paperByHand), findsOneWidget);
+      });
+    });
+
+    testWidgets('has room for the address if it takes long', (tester) async {
+      await atTime(() async {
+        final name = Completer<String?>();
+        storage.accountName = name.future;
+        await showSheet(tester);
+        await tester.pump(const Duration(seconds: 3));
+        await move(tester);
+        expect(find.text(loc.paperAccount), findsOneWidget);
+        expect(find.text(loc.paperByHand), findsOneWidget);
+        // Too late, somebody may be writing already.
+        name.complete(address);
+        await move(tester);
+        expect(find.text(loc.paperAccount), findsOneWidget);
+      });
+    });
+
+    testWidgets('can be left before the address is there', (tester) async {
+      await atTime(() async {
+        final name = Completer<String?>();
+        storage.accountName = name.future;
+        await showSheet(tester);
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.byType(PaperScreen), findsNothing);
+        name.complete(address);
+        await move(tester);
+        expect(tester.takeException(), isNull);
+      });
+    });
+
+    testWidgets('has room for how to get into another cloud', (tester) async {
+      await atTime(() async {
+        await showSheet(
+          tester,
+          source: FileSourceCloudStorage(
+            provider: _OtherStorage(),
+            fileInfo: const {},
+            uuid: 'other',
+            databaseName: 'Personal',
+          ),
+        );
+        expect(find.text('WebDAV'), findsOneWidget);
+        expect(find.text(loc.paperAccount), findsOneWidget);
       });
     });
   });
