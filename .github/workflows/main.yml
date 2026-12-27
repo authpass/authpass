@@ -102,7 +102,7 @@ jobs:
         GIT_COMMITTER_NAME: 'Github Action CI'
         GIT_COMMITTER_EMAIL: 'herbert.github.ci@codeux.design'
       run: |
-        export JAVA_HOME="$JAVA_HOME_17_X64"
+        export JAVA_HOME="${JAVA_HOME_25_X64:?}"
         ./authpass/_tools/ship.sh secrets exec \
           --keystore ${{ matrix.flavor == 'amazon' && 'amazon' || 'upload' }} \
           --api-key upload -- \

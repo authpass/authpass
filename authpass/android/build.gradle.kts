@@ -21,13 +21,6 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
-    if (project.path == ":file_picker_writable" || project.path == ":flutter_email_sender") {
-        apply(plugin = "com.android.library")
-        apply(plugin = "kotlin-android")
-        project.configure<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension> {
-            jvmToolchain(17)
-        }
-    }
 }
 
 tasks.register<Delete>("clean") {
