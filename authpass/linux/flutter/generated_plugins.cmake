@@ -3,7 +3,6 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  argon2_ffi
   biometric_storage
   file_selector_linux
   open_file_linux

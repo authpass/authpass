@@ -483,12 +483,12 @@ class _Change {
     if (added.isEmpty) {
       return;
     }
-    final tags = [...names, ...added].join(tagSeparator);
+    final tags = joinTagNames([...names, ...added]);
     _tags = tags;
     _values.add(
       ValueDifference(
         ComparedValue.tags,
-        before: names.isEmpty ? null : PlainValue(names.join(tagSeparator)),
+        before: names.isEmpty ? null : PlainValue(joinTagNames(names)),
         after: PlainValue(tags),
       ),
     );

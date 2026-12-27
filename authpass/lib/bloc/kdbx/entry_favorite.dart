@@ -12,10 +12,10 @@ const favoriteTag = 'Favorite';
 final _separators = RegExp('[,;]');
 
 @NonNls
-const tagSeparator = ';';
+const _separator = ';';
 
 extension EntryFavorite on KdbxEntry {
-  List<String> get tagNames => [
+  List<String> get _tags => [
     for (final tag in (tags.get() ?? CharConstants.empty).split(
       _separators,
     )) ...[
@@ -25,7 +25,7 @@ extension EntryFavorite on KdbxEntry {
 
   bool get isFavorite =>
       // Most entries have no tags, and the list asks all of them.
-      tags.get()?.isNotEmpty == true && tagNames.any(_isFavoriteTag);
+      tags.get()?.isNotEmpty == true && _tags.any(_isFavoriteTag);
 
   /// Adds or removes the tag, and leaves all others as they are. Does nothing
   /// if this wouldn't change.
@@ -35,9 +35,9 @@ extension EntryFavorite on KdbxEntry {
     }
     tags.set(
       [
-        ...tagNames.where((tag) => !_isFavoriteTag(tag)),
+        ..._tags.where((tag) => !_isFavoriteTag(tag)),
         if (favorite) ...[favoriteTag],
-      ].join(tagSeparator),
+      ].join(_separator),
     );
   }
 }
@@ -45,3 +45,10 @@ extension EntryFavorite on KdbxEntry {
 /// Somebody who typed the tag in another app may have written it differently.
 bool _isFavoriteTag(String tag) =>
     tag.toLowerCase() == favoriteTag.toLowerCase();
+
+/// For the import, which adds tags to those which are there.
+extension EntryTagNames on KdbxEntry {
+  List<String> get tagNames => _tags;
+}
+
+String joinTagNames(Iterable<String> names) => names.join(_separator);

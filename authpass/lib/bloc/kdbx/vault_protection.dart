@@ -1,5 +1,6 @@
 import 'package:kdbx/kdbx.dart';
 import 'package:meta/meta.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// How much work somebody has for every guess of the master password. AuthPass
 /// has the same work whenever it unlocks or saves the vault.
@@ -14,8 +15,11 @@ class VaultProtection {
   /// For devices which are too slow for [standard].
   static const light = VaultProtection(memory: 19 * mebibyte, rounds: 2);
 
-  /// The recommendation of RFC 9106 for devices with little memory, but with
-  /// one thread. Few phones are faster with more.
+  /// What new vaults get. The recommendation of RFC 9106 for devices with little
+  /// memory, but with one thread. Few phones are faster with more.
+  ///
+  /// Every unlock and every save takes about 0.2 seconds longer than with the
+  /// 1 MiB from before on an iPhone XR. A Galaxy A54 is about as fast.
   static const standard = VaultProtection(memory: 64 * mebibyte, rounds: 3);
 
   static const mebibyte = 1024 * 1024;
@@ -89,4 +93,9 @@ class VaultProtection {
 
   @override
   int get hashCode => Object.hash(memory, rounds, threads);
+
+  @override
+  @NonNls
+  String toString() =>
+      'VaultProtection(memory: $memory, rounds: $rounds, threads: $threads)';
 }

@@ -29,6 +29,19 @@ const _cacheName = 'cloud_storage_cache'; // NON-NLS
 const _stagingPrefix = '.cloud-cache-'; // NON-NLS
 const _stagedName = 'record'; // NON-NLS
 
+/// The storage of [source] needs something from the user before AuthPass can
+/// read or write it. `CloudStorageAuthentication.regainAccess` asks for it.
+class StorageAccessRequiredException extends AuthenticationException {
+  StorageAccessRequiredException(this.source)
+    : super('No access to ${source.provider.displayName}.'); // NON-NLS
+
+  final FileSourceCloudStorage source;
+
+  @NonNls
+  @override
+  String toString() => details;
+}
+
 class FileSourceCloudStorage extends FileSource {
   FileSourceCloudStorage({
     required this.provider,
@@ -152,6 +165,18 @@ class FileSourceCloudStorage extends FileSource {
     );
   }
 
+  /// Nothing the user does helps if this build doesn't support the storage.
+  void _throwIfAccessRequired(LoadFileException e, StackTrace stackTrace) {
+    if ((e is StorageSignInRequiredException ||
+            e is StorageFileChoiceRequiredException) &&
+        provider.isSupported()) {
+      Error.throwWithStackTrace(
+        StorageAccessRequiredException(this),
+        stackTrace,
+      );
+    }
+  }
+
   @override
   Stream<FileContent> load() async* {
     FileContent? cachedVersion;
@@ -176,12 +201,10 @@ class FileSourceCloudStorage extends FileSource {
         e,
         stackTrace,
       );
-      final message =
-          'Error while loading from cloud storage. ${toStringDisplay()} ${cachedVersion != null ? 'Using cached version!' : ''}'; // NON-NLS
-      throw (e is StorageSignInRequiredException
-              ? StorageSignInRequiredException(message)
-              : LoadFileException(message))
-          .causedBy(e, stackTrace);
+      _throwIfAccessRequired(e, stackTrace);
+      throw LoadFileException(
+        'Error while loading from cloud storage. ${toStringDisplay()} ${cachedVersion != null ? 'Using cached version!' : ''}', // NON-NLS
+      ).causedBy(e, stackTrace);
     } catch (e, stackTrace) {
       _logger.severe(
         'Error while loading file from provider ${toString()}',
@@ -273,7 +296,13 @@ class FileSourceCloudStorage extends FileSource {
         'Legacy cloud cache has no verified revision',
       ); // NON-NLS
     }
-    final metadata = await provider.saveFile(fileInfo, bytes, previousMetadata);
+    final Map<String, dynamic> metadata;
+    try {
+      metadata = await provider.saveFile(fileInfo, bytes, previousMetadata);
+    } on LoadFileException catch (e, stackTrace) {
+      _throwIfAccessRequired(e, stackTrace);
+      rethrow;
+    }
     await _writeCache(FileContent(bytes, metadata));
     return metadata;
   }
@@ -288,6 +317,9 @@ class FileSourceCloudStorage extends FileSource {
       return !ByteUtils.eq(stored.content, accepted.content);
     } on LoadFileNotFoundException {
       return false;
+    } on LoadFileException catch (e, stackTrace) {
+      _throwIfAccessRequired(e, stackTrace);
+      rethrow;
     }
   }
 
