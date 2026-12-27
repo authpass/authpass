@@ -1,0 +1,52 @@
+# TEMPORARY: remove before merging. Only sees whether the new scanner compiles
+# on Linux and Windows. Uses no secrets and publishes nothing.
+name: tmp desktop compile
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build file pkg-config git unzip \
+            libgtk-3-dev libx11-dev libsecret-1-dev keybinder-3.0
+          ./authpass/_tools/linux/install_clang.sh
+      - run: DEPS=~/deps ./authpass/_tools/install_flutter.sh
+      - working-directory: authpass
+        run: ~/deps/flutter/bin/flutter build linux --release --target lib/env/development.dart
+      # What the app needs from the system: must stay at what 22.04 has.
+      - working-directory: authpass/build/linux/x64/release/bundle
+        run: |
+          for f in authpass lib/*.so; do
+            objdump -T "$f" | grep -oE '(GLIBC|GLIBCXX|CXXABI)_[0-9.]+'
+          done | sort -Vu | tail -30
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: DEPS=~/deps ./authpass/_tools/install_flutter.sh
+      - working-directory: authpass
+        run: ~/deps/flutter/bin/flutter build windows --release --target lib/env/development.dart
