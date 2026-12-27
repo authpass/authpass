@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
-import 'package:authpass/cloud_storage/oauth_client.dart';
+import 'package:authpass/cloud_storage/oauth_redirect.dart';
 import 'package:logging/logging.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -15,7 +14,7 @@ final _logger = Logger('authpass.oauth_loopback');
 /// Any program on this computer can send requests here, and so can any website
 /// the user has open. Only a request with the [state] of this sign-in counts.
 /// All others are refused and don't end it.
-class OAuthLoopbackRedirect {
+class OAuthLoopbackRedirect extends OAuthRedirect {
   OAuthLoopbackRedirect._(this._server)
     : redirectUri = Uri(
         scheme: 'http', // NON-NLS
@@ -30,24 +29,12 @@ class OAuthLoopbackRedirect {
 
   final HttpServer _server;
 
-  /// Has to be part of the address of the sign-in page.
-  final String state = _randomState();
-
+  @override
   final Uri redirectUri;
 
-  static String _randomState() {
-    final random = Random.secure();
-    return base64Url
-        .encode(List.generate(32, (_) => random.nextInt(256)))
-        .replaceAll('=', ''); // NON-NLS
-  }
-
-  /// Waits until the user is done in the browser and returns the code for the
-  /// token request. Returns null if the user refused, or after [close].
-  ///
-  /// The browser shows [doneMessage] or [failedMessage].
   @NonNls
-  Future<String?> waitForCode({
+  @override
+  Future<OAuthAnswer?> waitForAnswer({
     required String doneMessage,
     required String failedMessage,
   }) async {
@@ -59,20 +46,17 @@ class OAuthLoopbackRedirect {
           unawaited(_respond(request, HttpStatus.notFound, null));
           continue;
         }
-        final code = parameters['code'];
-        if (code != null && code.isNotEmpty) {
-          await _respond(request, HttpStatus.ok, doneMessage);
-          return code;
+        OAuthAnswer? answer;
+        try {
+          answer = OAuthRedirect.parseAnswer(parameters);
+        } finally {
+          await _respond(
+            request,
+            HttpStatus.ok,
+            answer == null ? failedMessage : doneMessage,
+          );
         }
-        await _respond(request, HttpStatus.ok, failedMessage);
-        final error = parameters['error'];
-        if (error == 'access_denied') {
-          return null;
-        }
-        throw OAuthTokenException(
-          'The login server refused the sign-in'
-          '${_errorPattern.hasMatch(error ?? '') ? ' ($error)' : ''}.',
-        );
+        return answer;
       }
       return null;
     } finally {
@@ -80,24 +64,15 @@ class OAuthLoopbackRedirect {
     }
   }
 
-  /// Stops listening, which also ends [waitForCode].
+  @override
   Future<void> close() => _server.close();
-
-  @NonNls
-  static final _errorPattern = RegExp(r'^[a-z_]{1,64}$');
 
   @NonNls
   Map<String, String>? _parametersOfThisSignIn(HttpRequest request) {
     if (request.method != 'GET' || request.uri.path != '/') {
       return null;
     }
-    try {
-      final parameters = request.uri.queryParameters;
-      return parameters['state'] == state ? parameters : null;
-    } on FormatException {
-      // Not logged, because it quotes the address.
-      return null;
-    }
+    return parametersOfThisSignIn(request.uri);
   }
 
   @NonNls

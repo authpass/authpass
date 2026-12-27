@@ -596,6 +596,7 @@ class KdbxBloc {
     _openedFiles.close();
     _duplicateUuidsPendingChanged.close();
     _unfinishedSavesChanged.close();
+    _accessRequiredChanged.close();
     //    super.dispose();
   }
 
@@ -2536,6 +2537,28 @@ class KdbxBloc {
 
   bool _isOpen(FileSource file) => _openedFiles.value.containsKey(file);
 
+  /// Vaults which are open with their copy for reading offline, because their
+  /// storage needs something from the user first.
+  ///
+  /// Only queued, for the same reason as [_duplicateUuidsPending].
+  final _accessRequired = <FileSourceCloudStorage>{};
+
+  final _accessRequiredChanged = StreamController<void>.broadcast();
+
+  Stream<void> get accessRequiredChanged => _accessRequiredChanged.stream;
+
+  /// The next open vault to ask the user about, which is then forgotten here.
+  FileSourceCloudStorage? takeAccessRequired() {
+    while (_accessRequired.isNotEmpty) {
+      final source = _accessRequired.first;
+      _accessRequired.remove(source);
+      if (_isOpen(source)) {
+        return source;
+      }
+    }
+    return null;
+  }
+
   Future<void> continueLoadInBackground(
     StreamIterator<OpenFileResult> openIt, {
     @NonNls required String debugName,
@@ -2546,6 +2569,11 @@ class KdbxBloc {
         final r = openIt.current;
         _logger.fine('load:$debugName new data from ${r.fileContent!.source}');
       }
+    } on StorageAccessRequiredException catch (e) {
+      _logger.info('No access to the storage of $fileSource.');
+      _accessRequired.add(e.source);
+      _accessRequiredChanged.add(null);
+      return;
     } catch (e, stackTrace) {
       _logger.severe(
         'Error while loading subsequent data from $fileSource.',

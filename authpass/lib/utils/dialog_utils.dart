@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -74,6 +76,14 @@ class DialogUtils {
   static Future<bool> showSaveError(BuildContext context, Object error) async {
     if (error is CloudSignInRequiredException) {
       return await _signInToSave(context);
+    }
+    if (error is StorageAccessRequiredException) {
+      final accessible = await CloudStorageAuthentication.regainAccess(
+        context,
+        error.source,
+        saving: true,
+      );
+      return identical(accessible, error.source);
     }
     final loc = AppLocalizations.of(context);
     await showErrorDialog(
@@ -400,6 +410,10 @@ class _SimpleAuthCodePromptDialogState
   }
 
   bool _handleUri(Uri uri) {
+    if (uri.queryParameters.containsKey(nonNls('state'))) {
+      // Belongs to an [OAuthLinkRedirect]. The sign-ins here don't have it.
+      return false;
+    }
     _logger.fine('Handling the uri of a sign-in.');
     final code = uri.queryParameters[nonNls('code')];
     if (code != null && code.isNotEmpty) {
