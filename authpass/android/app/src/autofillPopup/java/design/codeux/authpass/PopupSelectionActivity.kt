@@ -24,6 +24,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import design.codeux.authpass.AppPermissions.State
 import java.lang.ref.WeakReference
 
 class PopupSelectionActivity : Activity() {
@@ -66,8 +67,16 @@ class PopupSelectionActivity : Activity() {
         menu.selecting = true
         val index = menu.tokens.indexOf(token)
         if (index == menu.labels.size) return search(menu)
-        if (menu.plan.site != null) return resolve(menu, index)
-        confirm(menu, Selection(index, menu.labels[index], "androidapp://${menu.data["target"]}"))
+        val choice = Selection(index, menu.labels[index], "androidapp://${menu.data["target"]}",
+            verified = menu.plan.site != null, permit = menu.permit(index))
+        choose(menu, choice)
+    }
+
+    /** Fills without a question if the login is saved for exactly this website,
+     * or always allowed in this app. Not for an old row, see [continueOldRow]. */
+    private fun choose(menu: Menu, choice: Selection) {
+        val allowed = app.permissions.check(menu.plan, choice.permit) == State.ALLOWED
+        if (choice.verified || allowed) resolve(menu, choice, confirmed = false) else confirm(menu, choice)
     }
 
     private fun startUnlock(offer: UnlockOffer) {
@@ -88,7 +97,7 @@ class PopupSelectionActivity : Activity() {
         val id = app.begin()
         fun unlock() {
             app.selection.clear()
-            val offer = app.offerUnlock(id, row.plan, row.login) ?: return finish()
+            val offer = app.offerUnlock(id, row.plan, row.login, old = true) ?: return finish()
             startUnlock(offer)
         }
         if (!app.valid(id)) return unlock()
@@ -96,15 +105,14 @@ class PopupSelectionActivity : Activity() {
         val first = FirstReply { isFinishing || isDestroyed }
         val timeout = Runnable { if (first.claim()) unlock() }
         app.handler.postDelayed(timeout, 1000)
-        app.call(id, "matches", row.plan.arguments(id) +
-            mapOf("previews" to false, "loginKey" to app.loginKey)) { data ->
+        app.matches(id, row.plan, previews = false) { data ->
             app.handler.removeCallbacks(timeout)
-            if (!first.claim()) return@call
-            if (data == null) return@call unlock()
+            if (!first.claim()) return@matches
+            if (data == null) return@matches unlock()
             val menu = Menu(id, row.plan, data, emptyList())
             app.publish(menu)
             menu.selecting = true
-            if (row.login == null) search(menu) else confirmOld(menu, row.login)
+            if (row.login == null) search(menu, old = true) else confirmOld(menu, row.login)
         }
     }
 
@@ -119,19 +127,20 @@ class PopupSelectionActivity : Activity() {
             if (!app.valid(menu.id)) return@call finish()
             val found = (reply?.get("rows") as? List<*>)?.singleOrNull() as? Map<*, *>
                 // It was deleted, or is for another app or website now.
-                ?: return@call search(menu)
-            confirm(menu, Selection(0, found["label"] as String, found["saved"] as String, revision), old = true)
+                ?: return@call search(menu, old = true)
+            confirm(menu, Selection(0, found["label"] as String, found["saved"] as String, revision,
+                verified = found["verified"] == true, permit = found["permit"] as? String))
         }
     }
 
-    private fun search(menu: Menu) {
+    private fun search(menu: Menu, old: Boolean = false) {
         val panel = PopupSearch(this, menu) { choice ->
             if (!app.valid(menu.id) || choice.revision != menu.revision) return@PopupSearch finish()
             getSystemService(InputMethodManager::class.java)
                 .hideSoftInputFromWindow(window.decorView.windowToken, 0)
             search?.dispose()
             search = null
-            confirm(menu, choice)
+            if (old) confirm(menu, choice) else choose(menu, choice)
         }
         search = panel
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
@@ -141,8 +150,9 @@ class PopupSelectionActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(panel) })
     }
 
-    private fun confirm(menu: Menu, choice: Selection, old: Boolean = false) {
+    private fun confirm(menu: Menu, choice: Selection) {
         val data = menu.data
+        val state = app.permissions.check(menu.plan, choice.permit)
         val padding = dp(18)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -159,8 +169,12 @@ class PopupSelectionActivity : Activity() {
             })
             detail(choice.icon, data["destination"] as String, menu.destinations(choice))
             recipient(menu)
-            // The website of an old row was verified. An app never is.
-            val warning = if (old && menu.plan.site != null) "oldWarning" else "warning"
+            val warning = when {
+                state == State.CHANGED -> "changedWarning"
+                // Only an old row asks although there is no doubt about the match.
+                choice.verified || state == State.ALLOWED -> "oldWarning"
+                else -> "warning"
+            }
             addView(caption(data[warning] as String, 14f, R.color.popup_amber).apply {
                 background = rounded(R.color.popup_warning_surface, 14)
                 setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -172,17 +186,20 @@ class PopupSelectionActivity : Activity() {
                 topMargin = dp(8)
                 bottomMargin = dp(10)
             })
-            val remember = if (choice.canRemember) CheckBox(context).apply {
-                text = data["remember"] as String
+            // A website is added to the login, an app is allowed on this device.
+            val offered = if (menu.plan.site != null) choice.canRemember else
+                state != State.ALLOWED && choice.permit != null && app.permissions.canAllow(menu.plan)
+            val always = if (offered) CheckBox(context).apply {
+                text = data["always"] as String
                 textSize = 14f
                 minHeight = dp(48)
                 setTypeface(typeface, Typeface.BOLD)
                 isSaveEnabled = false
                 filterTouchesWhenObscured = true
             } else null
-            if (remember != null) {
-                addView(remember)
-                addView(caption(data["rememberHint"] as String, 13f, R.color.popup_secondary).apply {
+            if (always != null) {
+                addView(always)
+                addView(caption(data["alwaysHint"] as String, 13f, R.color.popup_secondary).apply {
                     setPaddingRelative(dp(36), 0, 0, dp(10))
                 })
             }
@@ -205,13 +222,13 @@ class PopupSelectionActivity : Activity() {
                     setPadding(dp(18), dp(10), dp(18), dp(10))
                     text = data["share"] as String
                     filterTouchesWhenObscured = true
-                    remember?.setOnCheckedChangeListener { _, checked ->
-                        text = data[if (checked) "shareAndRemember" else "share"] as String
+                    always?.setOnCheckedChangeListener { _, checked ->
+                        text = data[if (checked) "shareAlways" else "share"] as String
                     }
                     setOnClickListener {
                         isEnabled = false
-                        remember?.isEnabled = false
-                        resolve(menu, choice.index, choice.revision, remember?.isChecked == true)
+                        always?.isEnabled = false
+                        resolve(menu, choice, confirmed = true, always = always?.isChecked == true)
                     }
                 })
             })
@@ -219,16 +236,18 @@ class PopupSelectionActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
-    private fun resolve(menu: Menu, index: Int, revision: Int? = null, remember: Boolean = false) {
+    private fun resolve(menu: Menu, choice: Selection, confirmed: Boolean, always: Boolean = false) {
+        val revision = choice.revision
+        val remember = always && choice.canRemember
         if (!app.valid(menu.id) || menu.consumed || isFinishing) return finish()
         if (revision != null && menu.revision != revision) return finish()
         menu.consumed = true
         val timeout = Runnable { finish() }
         app.handler.postDelayed(timeout, 1000)
-        val args = mutableMapOf<String, Any>("id" to menu.id, "index" to index)
+        val args = mutableMapOf<String, Any>("id" to menu.id, "index" to choice.index)
         if (revision != null) {
             args["revision"] = revision
-            args["confirmed"] = true
+            args["confirmed"] = confirmed
             args["remember"] = remember
         }
         val method = if (revision == null) "resolve" else "resolveSearch"
@@ -237,11 +256,13 @@ class PopupSelectionActivity : Activity() {
             if (isFinishing || isDestroyed) return@call
             if (!app.valid(menu.id)) return@call finish()
             // A manual result's label belongs only in the private window.
-            val item = if (revision == null) menu.rows[index] else menu.rows.last()
+            val item = if (revision == null) menu.rows[choice.index] else menu.rows.last()
             val result = fillResult(menu.plan, item, values) ?: return@call finish()
             if (app.valid(menu.id)) {
                 setResult(RESULT_OK, result)
                 Log.i(TAG, "returned")
+                // First, because the vault may refuse the link.
+                if (always) choice.permit?.let { app.permissions.allow(menu.plan, it) }
                 if (remember) app.remember(menu)
             }
             finish()

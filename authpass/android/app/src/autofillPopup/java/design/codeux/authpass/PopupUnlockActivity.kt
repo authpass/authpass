@@ -1,18 +1,43 @@
 package design.codeux.authpass
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import design.codeux.authpass.AppPermissions.State
 import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
 import java.util.UUID
 
-internal class UnlockOffer(val id: Int, val plan: PopupPlan, var expires: Long, val login: String?) {
+/** [old] if it continues an old row. Then every login needs a question, also
+ * another one than the tapped [login]. */
+internal class UnlockOffer(
+    val id: Int, val plan: PopupPlan, var expires: Long, val login: String?, val old: Boolean,
+) {
     val token = "authpass-unlock:" + UUID.randomUUID()
     var started = false
+}
+
+/** What Dart needs to choose a login for [offer]. */
+internal fun PopupApplication.unlockArguments(offer: UnlockOffer) = offer.plan.arguments(offer.id) +
+    mapOf("popupPicker" to true, "old" to offer.old, "login" to offer.login, "loginKey" to loginKey) +
+    permissions.arguments(offer.plan)
+
+/** Returns the login which was chosen after an unlock to the app. [values] also
+ * says whether it is `allowed`, so that there was no question, or whether to
+ * `always` allow it from now on. */
+internal fun Activity.fillAfterUnlock(app: PopupApplication, offer: UnlockOffer, values: Map<*, *>?): Boolean {
+    val data = fillResult(offer.plan, unlockRow(), values) ?: return false
+    if (!app.canUnlock(offer)) return false
+    val allowed = values?.get("allowed") as? String
+    // The app can have been replaced since the window opened.
+    if (allowed != null && (offer.old || app.permissions.check(offer.plan, allowed) != State.ALLOWED)) return false
+    setResult(Activity.RESULT_OK, data)
+    (values?.get("always") as? String)?.let { app.permissions.allow(offer.plan, it) }
+    return true
 }
 
 /** An activity whose engine may outlive it. */
@@ -88,17 +113,13 @@ class PopupUnlockActivity : MainActivity(), EngineKeeper {
             if (request == null || !app.canUnlock(request) || app.selection.get() !== this ||
                 isFinishing || isDestroyed) return@setMethodCallHandler result.success(null)
             when (call.method) {
-                "getRequest" -> result.success(request.plan.arguments(request.id) + mapOf(
-                    "popupPicker" to true, "login" to request.login, "loginKey" to app.loginKey
-                ))
+                "getRequest" -> result.success(app.unlockArguments(request))
                 "fill" -> {
-                    val data = fillResult(request.plan, unlockRow(),
-                        call.arguments as? Map<*, *>)
-                    if (data == null || !hasWindowFocus() || !app.canUnlock(request)) {
+                    if (!hasWindowFocus() ||
+                        !fillAfterUnlock(app, request, call.arguments as? Map<*, *>)) {
                         result.success(false)
                         return@setMethodCallHandler
                     }
-                    setResult(RESULT_OK, data)
                     result.success(true)
                     completed = app.finishUnlock(flutterEngine)
                 }

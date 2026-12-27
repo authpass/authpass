@@ -559,6 +559,10 @@ preserved.
 
 ### Remember a manual choice in a native app
 
+**Always allow** replaced this on 27 December 2026, see the
+[save plan](android-save-plan.md#2-always-allow). The link is still written as
+described here, but the app can also fill without a question.
+
 [PR #528](https://github.com/authpass/authpass/pull/528) adds **Remember this app for this login** to
 the confirmation after Search. The box starts unchecked. Selecting it
 changes **Share once** to **Share and remember**. Future suggestions still
