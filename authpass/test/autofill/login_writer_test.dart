@@ -696,12 +696,17 @@ void main() {
     final first = save();
     await pumpEventQueue();
     expect(writer.problem, SavedEntryProblem.busy);
+    expect(writer.hasOthers, isTrue);
+    // This save can still fail, and then the login goes away again.
+    expect(writer.check(typed()), failed(SavedEntryProblem.busy));
     expect(
       await save(typed(username: 'ben')),
       failed(SavedEntryProblem.busy),
     );
     hold.complete();
     expect(await first, isA<LoginIsSaved>());
+    expect(writer.check(typed()), isA<LoginIsSame>());
+    expect(writer.hasOthers, isFalse);
 
     await harness.bloc.closeAllFiles(clearQuickUnlock: false);
     expect(writer.vaults(), isEmpty);

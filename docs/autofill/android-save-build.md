@@ -245,24 +245,30 @@ adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpas
 One function decides whether a save asks a question. Decision 2 of the plan wants to
 be able to ask every time after all.
 
-**Several saves.** Only writing waits for its turn, never a question. Otherwise one
-save that waits for a master password would block the next one. Every `SaveActivity`
+**Several saves.** While something is being written, the others wait, and then start
+again with `loginCheck`. A question never holds up others. Otherwise one save that
+waits for a master password would block the next one. Every `SaveActivity`
 shows its own save.
 
-**The window belongs to the task of the app** with the form, because Android starts
-it from there. That app can end it, and can start it again late.
+**The window always gets a task of its own** (`FLAG_ACTIVITY_NEW_TASK`). Android starts
+it from the app with the form. In that app's task, a tap on the icon of a browser would
+close it, as the phone showed.
 
 | What happens | Result |
 | --- | --- |
 | Turning the phone | The same question again |
-| Home, another app, screen off | The values stay. The window is still there on the way back |
+| Home, another app, screen off | The values stay. The window is among the recent apps. Opening AuthPass with an unlocked vault brings it back, once for each login |
 | Back, "Cancel" or "Discard" | The user decided. Drop the values, no message |
 | The app or Android closes the window during a question | Lost. Drop the values and report it |
-| The window is closed while saving | The save goes on. The result is reported |
+| The window is closed while checking or saving | It goes on as long as there is nothing to ask. The result is reported |
 | The window opens again for a finished save | It closes without a message |
 
 Both windows have a `taskAffinity` of their own, so that they can't end up on top of
 AuthPass itself.
+
+It must be among the recent apps, so no `excludeFromRecents`. Android removes a hidden
+task once somebody goes home and opens another app, such as AuthPass to unlock the
+vault. The window ends with `finishAndRemoveTask`.
 
 ### Never lose one silently
 
@@ -278,7 +284,7 @@ unlock window or the next save window. A toast can come in addition.
   loss.
 - A marker that no save in memory belongs to is a lost login. That covers the case
   that Android ended the process.
-- The message: "A login from *time* wasn't saved". No names.
+- The message: "An earlier login from *time* wasn't saved". No names.
 - No window after two minutes, and nothing being written: drop the values. The marker
   stays and gets reported.
 - A login that was saved without a window is reported the same way, as saved. Otherwise
@@ -293,6 +299,54 @@ English.
 Tests (Robolectric, with Flutter replaced as in `PopupWindow.kt`): the way to
 "Saved", every problem, each row of the table above, a window that never appears, two
 saves at once, a passkey in between, a marker without a save.
+
+**As built.** `PendingSaves.kt` has the values, the markers and the steps.
+`SaveActivity.kt` only draws. `android_saves.dart` answers from the open vault with
+`LoginWriter`, and `lost_logins.dart` reports losses in the app.
+
+- The names of the texts are the same in `android_saves.dart`, `build.gradle` and
+  `SaveActivity.kt`. A Dart test compares the first two.
+- `loginCheck` also returns the vaults, so there is no `loginVaults`. `loginTexts` gets
+  only the texts, for a form without a usable password.
+- **Until number 5** a closed or locked vault is a failure: "Open AuthPass and unlock
+  your vault. This window then comes back." The list of several open vaults is there.
+- **Until number 6** an account with another password is a failure without "Try again".
+  The password can be copied.
+- Losses are reported in the app and in the next save window. The search and the
+  unlock windows don't report them yet. Decide in number 5 whether they need to.
+- If the login turns out to be saved already, that counts as saved, also for the marker.
+- A window that Android removed can come back for two minutes. After that the login
+  counts as lost, unless it is being written.
+- A vault is only taken without asking if it is the only one. If the chosen one can't
+  take the login any more, or another one is only busy or has unsaved edits, the list
+  appears, even with one vault.
+- A missing username is asked for even if a login without one is saved for the site,
+  because it can be another account.
+- "Already saved" needs a vault that isn't being written. The entry could still go away
+  if that fails.
+
+**Tested on the Galaxy A54** with Android 17 on 2026-12-27, with a debug build, made-up
+logins and a vault on the phone:
+
+- an app that opens a new screen, one that hides its fields, one that closes all its
+  windows, and a sign-up; Chrome with a [test login](https://the-internet.herokuapp.com/login)
+- saved, already saved, another password, two different passwords, no username
+- Home and other apps during a question, then back through the recent apps, with a
+  half-typed username; turning the phone
+- a locked vault: Home, the icon of Chrome, AuthPass, unlock. The window came back and
+  went on
+- AuthPass ended during a question: reported in the app. A login lost with its window:
+  reported in the next save window and in the app
+
+Android's own dialog can be tapped while it still slides in. Such a tap can hit beside it,
+and then Android drops the login without telling AuthPass.
+
+**Not tested on a phone:** a cloud vault, several vaults, the other browsers, the
+keyboard's suggestions, a release build, and whether TalkBack reads "Saved to *vault*".
+
+Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
+wrong vault after "Try again", saves that didn't wait, and a missing username that was
+never asked for.
 
 ## 5. Closed and several vaults
 
