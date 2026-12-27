@@ -4,7 +4,8 @@ Copy each field below into the [dashboard](https://chrome.google.com/webstore/de
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
 These fields are for version 0.7.0, which adds one-time codes and embedded
-sign-in forms. The store has 0.6.0 since 2026-12-25.
+sign-in forms. It was submitted for review on 2026-12-27. The store has 0.6.0
+since 2026-12-25.
 
 ## Store listing tab
 
@@ -29,7 +30,7 @@ WHAT YOU NEED
 • The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/#download
 • Windows 11 with Windows Hello, and Chrome installed for all users. AuthPass from the Microsoft Store can’t connect to Chrome yet.
 • Or an Apple Silicon Mac with macOS 15 or later.
-• Or Linux x64 with AuthPass 2.0.0 or later, not from the Snap Store or Flathub, and Chrome from google.com/chrome.
+• Or Linux x64 with AuthPass 2.0.0 or later, and Chrome from google.com/chrome. Install AuthPass from its apt repository, not from the Snap Store or Flathub: https://authpass.app/docs/install/linux-installation/
 
 Try it with a made-up login at https://web.authpass.app/autofill-test.html
 
@@ -70,19 +71,16 @@ When the user clicks the toolbar button or presses the shortcut, the extension n
 **scripting justification**
 
 ```text
-Used to check and fill the sign-in form in the current tab when the user asks for a login, and to register the AuthPass button for login fields on the sites the user has allowed, either all HTTPS sites or single ones. Every script is part of the package.
+Used to check and fill the sign-in form in the current tab when the user asks for a login, and to register the AuthPass button for login fields on the sites the user has allowed, either all HTTPS sites or single ones. The extension has no site access when installed. Access to https://*/* is optional and requested only if the user chooses to show the button on all websites, because sign-in pages can be on any host. If a website embeds its sign-in form from another of its own hosts, the extension asks for access to those hosts only. On allowed pages, the script looks for empty sign-in and one-time code fields and sends nothing until the user clicks the button. Every script is part of the package.
 ```
+
+The dashboard had no field for the optional host permission `https://*/*` when
+0.7.0 was submitted, so this text explains it too.
 
 **webNavigation justification**
 
 ```text
 Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. If the sign-in form is in an embedded page, it also gives the origins of the pages around it, so that a login is only filled if all of them belong to the same website. Browsing history is not recorded.
-```
-
-**Host permission justification** (optional `https://*/*`)
-
-```text
-The extension has no site access when installed. It uses optional access to show an AuthPass button in login fields, so the user can ask for a login from the form, and to fill a sign-in form that a website embeds from another of its own hosts. For such a form it names the hosts and requests only those. After pairing, the extension asks whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in and one-time code fields. It sends nothing until the user clicks the button. For all other forms, the toolbar button works without this access.
 ```
 
 **Remote code** — No, I am not using remote code.
@@ -146,15 +144,16 @@ Watch or, on a Mac with neither, the Mac password.
 
 ## Before submission
 
-- Put the current website online first. On 2026-12-27, the
+- The website can follow later. On 2026-12-27, the
   [Chrome help page](https://authpass.app/docs/chrome-autofill/) still had the
-  menu of 1.10.0 and no Linux. Merging in the website's repository doesn't
-  publish it.
+  menu of 1.10.0 and no Linux. But the extension explains the pairing itself,
+  and the description links the Linux downloads. Merging in the website's
+  repository doesn't publish it.
 - The description offers the extension for the Mac, but the Mac App Store still
   has 1.9.13. The help page says so. Keep that note there until a newer version
   is out.
 - Choose not to publish automatically after the review. Then you decide when
-  0.7.0 goes out.
+  0.7.0 goes out. After 30 days, an approved version needs a new review.
 - If an older version is still in review, choose **Cancel review** in the
   dashboard first. Only then can you upload the new package.
 - Publish 0.7.0 before or together with the first AuthPass release after
