@@ -1162,6 +1162,18 @@ class _EntryDetailsState extends State<EntryDetails> {
     }
     widget.fields.setString(key, PlainValue(CharConstants.empty));
     _rebuildFields({key});
+    // The value comes next. The cursor also scrolls the field into view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _fieldKeys!
+          .firstWhereOrNull((field) => field.item2 == key)
+          ?.item1
+          .currentState
+          ?._focusNode
+          .requestFocus();
+    });
   }
 
   Future<void> _attachFile() async {

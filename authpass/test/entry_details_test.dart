@@ -16,6 +16,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
@@ -1981,8 +1982,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text(loc.fieldRename), findsOneWidget);
+      expect(find.text(loc.fieldPresent), findsOneWidget);
       expect(find.text(loc.fieldMoveUp), findsNothing);
+      expect(
+        find.descendant(
+          of: fieldNamed(KdbxTotp.settings.key),
+          matching: find.byType(EntryFieldDragHandle),
+        ),
+        findsNothing,
+      );
       await tester.tapAt(const Offset(1, 1));
       await tester.pumpAndSettle();
       await save(tester);

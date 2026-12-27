@@ -269,6 +269,22 @@ void main() {
     expect(entry.getString(KdbxKey('Notes'))!.getText(), 'one\ntwo');
   });
 
+  testWidgets('a new field is in view and ready for its value', (tester) async {
+    await edit(tester);
+    await tester.ensureVisible(find.text(loc.entryAddField));
+    await tester.tap(find.text(loc.entryAddField));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Membership');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    final value = within('Membership', find.byType(EditableText));
+    expect(value.hitTestable(), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(value).focusNode.hasPrimaryFocus,
+      isTrue,
+    );
+  });
+
   testWidgets('an own field can be hidden', (tester) async {
     final entry = await edit(tester);
     await tester.tap(within('Beta', find.text(loc.entryFormHideValue)));
