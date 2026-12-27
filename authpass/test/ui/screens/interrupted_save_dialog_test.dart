@@ -2,6 +2,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -55,6 +56,8 @@ class _Bloc extends Fake implements KdbxBloc {
   final source = _Source();
   final opened = <String>[];
   var stored = Uint8List(0);
+  Object? openError;
+  Object restoreError = StateError('synthetic');
   bool failRestore = false;
   var restored = 0;
 
@@ -69,6 +72,9 @@ class _Bloc extends Fake implements KdbxBloc {
     bool addToQuickUnlock = false,
   }) {
     opened.add(password);
+    if (openError case final error?) {
+      return Stream.error(error);
+    }
     if (restored > 0) {
       // Keeps the screen, which would show the database otherwise.
       return Stream.error(KdbxInvalidKeyException());
@@ -91,7 +97,7 @@ class _Bloc extends Fake implements KdbxBloc {
     InterruptedSaveException interrupted,
   ) async {
     if (failRestore) {
-      throw StateError('synthetic');
+      throw restoreError;
     }
     restored++;
   }
@@ -182,6 +188,29 @@ void main() {
     expect(find.text(loc.interruptedSaveRestore), findsNothing);
     expect(bloc.restored, 0);
     // Only one error can be shown at a time, also in the next test.
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('explains that there is not enough memory', (tester) async {
+    bloc.openError = const NotEnoughMemoryException();
+    await enterPassword(tester);
+    expect(
+      find.text(loc.errorUnlockFileMemory(loc.vaultProtection)),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
+
+    bloc
+      ..openError = null
+      ..failRestore = true
+      ..restoreError = const NotEnoughMemoryException();
+    await tester.tap(find.text(loc.unlockVaultAction));
+    await settle(tester);
+    await tester.tap(find.text(loc.interruptedSaveRestore));
+    await settle(tester);
+    expect(find.text(loc.errorWhileSavingMemory), findsOneWidget);
     Navigator.of(tester.element(find.byType(AlertDialog))).pop();
     await tester.pumpAndSettle();
   });

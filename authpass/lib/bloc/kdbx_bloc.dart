@@ -19,6 +19,7 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
@@ -1410,7 +1411,8 @@ class KdbxBloc {
   /// read.
   ///
   /// Throws a [KdbxInvalidKeyException] if [credentials] are not the ones of
-  /// that save, as a damaged file cannot always tell.
+  /// that save, as a damaged file cannot always tell. Without enough memory,
+  /// nothing is known about the copy.
   Future<RecoveryCopy?> _usableRecoveryCopy(
     FileSource file,
     Credentials credentials,
@@ -1424,6 +1426,8 @@ class KdbxBloc {
       (await kdbxFormat.read(copy.bytes, credentials)).dispose();
       return copy;
     } on KdbxInvalidKeyException {
+      rethrow;
+    } on NotEnoughMemoryException {
       rethrow;
     } catch (e, stackTrace) {
       _logger.warning('Cannot read the recovery copy.', e, stackTrace);
@@ -1462,6 +1466,10 @@ class KdbxBloc {
     final kdbxReadFile = await readKdbxFile(kdbxFormat, readArgs);
     final kdbxReadFileException = kdbxReadFile.exception;
     if (kdbxReadFileException != null) {
+      if (kdbxReadFile.exceptionType == (NotEnoughMemoryException).toString()) {
+        // This says nothing about the file, so don't offer to restore a copy.
+        throw const NotEnoughMemoryException();
+      }
       final copy = await _usableRecoveryCopy(
         file,
         credentials,
@@ -3616,6 +3624,8 @@ class KdbxBloc {
       remoteFile = acceptedAtStart == null
           ? await kdbxFormat.read(content.content, file.credentials)
           : await _readStored(file, content.content);
+    } on NotEnoughMemoryException {
+      rethrow;
     } catch (e, stackTrace) {
       Error.throwWithStackTrace(
         StoredFileUnreadableException(fileSource.displayName, e),

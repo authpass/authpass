@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
@@ -1268,7 +1269,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           analytics: analytics,
           result: TryUnlockResult.failure,
           errorTitle: loc.errorUnlockFileTitle,
-          errorBody: loc.errorUnlockFileBody(e),
+          errorBody: e is NotEnoughMemoryException
+              ? loc.errorUnlockFileMemory(loc.vaultProtection)
+              : loc.errorUnlockFileBody(e),
           stopWatch: stopWatch,
         );
       } finally {
