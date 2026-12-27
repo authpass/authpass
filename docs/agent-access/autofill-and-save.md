@@ -514,9 +514,14 @@ stored in the entry and then counts as a match on every device.
   a fake page would give it the login for good.
 - Such a website can still be added by editing the entry.
 
-Today the chooser does it the other way round: it has the checkbox for every
-other domain, and none on the same one. This is a small change of its own, which
-doesn't have to wait for the steps above.
+The chooser in the app does this since 2.0.0. `HumanAutofillMatcher.canRemember`
+has the rule, and `KdbxBloc.addAutofillWebsite` checks it again before saving.
+Names of apps don't count as a website. Any other text does, because a single
+word can be the name of a computer at home.
+
+The checkbox is not there for a login of the page around an
+[embedded form](#embedded-sign-in-forms). It would end the question that names
+the host of the form.
 
 ### Text the page chose
 
