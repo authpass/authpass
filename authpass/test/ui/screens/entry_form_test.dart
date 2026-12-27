@@ -244,6 +244,33 @@ void main() {
       expect(copied, isEmpty);
     });
 
+    testWidgets('takes exactly the password which the generator shows', (
+      tester,
+    ) async {
+      final entry = await edit(tester);
+      final bloc = tester.element(find.byType(EntryDetails)).read<KdbxBloc>();
+      await tester.tap(generate);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(loc.generatorWords));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(loc.generatorAnother));
+      await tester.pump();
+      final shown = tester
+          .widget<Text>(
+            find.descendant(of: sheet, matching: find.byType(Text)).first,
+          )
+          .textSpan!
+          .toPlainText();
+      expect(shown.split('-'), hasLength(5));
+      await tester.tap(find.text(loc.generatorUse));
+      await tester.pumpAndSettle();
+      expect(copied.single, shown);
+      // The next password starts like the one which was used.
+      expect((await bloc.appDataBloc.load()).passwordRecipe.isWords, isTrue);
+      await save(tester);
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), shown);
+    });
+
     testWidgets('can be shown and hidden again', (tester) async {
       await edit(tester);
       final text = within('Password', find.text('original'));
