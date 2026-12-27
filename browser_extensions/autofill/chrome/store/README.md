@@ -128,10 +128,11 @@ The field takes at most 500 characters. The installer link names the exact build
 that was tested, because every push to a `windows` branch moves the `latest`
 link. For each submission, link the newest build you tested. Extension 0.6.0
 pairs only with build 2654 or later, and 0.5.2 only with 2629 or earlier. The
-server deletes builds after 60 days unless the website or a `latest` or stable
-link refers to them, so check the link again if a review takes long. In step 3,
-use the menu name of the linked build: **Chrome autofill** in 1.10.0,
-**AutoFill** in later versions.
+server deletes builds after 3 days, except the 10 newest of each kind and those
+that the website or a `latest` or stable link refers to. Link a stable build if
+you can, and check the link again during the review. In step 3, use the menu
+names of the linked build: **Preferences > Chrome autofill** in 1.10.0,
+**Settings > AutoFill** from 2.0.0 on.
 
 ```text
 No account needed. Needs Windows 11 x64, Windows Hello (PIN is enough) and Chrome installed for all users.

@@ -400,7 +400,7 @@ Phase 4 needs the shared passkey core from [passkeys.md](passkeys.md). Phases 2,
   every build. A text without a translation, or whose translation lost a
   placeholder, is shown in English. The warning before filling another site stays
   English until its translation is reviewed, see `REVIEWED` in that script.
-- **Settings:** **Preferences → AutoFill** (`lib/browser/page.dart`, the Mac
+- **Settings:** **Settings → AutoFill** (`lib/browser/page.dart`, the Mac
   part in `mac.dart`), a page shared with the Chrome extension. It lists each
   open database with its switch, which covers both, and says where it is used.
   Chrome keeps its own approval for each database. The page also opens where
