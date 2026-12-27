@@ -558,6 +558,14 @@ class _CachePaths extends Fake implements PathUtil {
       directory;
 
   @override
+  Future<Directory> getPersistentDirectory({
+    required String subNamespace,
+  }) => directory
+      .childDirectory('persistent')
+      .childDirectory(subNamespace)
+      .create(recursive: true);
+
+  @override
   Future<Directory> getCacheDirectory({String? subNamespace}) async {
     if (subNamespace == null) {
       return directory;

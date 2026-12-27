@@ -244,11 +244,32 @@ void main() {
     expect(hits.map((hit) => hit.bodyFields['e_a']), ['launch']);
   });
 
+  test('what is done after a while has fixed names, too', () async {
+    final analytics = create();
+    await analytics.start(AppData());
+    analytics.trackOnboardingCheck(OnboardingCheck.after7days, [
+      OnboardingStep.firstLogin,
+      OnboardingStep.secondPlace,
+    ]);
+    await pumpEventQueue();
+    expect(
+      hits.skip(1).map((hit) => (hit.bodyFields['e_a'], hit.bodyFields['e_n'])),
+      [
+        ('after7days', 'opened'),
+        ('after7days', 'firstLogin'),
+        ('after7days', 'secondPlace'),
+      ],
+    );
+  });
+
   test('no step is sent after the opt-out', () async {
     preference.enabled = false;
     final analytics = create();
     await analytics.start(AppData((b) => b..onboardingStep = 'words'));
     analytics.trackOnboarding(OnboardingStep.words, OnboardingOutcome.done);
+    analytics.trackOnboardingCheck(OnboardingCheck.after28days, [
+      OnboardingStep.firstLogin,
+    ]);
     await pumpEventQueue();
     expect(hits, isEmpty);
   });

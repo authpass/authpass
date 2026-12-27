@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/bloc/onboarding_progress.dart';
@@ -51,10 +54,12 @@ class QuickUnlockOffer extends StatefulWidget {
 class _QuickUnlockOfferState extends State<QuickUnlockOffer> {
   bool _busy = false;
   bool _enabled = false;
+  late final AppDataBloc _appDataBloc;
 
   @override
   void initState() {
     super.initState();
+    _appDataBloc = context.read<KdbxBloc>().appDataBloc;
     widget.progress?.seen(OnboardingStep.quickUnlock);
   }
 
@@ -66,6 +71,14 @@ class _QuickUnlockOfferState extends State<QuickUnlockOffer> {
         _enabled ? OnboardingOutcome.done : OnboardingOutcome.later,
       )
       ..finished();
+    if (!_enabled) {
+      unawaited(
+        _appDataBloc.updateSetup(
+          widget.fileSource.uuid,
+          (b) => b.paperFirst = true,
+        ),
+      );
+    }
     super.dispose();
   }
 
@@ -91,6 +104,7 @@ class _QuickUnlockOfferState extends State<QuickUnlockOffer> {
     final loc = AppLocalizations.of(context);
     final (:title, :hint) = quickUnlockTexts(loc);
     return SetupScaffold(
+      keyParts: const {KeyPart.top},
       title: loc.quickUnlockTitle,
       lead: hint,
       children: [
